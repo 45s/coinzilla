@@ -39,3 +39,6 @@ export async function runRecoverySellerApplicationScenario({ scenario, handlers 
     context: execution.context,
   })
 }
+
+// Canonical LPR name plus the former Recovery Seller source-level alias.
+export const runLegacyPositionReducerApplicationScenario = runRecoverySellerApplicationScenario
