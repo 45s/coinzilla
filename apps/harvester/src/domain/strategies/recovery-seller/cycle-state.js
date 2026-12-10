@@ -20,11 +20,11 @@ function isNonEmptyString(value) {
 function validateOrderIdentity(orderIdentity) {
   if (!orderIdentity || typeof orderIdentity !== "object" || Array.isArray(orderIdentity) ||
       !isNonEmptyString(orderIdentity.clientOrderId)) {
-    throw new TypeError("Recovery Seller cycle SELL requires clientOrderId")
+    throw new TypeError("Legacy Position Reducer cycle SELL requires clientOrderId")
   }
   if (orderIdentity.brokerOrderId !== undefined &&
       !isNonEmptyString(orderIdentity.brokerOrderId)) {
-    throw new TypeError("Recovery Seller cycle SELL brokerOrderId must be non-empty when provided")
+    throw new TypeError("Legacy Position Reducer cycle SELL brokerOrderId must be non-empty when provided")
   }
   return Object.freeze({
     clientOrderId: orderIdentity.clientOrderId,
@@ -39,7 +39,7 @@ function assertBaseCycleState(state) {
       !isNonEmptyString(state.cycleId) ||
       !isNonEmptyString(state.positionId) ||
       !CYCLE_STATUSES.has(state.status)) {
-    throw new TypeError("Recovery Seller requires a valid cycle state")
+    throw new TypeError("Legacy Position Reducer requires a valid cycle state")
   }
 }
 
@@ -48,7 +48,7 @@ function assertAccumulatingCycleState(state) {
       state.terminalOrderStatus !== null ||
       state.terminalReconciled !== false ||
       state.profitabilityEligible !== null) {
-    throw new TypeError("Recovery Seller accumulating cycle state is inconsistent")
+    throw new TypeError("Legacy Position Reducer accumulating cycle state is inconsistent")
   }
 }
 
@@ -57,7 +57,7 @@ function assertSubmittedCycleState(state) {
   if (state.terminalOrderStatus !== null ||
       state.terminalReconciled !== false ||
       state.profitabilityEligible !== null) {
-    throw new TypeError("Recovery Seller submitted cycle state is inconsistent")
+    throw new TypeError("Legacy Position Reducer submitted cycle state is inconsistent")
   }
 }
 
@@ -67,7 +67,7 @@ function assertReconciliationRequiredCycleState(state) {
        !TERMINAL_ORDER_STATUSES.has(state.terminalOrderStatus)) ||
       state.terminalReconciled !== false ||
       state.profitabilityEligible !== null) {
-    throw new TypeError("Recovery Seller reconciliation cycle state is inconsistent")
+    throw new TypeError("Legacy Position Reducer reconciliation cycle state is inconsistent")
   }
 }
 
@@ -76,7 +76,7 @@ function assertUnresolvedCycleState(state) {
   if (!TERMINAL_ORDER_STATUSES.has(state.terminalOrderStatus) ||
       state.terminalReconciled !== true ||
       typeof state.profitabilityEligible !== "boolean") {
-    throw new TypeError("Recovery Seller unresolved cycle state is inconsistent")
+    throw new TypeError("Legacy Position Reducer unresolved cycle state is inconsistent")
   }
 }
 
@@ -85,7 +85,7 @@ function assertClosedCycleState(state) {
   if (state.terminalOrderStatus !== "FILLED" ||
       state.terminalReconciled !== true ||
       state.profitabilityEligible !== true) {
-    throw new TypeError("Recovery Seller closed cycle state requires a reconciled profitable FILLED SELL")
+    throw new TypeError("Legacy Position Reducer closed cycle state requires a reconciled profitable FILLED SELL")
   }
 }
 
@@ -108,7 +108,7 @@ function assertCycleState(state) {
       assertClosedCycleState(state)
       break
     default:
-      throw new TypeError("Recovery Seller requires a valid cycle state")
+      throw new TypeError("Legacy Position Reducer requires a valid cycle state")
   }
 }
 
@@ -121,7 +121,7 @@ function mergeTerminalOrderIdentity({ terminalIdentity, previousIdentity }) {
 }
 
 /**
- * Create the immutable accumulation state for one uniquely identified RS cycle.
+ * Create the immutable accumulation state for one uniquely identified LPR cycle.
  * A cycle can accumulate multiple sequential BUY tranches but owns at most one
  * SELL order lifecycle.
  *
@@ -130,12 +130,12 @@ function mergeTerminalOrderIdentity({ terminalIdentity, previousIdentity }) {
  * @param {string} input.positionId Stable Portfolio Position identity owned by the cycle.
  * @returns {object} Immutable cycle state.
  */
-export function createRecoverySellerCycleState({ cycleId, positionId } = {}) {
+export function createLegacyPositionReducerCycleState({ cycleId, positionId } = {}) {
   if (!isNonEmptyString(cycleId)) {
-    throw new TypeError("Recovery Seller cycleId must be a non-empty string")
+    throw new TypeError("Legacy Position Reducer cycleId must be a non-empty string")
   }
   if (!isNonEmptyString(positionId)) {
-    throw new TypeError("Recovery Seller positionId must be a non-empty string")
+    throw new TypeError("Legacy Position Reducer positionId must be a non-empty string")
   }
   return Object.freeze({
     cycleId,
@@ -157,10 +157,10 @@ export function createRecoverySellerCycleState({ cycleId, positionId } = {}) {
  * @param {object} input.orderIdentity Original Harvester order identity.
  * @returns {object} Immutable cycle state with its sole SELL reserved.
  */
-export function recordRecoverySellerCycleSellSubmission({ state, orderIdentity } = {}) {
+export function recordLegacyPositionReducerCycleSellSubmission({ state, orderIdentity } = {}) {
   assertCycleState(state)
   if (state.status !== "ACCUMULATING") {
-    throw new Error("Recovery Seller cycle allows only one SELL order lifecycle")
+    throw new Error("Legacy Position Reducer cycle allows only one SELL order lifecycle")
   }
   return Object.freeze({
     ...state,
@@ -176,13 +176,13 @@ export function recordRecoverySellerCycleSellSubmission({ state, orderIdentity }
  * @param {object} input.state Current submitted cycle state.
  * @returns {object} Immutable reconciliation-required cycle state.
  */
-export function markRecoverySellerCycleSellUnknown({ state } = {}) {
+export function markLegacyPositionReducerCycleSellUnknown({ state } = {}) {
   assertCycleState(state)
   if (state.status === "RECONCILIATION_REQUIRED") {
     return state
   }
   if (state.status !== "SELL_SUBMITTED") {
-    throw new Error("Recovery Seller cycle can require submission reconciliation only after its SELL is submitted")
+    throw new Error("Legacy Position Reducer cycle can require submission reconciliation only after its SELL is submitted")
   }
   return Object.freeze({
     ...state,
@@ -209,7 +209,7 @@ export function markRecoverySellerCycleSellUnknown({ state } = {}) {
  * @param {boolean} [input.replacementAuthorized=false] Whether this terminal order is the reconciled predecessor of an explicit SELL repricing.
  * @returns {object} Immutable reconciled cycle state.
  */
-function validateTerminalRecoverySellerCycleSellInput({
+function validateTerminalLegacyPositionReducerCycleSellInput({
   state,
   orderIdentity,
   terminalOrderStatus,
@@ -219,7 +219,7 @@ function validateTerminalRecoverySellerCycleSellInput({
 }) {
   assertCycleState(state)
   if (!["SELL_SUBMITTED", "RECONCILIATION_REQUIRED"].includes(state.status)) {
-    throw new Error("Recovery Seller cycle has no submitted SELL awaiting terminal reconciliation")
+    throw new Error("Legacy Position Reducer cycle has no submitted SELL awaiting terminal reconciliation")
   }
   const terminalIdentity = validateOrderIdentity(orderIdentity)
   const identityMatches = terminalIdentity.clientOrderId === state.sellOrderIdentity.clientOrderId &&
@@ -237,12 +237,12 @@ function validateTerminalRecoverySellerCycleSellInput({
       ? typeof profitabilityEligible === "boolean"
       : profitabilityEligible === null)
   if (!reconciliationInputValid) {
-    throw new TypeError("Recovery Seller terminal reconciliation requires explicit and internally consistent reconciliation/profitability results")
+    throw new TypeError("Legacy Position Reducer terminal reconciliation requires explicit and internally consistent reconciliation/profitability results")
   }
   return terminalIdentity
 }
 
-function createUnreconciledRecoverySellerCycleSellState({
+function createUnreconciledLegacyPositionReducerCycleSellState({
   state,
   terminalIdentity,
   terminalOrderStatus,
@@ -260,7 +260,7 @@ function createUnreconciledRecoverySellerCycleSellState({
   })
 }
 
-function createReplacementRecoverySellerCycleState({ state } = {}) {
+function createReplacementLegacyPositionReducerCycleState({ state } = {}) {
   return Object.freeze({
     ...state,
     status: "ACCUMULATING",
@@ -271,7 +271,7 @@ function createReplacementRecoverySellerCycleState({ state } = {}) {
   })
 }
 
-function createTerminalRecoverySellerCycleSellState({
+function createTerminalLegacyPositionReducerCycleSellState({
   state,
   sellOrderIdentity,
   terminalOrderStatus,
@@ -288,7 +288,7 @@ function createTerminalRecoverySellerCycleSellState({
   })
 }
 
-export function reconcileRecoverySellerCycleSell({
+export function reconcileLegacyPositionReducerCycleSell({
   state,
   orderIdentity,
   terminalOrderStatus,
@@ -296,7 +296,7 @@ export function reconcileRecoverySellerCycleSell({
   profitabilityEligible,
   replacementAuthorized = false,
 } = {}) {
-  const terminalIdentity = validateTerminalRecoverySellerCycleSellInput({
+  const terminalIdentity = validateTerminalLegacyPositionReducerCycleSellInput({
     state,
     orderIdentity,
     terminalOrderStatus,
@@ -309,7 +309,7 @@ export function reconcileRecoverySellerCycleSell({
     previousIdentity: state.sellOrderIdentity,
   })
   if (!reconciliationComplete) {
-    return createUnreconciledRecoverySellerCycleSellState({
+    return createUnreconciledLegacyPositionReducerCycleSellState({
       state,
       terminalIdentity,
       terminalOrderStatus,
@@ -319,9 +319,9 @@ export function reconcileRecoverySellerCycleSell({
     replacementAuthorized &&
     profitabilityEligible === true
   if (replacementEligible) {
-    return createReplacementRecoverySellerCycleState({ state })
+    return createReplacementLegacyPositionReducerCycleState({ state })
   }
-  return createTerminalRecoverySellerCycleSellState({
+  return createTerminalLegacyPositionReducerCycleSellState({
     state,
     sellOrderIdentity,
     terminalOrderStatus,
@@ -340,15 +340,15 @@ export function reconcileRecoverySellerCycleSell({
  * @param {string} [input.nextPositionId] New Position identity, or the prior Position when omitted.
  * @returns {object} New immutable accumulation state.
  */
-export function startNextRecoverySellerCycle({ previousState, nextCycleId, nextPositionId } = {}) {
+export function startNextLegacyPositionReducerCycle({ previousState, nextCycleId, nextPositionId } = {}) {
   assertCycleState(previousState)
   if (previousState.status !== "CLOSED") {
-    throw new Error("Recovery Seller can start a new cycle only from a closed profitable and reconciled cycle")
+    throw new Error("Legacy Position Reducer can start a new cycle only from a closed profitable and reconciled cycle")
   }
   if (!isNonEmptyString(nextCycleId) || nextCycleId === previousState.cycleId) {
-    throw new TypeError("Recovery Seller nextCycleId must be non-empty and distinct from the previous cycle")
+    throw new TypeError("Legacy Position Reducer nextCycleId must be non-empty and distinct from the previous cycle")
   }
-  return createRecoverySellerCycleState({
+  return createLegacyPositionReducerCycleState({
     cycleId: nextCycleId,
     positionId: nextPositionId ?? previousState.positionId,
   })
@@ -362,7 +362,7 @@ export function startNextRecoverySellerCycle({ previousState, nextCycleId, nextP
  * @param {object} input.state Cycle state snapshot.
  * @returns {object} The validated cycle state.
  */
-export function assertRecoverySellerCycleState({ state } = {}) {
+export function assertLegacyPositionReducerCycleState({ state } = {}) {
   assertCycleState(state)
   return state
 }
