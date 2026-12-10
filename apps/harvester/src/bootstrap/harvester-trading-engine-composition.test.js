@@ -17,7 +17,7 @@ const test = (...args) => nodeTest(
 test("rejects configured Recovery Seller routes before runtime acceptance", () => {
   assert.throws(
     () => assertRecoverySellerRuntimeAcceptance({
-      recoverySellerPairs: {
+      legacyPositionReducerPairs: {
         BTCUSDT: {},
       },
       acceptanceComplete: false,
@@ -30,7 +30,7 @@ test("rejects configured Recovery Seller routes before runtime acceptance", () =
 test("requires a production evaluator for configured Recovery Seller routes", () => {
   assert.throws(
     () => assertRecoverySellerEvaluatorConfigured({
-      recoverySellerPairs: {
+      legacyPositionReducerPairs: {
         BTCUSDT: {},
       },
       evaluateRecoverySellerTransition: null,
