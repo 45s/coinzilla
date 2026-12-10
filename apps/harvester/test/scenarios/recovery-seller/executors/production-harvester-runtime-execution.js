@@ -1655,3 +1655,8 @@ export function captureLegacyPositionReducerProductionGraphEvidence({
     ),
   })
 }
+
+// Historical HSR adapter exports retained while consumers migrate to LPR.
+export const captureRecoverySellerProductionGraphEvidence = captureLegacyPositionReducerProductionGraphEvidence
+export const evaluateRecoverySellerProductionGraphGuard = evaluateLegacyPositionReducerProductionGraphGuard
+export const executeRecoverySellerHarvesterScenario = executeLegacyPositionReducerHarvesterScenario
