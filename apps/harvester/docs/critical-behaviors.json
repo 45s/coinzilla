@@ -2556,7 +2556,7 @@
         },
         {
           "path": "src/application/operator/recovery-seller-stop-command.test.js",
-          "name": "authenticates the local OS account before attempting RS STOP resolution",
+          "name": "authenticates the local OS account before attempting Legacy Position Reducer STOP resolution",
           "kind": "normal"
         },
         {
@@ -2633,7 +2633,7 @@
       "runtimeStatus": "offline-only",
       "limitation": "Offline resolution requires a trusted local OS-account principal and operator-reviewed authoritative account reconciliation. It records the exact action durably but does not clear in-process gates or resume execution; controlled restart with fresh reconciliation and PREFLIGHT remains a separate acceptance gate. The Telegram operator facade remains read-only.",
       "invariants": [
-        "Only a WeakSet-authenticated OS-account principal may resolve an RS STOP; copied identity fields are rejected.",
+        "Only a WeakSet-authenticated OS-account principal may resolve a Legacy Position Reducer STOP; copied identity fields are rejected.",
         "Resolution is durably recorded with operator/action/evidence metadata and the exact single blocker identity.",
         "Reconciliation must be fresh, authoritative, account-wide, cover every configured market, and contain zero unresolved orders/fills or balance discrepancies.",
         "Successful resolution keeps BUY and SELL admission closed in the current process; no order submission, runtime reset, restart, or auto-resume occurs.",
@@ -2641,7 +2641,7 @@
       ]
     },
     {
-      "id": "RECOVERY_SELLER_OFFLINE_BUY_REPLAY",
+      "id": "LEGACY_POSITION_REDUCER_OFFLINE_BUY_REPLAY",
       "title": "Offline Legacy Position Reducer BUY replay and account reconciliation",
       "sourceModules": [
         "src/infrastructure/journal/project-harvester-journal-recovery.js",
@@ -3806,7 +3806,7 @@
       ]
     },
     {
-      "id": "RECOVERY_SELLER_ORDER_SUBMISSION_OWNERSHIP",
+      "id": "LEGACY_POSITION_REDUCER_ORDER_SUBMISSION_OWNERSHIP",
       "title": "Legacy Position Reducer order callbacks preserve canonical strategy, Position and cycle ownership",
       "sourceModules": [
         "src/domain/orders/order-registry.js",
@@ -3857,7 +3857,7 @@
       ]
     },
     {
-      "id": "RECOVERY_SELLER_ACCOUNTING_AND_RECONCILIATION",
+      "id": "LEGACY_POSITION_REDUCER_ACCOUNTING_AND_RECONCILIATION",
       "title": "Legacy Position Reducer BUY accounting, terminal mixed-SELL reconciliation and shared account serialization",
       "sourceModules": [
         "src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
@@ -3969,7 +3969,7 @@
       ]
     },
     {
-      "id": "RECOVERY_SELLER_RUNTIME_EVALUATION",
+      "id": "LEGACY_POSITION_REDUCER_RUNTIME_EVALUATION",
       "title": "Legacy Position Reducer runtime snapshot, transition evaluation and single-cycle order decisions",
       "sourceModules": [
         "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js",
@@ -4068,7 +4068,7 @@
       ]
     },
     {
-      "id": "RS_SINGLE_ACTIVE_SELL_RECALCULATION",
+      "id": "LEGACY_POSITION_REDUCER_SINGLE_ACTIVE_SELL_RECALCULATION",
       "title": "Legacy Position Reducer keeps one active SELL and recalculates coverage after each confirmed BUY fill",
       "sourceModules": [
         "src/bootstrap/start-harvester.js",
