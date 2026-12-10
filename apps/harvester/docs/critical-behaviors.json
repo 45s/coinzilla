@@ -5531,6 +5531,21 @@
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
+      "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.js",
+      "baseline": {
+        "lines": 82.77,
+        "branches": 75,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 70,
+        "functions": 95
+      },
+      "baselineRevision": "e80d999f315c7027b19faa40d226206844492fba",
+      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage workflow run 48600254680, Harvester job 149344472508. The source blob is unchanged at the current PR head."
+    },
+    {
       "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js",
       "baseline": {
         "lines": 97.71,
