@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
-import { evaluateRecoverySellerTransitionForMarket } from "./evaluate-transition-for-market.js"
+import { evaluateLegacyPositionReducerTransitionForMarket } from "./evaluate-transition-for-market.js"
 
 nodeTest("returns the Conservative result unchanged when the market has no Recovery Seller route", async () => {
   const conservativeResult = {
@@ -9,9 +9,9 @@ nodeTest("returns the Conservative result unchanged when the market has no Recov
       submittedOrders: [],
     },
   }
-  const result = await evaluateRecoverySellerTransitionForMarket({
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
     dependencies: {
-      recoverySellerPairs: {},
+      legacyPositionReducerPairs: {},
     },
     options: {
       symbol: "ADAUSDT",
@@ -24,14 +24,14 @@ nodeTest("returns the Conservative result unchanged when the market has no Recov
 
 nodeTest("combines a successful Recovery Seller result for its explicitly owned market", async () => {
   const calls = []
-  const result = await evaluateRecoverySellerTransitionForMarket({
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
     dependencies: {
-      recoverySellerPairs: {
+      legacyPositionReducerPairs: {
         RSUSDT: {
           enabled: true,
         },
       },
-      evaluateRecoverySellerTransition: async (options) => {
+      evaluateLegacyPositionReducerTransition: async (options) => {
         calls.push(options)
         return {
           ok: true,
@@ -53,5 +53,5 @@ nodeTest("combines a successful Recovery Seller result for its explicitly owned 
   })
 
   assert.equal(calls.length, 1, "The RS evaluator must run once for its explicitly owned market")
-  assert.equal(result.data.recoverySeller.submitted, true, "The combined result must retain the RS result")
+  assert.equal(result.data.legacyPositionReducer.submitted, true, "The combined result must retain the RS result")
 })
