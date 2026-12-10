@@ -1040,12 +1040,12 @@ test("fails closed when trading is enabled without a strategy shutdown participa
 
 test("does not apply Conservative policy to a different strategy participant", async () => {
   const calls = []
-  const recoverySeller = createSafeParticipant({
+  const legacyPositionReducer = createSafeParticipant({
     strategyId: "RECOVERY_SELLER",
     calls,
   })
   const fixture = createShutdown({
-    participants: [recoverySeller],
+    participants: [legacyPositionReducer],
     calls,
   })
 
