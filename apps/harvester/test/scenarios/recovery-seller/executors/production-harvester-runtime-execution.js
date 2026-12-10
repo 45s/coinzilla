@@ -1356,12 +1356,12 @@ function selectLegacyPositionReducerGraphOrders({ orders, definition }) {
     recoveryBuyOrder: findLatestScenarioOrder({
       orders,
       side: "BUY",
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     }),
     sellOrder: findLatestScenarioOrder({
       orders,
       side: "SELL",
-      strategyId: hasConcurrentStrategies ? StrategyId.RECOVERY_SELLER : undefined,
+      strategyId: hasConcurrentStrategies ? StrategyId.LEGACY_POSITION_REDUCER : undefined,
     }),
   }
 }
@@ -1478,7 +1478,7 @@ function createLegacyPositionReducerGraphBusinessState({ orders, definition, por
     rejectedRecoveryBuySubmissionCount: countRejectedScenarioOrders({
       orders,
       side: "BUY",
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     }),
     orders,
     orderIdentities: Object.freeze(projectLegacyPositionReducerGraphOrderIdentities({ scenarioContext })),
