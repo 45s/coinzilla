@@ -372,7 +372,7 @@ test("Scenario Runner host marks runtime simulation executable only with a facto
     strategyRegistrations: [{
       strategyId: "legacy-position-reducer",
       strategyKey: "RS",
-      strategyName: "Recovery Seller",
+      strategyName: "Legacy Position Reducer",
       scenarios: getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: legacyPositionReducerScenarioRegistry }),
     }],
     adapters: [adapter],
@@ -435,11 +435,11 @@ async function executeScenarioThroughApi({
   })
 }
 
-function assertCanonicalRecoverySellerInventory({ apiScenarios, canonicalScenarios }) {
+function assertCanonicalLegacyPositionReducerInventory({ apiScenarios, canonicalScenarios }) {
   assert.deepEqual(
     apiScenarios.map((scenario) => scenario.id).sort(),
     canonicalScenarios.map((scenario) => scenario.id).sort(),
-    "The public API must expose the complete canonical Recovery Seller scenario inventory.",
+    "The public API must expose the complete canonical Legacy Position Reducer scenario inventory.",
   )
   const executableCanonicalScenarios = canonicalScenarios.filter((scenario) => scenario.executable === true)
   const blockedCanonicalScenarios = canonicalScenarios.filter((scenario) => scenario.executable !== true)
@@ -501,7 +501,7 @@ async function loadWindowsScenarioInventory({ apiBase }) {
   const apiRegistration = catalogEnvelope.data.find((strategy) => strategy.strategyId === "legacy-position-reducer")
   assert.ok(apiRegistration,
     "The public RS catalogue must expose its canonical strategy registration.")
-  const scenarios = assertCanonicalRecoverySellerInventory({
+  const scenarios = assertCanonicalLegacyPositionReducerInventory({
     apiScenarios: apiRegistration.scenarios,
     canonicalScenarios,
   })
