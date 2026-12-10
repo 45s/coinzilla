@@ -18,7 +18,7 @@ export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
   },
   given: {
     ...firstPartialScenario.given,
-    businessSituation: "The initial 100 ARB Recovery Seller BUY has received 40 ARB and then 30 ARB; the exchange now confirms the remaining 30 ARB.",
+    businessSituation: "The initial 100 ARB Legacy Position Reducer BUY has received 40 ARB and then 30 ARB; the exchange now confirms the remaining 30 ARB.",
   },
   when:
     [
@@ -29,19 +29,19 @@ export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
       },
       {
         "type": "BUY_PARTIAL_FILL",
-        "strategyId": "RS_recoverySeller",
+        "strategyId": "legacy-position-reducer",
         "quantity": "40",
         "price": "0.997"
       },
       {
         "type": "BUY_PARTIAL_FILL",
-        "strategyId": "RS_recoverySeller",
+        "strategyId": "legacy-position-reducer",
         "quantity": "30",
         "price": "0.997"
       },
       {
         "type": "BUY_FILL",
-        "strategyId": "RS_recoverySeller"
+        "strategyId": "legacy-position-reducer"
       }
     ],
   inputSchema: {
@@ -52,7 +52,7 @@ export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
   },
   then: {
     decision: {
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       action: "BUY",
     },
     buyOrderSubmitted: true,
@@ -71,7 +71,7 @@ export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
           "executedQuantity": "100",
           "status": "FILLED",
           "type": "LIMIT_MAKER",
-          "strategyId": "RS_recoverySeller"
+          "strategyId": "legacy-position-reducer"
         },
         {
           "side": "SELL",
@@ -80,7 +80,7 @@ export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
           "executedQuantity": "0",
           "status": "CANCELED",
           "type": "LIMIT_MAKER",
-          "strategyId": "RS_recoverySeller"
+          "strategyId": "legacy-position-reducer"
         },
         {
           "side": "SELL",
@@ -89,7 +89,7 @@ export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
           "executedQuantity": "0",
           "status": "CANCELED",
           "type": "LIMIT_MAKER",
-          "strategyId": "RS_recoverySeller"
+          "strategyId": "legacy-position-reducer"
         },
         {
           "side": "SELL",
@@ -98,7 +98,7 @@ export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
           "executedQuantity": "0",
           "status": "OPEN",
           "type": "LIMIT_MAKER",
-          "strategyId": "RS_recoverySeller"
+          "strategyId": "legacy-position-reducer"
         }
       ],
     positionQuantities: ["100"],
@@ -112,7 +112,7 @@ export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
     "discard confirmed BUY fills when the remaining order is canceled or expires",
     "submit a recovery SELL from a nonterminal partial BUY or solely because the remaining BUY was canceled or expired",
     "apply any canonical BUY fill to the production Portfolio more than once",
-    "read or import the operator's live recoverySellerPairs configuration",
+    "read or import the operator's live legacyPositionReducerPairs configuration",
     "treat legacyPosition as exchange free balance or confirmed custody",
     "connect to a real exchange or submit a real exchange order",
   ],
