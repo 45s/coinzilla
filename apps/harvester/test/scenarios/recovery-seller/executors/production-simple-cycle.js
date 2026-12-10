@@ -1041,7 +1041,7 @@ function createScenarioTrace({ evidence }) {
     Object.freeze({
       id: "initial-buy",
       kind: "production-application",
-      label: "Dispatch the initial Recovery Seller BUY",
+      label: "Dispatch the initial Legacy Position Reducer BUY",
       source: "createLegacyPositionReducerRuntimeDispatch",
     }),
     Object.freeze({
@@ -1054,7 +1054,7 @@ function createScenarioTrace({ evidence }) {
     Object.freeze({
       id: "recovery-sell",
       kind: "production-application",
-      label: "Dispatch the mixed Recovery Seller SELL",
+      label: "Dispatch the mixed Legacy Position Reducer SELL",
       source: "createLegacyPositionReducerRuntimeDispatch",
     }),
     Object.freeze({
