@@ -593,8 +593,8 @@ function createProductionGates({ executionState, accounting, stopWorkflow, accou
     legacyPositionReducerStopWorkflow: stopWorkflow,
     getPortfolio: () => accounting.getPortfolio(),
     getAccountSnapshot,
-    getAdditionalTrackedBaseQuantity: () => [],
-    getAdditionalTrackedQuoteCashFlow: () => [],
+    getAdditionalTrackedBaseQuantity: (options) => accounting.getAdditionalTrackedBaseQuantity(options),
+    getAdditionalTrackedQuoteCashFlow: (options) => accounting.getAdditionalTrackedQuoteCashFlow(options),
     allocateOrderCommitments,
   })
   const canSubmit = createSubmissionGate({
