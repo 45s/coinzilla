@@ -2,8 +2,8 @@ import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../domain/strategies/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
-import { createRecoverySellerAccountingWorkflow } from "../../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
-import { createRecoverySellerRuntimeDispatch } from "../create-recovery-seller-runtime-dispatch.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
+import { createLegacyPositionReducerRuntimeDispatch } from "../create-legacy-position-reducer-runtime-dispatch.js"
 import { createAccountRuntimeRegistry } from "../../application/providers/account-runtime-registry.js"
 import { resolveBinanceProviderIdentity } from "../../domain/provider-identity.js"
 import {
@@ -13,7 +13,7 @@ import {
 
 const RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE = true
 
-function configureRecoverySellerRuntimeDispatch({
+function configureLegacyPositionReducerRuntimeDispatch({
   startup,
   context,
   legacyPositionReducerWorkflow,
@@ -25,7 +25,7 @@ function configureRecoverySellerRuntimeDispatch({
     legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
     acceptanceComplete: RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE,
   })
-  startup.evaluateLegacyPositionReducerTransition ??= createRecoverySellerRuntimeDispatch({
+  startup.evaluateLegacyPositionReducerTransition ??= createLegacyPositionReducerRuntimeDispatch({
     legacyPositionReducerWorkflow,
     legacyPositionReducerStopWorkflow: startup.legacyPositionReducerStopWorkflow,
     legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
@@ -78,10 +78,10 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
     }],
   })
   const accountRuntime = accountRuntimeRegistry.get(providerIdentity.providerInstanceId)
-  const legacyPositionReducerWorkflow = createRecoverySellerAccountingWorkflow({
+  const legacyPositionReducerWorkflow = createLegacyPositionReducerAccountingWorkflow({
     sharedState: accountRuntime.state,
     onOperationalStateExecutionFill: startup.onOperationalStateExecutionFill,
-    onOperationalStateRecoverySellerMixedSellReconciled: startup.onOperationalStateRecoverySellerMixedSellReconciled,
+    onOperationalStateLegacyPositionReducerMixedSellReconciled: startup.onOperationalStateLegacyPositionReducerMixedSellReconciled,
   })
   const context = {
     accountRuntime,
@@ -109,7 +109,7 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
   attachPortfolioWorkflowApi({ context })
   context.getMarketMetadata = ({ symbol } = {}) => context.marketMetadata.get(symbol)
   context.getAccountSnapshot = () => startup.accountSnapshotManagerRef.current?.getAccountSnapshot()
-  configureRecoverySellerRuntimeDispatch({
+  configureLegacyPositionReducerRuntimeDispatch({
     startup,
     context,
     legacyPositionReducerWorkflow,
