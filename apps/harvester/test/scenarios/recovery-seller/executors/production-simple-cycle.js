@@ -384,8 +384,6 @@ function createMixedSellEventReconciler({ accounting, sharedState }) {
       canonicalFillAllocations: allocations,
       minProfit: String(pairConfig.minProfit),
     })
-    if (result?.ok === true) {
-    }
     return result
   }
 }
@@ -435,7 +433,6 @@ function createOrderEventWorkflow({
   sharedState,
   offlineBroker,
   initialBuyPrice,
-  accountSnapshotRef,
 }) {
   const pauseCalls = []
   const workflow = makeOrderEventWorkflow({
@@ -623,7 +620,6 @@ function createIntegrationRuntime({
     sharedState,
     offlineBroker,
     initialBuyPrice,
-    accountSnapshotRef,
   })
   return {
     offlineBroker,
