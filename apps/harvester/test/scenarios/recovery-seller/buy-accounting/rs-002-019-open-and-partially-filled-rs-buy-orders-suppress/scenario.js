@@ -17,7 +17,7 @@ export const scenario = makeBuyCase({
               clientOrderId: "rs-buy-open",
               brokerOrderId: "broker-rs-open",
               ownership: {
-                strategyId: "RS_recoverySeller",
+                strategyId: "legacy-position-reducer",
                 purpose: "RECOVERY_BUY",
                 positionId: "rs-policy-position",
                 cycleId: "rs-policy-cycle",
@@ -35,7 +35,7 @@ export const scenario = makeBuyCase({
               clientOrderId: "rs-buy-partial",
               brokerOrderId: "broker-rs-partial",
               ownership: {
-                strategyId: "RS_recoverySeller",
+                strategyId: "legacy-position-reducer",
                 purpose: "RECOVERY_BUY",
                 positionId: "rs-policy-position",
                 cycleId: "rs-policy-cycle",
@@ -73,5 +73,5 @@ export const scenario = makeBuyCase({
     },
     rules: ["RS_BUY_ACTIVE_ORDER_GATE"],
       caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-019-open-and-partially-filled-rs-buy-orders-suppress/execution.test.js",
-    caseTestTitle: "RS-002-019 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+    caseTestTitle: "RS-002-019 executes its canonical Legacy Position Reducer BUY accounting behavior through HSR",
 })
