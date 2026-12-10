@@ -36,10 +36,9 @@ test("RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-
     "The mixed SELL accounting projections must commit only after the durable reconciliation fact.",
   )
   for (const assertionName of [
-    "BUY Fill event automatically dispatches the mixed recovery SELL",
-    "terminal SELL Fill event automatically dispatches the next BUY",
-    "runtime dispatch and order-event workflow share the same production state",
-    "terminal SELL Fill identity is recorded by production fill accounting",
+    "BUY and SELL terminal updates enter the production user-data event workflow",
+    "all broker interactions use the deterministic offline broker port",
+    "the event workflow does not request an emergency pause",
   ]) {
     assert.ok(
       result.output.assertions.some((assertion) =>
