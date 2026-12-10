@@ -84,6 +84,7 @@ export {
 }
 export { defineScenario } from "../../shared/define-scenario.js"
 export { validateLegacyPositionReducerScenarioRegistry } from "./validate-registry.js"
+export { validateLegacyPositionReducerScenarioRegistry as validateRecoverySellerScenarioRegistry } from "./validate-registry.js"
 
 export {
   authorizationCustodyScenarios,
@@ -105,3 +106,6 @@ export const legacyPositionReducerScenarioRegistry = Object.freeze([
 // Compatibility exports for existing scenario catalog consumers.
 export const recoverySellerScenarioRegistry = legacyPositionReducerScenarioRegistry
 export const recoverySellerMixedSellPlanningScenarios = legacyPositionReducerMixedSellPlanningScenarios
+
+export const recoverySellerProductionBuyFillScenarios = legacyPositionReducerProductionBuyFillScenarios
+export const recoverySellerBuyAccountingScenarios = legacyPositionReducerBuyAccountingScenarios
