@@ -4019,7 +4019,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
-          "name": "keeps RS SELL admission closed while STOP persistence is pending",
+          "name": "keeps LPR SELL admission closed while STOP persistence is pending",
           "kind": "failure"
         },
         {
@@ -5338,6 +5338,36 @@
       }
     },
     {
+      "path": "src/domain/strategies/recovery-seller/calculate-profitability.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/calculate-sell-plan.js",
+      "baseline": {
+        "lines": 99.04,
+        "branches": 94.23,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
       "path": "src/domain/strategies/recovery-seller/cycle-state.js",
       "baseline": {
         "lines": 93.21,
@@ -5378,6 +5408,81 @@
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
+      "path": "src/domain/strategies/recovery-seller/evaluate-sell-decision.js",
+      "baseline": {
+        "lines": 97.46,
+        "branches": 92.41,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/lifecycle-decision.js",
+      "baseline": {
+        "lines": 89.6,
+        "branches": 86.27,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 85,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/lifecycle-state.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js",
+      "baseline": {
+        "lines": 97.71,
+        "branches": 92.86,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js",
+      "baseline": {
+        "lines": 87.3,
+        "branches": 80.77,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 80,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
       "path": "src/domain/strategies/recovery-seller/recovery-seller-accounting-error.js",
       "baseline": {
         "lines": 100,
@@ -5413,6 +5518,21 @@
         "lines": 100,
         "branches": 81.82,
         "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/stop-decision.js",
+      "baseline": {
+        "lines": 98.09,
+        "branches": 95.08,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
@@ -6001,6 +6121,21 @@
         "branches": 90.53,
         "functions": 100
       }
+    },
+    {
+      "path": "src/use-cases/record-order-submission-outcome.js",
+      "baseline": {
+        "lines": 91.81,
+        "branches": 78.79,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
       "path": "src/use-cases/record-safety-control-facts.js",
