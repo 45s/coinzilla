@@ -2024,7 +2024,7 @@
         },
         {
           "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
-          "name": "projects legacy and structured Recovery Seller STOP operator actions without account-wide bypass",
+          "name": "projects legacy and structured Legacy Position Reducer STOP operator actions without account-wide bypass",
           "kind": "failure"
         },
         {
@@ -2039,7 +2039,7 @@
         },
         {
           "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
-          "name": "rejects structured user-data resolution when the Recovery Seller STOP reason has conflicting provenance",
+          "name": "rejects structured user-data resolution when the Legacy Position Reducer STOP reason has conflicting provenance",
           "kind": "failure"
         },
         {
@@ -2049,7 +2049,7 @@
         },
         {
           "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
-          "name": "keeps Recovery Seller STOP reason with user-data provenance unresolved",
+          "name": "keeps Legacy Position Reducer STOP reason with user-data provenance unresolved",
           "kind": "failure"
         },
         {
@@ -2551,7 +2551,7 @@
         },
         {
           "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
-          "name": "projects legacy and structured Recovery Seller STOP operator actions without account-wide bypass",
+          "name": "projects legacy and structured Legacy Position Reducer STOP operator actions without account-wide bypass",
           "kind": "integration"
         },
         {
