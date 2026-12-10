@@ -68,7 +68,7 @@ Each graph branch must receive a fresh production composition with its own portf
 
 This boundary applies repository-wide to every AI agent, coding assistant, human contributor, and automation. The owning domain's scenario playbook may define where its scenarios live, but it may not move scenario content into runner infrastructure.
 
-## Recovery Seller scenario work — mandatory
+## Legacy Position Reducer scenario work — mandatory
 
 For any Recovery Seller domain-scenario task, read [recovery-seller-scenario-testing.md](./docs/domain/legacy-position-reducer-scenario-testing.md) and the live [RS scenario matrix, issue #1780](https://github.com/45s/coinzilla/issues/1780) before editing. The playbook owns the RS-001…RS-010 family/subcase schema, A–K matrix crosswalk, file trees, domain/application boundaries, canonical fixture and fake-port contracts, independent financial oracles, test registration/commands, evidence requirements and phased delivery.
 
@@ -153,7 +153,7 @@ For per-case folders, the strategy registry must discover canonical `scenario.js
 
 ## Strategy application ownership and test boundaries
 
-- Strategy-specific application workflows belong under `src/use-cases/strategies/<canonical-strategy-id>/`, not directly under the generic `src/use-cases/` root. Canonical application folders are `coin-grabber-aggressive/`, `coin-grabber-conservative/`, and `recovery-seller/`. Do not create a generic `aggressive/` application folder; `aggressive/` under `src/domain/strategies/` is a separate domain-model namespace and remains valid.
+- Strategy-specific application workflows belong under `src/use-cases/strategies/<canonical-strategy-id>/`, not directly under the generic `src/use-cases/` root. Canonical application folders are `coin-grabber-aggressive/`, `coin-grabber-conservative/`, and `recovery-seller/`. The latter remains the stable module namespace for the Legacy Position Reducer bounded context; it is not a runtime, configuration, or persisted strategy identifier (those use `legacy-position-reducer`). Do not create a generic `aggressive/` application folder; `aggressive/` under `src/domain/strategies/` is a separate domain-model namespace and remains valid.
 - The generic use-case root is reserved for genuinely cross-strategy application contracts (for example account-wide Portfolio serialization, shared order execution/commitments, event reconciliation and evaluation admission). A caller using a shared service does not make the caller's strategy policy shared.
 - Strategy use-case modules must have directly colocated `.test.js` files. Keep the tests in the same bounded context as the production module; cross-strategy integration/HSR tests remain in the scenario test tree.
 - Bootstrap modules compose strategy-owned use cases and infrastructure. They may import strategy modules to wire production runtime, but must not become owners of strategy policy or accounting rules.
