@@ -33,5 +33,5 @@ export const scenario = makeBuyCase({
     },
     rules: ["RS_BUY_INTENT_CONTRACT"],
       caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-003-the-buy-policy-produces-the-exact-canonical-init/execution.test.js",
-    caseTestTitle: "RS-002-003 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+    caseTestTitle: "RS-002-003 executes its canonical Legacy Position Reducer BUY accounting behavior through HSR",
 })
