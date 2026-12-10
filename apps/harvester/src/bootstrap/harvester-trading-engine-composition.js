@@ -22,10 +22,10 @@ function createRecoveredTradingEngineState(recoveredState) {
 }
 
 export function assertRecoverySellerRuntimeAcceptance({
-  recoverySellerPairs,
+  legacyPositionReducerPairs,
   acceptanceComplete = false,
 } = {}) {
-  if (Object.keys(recoverySellerPairs ?? {}).length === 0) {
+  if (Object.keys(legacyPositionReducerPairs ?? {}).length === 0) {
     return
   }
   if (acceptanceComplete !== true) {
@@ -34,10 +34,10 @@ export function assertRecoverySellerRuntimeAcceptance({
 }
 
 export function assertRecoverySellerEvaluatorConfigured({
-  recoverySellerPairs,
+  legacyPositionReducerPairs,
   evaluateRecoverySellerTransition,
 } = {}) {
-  if (Object.keys(recoverySellerPairs ?? {}).length === 0) {
+  if (Object.keys(legacyPositionReducerPairs ?? {}).length === 0) {
     return
   }
   if (typeof evaluateRecoverySellerTransition !== "function") {
@@ -122,7 +122,7 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     getRecoverySellerSellPlan: options.getRecoverySellerSellPlan,
     getAdditionalTrackedBaseQuantity: options.getAdditionalTrackedBaseQuantity,
     getAdditionalTrackedQuoteCashFlow: options.getAdditionalTrackedQuoteCashFlow,
-    recoverySellerPairs: options.recoverySellerPairs,
+    legacyPositionReducerPairs: options.legacyPositionReducerPairs,
     aggressivePairs: options.aggressivePairs ?? {},
     aggressiveAcceptanceComplete: options.aggressiveAcceptanceComplete === true,
     getAggressiveGridState: options.getAggressiveGridState,
