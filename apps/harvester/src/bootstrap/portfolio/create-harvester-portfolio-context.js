@@ -11,7 +11,7 @@ import {
   assertLegacyPositionReducerRuntimeAcceptance,
 } from "../harvester-runtime-setup.js"
 
-const RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE = true
+const LEGACY_POSITION_REDUCER_RUNTIME_ACCEPTANCE_COMPLETE = true
 
 function configureLegacyPositionReducerRuntimeDispatch({
   startup,
@@ -23,7 +23,7 @@ function configureLegacyPositionReducerRuntimeDispatch({
   }
   assertLegacyPositionReducerRuntimeAcceptance({
     legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
-    acceptanceComplete: RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE,
+    acceptanceComplete: LEGACY_POSITION_REDUCER_RUNTIME_ACCEPTANCE_COMPLETE,
   })
   startup.evaluateLegacyPositionReducerTransition ??= createLegacyPositionReducerRuntimeDispatch({
     legacyPositionReducerWorkflow,
