@@ -260,7 +260,7 @@ export function applyReconciledMixedSellOrder({
     canonicalFillAllocations,
   })
 
-  if (reconciliation?.orderOwnership?.strategyId !== StrategyId.RECOVERY_SELLER) {
+  if (reconciliation?.orderOwnership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
     fail({
       code: "RS_MIXED_SELL_RECONCILIATION_ORDER_OWNERSHIP_MISMATCH",
       message: "Atomic mixed SELL accounting requires Recovery Seller order ownership.",
