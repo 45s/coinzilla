@@ -87,7 +87,7 @@ function createDispatchFixture({ evaluateBuyDecision, evaluateSellDecision, onSu
         latchCount += 1
       },
     }),
-    recoverySellerPairs: {
+    legacyPositionReducerPairs: {
       [symbol]: pairConfig,
     },
     getRecoverySellerMarketMetadata: async () => marketMetadata,
