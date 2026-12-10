@@ -5,11 +5,11 @@ import { OrderRegistry } from "../../orders/order-registry.js"
 
 const NON_EMPTY = (value) => typeof value === "string" && value.trim().length > 0
 
-/** A fail-closed Recovery Seller mixed-SELL reconciliation failure. */
+/** A fail-closed Legacy Position Reducer mixed-SELL reconciliation failure. */
 export class MixedSellFillReconciliationError extends SystemCustomError {
   /**
    * @param {object} options
-   * @param {string} options.code Stable RS reconciliation error code.
+   * @param {string} options.code Stable LPR reconciliation error code.
    * @param {string} options.message Actionable failure description.
    * @param {Error} [options.cause] Original validation failure, when available.
    * @param {Record<string, string|number|boolean|null>} [options.context] Safe diagnostic facts.
@@ -97,7 +97,7 @@ function resolveOrderOwnership({ order, orderRegistry }) {
       !NON_EMPTY(ownership.cycleId)) {
     fail({
       code: "RS_MIXED_SELL_RECONCILIATION_ORDER_OWNERSHIP_MISMATCH",
-      message: "Mixed SELL order must have registered Recovery Seller Position, purpose and cycle ownership.",
+      message: "Mixed SELL order must have registered Legacy Position Reducer Position, purpose and cycle ownership.",
     })
   }
   return Object.freeze({
@@ -137,7 +137,7 @@ function createState({
 }
 
 /**
- * Create immutable staging state for one registered Recovery Seller SELL order.
+ * Create immutable staging state for one registered Legacy Position Reducer SELL order.
  * This does not apply Portfolio fills, debit shared custody, decrement legacy
  * inventory or mark a cycle complete.
  *
@@ -317,7 +317,7 @@ function assertReconciliationState({ reconciliation, alreadyReconciled }) {
       !Array.isArray(reconciliation.allocations)) {
     fail({
       code: "RS_MIXED_SELL_RECONCILIATION_INVALID_STATE",
-      message: "Only a staging or already reconciled Recovery Seller SELL can accept terminal reconciliation.",
+      message: "Only a staging or already reconciled Legacy Position Reducer SELL can accept terminal reconciliation.",
     })
   }
 }
@@ -341,7 +341,7 @@ function assertTerminalOrderIdentity({ reconciliation, terminalOrder, orderRegis
   if (!sameOrder || !sameOwnership) {
     fail({
       code: "RS_MIXED_SELL_RECONCILIATION_ORDER_OWNERSHIP_MISMATCH",
-      message: "Terminal order identity or immutable Recovery Seller ownership differs from the staged order.",
+      message: "Terminal order identity or immutable Legacy Position Reducer ownership differs from the staged order.",
     })
   }
 }
