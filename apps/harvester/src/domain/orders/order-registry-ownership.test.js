@@ -48,18 +48,18 @@ function makeOrder({
   })
 }
 
-const recoverySellerOwnership = Object.freeze({
+const legacyPositionReducerOwnership = Object.freeze({
   strategyId: "RS_recoverySeller",
   positionId: "position:rs:zrousdt",
   purpose: "LEGACY_RECOVERY_SELL",
   cycleId: "rs-cycle-0001",
 })
 
-test("normalizes historical Recovery Seller ownership to immutable LPR identity when a pending order is registered", () => {
+test("normalizes historical Legacy Position Reducer ownership to immutable LPR identity when a pending order is registered", () => {
   const pendingOrder = makeOrder()
   const registered = OrderRegistry.empty().registerPending({
     order: pendingOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   })
 
   const ownership = registered.registry.getOwnership({
@@ -70,9 +70,9 @@ test("normalizes historical Recovery Seller ownership to immutable LPR identity 
   assert.deepEqual(ownership, {
     clientOrderId: pendingOrder.clientOrderId,
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    positionId: recoverySellerOwnership.positionId,
-    purpose: recoverySellerOwnership.purpose,
-    cycleId: recoverySellerOwnership.cycleId,
+    positionId: legacyPositionReducerOwnership.positionId,
+    purpose: legacyPositionReducerOwnership.purpose,
+    cycleId: legacyPositionReducerOwnership.cycleId,
   }, "The order registry must retain the exact originating strategy, Position, purpose and cycle identity.")
   assert.equal(Object.isFrozen(ownership), true, "Order ownership metadata must be immutable after registration.")
   assert.equal(Object.isFrozen(registered.registry.value.ownerships[0]), true, "Serialized ownership metadata must not expose a mutable registry record.")
@@ -84,7 +84,7 @@ test("attaches the exchange broker order identity to the original immutable owne
   })
   const registered = OrderRegistry.empty().registerPending({
     order: pendingOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   }).registry
   const acknowledgedOrder = makeOrder({
     clientOrderId: pendingOrder.clientOrderId,
@@ -103,7 +103,7 @@ test("attaches the exchange broker order identity to the original immutable owne
   assert.equal(ownership.clientOrderId, pendingOrder.clientOrderId, "Broker lookup must resolve to Harvester's original client order identity.")
   assert.equal(ownership.brokerOrderId, "broker-rs-ack", "The immutable ownership record must retain the exchange-assigned broker order identity.")
   assert.equal(ownership.strategyId, StrategyId.LEGACY_POSITION_REDUCER, "Acknowledgement must not change the strategy that owns the order.")
-  assert.equal(ownership.positionId, recoverySellerOwnership.positionId, "Acknowledgement must not change the Position attributed to the order.")
+  assert.equal(ownership.positionId, legacyPositionReducerOwnership.positionId, "Acknowledgement must not change the Position attributed to the order.")
 })
 
 test("preserves order ownership when Binance reports a different client ID for a known broker order", () => {
@@ -112,7 +112,7 @@ test("preserves order ownership when Binance reports a different client ID for a
   })
   const registered = OrderRegistry.empty().registerPending({
     order: pendingOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   }).registry
   const acknowledgedOrder = makeOrder({
     clientOrderId: pendingOrder.clientOrderId,
@@ -161,13 +161,13 @@ test("rejects conflicting ownership when a client order identity is reused", () 
   })
   const registered = OrderRegistry.empty().registerPending({
     order: pendingOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   }).registry
 
   assert.throws(() => registered.registerPending({
     order: pendingOrder,
     ownership: {
-      ...recoverySellerOwnership,
+      ...legacyPositionReducerOwnership,
       strategyId: "CG_coinGrabber",
       positionId: "position:cg:zrousdt",
     },
@@ -180,7 +180,7 @@ test("preserves strategy ownership through ambiguous submission and cancellation
   })
   const registered = OrderRegistry.empty().registerPending({
     order: pendingOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   }).registry
   const submissionUnknown = registered.markUnknown({
     clientOrderId: pendingOrder.clientOrderId,
@@ -204,7 +204,7 @@ test("preserves strategy ownership through ambiguous submission and cancellation
   assert.equal(acknowledged.applied, true, "A later matching broker report must resolve the submission without replacing its owner.")
   assert.equal(cancellationUnknown.ok, true, "An ambiguous cancellation must retain the exchange order as UNKNOWN.")
   assert.equal(ownership.strategyId, StrategyId.LEGACY_POSITION_REDUCER, "Neither submission nor cancellation ambiguity may change the strategy owner.")
-  assert.equal(ownership.positionId, recoverySellerOwnership.positionId, "Both ambiguous lifecycle transitions must preserve the originating Position.")
+  assert.equal(ownership.positionId, legacyPositionReducerOwnership.positionId, "Both ambiguous lifecycle transitions must preserve the originating Position.")
   assert.equal(ownership.brokerOrderId, "broker-rs-unknown-lifecycle", "The exchange identity must remain attached throughout an ambiguous cancellation.")
 })
 
@@ -214,7 +214,7 @@ test("removes ownership together with a pending order that is safely deferred be
   })
   const registered = OrderRegistry.empty().registerPending({
     order: pendingOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   }).registry
 
   const removed = registered.removePending({
@@ -266,12 +266,12 @@ test("rejects lookups whose client and broker identities refer to different orde
   })
   const firstRegistered = OrderRegistry.empty().registerPending({
     order: firstOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   })
   const secondRegistered = firstRegistered.registry.registerPending({
     order: secondOrder,
     ownership: {
-      ...recoverySellerOwnership,
+      ...legacyPositionReducerOwnership,
       positionId: "position:rs:second",
     },
   })
