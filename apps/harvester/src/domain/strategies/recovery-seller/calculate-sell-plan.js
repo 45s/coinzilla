@@ -505,7 +505,7 @@ function prepareSellPlanQuantities({
 }
 
 /**
- * Plan one RS SELL whose recovery, legacy and combined proceeds targets pass independently.
+ * Plan one LPR SELL whose recovery, legacy and combined proceeds targets pass independently.
  *
  * configuredLegacyQuantity is the per-cycle slice. legacyRemainingQuantity is
  * the authorized remainder. verifiedUnreservedLegacyQuantity must be supplied
@@ -559,7 +559,7 @@ function calculateSellPlanEconomics({
 }
 
 /**
- * Plan one RS SELL whose recovery, legacy and combined proceeds targets pass independently.
+ * Plan one LPR SELL whose recovery, legacy and combined proceeds targets pass independently.
  *
  * configuredLegacyQuantity is the per-cycle slice. legacyRemainingQuantity is
  * the authorized remainder. verifiedUnreservedLegacyQuantity must be supplied
@@ -572,7 +572,7 @@ function calculateSellPlanEconomics({
  * profitability is used. Quote/base/third-asset fee assumptions are planning
  * inputs; actual fill commissions remain authoritative for final accounting.
  */
-export function calculateRecoverySellerSellPlan({
+export function calculateLegacyPositionReducerSellPlan({
   recoveryQuantity,
   configuredLegacyQuantity,
   legacyRemainingQuantity,
