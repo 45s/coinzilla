@@ -23,6 +23,7 @@ import {
   createLegacyPositionAccounting,
 } from "../../../../src/domain/strategies/recovery-seller/legacy-position.js"
 import { createLegacyPositionReducerRuntimeDispatch } from "../../../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js"
+import { evaluateLegacyPositionReducerBuyDecision } from "../../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 import { createLegacyPositionReducerOrderSubmitter } from "../../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js"
 import { createLegacyPositionReducerStopWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
@@ -629,10 +630,7 @@ async function assertAppliedBuyFill({ fixture, order, ownership }) {
     },
   })
   assert.equal(applied.ok, true, `BUY fill event failed: ${JSON.stringify(applied)}`)
-  assert.equal(fixture.accounting.getOrderRegistry().getOwnership({
-    clientOrderId: order.clientOrderId,
-  })?.strategyId, "legacy-position-reducer",
-  "The reconciled BUY must retain canonical Legacy Position Reducer ownership.")
+  assertLegacyPositionReducerOrderOwnership({ accounting: fixture.accounting, order })
   assert.equal(fixture.accounting.getBuyExecutionQuantity({
     cycleId: "integration-cycle-1",
   }), "5")
@@ -652,6 +650,14 @@ async function assertAppliedBuyFill({ fixture, order, ownership }) {
     terminalOrder,
   }
 }
+function assertLegacyPositionReducerOrderOwnership({ accounting, order }) {
+  const ownership = accounting.getOrderRegistry().getOwnership({
+    clientOrderId: order.clientOrderId,
+  })
+  assert.equal(ownership?.strategyId, "legacy-position-reducer",
+    "The order must retain canonical Legacy Position Reducer ownership.")
+}
+
 function createFilledOrder({
   order,
   executedQuantity,
@@ -783,10 +789,7 @@ async function reconcileRecoverySellFill({
     },
   })
   assert.equal(result.ok, true, `Next BUY dispatch failed: ${JSON.stringify(result)}`)
-  assert.equal(fixture.accounting.getOrderRegistry().getOwnership({
-    clientOrderId: order.clientOrderId,
-  })?.strategyId, "legacy-position-reducer",
-  "The terminal SELL must retain canonical Legacy Position Reducer ownership.")
+  assertLegacyPositionReducerOrderOwnership({ accounting: fixture.accounting, order })
   const cycleOutcome = fixture.accounting.getCycleOutcome({ cycleId })
   const reservation = fixture.accounting.getReservedSellCycle({ cycleId })
   const durableMixedSellRecorded = fixture.store.records.some(({ factType }) =>
