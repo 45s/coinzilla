@@ -21,7 +21,7 @@ const market = new Market({
 
 function makeOrder({ status = "FILLED", executedQuantity = "5" } = {}) {
   return new CanonicalOrder({
-    clientOrderId: "rs-sell-1",
+    clientOrderId: "lpr-sell-1",
     brokerOrderId: "broker-sell-1",
     market,
     side: "SELL",
@@ -46,7 +46,7 @@ function makeOrder({ status = "FILLED", executedQuantity = "5" } = {}) {
   })
 }
 
-function makeFill({ clientOrderId = "rs-sell-1", brokerOrderId = "broker-sell-1", tradeId = "trade-1" } = {}) {
+function makeFill({ clientOrderId = "lpr-sell-1", brokerOrderId = "broker-sell-1", tradeId = "trade-1" } = {}) {
   return new Fill({
     tradeId,
     brokerOrderId,
@@ -71,13 +71,13 @@ function makeFill({ clientOrderId = "rs-sell-1", brokerOrderId = "broker-sell-1"
 }
 
 const ownership = {
-  strategyId: StrategyId.RECOVERY_SELLER,
+  strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   purpose: "RECOVERY_SELL",
-  cycleId: "rs-cycle-1",
-  positionId: "rs-position-1",
+  cycleId: "lpr-cycle-1",
+  positionId: "lpr-position-1",
 }
 
-test("persists a durable reconciliation boundary for the exact terminal RS SELL and fill set", async () => {
+test("persists a durable reconciliation boundary for the exact terminal LPR SELL and fill set", async () => {
   let appended
   const result = await recordLegacyPositionReducerMixedSellReconciled({
     operationalStateStore: {
@@ -97,7 +97,7 @@ test("persists a durable reconciliation boundary for the exact terminal RS SELL 
   })
 
   assert.equal(result.ok, true, "A complete canonical terminal SELL must persist its reconciliation boundary.")
-  assert.equal(appended.factType, "RECOVERY_SELLER_MIXED_SELL_RECONCILED", "The writer must append the dedicated RS reconciliation fact.")
+  assert.equal(appended.factType, "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED", "The writer must append the canonical LPR reconciliation fact.")
   assert.equal(appended.data.terminalStatus, "FILLED", "The fact must preserve the terminal broker order status.")
   assert.deepEqual(appended.data.appliedFillIds, [makeFill().id], "The fact must bind the exact canonical SELL fill set.")
   assert.equal(appended.data.accountingApplied, true, "The fact may only be written after both accounting projections commit.")
@@ -105,7 +105,7 @@ test("persists a durable reconciliation boundary for the exact terminal RS SELL 
 })
 
 
-test("persists a durable boundary for an explicitly unfilled terminal RS SELL", async () => {
+test("persists a durable boundary for an explicitly unfilled terminal LPR SELL", async () => {
   let appended
   const result = await recordLegacyPositionReducerMixedSellReconciled({
     operationalStateStore: {
