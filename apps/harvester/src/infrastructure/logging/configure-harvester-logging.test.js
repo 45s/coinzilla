@@ -809,7 +809,7 @@ function assertStrategyOrderLifecycleLines(written) {
   assert.doesNotMatch(lines[0], /\| Client:|Client order ID:/)
   assert.equal(
     lines[1],
-    "19:14:53 🔴 RS CANCELLED #1341115 ADAUSDT SELL 49.90 @ 0.15410 | Executed: 20 | Cancelled: 29.90",
+    "19:14:53 🟣 LPR CANCELLED #1341115 ADAUSDT SELL 49.90 @ 0.15410 | Executed: 20 | Cancelled: 29.90",
   )
 }
 
@@ -871,7 +871,7 @@ test("prints strategy markers with one separator and omits the decorative SYS ma
   )
   assert.doesNotMatch(
     written,
-    /⚪ SYS|🪙CG|🔴RS/,
+    /⚪ SYS|🪙CG|🟣LPR/,
     "The console must not print the decorative SYS marker or concatenate strategy icons and labels.",
   )
   output.destroy()
@@ -903,7 +903,7 @@ test("does not suppress identical messages from different strategies", () => {
   }
   assert.equal((written.match(/Strategy transition evaluated/g) ?? []).length, 2)
   assert.match(written, /🟡 CG Strategy transition evaluated/)
-  assert.match(written, /🔴 RS Strategy transition evaluated/)
+  assert.match(written, /🟣 LPR Strategy transition evaluated/)
   output.destroy()
 })
 
