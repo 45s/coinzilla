@@ -36,19 +36,19 @@ async function latchRecoverySellerSubmissionFailure({
   })
 }
 
-async function latchRecoverySellerOrderSafetyStop({
-  recoverySellerStopWorkflow,
+async function latchLegacyPositionReducerOrderSafetyStop({
+  legacyPositionReducerStopWorkflow,
   order,
   reason,
   error,
 } = {}) {
-  if (typeof recoverySellerStopWorkflow?.latch !== "function") {
+  if (typeof legacyPositionReducerStopWorkflow?.latch !== "function") {
     return toResult({
-      error: new Error("Recovery Seller order safety STOP requires the durable global STOP workflow"),
+      error: new Error("Legacy Position Reducer order safety STOP requires the durable global STOP workflow"),
     })
   }
-  return recoverySellerStopWorkflow.latch({
-    explanation: `Recovery Seller safety STOP (${reason}): ${error?.message ?? String(error)}`,
+  return legacyPositionReducerStopWorkflow.latch({
+    explanation: `Legacy Position Reducer safety STOP (${reason}): ${error?.message ?? String(error)}`,
     orderIdentity: {
       clientOrderId: order.clientOrderId,
       ...(typeof order.brokerOrderId === "string" && order.brokerOrderId.trim()
@@ -70,14 +70,14 @@ export function createConservativeEngineOrderEventContext({ context, createOwned
     updateAggressiveTradingAccounting: dependencies.updateAggressiveTradingAccounting,
     reconcileAggressiveGridBuyOrderTerminal: dependencies.reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal: dependencies.reconcileAggressiveGridSellOrderTerminal,
-    updateRecoverySellerAccounting: dependencies.updateRecoverySellerAccounting,
+    updateLegacyPositionReducerAccounting: dependencies.updateLegacyPositionReducerAccounting ?? dependencies.updateRecoverySellerAccounting,
     recordBuyExecutionFill: context.recordBuyExecutionFill,
     recordSellExecutionFill: context.recordSellExecutionFill,
     pause: context.pause,
     resolveRecoveryManagedCancellation: context.resolveRecoveryManagedCancellation,
     cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
     refreshAccountSnapshot: dependencies.refreshAccountSnapshot,
-    getRecoverySellerSellPlan: dependencies.getRecoverySellerSellPlan,
+    getLegacyPositionReducerSellPlan: dependencies.getLegacyPositionReducerSellPlan ?? dependencies.getRecoverySellerSellPlan,
     evaluateLatestTransition: context.evaluateLatestTransition,
     getReconciledBuyExecutionPrice: context.getReconciledBuyExecutionPrice,
     assertReconciledSellExecution: context.assertReconciledSellExecution,
@@ -86,10 +86,10 @@ export function createConservativeEngineOrderEventContext({ context, createOwned
     isStopping: dependencies.isStopping,
     onUnownedExternalOrderObserved: dependencies.onUnownedExternalOrderObserved,
     isCurrentProcessClientOrderId: context.submit?.isCurrentProcessClientOrderId,
-    reconcileRecoverySellerMixedSell: dependencies.recoverySellerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder,
-    latchRecoverySellerStop: ({ order, reason, error } = {}) =>
-      latchRecoverySellerOrderSafetyStop({
-        recoverySellerStopWorkflow: dependencies.recoverySellerStopWorkflow,
+    reconcileLegacyPositionReducerMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder ?? dependencies.recoverySellerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder,
+    latchLegacyPositionReducerStop: ({ order, reason, error } = {}) =>
+      latchLegacyPositionReducerOrderSafetyStop({
+        legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
         order,
         reason,
         error,

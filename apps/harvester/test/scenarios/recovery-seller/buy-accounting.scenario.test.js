@@ -1298,3 +1298,6 @@ for (const scenario of recoverySellerBuyAccountingScenarios.filter((item) => ite
       `${scenario.id} must match its independent BUY accounting oracle.`)
   })
 }
+
+export const legacyPositionReducerBuyApplicationHandlers = recoverySellerBuyApplicationHandlers
+export const legacyPositionReducerBuyDomainHandlers = recoverySellerBuyDomainHandlers
