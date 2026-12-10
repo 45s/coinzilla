@@ -630,7 +630,10 @@ async function assertAppliedBuyFill({ fixture, order, ownership }) {
     },
   })
   assert.equal(applied.ok, true, `BUY fill event failed: ${JSON.stringify(applied)}`)
-  assertLegacyPositionReducerOrderOwnership({ accounting: fixture.accounting, order })
+  assertLegacyPositionReducerOrderOwnership({
+    accounting: fixture.accounting,
+    order,
+  })
   assert.equal(fixture.accounting.getBuyExecutionQuantity({
     cycleId: "integration-cycle-1",
   }), "5")
@@ -789,7 +792,10 @@ async function reconcileRecoverySellFill({
     },
   })
   assert.equal(result.ok, true, `Next BUY dispatch failed: ${JSON.stringify(result)}`)
-  assertLegacyPositionReducerOrderOwnership({ accounting: fixture.accounting, order })
+  assertLegacyPositionReducerOrderOwnership({
+    accounting: fixture.accounting,
+    order,
+  })
   const cycleOutcome = fixture.accounting.getCycleOutcome({ cycleId })
   const reservation = fixture.accounting.getReservedSellCycle({ cycleId })
   const durableMixedSellRecorded = fixture.store.records.some(({ factType }) =>
