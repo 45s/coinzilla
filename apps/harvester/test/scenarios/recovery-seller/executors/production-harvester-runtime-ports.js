@@ -194,9 +194,9 @@ function resolveScenarioMarketConfiguration({ definition } = {}) {
     return undefined
   }
   const pairEntries = Object.entries(configuration.pairs ?? {})
-  if (configuration.strategy !== "RS_recoverySeller" ||
+  if (configuration.strategy !== "legacy-position-reducer" ||
       configuration.enabled !== true || pairEntries.length !== 1) {
-    throw new TypeError("HSR requires one enabled, scenario-owned Recovery Seller pair configuration.")
+    throw new TypeError("HSR requires one enabled, scenario-owned Legacy Position Reducer pair configuration.")
   }
   const [[symbol]] = pairEntries
   const marketEvent = definition.when?.find((event) => event.type === "MARKET_TICK")
@@ -328,7 +328,7 @@ function createScenarioMarket({ input }) {
 }
 
 
-function createScenarioRecoverySellerPairs({ configuration, input }) {
+function createScenarioLegacyPositionReducerPairs({ configuration, input }) {
   if (!configuration) {
     return {
       [input.symbol]: {
@@ -355,9 +355,9 @@ function createScenarioRecoverySellerPairs({ configuration, input }) {
     }
   }
   const pairEntries = Object.entries(configuration.pairs ?? {})
-  if (configuration.strategy !== "RS_recoverySeller" ||
+  if (configuration.strategy !== "legacy-position-reducer" ||
       configuration.enabled !== true || pairEntries.length !== 1) {
-    throw new TypeError("HSR requires the complete Recovery Seller configuration owned by the canonical scenario.")
+    throw new TypeError("HSR requires the complete Legacy Position Reducer configuration owned by the canonical scenario.")
   }
   const pairs = structuredClone(configuration.pairs)
   for (const pair of Object.values(pairs)) {
@@ -369,7 +369,7 @@ function createScenarioRecoverySellerPairs({ configuration, input }) {
 }
 
 function createScenarioOperationalConfig({ definition, input }) {
-  const pairs = createScenarioRecoverySellerPairs({
+  const pairs = createScenarioLegacyPositionReducerPairs({
     configuration: definition?.given?.configuration,
     input,
   })
@@ -383,7 +383,7 @@ function createScenarioOperationalConfig({ definition, input }) {
         },
         pairs: {},
       },
-      RS_recoverySeller: {
+      legacy-position-reducer: {
         enabled: true,
         pairs,
       },
@@ -1010,7 +1010,7 @@ function createHarvesterStartupOptions({
         symbol: input.symbol,
       }] : []),
       {
-        strategyId: "RS_recoverySeller",
+        strategyId: "legacy-position-reducer",
         symbol: input.symbol,
       },
     ],
@@ -1018,7 +1018,7 @@ function createHarvesterStartupOptions({
   }
 }
 
-export async function createRecoverySellerHarvesterRuntimeOptions({
+export async function createLegacyPositionReducerHarvesterRuntimeOptions({
   definition,
   runId,
   input,
