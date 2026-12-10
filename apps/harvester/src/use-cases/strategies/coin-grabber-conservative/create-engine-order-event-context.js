@@ -16,11 +16,12 @@ export async function latchLegacyPositionReducerSubmissionFailure({
       error: new Error("Legacy Position Reducer submission failure requires the durable global STOP workflow"),
     })
   }
-  const detail = error instanceof Error
-    ? error.message
-    : error === undefined
-      ? "no additional error details"
-      : String(error)
+  let detail = "no additional error details"
+  if (error instanceof Error) {
+    detail = error.message
+  } else if (error !== undefined) {
+    detail = String(error)
+  }
   const orderIdentity = typeof order?.clientOrderId === "string" && order.clientOrderId.trim()
     ? {
         clientOrderId: order.clientOrderId,
