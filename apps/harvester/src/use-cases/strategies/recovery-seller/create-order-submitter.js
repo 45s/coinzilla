@@ -17,7 +17,7 @@ function validateLegacyPositionReducerAction({ action } = {}) {
       typeof action.cycleId !== "string" || !action.cycleId.trim()) {
     throw new TypeError("Legacy Position Reducer order action requires matching side, purpose, Position and cycle ownership")
   }
-  if (action.strategyId !== undefined && action.strategyId !== StrategyId.RECOVERY_SELLER) {
+  if (action.strategyId !== undefined && action.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
     throw new LegacyPositionReducerTransitionError({
       message: "Legacy Position Reducer cannot submit an order owned by another strategy",
       code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_OWNERSHIP_INVALID,
@@ -32,7 +32,7 @@ function validateLegacyPositionReducerAction({ action } = {}) {
   }
   return Object.freeze({
     ...action,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 }
 
