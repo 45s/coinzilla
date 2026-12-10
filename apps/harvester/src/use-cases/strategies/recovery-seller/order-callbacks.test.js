@@ -20,7 +20,7 @@ const market = new Market({
   quoteAsset,
 })
 const ownership = {
-  strategyId: StrategyId.RECOVERY_SELLER,
+  strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   positionId: "rs-position-1",
   purpose: "RECOVERY_BUY",
   cycleId: "rs-cycle-1",
