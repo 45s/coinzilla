@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util"
 import { resolveHarvesterOptions } from "../../../../src/bootstrap/config/resolve-harvester-options.js"
-import { runRecoverySellerApplicationScenario } from "../runners/run-application-scenario.js"
+import { runLegacyPositionReducerApplicationScenario } from "../runners/run-application-scenario.js"
 
 const appConfig = {
   strategies: {
@@ -110,7 +110,7 @@ function resolveConflictingSharedMarketVolatilityConfig({ input }) {
 
 async function resolveScenarioOutcome({ definition }) {
   try {
-    await runRecoverySellerApplicationScenario({
+    await runLegacyPositionReducerApplicationScenario({
       scenario: definition,
       handlers: {
         "resolve-shared-market-volatility-config":
@@ -143,7 +143,7 @@ function createVolatilityTrace({ definition, actual }) {
     Object.freeze({
       id: "shared-market-volatility-config",
       kind: "production-configuration",
-      label: "Resolve CG/RS shared-market volatility settings before startup",
+      label: "Resolve CG/LPR shared-market volatility settings before startup",
       source: "resolveHarvesterOptions",
       inputs: definition.given.input,
       outputs: actual,
@@ -170,7 +170,7 @@ export async function executeSharedMarketVolatilityScenario({
   })
   return Object.freeze({
     runId,
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: definition.id,
     scenarioName: definition.name,
     input,
