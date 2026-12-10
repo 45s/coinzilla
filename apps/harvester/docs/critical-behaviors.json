@@ -1813,7 +1813,7 @@
         },
         {
           "path": "src/bootstrap/start-harvester.test.js",
-          "name": "rejects a user-data ACCOUNT blocker with the LPR STOP reason instead of treating it as an LPR restart latch",
+          "name": "does not treat a generic user-data ACCOUNT blocker as an LPR STOP latch",
           "kind": "failure"
         }
       ],
@@ -2571,7 +2571,7 @@
         },
         {
           "path": "src/use-cases/record-safety-control-facts.test.js",
-          "name": "rejects mixed canonical and historical Legacy Position Reducer STOP producer/reason pairs",
+          "name": "rejects historical STOP writes and mismatched canonical producer/reason pairs",
           "kind": "failure"
         },
         {
@@ -2657,6 +2657,11 @@
         {
           "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
           "name": "Legacy Position Reducer transition errors reject unregistered failure codes",
+          "kind": "failure"
+        },
+        {
+          "path": "src/infrastructure/operational-state/operational-state-record-validation.test.js",
+          "name": "rejects historical Recovery Seller STOP facts on append while preserving read-only replay validation",
           "kind": "failure"
         }
       ],

@@ -2539,7 +2539,7 @@ test("rejects a durable unresolved account blocker in Conservative-only mode whe
   })
 })
 
-async function startHarvesterWithUserDataBlockerReasonCollision({
+async function startHarvesterWithGenericUserDataAccountBlocker({
   directory,
   store,
   broker,
@@ -2551,7 +2551,7 @@ async function startHarvesterWithUserDataBlockerReasonCollision({
   })
   const restartStore = createFileOperationalStateStore({
     directory,
-    runtimeSessionId: "user-data-rs-stop-reason-collision",
+    runtimeSessionId: "user-data-lpr-generic-account-blocker",
   })
   return startHarvesterForTest({
     loadConfig: async () => createLegacyPositionReducerStartupConfig(),
@@ -2575,14 +2575,14 @@ async function startHarvesterWithUserDataBlockerReasonCollision({
   })
 }
 
-test("rejects a user-data ACCOUNT blocker with the LPR STOP reason instead of treating it as an LPR restart latch", async () => {
+test("does not treat a generic user-data ACCOUNT blocker as an LPR STOP latch", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   const calls = []
   const broker = createRsOnlyStartupBroker({ calls })
   let startedRuntime
   try {
     await assert.rejects(async () => {
-      startedRuntime = await startHarvesterWithUserDataBlockerReasonCollision({
+      startedRuntime = await startHarvesterWithGenericUserDataAccountBlocker({
         directory,
         store,
         broker,

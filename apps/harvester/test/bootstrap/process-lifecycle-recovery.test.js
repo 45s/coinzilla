@@ -37,7 +37,7 @@ function configureNoReplayHistoryBroker(broker) {
   return historicalReads
 }
 
-async function seedHistoricalRecoverySellerStopStore({ directory } = {}) {
+async function seedHistoricalLegacyPositionReducerStopStore({ directory } = {}) {
   const previousStore = createFileOperationalStateStore({
     directory,
     runtimeSessionId: "historical-rs-stop-bootstrap-previous-session",
@@ -258,7 +258,7 @@ test("restores the durable RS STOP latch before writing PROCESS_STARTED", async 
     recursive: true,
     force: true,
   }))
-  const blocker = await seedHistoricalRecoverySellerStopStore({ directory })
+  const blocker = await seedHistoricalLegacyPositionReducerStopStore({ directory })
   const { calls, operationalStateStore } = createObservedLegacyPositionReducerStore({ directory })
   const resolved = await createLegacyPositionReducerStartupConfig()
   const startup = await prepareHarvesterStartupState({
