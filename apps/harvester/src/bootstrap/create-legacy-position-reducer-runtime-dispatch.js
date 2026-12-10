@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { createRecoverySellerRuntimeEvaluator } from "../use-cases/strategies/recovery-seller/create-runtime-evaluator.js"
+import { createLegacyPositionReducerRuntimeEvaluator } from "../use-cases/strategies/recovery-seller/create-runtime-evaluator.js"
 
 async function latchMissingActionAuthorizer({ legacyPositionReducerStopWorkflow } = {}) {
   const error = new Error("Legacy Position Reducer cannot submit without the shared account quote/base reservation allocator")
@@ -31,7 +31,7 @@ function assertRuntimeDispatchDependencies({
   legacyPositionReducerWorkflow,
   legacyPositionReducerStopWorkflow,
   legacyPositionReducerPairs,
-  getRecoverySellerMarketMetadata,
+  getLegacyPositionReducerMarketMetadata,
   getAccountSnapshot,
 } = {}) {
   if (typeof legacyPositionReducerWorkflow?.getTransitionSnapshot !== "function") {
@@ -45,7 +45,7 @@ function assertRuntimeDispatchDependencies({
       Array.isArray(legacyPositionReducerPairs) || Object.keys(legacyPositionReducerPairs).length === 0) {
     throw new TypeError("Legacy Position Reducer runtime dispatch requires configured LPR pairs")
   }
-  if (typeof getRecoverySellerMarketMetadata !== "function" ||
+  if (typeof getLegacyPositionReducerMarketMetadata !== "function" ||
       typeof getAccountSnapshot !== "function") {
     throw new TypeError("Legacy Position Reducer runtime dispatch requires canonical market and account snapshot providers")
   }
@@ -56,7 +56,7 @@ function createRuntimeEvaluatorFactory({ dependencies, getMarketPriceFreshness }
     legacyPositionReducerWorkflow,
     legacyPositionReducerStopWorkflow,
     legacyPositionReducerPairs,
-    getRecoverySellerMarketMetadata,
+    getLegacyPositionReducerMarketMetadata,
     getAccountSnapshot,
     getPortfolio,
     evaluateBuyDecision,
@@ -64,26 +64,26 @@ function createRuntimeEvaluatorFactory({ dependencies, getMarketPriceFreshness }
   } = dependencies
   return (input = {}) => {
     const authorizeAction = async ({ action, snapshot, input: transitionInput } = {}) => {
-      if (typeof input.authorizeRecoverySellerAction !== "function") {
+      if (typeof input.authorizeLegacyPositionReducerAction !== "function") {
         return latchMissingActionAuthorizer({ legacyPositionReducerStopWorkflow })
       }
-      return input.authorizeRecoverySellerAction({
+      return input.authorizeLegacyPositionReducerAction({
         action,
         snapshot,
         input: transitionInput,
       })
     }
-    return createRecoverySellerRuntimeEvaluator({
+    return createLegacyPositionReducerRuntimeEvaluator({
       legacyPositionReducerWorkflow,
       legacyPositionReducerStopWorkflow,
       legacyPositionReducerPairs,
-      getRecoverySellerMarketMetadata,
+      getLegacyPositionReducerMarketMetadata,
       getAccountSnapshot,
       getPortfolio,
       isMarketPriceFresh: input.isMarketPriceFresh ?? getMarketPriceFreshness(),
       isStopping: input.isStopping,
       hasBlockingOpenOrdersForSymbol: input.hasBlockingOpenOrdersForSymbol,
-      submitOrder: input.submitRecoverySellerOrder,
+      submitOrder: input.submitLegacyPositionReducerOrder,
       authorizeAction,
       evaluateBuyDecision,
       evaluateSellDecision,
