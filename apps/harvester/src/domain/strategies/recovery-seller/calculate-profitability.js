@@ -171,6 +171,9 @@ function calculateCombinedCycle({ recovery, legacy, minProfit }) {
  * All proceeds must already be net of actual quote fees and reliably valued
  * third-asset fees. legacyBaseDebit includes allocated base-asset commissions.
  */
+// Historical helper name retained for existing domain consumers.
+export const calculateRecoverySellerProfitability = calculateLegacyPositionReducerProfitability
+
 export function calculateLegacyPositionReducerProfitability({
   recoveryCostBasis,
   recoveryNetQuoteProceeds,
