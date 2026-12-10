@@ -658,6 +658,18 @@ function createProductionGates({
   }
 }
 
+function createSharedOrderRegistryInitialState({ sharedState }) {
+  const initialState = {}
+  Object.defineProperty(initialState, "orderRegistry", {
+    enumerable: true,
+    get: () => sharedState.orderRegistry,
+    set: (registry) => {
+      sharedState.orderRegistry = registry
+    },
+  })
+  return initialState
+}
+
 function createIntegrationRuntimeDependencies({
   store,
   accounting,
@@ -667,7 +679,7 @@ function createIntegrationRuntimeDependencies({
 }) {
   const offlineBroker = createOfflineBroker({ placeOrderFailure })
   const executionState = createConservativeEngineState({
-    initialState: { orderRegistry: sharedState.orderRegistry },
+    initialState: createSharedOrderRegistryInitialState({ sharedState }),
     pairs: { [market.symbol]: pairConfig },
     sharedAccountState: sharedState,
   })
@@ -1165,6 +1177,11 @@ async function completeInitialBuy({ fixture, initialBuyPrice, sellPrice }) {
   assert.equal(initialBuy.data?.submitted, true, `Initial BUY was not submitted: ${JSON.stringify(describeResultErrors(initialBuy))}`)
   const buyOrder = fixture.offlineBroker.getAcknowledgedOrder()
   assert.equal(buyOrder.side, "BUY")
+  assert.equal(
+    fixture.executionState.registry,
+    fixture.accounting.getOrderRegistry(),
+    "Runtime dispatch, user-data events, and LPR accounting must share one authoritative order registry.",
+  )
   const ownership = fixture.accounting.getOrderRegistry().getOwnership({
     clientOrderId: buyOrder.clientOrderId,
   })
