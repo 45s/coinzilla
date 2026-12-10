@@ -155,7 +155,7 @@ test("recovery master OFF removes configured LPR routes without disabling Conser
     "The recovery master switch must override the statically enabled RS strategy.")
   assert.deepEqual(result.appConfig.strategies["legacy-position-reducer"].pairs, {},
     "Disabled recovery must not retain any executable RS pair.")
-  assert.deepEqual(Object.keys(result.recoverySellerPairs), [],
+  assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), [],
     "No Legacy Position Reducer pairs may reach runtime composition while recovery is disabled.")
   assert.deepEqual(result.executionRoutes, [{
     strategyId: "CG_coinGrabber",
@@ -264,8 +264,8 @@ test("resolves an RS-only provider account without creating a Conservative execu
   })
 
   assert.deepEqual(result.conservativePairs, {}, "An RS-only provider must not receive a synthetic Conservative market.")
-  assert.deepEqual(Object.keys(result.recoverySellerPairs), ["ETHUSDT"], "The RS provider must receive only its explicitly routed RS pair.")
-  assert.deepEqual(Object.keys(result.pairs), ["ETHUSDT"], "The provider market map must contain the RS market without adding it to CG.")
+  assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), ["ETHUSDT"], "The RS provider must receive only its explicitly routed RS pair.")
+  assert.deepEqual(Object.keys(result.pairs), ["ETHUSDT"], "The provider market map must contain the LPR market without adding it to CG.")
   assert.deepEqual(result.executionSymbols, ["ETHUSDT"], "The LPR route must remain executable on the selected provider.")
   assert.equal(result.tradingEnabled, true, "An enabled LPR route must not be disabled merely because this account has no CG route.")
   assert.deepEqual(result.marketPriceStrategyIds, {
@@ -502,8 +502,8 @@ test("resolves RS-only provider routes when Conservative has no configured marke
   })
 
   assert.deepEqual(result.conservativePairs, {})
-  assert.deepEqual(result.recoverySellerPairs, { ETHUSDT: Object.fromEntries(Object.entries(legacyPositionReducerPair()).filter(([key]) => key !== "tradingEnvironment")) })
-  assert.deepEqual(result.pairs, result.recoverySellerPairs)
+  assert.deepEqual(result.legacyPositionReducerPairs, { ETHUSDT: Object.fromEntries(Object.entries(legacyPositionReducerPair()).filter(([key]) => key !== "tradingEnvironment")) })
+  assert.deepEqual(result.pairs, result.legacyPositionReducerPairs)
   assert.equal(result.tradingEnabled, true)
 })
 
@@ -587,7 +587,7 @@ test("resolves the configured default LINEA and ARB LPR markets when CG process 
 
   assert.equal(result.appConfig.strategies["legacy-position-reducer"].enabled, true,
     "The default enabled RS strategy must remain enabled with CG process recovery disabled.")
-  assert.deepEqual(Object.keys(result.recoverySellerPairs), ["LINEAUSDT", "ARBUSDT"],
+  assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), ["LINEAUSDT", "ARBUSDT"],
     "Both default TESTNET LPR markets must survive configuration resolution.")
   assert.deepEqual(result.executionRoutes, executionRoutes,
     "The exact RS strategy/market routes must be retained.")
@@ -672,11 +672,11 @@ test("keeps enabled LPR execution routes when CG process recovery is disabled", 
   })
 
   assert.equal(result.appConfig.strategies["legacy-position-reducer"].enabled, true,
-    "The CG process-recovery switch must not disable the independent RS strategy.")
+    "The CG process-recovery switch must not disable the independent LPR strategy.")
   assert.deepEqual(Object.keys(result.appConfig.strategies["legacy-position-reducer"].pairs), legacyPositionReducerSymbols,
-    "The enabled RS market must remain in the effective runtime configuration.")
-  assert.deepEqual(Object.keys(result.recoverySellerPairs), legacyPositionReducerSymbols,
-    "The RS market must survive strategy pair resolution.")
+    "The enabled LPR market must remain in the effective runtime configuration.")
+  assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), legacyPositionReducerSymbols,
+    "The LPR market must survive strategy pair resolution.")
   assert.deepEqual(result.executionRoutes, executionRoutes,
     "The provider's CG and LPR execution routes must both be retained.")
   assert.deepEqual(result.executionSymbols, executionSymbols,
