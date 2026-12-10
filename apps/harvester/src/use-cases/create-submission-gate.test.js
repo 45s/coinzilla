@@ -74,7 +74,7 @@ function createVolatilityProtectedDependencies() {
   return dependencies
 }
 
-test("market-owned volatility protection blocks RS recovery BUY submissions", () => {
+test("market-owned volatility protection blocks Legacy Position Reducer recovery BUY submissions", () => {
   const gate = createSubmissionGate(createVolatilityProtectedDependencies())
   const result = gate({
     order: createOrder({ side: "BUY" }),
@@ -85,7 +85,7 @@ test("market-owned volatility protection blocks RS recovery BUY submissions", ()
   assert.equal(result.reason, "VOLATILITY_PROTECTION_ACTIVE")
 })
 
-test("market-owned volatility protection permits explicitly purposed RS recovery SELLs", () => {
+test("market-owned volatility protection permits explicitly purposed Legacy Position Reducer recovery SELLs", () => {
   const gate = createSubmissionGate(createVolatilityProtectedDependencies())
   const result = gate({
     order: createOrder({ side: "SELL" }),
@@ -300,7 +300,7 @@ test("blocks a Conservative BUY while an owned recovery SELL remains active afte
   }
 })
 
-test("does not apply the Conservative recovery BUY gate to Recovery Seller orders", () => {
+test("does not apply the Conservative recovery BUY gate to Legacy Position Reducer orders", () => {
   const dependencies = createDependencies()
   dependencies.state.shutdownBuyGate = false
   dependencies.canTrade = () => true
@@ -322,7 +322,7 @@ test("does not apply the Conservative recovery BUY gate to Recovery Seller order
     ownership: { strategyId: StrategyId.RECOVERY_SELLER },
   })
 
-  assert.deepEqual(result, { allowed: true }, "The Conservative Position gate must not block the independent Recovery Seller strategy.")
+  assert.deepEqual(result, { allowed: true }, "The Conservative Position gate must not block the independent Legacy Position Reducer strategy.")
 })
 
 const CONSERVATIVE_MARKET_ID = "binance:spot:DOGEUSDT"
@@ -422,7 +422,7 @@ test("allows the current PENDING recovery SELL through its post-registration gat
   }, "The recovery SELL must not block itself after its PENDING order has been registered.")
 })
 
-test("does not treat a Recovery Seller order as a Conservative Position reservation", () => {
+test("does not treat a Legacy Position Reducer order as a Conservative Position reservation", () => {
   const { dependencies } = createActiveRecoverySellDependencies({
     status: "OPEN",
     strategyId: StrategyId.RECOVERY_SELLER,
@@ -435,7 +435,7 @@ test("does not treat a Recovery Seller order as a Conservative Position reservat
 
   assert.deepEqual(result, {
     allowed: true,
-  }, "The Conservative admission guard must not block an order owned by the separate Recovery Seller strategy.")
+  }, "The Conservative admission guard must not block an order owned by the separate Legacy Position Reducer strategy.")
 })
 
 
@@ -648,7 +648,7 @@ test("fails closed when Conservative recovery admission accounting contains an i
 })
 
 
-test("blocks Recovery Seller BUY spending while its STOP is durably active", () => {
+test("blocks Legacy Position Reducer BUY spending while its STOP is durably active", () => {
   const dependencies = createVolatilityProtectedDependencies()
   dependencies.isRecoverySellerBuyAdmissionBlocked = () => true
   dependencies.isRecoverySellerSellAdmissionBlocked = () => false
@@ -663,12 +663,12 @@ test("blocks Recovery Seller BUY spending while its STOP is durably active", () 
   })
 
   assert.equal(result.allowed, false,
-    "A durable Recovery Seller STOP must block new RS BUY spending.")
+    "A durable Legacy Position Reducer STOP must block new RS BUY spending.")
   assert.equal(result.reason, "RECOVERY_SELLER_STOP_BUY_GATE_ACTIVE",
     "The final submission gate must identify the RS investment-only STOP.")
 })
 
-test("allows the first owned Recovery Seller SELL while durable STOP blocks BUYs", () => {
+test("allows the first owned Legacy Position Reducer SELL while durable STOP blocks BUYs", () => {
   const dependencies = createVolatilityProtectedDependencies()
   dependencies.isRecoverySellerBuyAdmissionBlocked = () => true
   dependencies.isRecoverySellerSellAdmissionBlocked = () => false
@@ -686,7 +686,7 @@ test("allows the first owned Recovery Seller SELL while durable STOP blocks BUYs
     "A persisted RS STOP must not block an independently eligible first recovery SELL.")
 })
 
-test("blocks Recovery Seller SELL while STOP persistence is unverified", () => {
+test("blocks Legacy Position Reducer SELL while STOP persistence is unverified", () => {
   const dependencies = createVolatilityProtectedDependencies()
   dependencies.isRecoverySellerBuyAdmissionBlocked = () => true
   dependencies.isRecoverySellerSellAdmissionBlocked = () => true
@@ -706,7 +706,7 @@ test("blocks Recovery Seller SELL while STOP persistence is unverified", () => {
     "The gate must distinguish unverified STOP persistence from a durable investment STOP.")
 })
 
-test("blocks RS submission while SELL persistence gate is active even if BUY gate is clear", () => {
+test("blocks Legacy Position Reducer submission while SELL persistence gate is active even if BUY gate is clear", () => {
   const dependencies = createVolatilityProtectedDependencies()
   dependencies.isRecoverySellerBuyAdmissionBlocked = () => false
   dependencies.isRecoverySellerSellAdmissionBlocked = () => true
@@ -725,7 +725,7 @@ test("blocks RS submission while SELL persistence gate is active even if BUY gat
   assert.equal(result.reason, "RECOVERY_SELLER_STOP_PERSISTENCE_UNVERIFIED")
 })
 
-test("fails closed when RS STOP BUY gate is active but SELL persistence gate is unavailable", () => {
+test("fails closed when Legacy Position Reducer STOP BUY gate is active but SELL persistence gate is unavailable", () => {
   const dependencies = createVolatilityProtectedDependencies()
   dependencies.isRecoverySellerBuyAdmissionBlocked = () => true
   const result = createSubmissionGate(dependencies)({
@@ -743,7 +743,7 @@ test("fails closed when RS STOP BUY gate is active but SELL persistence gate is 
   assert.equal(result.reason, "RECOVERY_SELLER_STOP_PERSISTENCE_UNVERIFIED")
 })
 
-test("generic ACCOUNT blockers still block a Recovery Seller recovery SELL", () => {
+test("generic ACCOUNT blockers still block a Legacy Position Reducer recovery SELL", () => {
   const dependencies = createVolatilityProtectedDependencies()
   dependencies.getAccountSafetyBlocker = () => ({
     scope: "ACCOUNT",
@@ -767,7 +767,7 @@ test("generic ACCOUNT blockers still block a Recovery Seller recovery SELL", () 
   assert.equal(result.reason, "ACCOUNT_SAFETY_BLOCKER_ACTIVE")
 })
 
-test("Recovery Seller STOP does not block Conservative orders", () => {
+test("Legacy Position Reducer STOP does not block Conservative orders", () => {
   const dependencies = createVolatilityProtectedDependencies()
   dependencies.isRecoverySellerBuyAdmissionBlocked = () => true
   dependencies.isRecoverySellerSellAdmissionBlocked = () => false
