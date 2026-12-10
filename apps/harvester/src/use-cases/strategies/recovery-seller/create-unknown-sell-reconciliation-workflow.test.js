@@ -2,8 +2,8 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import {
-  isTerminalRecoverySellerOrderStatus,
-  validateSingleActiveRecoverySellerSell,
+  isTerminalLegacyPositionReducerOrderStatus,
+  validateSingleActiveLegacyPositionReducerSell,
 } from "./create-unknown-sell-reconciliation-workflow.js"
 
 function makeOrder({ clientOrderId, side = "SELL", status = "OPEN" } = {}) {
@@ -58,7 +58,7 @@ test("fails closed when an UNKNOWN active SELL has no canonical reconciliation b
   })
   const fixture = makeDependencies({ activeSells: [unknownSell] })
 
-  const result = await validateSingleActiveRecoverySellerSell({
+  const result = await validateSingleActiveLegacyPositionReducerSell({
     dependencies: fixture.dependencies,
     order: buyOrder,
     symbol: "ADAUSDT",
@@ -69,7 +69,7 @@ test("fails closed when an UNKNOWN active SELL has no canonical reconciliation b
   assert.equal(fixture.calls.some((call) => call.type === "pause"), true, "Failure to resolve UNKNOWN SELL status must pause the affected market.")
 })
 
-test("fails closed when more than one active SELL belongs to the same Recovery Seller Position", async () => {
+test("fails closed when more than one active SELL belongs to the same Legacy Position Reducer Position", async () => {
   const buyOrder = makeOrder({
     clientOrderId: "buy-1",
     side: "BUY",
@@ -88,7 +88,7 @@ test("fails closed when more than one active SELL belongs to the same Recovery S
     ],
   })
 
-  const result = await validateSingleActiveRecoverySellerSell({
+  const result = await validateSingleActiveLegacyPositionReducerSell({
     dependencies: fixture.dependencies,
     order: buyOrder,
     symbol: "ADAUSDT",
@@ -99,8 +99,8 @@ test("fails closed when more than one active SELL belongs to the same Recovery S
   assert.equal(fixture.calls.some((call) => call.type === "pause"), true)
 })
 
-test("classifies terminal Recovery Seller order states explicitly", () => {
-  assert.equal(isTerminalRecoverySellerOrderStatus("CANCELED"), true, "CANCELED must be recognized as a terminal Recovery Seller order state.")
-  assert.equal(isTerminalRecoverySellerOrderStatus("FILLED"), true, "FILLED must be recognized as a terminal Recovery Seller order state.")
-  assert.equal(isTerminalRecoverySellerOrderStatus("OPEN"), false, "OPEN must not be classified as a terminal order state.")
+test("classifies terminal Legacy Position Reducer order states explicitly", () => {
+  assert.equal(isTerminalLegacyPositionReducerOrderStatus("CANCELED"), true, "CANCELED must be recognized as a terminal Legacy Position Reducer order state.")
+  assert.equal(isTerminalLegacyPositionReducerOrderStatus("FILLED"), true, "FILLED must be recognized as a terminal Legacy Position Reducer order state.")
+  assert.equal(isTerminalLegacyPositionReducerOrderStatus("OPEN"), false, "OPEN must not be classified as a terminal order state.")
 })
