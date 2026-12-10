@@ -306,8 +306,8 @@ test("requires SELL-side registered ownership that matches the canonical order a
         strategyId: StrategyId.COIN_GRABBER,
       }),
     })),
-    /Recovery Seller/i,
-    "A non-RS order owner cannot receive Recovery Seller allocation.",
+    /Legacy Position Reducer/i,
+    "A non-LPR order owner cannot receive Legacy Position Reducer allocation.",
   )
 })
 
