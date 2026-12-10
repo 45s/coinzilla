@@ -11,21 +11,21 @@ test("rejects configured Legacy Position Reducer routes when the runtime accepta
       enabled: true,
     },
   }
-  assert.throws(() => assertRecoverySellerRuntimeAcceptance({
+  assert.throws(() => assertLegacyPositionReducerRuntimeAcceptance({
     legacyPositionReducerPairs,
   }), /LPR-4 integration and LPR-5 offline lifecycle acceptance/, "Configured Legacy Position Reducer routes must be rejected until integration and offline lifecycle acceptance is complete.")
-  assert.doesNotThrow(() => assertRecoverySellerRuntimeAcceptance({
-    recoverySellerPairs: {},
-  }), "An empty RS route configuration must remain valid while the runtime acceptance gate is closed.")
-  assert.doesNotThrow(() => assertRecoverySellerRuntimeAcceptance({
-    recoverySellerPairs,
+  assert.doesNotThrow(() => assertLegacyPositionReducerRuntimeAcceptance({
+    legacyPositionReducerPairs: {},
+  }), "An empty Legacy Position Reducer route configuration must remain valid while the runtime acceptance gate is closed.")
+  assert.doesNotThrow(() => assertLegacyPositionReducerRuntimeAcceptance({
+    legacyPositionReducerPairs,
     acceptanceComplete: true,
   }), "Legacy Position Reducer routes may be configured after the runtime acceptance gate is explicitly opened.")
-  assert.throws(() => assertRecoverySellerEvaluatorConfigured({
-    recoverySellerPairs,
+  assert.throws(() => assertLegacyPositionReducerEvaluatorConfigured({
+    legacyPositionReducerPairs,
   }), /before broker connection/, "Configured Legacy Position Reducer routes must not reach broker startup without an evaluator.")
-  assert.doesNotThrow(() => assertRecoverySellerEvaluatorConfigured({
-    recoverySellerPairs,
+  assert.doesNotThrow(() => assertLegacyPositionReducerEvaluatorConfigured({
+    legacyPositionReducerPairs,
     evaluateLegacyPositionReducerTransition: async () => ({ ok: true }),
   }), "Accepted Legacy Position Reducer routes must pass startup validation when their evaluator is provided.")
 })
