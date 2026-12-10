@@ -105,7 +105,7 @@ test("preserves a valid canonical strategy owner already present on an order dia
   })
 
   strategyLogger.info({
-    message: "Recovery Seller order accepted",
+    message: "Legacy Position Reducer order accepted",
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
