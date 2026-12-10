@@ -153,20 +153,25 @@ test("refuses to resolve an absent safety blocker or accept an implicit restart 
   assert.equal(implicit.ok, false, "A process restart must never be accepted as a blocker-resolution action.")
 })
 
-test("rejects a user-data producer using the historical Recovery Seller STOP reason before persistence", async (t) => {
+test("rejects reserved LPR STOP reasons from a user-data producer before persistence", async (t) => {
   const operationalStateStore = await createStore(t)
-  const raised = await recordSafetyBlockerRaised({
-    operationalStateStore,
-    producer: "USER_DATA_EVENT_HANDLER",
-    scope: "ACCOUNT",
-    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
-    evidenceDigest: "a".repeat(64),
-  })
-  assert.equal(raised.ok, false, "The reserved historical LPR STOP reason must not be attributed to the user-data handler.")
-  assert.match(raised.errors[0].message, /ambiguous producer provenance/i)
+  for (const reason of [
+    "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
+    "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+  ]) {
+    const raised = await recordSafetyBlockerRaised({
+      operationalStateStore,
+      producer: "USER_DATA_EVENT_HANDLER",
+      scope: "ACCOUNT",
+      reason,
+      evidenceDigest: "a".repeat(64),
+    })
+    assert.equal(raised.ok, false, "A user-data producer must not persist a reserved LPR STOP reason.")
+    assert.match(raised.errors[0].message, /ambiguous producer provenance/i)
+  }
   const read = await operationalStateStore.readAll()
   assert.equal(read.data.records.some((record) => record.factType === "SAFETY_BLOCKER_RAISED"), false,
-    "The invalid reason/provenance combination must never be durably appended.")
+    "Reserved STOP reasons must never enter the durable fact stream under user-data provenance.")
 })
 
 test("does not initialize a missing Operational State Store for safety controls", async (t) => {

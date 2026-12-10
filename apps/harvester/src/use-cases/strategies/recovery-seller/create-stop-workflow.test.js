@@ -391,20 +391,25 @@ test("closes LPR BUY and SELL admission before awaiting durable STOP persistence
   )
 })
 
-test("rejects a user-data producer using the historical Legacy Position Reducer STOP reason", async (t) => {
+test("rejects reserved LPR STOP reasons from a user-data producer", async (t) => {
   const operationalStateStore = await createStore(t)
-  const raised = await recordSafetyBlockerRaised({
-    operationalStateStore,
-    producer: "USER_DATA_EVENT_HANDLER",
-    scope: "ACCOUNT",
-    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
-    evidenceDigest: "a".repeat(64),
-  })
-  assert.equal(raised.ok, false, "A user-data event cannot persist the reserved historical LPR STOP reason.")
-  assert.match(raised.errors[0].message, /ambiguous producer provenance/i)
+  for (const reason of [
+    "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
+    "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+  ]) {
+    const raised = await recordSafetyBlockerRaised({
+      operationalStateStore,
+      producer: "USER_DATA_EVENT_HANDLER",
+      scope: "ACCOUNT",
+      reason,
+      evidenceDigest: "a".repeat(64),
+    })
+    assert.equal(raised.ok, false, "A user-data event cannot persist a reserved LPR STOP reason.")
+    assert.match(raised.errors[0].message, /ambiguous producer provenance/i)
+  }
   const read = await operationalStateStore.readAll()
   assert.equal(read.data.records.some((record) => record.factType === "SAFETY_BLOCKER_RAISED"), false,
-    "The invalid reason/provenance combination must not be available to either restart workflow.")
+    "Reserved STOP reasons must not be available to either restart workflow.")
 })
 
 test("rejects stale reconciliation evidence before resolving Legacy Position Reducer STOP", async (t) => {

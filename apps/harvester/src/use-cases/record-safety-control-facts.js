@@ -154,6 +154,10 @@ function validateSafetyBlockerProducer({ producer, reason }) {
       reason !== HISTORICAL_RECOVERY_SELLER_STOP_REASON) {
     throw new TypeError("Historical Recovery Seller STOP producer may emit only its historical blocker reason")
   }
+  if (producer === "USER_DATA_EVENT_HANDLER" &&
+      [LEGACY_POSITION_REDUCER_STOP_REASON, HISTORICAL_RECOVERY_SELLER_STOP_REASON].includes(reason)) {
+    throw new TypeError("Legacy Position Reducer STOP reason has ambiguous producer provenance")
+  }
 }
 
 function validateSafetyBlockerReasonAndEvidence({ reason, evidenceDigest }) {
