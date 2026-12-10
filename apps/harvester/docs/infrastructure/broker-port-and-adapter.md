@@ -56,7 +56,7 @@ Example target configuration (illustrative; not accepted by today's validator):
 
 ```js
 const executionRoutes = [
-  { strategyId: "RS_recoverySeller", symbol: "STRKUSDT", providerInstanceId: "bitunixSpotPrimary" },
+  { strategyId: "legacy-position-reducer", symbol: "STRKUSDT", providerInstanceId: "bitunixSpotPrimary" },
   { strategyId: "CG_coinGrabber", symbol: "LINKUSDT", providerInstanceId: "binanceTestnet" },
 ]
 
