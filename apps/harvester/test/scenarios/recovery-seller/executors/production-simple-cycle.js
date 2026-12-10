@@ -982,7 +982,10 @@ function createFilledOrder({
 }
 
 async function dispatchAtPrice({ fixture, price }) {
-  updateExecutionMarketState({ fixture, price })
+  updateExecutionMarketState({
+    fixture,
+    price,
+  })
   return fixture.dispatchTransition({
     symbol: market.symbol,
     source: "market-tick",
