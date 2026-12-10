@@ -204,7 +204,7 @@ function createSubmitterSharedState() {
     recoveryLedgers: new Map(),
     orderRegistry: OrderRegistry.empty(),
     legacyPositions: new Map(),
-    recoverySellerBuyExecutionByCycle: new Map(),
+    legacyPositionReducerBuyExecutionByCycle: new Map(),
     updateQueue: Promise.resolve(),
   }
 }
