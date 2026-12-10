@@ -426,7 +426,7 @@ test("rejects a supplied Operational State Store without an append boundary befo
 test("Legacy Position Reducer STOP is observable but cannot be cleared through the operator facade", async () => {
   const legacyPositionReducerStopWorkflow = {
     getStopState: () => Object.freeze({ status: "STOPPED" }),
-    getBlockerId: () => "rs-stop-blocker-1",
+    getBlockerId: () => "lpr-stop-blocker-1",
     requiresControlledRestart: () => true,
     isBuyAdmissionBlocked: () => true,
     isSellAdmissionBlocked: () => true,
@@ -437,10 +437,14 @@ test("Legacy Position Reducer STOP is observable but cannot be cleared through t
     legacyPositionReducerStopWorkflow,
   })
 
+  assert.equal(operator.getRecoverySellerStopState, operator.getLegacyPositionReducerStopState)
+  assert.equal(operator.resolveLegacyPositionReducerStop, undefined)
+  assert.equal(operator.resolveRecoverySellerStop, undefined)
+
   const status = await operator.getLegacyPositionReducerStopState({ actor })
   assert.equal(status.ok, true)
   assert.equal(status.data.stopState.status, "STOPPED")
-  assert.equal(status.data.blockerId, "rs-stop-blocker-1")
+  assert.equal(status.data.blockerId, "lpr-stop-blocker-1")
   assert.equal(status.data.requiresControlledRestart, true)
   assert.deepEqual(status.data.admissionBlocked, {
     buy: true,
@@ -452,7 +456,7 @@ test("Legacy Position Reducer STOP is observable but cannot be cleared through t
 test("Legacy Position Reducer STOP status query still enforces operator authorization", async () => {
   const legacyPositionReducerStopWorkflow = {
     getStopState: () => Object.freeze({ status: "STOPPED" }),
-    getBlockerId: () => "rs-stop-blocker-2",
+    getBlockerId: () => "lpr-stop-blocker-2",
   }
   const { engine } = createHarness()
   const operator = createHarvesterOperator({
