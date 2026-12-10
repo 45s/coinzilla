@@ -42,14 +42,16 @@ function validateInputs({
   }
 }
 
-function indexCanonicalFills({ canonicalFills, canonicalFillAllocations, orderRegistry }) {
+function assertCanonicalFillHistoryLength({ canonicalFills, canonicalFillAllocations }) {
   if (canonicalFills.length !== canonicalFillAllocations.length) {
     fail({
       code: "RS_MIXED_SELL_RECONCILIATION_FILL_HISTORY_MISMATCH",
       message: "Canonical Fill values and allocation metadata must contain the same complete history.",
     })
   }
+}
 
+function indexUniqueCanonicalFills(canonicalFills) {
   const fillsById = new Map()
   for (const fill of canonicalFills) {
     if (fillsById.has(fill.id)) {
@@ -60,41 +62,49 @@ function indexCanonicalFills({ canonicalFills, canonicalFillAllocations, orderRe
     }
     fillsById.set(fill.id, fill)
   }
+  return fillsById
+}
 
-  for (const allocation of canonicalFillAllocations) {
-    if (!allocation || typeof allocation.fillId !== "string" || !fillsById.has(allocation.fillId)) {
-      fail({
-        code: "RS_MIXED_SELL_RECONCILIATION_FILL_HISTORY_MISMATCH",
-        message: "Every mixed SELL allocation must resolve to its original canonical Fill.",
-      })
-    }
-    const fill = fillsById.get(allocation.fillId)
-    let expected
-    try {
-      expected = createMixedSellFillAllocation({
-        fill,
-        orderRegistry,
-        recoveryQuantity: allocation.recovery?.grossBaseQuantity,
-        legacyQuantity: allocation.legacy?.grossBaseQuantity,
-      })
-    } catch (cause) {
-      fail({
-        code: "RS_MIXED_SELL_RECONCILIATION_INVALID_ALLOCATION",
-        message: `Canonical Fill ${fill.id} could not be allocated from registered execution facts: ${cause?.message ?? String(cause)}.`,
-        cause,
-      })
-    }
-    if (expected.fillFingerprint !== allocation.fillFingerprint ||
-        expected.allocationFingerprint !== allocation.allocationFingerprint ||
-        JSON.stringify(expected.recovery) !== JSON.stringify(allocation.recovery) ||
-        JSON.stringify(expected.legacy) !== JSON.stringify(allocation.legacy)) {
-      fail({
-        code: "RS_MIXED_SELL_RECONCILIATION_ALLOCATION_CONFLICT",
-        message: `Canonical Fill ${fill.id} allocation facts do not match a fresh allocation from its execution facts.`,
-      })
-    }
+function assertCanonicalAllocationMatchesFill({ allocation, fillsById, orderRegistry }) {
+  if (!allocation || typeof allocation.fillId !== "string" || !fillsById.has(allocation.fillId)) {
+    fail({
+      code: "RS_MIXED_SELL_RECONCILIATION_FILL_HISTORY_MISMATCH",
+      message: "Every mixed SELL allocation must resolve to its original canonical Fill.",
+    })
   }
+  const fill = fillsById.get(allocation.fillId)
+  let expected
+  try {
+    expected = createMixedSellFillAllocation({
+      fill,
+      orderRegistry,
+      recoveryQuantity: allocation.recovery?.grossBaseQuantity,
+      legacyQuantity: allocation.legacy?.grossBaseQuantity,
+    })
+  } catch (cause) {
+    fail({
+      code: "RS_MIXED_SELL_RECONCILIATION_INVALID_ALLOCATION",
+      message: `Canonical Fill ${fill.id} could not be allocated from registered execution facts: ${cause?.message ?? String(cause)}.`,
+      cause,
+    })
+  }
+  if (expected.fillFingerprint !== allocation.fillFingerprint ||
+      expected.allocationFingerprint !== allocation.allocationFingerprint ||
+      JSON.stringify(expected.recovery) !== JSON.stringify(allocation.recovery) ||
+      JSON.stringify(expected.legacy) !== JSON.stringify(allocation.legacy)) {
+    fail({
+      code: "RS_MIXED_SELL_RECONCILIATION_ALLOCATION_CONFLICT",
+      message: `Canonical Fill ${fill.id} allocation facts do not match a fresh allocation from its execution facts.`,
+    })
+  }
+}
 
+function indexCanonicalFills({ canonicalFills, canonicalFillAllocations, orderRegistry }) {
+  assertCanonicalFillHistoryLength({ canonicalFills, canonicalFillAllocations })
+  const fillsById = indexUniqueCanonicalFills(canonicalFills)
+  for (const allocation of canonicalFillAllocations) {
+    assertCanonicalAllocationMatchesFill({ allocation, fillsById, orderRegistry })
+  }
   return fillsById
 }
 
@@ -242,6 +252,44 @@ function applyAtomicProjections(input) {
  * @param {object[]} input.canonicalFillAllocations Complete immutable allocation history for the order.
  * @returns {object} Immutable pair of updated accounting projections and terminal reconciliation.
  */
+function resolveTerminalReconciliation({ reconciliation, terminalOrder, orderRegistry, canonicalFillAllocations }) {
+  if (reconciliation?.orderOwnership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
+    fail({
+      code: "RS_MIXED_SELL_RECONCILIATION_ORDER_OWNERSHIP_MISMATCH",
+      message: "Atomic mixed SELL accounting requires Legacy Position Reducer order ownership.",
+    })
+  }
+  return reconcileMixedSellFillOrder({
+    reconciliation,
+    terminalOrder,
+    orderRegistry,
+    canonicalFillAllocations,
+  }).reconciliation
+}
+
+function createEmptyReconciliationResult({ portfolio, legacyPosition, legacyAccounting, reconciliation }) {
+  return Object.freeze({
+    portfolio,
+    legacyPosition,
+    legacyAccounting,
+    reconciliation,
+    applied: false,
+    duplicate: false,
+  })
+}
+
+function assertDuplicateProjectionNoOp({ duplicate, projections, portfolio, legacyPosition, legacyAccounting }) {
+  if (duplicate &&
+      (projections.portfolio !== portfolio ||
+       projections.legacyPosition !== legacyPosition ||
+       projections.legacyAccounting !== legacyAccounting)) {
+    fail({
+      code: "RS_MIXED_SELL_RECONCILIATION_PROJECTION_HISTORY_MISMATCH",
+      message: "A duplicate terminal SELL replay must remain an exact no-op in both accounting projections.",
+    })
+  }
+}
+
 export function applyReconciledMixedSellOrder({
   portfolio,
   legacyPosition,
@@ -259,15 +307,7 @@ export function applyReconciledMixedSellOrder({
     canonicalFills,
     canonicalFillAllocations,
   })
-
-  if (reconciliation?.orderOwnership?.strategyId !== StrategyId.RECOVERY_SELLER) {
-    fail({
-      code: "RS_MIXED_SELL_RECONCILIATION_ORDER_OWNERSHIP_MISMATCH",
-      message: "Atomic mixed SELL accounting requires Legacy Position Reducer order ownership.",
-    })
-  }
-
-  const terminalResult = reconcileMixedSellFillOrder({
+  const terminalReconciliation = resolveTerminalReconciliation({
     reconciliation,
     terminalOrder,
     orderRegistry,
@@ -278,47 +318,38 @@ export function applyReconciledMixedSellOrder({
     canonicalFillAllocations,
     orderRegistry,
   })
-
   if (canonicalFillAllocations.length === 0) {
-    return Object.freeze({
+    return createEmptyReconciliationResult({
       portfolio,
       legacyPosition,
       legacyAccounting,
-      reconciliation: terminalResult.reconciliation,
-      applied: false,
-      duplicate: false,
+      reconciliation: terminalReconciliation,
     })
   }
-
   const duplicate = assertProjectionHistoryParity({
     portfolio,
     legacyAccounting,
     canonicalFillAllocations,
-    reconciliation: terminalResult.reconciliation,
+    reconciliation: terminalReconciliation,
   })
-
   const projections = applyAtomicProjections({
     portfolio,
     legacyPosition,
     legacyAccounting,
-    reconciliation: terminalResult.reconciliation,
+    reconciliation: terminalReconciliation,
     canonicalFillAllocations,
     fillsById,
   })
-
-  if (duplicate &&
-      (projections.portfolio !== portfolio ||
-       projections.legacyPosition !== legacyPosition ||
-       projections.legacyAccounting !== legacyAccounting)) {
-    fail({
-      code: "RS_MIXED_SELL_RECONCILIATION_PROJECTION_HISTORY_MISMATCH",
-      message: "A duplicate terminal SELL replay must remain an exact no-op in both accounting projections.",
-    })
-  }
-
+  assertDuplicateProjectionNoOp({
+    duplicate,
+    projections,
+    portfolio,
+    legacyPosition,
+    legacyAccounting,
+  })
   return Object.freeze({
     ...projections,
-    reconciliation: terminalResult.reconciliation,
+    reconciliation: terminalReconciliation,
     applied: !duplicate,
     duplicate,
   })
