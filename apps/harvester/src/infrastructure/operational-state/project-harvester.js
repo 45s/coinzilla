@@ -8,7 +8,7 @@ import { projectHarvesterJournalRecovery } from "../journal/project-harvester-jo
 
 function isLegacyPositionReducerStrategyId(strategyId) {
   try {
-    return normalizeStrategyId(strategyId) === StrategyId.LEGACY_POSITION_REDUCER
+    return normalizeStrategyId({ strategyId }) === StrategyId.LEGACY_POSITION_REDUCER
   } catch {
     return false
   }
