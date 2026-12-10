@@ -1,5 +1,7 @@
 # Recovery Seller runtime audit — 2026-11-25 17:15 UTC
 
+> **2026-12-10 reference-maintenance addendum:** this report preserves the 2026-11-25 findings, source commit, historical Recovery Seller terminology and original source paths. The current canonical strategy identity is Legacy Position Reducer (`legacy-position-reducer`); see the [current runtime flow map](../../domain/legacy-position-reducer-runtime-flows.md) and [current domain specification](../../domain/legacy-position-reducer-domain-specification.md). No historical status, test result, configuration state or audit conclusion is changed by the identity migration.
+
 - Status: Active
 - Type: Investigation
 - Owner: harvester
@@ -8,7 +10,7 @@
 - Branch: `develop`
 - Baseline commit: `ebeaf346fbaa44ae75ba6fd9256bfdd1ba01d765`
 - Issue: [#1841](https://github.com/45s/coinzilla/issues/1841)
-- Runtime diagrams and schemas: [Recovery Seller Runtime Flows](../../domain/legacy-position-reducer-runtime-flows.md)
+- Runtime diagrams and schemas: [Recovery Seller Runtime Flows](../../domain/recovery-seller-runtime-flows.md)
 - Owner-approved STOP decision: [#1780](https://github.com/45s/coinzilla/issues/1780)
 
 ## Scope
@@ -43,7 +45,7 @@ Two confirmed implementation gaps require separate production fixes:
 1. **STOP contract mismatch — [#1843](https://github.com/45s/coinzilla/issues/1843).** The owner-approved contract says STOP blocks additional RS BUY spending, preserves existing-order reconciliation/accounting, and permits an otherwise-valid first recovery SELL. Current runtime STOP is mapped to `strategyStopped`, persisted as an account-scoped blocker and blocks SELL as well as BUY. An internal evidence-backed resolver exists, but the operator facade does not expose the authorized administrator action.
 2. **Terminal mixed-SELL lifecycle mismatch — [#1842](https://github.com/45s/coinzilla/issues/1842).** The application accounting workflow chooses `CLOSED` from profitability eligibility alone and does not require terminal order status `FILLED`. It also publishes a non-canonical cycle-outcome shape. A FILLED but under-target SELL becomes `UNRESOLVED` without the durable global STOP required by the specification.
 
-The maintained [runtime flow map](../../domain/legacy-position-reducer-runtime-flows.md) contains the detailed entry-point, decision, submission, accounting, lifecycle and schema diagrams.
+The maintained [runtime flow map](../../domain/recovery-seller-runtime-flows.md) contains the detailed entry-point, decision, submission, accounting, lifecycle and schema diagrams.
 
 ## Method and provenance
 
@@ -52,7 +54,7 @@ The source baseline was the exact `develop` commit recorded above. The audit rea
 Primary evidence:
 
 - [start-harvester.js](../../../src/bootstrap/start-harvester.js) — startup composition, durable STOP restore, market metadata and legacy initialization.
-- [create-recovery-seller-runtime-dispatch.js](../../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js) — evaluator, authorizer and submitter composition.
+- [create-recovery-seller-runtime-dispatch.js](../../../src/bootstrap/create-recovery-seller-runtime-dispatch.js) — evaluator, authorizer and submitter composition.
 - [create-latest-transition-evaluator.js](../../../src/use-cases/create-latest-transition-evaluator.js#L370) — Conservative-first / RS-second dispatch and preflight/shutdown exclusions.
 - [create-market-price-transition-handler.js](../../../src/use-cases/create-market-price-transition-handler.js) — fresh market-price entry.
 - [conservative-trading-engine.js](../../../src/use-cases/conservative-trading-engine.js#L1117) — fresh market-book update only resumes an already-deferred symbol; the shared engine also owns the serialized `evaluateLatest` entry.
@@ -67,7 +69,7 @@ Primary evidence:
 - [order-event-workflow.js](../../../src/use-cases/order-event-workflow.js#L117) — terminal RS SELL reconciliation result handling.
 - [cycle-state.js](../../../src/domain/strategies/recovery-seller/cycle-state.js#L209) — canonical domain terminal-cycle transition and [state validation](../../../src/domain/strategies/recovery-seller/cycle-state.js#L295).
 - [create-stop-workflow.js](../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js#L162), [resolve-stop.js](../../../src/use-cases/strategies/recovery-seller/resolve-stop.js) and [create-submission-gate.js](../../../src/use-cases/create-submission-gate.js#L255) — durable STOP, internal resolution and account-scoped admission.
-- [RS global config](../../../config/strategies/legacy-position-reducer.js) and historical per-market routes file `rs-recovery-seller.js` (now consolidated into the LPR strategy configuration).
+- [RS global config](../../../config/strategies/rs-recovery-seller.js) and [per-market routes](../../../rs-recovery-seller.js).
 
 Relevant tests inspected included the RS runtime-evaluator, transition-evaluator, accounting-workflow, order-event, STOP-workflow and pure cycle-state suites. The accounting-workflow test file did not provide an application-level CANCELED/REJECTED/EXPIRED terminal SELL regression for the outcome-publication branch described below.
 

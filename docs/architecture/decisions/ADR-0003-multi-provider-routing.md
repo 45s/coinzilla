@@ -1,5 +1,7 @@
 # ADR-0003: Explicit multi-provider execution and market-data routing
 
+> **2026-12-10 identity-migration amendment:** this ADR's original Recovery Seller/`RS_recoverySeller` examples are preserved as recorded on 2026-11-17. The current canonical strategy identity is Legacy Position Reducer (`legacy-position-reducer`); `RS_recoverySeller` remains a historical read-compatibility alias. This naming amendment does not change the routing decision or broker-admission constraints.
+
 > **Bitunix admission amendment (2026-11-18):** the historical Bitunix observer-only exception and illustrative read-capability description below are superseded by [ADR-0004](./ADR-0004-complete-bitunix-provider-integration.md). Bitunix is not registered as a Harvester provider until #1185 is complete; no partial observer runtime is part of the current architecture. The general provider-instance, account-isolation, execution-routing and market-data-routing decisions in this ADR remain authoritative.
 
 - **Status:** Accepted
@@ -12,9 +14,9 @@
 
 Harvester currently composes one Binance broker instance. Its runtime configuration hard-codes the broker identity, bootstrap defaults to the Binance adapter, and one broker instance supplies both execution and market data. That is a valid current deployment shape, but it cannot express a process that runs different strategy/market pairs through different exchange accounts.
 
-The accepted use case is explicit operator routing. For example, a future Legacy Position Reducer (LPR) strategy on STRKUSDT may use a Bitunix account, while Conservative / `CG_coinGrabber` on LINKUSDT uses Binance. The market-data source may be different from the execution venue.
+The accepted use case is explicit operator routing. For example, a future Recovery Seller (RS) strategy on STRKUSDT may use a Bitunix account, while Conservative / `CG_coinGrabber` on LINKUSDT uses Binance. The market-data source may be different from the execution venue.
 
-The current implementation does not yet satisfy this target. LPR is not executable, and the existing partial Bitunix Spot broker implementation does not yet meet the complete broker and lifecycle contract required for Harvester admission while the blockers in [issue #1185](https://github.com/45s/coinzilla/issues/1185) remain open. This ADR records the target architecture; it does not enable either capability.
+The current implementation does not yet satisfy this target. RS is not executable, and the existing partial Bitunix Spot broker implementation does not yet meet the complete broker and lifecycle contract required for Harvester admission while the blockers in [issue #1185](https://github.com/45s/coinzilla/issues/1185) remain open. This ADR records the target architecture; it does not enable either capability.
 
 ## Decision
 
@@ -121,7 +123,7 @@ Credentials are resolved from deployment secrets/environment and must never be c
 const executionRouting = {
   routes: [
     {
-      strategyId: "legacy-position-reducer",
+      strategyId: "RS_recoverySeller",
       symbol: "STRKUSDT",
       providerInstanceId: "bitunixSpotPrimary",
     },
@@ -147,7 +149,7 @@ const marketDataRouting = {
 }
 ```
 
-The LPR execution route may eventually target Bitunix while STRKUSDT market data comes from Binance. This is valid only when Binance supports that market and the selected feed satisfies the consumer's freshness/quality contract. It does not imply venue prices or liquidity are interchangeable.
+The RS execution route may eventually target Bitunix while STRKUSDT market data comes from Binance. This is valid only when Binance supports that market and the selected feed satisfies the consumer's freshness/quality contract. It does not imply venue prices or liquidity are interchangeable.
 
 ### Composition and resolution
 
