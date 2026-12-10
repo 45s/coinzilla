@@ -9,7 +9,7 @@ const DSR_INPUT_SCHEMA = Object.freeze({
 
 const testFile = "apps/harvester/test/bootstrap/market-evaluation.test.js"
 const testTitle = "rejects conflicting CG/RS volatility settings for the same enabled market"
-const rsOnlyTestTitle = "RS-008-017-A: LPR-only market receives the shared market-owned volatility submission gate"
+const lprOnlyTestTitle = "RS-008-017-A: LPR-only market receives the shared market-owned volatility submission gate"
 const disabledProtectionTestTitle = "RS-008-017-C: disabled volatility protection skips only volatility work and preserves other gates"
 const recoverySellTestTitle = "RS-008-017-D: recovery SELL bypasses volatility only and retains other submission gates"
 const cancellationTestTitle = "RS-008-017-E: volatility cancellation cancels CG/LPR owned BUYs but never SELL or external orders"
@@ -72,7 +72,7 @@ export const legacyPositionReducerSharedMarketVolatilityScenario = defineScenari
     status: "TEST-MAPPED",
     test: {
       file: testFile,
-      title: rsOnlyTestTitle,
+      title: lprOnlyTestTitle,
     },
     evidence: null,
   }, {
