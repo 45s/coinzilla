@@ -510,14 +510,14 @@ export function makeOrderEventWorkflow(options = {}) {
     updateAggressiveTradingAccounting,
     reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal,
-    updateLegacyPositionReducerAccounting = options.updateRecoverySellerAccounting,
+    updateLegacyPositionReducerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
     pause,
     requireProviderProvenance: requireProviderProvenanceOverride,
-    reconcileLegacyPositionReducerMixedSell = options.reconcileRecoverySellerMixedSell,
-    latchLegacyPositionReducerStop = options.latchRecoverySellerStop,
-    getLegacyPositionReducerSellPlan = options.getRecoverySellerSellPlan,
+    reconcileLegacyPositionReducerMixedSell,
+    latchLegacyPositionReducerStop,
+    getLegacyPositionReducerSellPlan,
   } = options
   const requireProviderProvenance = resolveProviderProvenanceRequirement({
     override: requireProviderProvenanceOverride,
