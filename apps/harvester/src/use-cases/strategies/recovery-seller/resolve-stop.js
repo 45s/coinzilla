@@ -275,6 +275,9 @@ async function persistLegacyPositionReducerStopResolution(input) {
  * @param {object} input Authenticated operator action and authoritative evidence.
  * @returns {Promise<object>} Durable resolution result.
  */
+// Historical source-level API compatibility; new runtime wiring uses the LPR name.
+export const resolveRecoverySellerStop = resolveLegacyPositionReducerStop
+
 export async function resolveLegacyPositionReducerStop({
   operationalStateStore,
   blockerId,
