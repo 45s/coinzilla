@@ -229,7 +229,6 @@ function createHarvesterReadinessInputs({ startup, portfolio, resources } = {}) 
   const account = accountSnapshotManager?.getReadinessSnapshot?.() ?? {}
   const safetyBlocker = getHarvesterAccountSafetyBlocker({
     userDataState: resources.userDataState,
-    recoverySellerStopWorkflow: (startup.legacyPositionReducerStopWorkflow),
   })
   const markets = createHarvesterMarketReadinessInputs({
     startup,
