@@ -139,7 +139,7 @@ function createStartupFailureCleanupOptions({
   }
 }
 
-test("constructs and injects durable operational state for enabled RS while CG restart recovery is disabled", async () => {
+test("constructs and injects durable operational state for enabled LPR while CG restart recovery is disabled", async () => {
 
 
   let storeCreated = false
@@ -187,7 +187,7 @@ test("does not create or inject recovery storage when Telegram operator control 
     operatorControlEnabled: true,
     allowedUserIds: ["12345"],
   })
-  configuredApp.strategies[StrategyId.RECOVERY_SELLER].enabled = false
+  configuredApp.strategies[StrategyId.LEGACY_POSITION_REDUCER].enabled = false
   let storeFactoryCalls = 0
   let startupInput
 
@@ -2349,7 +2349,7 @@ test("does not construct the Operational State Store for a stale ledger path whe
   await runMain({
     loadConfig: async () => {
       const configuredApp = createTestAppConfig()
-      configuredApp.strategies[StrategyId.RECOVERY_SELLER].enabled = false
+      configuredApp.strategies[StrategyId.LEGACY_POSITION_REDUCER].enabled = false
       return configuredApp
     },
     env: { OPERATIONAL_STATE_DIRECTORY: "relative/recovery-facts" },
