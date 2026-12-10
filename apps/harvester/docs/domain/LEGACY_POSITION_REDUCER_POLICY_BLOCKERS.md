@@ -9,9 +9,9 @@ last_verified: 2026-11-20
 
 # Conservative strategy audit and Legacy Position Reducer policy blockers
 
-## Current-status notice — 2026-12-09
+## Current-status notice — 2026-12-10
 
-This audit is a historical policy snapshot and is superseded by PRs #1515, #1696, #1711, merged DDD migration [PR #2108](https://github.com/45s/coinzilla/pull/2108), and the current [Legacy Position Reducer implementation roadmap](./legacy-position-reducer-implementation-roadmap.md). Do not use the older status statements below as current runtime blockers. PR #1515 implements shared-engine dispatch, account-wide quote/base authorization, terminal mixed-SELL reconciliation and durable STOP composition; scoped LPR-5 offline lifecycle/concurrency/failure acceptance is complete. PR #1696 added legacy single-provider route inference and LPR-only provider startup; PR #1711 enabled LPR globally and configured LINEAUSDT for TESTNET only. PR #2108 completed strategy-owned DDD folder migration. Open follow-up [PR #2105](https://github.com/45s/coinzilla/pull/2105) adds Position-scoped single-active-SELL repricing and requires complete canonical order/fill history before an UNKNOWN active SELL can be accepted as coverage. PR #2105 is 45 commits behind current `develop` and has no verified exact-head Actions result; it is not merge-ready or production-accepted. LPR remains enabled by default, while per-market `tradingEnvironment` excludes LINEAUSDT from LIVE. The controlled TESTNET runbook remains CLOSED / PAUSED; configuration does not authorize exchange writes. Process restart/replay and third-asset commission valuation remain deferred. STOP is terminal: CC-operator exposes authorized read-only status and cannot clear, reset, unpause or resume it. No TESTNET/LIVE exchange writes were performed by PR #2105.
+This audit is a historical policy snapshot and is superseded by PRs #1515, #1696, #1711, merged DDD migration [PR #2108](https://github.com/45s/coinzilla/pull/2108), and the current [Legacy Position Reducer implementation roadmap](./legacy-position-reducer-implementation-roadmap.md). Do not use the older status statements below as current runtime blockers. PR #1515 implements shared-engine dispatch, account-wide quote/base authorization, terminal mixed-SELL reconciliation and durable STOP composition; scoped LPR-5 offline lifecycle/concurrency/failure acceptance is complete. PR #1696 added legacy single-provider route inference and LPR-only provider startup; PR #1711 enabled LPR globally and configured LINEAUSDT for TESTNET only. PR #2108 completed strategy-owned DDD folder migration. [PR #2105](https://github.com/45s/coinzilla/pull/2105) merged into `develop` at `f26d228aeb1254d6acc3c4d04a8a3330ffb69655`, adding Position-scoped single-active-SELL repricing and requiring complete canonical order/fill history before an UNKNOWN active SELL can be accepted as coverage. LPR remains enabled by default, while per-market `tradingEnvironment` excludes LINEAUSDT from LIVE. The controlled TESTNET runbook remains CLOSED / PAUSED; configuration does not authorize exchange writes. Process restart/replay and third-asset commission valuation remain deferred. STOP is terminal: CC-operator exposes authorized read-only status and cannot clear, reset, unpause or resume it. No TESTNET/LIVE exchange writes were performed by PR #2105. The Recovery Seller identity rename to LPR is tracked separately in [#2113](https://github.com/45s/coinzilla/issues/2113) and [PR #2114](https://github.com/45s/coinzilla/pull/2114).
 
 ## Audit metadata
 
@@ -70,29 +70,29 @@ Focused CG evidence files include `state-predicates.test.js`, `initial-buy-price
 ### Runtime boundary
 
 - [Harvester bootstrap](../../src/bootstrap/start-harvester.js) composes the Conservative engine and policy; it does not register LPR.
-- [Isolated LPR accounting workflow](../../src/use-cases/strategies/legacy-position-reducer/create-accounting-workflow.js) is accounting infrastructure, not an LPR trading engine.
+- [Isolated LPR accounting workflow](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js) is accounting infrastructure, not an LPR trading engine.
 
 ### Legacy Position Reducer source and tests
 
-- [BUY evaluator](../../src/domain/strategies/legacy-position-reducer/evaluate-buy-decision.js)
-- [Mixed SELL planner](../../src/domain/strategies/legacy-position-reducer/calculate-sell-plan.js)
-- [Profitability gates](../../src/domain/strategies/legacy-position-reducer/calculate-profitability.js)
-- [Cycle state](../../src/domain/strategies/legacy-position-reducer/cycle-state.js)
-- [Lifecycle decisions](../../src/domain/strategies/legacy-position-reducer/lifecycle-decision.js)
-- [Global STOP](../../src/domain/strategies/legacy-position-reducer/stop-decision.js)
-- [BUY policy tests](../../src/domain/strategies/legacy-position-reducer/evaluate-buy-decision.test.js)
-- [SELL planner tests](../../src/domain/strategies/legacy-position-reducer/calculate-sell-plan.test.js)
-- [Profitability tests](../../src/domain/strategies/legacy-position-reducer/calculate-profitability.test.js)
-- [Legacy position](../../src/domain/strategies/legacy-position-reducer/legacy-position.js) and [tests](../../src/domain/strategies/legacy-position-reducer/legacy-position.test.js)
-- [Verified Spot allocation](../../src/domain/strategies/legacy-position-reducer/legacy-spot-allocation.js) and [tests](../../src/domain/strategies/legacy-position-reducer/legacy-spot-allocation.test.js)
-- [Mixed fill allocation](../../src/domain/strategies/legacy-position-reducer/mixed-sell-fill-allocation.js) and [tests](../../src/domain/strategies/legacy-position-reducer/mixed-sell-fill-allocation.test.js)
-- [Mixed fill accounting](../../src/domain/strategies/legacy-position-reducer/mixed-sell-fill-accounting.js) and [tests](../../src/domain/strategies/legacy-position-reducer/mixed-sell-fill-accounting.test.js)
-- [Mixed fill reconciliation](../../src/domain/strategies/legacy-position-reducer/mixed-sell-fill-reconciliation.js) and [tests](../../src/domain/strategies/legacy-position-reducer/mixed-sell-fill-reconciliation.test.js)
-- [Cycle-state tests](../../src/domain/strategies/legacy-position-reducer/cycle-state.test.js)
-- [Lifecycle state](../../src/domain/strategies/legacy-position-reducer/lifecycle-state.js) and [tests](../../src/domain/strategies/legacy-position-reducer/lifecycle-state.test.js)
-- [Lifecycle integration test](../../src/domain/strategies/legacy-position-reducer/legacy-position-reducer-lifecycle.test.js)
-- [Lifecycle tests](../../src/domain/strategies/legacy-position-reducer/lifecycle-decision.test.js)
-- [STOP tests](../../src/domain/strategies/legacy-position-reducer/stop-decision.test.js)
+- [BUY evaluator](../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js)
+- [Mixed SELL planner](../../src/domain/strategies/recovery-seller/calculate-sell-plan.js)
+- [Profitability gates](../../src/domain/strategies/recovery-seller/calculate-profitability.js)
+- [Cycle state](../../src/domain/strategies/recovery-seller/cycle-state.js)
+- [Lifecycle decisions](../../src/domain/strategies/recovery-seller/lifecycle-decision.js)
+- [Global STOP](../../src/domain/strategies/recovery-seller/stop-decision.js)
+- [BUY policy tests](../../src/domain/strategies/recovery-seller/evaluate-buy-decision.test.js)
+- [SELL planner tests](../../src/domain/strategies/recovery-seller/calculate-sell-plan.test.js)
+- [Profitability tests](../../src/domain/strategies/recovery-seller/calculate-profitability.test.js)
+- [Legacy position](../../src/domain/strategies/recovery-seller/legacy-position.js) and [tests](../../src/domain/strategies/recovery-seller/legacy-position.test.js)
+- [Verified Spot allocation](../../src/domain/strategies/recovery-seller/legacy-spot-allocation.js) and [tests](../../src/domain/strategies/recovery-seller/legacy-spot-allocation.test.js)
+- [Mixed fill allocation](../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js) and [tests](../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.test.js)
+- [Mixed fill accounting](../../src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.js) and [tests](../../src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.test.js)
+- [Mixed fill reconciliation](../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js) and [tests](../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.test.js)
+- [Cycle-state tests](../../src/domain/strategies/recovery-seller/cycle-state.test.js)
+- [Lifecycle state](../../src/domain/strategies/recovery-seller/lifecycle-state.js) and [tests](../../src/domain/strategies/recovery-seller/lifecycle-state.test.js)
+- [Lifecycle integration test](../../src/domain/strategies/recovery-seller/legacy-position-reducer-lifecycle.test.js)
+- [Lifecycle tests](../../src/domain/strategies/recovery-seller/lifecycle-decision.test.js)
+- [STOP tests](../../src/domain/strategies/recovery-seller/stop-decision.test.js)
 - [Canonical LPR specification](./legacy-position-reducer-domain-specification.md)
 - [LPR implementation roadmap](./legacy-position-reducer-implementation-roadmap.md)
 - [merged LPR-3 policy PR #1127](https://github.com/45s/coinzilla/pull/1127)
