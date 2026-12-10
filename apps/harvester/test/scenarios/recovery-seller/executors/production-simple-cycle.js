@@ -282,7 +282,6 @@ function createDispatchFixture({ accounting, stopWorkflow }) {
     getLegacyPositionReducerMarketMetadata: async () => marketMetadata,
     getAccountSnapshot: async () => createAccountSnapshot(),
     getPortfolio: () => accounting.getPortfolio(),
-    getPortfolio: () => accounting.getPortfolio(),
     evaluateBuyDecision: evaluateLegacyPositionReducerBuyDecision,
   })
 }
@@ -350,7 +349,7 @@ function createOrderEventCallbacks({
 }) {
   return {
     updateTradingAccounting: async () => toResult({ data: { applied: true } }),
-    updateRecoverySellerAccounting: ({ fill }) =>
+    updateLegacyPositionReducerAccounting: ({ fill }) =>
       accounting.applyBuyFill({ fill }),
     recordBuyExecutionFill: async () => {},
     recordSellExecutionFill: async () => {},
@@ -358,11 +357,11 @@ function createOrderEventCallbacks({
       pauseCalls.push(reason)
       return toResult({ data: { paused: true } })
     },
-    reconcileRecoverySellerMixedSell: createMixedSellEventReconciler({
+    reconcileLegacyPositionReducerMixedSell: createMixedSellEventReconciler({
       accounting,
       sharedState,
     }),
-    latchRecoverySellerStop: stopWorkflow.latch,
+    latchLegacyPositionReducerStop: stopWorkflow.latch,
     resolveRecoveryManagedCancellation: () => false,
     cancelAndReconcileRecoverySells: async () =>
       toResult({ data: { reconciled: true } }),
@@ -630,7 +629,10 @@ async function assertAppliedBuyFill({ fixture, order, ownership }) {
     },
   })
   assert.equal(applied.ok, true, `BUY fill event failed: ${JSON.stringify(applied)}`)
-  assert.equal(applied.data.recoverySellerOrder, true)
+  assert.equal(fixture.accounting.getOrderRegistry().getOwnership({
+    clientOrderId: order.clientOrderId,
+  })?.strategyId, "legacy-position-reducer",
+  "The reconciled BUY must retain canonical Legacy Position Reducer ownership.")
   assert.equal(fixture.accounting.getBuyExecutionQuantity({
     cycleId: "integration-cycle-1",
   }), "5")
@@ -781,8 +783,10 @@ async function reconcileRecoverySellFill({
     },
   })
   assert.equal(result.ok, true, `Next BUY dispatch failed: ${JSON.stringify(result)}`)
-  assert.equal(result.data.recoverySellerOrder, true,
-    "A reconciled terminal RS SELL must be acknowledged without entering Conservative SELL completion.")
+  assert.equal(fixture.accounting.getOrderRegistry().getOwnership({
+    clientOrderId: order.clientOrderId,
+  })?.strategyId, "legacy-position-reducer",
+  "The terminal SELL must retain canonical Legacy Position Reducer ownership.")
   const cycleOutcome = fixture.accounting.getCycleOutcome({ cycleId })
   const reservation = fixture.accounting.getReservedSellCycle({ cycleId })
   const durableMixedSellRecorded = fixture.store.records.some(({ factType }) =>
