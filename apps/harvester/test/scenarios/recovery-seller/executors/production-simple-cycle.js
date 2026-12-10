@@ -12,6 +12,7 @@ import {
 } from "@coinzilla/entities"
 import { addDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
+import tokenSpecification from "../../../../token-specification.json" with { type: "json" }
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
 import { createMixedSellFillAllocation } from "../../../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
@@ -31,13 +32,16 @@ import { createLegacyPositionReducerStopWorkflow } from "../../../../src/use-cas
 import { makeOrderEventWorkflow } from "../../../../src/use-cases/order-event-workflow.js"
 
 const pairConfig = legacyPositionReducerPairs.ARBUSDT
+const marketSpecification = tokenSpecification.ARB.markets.ARBUSDT
+const priceIncrement = `0.${"0".repeat(marketSpecification.pricePrecision - 1)}1`
+const quantityIncrement = `0.${"0".repeat(marketSpecification.quantityPrecision - 1)}1`
 const baseAsset = new Asset({
   id: "arb",
   code: "ARB",
 })
 const quoteAsset = new Asset({
   id: "usdt",
-  code: "USDT",
+  code: marketSpecification.quoteAsset,
 })
 const market = new Market({
   venue: "binance",
@@ -59,7 +63,7 @@ const marketMetadata = {
         type: "PRICE_INCREMENT",
         status: "SUPPORTED",
         value: new Money({
-          amount: "0.0001",
+          amount: priceIncrement,
           asset: quoteAsset,
         }),
       },
@@ -67,7 +71,7 @@ const marketMetadata = {
         type: "QUANTITY_INCREMENT",
         status: "SUPPORTED",
         value: new Quantity({
-          amount: "0.1",
+          amount: quantityIncrement,
           asset: baseAsset,
         }),
       },
@@ -75,7 +79,7 @@ const marketMetadata = {
         type: "MIN_QUANTITY",
         status: "SUPPORTED",
         value: new Quantity({
-          amount: "0.1",
+          amount: quantityIncrement,
           asset: baseAsset,
         }),
       },
