@@ -7,10 +7,10 @@ import { recoverySellerGraphBuyFilledScenario as scenario } from "./scenario.js"
 
 function assertScenarioPublishedForDsr({ scenarioDefinition }) {
   const recoverySellerRegistration = getScenarioRunnerStrategyRegistrations().find(
-    ({ strategyId }) => strategyId === "RS",
+    ({ strategyId }) => strategyId === "legacy-position-reducer",
   )
   assert.ok(recoverySellerRegistration,
-    "The canonical Recovery Seller strategy must be published to the DSR catalogue.")
+    "The canonical Legacy Position Reducer strategy must be published to the DSR catalogue.")
   const publishedScenario = recoverySellerRegistration.scenarios.find(
     ({ id }) => id === scenarioDefinition.id,
   )
@@ -29,7 +29,7 @@ test("RS-RUNTIME-GRAPH-003 proves a full BUY fill is processed and applied by th
   assertScenarioPublishedForDsr({ scenarioDefinition: scenario })
 
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
 
@@ -53,8 +53,8 @@ test("RS-RUNTIME-GRAPH-003 proves a full BUY fill is processed and applied by th
     "The first graph event must create the real production BUY order.")
   assert.equal(fillStep.event.type, "BUY_FILL",
     "The second graph event must report the full BUY fill.")
-  assert.equal(fillStep.event.strategyId, "RS_recoverySeller",
-    "The fill event must target the Recovery Seller-owned BUY order.")
+  assert.equal(fillStep.event.strategyId, "legacy-position-reducer",
+    "The fill event must target the LPR-owned BUY order.")
   assert.equal(fillStep.evidence.trace[0].fillQuantity, "100",
     "The production user-data handler must receive the full remaining BUY quantity.")
   assert.equal(fillStep.evidence.trace[0].fillPrice, "0.997",
