@@ -17,7 +17,7 @@ import {
   RecoverySellCancellationError,
 } from "../../../domain/orders/recovery-sell-cancellation-error.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId, StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { failureResult, withFailure } from "../../recovery-failure.js"
 import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
 import {
@@ -858,7 +858,7 @@ function resolveRecoverySellOrderBeforeCancellation({
       },
     })
   }
-  if (strategyId === StrategyId.RECOVERY_SELLER) {
+  if (isLegacyPositionReducerStrategyId(strategyId)) {
     return reconcileUnknownRecoverySellOrder({
       context,
       order,
