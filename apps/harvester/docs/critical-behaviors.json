@@ -1773,7 +1773,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "does not restore Legacy Position Reducer STOP from a user-data blocker with the same reason",
+          "name": "rejects reserved LPR STOP reasons from a user-data producer",
           "kind": "failure"
         },
         {
@@ -2044,7 +2044,7 @@
         },
         {
           "path": "src/use-cases/record-safety-control-facts.test.js",
-          "name": "rejects user-data resolution when it uses the historical Recovery Seller STOP reason",
+          "name": "rejects reserved LPR STOP reasons from a user-data producer before persistence",
           "kind": "failure"
         },
         {
@@ -2576,7 +2576,7 @@
         },
         {
           "path": "src/use-cases/record-safety-control-facts.test.js",
-          "name": "rejects user-data resolution when it uses the historical Recovery Seller STOP reason",
+          "name": "rejects reserved LPR STOP reasons from a user-data producer before persistence",
           "kind": "failure"
         },
         {

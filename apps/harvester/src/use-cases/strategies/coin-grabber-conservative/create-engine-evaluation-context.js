@@ -215,7 +215,7 @@ export function createEngineRecoverySellerActionAuthorizer({ context, dependenci
     dependencies: {
       ...dependencies,
       legacyPositionReducerPairs:
-        dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs,
+        dependencies.legacyPositionReducerPairs,
       legacyPositionReducerStopWorkflow:
         dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
     },
