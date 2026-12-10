@@ -10,6 +10,9 @@ import { executeLegacyPositionReducerScenarioSteps } from "./execute-scenario-st
  * @param {object} input.handlers Explicit domain operation handlers.
  * @returns {Promise<object>} Scenario identity and ordered execution results.
  */
+// Historical scenario-runner export retained for existing domain scenario callers.
+export const runRecoverySellerDomainScenario = runLegacyPositionReducerDomainScenario
+
 export async function runLegacyPositionReducerDomainScenario({ scenario, handlers } = {}) {
   if (!scenario || typeof scenario !== "object" || Array.isArray(scenario)) {
     throw new TypeError("Legacy Position Reducer DOMAIN runner requires a scenario record")
