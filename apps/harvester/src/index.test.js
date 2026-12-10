@@ -178,8 +178,8 @@ test("constructs and injects durable operational state for enabled LPR while CG 
       system() {},
       error() {} },
   })
-  assert.equal(storeCreated, true, "Enabled RS must construct and verify the ADR-0001 Operational State Store.")
-  assert.ok(startupInput.operationalStateStore, "Enabled RS runtime startup must receive the verified durable STOP store.")
+  assert.equal(storeCreated, true, "Enabled LPR must construct and verify the ADR-0001 Operational State Store.")
+  assert.ok(startupInput.operationalStateStore, "Enabled LPR runtime startup must receive the verified durable STOP store.")
 })
 
 test("does not create or inject recovery storage when Telegram operator control is enabled without recovery", async () => {
