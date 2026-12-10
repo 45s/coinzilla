@@ -189,6 +189,15 @@ export function validateSafetyBlockerRaisedFact({ factType, canonicalData, factI
       canonicalData.reason !== "RECOVERY_SELLER_UNEXPECTED_CONDITION") {
     throw new TypeError("Historical Recovery Seller STOP producer may emit only its historical blocker reason")
   }
+  if (canonicalData.reason === "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION" &&
+      canonicalData.producer !== "LEGACY_POSITION_REDUCER_STOP_WORKFLOW") {
+    throw new TypeError("Canonical Legacy Position Reducer STOP reason requires its canonical producer")
+  }
+  if (canonicalData.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION" &&
+      canonicalData.producer !== "RECOVERY_SELLER_STOP_WORKFLOW" &&
+      canonicalData.producer !== undefined) {
+    throw new TypeError("Historical Recovery Seller STOP reason has ambiguous producer provenance")
+  }
   validateSafetyBlockerScope({ canonicalData })
   const reason = requireNonEmptyString({ value: canonicalData.reason,
     field: "data.reason",
