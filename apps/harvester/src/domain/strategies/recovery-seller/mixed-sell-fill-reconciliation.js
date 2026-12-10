@@ -91,7 +91,7 @@ function resolveOrderOwnership({ order, orderRegistry }) {
     brokerOrderId: registered.brokerOrderId,
   })
   if (!ownership ||
-      ownership.strategyId !== StrategyId.RECOVERY_SELLER ||
+      ownership.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
       ownership.purpose !== "RECOVERY_SELL" ||
       !NON_EMPTY(ownership.positionId) ||
       !NON_EMPTY(ownership.cycleId)) {
