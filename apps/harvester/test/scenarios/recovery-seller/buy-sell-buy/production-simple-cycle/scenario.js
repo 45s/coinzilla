@@ -99,6 +99,7 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
     "start the next BUY cycle before the prior SELL is terminally reconciled and closed",
     "connect to an exchange or place a LIVE/TESTNET order",
     "copy strategy quantities or legacy basis into the scenario instead of reading the configured ARBUSDT pair",
+    "manually dispatch a follow-up transition after a Fill to manufacture a recovery SELL or next BUY",
   ],
   subcases: [{
     id: "RS-005-016-A",
