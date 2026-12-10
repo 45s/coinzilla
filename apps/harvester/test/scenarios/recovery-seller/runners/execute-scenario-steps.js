@@ -66,7 +66,7 @@ async function executeStep({ step, index, handlers, context }) {
  * @param {object} [input.initialContext] Initial scenario context.
  * @returns {object} Frozen ordered results and named step outputs.
  */
-export async function executeRecoverySellerScenarioSteps({
+export async function executeLegacyPositionReducerScenarioSteps({
   steps,
   handlers,
   initialContext = {},
