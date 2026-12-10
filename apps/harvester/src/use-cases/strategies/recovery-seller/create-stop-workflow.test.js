@@ -129,7 +129,7 @@ test("restores explicitly untagged historical Recovery Seller STOP facts only at
   const reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
   const evidenceDigest = "b".repeat(64)
   const blockerId = createHash("sha256")
-    .update(["ACCOUNT", "", reason, evidenceDigest].join("\\0"))
+    .update(["ACCOUNT", "", reason, evidenceDigest].join("\0"))
     .digest("hex")
   const appended = await operationalStateStore.append({
     factId: `safety-blocker-raised:${blockerId}`,
