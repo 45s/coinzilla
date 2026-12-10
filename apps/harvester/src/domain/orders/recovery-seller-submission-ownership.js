@@ -110,3 +110,5 @@ export function validateStrategySubmissionOwnership({ order, purpose, ownership 
 
 // Compatibility alias for historical Legacy Position Reducer accounting callers.
 export const validateLegacyPositionReducerSubmissionOwnership = validateStrategySubmissionOwnership
+// Compatibility for existing internal callers; this never emits the historical ID.
+export const validateRecoverySellerSubmissionOwnership = validateStrategySubmissionOwnership
