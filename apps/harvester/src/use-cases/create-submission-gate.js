@@ -418,6 +418,15 @@ const RECOVERY_SELLER_STOP_ADMISSION_REASONS = Object.freeze({
   RECOVERY_SELL_ONLY: "RECOVERY_SELLER_STOP_RECOVERY_SELL_ONLY",
 })
 
+function readLegacyPositionReducerStopAdmissionState(dependencies) {
+  return {
+    sellAdmissionBlocked: dependencies.isLegacyPositionReducerSellAdmissionBlocked?.() ??
+      dependencies.isRecoverySellerSellAdmissionBlocked?.(),
+    buyAdmissionBlocked: dependencies.isLegacyPositionReducerBuyAdmissionBlocked?.() ??
+      dependencies.isRecoverySellerBuyAdmissionBlocked?.(),
+  }
+}
+
 function getLegacyPositionReducerStopSubmissionBlocker({
   dependencies,
   order,
@@ -428,16 +437,15 @@ function getLegacyPositionReducerStopSubmissionBlocker({
   if (!isLegacyPositionReducerStrategyId(ownership?.strategyId)) {
     return null
   }
-  const sellAdmissionBlocked = dependencies.isLegacyPositionReducerSellAdmissionBlocked?.() ??
-    dependencies.isRecoverySellerSellAdmissionBlocked?.()
+  const { sellAdmissionBlocked, buyAdmissionBlocked } =
+    readLegacyPositionReducerStopAdmissionState(dependencies)
   if (sellAdmissionBlocked === true) {
     return defer({
       symbol,
       reason: RECOVERY_SELLER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
     })
   }
-  if ((dependencies.isLegacyPositionReducerBuyAdmissionBlocked?.() ??
-      dependencies.isRecoverySellerBuyAdmissionBlocked?.()) !== true) {
+  if (buyAdmissionBlocked !== true) {
     return null
   }
   if (sellAdmissionBlocked !== false) {
@@ -446,19 +454,12 @@ function getLegacyPositionReducerStopSubmissionBlocker({
       reason: RECOVERY_SELLER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
     })
   }
-  if (order.side === "BUY") {
-    return defer({
-      symbol,
-      reason: RECOVERY_SELLER_STOP_ADMISSION_REASONS.BUY_GATE_ACTIVE,
-    })
-  }
-  if (order.side === "SELL" && purpose !== "RECOVERY_SELL") {
-    return defer({
-      symbol,
-      reason: RECOVERY_SELLER_STOP_ADMISSION_REASONS.RECOVERY_SELL_ONLY,
-    })
-  }
-  return null
+  const reason = order.side === "BUY"
+    ? RECOVERY_SELLER_STOP_ADMISSION_REASONS.BUY_GATE_ACTIVE
+    : order.side === "SELL" && purpose !== "RECOVERY_SELL"
+      ? RECOVERY_SELLER_STOP_ADMISSION_REASONS.RECOVERY_SELL_ONLY
+      : undefined
+  return reason ? defer({ symbol, reason }) : null
 }
 
 function getAccountSafetySubmissionBlocker({ dependencies, symbol } = {}) {
