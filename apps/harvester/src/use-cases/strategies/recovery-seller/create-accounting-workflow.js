@@ -29,7 +29,7 @@ import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { validateStrategySubmissionOwnership } from "../../../domain/orders/recovery-seller-submission-ownership.js"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import {
-  RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
+  LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
 } from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 import { applyReconciledMixedSellOrder } from "../../../domain/strategies/recovery-seller/mixed-sell-fill-accounting.js"
@@ -174,7 +174,7 @@ function resolveLegacyPositionReducerBuyOrderOwnership({ registry, fill }) {
       order.brokerOrderId !== fill.brokerOrderId) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer BUY Fill does not match a registered broker order identity",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
       context: {
         clientOrderId: fill.clientOrderId,
         brokerOrderId: fill.brokerOrderId,
@@ -192,7 +192,7 @@ function resolveLegacyPositionReducerBuyOrderOwnership({ registry, fill }) {
       !ownership.cycleId.trim()) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer BUY Fill requires registered LPR Position and cycle ownership",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
       context: {
         clientOrderId: fill.clientOrderId,
         brokerOrderId: fill.brokerOrderId,
@@ -247,7 +247,7 @@ function createNextLegacyPositionReducerBuyExecution({ state, fill, ownership } 
   })) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer cycle identity was reused across a different market, Position or asset pair",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_CONFLICT,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_CONFLICT,
       context: {
         cycleId: identity.cycleId,
         marketId: identity.marketId,
@@ -313,7 +313,7 @@ async function applyLegacyPositionReducerBuyFillTransition({
       throw durableResult?.errors?.[0] ??
         new LegacyPositionReducerAccountingError({
           message: "Execution-fill fact append did not confirm durable commitment",
-          code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
+          code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
           context: {
             clientOrderId: order.clientOrderId,
             cycleId: ownership.cycleId,
@@ -345,7 +345,7 @@ function resolveLegacyPositionReducerOrderOwnership({ registry, order }) {
       ownership.purpose !== "RECOVERY_SELL") {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer terminal mixed SELL requires registered LPR order ownership",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
       context: Object.fromEntries([
         ["clientOrderId", order.clientOrderId],
         ["brokerOrderId", order.brokerOrderId],
@@ -366,7 +366,7 @@ function resolveTerminalMixedSellOrder({ state, terminalOrder } = {}) {
   if (registryUpdate.unknown || registryUpdate.stale) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer terminal order is unknown or stale; its shared reservation remains active",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
       context: {
         clientOrderId: terminalOrder.clientOrderId,
         brokerOrderId: terminalOrder.brokerOrderId,
@@ -381,7 +381,7 @@ function resolveTerminalMixedSellOrder({ state, terminalOrder } = {}) {
       terminalRegisteredOrder.executedQuantity.amount !== terminalOrder.executedQuantity.amount) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer terminal order did not become the canonical registered order state",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
       context: {
         clientOrderId: terminalOrder.clientOrderId,
         brokerOrderId: terminalOrder.brokerOrderId,
@@ -482,7 +482,7 @@ async function persistTerminalMixedSellAccountingBoundary({
 }) {
   if (typeof callback !== "function") {
     throw new LegacyPositionReducerAccountingError({
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_REQUIRED,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_REQUIRED,
       message: "Legacy Position Reducer terminal mixed-SELL accounting requires a durable reconciliation callback",
       context: {
         marketId: terminalOrder.market.id,
@@ -502,7 +502,7 @@ async function persistTerminalMixedSellAccountingBoundary({
     })
   } catch (cause) {
     throw new LegacyPositionReducerAccountingError({
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
       message: "Legacy Position Reducer terminal mixed-SELL reconciliation fact append failed",
       context: {
         marketId: terminalOrder.market.id,
@@ -514,7 +514,7 @@ async function persistTerminalMixedSellAccountingBoundary({
   }
   if (result?.ok !== true || result.data?.durable !== true) {
     throw new LegacyPositionReducerAccountingError({
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
       message: "Legacy Position Reducer terminal mixed-SELL reconciliation fact was not durably committed",
       context: {
         marketId: terminalOrder.market.id,
@@ -596,7 +596,7 @@ function resolveDuplicateTerminalMixedSellAccounting({
     JSON.stringify(priorFillIds) === JSON.stringify(replayFillIds)
   if (!sameCommittedBoundary) {
     throw new LegacyPositionReducerAccountingError({
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.DUPLICATE_TERMINAL_BOUNDARY_CONFLICT,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.DUPLICATE_TERMINAL_BOUNDARY_CONFLICT,
       message: "Legacy Position Reducer duplicate terminal accounting does not match the committed cycle/order/fill boundary",
       context: {
         marketId: terminalRegisteredOrder.market.id,
@@ -625,7 +625,7 @@ function createReconciledTerminalCycleState({
   const submittedCycleState = state.legacyPositionReducerCycleStates.get(terminalRegisteredOrder.market.id)
   if (!submittedCycleState) {
     throw new LegacyPositionReducerAccountingError({
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.ACCOUNTING_NOT_COMMITTED,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.ACCOUNTING_NOT_COMMITTED,
       message: "Legacy Position Reducer terminal mixed-SELL accounting requires its canonical submitted cycle state",
       context: {
         marketId: terminalRegisteredOrder.market.id,
@@ -763,7 +763,7 @@ async function reconcileTerminalMixedSellTransition({
   })
   if (prepared.result.accounting.applied !== true && !zeroFillUnfilled) {
     throw new LegacyPositionReducerAccountingError({
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.ACCOUNTING_NOT_COMMITTED,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.ACCOUNTING_NOT_COMMITTED,
       message: "Legacy Position Reducer terminal mixed-SELL accounting did not commit; the sole-SELL reservation remains active",
       context: {
         marketId: prepared.terminalRegisteredOrder.market.id,
@@ -917,7 +917,7 @@ function normalizeReservedLegacyPositionReducerSellPlan({ order, sellPlan }) {
   if (!matchesOrder || !validAllocation) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer SELL allocation plan does not match the reserved order quantity and profitability policy",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
       context: {
         clientOrderId: order.clientOrderId,
         cycleId: sellPlan.cycleId,
@@ -959,7 +959,7 @@ function assertDurableLegacyPositionReducerSellIntent({ durableIntent }) {
   if (durableIntent !== true) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer SELL cycle reservation requires a durable submission intent",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
       context: {
         durableIntent,
         operation: "reserveLegacyPositionReducerSellCycleTransition",
@@ -986,7 +986,7 @@ function reuseExistingLegacyPositionReducerSellReservation({ state, order, cycle
   }
   throw new LegacyPositionReducerAccountingError({
     message: `Legacy Position Reducer cycle ${cycleId} is already reserved by SELL order ${existing.clientOrderId}`,
-    code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_CONFLICT,
+    code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_CONFLICT,
     context: {
       cycleId,
       clientOrderId: order.clientOrderId,
@@ -1005,7 +1005,7 @@ function assertNoConflictingActiveLegacyPositionReducerSell({ state, order, cycl
   }
   throw new LegacyPositionReducerAccountingError({
     message: `Legacy Position Reducer cycle ${cycleId} already has an active SELL order`,
-    code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_CONFLICT,
+    code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_CONFLICT,
     context: {
       cycleId,
       clientOrderId: order.clientOrderId,
@@ -1083,7 +1083,7 @@ function resolveLegacyPositionReducerSellReservationOwnership({ state, order } =
       !ownership.positionId || !ownership.cycleId) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer terminal reconciliation cannot resolve the SELL cycle ownership",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
       context: {
         clientOrderId: order.clientOrderId,
         brokerOrderId: order.brokerOrderId,
@@ -1102,7 +1102,7 @@ function assertLegacyPositionReducerSellReservationMatchesOrder({ reservation, o
        reservation.brokerOrderId !== order.brokerOrderId)) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer terminal reconciliation cannot resolve the matching durable SELL reservation",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
       context: {
         cycleId: ownership.cycleId,
         clientOrderId: order.clientOrderId,
@@ -1112,7 +1112,7 @@ function assertLegacyPositionReducerSellReservationMatchesOrder({ reservation, o
   if (!reservation.sellPlan) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer durable SELL reservation is missing its original allocation plan",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
       context: {
         cycleId: ownership.cycleId,
         clientOrderId: order.clientOrderId,
@@ -1173,7 +1173,7 @@ function resolveReservedLegacyPositionReducerSellPlan({ state, order }) {
   if (!registeredOrder || registeredOrder.clientOrderId !== order.clientOrderId) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer terminal reconciliation cannot resolve its registered SELL order",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_MISSING,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_MISSING,
       context: {
         clientOrderId: order.clientOrderId,
         brokerOrderId: order.brokerOrderId,
@@ -1247,7 +1247,7 @@ function stageTerminalMixedSellAllocations({
   }) !== 0) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer terminal reconciliation fill quantity differs from the canonical terminal order",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
       context: {
         clientOrderId: order.clientOrderId,
         brokerOrderId: order.brokerOrderId,
@@ -1576,7 +1576,7 @@ function calculateRemainingLegacySellReservationQuantity({ sellPlan, order, cycl
   if (!sellPlan) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer active SELL reservation is missing its durable allocation plan",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
       context: {
         cycleId,
         clientOrderId,
@@ -1590,7 +1590,7 @@ function calculateRemainingLegacySellReservationQuantity({ sellPlan, order, cycl
   }) > 0) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer active SELL execution exceeds its reserved allocation quantity",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
       context: {
         cycleId,
         clientOrderId,
@@ -1622,7 +1622,7 @@ function calculateRemainingLegacySellReservationQuantity({ sellPlan, order, cycl
   }) < 0) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer active SELL execution over-consumed its reserved legacy allocation",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
       context: {
         cycleId,
         clientOrderId,
@@ -1650,7 +1650,7 @@ function getRemainingReservedLegacySellQuantityForMarket({ state, marketId, acti
     )) {
       throw new LegacyPositionReducerAccountingError({
         message: "Legacy Position Reducer active SELL does not match its durable reservation ownership",
-        code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
+        code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
         context: {
           cycleId: reservation.cycleId,
           clientOrderId: reservation.clientOrderId,
@@ -1691,7 +1691,7 @@ function resolveLegacyPositionReducerSellPreviewOrder({ state, snapshot, identit
   if (!matchesOwnership) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer SELL-plan preview cannot resolve the exact active SELL reservation",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
       context: {
         cycleId: snapshot.cycleState.cycleId,
         clientOrderId: identity.clientOrderId,
@@ -1755,7 +1755,7 @@ function createLegacyPositionReducerTransitionPlanInput({
   }) < 0) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer active SELL reservations exceed verified Spot legacy custody",
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
       context: {
         marketId: market.id,
         verifiedLegacyQuantity,
