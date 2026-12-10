@@ -308,7 +308,7 @@ test("routes order list filters and bounded pagination to the application query 
 });
 
 
-test("publishes backend strategy display names without rewriting historical ownership IDs", async (t) => {
+function createStrategyMetadataQueries() {
   const page = (record) => ({
     items: [record],
     pagination: {
@@ -318,7 +318,7 @@ test("publishes backend strategy display names without rewriting historical owne
       hasMore: false,
     },
   })
-  const { queries } = createQueries({
+  return createQueries({
     listOrders: () => ({
       ok: true,
       data: page({
@@ -352,26 +352,31 @@ test("publishes backend strategy display names without rewriting historical owne
       },
     }),
   })
+}
+
+test("publishes backend strategy display names without rewriting historical ownership IDs", async (t) => {
+  const { queries } = createStrategyMetadataQueries()
   const { baseUrl } = await startApi({
     t,
     queries,
   })
 
-  for (const [resource, expectedId] of [
+  const resources = [
     ["orders", "RS_recoverySeller"],
     ["fills", "legacy-position-reducer"],
     ["commissions", "recovery-seller"],
-  ]) {
+  ]
+  for (const [resource, expectedId] of resources) {
     const response = await fetch(`${baseUrl}/api/v1/trading/${resource}`)
     assert.equal(response.status, 200)
-    const item = (await response.json()).data.items[0]
+    const { data: { items: [item] } } = await response.json()
     assert.equal(item.strategyId, expectedId, "The persisted strategy identifier must remain unchanged.")
     assert.equal(item.strategyName, "Legacy Position Reducer",
       "Canonical and historical strategy identifiers must share the backend-owned display name.")
   }
 
   const detail = await fetch(`${baseUrl}/api/v1/trading/fills/fill-detail`)
-  const detailPayload = (await detail.json()).data
+  const { data: detailPayload } = await detail.json()
   assert.equal(detailPayload.strategyName, "Legacy Position Reducer")
   assert.equal(detailPayload.commissions[0].strategyName, "Legacy Position Reducer")
 })

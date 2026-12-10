@@ -551,7 +551,7 @@ function createRsOnlyVolatilityConfig() {
     ...appConfig,
     strategies: {
       ...appConfig.strategies,
-      legacy-position-reducer: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
           ETHUSDT: {

@@ -234,7 +234,7 @@ export async function handlePartiallyFilledLegacyPositionReducerBuyTerminal({
   if (!terminalNonFilledBuy || !hasExecutedQuantity) {
     return null
   }
-  const { state, isStopping } = normalizedDependencies
+  const { state, isStopping } = dependencies
   if (recoveryMode === true) {
     return deferLegacyPositionReducerBuyReconciliation({
       state,
