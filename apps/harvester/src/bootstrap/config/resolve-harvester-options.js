@@ -58,7 +58,7 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
   if (executionRoutes === undefined) {
     return {
       conservativeExecutionSymbols: executionSymbols,
-      recoverySellerExecutionSymbols: undefined,
+      legacyPositionReducerExecutionSymbols: undefined,
       executionSymbols,
       executionRoutes: undefined,
     }
@@ -86,13 +86,13 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
     symbols.push(route.symbol)
   }
   const conservativeExecutionSymbols = symbolsByStrategy.get(StrategyId.COIN_GRABBER)
-  const recoverySellerExecutionSymbols = symbolsByStrategy.get(StrategyId.LEGACY_POSITION_REDUCER)
-  if (conservativeExecutionSymbols.length === 0 && recoverySellerExecutionSymbols.length === 0) {
+  const legacyPositionReducerExecutionSymbols = symbolsByStrategy.get(StrategyId.LEGACY_POSITION_REDUCER)
+  if (conservativeExecutionSymbols.length === 0 && legacyPositionReducerExecutionSymbols.length === 0) {
     throw new Error("This provider account has no enabled strategy execution routes")
   }
   const routeSymbols = [...new Set([
     ...conservativeExecutionSymbols,
-    ...recoverySellerExecutionSymbols,
+    ...legacyPositionReducerExecutionSymbols,
   ])]
   validateExecutionSymbolList({
     executionSymbols,
@@ -100,7 +100,7 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
   })
   return {
     conservativeExecutionSymbols,
-    recoverySellerExecutionSymbols,
+    legacyPositionReducerExecutionSymbols,
     executionSymbols: routeSymbols,
     executionRoutes,
   }
@@ -229,7 +229,7 @@ function resolveConservativeRuntimePairs({
   const legacyPositionReducerPairs = resolveLegacyPositionReducerPairs({
     strategyConfig: legacyPositionReducerStrategyConfig,
     tradingMode,
-    executionSymbols: routes.recoverySellerExecutionSymbols,
+    executionSymbols: routes.legacyPositionReducerExecutionSymbols,
   })
   const marketPairs = {
     ...conservativePairs,
@@ -356,13 +356,13 @@ function createResolvedHarvesterRuntime({
     environment: env.NODE_ENV,
   })
   const recoveryComponentEnabled = configuredAppConfig.components?.recovery?.enabled !== false
-  const configuredRecoverySellerStrategy = configuredAppConfig.strategies?.[StrategyId.LEGACY_POSITION_REDUCER]
+  const configuredLegacyPositionReducerStrategy = configuredAppConfig.strategies?.[StrategyId.LEGACY_POSITION_REDUCER]
   // Recovery is an application-wide master switch. A statically enabled RS
   // config or an externally supplied RS route must never reactivate it.
-  let legacyPositionReducerStrategyConfig = configuredRecoverySellerStrategy
-  if (!recoveryComponentEnabled && configuredRecoverySellerStrategy) {
+  let legacyPositionReducerStrategyConfig = configuredLegacyPositionReducerStrategy
+  if (!recoveryComponentEnabled && configuredLegacyPositionReducerStrategy) {
     legacyPositionReducerStrategyConfig = {
-      ...configuredRecoverySellerStrategy,
+      ...configuredLegacyPositionReducerStrategy,
       enabled: false,
       pairs: {},
     }
