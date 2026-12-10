@@ -14,7 +14,7 @@ import {
 } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
-import { evaluateRecoverySellerBuyDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js"
+import { evaluateLegacyPositionReducerBuyDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js"
 import { createRecoverySellerCycleState } from "../../../src/domain/strategies/recovery-seller/cycle-state.js"
 import { createRecoverySellerStopState } from "../../../src/domain/strategies/recovery-seller/stop-decision.js"
 import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
@@ -96,7 +96,7 @@ const buyPolicyMarketMetadata = {
 
 
 function evaluateBuyPolicyCase({ overrides }) {
-  const result = evaluateRecoverySellerBuyDecision({
+  const result = evaluateLegacyPositionReducerBuyDecision({
     stopState: createRecoverySellerStopState(),
     marketPrice: {
       symbol: "ZROUSDT",
