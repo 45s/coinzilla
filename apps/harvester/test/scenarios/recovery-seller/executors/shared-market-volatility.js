@@ -66,7 +66,7 @@ function createConflictingSharedMarketConfig({ input }) {
           },
         },
       },
-      RS_recoverySeller: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
           [input.marketSymbol]: {
@@ -101,7 +101,7 @@ function resolveConflictingSharedMarketVolatilityConfig({ input }) {
         symbol: input.marketSymbol,
       },
       {
-        strategyId: "RS_recoverySeller",
+        strategyId: "legacy-position-reducer",
         symbol: input.marketSymbol,
       },
     ],
