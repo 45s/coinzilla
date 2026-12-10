@@ -299,7 +299,7 @@ function createStopAndReconcileIfOrderExists({
 }) {
   if (Array.isArray(activeOrders)) {
     const [existingOrder] = activeOrders.filter((order) =>
-      order?.ownership?.strategyId === StrategyId.RECOVERY_SELLER &&
+      order?.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
       order?.market?.symbol === symbol &&
       typeof order.clientOrderId === "string" &&
       order.clientOrderId.trim(),
@@ -329,7 +329,7 @@ function hasValidOrderOwnership({ order, cycleState }) {
   const expectedPurpose = order.side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
   return Boolean(
     order.ownership &&
-    order.ownership.strategyId === StrategyId.RECOVERY_SELLER &&
+    order.ownership.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
     order.ownership.cycleId === cycleState.cycleId &&
     order.ownership.positionId === cycleState.positionId &&
     typeof order.ownership.positionId === "string" &&
