@@ -4,7 +4,7 @@ import { RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS } from "../../scena
 export const scenario = defineScenario({
     id: "RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001",
     family: "RS-RUNTIME",
-    name: "Production Recovery Seller STOP blocks new BUY spending while allowing an eligible first SELL",
+    name: "Production Legacy Position Reducer STOP blocks new BUY spending while allowing an eligible first SELL",
     priority: "P0",
     authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
     layer: "APPLICATION",
