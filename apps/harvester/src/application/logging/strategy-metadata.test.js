@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { StrategyId } from "../../domain/strategies/strategy-ids.js"
-import { strategyMetadataById } from "./strategy-metadata.js"
+import { getStrategyDisplayName, strategyMetadataById } from "./strategy-metadata.js"
 import { strategyLogMarkers } from "./strategy-log-markers.js"
 import { appConfig } from "../../../config/index.js"
 
@@ -73,4 +73,11 @@ test("application strategy configuration uses canonical strategy IDs", () => {
     Object.values(StrategyId).sort(),
     "Application configuration must key each strategy by its canonical ID rather than repeat serialized strategy identity strings.",
   )
+})
+
+test("resolves canonical and historical LPR display names without changing stored identifiers", () => {
+  assert.equal(getStrategyDisplayName({ strategyId: "legacy-position-reducer" }), "Legacy Position Reducer")
+  assert.equal(getStrategyDisplayName({ strategyId: "RS_recoverySeller" }), "Legacy Position Reducer")
+  assert.equal(getStrategyDisplayName({ strategyId: "recovery-seller" }), "Legacy Position Reducer")
+  assert.equal(getStrategyDisplayName({ strategyId: "unknown-strategy" }), null)
 })
