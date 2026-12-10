@@ -8,7 +8,7 @@ const DSR_INPUT_SCHEMA = Object.freeze({
 })
 
 const testFile = "apps/harvester/test/bootstrap/market-evaluation.test.js"
-const testTitle = "rejects conflicting CG/RS volatility settings for the same enabled market"
+const testTitle = "rejects conflicting CG/LPR volatility settings for the same enabled market"
 const lprOnlyTestTitle = "RS-008-017-A: LPR-only market receives the shared market-owned volatility submission gate"
 const disabledProtectionTestTitle = "RS-008-017-C: disabled volatility protection skips only volatility work and preserves other gates"
 const recoverySellTestTitle = "RS-008-017-D: recovery SELL bypasses volatility only and retains other submission gates"
@@ -21,7 +21,7 @@ export const legacyPositionReducerSharedMarketVolatilityScenario = defineScenari
   priority: "P0",
   authority: [
     "apps/harvester/docs/volatility-protection.md",
-    "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md#rs-008--cg-lpr-shared-account-resources-and-concurrency-p0",
+    "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md#rs-008--cglpr-shared-account-resources-and-concurrency-p0",
     "issue-1780: RS-008-017-A LPR-only market shared volatility gate",
     "issue-1780: RS-008-017-B shared market volatility configuration",
     "issue-1780: RS-008-017-C disabled volatility protection",
@@ -41,7 +41,7 @@ export const legacyPositionReducerSharedMarketVolatilityScenario = defineScenari
     input: {
       marketSymbol: "BTCUSDT",
       cgProtectionEnabled: true,
-      rsProtectionEnabled: false,
+      lprProtectionEnabled: false,
     },
   },
   when: [{
