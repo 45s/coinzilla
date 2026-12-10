@@ -14,6 +14,10 @@ export function executeLegacyPositionReducerHarvesterRuntimeScenario(request) {
   return executeLegacyPositionReducerHarvesterScenario(request)
 }
 
+// Compatibility exports for existing HSR scenario integrations.
+export const createRecoverySellerHarvesterOptions = createLegacyPositionReducerHarvesterOptions
+export const executeRecoverySellerHarvesterRuntimeScenario = executeLegacyPositionReducerHarvesterRuntimeScenario
+
 export {
   applyLegacyPositionReducerProductionGraphEvent,
   captureLegacyPositionReducerProductionGraphEvidence,
