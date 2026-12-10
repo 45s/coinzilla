@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { recordRecoverySellerMixedSellReconciled } from "./record-mixed-sell-reconciled.js"
+import { recordLegacyPositionReducerMixedSellReconciled } from "./record-mixed-sell-reconciled.js"
 
 const baseAsset = new Asset({
   id: "binance:ZRO",
@@ -79,7 +79,7 @@ const ownership = {
 
 test("persists a durable reconciliation boundary for the exact terminal RS SELL and fill set", async () => {
   let appended
-  const result = await recordRecoverySellerMixedSellReconciled({
+  const result = await recordLegacyPositionReducerMixedSellReconciled({
     operationalStateStore: {
       append: async (fact) => {
         appended = fact
@@ -107,7 +107,7 @@ test("persists a durable reconciliation boundary for the exact terminal RS SELL 
 
 test("persists a durable boundary for an explicitly unfilled terminal RS SELL", async () => {
   let appended
-  const result = await recordRecoverySellerMixedSellReconciled({
+  const result = await recordLegacyPositionReducerMixedSellReconciled({
     operationalStateStore: {
       append: async (fact) => {
         appended = fact
@@ -144,7 +144,7 @@ test("does not persist a terminal boundary for incomplete or foreign accounting 
         }
     },
   }
-  const missingFill = await recordRecoverySellerMixedSellReconciled({
+  const missingFill = await recordLegacyPositionReducerMixedSellReconciled({
     operationalStateStore,
     terminalOrder: makeOrder(),
     ownership,
@@ -152,7 +152,7 @@ test("does not persist a terminal boundary for incomplete or foreign accounting 
     accountingApplied: true,
     eligible: true,
   })
-  const foreignFill = await recordRecoverySellerMixedSellReconciled({
+  const foreignFill = await recordLegacyPositionReducerMixedSellReconciled({
     operationalStateStore,
     terminalOrder: makeOrder(),
     ownership,
@@ -160,7 +160,7 @@ test("does not persist a terminal boundary for incomplete or foreign accounting 
     accountingApplied: true,
     eligible: true,
   })
-  const uncommitted = await recordRecoverySellerMixedSellReconciled({
+  const uncommitted = await recordLegacyPositionReducerMixedSellReconciled({
     operationalStateStore,
     terminalOrder: makeOrder(),
     ownership,
