@@ -1338,6 +1338,33 @@ function createScenarioOutputAssertions({ output }) {
     }))
 }
 
+function createScenarioEventDispatchAssertions({ eventDispatches }) {
+  return [
+    createScenarioAssertion({
+      name: "BUY Fill event automatically dispatches the mixed recovery SELL",
+      passed: eventDispatches[0]?.ok === true && eventDispatches[0]?.submitted === true &&
+        eventDispatches[0]?.action === "SELL",
+      actual: eventDispatches[0] ?? null,
+      expected: {
+        ok: true,
+        action: "SELL",
+        submitted: true,
+      },
+    }),
+    createScenarioAssertion({
+      name: "terminal SELL Fill event automatically dispatches the next BUY",
+      passed: eventDispatches[1]?.ok === true && eventDispatches[1]?.submitted === true &&
+        eventDispatches[1]?.action === "BUY",
+      actual: eventDispatches[1] ?? null,
+      expected: {
+        ok: true,
+        action: "BUY",
+        submitted: true,
+      },
+    }),
+  ]
+}
+
 function createScenarioLifecycleAssertions({ evidence }) {
   const eventDispatches = evidence.transitionDispatches.filter(({ source }) =>
     source === "user-data-event")
@@ -1362,28 +1389,7 @@ function createScenarioLifecycleAssertions({ evidence }) {
       actual: evidence.userDataEvents,
       expected: 2,
     }),
-    createScenarioAssertion({
-      name: "BUY Fill event automatically dispatches the mixed recovery SELL",
-      passed: eventDispatches[0]?.ok === true && eventDispatches[0]?.submitted === true &&
-        eventDispatches[0]?.action === "SELL",
-      actual: eventDispatches[0] ?? null,
-      expected: {
-        ok: true,
-        action: "SELL",
-        submitted: true,
-      },
-    }),
-    createScenarioAssertion({
-      name: "terminal SELL Fill event automatically dispatches the next BUY",
-      passed: eventDispatches[1]?.ok === true && eventDispatches[1]?.submitted === true &&
-        eventDispatches[1]?.action === "BUY",
-      actual: eventDispatches[1] ?? null,
-      expected: {
-        ok: true,
-        action: "BUY",
-        submitted: true,
-      },
-    }),
+    ...createScenarioEventDispatchAssertions({ eventDispatches }),
     createScenarioAssertion({
       name: "runtime dispatch and order-event workflow share the same production state",
       passed: evidence.orderEventStateShared,
