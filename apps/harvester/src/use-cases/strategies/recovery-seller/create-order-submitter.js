@@ -360,6 +360,8 @@ function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved 
  * @param {object} options - Broker, ownership, durable-intent, reservation and STOP dependencies.
  * @returns {Function} Handler that validates and submits an authorized Legacy Position Reducer order action.
  */
+export const createRecoverySellerOrderSubmitter = createLegacyPositionReducerOrderSubmitter
+
 export function createLegacyPositionReducerOrderSubmitter({
   broker,
   legacyPositionReducerAccountingWorkflow,
