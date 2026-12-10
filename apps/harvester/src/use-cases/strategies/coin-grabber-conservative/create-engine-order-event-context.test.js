@@ -11,7 +11,10 @@ nodeTest("latches Legacy Position Reducer submission failures with canonical ord
     legacyPositionReducerStopWorkflow: {
       latch: async (input) => {
         calls.push(input)
-        return { ok: true, data: { latched: true } }
+        return {
+          ok: true,
+          data: { latched: true },
+        }
       },
     },
     order: {
