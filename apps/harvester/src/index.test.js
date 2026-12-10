@@ -146,6 +146,7 @@ test("constructs and injects durable operational state for enabled LPR while CG 
   let startupInput
   const configuredApp = createTestAppConfig()
   configuredApp.components.recovery.enabled = true
+  configuredApp.strategies[StrategyId.COIN_GRABBER].settings.recovery.enabled = false
   await runMain({
     loadConfig: async () => configuredApp,
     createOperationalStateStore: () => {
@@ -2342,7 +2343,7 @@ test("preserves typed market-readiness diagnostics in fatal startup logs", async
 })
 
 
-test("does not construct the Operational State Store for a stale ledger path when CG recovery and RS are disabled", async () => {
+test("does not construct the Operational State Store for a stale ledger path when CG recovery and LPR are disabled", async () => {
   let storeCreated = false
   let journalCreated = false
   let runtimeStarted = false
@@ -2703,10 +2704,11 @@ test("does not initialize the optional trading-history API when its pre-launch c
   )
 })
 
-test("does not construct recovery storage when process recovery and RS are both disabled", async () => {
+test("does not construct recovery storage when process recovery and LPR are both disabled", async () => {
   const configuredApp = createTestAppConfig()
   configuredApp.components.recovery = { enabled: false }
-  configuredApp.strategies["legacy-position-reducer"].enabled = false
+  configuredApp.components.recovery.enabled = false
+  configuredApp.strategies[StrategyId.LEGACY_POSITION_REDUCER].enabled = false
   let storeFactoryCalls = 0
   let startupInput
 
@@ -2714,7 +2716,7 @@ test("does not construct recovery storage when process recovery and RS are both 
     loadConfig: async () => configuredApp,
     createOperationalStateStore: () => {
       storeFactoryCalls += 1
-      throw new Error("Disabled process recovery and RS must prevent store construction.")
+      throw new Error("Disabled process recovery and LPR must prevent store construction.")
     },
     start: async (input) => {
       startupInput = input
@@ -2732,8 +2734,8 @@ test("does not construct recovery storage when process recovery and RS are both 
     },
   })
 
-  assert.equal(storeFactoryCalls, 0, "Disabled process recovery and RS must not construct the Operational State Store.")
-  assert.equal(startupInput.operationalStateStore, undefined, "Disabled process recovery and RS must not inject an existing recovery store.")
+  assert.equal(storeFactoryCalls, 0, "Disabled process recovery and LPR must not construct the Operational State Store.")
+  assert.equal(startupInput.operationalStateStore, undefined, "Disabled process recovery and LPR must not inject an existing recovery store.")
 })
 
 
