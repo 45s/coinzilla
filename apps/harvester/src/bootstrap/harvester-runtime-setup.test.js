@@ -146,25 +146,25 @@ test("forwards original strategy pause failure to the durable operational-state 
 })
 
 
-test("Recovery Seller STOP is not exposed as a generic ACCOUNT blocker", () => {
+test("Legacy Position Reducer STOP is not exposed as a generic ACCOUNT blocker", () => {
   const blocker = getHarvesterAccountSafetyBlocker({
     userDataState: {},
-    recoverySellerStopWorkflow: {
+    legacyPositionReducerStopWorkflow: {
       getState: () => ({ status: "STOPPED" }),
       isBuyAdmissionBlocked: () => true,
     },
   })
 
   assert.equal(blocker, null,
-    "The strategy-purpose RS investment STOP must not become a generic account-wide blocker.")
+    "The strategy-purpose LPR investment STOP must not become a generic account-wide blocker.")
 })
 
-test("a generic user-data ACCOUNT blocker remains active alongside Recovery Seller STOP", () => {
+test("a generic user-data ACCOUNT blocker remains active alongside Legacy Position Reducer STOP", () => {
   const blocker = getHarvesterAccountSafetyBlocker({
     userDataState: {
       accountingFailed: true,
     },
-    recoverySellerStopWorkflow: {
+    legacyPositionReducerStopWorkflow: {
       getState: () => ({ status: "STOPPED" }),
       isBuyAdmissionBlocked: () => true,
     },
@@ -174,5 +174,5 @@ test("a generic user-data ACCOUNT blocker remains active alongside Recovery Sell
     scope: "ACCOUNT",
     reason: "USER_DATA_RECONCILIATION_REQUIRED",
     blockerId: null,
-  }, "A generic account-integrity blocker must retain precedence over the RS-specific STOP.")
+  }, "A generic account-integrity blocker must retain precedence over the LPR-specific STOP.")
 })
