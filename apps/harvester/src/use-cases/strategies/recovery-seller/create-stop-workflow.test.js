@@ -9,14 +9,14 @@ import { authenticateLocalOperator } from "../../../infrastructure/security/loca
 import { recordSafetyBlockerRaised } from "../../record-safety-control-facts.js"
 
 async function createStore(t) {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-rs-stop-workflow-"))
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-lpr-stop-workflow-"))
   t.after(() => rm(directory, {
     recursive: true,
     force: true,
   }))
   const store = createFileOperationalStateStore({
     directory,
-    runtimeSessionId: "rs-stop-workflow-test-session",
+    runtimeSessionId: "lpr-stop-workflow-test-session",
     now: () => new Date("2026-11-19T00:00:00.000Z"),
   })
   const initialized = await store.initialize()
@@ -39,7 +39,7 @@ async function createWorkflow(t) {
 
 function validResolutionEvidence({ blockerId } = {}) {
   const operatorId = "operator-45s"
-  const actionId = "rs-stop-reset-2"
+  const actionId = "lpr-stop-reset-2"
   const resolutionReason = "Cause fixed and authoritative reconciliation completed"
   const operatorIdentity = authenticateLocalOperator({
     operatorId,
@@ -58,7 +58,7 @@ function validResolutionEvidence({ blockerId } = {}) {
       allConfiguredMarketsAudited: true,
       configuredMarkets: ["BTCUSDT"],
       auditedMarkets: ["BTCUSDT"],
-      reconciliationId: "rs-stop-audit-20261127",
+      reconciliationId: "lpr-stop-audit-20261127",
       capturedAt: new Date().toISOString(),
       operatorId,
       operatorAuthMethod: "OS_ACCOUNT",
@@ -85,7 +85,7 @@ test("persists an LPR investment STOP before exposing the stopped state", async 
   const result = await workflow.latch({
     explanation: "The LPR BUY acknowledgement timed out",
     orderIdentity: {
-      clientOrderId: "rs-buy-unknown",
+      clientOrderId: "lpr-buy-unknown",
     },
   })
 
@@ -176,7 +176,7 @@ test("clears LPR STOP only after explicit operator evidence is durably recorded"
   const resolvedRecord = read.data.records.find((entry) => entry.factType === "SAFETY_BLOCKER_RESOLVED")
   assert.equal(resolvedRecord.data.operatorId, "operator-45s")
   assert.equal(resolvedRecord.data.operatorAuthMethod, "OS_ACCOUNT")
-  assert.equal(resolvedRecord.data.actionId, "rs-stop-reset-2")
+  assert.equal(resolvedRecord.data.actionId, "lpr-stop-reset-2")
   assert.equal(resolvedRecord.data.resolutionReason, "Cause fixed and authoritative reconciliation completed")
   assert.deepEqual(resolvedRecord.data.actionBlockerIds, [blockerId])
 })
