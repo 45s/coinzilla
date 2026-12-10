@@ -23,7 +23,7 @@ export const scenario = makeBuyCase({
       },
       executionQuantity: "1",
       executionVwap: "10",
-      positionStrategyId: "RS_recoverySeller",
+      positionStrategyId: "legacy-position-reducer",
       positions: [
         {
           positionId: "existing-cg-position",
@@ -33,7 +33,7 @@ export const scenario = makeBuyCase({
         },
         {
           positionId: "rs-buy-scenario-position",
-          strategyId: "RS_recoverySeller",
+          strategyId: "legacy-position-reducer",
           quantity: "1",
           spent: "10",
         },
@@ -42,5 +42,5 @@ export const scenario = makeBuyCase({
     rules: ["RS_STRATEGY_OWNERSHIP_ISOLATION"],
     invariants: ["RS_NO_CROSS_SUBSIDY"],
       caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-004-a-canonical-buy-fill-is-attributed-to-the-rs-pos/execution.test.js",
-    caseTestTitle: "RS-002-004 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+    caseTestTitle: "RS-002-004 executes its canonical Legacy Position Reducer BUY accounting behavior through HSR",
 })
