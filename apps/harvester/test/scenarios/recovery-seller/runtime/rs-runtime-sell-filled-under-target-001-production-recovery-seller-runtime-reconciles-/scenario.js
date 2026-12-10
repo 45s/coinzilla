@@ -4,7 +4,7 @@ import { RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS } from "../../scena
 export const scenario = defineScenario({
     id: "RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001",
     family: "RS-RUNTIME",
-    name: "Production Recovery Seller runtime reconciles an under-target fully FILLED SELL and latches STOP",
+    name: "Production Legacy Position Reducer runtime reconciles an under-target fully FILLED SELL and latches STOP",
     priority: "P0",
     authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
     layer: "APPLICATION",
