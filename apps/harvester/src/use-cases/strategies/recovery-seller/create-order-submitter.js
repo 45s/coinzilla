@@ -2,28 +2,28 @@ import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import {
   RECOVERY_SELLER_TRANSITION_ERROR_CODES,
-  RecoverySellerTransitionError,
+  LegacyPositionReducerTransitionError,
 } from "../../../domain/strategies/recovery-seller/recovery-seller-transition-error.js"
 import { makeExecuteStrategyDecision } from "../../execute-strategy-decision.js"
 
-function validateRecoverySellerAction({ action } = {}) {
+function validateLegacyPositionReducerAction({ action } = {}) {
   if (!action || typeof action !== "object" || Array.isArray(action)) {
-    throw new TypeError("Recovery Seller submission requires one policy order action")
+    throw new TypeError("Legacy Position Reducer submission requires one policy order action")
   }
   const expectedPurpose = action.side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
   if (!["BUY", "SELL"].includes(action.side) ||
       action.purpose !== expectedPurpose ||
       typeof action.positionId !== "string" || !action.positionId.trim() ||
       typeof action.cycleId !== "string" || !action.cycleId.trim()) {
-    throw new TypeError("Recovery Seller order action requires matching side, purpose, Position and cycle ownership")
+    throw new TypeError("Legacy Position Reducer order action requires matching side, purpose, Position and cycle ownership")
   }
   if (action.strategyId !== undefined && action.strategyId !== StrategyId.RECOVERY_SELLER) {
-    throw new RecoverySellerTransitionError({
-      message: "Recovery Seller cannot submit an order owned by another strategy",
+    throw new LegacyPositionReducerTransitionError({
+      message: "Legacy Position Reducer cannot submit an order owned by another strategy",
       code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_OWNERSHIP_INVALID,
       symbol: action.symbol,
       stage: "RS_SELL_SUBMISSION_OWNERSHIP",
-      operation: "validateRecoverySellerAction",
+      operation: "validateLegacyPositionReducerAction",
       context: {
         ...(action.clientOrderId === undefined ? {} : { clientOrderId: action.clientOrderId }),
         strategyId: action.strategyId,
@@ -41,8 +41,8 @@ function createUnresolvedSubmissionCallback({ onUnresolvedSubmission } = {}) {
     const result = await onUnresolvedSubmission(input)
     if (result?.ok !== true || result.data?.durable !== true) {
       throw result?.errors?.[0] ??
-        new RecoverySellerTransitionError({
-          message: "Recovery Seller unresolved submission STOP was not durably acknowledged",
+        new LegacyPositionReducerTransitionError({
+          message: "Legacy Position Reducer unresolved submission STOP was not durably acknowledged",
           code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_STOP_ACK_NOT_DURABLE,
           symbol: input.symbol ?? input.order?.market?.symbol,
           stage: "RS_SELL_SUBMISSION_UNRESOLVED_STOP",
@@ -60,8 +60,8 @@ function createDurableSubmissionIntentCallbacks({ onDurableSubmissionIntent } = 
       const result = await onDurableSubmissionIntent(input)
       if (result?.ok !== true || result.data?.durable !== true) {
         throw result?.errors?.[0] ??
-          new RecoverySellerTransitionError({
-            message: "Recovery Seller SELL intent was not durably acknowledged before cycle reservation",
+          new LegacyPositionReducerTransitionError({
+            message: "Legacy Position Reducer SELL intent was not durably acknowledged before cycle reservation",
             code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_INTENT_NOT_DURABLE,
             symbol: input.symbol ?? input.order?.market?.symbol,
             stage: "RS_SELL_SUBMISSION_INTENT",
@@ -84,19 +84,19 @@ function createDurableSubmissionIntentCallbacks({ onDurableSubmissionIntent } = 
   })
 }
 
-function assertRecoverySellerSellPlan(input) {
+function assertLegacyPositionReducerSellPlan(input) {
   if (!input.sellPlan || typeof input.sellPlan !== "object" || Array.isArray(input.sellPlan)) {
-    throw new TypeError("Recovery Seller SELL submission requires its original mixed-SELL allocation plan")
+    throw new TypeError("Legacy Position Reducer SELL submission requires its original mixed-SELL allocation plan")
   }
 }
 
-function assertDurableRecoverySellerSellReservation({ reserved, input }) {
+function assertDurableLegacyPositionReducerSellReservation({ reserved, input }) {
   if (reserved?.ok === true && reserved.data?.durable === true) {
     return
   }
   throw reserved?.errors?.[0] ??
-    new RecoverySellerTransitionError({
-      message: "Recovery Seller sole-SELL cycle reservation was not durably acknowledged",
+    new LegacyPositionReducerTransitionError({
+      message: "Legacy Position Reducer sole-SELL cycle reservation was not durably acknowledged",
       code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_RESERVATION_NOT_DURABLE,
       symbol: input.symbol ?? input.order?.market?.symbol,
       stage: "RS_SELL_CYCLE_RESERVATION",
@@ -109,12 +109,12 @@ function assertDurableRecoverySellerSellReservation({ reserved, input }) {
     })
 }
 
-async function reserveRecoverySellerPendingOrder({
+async function reserveLegacyPositionReducerPendingOrder({
   input,
   onSellReserved,
   persistBeforeSellReservation,
 }) {
-  assertRecoverySellerSellPlan(input)
+  assertLegacyPositionReducerSellPlan(input)
   await persistBeforeSellReservation({
     ...input,
     purpose: input.purpose ?? input.ownership?.purpose ?? null,
@@ -125,7 +125,7 @@ async function reserveRecoverySellerPendingOrder({
     sellPlan: input.sellPlan,
     durableIntent: true,
   })
-  assertDurableRecoverySellerSellReservation({
+  assertDurableLegacyPositionReducerSellReservation({
     reserved,
     input,
   })
@@ -151,7 +151,7 @@ function createPendingOrderCallback({
       return result
     }
     try {
-      await reserveRecoverySellerPendingOrder({
+      await reserveLegacyPositionReducerPendingOrder({
         input,
         onSellReserved,
         persistBeforeSellReservation: persistIntentBeforeReservation,
@@ -226,7 +226,7 @@ function createSubmissionFailureCallback({
 }
 
 function validateSubmitterOptions({
-  recoverySellerAccountingWorkflow,
+  legacyPositionReducerAccountingWorkflow,
   onDurableSubmissionIntent,
   onDurableSubmissionOutcome,
   onUnresolvedSubmission,
@@ -240,8 +240,8 @@ function validateSubmitterOptions({
   if (onSellReserved !== undefined && typeof onSellReserved !== "function") {
     throw new TypeError("onSellReserved must be a function when supplied")
   }
-  if (typeof recoverySellerAccountingWorkflow?.getExecutionCallbacks !== "function") {
-    throw new TypeError("recoverySellerAccountingWorkflow must expose getExecutionCallbacks")
+  if (typeof legacyPositionReducerAccountingWorkflow?.getExecutionCallbacks !== "function") {
+    throw new TypeError("legacyPositionReducerAccountingWorkflow must expose getExecutionCallbacks")
   }
   for (const [name, callback] of Object.entries({
     onDurableSubmissionIntent,
@@ -255,9 +255,9 @@ function validateSubmitterOptions({
   }
 }
 
-function createRecoverySellerExecutor({
+function createLegacyPositionReducerExecutor({
   broker,
-  recoverySellerAccountingWorkflow,
+  legacyPositionReducerAccountingWorkflow,
   onDurableSubmissionIntent,
   onDurableSubmissionOutcome,
   onUnresolvedSubmission,
@@ -266,7 +266,7 @@ function createRecoverySellerExecutor({
   onSellReserved,
   createClientOrderId,
 } = {}) {
-  const executionCallbacks = recoverySellerAccountingWorkflow.getExecutionCallbacks()
+  const executionCallbacks = legacyPositionReducerAccountingWorkflow.getExecutionCallbacks()
   const durableSubmissionIntent = createDurableSubmissionIntentCallbacks({
     onDurableSubmissionIntent,
   })
@@ -298,7 +298,7 @@ function createRecoverySellerExecutor({
   })
 }
 
-function createDefinedRecoverySellerErrorContext({ clientOrderId, positionId, cycleId } = {}) {
+function createDefinedLegacyPositionReducerErrorContext({ clientOrderId, positionId, cycleId } = {}) {
   return Object.fromEntries([
     ["clientOrderId", clientOrderId],
     ["positionId", positionId],
@@ -306,7 +306,7 @@ function createDefinedRecoverySellerErrorContext({ clientOrderId, positionId, cy
   ].filter(([, value]) => value !== undefined))
 }
 
-function createRecoverySellerSubmissionHandler({ execute, onSellReserved } = {}) {
+function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved } = {}) {
   return async ({ lifecycleDecision, action, marketMetadata } = {}) => {
     try {
       if (lifecycleDecision?.outcome !== "SUBMIT") {
@@ -318,20 +318,20 @@ function createRecoverySellerSubmissionHandler({ execute, onSellReserved } = {})
         })
       }
       if (action?.side === "SELL" && typeof onSellReserved !== "function") {
-        throw new RecoverySellerTransitionError({
-          message: "Recovery Seller SELL requires a durable single-cycle reservation callback",
+        throw new LegacyPositionReducerTransitionError({
+          message: "Legacy Position Reducer SELL requires a durable single-cycle reservation callback",
           code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_RESERVATION_ALLOCATOR_UNAVAILABLE,
           symbol: marketMetadata?.symbol,
           stage: "RS_SELL_CYCLE_RESERVATION",
           operation: "onSellReserved",
-          context: createDefinedRecoverySellerErrorContext({
+          context: createDefinedLegacyPositionReducerErrorContext({
             clientOrderId: action?.clientOrderId,
             positionId: action?.positionId,
             cycleId: action?.cycleId,
           }),
         })
       }
-      const ownedAction = validateRecoverySellerAction({ action })
+      const ownedAction = validateLegacyPositionReducerAction({ action })
       const result = await execute({
         decision: {
           actions: [ownedAction],
@@ -355,14 +355,14 @@ function createRecoverySellerSubmissionHandler({ execute, onSellReserved } = {})
 }
 
 /**
- * Create the Recovery Seller order-submission handler with durable intent and cycle-reservation gates.
+ * Create the Legacy Position Reducer order-submission handler with durable intent and cycle-reservation gates.
  *
  * @param {object} options - Broker, ownership, durable-intent, reservation and STOP dependencies.
- * @returns {Function} Handler that validates and submits an authorized Recovery Seller order action.
+ * @returns {Function} Handler that validates and submits an authorized Legacy Position Reducer order action.
  */
-export function createRecoverySellerOrderSubmitter({
+export function createLegacyPositionReducerOrderSubmitter({
   broker,
-  recoverySellerAccountingWorkflow,
+  legacyPositionReducerAccountingWorkflow,
   onDurableSubmissionIntent,
   onDurableSubmissionOutcome,
   onUnresolvedSubmission,
@@ -372,7 +372,7 @@ export function createRecoverySellerOrderSubmitter({
   createClientOrderId,
 } = {}) {
   validateSubmitterOptions({
-    recoverySellerAccountingWorkflow,
+    legacyPositionReducerAccountingWorkflow,
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
     onUnresolvedSubmission,
@@ -380,9 +380,9 @@ export function createRecoverySellerOrderSubmitter({
     onSellReserved,
     createClientOrderId,
   })
-  const execute = createRecoverySellerExecutor({
+  const execute = createLegacyPositionReducerExecutor({
     broker,
-    recoverySellerAccountingWorkflow,
+    legacyPositionReducerAccountingWorkflow,
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
     onUnresolvedSubmission,
@@ -391,7 +391,7 @@ export function createRecoverySellerOrderSubmitter({
     onSellReserved,
     createClientOrderId,
   })
-  return createRecoverySellerSubmissionHandler({
+  return createLegacyPositionReducerSubmissionHandler({
     execute,
     onSellReserved,
   })
