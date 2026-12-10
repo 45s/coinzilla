@@ -71,7 +71,7 @@ function resolveRegisteredOrderOwnership({ fill, orderRegistry }) {
   if (!orderOwnership) {
     throw new TypeError("Mixed SELL allocation requires registered order ownership")
   }
-  if (orderOwnership.strategyId !== StrategyId.RECOVERY_SELLER) {
+  if (orderOwnership.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
     throw new TypeError("Mixed SELL allocation requires Recovery Seller order ownership")
   }
   if (orderOwnership.purpose !== "RECOVERY_SELL") {
