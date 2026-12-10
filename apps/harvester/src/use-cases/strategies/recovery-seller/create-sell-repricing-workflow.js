@@ -388,10 +388,8 @@ async function deferIneligibleLegacyPositionReducerSellTarget({
 function normalizeLegacyPositionReducerDependencies(dependencies = {}) {
   return {
     ...dependencies,
-    getLegacyPositionReducerSellPlan: dependencies.getLegacyPositionReducerSellPlan ??
-      dependencies.getRecoverySellerSellPlan,
-    latchLegacyPositionReducerStop: dependencies.latchLegacyPositionReducerStop ??
-      dependencies.latchRecoverySellerStop,
+    getLegacyPositionReducerSellPlan: dependencies.getLegacyPositionReducerSellPlan,
+    latchLegacyPositionReducerStop: dependencies.latchLegacyPositionReducerStop,
   }
 }
 
