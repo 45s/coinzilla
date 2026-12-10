@@ -8,7 +8,7 @@ import {
   subtractDecimal,
 } from "@coinzilla/utils"
 import { Fill } from "@coinzilla/entities"
-import { StrategyId } from "../strategy-ids.js"
+import { isLegacyPositionReducerStrategyId } from "../strategy-ids.js"
 import { OrderRegistry } from "../../orders/order-registry.js"
 import { createFillFingerprint } from "../../fills/fill-fingerprint.js"
 import { validateFillCommissions } from "../../fills/validate-fill-commissions.js"
@@ -71,7 +71,7 @@ function resolveRegisteredOrderOwnership({ fill, orderRegistry }) {
   if (!orderOwnership) {
     throw new TypeError("Mixed SELL allocation requires registered order ownership")
   }
-  if (orderOwnership.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
+  if (!isLegacyPositionReducerStrategyId(orderOwnership.strategyId)) {
     throw new TypeError("Mixed SELL allocation requires Legacy Position Reducer order ownership")
   }
   if (orderOwnership.purpose !== "RECOVERY_SELL") {
