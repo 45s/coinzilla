@@ -887,3 +887,22 @@ test("keeps LPR BUY fills out of the Conservative recovery-cycle fill boundary f
     "rs-buy-fill-isolated",
   ])
 })
+
+
+test("projects historical RS operational-state ownership under the canonical LPR identity", () => {
+  const historicalRecords = createLegacyPositionReducerLifecycleRecords().map((item) => ({
+    ...item,
+    data: item.data?.strategyId === StrategyId.LEGACY_POSITION_REDUCER
+      ? { ...item.data, strategyId: "RS_recoverySeller" }
+      : item.data,
+  }))
+  const result = projectHarvesterOperationalState({ records: historicalRecords })
+
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
+  assert.equal(result.data.legacyPositionReducerLifecycle.ordersByCycle.length, 1)
+  assert.equal(
+    result.data.legacyPositionReducerLifecycle.ordersByCycle[0].orders[0].side,
+    "BUY",
+    "Historical RS-owned orders must remain in the canonical LPR lifecycle projection.",
+  )
+})
