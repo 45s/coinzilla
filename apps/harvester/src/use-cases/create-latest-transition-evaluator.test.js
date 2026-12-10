@@ -175,11 +175,11 @@ test("allows shutdown recovery evaluation through a recovery-managed pause", asy
   assert.notEqual(result.data?.skipped, true)
 })
 
-test("keeps Legacy Position Reducer-owned active orders out of Conservative policy inputs", async () => {
+test("keeps historical RS_recoverySeller-owned orders out of Conservative policy inputs", async () => {
   const dependencies = createDependencies()
   const symbol = "DOGEUSDT"
-  const rsOrder = {
-    clientOrderId: "rs-buy-1",
+  const legacyPositionReducerOrder = {
+    clientOrderId: "legacy-position-reducer-buy-1",
     side: "BUY",
   }
   const cgOrder = {
@@ -191,9 +191,9 @@ test("keeps Legacy Position Reducer-owned active orders out of Conservative poli
   dependencies.state.recoveryManagedPausedMarkets.delete(symbol)
   dependencies.isStopping = () => false
   dependencies.canTrade = () => true
-  dependencies.state.registry.getActiveOrders = () => [rsOrder, cgOrder]
+  dependencies.state.registry.getActiveOrders = () => [legacyPositionReducerOrder, cgOrder]
   dependencies.state.registry.getOwnership = ({ clientOrderId }) => ({
-    strategyId: clientOrderId === "rs-buy-1" ? "RS_recoverySeller" : "CG_coinGrabber",
+    strategyId: clientOrderId === "legacy-position-reducer-buy-1" ? "RS_recoverySeller" : "CG_coinGrabber",
   })
   let receivedOrders
   dependencies.strategyPolicy.evaluate = ({ activeOrders }) => {
@@ -211,14 +211,14 @@ test("keeps Legacy Position Reducer-owned active orders out of Conservative poli
   assert.deepEqual(
     receivedOrders,
     [cgOrder],
-    "Conservative policy must receive its own active orders and exclude Legacy Position Reducer-owned orders",
+    "Conservative policy must receive its own active orders and exclude historical RS_recoverySeller-owned orders",
   )
 })
 
 test("evaluates Legacy Position Reducer-owned symbols through the shared transition when CG has no route", async () => {
   const dependencies = createDependencies()
   dependencies.legacyPositionReducerPairs = {
-    RSUSDT: {
+    ARBUSDT: {
       enabled: true,
     },
   }
@@ -235,7 +235,7 @@ test("evaluates Legacy Position Reducer-owned symbols through the shared transit
   }
   const evaluate = createLatestTransitionEvaluator(dependencies)
 
-  const result = await evaluate({ symbol: "RSUSDT" })
+  const result = await evaluate({ symbol: "ARBUSDT" })
 
   assert.equal(legacyPositionReducerCalls, 1)
   assert.equal(result.ok, true)
@@ -259,7 +259,7 @@ test("does not dispatch Legacy Position Reducer for a market without a Legacy Po
   }
   const evaluate = createLatestTransitionEvaluator(dependencies)
 
-  await evaluate({ symbol: "RSUSDT" })
+  await evaluate({ symbol: "ARBUSDT" })
 
   assert.equal(legacyPositionReducerCalls, 0,
     "The shared engine must dispatch RS only for markets explicitly owned by RS.")
@@ -268,7 +268,7 @@ test("does not dispatch Legacy Position Reducer for a market without a Legacy Po
 test("logs Legacy Position Reducer evaluation start and decisions with the canonical strategy identity", async () => {
   const dependencies = createDependencies()
   dependencies.legacyPositionReducerPairs = {
-    RSUSDT: {
+    ARBUSDT: {
       enabled: true,
     },
   }
@@ -285,13 +285,13 @@ test("logs Legacy Position Reducer evaluation start and decisions with the canon
       decision: {
         outcome: "WAIT",
         reasonCode: "TEST_WAIT",
-        explanation: "No eligible RS action.",
+        explanation: "No eligible Legacy Position Reducer action.",
       },
     },
   })
   const evaluate = createLatestTransitionEvaluator(dependencies)
 
-  await evaluate({ symbol: "RSUSDT" })
+  await evaluate({ symbol: "ARBUSDT" })
 
   assert.deepEqual(records.map(({ message, strategyId, symbol }) => ({
     message,
@@ -301,14 +301,14 @@ test("logs Legacy Position Reducer evaluation start and decisions with the canon
     {
       message: "Harvester Legacy Position Reducer evaluation started",
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      symbol: "RSUSDT",
+      symbol: "ARBUSDT",
     },
     {
       message: "Harvester Legacy Position Reducer evaluation completed",
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      symbol: "RSUSDT",
+      symbol: "ARBUSDT",
     },
-  ], "RS decision logs must be identifiable by the RS marker and exact market.")
+  ], "Legacy Position Reducer logs must use the canonical strategy marker and exact market.")
 })
 
 test("does not evaluate Legacy Position Reducer while the shared engine performs a preflight", async () => {
@@ -352,10 +352,10 @@ test("passes the complete account-scoped LPR runtime dependencies to its product
     submitLegacyPositionReducerOrder: async () => ({ ok: true }),
     legacyPositionReducerWorkflow: { applyBuyFill: async () => ({ ok: true }) },
     legacyPositionReducerStopWorkflow: { isStopped: () => false },
-    legacyPositionReducerPairs: { RSUSDT: { enabled: true } },
+    legacyPositionReducerPairs: { ARBUSDT: { enabled: true } },
     getLegacyPositionReducerMarketMetadata: () => ({
       market: {
-        id: "RSUSDT",
+        id: "ARBUSDT",
       },
     }),
     getAccountSnapshot: () => ({
@@ -382,7 +382,7 @@ test("passes the complete account-scoped LPR runtime dependencies to its product
   }
 
   const evaluate = createLatestTransitionEvaluator(dependencies)
-  const result = await evaluate({ symbol: "RSUSDT" })
+  const result = await evaluate({ symbol: "ARBUSDT" })
 
   assert.equal(result.ok, true)
   assert.equal(received.state, dependencies.state)
@@ -1434,7 +1434,7 @@ test("rejects GC execution routes that overlap Conservative or Legacy Position R
     symbol,
   })
   assert.equal(result.ok, false)
-  assert.match(result.errors[0].message, /cannot overlap CG or RS/)
+  assert.match(result.errors[0].message, /cannot overlap Conservative or Legacy Position Reducer/)
 })
 
 
@@ -1573,16 +1573,16 @@ test("serializes concurrent first GC evaluations into one anchored grid state", 
 })
 
 
-test("logs RS failures returned by the evaluator and errors thrown during evaluation", async () => {
+test("logs Legacy Position Reducer failures returned by the evaluator and errors thrown during evaluation", async () => {
   const records = []
   const legacyPositionReducerLogger = {
     debug: () => {},
     error: (record) => records.push(record),
   }
-  const returnedError = new Error("RS evaluator returned a failure.")
+  const returnedError = new Error("Legacy Position Reducer evaluator returned a failure.")
   const returnedFailureDependencies = createDependencies()
   returnedFailureDependencies.legacyPositionReducerPairs = {
-    RSUSDT: {
+    ARBUSDT: {
       enabled: true,
     },
   }
@@ -1593,16 +1593,16 @@ test("logs RS failures returned by the evaluator and errors thrown during evalua
   })
 
   const returnedFailure = await createLatestTransitionEvaluator(returnedFailureDependencies)({
-    symbol: "RSUSDT",
+    symbol: "ARBUSDT",
   })
 
   assert.equal(returnedFailure.ok, false)
   assert.equal(records.at(-1).error, returnedError)
 
-  const thrownError = new Error("RS evaluator threw.")
+  const thrownError = new Error("Legacy Position Reducer evaluator threw.")
   const thrownFailureDependencies = createDependencies()
   thrownFailureDependencies.legacyPositionReducerPairs = {
-    RSUSDT: {
+    ARBUSDT: {
       enabled: true,
     },
   }
@@ -1612,7 +1612,7 @@ test("logs RS failures returned by the evaluator and errors thrown during evalua
   }
 
   const thrownFailure = await createLatestTransitionEvaluator(thrownFailureDependencies)({
-    symbol: "RSUSDT",
+    symbol: "ARBUSDT",
   })
 
   assert.equal(thrownFailure.ok, false)
