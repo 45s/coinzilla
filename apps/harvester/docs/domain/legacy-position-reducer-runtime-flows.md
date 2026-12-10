@@ -592,4 +592,4 @@ Sources: [create-runtime-evaluator.js](../../src/use-cases/strategies/recovery-s
 - Full end-to-end scenario coverage for every RS-001…RS-010 boundary.
 - Any TESTNET or LIVE exchange session, broker write, order submission or exchange-state mutation.
 
-For the dated source-audit evidence, exact baseline, inspected tests, findings and verification boundary, see the [Legacy Position Reducer runtime audit report](../audits/reports/2026-11-25_17-15-00_legacy-position-reducer-runtime-audit.md).
+For the dated source-audit evidence, exact baseline, inspected tests, findings and verification boundary, see the [Legacy Position Reducer runtime audit report](../audits/reports/2026-11-25_17-15-00_recovery-seller-runtime-audit.md).

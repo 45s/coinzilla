@@ -15,7 +15,7 @@ This file is a navigation pointer, not a current implementation roadmap or runti
 ## Current sources of truth
 
 - Current Harvester priorities and runtime safety: [Harvester roadmap](../../ROADMAP.md)
-- Recovery Seller implementation and operator acceptance: [Recovery Seller implementation roadmap](../domain/recovery-seller-implementation-roadmap.md)
+- Recovery Seller implementation and operator acceptance: [Recovery Seller implementation roadmap](../domain/legacy-position-reducer-implementation-roadmap.md)
 - Conservative behavior: [Conservative Domain Specification](../domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md)
 - Accepted decisions: owning Harvester ADRs and architecture documents
 
