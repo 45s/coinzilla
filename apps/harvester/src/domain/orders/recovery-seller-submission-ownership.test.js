@@ -3,19 +3,19 @@ import assert from "node:assert/strict"
 import { StrategyId } from "../strategies/strategy-ids.js"
 import { validateStrategySubmissionOwnership } from "./recovery-seller-submission-ownership.js"
 
-const recoverySellerOwnership = Object.freeze({
+const legacyPositionReducerOwnership = Object.freeze({
   strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   purpose: "RECOVERY_SELL",
   positionId: "position-1",
   cycleId: "cycle-1",
 })
-const recoverySellerSellOrder = Object.freeze({ side: "SELL" })
+const legacyPositionReducerSellOrder = Object.freeze({ side: "SELL" })
 
 test("returns immutable ownership for a matching Legacy Position Reducer submission", () => {
   const ownership = validateStrategySubmissionOwnership({
-    order: recoverySellerSellOrder,
+    order: legacyPositionReducerSellOrder,
     purpose: "RECOVERY_SELL",
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   })
 
   assert.deepEqual(
@@ -38,10 +38,10 @@ test("returns immutable ownership for a matching Legacy Position Reducer submiss
 test("rejects ownership metadata from a strategy outside the supported CG and RS strategies", () => {
   assert.throws(
     () => validateStrategySubmissionOwnership({
-      order: recoverySellerSellOrder,
+      order: legacyPositionReducerSellOrder,
       purpose: "RECOVERY_SELL",
       ownership: {
-        ...recoverySellerOwnership,
+        ...legacyPositionReducerOwnership,
         strategyId: "UNREGISTERED_STRATEGY",
       },
     }),
@@ -53,10 +53,10 @@ test("rejects ownership metadata from a strategy outside the supported CG and RS
 test("rejects ownership metadata for a different submission purpose", () => {
   assert.throws(
     () => validateStrategySubmissionOwnership({
-      order: recoverySellerSellOrder,
+      order: legacyPositionReducerSellOrder,
       purpose: "RECOVERY_SELL",
       ownership: {
-        ...recoverySellerOwnership,
+        ...legacyPositionReducerOwnership,
         purpose: "RECOVERY_BUY",
       },
     }),
@@ -69,7 +69,7 @@ test("rejects Legacy Position Reducer ownership metadata for an unowned submissi
   assert.throws(
     () => validateStrategySubmissionOwnership({
       purpose: null,
-      ownership: recoverySellerOwnership,
+      ownership: legacyPositionReducerOwnership,
     }),
     /Unowned order submissions/,
     "An unowned submission must not acquire Legacy Position Reducer ownership metadata.",
@@ -85,7 +85,7 @@ const conservativeOwnership = Object.freeze({
 
 test("accepts a Conservative recovery SELL with exact CG Position ownership and no LPR cycle identity", () => {
   const ownership = validateStrategySubmissionOwnership({
-    order: recoverySellerSellOrder,
+    order: legacyPositionReducerSellOrder,
     purpose: "RECOVERY_SELL",
     ownership: conservativeOwnership,
   })
@@ -105,7 +105,7 @@ test("accepts a Conservative recovery SELL with exact CG Position ownership and 
 test("rejects a recovery SELL when strategy ownership is missing", () => {
   assert.throws(
     () => validateStrategySubmissionOwnership({
-      order: recoverySellerSellOrder,
+      order: legacyPositionReducerSellOrder,
       purpose: "RECOVERY_SELL",
     }),
     /explicit strategy.*Position/i,
@@ -116,7 +116,7 @@ test("rejects a recovery SELL when strategy ownership is missing", () => {
 test("rejects Conservative ownership when it carries an LPR-only cycle identity", () => {
   assert.throws(
     () => validateStrategySubmissionOwnership({
-      order: recoverySellerSellOrder,
+      order: legacyPositionReducerSellOrder,
       purpose: "RECOVERY_SELL",
       ownership: {
         ...conservativeOwnership,
@@ -133,7 +133,7 @@ test("rejects a CG owner using the Legacy Position Reducer BUY purpose", () => {
   assert.throws(
     () => validateStrategySubmissionOwnership({
       order: {
-        ...recoverySellerSellOrder,
+        ...legacyPositionReducerSellOrder,
         side: "BUY",
       },
       purpose: "RECOVERY_BUY",
@@ -151,12 +151,12 @@ test("rejects an LPR owner using a Conservative-only purpose", () => {
   assert.throws(
     () => validateStrategySubmissionOwnership({
       order: {
-        ...recoverySellerSellOrder,
+        ...legacyPositionReducerSellOrder,
         side: "BUY",
       },
       purpose: "CONSERVATIVE_BUY",
       ownership: {
-        ...recoverySellerOwnership,
+        ...legacyPositionReducerOwnership,
         purpose: "CONSERVATIVE_BUY",
       },
     }),
@@ -178,7 +178,7 @@ test("rejects optional order IDs that conflict with the canonical order", () => 
       order,
       purpose: "RECOVERY_SELL",
       ownership: {
-        ...recoverySellerOwnership,
+        ...legacyPositionReducerOwnership,
         clientOrderId: "different-client-id",
       },
     }),
@@ -190,11 +190,30 @@ test("rejects optional order IDs that conflict with the canonical order", () => 
       order,
       purpose: "RECOVERY_SELL",
       ownership: {
-        ...recoverySellerOwnership,
+        ...legacyPositionReducerOwnership,
         brokerOrderId: "different-broker-id",
       },
     }),
     /brokerOrderId must match/,
     "Ownership must not attach a different broker order ID to the canonical order.",
   )
+})
+
+
+test("normalizes historical strategy IDs before persisting canonical LPR submission ownership", () => {
+  const ownership = validateStrategySubmissionOwnership({
+    order: legacyPositionReducerSellOrder,
+    purpose: "RECOVERY_SELL",
+    ownership: {
+      ...legacyPositionReducerOwnership,
+      strategyId: "RS_recoverySeller",
+    },
+  })
+
+  assert.deepEqual(ownership, {
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "position-1",
+    purpose: "RECOVERY_SELL",
+    cycleId: "cycle-1",
+  }, "Historical ownership facts must remain readable while normalized/new durable writes use the canonical LPR identity.")
 })
