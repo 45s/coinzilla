@@ -217,13 +217,13 @@ test("keeps RS-owned active orders out of Conservative policy inputs", async () 
 
 test("evaluates RS-owned symbols through the shared transition when CG has no route", async () => {
   const dependencies = createDependencies()
-  dependencies.recoverySellerPairs = {
+  dependencies.legacyPositionReducerPairs = {
     RSUSDT: {
       enabled: true,
     },
   }
   let recoverySellerCalls = 0
-  dependencies.evaluateRecoverySellerTransition = async ({ symbol }) => {
+  dependencies.evaluateLegacyPositionReducerTransition = async ({ symbol }) => {
     recoverySellerCalls += 1
     return {
       ok: true,
@@ -244,13 +244,13 @@ test("evaluates RS-owned symbols through the shared transition when CG has no ro
 
 test("does not dispatch RS for a market without an RS execution route", async () => {
   const dependencies = createDependencies()
-  dependencies.recoverySellerPairs = {
+  dependencies.legacyPositionReducerPairs = {
     OTHERUSDT: {
       enabled: true,
     },
   }
   let recoverySellerCalls = 0
-  dependencies.evaluateRecoverySellerTransition = async () => {
+  dependencies.evaluateLegacyPositionReducerTransition = async () => {
     recoverySellerCalls += 1
     return {
       ok: true,
@@ -267,7 +267,7 @@ test("does not dispatch RS for a market without an RS execution route", async ()
 
 test("logs RS evaluation start and decisions with the RS strategy identity", async () => {
   const dependencies = createDependencies()
-  dependencies.recoverySellerPairs = {
+  dependencies.legacyPositionReducerPairs = {
     RSUSDT: {
       enabled: true,
     },
@@ -279,7 +279,7 @@ test("logs RS evaluation start and decisions with the RS strategy identity", asy
     },
     strategyId: StrategyId.RECOVERY_SELLER,
   })
-  dependencies.evaluateRecoverySellerTransition = async () => ({
+  dependencies.evaluateLegacyPositionReducerTransition = async () => ({
     ok: true,
     data: {
       decision: {
@@ -314,7 +314,7 @@ test("logs RS evaluation start and decisions with the RS strategy identity", asy
 test("does not evaluate RS while the shared engine performs a preflight", async () => {
   const dependencies = createDependencies()
   let recoverySellerCalls = 0
-  dependencies.evaluateRecoverySellerTransition = async () => {
+  dependencies.evaluateLegacyPositionReducerTransition = async () => {
     recoverySellerCalls += 1
     return {
       ok: true,
@@ -346,14 +346,14 @@ test("keeps a durable safety pause fail-closed during shutdown recovery", async 
 })
 
 
-test("passes the complete account-scoped RS runtime dependencies to its production evaluator", async () => {
+test("passes the complete account-scoped LPR runtime dependencies to its production evaluator", async () => {
   const dependencies = createDependencies()
   const expected = {
-    submitRecoverySellerOrder: async () => ({ ok: true }),
-    recoverySellerWorkflow: { applyBuyFill: async () => ({ ok: true }) },
-    recoverySellerStopWorkflow: { isStopped: () => false },
-    recoverySellerPairs: { RSUSDT: { enabled: true } },
-    getRecoverySellerMarketMetadata: () => ({
+    submitLegacyPositionReducerOrder: async () => ({ ok: true }),
+    legacyPositionReducerWorkflow: { applyBuyFill: async () => ({ ok: true }) },
+    legacyPositionReducerStopWorkflow: { isStopped: () => false },
+    legacyPositionReducerPairs: { RSUSDT: { enabled: true } },
+    getLegacyPositionReducerMarketMetadata: () => ({
       market: {
         id: "RSUSDT",
       },
@@ -373,7 +373,7 @@ test("passes the complete account-scoped RS runtime dependencies to its producti
   }
   Object.assign(dependencies, expected)
   let received
-  dependencies.evaluateRecoverySellerTransition = async (input) => {
+  dependencies.evaluateLegacyPositionReducerTransition = async (input) => {
     received = input
     return {
       ok: true,
@@ -387,7 +387,7 @@ test("passes the complete account-scoped RS runtime dependencies to its producti
   assert.equal(result.ok, true)
   assert.equal(received.state, dependencies.state)
   for (const [key, value] of Object.entries(expected)) {
-    assert.equal(received[key], value, `The production RS evaluator must receive the shared ${key} dependency.`)
+    assert.equal(received[key], value, `The production LPR evaluator must receive the shared ${key} dependency.`)
   }
 })
 
@@ -1581,13 +1581,13 @@ test("logs RS failures returned by the evaluator and errors thrown during evalua
   }
   const returnedError = new Error("RS evaluator returned a failure.")
   const returnedFailureDependencies = createDependencies()
-  returnedFailureDependencies.recoverySellerPairs = {
+  returnedFailureDependencies.legacyPositionReducerPairs = {
     RSUSDT: {
       enabled: true,
     },
   }
   returnedFailureDependencies.recoverySellerLogger = recoverySellerLogger
-  returnedFailureDependencies.evaluateRecoverySellerTransition = async () => ({
+  returnedFailureDependencies.evaluateLegacyPositionReducerTransition = async () => ({
     ok: false,
     errors: [returnedError],
   })
@@ -1601,13 +1601,13 @@ test("logs RS failures returned by the evaluator and errors thrown during evalua
 
   const thrownError = new Error("RS evaluator threw.")
   const thrownFailureDependencies = createDependencies()
-  thrownFailureDependencies.recoverySellerPairs = {
+  thrownFailureDependencies.legacyPositionReducerPairs = {
     RSUSDT: {
       enabled: true,
     },
   }
   thrownFailureDependencies.recoverySellerLogger = recoverySellerLogger
-  thrownFailureDependencies.evaluateRecoverySellerTransition = async () => {
+  thrownFailureDependencies.evaluateLegacyPositionReducerTransition = async () => {
     throw thrownError
   }
 

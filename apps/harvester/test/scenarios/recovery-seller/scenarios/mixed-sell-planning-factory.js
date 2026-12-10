@@ -23,7 +23,7 @@ const mixedSellFillInput = {
 const mixedSellFillExpected = {
   fillIdentityPreserved: true,
   orderOwnership: {
-    strategyId: "RS_recoverySeller",
+    strategyId: "legacy-position-reducer",
     positionId: "rs-doge-position-001",
     purpose: "RECOVERY_SELL",
     cycleId: "rs-doge-cycle-001",
