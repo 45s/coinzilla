@@ -121,17 +121,17 @@ function hasEnabledLegacyPositionReducerMarket({ legacyPositionReducerConfig } =
 
 function requiresOperationalStateStore({ appConfig } = {}) {
   // The application-wide recovery switch owns every recovery capability,
-  // including Legacy Position Reducer durable STOP facts. Do not let the strategy's static
-  // enabled flag bypass the operator-selected master OFF state.
+  // including Legacy Position Reducer durable STOP facts. Do not let the strategy's
+  // static enabled flag bypass the operator-selected master OFF state.
   if (appConfig?.components?.recovery?.enabled === false) {
     return false
   }
   const processRecoveryEnabled =
     appConfig?.strategies?.[StrategyId.COIN_GRABBER]?.settings?.recovery?.enabled === true
-  const recoverySellerEnabled = hasEnabledLegacyPositionReducerMarket({
+  const legacyPositionReducerEnabled = hasEnabledLegacyPositionReducerMarket({
     legacyPositionReducerConfig: appConfig?.strategies?.[StrategyId.LEGACY_POSITION_REDUCER],
   })
-  return processRecoveryEnabled || recoverySellerEnabled
+  return processRecoveryEnabled || legacyPositionReducerEnabled
 }
 
 /**
