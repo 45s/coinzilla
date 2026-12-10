@@ -297,6 +297,24 @@ function assertDuplicateProjectionNoOp({ duplicate, projections, portfolio, lega
   }
 }
 
+function prepareTerminalMixedSell({ reconciliation, terminalOrder, orderRegistry, canonicalFills, canonicalFillAllocations }) {
+  const terminalReconciliation = resolveTerminalReconciliation({
+    reconciliation,
+    terminalOrder,
+    orderRegistry,
+    canonicalFillAllocations,
+  })
+  const fillsById = indexCanonicalFills({
+    canonicalFills,
+    canonicalFillAllocations,
+    orderRegistry,
+  })
+  return {
+    terminalReconciliation,
+    fillsById,
+  }
+}
+
 export function applyReconciledMixedSellOrder({
   portfolio,
   legacyPosition,
@@ -314,16 +332,12 @@ export function applyReconciledMixedSellOrder({
     canonicalFills,
     canonicalFillAllocations,
   })
-  const terminalReconciliation = resolveTerminalReconciliation({
+  const { terminalReconciliation, fillsById } = prepareTerminalMixedSell({
     reconciliation,
     terminalOrder,
     orderRegistry,
-    canonicalFillAllocations,
-  })
-  const fillsById = indexCanonicalFills({
     canonicalFills,
     canonicalFillAllocations,
-    orderRegistry,
   })
   if (canonicalFillAllocations.length === 0) {
     return createEmptyReconciliationResult({
