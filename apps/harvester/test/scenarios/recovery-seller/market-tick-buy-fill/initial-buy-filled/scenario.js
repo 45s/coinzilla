@@ -18,7 +18,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
 
   given: {
     accountBalances: { baseFree: "1" },
-    businessSituation: "The configured ARBUSDT Recovery Seller market is ready; the graph will submit its initial BUY before the exchange reports a full fill.",
+    businessSituation: "The configured ARBUSDT Legacy Position Reducer market is ready; the graph will submit its initial BUY before the exchange reports a full fill.",
     configuration: {
       strategy: "legacy-position-reducer",
       enabled: true,
@@ -83,7 +83,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     "mark the BUY filled without processing the exchange execution report through the production user-data handler",
     "apply the same fill to the production Portfolio more than once",
     "submit a recovery SELL before the BUY fill is confirmed or before independent profitability and broker-filter gates pass",
-    "read or import the live recoverySellerPairs configuration",
+    "read or import the live legacyPositionReducerPairs configuration",
     "treat legacyPosition as exchange free balance or confirmed custody",
     "connect to a real exchange or submit a real exchange order",
   ],
