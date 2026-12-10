@@ -121,4 +121,3 @@ export const legacyPositionReducerSharedMarketVolatilityScenario = defineScenari
 })
 
 // Historical scenario export retained for existing HSR references.
-export const recoverySellerSharedMarketVolatilityScenario = legacyPositionReducerSharedMarketVolatilityScenario
