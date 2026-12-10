@@ -9,8 +9,8 @@ export const strategyMetadataById = Object.freeze({
     displayName: "Coin Grabber Aggressive",
     logMarker: "🟠 GC-A",
   }),
-  [StrategyId.RECOVERY_SELLER]: Object.freeze({
-    displayName: "Recovery Seller",
-    logMarker: "🔴 RS",
+  [StrategyId.LEGACY_POSITION_REDUCER]: Object.freeze({
+    displayName: "Legacy Position Reducer",
+    logMarker: "🟣 LPR",
   }),
 })
