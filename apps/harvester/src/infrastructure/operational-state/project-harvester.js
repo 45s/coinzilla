@@ -1,7 +1,7 @@
 import { toResult } from "@coinzilla/utils"
 import { StrategyId, normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
 import {
-  RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
+  LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
 } from "../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 import { projectHarvesterJournalRecovery } from "../journal/project-harvester-journal-recovery.js"
@@ -415,6 +415,7 @@ const TRADING_FACT_TYPES = new Set([
   "EXECUTION_FILL_APPLIED",
   "RECOVERY_CYCLE_COMPLETED",
   "RECOVERY_CYCLE_NOT_COMPLETED",
+  "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
   "RECOVERY_SELLER_MIXED_SELL_RECONCILED",
 ])
 
@@ -868,7 +869,7 @@ function assertLegacyPositionReducerReconciledSellOrder({ data, state }) {
     state,
   })) {
     throw new LegacyPositionReducerAccountingError({
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
       message: "Legacy Position Reducer mixed-SELL reconciliation does not match one acknowledged terminal owned SELL order",
       context: {
         marketId: data.marketId,
@@ -897,7 +898,7 @@ function assertLegacyPositionReducerReconciledFillSet({ data, state }) {
       (expectedFillIds.length === 0 ||
        JSON.stringify(expectedFillIds) !== JSON.stringify(appliedFillIds))) {
     throw new LegacyPositionReducerAccountingError({
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
       message: "Legacy Position Reducer mixed-SELL reconciliation does not match the exact canonical SELL fill set",
       context: {
         marketId: data.marketId,
@@ -1070,7 +1071,10 @@ function handleTradingOperationalFact({ record, state }) {
       state,
     })
   }
-  if (record.factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED") {
+  if (
+    record.factType === "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED" ||
+    record.factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED"
+  ) {
     projectLegacyPositionReducerMixedSellReconciledFact({
       record,
       state,
