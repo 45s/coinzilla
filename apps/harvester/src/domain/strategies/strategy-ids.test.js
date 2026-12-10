@@ -23,4 +23,9 @@ test("normalizes historical Recovery Seller identifiers to the canonical LPR ide
     "legacy-position-reducer",
     "Historical persisted Recovery Seller ownership must be readable as the canonical LPR identity.",
   )
+  assert.equal(
+    normalizeStrategyId({ strategyId: "recovery-seller" }),
+    "legacy-position-reducer",
+    "The documented historical strategy slug must also normalize without rewriting its source record.",
+  )
 })
