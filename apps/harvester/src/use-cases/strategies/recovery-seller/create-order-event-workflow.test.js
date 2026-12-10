@@ -44,7 +44,7 @@ test("returns an explicit non-terminal result for an owned Legacy Position Reduc
     dependencies: {
       state: {
         registry: {
-          getOwnership: () => ({ strategyId: "RS_recoverySeller" }),
+          getOwnership: () => ({ strategyId: "legacy-position-reducer" }),
         },
         replacementIntents: new Set(),
         reconciledTerminalOrderClientIds: new Set(),
