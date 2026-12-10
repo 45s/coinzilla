@@ -35,15 +35,12 @@ function createStrategyLogData({ data, strategyId } = {}) {
     }
   }
   if (data && typeof data === "object" && !Array.isArray(data)) {
+    const dataStrategyId = getCanonicalStrategyId(data.strategyId)
+    const hasSupportedOwner = dataStrategyId !== undefined &&
+      Object.hasOwn(strategyMetadataById, dataStrategyId)
     return {
       ...data,
-      strategyId: (() => {
-        const dataStrategyId = getCanonicalStrategyId(data.strategyId)
-        return dataStrategyId !== undefined &&
-          Object.hasOwn(strategyMetadataById, dataStrategyId)
-          ? dataStrategyId
-          : strategyId
-      })(),
+      strategyId: hasSupportedOwner ? dataStrategyId : strategyId,
     }
   }
   return {
