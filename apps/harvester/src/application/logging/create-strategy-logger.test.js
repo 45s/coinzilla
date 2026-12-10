@@ -80,6 +80,30 @@ test("preserves Error instances as structured error diagnostics", () => {
   )
 })
 
+test("normalizes historical strategy owners before writing structured logs", () => {
+  const calls = []
+  const logger = {
+    info(data) {
+      calls.push(data)
+    },
+  }
+  const strategyLogger = createStrategyLogger({
+    logger,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+
+  strategyLogger.info({
+    message: "Historical Recovery Seller order accepted",
+    strategyId: "RS_recoverySeller",
+  })
+
+  assert.equal(
+    calls[0].strategyId,
+    StrategyId.LEGACY_POSITION_REDUCER,
+    "Historical strategy owners must be normalized to the canonical identity before entering shared logs.",
+  )
+})
+
 test("rejects unsupported strategy identities instead of emitting ambiguous ownership", () => {
   assert.throws(
     () => createStrategyLogger({
