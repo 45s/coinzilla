@@ -1168,4 +1168,3 @@ export const legacyPositionReducerMixedSellPlanningHandlers = Object.freeze({
   "evaluate-missing-required-filter": createExchangeFilterScenarioDecision,
 })
 
-export const recoverySellerMixedSellPlanningHandlers = legacyPositionReducerMixedSellPlanningHandlers
