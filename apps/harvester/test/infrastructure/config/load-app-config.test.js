@@ -273,7 +273,7 @@ test("resolves Legacy Position Reducer pair precision from the same token regist
   }))
   const configPath = join(directory, "config.mjs")
   const config = createValidConfig()
-  config.strategies.["legacy-position-reducer"] = {
+  config.strategies["legacy-position-reducer"] = {
     enabled: true,
     pairs: {
       ZROUSDT: {
@@ -316,7 +316,7 @@ test("resolves Legacy Position Reducer pair precision from the same token regist
     source: configPath,
     tokenSpecificationsPath,
   })
-  const pair = loaded.strategies.["legacy-position-reducer"].pairs.ZROUSDT
+  const pair = loaded.strategies["legacy-position-reducer"].pairs.ZROUSDT
 
   assert.equal(pair.pricePrecision, 3, "LPR price precision must come from the shared token registry.")
   assert.equal(pair.quantityPrecision, 1, "LPR quantity precision must come from the shared token registry.")
