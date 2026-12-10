@@ -1,12 +1,12 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
-import { createRecoverySellerCycleState } from "./cycle-state.js"
-import { evaluateRecoverySellerSellDecision } from "./evaluate-sell-decision.js"
+import { createLegacyPositionReducerCycleState } from "./cycle-state.js"
+import { evaluateLegacyPositionReducerSellDecision } from "./evaluate-sell-decision.js"
 import {
-  createRecoverySellerStopDecision,
-  createRecoverySellerStopState,
-  latchRecoverySellerStop,
+  createLegacyPositionReducerStopDecision,
+  createLegacyPositionReducerStopState,
+  latchLegacyPositionReducerStop,
 } from "./stop-decision.js"
 
 const baseAsset = new Asset({
@@ -133,11 +133,11 @@ const validInput = {
     takerPercent: 0.075,
   },
   marketMetadata: createTradingRules(),
-  cycleState: createRecoverySellerCycleState({
+  cycleState: createLegacyPositionReducerCycleState({
     cycleId: "cycle-1",
     positionId: "position-1",
   }),
-  stopState: createRecoverySellerStopState(),
+  stopState: createLegacyPositionReducerStopState(),
   planInput: {
     recoveryQuantity: "1",
     configuredLegacyQuantity: "0.01",
@@ -151,7 +151,7 @@ const validInput = {
 }
 
 test("selects post-only SELL and maker fee reserve when makerPercent is zero", () => {
-  const result = evaluateRecoverySellerSellDecision(validInput)
+  const result = evaluateLegacyPositionReducerSellDecision(validInput)
 
   assert.equal(result.decision.outcome, "SUBMIT",
     "A valid recovery SELL with available post-only support must produce one eligible intent.")
@@ -164,7 +164,7 @@ test("selects post-only SELL and maker fee reserve when makerPercent is zero", (
 })
 
 test("selects ordinary LIMIT and the higher configured fee when makerPercent is non-zero", () => {
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     pairConfig: {
       minProfit: 0.01,
@@ -188,7 +188,7 @@ test("selects ordinary LIMIT and the higher configured fee when makerPercent is 
 })
 
 test("latches global STOP instead of submitting a SELL that violates MIN_NOTIONAL", () => {
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     marketMetadata: createTradingRules({ minimumNotional: "20" }),
   })
@@ -196,19 +196,19 @@ test("latches global STOP instead of submitting a SELL that violates MIN_NOTIONA
   assert.equal(result.decision.outcome, "BLOCK",
     "An exchange-filter violation must block the proposed SELL rather than adjust or split it.")
   assert.equal(result.stopState.status, "STOPPED",
-    "An exchange-filter violation must latch the global sticky RS STOP state.")
+    "An exchange-filter violation must latch the global sticky LPR STOP state.")
   assert.equal(result.orderIntent, undefined,
     "No executable SELL intent may escape an exchange-filter violation.")
 })
 
 test("latches global STOP when the exchange does not support the configured SELL order type", () => {
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     marketMetadata: createTradingRules({ supportedOrderTypes: ["LIMIT"] }),
   })
 
   assert.equal(result.decision.outcome, "BLOCK",
-    "An unsupported required order type must block the RS SELL policy.")
+    "An unsupported required order type must block the LPR SELL policy.")
   assert.equal(result.stopState.status, "STOPPED",
     "An unsupported order type is an uncovered exchange condition and must latch STOP.")
   assert.equal(result.orderIntent, undefined,
@@ -216,7 +216,7 @@ test("latches global STOP when the exchange does not support the configured SELL
 })
 
 test("blocks a second SELL lifecycle without creating another order intent", () => {
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     cycleState: Object.freeze({
       ...validInput.cycleState,
@@ -262,7 +262,7 @@ test("latches STOP for every supported minimum and maximum SELL filter violation
   ]
 
   for (const scenario of scenarios) {
-    const result = evaluateRecoverySellerSellDecision({
+    const result = evaluateLegacyPositionReducerSellDecision({
       ...validInput,
       marketMetadata: scenario.metadata,
     })
@@ -277,7 +277,7 @@ test("latches STOP for every supported minimum and maximum SELL filter violation
 })
 
 test("latches STOP when a required exchange filter is unavailable", () => {
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     marketMetadata: createTradingRules({ missingFilter: "MIN_NOTIONAL" }),
   })
@@ -293,7 +293,7 @@ test("latches STOP when a required exchange filter is unavailable", () => {
 test("latches STOP when third-asset commission quote valuation is missing", () => {
   const planInput = { ...validInput.planInput }
   delete planInput.thirdAssetFeeQuoteValue
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     planInput,
   })
@@ -307,7 +307,7 @@ test("latches STOP when third-asset commission quote valuation is missing", () =
 })
 
 test("uses the existing per-pair minProfit instead of a separate planner value", () => {
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     planInput: {
       ...validInput.planInput,
@@ -316,13 +316,13 @@ test("uses the existing per-pair minProfit instead of a separate planner value",
   })
 
   assert.equal(result.decision.outcome, "SUBMIT",
-    "The existing pair configuration must remain the sole source of the RS profit target.")
+    "The existing pair configuration must remain the sole source of the LPR profit target.")
   assert.equal(result.orderIntent.price, "10.01",
     "The SELL target must use the pair's 0.01 minProfit, not an independent planner threshold.")
 })
 
 test("latches STOP when the existing pair minProfit is below the Conservative minimum", () => {
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     pairConfig: {
       ...validInput.pairConfig,
@@ -331,21 +331,21 @@ test("latches STOP when the existing pair minProfit is below the Conservative mi
   })
 
   assert.equal(result.decision.outcome, "BLOCK",
-    "A pair minProfit below 0.01 must fail closed at the RS policy boundary.")
+    "A pair minProfit below 0.01 must fail closed at the LPR policy boundary.")
   assert.equal(result.stopState.status, "STOPPED",
-    "An invalid configured pair minProfit must latch the global RS STOP.")
+    "An invalid configured pair minProfit must latch the global LPR STOP.")
   assert.equal(result.orderIntent, undefined,
     "An invalid configured pair minProfit must never produce a SELL intent.")
 })
 
 test("allows an otherwise eligible first recovery SELL while STOP blocks new BUY spending", () => {
-  const stopState = latchRecoverySellerStop({
-    state: createRecoverySellerStopState(),
-    decision: createRecoverySellerStopDecision({
+  const stopState = latchLegacyPositionReducerStop({
+    state: createLegacyPositionReducerStopState(),
+    decision: createLegacyPositionReducerStopDecision({
       explanation: "STOP blocks additional BUY spending only.",
     }),
   })
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     stopState,
   })
@@ -361,7 +361,7 @@ test("allows an otherwise eligible first recovery SELL while STOP blocks new BUY
 })
 
 test("latches STOP when the recovery cycle state is malformed", () => {
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     cycleState: Object.freeze({
       status: "ACCUMULATING",
@@ -371,13 +371,13 @@ test("latches STOP when the recovery cycle state is malformed", () => {
   assert.equal(result.decision.outcome, "BLOCK",
     "Malformed cycle state must fail closed instead of escaping the policy boundary.")
   assert.equal(result.stopState.status, "STOPPED",
-    "Malformed cycle state must latch the global RS STOP.")
+    "Malformed cycle state must latch the global LPR STOP.")
   assert.equal(result.orderIntent, undefined,
     "Malformed cycle state must never produce an executable SELL intent.")
 })
 
 test("latches STOP when configured maker or taker percentages are invalid", () => {
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     pairConfig: {
       ...validInput.pairConfig,
@@ -388,7 +388,7 @@ test("latches STOP when configured maker or taker percentages are invalid", () =
   assert.equal(result.decision.outcome, "BLOCK",
     "Invalid configured fee percentages must fail closed at the SELL policy boundary.")
   assert.equal(result.stopState.status, "STOPPED",
-    "Invalid configured fee percentages must latch the global RS STOP.")
+    "Invalid configured fee percentages must latch the global LPR STOP.")
   assert.equal(result.orderIntent, undefined,
     "Invalid configured fee percentages must never produce a SELL intent.")
 })
@@ -410,7 +410,7 @@ test("latches STOP when pair percentages or minProfit are not finite numbers", (
   ]
 
   for (const pairConfig of invalidPairConfigs) {
-    const result = evaluateRecoverySellerSellDecision({
+    const result = evaluateLegacyPositionReducerSellDecision({
       ...validInput,
       pairConfig,
     })
@@ -418,7 +418,7 @@ test("latches STOP when pair percentages or minProfit are not finite numbers", (
     assert.equal(result.decision.outcome, "BLOCK",
       "Pair policy values must be finite numbers from the validated app configuration.")
     assert.equal(result.stopState.status, "STOPPED",
-      "A non-numeric pair policy value must latch the global RS STOP.")
+      "A non-numeric pair policy value must latch the global LPR STOP.")
     assert.equal(result.orderIntent, undefined,
       "A non-numeric pair policy value must never produce a SELL intent.")
   }
