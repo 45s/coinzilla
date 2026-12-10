@@ -955,7 +955,7 @@ function createOwnershipRecordingExecutor({ observed, setBrokerOrder } = {}) {
 
 test("propagates RS OrderOwnership metadata through shared execution callbacks without leaking it to the broker", async () => {
   const ownership = {
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-1",
     purpose: "RECOVERY_BUY",
     cycleId: "rs-cycle-1",
@@ -989,7 +989,7 @@ test("propagates RS OrderOwnership metadata through shared execution callbacks w
 
 test("propagates ownership when the post-registration submission gate throws", async () => {
   const ownership = {
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-throwing-gate",
     purpose: "RECOVERY_BUY",
     cycleId: "rs-cycle-throwing-gate",
@@ -1041,7 +1041,7 @@ test("propagates ownership when the post-registration submission gate throws", a
 
 test("propagates OrderOwnership to the order-validation failure callback", async () => {
   const ownership = {
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-invalid-order",
     purpose: "RECOVERY_BUY",
     cycleId: "rs-cycle-invalid-order",
@@ -1144,7 +1144,7 @@ function assertRSIntegrationOrderOwnership({ workflow, registeredOrder, ownershi
 
 test("integrates the shared executor, RS OrderRegistry ownership and durable BUY accounting offline", async () => {
   const ownership = {
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-executor-integration",
     purpose: "RECOVERY_BUY",
     cycleId: "rs-cycle-executor-integration",
@@ -1207,7 +1207,7 @@ test("integrates the shared executor, RS OrderRegistry ownership and durable BUY
 
 test("integrates an unknown fake-broker acknowledgement as an owned UNKNOWN RS order", async () => {
   const ownership = {
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-unknown-integration",
     purpose: "RECOVERY_BUY",
     cycleId: "rs-cycle-unknown-integration",
@@ -1323,7 +1323,7 @@ test("fails closed before registration or broker I/O when durable provenance met
 
 test("rejects conflicting registered ownership before broker submission", async () => {
   const ownership = {
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-original",
     purpose: "RECOVERY_BUY",
     cycleId: "rs-cycle-1",
