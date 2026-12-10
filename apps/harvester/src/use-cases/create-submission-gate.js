@@ -1,4 +1,4 @@
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId } from "../domain/strategies/strategy-ids.js"
 import { compareDecimal } from "@coinzilla/utils"
 import {
   createVolatilityProtectionState,
@@ -418,24 +418,26 @@ const RECOVERY_SELLER_STOP_ADMISSION_REASONS = Object.freeze({
   RECOVERY_SELL_ONLY: "RECOVERY_SELLER_STOP_RECOVERY_SELL_ONLY",
 })
 
-function getRecoverySellerStopSubmissionBlocker({
+function getLegacyPositionReducerStopSubmissionBlocker({
   dependencies,
   order,
   purpose,
   ownership,
   symbol,
 } = {}) {
-  if (ownership?.strategyId !== StrategyId.RECOVERY_SELLER) {
+  if (!isLegacyPositionReducerStrategyId(ownership?.strategyId)) {
     return null
   }
-  const sellAdmissionBlocked = dependencies.isRecoverySellerSellAdmissionBlocked?.()
+  const sellAdmissionBlocked = dependencies.isLegacyPositionReducerSellAdmissionBlocked?.() ??
+    dependencies.isRecoverySellerSellAdmissionBlocked?.()
   if (sellAdmissionBlocked === true) {
     return defer({
       symbol,
       reason: RECOVERY_SELLER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
     })
   }
-  if (dependencies.isRecoverySellerBuyAdmissionBlocked?.() !== true) {
+  if ((dependencies.isLegacyPositionReducerBuyAdmissionBlocked?.() ??
+      dependencies.isRecoverySellerBuyAdmissionBlocked?.()) !== true) {
     return null
   }
   if (sellAdmissionBlocked !== false) {
@@ -530,15 +532,15 @@ export function createSubmissionGate(dependencies = {}) {
     if (accountBlocker) {
       return accountBlocker
     }
-    const recoverySellerStopBlocker = getRecoverySellerStopSubmissionBlocker({
+    const legacyPositionReducerStopBlocker = getLegacyPositionReducerStopSubmissionBlocker({
       dependencies,
       order,
       purpose,
       ownership,
       symbol,
     })
-    if (recoverySellerStopBlocker) {
-      return recoverySellerStopBlocker
+    if (legacyPositionReducerStopBlocker) {
+      return legacyPositionReducerStopBlocker
     }
     const shutdownRecoverySubmission = isShutdownRecoverySubmission({
       dependencies,
