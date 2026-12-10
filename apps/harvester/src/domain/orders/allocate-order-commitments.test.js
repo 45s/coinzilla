@@ -635,14 +635,14 @@ actions: [],
 })
 
 
-test("rejects a SELL that exceeds shared inventory after combined CG and RS reservations", () => {
+test("rejects a SELL that exceeds shared inventory after combined CG and LPR reservations", () => {
   const coinGrabberReservedBase = "4"
-  const recoverySellerReservedBase = "5"
+  const legacyPositionReducerReservedBase = "5"
   const sharedReservedBase = "9"
   assert.equal(
     addDecimal({
       left: coinGrabberReservedBase,
-      right: recoverySellerReservedBase,
+      right: legacyPositionReducerReservedBase,
     }),
     sharedReservedBase,
     "The account-level commitment must be the sum of both strategy-owned SELL reservations.",
@@ -667,8 +667,8 @@ test("rejects a SELL that exceeds shared inventory after combined CG and RS rese
     investmentLimit: "1000",
   })
 
-  assert.equal(result.ok, false, "The shared order allocator must reject a new SELL that would overcommit inventory reserved by CG and RS together.")
-  assert.match(result.errors[0].message, /active inventory after commitments/, "The rejection must be caused by combined CG/RS reservations against shared active inventory.")
+  assert.equal(result.ok, false, "The shared order allocator must reject a new SELL that would overcommit inventory reserved by CG and LPR together.")
+  assert.match(result.errors[0].message, /active inventory after commitments/, "The rejection must be caused by combined CG/LPR reservations against shared active inventory.")
 })
 
 
@@ -802,9 +802,9 @@ test("rejects a mixed SELL when verified free Spot custody is smaller than track
 })
 
 
-test("RS-008-018-C: aggregates CG and RS quote reservations before authorizing another BUY", () => {
+test("RS-008-018-C: aggregates CG and LPR quote reservations before authorizing another BUY", () => {
   const coinGrabberQuoteCommitment = "60"
-  const recoverySellerQuoteCommitment = "50"
+  const legacyPositionReducerQuoteCommitment = "50"
   const result = allocateOrderCommitments({
     actions: [{
       side: "BUY",
@@ -820,7 +820,7 @@ test("RS-008-018-C: aggregates CG and RS quote reservations before authorizing a
     committedQuote: "0",
     committedQuoteBalance: addDecimal({
       left: coinGrabberQuoteCommitment,
-      right: recoverySellerQuoteCommitment,
+      right: legacyPositionReducerQuoteCommitment,
     }),
     committedBase: "0",
     committedBaseBalance: "0",
@@ -838,15 +838,15 @@ test("RS-008-018-C: aggregates CG and RS quote reservations before authorizing a
       quantity: "5",
     },
     reason: "INSUFFICIENT_QUOTE_BALANCE",
-  }], "The BUY must be deferred after summing CG and RS quote commitments.")
+  }], "The BUY must be deferred after summing CG and LPR quote commitments.")
 })
 
-test("RS-008-018-D: rejects aggregate CG and RS SELL commitments that oversell shared base inventory", () => {
+test("RS-008-018-D: rejects aggregate CG and LPR SELL commitments that oversell shared base inventory", () => {
   const coinGrabberBaseCommitment = "4"
-  const recoverySellerBaseCommitment = "5"
+  const legacyPositionReducerBaseCommitment = "5"
   const totalCommittedBase = addDecimal({
     left: coinGrabberBaseCommitment,
-    right: recoverySellerBaseCommitment,
+    right: legacyPositionReducerBaseCommitment,
   })
   const result = allocateOrderCommitments({
     actions: [{
@@ -866,7 +866,7 @@ test("RS-008-018-D: rejects aggregate CG and RS SELL commitments that oversell s
   })
 
   assert.equal(result.ok, false,
-    "Aggregate CG and RS SELL reservations must prevent overselling shared base.")
+    "Aggregate CG and LPR SELL reservations must prevent overselling shared base.")
   assert.match(result.errors[0].message, /active inventory after commitments/,
     "The rejection must identify the shared active-inventory commitment boundary.")
 })
