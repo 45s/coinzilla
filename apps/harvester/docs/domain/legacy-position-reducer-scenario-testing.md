@@ -2833,6 +2833,16 @@ Legacy Position Reducer DSR executors must call the same production bootstrap/do
 
 The public Legacy Position Reducer Scenario Runner API acceptance discovers the complete canonical inventory (71 scenarios), validates each published input contract, submits every scenario through the process-backed DSR API, waits for completion, and verifies independent assertions and production-function traces. The acceptance also verifies run history through the public detail/list routes. The full 71-scenario inventory and Windows local Scenario Runner integration passed on source head `e588db2e7dc7db2cec952a18d085f0dd9457993e`. The consolidated PR exact head `2036d222a157c070d2ca646cfdd2230bbce9644b` passed all six required workflow groups and merged to `develop` at `965003654577386f7ad815bfd57704a72ced6285`. This proves DSR launchability only. TEST-MAPPED/PARTIAL domain coverage statuses remain unchanged until their independent business assertions and named evidence satisfy this playbook. The DSR worker uses guarded simulation, not OS-level sandboxing, and run-local persistence; it does not prove production disk durability, process-restart restoration, live broker behavior or exchange acceptance.
 
+## 2026-12-10 — RS-005-016 configured ARBUSDT production-flow correction
+
+The current **RS-005-016** definition supersedes the earlier synthetic ZRO fixture and the 2026-11-30 direct-snapshot description above:
+
+- The scenario reads `legacyPositionReducerPairs.ARBUSDT` from the operator-maintained strategy configuration. It does not copy order quantity, legacy quantity/basis, investment or profitability settings into scenario input.
+- The market precision used by its offline market metadata is derived from the configured ARB entry in `token-specification.json`. The scenario input contains only deterministic BUY and SELL price events; the accounting result and SELL quantity are produced by the real strategy and accounting functions.
+- The HSR test runs the same discovered definition through the canonical Legacy Position Reducer executor. The production runtime dispatch, BUY/SELL policy, durable order submitter, mixed-fill allocation, accounting workflow and production user-data event reconciliation remain in the execution path. The offline broker is the isolated external boundary; no exchange is contacted and no LIVE/TESTNET order is placed.
+- The configured legacy inventory remainder is asserted after the mixed SELL; the scenario does not assume that the entire legacy position is sold.
+- The scenario remains **TEST-MAPPED**, not VERIFIED. Public HTTP/Dashboard acceptance and broader RS-005 family verification remain separate.
+
 ## 2026-12-05 — owner-directed per-business-case folders
 
 The owner has directed that each canonical business scenario be navigable by its ordered trading sequence and own a sibling `scenario.js` and `execution.test.js`. This folder layout supersedes the earlier recommendation not to move files merely to match a proposed tree. Preserve the existing shared `defineScenario({...})` contract, RS-001…RS-010 family/subcase IDs, independent financial oracles, DSR launchability and executor boundaries. Do not create a second scenario schema or duplicate executors.
