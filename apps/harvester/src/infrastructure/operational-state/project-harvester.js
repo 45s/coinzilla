@@ -599,48 +599,60 @@ function validateLegacyPositionReducerStopResolution(resolution) {
   }
 }
 
-function validateSafetyBlockerResolutionOwnership({ raisedBlocker, resolution }) {
-  const isCanonicalLprStopReason =
-    raisedBlocker.reason === "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION"
-  const isCanonicalLprStop = isCanonicalLprStopReason &&
-    raisedBlocker.producer === "LEGACY_POSITION_REDUCER_STOP_WORKFLOW"
-  const isHistoricalRsStopReason =
-    raisedBlocker.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION"
-  const isHistoricalRsStop = isHistoricalRsStopReason &&
-    (raisedBlocker.producer === "RECOVERY_SELLER_STOP_WORKFLOW" ||
-      raisedBlocker.producer === undefined)
-  const isLprStopReason = isCanonicalLprStopReason || isHistoricalRsStopReason
-  const isLprStop = isCanonicalLprStop || isHistoricalRsStop
+function classifyLegacyPositionReducerStopBlocker({ raisedBlocker }) {
+  if (raisedBlocker.reason === "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION") {
+    return raisedBlocker.producer === "LEGACY_POSITION_REDUCER_STOP_WORKFLOW"
+      ? "CANONICAL"
+      : "AMBIGUOUS"
+  }
+  if (raisedBlocker.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION") {
+    return raisedBlocker.producer === "RECOVERY_SELLER_STOP_WORKFLOW" ||
+      raisedBlocker.producer === undefined
+      ? "HISTORICAL"
+      : "AMBIGUOUS"
+  }
+  return "OTHER"
+}
+
+function validateLegacyPositionReducerStopResolutionOwnership({
+  raisedBlocker,
+  resolution,
+  blockerKind,
+}) {
+  if (resolution.resolution !== "OPERATOR_ACTION") {
+    throw new Error("Legacy Position Reducer STOP must remain exclusively owned by its operator-action resolver")
+  }
   const hasOperatorMetadata = hasStructuredOperatorActionMetadata(resolution)
-  if (isLprStopReason && !isLprStop) {
+  if (blockerKind === "CANONICAL" && !hasOperatorMetadata) {
+    throw new Error("Canonical Legacy Position Reducer STOP resolution requires structured OS-account action metadata")
+  }
+  if (hasOperatorMetadata) {
+    validateStructuredLegacyPositionReducerStopResolution({
+      raisedBlocker,
+      resolution,
+    })
+  } else {
+    validateLegacyPositionReducerStopResolution(resolution)
+  }
+}
+
+function validateSafetyBlockerResolutionOwnership({ raisedBlocker, resolution }) {
+  const blockerKind = classifyLegacyPositionReducerStopBlocker({ raisedBlocker })
+  if (blockerKind === "AMBIGUOUS") {
     throw new Error("Legacy Position Reducer STOP reason has ambiguous producer provenance and must remain blocking")
   }
-  if (isLprStop) {
-    if (resolution.resolution !== "OPERATOR_ACTION") {
-      throw new Error("Legacy Position Reducer STOP must remain exclusively owned by its operator-action resolver")
-    }
-    if (isCanonicalLprStop) {
-      if (!hasOperatorMetadata) {
-        throw new Error("Canonical Legacy Position Reducer STOP resolution requires structured OS-account action metadata")
-      }
-      validateStructuredLegacyPositionReducerStopResolution({
-        raisedBlocker,
-        resolution,
-      })
-    } else if (hasOperatorMetadata) {
-      validateStructuredLegacyPositionReducerStopResolution({
-        raisedBlocker,
-        resolution,
-      })
-    } else {
-      validateLegacyPositionReducerStopResolution(resolution)
-    }
+  if (blockerKind !== "OTHER") {
+    validateLegacyPositionReducerStopResolutionOwnership({
+      raisedBlocker,
+      resolution,
+      blockerKind,
+    })
     return
   }
   if (raisedBlocker.scope === "ACCOUNT") {
     if (raisedBlocker.producer !== "USER_DATA_EVENT_HANDLER" ||
         resolution.resolution !== "OPERATOR_ACTION" ||
-        !hasOperatorMetadata) {
+        !hasStructuredOperatorActionMetadata(resolution)) {
       throw new Error("Account-wide user-data blockers require structured operator-action resolution metadata")
     }
     return
@@ -649,6 +661,7 @@ function validateSafetyBlockerResolutionOwnership({ raisedBlocker, resolution })
     throw new Error("Operator-action resolution is restricted to account-wide user-data blockers and Legacy Position Reducer STOP")
   }
 }
+
 function handleSafetyBlockerResolvedFact({ record, state }) {
   requireKnownOperationalSession({
     record,
