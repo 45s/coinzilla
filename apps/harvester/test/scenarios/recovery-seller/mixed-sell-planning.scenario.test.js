@@ -10,11 +10,11 @@ import { calculateAccountSnapshotBaselines } from "../../../src/domain/account/c
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
 import { allocateStrategyOrderCommitments } from "../../../src/use-cases/strategy-order-commitments.js"
 import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
-import { evaluateRecoverySellerSellDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
 import { createRecoverySellerCycleState } from "../../../src/domain/strategies/recovery-seller/cycle-state.js"
-import { createRecoverySellerStopState } from "../../../src/domain/strategies/recovery-seller/stop-decision.js"
+import { createLegacyPositionReducerStopState } from "../../../src/domain/strategies/recovery-seller/stop-decision.js"
 import { calculateVerifiedLegacySpotAllocation } from "../../../src/domain/strategies/recovery-seller/legacy-spot-allocation.js"
-import { calculateRecoverySellerSellPlan } from "../../../src/domain/strategies/recovery-seller/calculate-sell-plan.js"
+import { calculateLegacyPositionReducerSellPlan } from "../../../src/domain/strategies/recovery-seller/calculate-sell-plan.js"
 import {
   recoverySellerScenarioRegistry,
   recoverySellerMixedSellPlanningScenarios,
@@ -39,7 +39,7 @@ function calculatePlan({ input }) {
     scale: 36,
     rounding: "toward-zero",
   })
-  return calculateRecoverySellerSellPlan({
+  return calculateLegacyPositionReducerSellPlan({
     recoveryQuantity: input.recoveryQuantity,
     configuredLegacyQuantity: input.configuredLegacyQuantity,
     legacyRemainingQuantity: input.legacyRemainingQuantity,
@@ -1068,7 +1068,7 @@ function createExchangeFilterScenarioDecision({ input }) {
     market,
     baseAsset,
   })
-  const decision = evaluateRecoverySellerSellDecision({
+  const decision = evaluateLegacyPositionReducerSellDecision({
     pairConfig: {
       minProfit: 0.01,
       makerPercent: 0,
@@ -1079,7 +1079,7 @@ function createExchangeFilterScenarioDecision({ input }) {
       cycleId: "rs-filter-cycle",
       positionId: "rs-filter-position",
     }),
-    stopState: createRecoverySellerStopState(),
+    stopState: createLegacyPositionReducerStopState(),
     planInput: {
       recoveryQuantity: input.candidate.recoveryQuantity,
       configuredLegacyQuantity: "0.01",
