@@ -114,6 +114,8 @@ describe('trading history view model', () => {
     expect(createTradingHistoryDetailEntries({
       record: record({
         id: 'record-1',
+        strategyId: 'legacy-position-reducer',
+        strategyName: 'Legacy Position Reducer',
         symbol: 'BTCUSDT',
         clientOrderId: 'client-1',
         amount: '0.1',
@@ -122,6 +124,7 @@ describe('trading history view model', () => {
         missing: null,
       }),
     }), 'Detail projection must include scalar evidence, humanize keys and omit internal/nested fields.').toEqual([
+      { label: 'Strategy Name', value: 'Legacy Position Reducer' },
       { label: 'Symbol', value: 'BTCUSDT' },
       { label: 'Client Order Id', value: 'client-1' },
       { label: 'Amount', value: '0.1' },
