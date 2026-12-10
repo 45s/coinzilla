@@ -244,6 +244,52 @@ test("requires structured operator action for user-data ACCOUNT blocker resoluti
   }
 })
 
+test("projects canonical Legacy Position Reducer STOP only with structured OS-account resolution", () => {
+  const raisedBlocker = {
+    blockerId,
+    producer: "LEGACY_POSITION_REDUCER_STOP_WORKFLOW",
+    scope: "ACCOUNT",
+    symbol: null,
+    reason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
+    evidenceDigest: blockerDigest,
+  }
+  const structuredResolution = {
+    blockerId,
+    resolvedBy: "operator:operator-7:lpr-stop-action-001",
+    resolution: "OPERATOR_ACTION",
+    evidenceDigest: "c".repeat(64),
+    operatorId: "operator-7",
+    operatorAuthMethod: "OS_ACCOUNT",
+    actionId: "lpr-stop-action-001",
+    resolutionReason: "Reviewed canonical LPR STOP evidence and confirmed reconciliation.",
+    actionBlockerIds: [blockerId],
+  }
+  const recordsFor = (resolution) => [
+    record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"),
+    baseline(),
+    started(),
+    ...preflightFacts(),
+    record(5, "SAFETY_BLOCKER_RAISED", raisedBlocker, `safety-blocker-raised:${blockerId}`),
+    record(6, "SAFETY_BLOCKER_RESOLVED", resolution, `safety-blocker-resolved:${blockerId}`),
+  ]
+  const structured = projectHarvesterOperationalState({
+    records: recordsFor(structuredResolution),
+  })
+  const legacyUnstructured = projectHarvesterOperationalState({
+    records: recordsFor({
+      blockerId,
+      resolvedBy: "operator:operator-7:lpr-stop-action-001",
+      resolution: "OPERATOR_ACTION",
+      evidenceDigest: "c".repeat(64),
+    }),
+  })
+
+  assert.equal(structured.ok, true, structured.errors?.map(({ message }) => message).join("; "))
+  assert.deepEqual(structured.data.stickySafetyBlockers, [])
+  assert.equal(legacyUnstructured.ok, false,
+    "Canonical LPR STOP must not accept the historical unstructured operator-action format.")
+})
+
 test("projects legacy and structured Legacy Position Reducer STOP operator actions without account-wide bypass", () => {
   const raisedBlocker = {
     blockerId,
