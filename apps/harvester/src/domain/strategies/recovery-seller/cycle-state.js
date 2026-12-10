@@ -370,3 +370,9 @@ export function assertLegacyPositionReducerCycleState({ state } = {}) {
   assertCycleState(state)
   return state
 }
+
+// Historical source-level API aliases retained for existing domain consumers.
+export const recordRecoverySellerCycleSellSubmission = recordLegacyPositionReducerCycleSellSubmission
+export const markRecoverySellerCycleSellUnknown = markLegacyPositionReducerCycleSellUnknown
+export const reconcileRecoverySellerCycleSell = reconcileLegacyPositionReducerCycleSell
+export const startNextRecoverySellerCycle = startNextLegacyPositionReducerCycle
