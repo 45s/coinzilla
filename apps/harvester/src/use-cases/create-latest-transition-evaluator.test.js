@@ -175,7 +175,7 @@ test("allows shutdown recovery evaluation through a recovery-managed pause", asy
   assert.notEqual(result.data?.skipped, true)
 })
 
-test("keeps RS-owned active orders out of Conservative policy inputs", async () => {
+test("keeps Legacy Position Reducer-owned active orders out of Conservative policy inputs", async () => {
   const dependencies = createDependencies()
   const symbol = "DOGEUSDT"
   const rsOrder = {
@@ -211,11 +211,11 @@ test("keeps RS-owned active orders out of Conservative policy inputs", async () 
   assert.deepEqual(
     receivedOrders,
     [cgOrder],
-    "Conservative policy must receive its own active orders and exclude RS-owned orders",
+    "Conservative policy must receive its own active orders and exclude Legacy Position Reducer-owned orders",
   )
 })
 
-test("evaluates RS-owned symbols through the shared transition when CG has no route", async () => {
+test("evaluates Legacy Position Reducer-owned symbols through the shared transition when CG has no route", async () => {
   const dependencies = createDependencies()
   dependencies.legacyPositionReducerPairs = {
     RSUSDT: {
@@ -242,7 +242,7 @@ test("evaluates RS-owned symbols through the shared transition when CG has no ro
   assert.equal(result.data?.submitted, true)
 })
 
-test("does not dispatch RS for a market without an RS execution route", async () => {
+test("does not dispatch Legacy Position Reducer for a market without a Legacy Position Reducer execution route", async () => {
   const dependencies = createDependencies()
   dependencies.legacyPositionReducerPairs = {
     OTHERUSDT: {
@@ -265,7 +265,7 @@ test("does not dispatch RS for a market without an RS execution route", async ()
     "The shared engine must dispatch RS only for markets explicitly owned by RS.")
 })
 
-test("logs RS evaluation start and decisions with the RS strategy identity", async () => {
+test("logs Legacy Position Reducer evaluation start and decisions with the canonical strategy identity", async () => {
   const dependencies = createDependencies()
   dependencies.legacyPositionReducerPairs = {
     RSUSDT: {
@@ -277,7 +277,7 @@ test("logs RS evaluation start and decisions with the RS strategy identity", asy
     logger: {
       debug: (record) => records.push(record),
     },
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
   dependencies.evaluateLegacyPositionReducerTransition = async () => ({
     ok: true,
@@ -300,18 +300,18 @@ test("logs RS evaluation start and decisions with the RS strategy identity", asy
   })), [
     {
       message: "Harvester Legacy Position Reducer evaluation started",
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       symbol: "RSUSDT",
     },
     {
       message: "Harvester Legacy Position Reducer evaluation completed",
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       symbol: "RSUSDT",
     },
   ], "RS decision logs must be identifiable by the RS marker and exact market.")
 })
 
-test("does not evaluate RS while the shared engine performs a preflight", async () => {
+test("does not evaluate Legacy Position Reducer while the shared engine performs a preflight", async () => {
   const dependencies = createDependencies()
   let legacyPositionReducerCalls = 0
   dependencies.evaluateLegacyPositionReducerTransition = async () => {
