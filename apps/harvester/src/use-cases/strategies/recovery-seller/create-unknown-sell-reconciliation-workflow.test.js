@@ -22,7 +22,7 @@ function makeOrder({ clientOrderId, side = "SELL", status = "OPEN" } = {}) {
 function makeDependencies({ activeSells, reconciliation } = {}) {
   const calls = []
   const ownership = {
-    strategyId: "RS_recoverySeller",
+    strategyId: "legacy-position-reducer",
     positionId: "position-1",
     cycleId: "cycle-1",
   }
