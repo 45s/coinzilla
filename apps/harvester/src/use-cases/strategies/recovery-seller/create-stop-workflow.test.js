@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { createFileOperationalStateStore } from "../../../infrastructure/operational-state/create-file-store.js"
-import { createRecoverySellerStopWorkflow } from "./create-stop-workflow.js"
+import { createLegacyPositionReducerStopWorkflow } from "./create-stop-workflow.js"
 import { authenticateLocalOperator } from "../../../infrastructure/security/local-operator-identity.js"
 import { recordSafetyBlockerRaised } from "../../record-safety-control-facts.js"
 
@@ -26,7 +26,7 @@ async function createStore(t) {
 
 async function createWorkflow(t) {
   const operationalStateStore = await createStore(t)
-  const created = await createRecoverySellerStopWorkflow({
+  const created = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore,
   })
   assert.equal(created.ok, true, created.errors?.[0]?.message)
@@ -80,10 +80,10 @@ function validResolutionEvidence({ blockerId } = {}) {
     },
   }
 }
-test("persists an RS investment STOP before exposing the stopped state", async (t) => {
+test("persists an LPR investment STOP before exposing the stopped state", async (t) => {
   const { operationalStateStore, workflow } = await createWorkflow(t)
   const result = await workflow.latch({
-    explanation: "The RS BUY acknowledgement timed out",
+    explanation: "The LPR BUY acknowledgement timed out",
     orderIdentity: {
       clientOrderId: "rs-buy-unknown",
     },
@@ -94,7 +94,7 @@ test("persists an RS investment STOP before exposing the stopped state", async (
   assert.equal(workflow.getStopState().status, "STOPPED")
   assert.equal(workflow.isBuyAdmissionBlocked(), true)
   assert.equal(workflow.isSellAdmissionBlocked(), false,
-    "A durably persisted RS STOP blocks BUY admission but leaves the first SELL gate available.")
+    "A durably persisted LPR STOP blocks BUY admission but leaves the first SELL gate available.")
   assert.equal(workflow.getBlockerId(), result.data.blockerId)
   const read = await operationalStateStore.readAll()
   assert.equal(
@@ -103,12 +103,12 @@ test("persists an RS investment STOP before exposing the stopped state", async (
   )
 })
 
-test("restores a persisted RS STOP and does not append a duplicate blocker", async (t) => {
+test("restores a persisted LPR STOP and does not append a duplicate blocker", async (t) => {
   const { operationalStateStore, workflow } = await createWorkflow(t)
   const first = await workflow.latch({
-    explanation: "The RS SELL outcome is unknown",
+    explanation: "The LPR SELL outcome is unknown",
   })
-  const restored = await createRecoverySellerStopWorkflow({
+  const restored = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore,
   })
   const duplicate = await restored.data.latch({
@@ -130,10 +130,10 @@ test("restores a persisted RS STOP and does not append a duplicate blocker", asy
   )
 })
 
-test("clears RS STOP only after explicit operator evidence is durably recorded", async (t) => {
+test("clears LPR STOP only after explicit operator evidence is durably recorded", async (t) => {
   const { operationalStateStore, workflow } = await createWorkflow(t)
   await workflow.latch({
-    explanation: "The RS BUY acknowledgement is unresolved",
+    explanation: "The LPR BUY acknowledgement is unresolved",
   })
 
   const blockerId = workflow.getBlockerId()
@@ -160,9 +160,9 @@ test("clears RS STOP only after explicit operator evidence is durably recorded",
   assert.deepEqual(resolvedRecord.data.actionBlockerIds, [blockerId])
 })
  
-test("keeps RS BUY and SELL admission blocked after durable STOP resolution", async (t) => {
+test("keeps LPR BUY and SELL admission blocked after durable STOP resolution", async (t) => {
   const { workflow } = await createWorkflow(t)
-  await workflow.latch({ explanation: "The RS BUY acknowledgement is unresolved" })
+  await workflow.latch({ explanation: "The LPR BUY acknowledgement is unresolved" })
   const blockerId = workflow.getBlockerId()
 
   const result = await workflow.resolve(validResolutionEvidence({ blockerId }))
@@ -174,9 +174,9 @@ test("keeps RS BUY and SELL admission blocked after durable STOP resolution", as
 })
 
  
-test("rejects forged OS-account identity when resolving Recovery Seller STOP", async (t) => {
+test("rejects forged OS-account identity when resolving Legacy Position Reducer STOP", async (t) => {
   const { operationalStateStore, workflow } = await createWorkflow(t)
-  await workflow.latch({ explanation: "The RS BUY acknowledgement is unresolved" })
+  await workflow.latch({ explanation: "The LPR BUY acknowledgement is unresolved" })
   const blockerId = workflow.getBlockerId()
   const evidence = validResolutionEvidence({ blockerId })
   evidence.operatorIdentity = {
@@ -196,9 +196,9 @@ test("rejects forged OS-account identity when resolving Recovery Seller STOP", a
   assert.equal(read.data.records.filter((record) => record.factType === "SAFETY_BLOCKER_RESOLVED").length, 0)
 })
 
-test("rejects non-authoritative reconciliation evidence for Recovery Seller STOP resolution", async (t) => {
+test("rejects non-authoritative reconciliation evidence for Legacy Position Reducer STOP resolution", async (t) => {
   const { operationalStateStore, workflow } = await createWorkflow(t)
-  await workflow.latch({ explanation: "The RS BUY acknowledgement is unresolved" })
+  await workflow.latch({ explanation: "The LPR BUY acknowledgement is unresolved" })
   const blockerId = workflow.getBlockerId()
   const evidence = validResolutionEvidence({ blockerId })
   evidence.reconciliation.source = "USER_SUPPLIED"
@@ -232,13 +232,13 @@ test("keeps account admission blocked when durable STOP resolution persistence f
     readAll: operationalStateStore.readAll.bind(operationalStateStore),
     verify: operationalStateStore.verify.bind(operationalStateStore),
   }
-  const created = await createRecoverySellerStopWorkflow({
+  const created = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore: guardedStore,
   })
   assert.equal(created.ok, true, created.errors?.[0]?.message)
   const workflow = created.data
   const latched = await workflow.latch({
-    explanation: "The RS BUY acknowledgement is unresolved",
+    explanation: "The LPR BUY acknowledgement is unresolved",
   })
   assert.equal(latched.ok, true, latched.errors?.[0]?.message)
   const blockerId = workflow.getBlockerId()
@@ -260,7 +260,7 @@ test("keeps account admission blocked when durable STOP resolution persistence f
 })
 
 
-test("keeps RS STOP clear when its blocker cannot be durably persisted", async () => {
+test("keeps LPR STOP clear when its blocker cannot be durably persisted", async () => {
   const store = {
     append: async () => ({
       ok: false,
@@ -271,11 +271,11 @@ test("keeps RS STOP clear when its blocker cannot be durably persisted", async (
       data: { records: [] },
     }),
   }
-  const created = await createRecoverySellerStopWorkflow({
+  const created = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore: store,
   })
   const result = await created.data.latch({
-    explanation: "The RS submission outcome is unknown",
+    explanation: "The LPR submission outcome is unknown",
   })
 
   assert.equal(result.ok, false)
@@ -286,7 +286,7 @@ test("keeps RS STOP clear when its blocker cannot be durably persisted", async (
 })
 
 
-test("closes RS BUY and SELL admission before awaiting durable STOP persistence", async (t) => {
+test("closes LPR BUY and SELL admission before awaiting durable STOP persistence", async (t) => {
   const operationalStateStore = await createStore(t)
   const append = operationalStateStore.append.bind(operationalStateStore)
   const finishAppends = []
@@ -303,14 +303,14 @@ test("closes RS BUY and SELL admission before awaiting durable STOP persistence"
     }),
     readAll: operationalStateStore.readAll.bind(operationalStateStore),
   }
-  const created = await createRecoverySellerStopWorkflow({
+  const created = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore: delayedStore,
   })
   assert.equal(created.ok, true, created.errors?.[0]?.message)
   const workflow = created.data
 
   const pending = workflow.latch({
-    explanation: "The RS submission outcome is not yet durable",
+    explanation: "The LPR submission outcome is not yet durable",
   })
   const duplicatePending = workflow.latch({
     explanation: "A concurrent caller cannot create a second account STOP",
@@ -331,7 +331,7 @@ test("closes RS BUY and SELL admission before awaiting durable STOP persistence"
   assert.equal(workflow.getStopState().status, "STOPPED")
   assert.equal(workflow.isBuyAdmissionBlocked(), true)
   assert.equal(workflow.isSellAdmissionBlocked(), false,
-    "After durable acknowledgement, only the RS BUY gate remains blocked.")
+    "After durable acknowledgement, only the LPR BUY gate remains blocked.")
   assert.equal(workflow.getBlockerId(), result.data.blockerId)
   const read = await operationalStateStore.readAll()
   assert.equal(
@@ -340,7 +340,7 @@ test("closes RS BUY and SELL admission before awaiting durable STOP persistence"
   )
 })
 
-test("does not restore Recovery Seller STOP from a user-data blocker with the same reason", async (t) => {
+test("does not restore Legacy Position Reducer STOP from a user-data blocker with the same reason", async (t) => {
   const operationalStateStore = await createStore(t)
   const raised = await recordSafetyBlockerRaised({
     operationalStateStore,
@@ -351,18 +351,18 @@ test("does not restore Recovery Seller STOP from a user-data blocker with the sa
   })
   assert.equal(raised.ok, true, "The user-data blocker fixture must be durably recorded")
 
-  const created = await createRecoverySellerStopWorkflow({ operationalStateStore })
+  const created = await createLegacyPositionReducerStopWorkflow({ operationalStateStore })
 
   assert.equal(created.ok, true, created.errors?.[0]?.message)
-  assert.equal(created.data.getStopState().status, "CLEAR", "Recovery Seller STOP restoration must use producer provenance")
+  assert.equal(created.data.getStopState().status, "CLEAR", "Legacy Position Reducer STOP restoration must use producer provenance")
   assert.equal(created.data.isBuyAdmissionBlocked(), false, "A user-data blocker is owned by the account admission workflow")
-  assert.equal(created.data.isSellAdmissionBlocked(), false, "A user-data blocker must not be claimed by the RS STOP workflow")
-  assert.equal(created.data.getBlockerId(), null, "The Recovery Seller workflow must not claim the user-data blocker")
+  assert.equal(created.data.isSellAdmissionBlocked(), false, "A user-data blocker must not be claimed by the LPR STOP workflow")
+  assert.equal(created.data.getBlockerId(), null, "The Legacy Position Reducer workflow must not claim the user-data blocker")
 })
 
-test("rejects stale reconciliation evidence before resolving Recovery Seller STOP", async (t) => {
+test("rejects stale reconciliation evidence before resolving Legacy Position Reducer STOP", async (t) => {
   const { operationalStateStore, workflow } = await createWorkflow(t)
-  await workflow.latch({ explanation: "The RS BUY acknowledgement is unresolved" })
+  await workflow.latch({ explanation: "The LPR BUY acknowledgement is unresolved" })
   const blockerId = workflow.getBlockerId()
   const evidence = validResolutionEvidence({ blockerId })
   evidence.reconciliation.capturedAt = "2026-01-01T00:00:00.000Z"
@@ -375,9 +375,9 @@ test("rejects stale reconciliation evidence before resolving Recovery Seller STO
   assert.equal(read.data.records.filter((record) => record.factType === "SAFETY_BLOCKER_RESOLVED").length, 0)
 })
 
-test("rejects incomplete configured-market reconciliation before resolving Recovery Seller STOP", async (t) => {
+test("rejects incomplete configured-market reconciliation before resolving Legacy Position Reducer STOP", async (t) => {
   const { operationalStateStore, workflow } = await createWorkflow(t)
-  await workflow.latch({ explanation: "The RS BUY acknowledgement is unresolved" })
+  await workflow.latch({ explanation: "The LPR BUY acknowledgement is unresolved" })
   const blockerId = workflow.getBlockerId()
   const evidence = validResolutionEvidence({ blockerId })
   evidence.reconciliation.configuredMarkets = ["BTCUSDT", "ETHUSDT"]
@@ -390,9 +390,9 @@ test("rejects incomplete configured-market reconciliation before resolving Recov
   assert.equal(read.data.records.filter((record) => record.factType === "SAFETY_BLOCKER_RESOLVED").length, 0)
 })
 
-test("rejects inconsistent accounting before resolving Recovery Seller STOP", async (t) => {
+test("rejects inconsistent accounting before resolving Legacy Position Reducer STOP", async (t) => {
   const { operationalStateStore, workflow } = await createWorkflow(t)
-  await workflow.latch({ explanation: "The RS BUY acknowledgement is unresolved" })
+  await workflow.latch({ explanation: "The LPR BUY acknowledgement is unresolved" })
   const blockerId = workflow.getBlockerId()
   const evidence = validResolutionEvidence({ blockerId })
   evidence.accounting.reservationsConsistent = false
@@ -405,9 +405,9 @@ test("rejects inconsistent accounting before resolving Recovery Seller STOP", as
   assert.equal(read.data.records.filter((record) => record.factType === "SAFETY_BLOCKER_RESOLVED").length, 0)
 })
 
-test("requires cause-fixed acknowledgement before resolving Recovery Seller STOP", async (t) => {
+test("requires cause-fixed acknowledgement before resolving Legacy Position Reducer STOP", async (t) => {
   const { operationalStateStore, workflow } = await createWorkflow(t)
-  await workflow.latch({ explanation: "The RS BUY acknowledgement is unresolved" })
+  await workflow.latch({ explanation: "The LPR BUY acknowledgement is unresolved" })
   const blockerId = workflow.getBlockerId()
   const evidence = validResolutionEvidence({ blockerId })
   evidence.causeFixed = false
