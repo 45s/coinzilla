@@ -145,7 +145,7 @@ test("portfolio log summary selects one Position when a strategy owns multiple P
   const selectedPosition = {
     ...position,
     positionId: "position:rs:cycle-2",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   }
   const portfolio = {
     appliedFillIds: ["fill-1"],
@@ -153,7 +153,7 @@ test("portfolio log summary selects one Position when a strategy owns multiple P
       assert.deepEqual(selection, {
         positionId: "position:rs:cycle-2",
         marketId: position.market.id,
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       })
       return selectedPosition
     },
