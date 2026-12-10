@@ -249,7 +249,7 @@ function createBudgetAuthorizer({ activeOrders }) {
     legacyPositionReducerPairs: {
       ZROUSDT: { investment: 100 },
     },
-    recoverySellerStopWorkflow: {
+    legacyPositionReducerStopWorkflow: {
       latch: async () => {
         stopLatchCount += 1
         return {
@@ -387,7 +387,7 @@ async function createUnknownBuySubmitterContext() {
         throw new Error("broker acknowledgement timed out")
       },
     },
-    recoverySellerAccountingWorkflow: workflow,
+    legacyPositionReducerAccountingWorkflow: workflow,
     onDurableSubmissionIntent: async (fact) => {
       durableFacts.push(fact)
       return {
