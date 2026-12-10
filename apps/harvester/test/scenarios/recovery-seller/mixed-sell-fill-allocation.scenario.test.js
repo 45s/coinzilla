@@ -17,7 +17,7 @@ import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
 import { createMixedSellFillAllocation } from "../../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
 import {
   recoverySellerScenarioRegistry,
-  recoverySellerMixedSellPlanningScenarios,
+  legacyPositionReducerMixedSellPlanningScenarios,
 } from "./registry/index.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
 import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
@@ -194,7 +194,7 @@ export function evaluateMixedSellFillAllocation({ input }) {
 }
 
 test("RS-003-008: one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation", async () => {
-  const scenario = recoverySellerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-008")
+  const scenario = legacyPositionReducerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-008")
   assert.ok(scenario,
     "RS-003-008 must exist as a declarative exact recovery/legacy allocation scenario.")
   assert.ok(recoverySellerScenarioRegistry.includes(scenario),
