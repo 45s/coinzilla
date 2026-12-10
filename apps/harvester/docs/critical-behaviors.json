@@ -153,7 +153,7 @@
         },
         {
           "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
-          "name": "rejects ownership metadata from a strategy outside the supported CG and RS strategies",
+          "name": "rejects ownership metadata from a strategy outside the supported CG and LPR strategies",
           "kind": "failure"
         },
         {
@@ -2742,13 +2742,13 @@
         }
       ],
       "invariants": [
-        "Only acknowledged, terminal, fully owned RS BUY orders with exact order/fill identity and cumulative quantity are replayed offline.",
+        "Only acknowledged, terminal, fully owned LPR BUY orders with exact order/fill identity and cumulative quantity are replayed offline.",
         "Replay reconstructs Portfolio base quantity and quote cash flow; third-asset commission deltas require a captured baseline.",
-        "Active/UNKNOWN BUYs and incomplete or contradictory Journal evidence fail closed. RS SELL replay remains deferred without durable mixed-sell allocation evidence.",
-        "Offline replay is accounting-only; it never resolves RS STOP, authorizes controlled restart, or enables runtime restoration."
+        "Active/UNKNOWN BUYs and incomplete or contradictory Journal evidence fail closed. LPR SELL replay remains deferred without durable mixed-sell allocation evidence.",
+        "Offline replay is accounting-only; it never resolves LPR STOP, authorizes controlled restart, or enables runtime restoration."
       ],
       "runtimeStatus": "offline-only",
-      "limitation": "Offline Journal/account reconciliation only; active or UNKNOWN orders require canonical reconciliation, RS SELL allocation is deferred, and this path cannot resolve STOP or authorize controlled restart."
+      "limitation": "Offline Journal/account reconciliation only; active or UNKNOWN orders require canonical reconciliation, LPR SELL allocation is deferred, and this path cannot resolve STOP or authorize controlled restart."
     },
     {
       "id": "AGGRESSIVE_PER_BUY_SELL_PLANNING",
@@ -3613,7 +3613,7 @@
         }
       ],
       "invariants": [
-        "Grid runtime state is an immutable value stored in an account-local Map, isolated from CG and RS state.",
+        "Grid runtime state is an immutable value stored in an account-local Map, isolated from CG and LPR state.",
         "One fixed grid anchor may be captured only once at the start of an empty GRID cycle after complete reservation reconciliation.",
         "New BUY reservations require complete state, a captured anchor, GRID mode, an unoccupied level and positive exact quote commitment; quote reservation totals are derived with decimal arithmetic.",
         "Broker acknowledgement and BUY fill identity use canonical brokerOrderId only. clientOrderId is not accepted as ownership identity; a fill arriving before the acknowledgement may bind the canonical brokerOrderId.",
@@ -3622,7 +3622,7 @@
         "RECOVERY mode is sticky. A new GRID cycle and anchor are allowed only after authoritative recovery completion with no active lots or BUY reservations.",
         "BUY fill replay is idempotent only when the reservation, canonical brokerOrderId, lot identity and remaining quote commitment facts match; unseen fills after terminal release fail closed.",
         "The Portfolio workflow reads and transitions GC grid state through an account-local Map, serializing every transition on the same account updateQueue as Portfolio accounting.",
-        "An enabled GC pair is dispatched through an independent latest-transition evaluator before CG or RS evaluation; a symbol cannot overlap GC with CG or RS routes.",
+        "An enabled GC pair is dispatched through an independent latest-transition evaluator before CG or RS evaluation; a symbol cannot overlap GC with CG or LPR routes.",
         "The GC evaluator receives only GC-owned active orders, the account-local grid state and per-BUY inventory basis ledger, plus supported exchange market rules.",
         "The GC evaluator reuses account readiness, pause, unowned-open-order, fresh-price and shutdown-recovery gates. Eligible grid BUY plans are submitted only after all planned levels are atomically reserved; reservationId is the explicit clientOrderId and accepted acknowledgements record canonical brokerOrderId. Any other strategy blocker suppresses submission.",
         "Engine composition rejects non-empty GC pair routes until the explicit runtime acceptance flag is true; canonical GC enabled config and runtime acceptance constant remain false.",
@@ -3885,7 +3885,7 @@
       ],
       "runtimeStatus": "active",
       "invariants": [
-        "Register pending RS orders with immutable strategy, Position, purpose and cycle ownership before submission.",
+        "Register pending LPR orders with immutable strategy, Position, purpose and cycle ownership before submission.",
         "Broker acknowledgement adds canonical broker identity without changing the original client identity or ownership.",
         "UNKNOWN submission outcomes retain the order and ownership until authoritative reconciliation; they must not be treated as rejection or resubmitted.",
         "Definitive rejection and registered deferral remove pending order and ownership together; unregistered deferral must not mutate registry state."
@@ -3996,11 +3996,11 @@
       ],
       "runtimeStatus": "active",
       "invariants": [
-        "Legacy Position Reducer BUY fills are applied only to the registered RS Position and are idempotent by canonical fill identity.",
+        "Legacy Position Reducer BUY fills are applied only to the registered LPR Position and are idempotent by canonical fill identity.",
         "BUY execution facts are durably committed before Portfolio accounting is published.",
         "A terminal mixed SELL reconciliation commits canonical fill allocation, Portfolio/legacy projections, cycle state and reservation release atomically.",
         "Only actual canonical fills change accounting; zero-fill terminal transitions must not claim fill accounting was applied.",
-        "CG and RS workflows serialize through one account Portfolio without cross-attribution or duplicate application."
+        "CG and LPR workflows serialize through one account Portfolio without cross-attribution or duplicate application."
       ]
     },
     {
@@ -4097,7 +4097,7 @@
       "runtimeStatus": "active",
       "invariants": [
         "Runtime evaluation consumes canonical market, account, STOP and order state; it does not reconstruct or infer strategy ownership.",
-        "RS BUY and SELL decisions remain separate domain policies and use the same canonical single-cycle reservation contract.",
+        "LPR BUY and SELL decisions remain separate domain policies and use the same canonical single-cycle reservation contract.",
         "A filled recovery BUY can create only one reserved mixed SELL; duplicate transition attempts must not create a second SELL.",
         "Missing/stale prices, paused or unreconciled state, active orders and unverified STOP persistence fail closed."
       ]
@@ -4221,12 +4221,12 @@
         },
         {
           "path": "test/scenarios/recovery-seller/market-tick-buy-fill/second-partial-fill/execution.test.js",
-          "name": "RS-RUNTIME-GRAPH-005 proves rs buy receives a second partial fill through the production Harvester runtime",
+          "name": "RS-RUNTIME-GRAPH-005 proves LPR BUY receives a second partial fill through the production Harvester runtime",
           "kind": "integration"
         },
         {
           "path": "test/scenarios/recovery-seller/market-tick-buy-fill/completed-after-partial-fills/execution.test.js",
-          "name": "RS-RUNTIME-GRAPH-006 proves rs buy completes after multiple partial fills through the production Harvester runtime",
+          "name": "RS-RUNTIME-GRAPH-006 proves LPR BUY completes after multiple partial fills through the production Harvester runtime",
           "kind": "integration"
         },
         {
@@ -4376,7 +4376,7 @@
         },
         {
           "path": "test/scenarios/recovery-seller/market-tick-buy-fill/canceled-after-partial-fill/execution.test.js",
-          "name": "RS-RUNTIME-GRAPH-007 proves rs buy is canceled after a partial fill through the production Harvester runtime",
+          "name": "RS-RUNTIME-GRAPH-007 proves LPR BUY is canceled after a partial fill through the production Harvester runtime",
           "kind": "integration"
         }
       ],
