@@ -2,18 +2,18 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { executeWithHsr } from "../../../shared/hsr.js"
-import { recoverySellerSimpleCycleScenario as scenario } from "./scenario.js"
+import { legacyPositionReducerSimpleCycleScenario as scenario } from "./scenario.js"
 
-test("RS-005-016 executes the full BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation", async () => {
+test("RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation", async () => {
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
 
   assert.equal(
     result.output?.passed,
     true,
-    `The real Recovery Seller BUY → SELL → next BUY business cycle must satisfy its independent assertions: ${JSON.stringify({
+    `The real Legacy Position Reducer BUY → SELL → next BUY business cycle must satisfy its independent assertions: ${JSON.stringify({
       diagnostics: result.diagnostics,
       output: result.output,
     })}`,
