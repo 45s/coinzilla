@@ -2322,3 +2322,27 @@ minProfit: "0.01",
   assert.equal(restored.data.durablePausedMarkets.has("BTCUSDT"), true)
   assert.equal(restored.data.recoveryCycleEvaluations.length, 1)
 })
+
+
+test("reads historical Recovery Seller submission facts as canonical LPR ownership", () => {
+  const historicalOwnership = {
+    strategyId: "RS_recoverySeller",
+    positionId: "historical-position:BTCUSDT",
+    purpose: "RECOVERY_BUY",
+    cycleId: "historical-cycle-001",
+  }
+  const result = projectHarvesterJournalRecovery({
+    records: [
+      submissionRequested(historicalOwnership),
+      submitted(historicalOwnership),
+    ],
+  })
+
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
+  assert.equal(result.data.orders[0].strategyId, StrategyId.LEGACY_POSITION_REDUCER,
+    "Historical durable order facts must project with canonical LPR identity.")
+  assert.equal(result.data.orders[0].positionId, historicalOwnership.positionId,
+    "Historical Position attribution must remain unchanged.")
+  assert.equal(result.data.orders[0].cycleId, historicalOwnership.cycleId,
+    "Historical recovery-cycle attribution must remain unchanged.")
+})
