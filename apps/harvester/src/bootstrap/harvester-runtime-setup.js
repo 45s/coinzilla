@@ -14,6 +14,7 @@ export {
 
 export {
   assertLegacyPositionReducerRuntimeAcceptance,
+  assertLegacyPositionReducerRuntimeAcceptance as assertRecoverySellerRuntimeAcceptance,
   assertLegacyPositionReducerEvaluatorConfigured,
   getHarvesterAccountSafetyBlocker,
   createHarvesterTradingEngine,
@@ -25,5 +26,3 @@ export {
 
 export { createHarvesterStop } from "./create-harvester-stop.js"
 
-// Historical source-level API alias retained for existing bootstrap consumers.
-export const assertRecoverySellerRuntimeAcceptance = assertLegacyPositionReducerRuntimeAcceptance

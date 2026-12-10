@@ -454,12 +454,18 @@ function getLegacyPositionReducerStopSubmissionBlocker({
       reason: RECOVERY_SELLER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
     })
   }
-  const reason = order.side === "BUY"
-    ? RECOVERY_SELLER_STOP_ADMISSION_REASONS.BUY_GATE_ACTIVE
-    : order.side === "SELL" && purpose !== "RECOVERY_SELL"
-      ? RECOVERY_SELLER_STOP_ADMISSION_REASONS.RECOVERY_SELL_ONLY
-      : undefined
-  return reason ? defer({ symbol, reason }) : null
+  let reason
+  if (order.side === "BUY") {
+    reason = RECOVERY_SELLER_STOP_ADMISSION_REASONS.BUY_GATE_ACTIVE
+  } else if (order.side === "SELL" && purpose !== "RECOVERY_SELL") {
+    reason = RECOVERY_SELLER_STOP_ADMISSION_REASONS.RECOVERY_SELL_ONLY
+  }
+  return reason
+    ? defer({
+      symbol,
+      reason,
+    })
+    : null
 }
 
 function getAccountSafetySubmissionBlocker({ dependencies, symbol } = {}) {

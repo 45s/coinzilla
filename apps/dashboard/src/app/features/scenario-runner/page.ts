@@ -218,12 +218,9 @@ export class ScenarioRunnerComponent {
   }
 
   scenarioOptionLabel(item: ScenarioCatalogEntry): string {
-    const graphScenarioPrefix = `${item.strategyKey}-RUNTIME-GRAPH-`;
-    const scenarioNumber = item.id.startsWith(graphScenarioPrefix)
-      ? item.id.slice(graphScenarioPrefix.length)
-      : '';
-    const shortId = /^\d+$/.test(scenarioNumber)
-      ? `${item.strategyKey}${scenarioNumber.padStart(3, '0')}`
+    const graphScenarioMatch = /^(RS)-RUNTIME-GRAPH-(\d+)$/.exec(item.id);
+    const shortId = graphScenarioMatch
+      ? `${graphScenarioMatch[1]}${graphScenarioMatch[2].padStart(3, '0')}`
       : item.id;
     return `${shortId} — ${item.name}`;
   }

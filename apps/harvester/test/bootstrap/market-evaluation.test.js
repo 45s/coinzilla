@@ -389,7 +389,7 @@ async function resolveConflictingSharedMarketVolatilityConfig({ input }) {
           },
         },
       },
-      legacy-position-reducer: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
           [input.marketSymbol]: {

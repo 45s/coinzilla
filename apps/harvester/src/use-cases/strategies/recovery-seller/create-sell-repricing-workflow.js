@@ -234,7 +234,7 @@ export async function handlePartiallyFilledLegacyPositionReducerBuyTerminal({
   if (!terminalNonFilledBuy || !hasExecutedQuantity) {
     return null
   }
-  const { state, isStopping } = dependencies
+  const { state, isStopping } = normalizedDependencies
   if (recoveryMode === true) {
     return deferLegacyPositionReducerBuyReconciliation({
       state,
@@ -606,7 +606,7 @@ export async function handleLegacyPositionReducerBuyFill({
   symbol,
   allowTerminalPartialFill = false,
 } = {}) {
-  dependencies = normalizeLegacyPositionReducerDependencies(dependencies)
+  const normalizedDependencies = normalizeLegacyPositionReducerDependencies(dependencies)
   const classification = classifyLegacyPositionReducerBuyFill({
     order,
     allowTerminalPartialFill,
@@ -625,7 +625,7 @@ export async function handleLegacyPositionReducerBuyFill({
     })
   }
   const activeSellCheck = await validateSingleActiveLegacyPositionReducerSell({
-    dependencies,
+    dependencies: normalizedDependencies,
     order,
     symbol,
   })
@@ -633,7 +633,7 @@ export async function handleLegacyPositionReducerBuyFill({
     return activeSellCheck.result
   }
   const activeSellTransition = await reconcileExistingLegacyPositionReducerSellForBuyFill({
-    dependencies,
+    dependencies: normalizedDependencies,
     activeSells: activeSellCheck.activeSells,
     order,
     state,

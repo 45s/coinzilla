@@ -338,10 +338,16 @@ test("RS-002-020-B: counts an owned pending BUY commitment exactly once at the p
 test("legacy action-authorizer factory and dependency names remain a compatibility boundary", () => {
   const authorize = createRecoverySellerActionAuthorizer({
     recoverySellerPairs: {
-      [symbol]: { enabled: true, investment: 100 },
+      [symbol]: {
+        enabled: true,
+        investment: 100,
+      },
     },
     recoverySellerStopWorkflow: createAuthorizerStopWorkflow({ onLatch: () => {} }),
-    getPortfolio: () => ({ positions: [], getPosition: () => undefined }),
+    getPortfolio: () => ({
+      positions: [],
+      getPosition: () => undefined,
+    }),
     getAccountSnapshot: () => createDefaultAccountSnapshot({
       quoteBalance: "100",
       baseBalance: "0",

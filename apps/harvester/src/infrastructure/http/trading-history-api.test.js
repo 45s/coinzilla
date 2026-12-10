@@ -311,31 +311,51 @@ test("routes order list filters and bounded pagination to the application query 
 test("publishes backend strategy display names without rewriting historical ownership IDs", async (t) => {
   const page = (record) => ({
     items: [record],
-    pagination: { limit: 50, offset: 0, total: 1, hasMore: false },
+    pagination: {
+      limit: 50,
+      offset: 0,
+      total: 1,
+      hasMore: false,
+    },
   })
   const { queries } = createQueries({
     listOrders: () => ({
       ok: true,
-      data: page({ id: "order-historical", strategyId: "RS_recoverySeller" }),
+      data: page({
+        id: "order-historical",
+        strategyId: "RS_recoverySeller",
+      }),
     }),
     listFills: () => ({
       ok: true,
-      data: page({ id: "fill-canonical", strategyId: "legacy-position-reducer" }),
+      data: page({
+        id: "fill-canonical",
+        strategyId: "legacy-position-reducer",
+      }),
     }),
     listCommissions: () => ({
       ok: true,
-      data: page({ id: 1, strategyId: "recovery-seller" }),
+      data: page({
+        id: 1,
+        strategyId: "recovery-seller",
+      }),
     }),
     getFill: ({ id }) => ({
       ok: true,
       data: {
         id,
         strategyId: "legacy-position-reducer",
-        commissions: [{ id: 1, strategyId: "RS_recoverySeller" }],
+        commissions: [{
+          id: 1,
+          strategyId: "RS_recoverySeller",
+        }],
       },
     }),
   })
-  const { baseUrl } = await startApi({ t, queries })
+  const { baseUrl } = await startApi({
+    t,
+    queries,
+  })
 
   for (const [resource, expectedId] of [
     ["orders", "RS_recoverySeller"],

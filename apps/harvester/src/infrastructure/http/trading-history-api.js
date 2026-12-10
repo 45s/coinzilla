@@ -237,7 +237,10 @@ function enrichTradingHistoryData(data) {
   if (data && typeof data === "object" && !Array.isArray(data)) {
     const enriched = enrichStrategyDisplayName(data)
     return Array.isArray(data.commissions)
-      ? { ...enriched, commissions: data.commissions.map(enrichStrategyDisplayName) }
+      ? {
+        ...enriched,
+        commissions: data.commissions.map(enrichStrategyDisplayName),
+      }
       : enriched
   }
   return data
