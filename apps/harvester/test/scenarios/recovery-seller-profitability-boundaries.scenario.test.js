@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { calculateRecoverySellerProfitability } from "../../src/domain/strategies/recovery-seller/calculate-profitability.js"
+import { calculateLegacyPositionReducerProfitability } from "../../src/domain/strategies/recovery-seller/calculate-profitability.js"
 
 const baseInput = {
   recoveryCostBasis: "10",
@@ -11,7 +11,7 @@ const baseInput = {
 }
 
 test("RS-004-SCENARIO-BOUNDARY-001: recovery profit equal to one-cent minProfit is eligible", () => {
-  const result = calculateRecoverySellerProfitability({
+  const result = calculateLegacyPositionReducerProfitability({
     ...baseInput,
     recoveryNetQuoteProceeds: "10.01",
   })
@@ -31,7 +31,7 @@ test("RS-004-SCENARIO-BOUNDARY-001: recovery profit equal to one-cent minProfit 
 })
 
 test("RS-004-SCENARIO-BOUNDARY-002: recovery profit one thousandth below minProfit is ineligible", () => {
-  const result = calculateRecoverySellerProfitability({
+  const result = calculateLegacyPositionReducerProfitability({
     ...baseInput,
     recoveryNetQuoteProceeds: "10.009",
   })
@@ -49,7 +49,7 @@ test("RS-004-SCENARIO-BOUNDARY-002: recovery profit one thousandth below minProf
 })
 
 test("RS-004-SCENARIO-BOUNDARY-003: recovery gate accepts profit above minProfit", () => {
-  const result = calculateRecoverySellerProfitability({
+  const result = calculateLegacyPositionReducerProfitability({
     ...baseInput,
     recoveryNetQuoteProceeds: "10.011",
   })
@@ -65,7 +65,7 @@ test("RS-004-SCENARIO-BOUNDARY-003: recovery gate accepts profit above minProfit
 })
 
 test("RS-004-SCENARIO-BOUNDARY-004: profitable recovery cannot subsidize legacy loss", () => {
-  const result = calculateRecoverySellerProfitability({
+  const result = calculateLegacyPositionReducerProfitability({
     recoveryCostBasis: "10",
     recoveryNetQuoteProceeds: "10.15",
     minProfit: "0.01",
