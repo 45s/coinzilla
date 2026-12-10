@@ -57,7 +57,7 @@ function assertPartialFillTrace({ result }) {
     "The first graph event must create the real production BUY order.")
   assert.equal(partialFillStep.event.type, "BUY_PARTIAL_FILL",
     "The second graph event must report a partial BUY execution.")
-  assert.equal(partialFillStep.event.strategyId, "RS_recoverySeller",
+  assert.equal(partialFillStep.event.strategyId, "legacy-position-reducer",
     "The partial fill must target the Recovery Seller-owned BUY order.")
   assert.equal(partialFillStep.event.quantity, "40",
     "The simulated exchange report must contain only the confirmed partial quantity.")
@@ -111,7 +111,7 @@ function assertPartialBuyBusinessState({ result }) {
 test("RS-RUNTIME-GRAPH-004 proves a partial BUY fill updates only confirmed production inventory and leaves the BUY open", async () => {
   assertScenarioPublishedForDsr({ scenarioDefinition: scenario })
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
   assertCompletedGraph({ result })
