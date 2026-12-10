@@ -73,7 +73,7 @@ function validateCommittedAccounting({ accountingApplied, eligible, options }) {
   })
   if (accountingApplied !== true && !(accountingApplied === false && zeroFillTerminal)) {
     throw new LegacyPositionReducerAccountingError({
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.ACCOUNTING_NOT_COMMITTED,
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.ACCOUNTING_NOT_COMMITTED,
       message: "Legacy Position Reducer mixed-SELL reconciliation requires committed accounting or an explicitly unfilled terminal order",
       context: {
         marketId: terminalOrder?.market?.id ?? null,
@@ -207,7 +207,7 @@ function createLegacyPositionReducerMixedSellReconciledFact({
 
 function createDurableFactCommitError({ options, message, cause }) {
   return new LegacyPositionReducerAccountingError({
-    code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
+    code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
     message,
     context: {
       marketId: options.terminalOrder?.market?.id ?? null,
