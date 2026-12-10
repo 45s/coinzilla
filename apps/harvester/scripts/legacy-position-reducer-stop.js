@@ -45,13 +45,8 @@ function validateCommandMetadata({ actionId, resolutionReason }) {
   }
 }
 
-/**
- * Parse the offline STOP-resolution command arguments.
- * @param {string[]} args
- * @returns {{contextPath: string|null, operatorId: string|null, actionId: string|null, resolutionReason: string|null, causeFixed: boolean, help: boolean, version: boolean}}
- */
-export function parseLegacyPositionReducerStopArguments(args = []) {
-  const parsed = {
+function createParsedCommandArguments() {
+  return {
     contextPath: null,
     operatorId: null,
     actionId: null,
@@ -60,49 +55,54 @@ export function parseLegacyPositionReducerStopArguments(args = []) {
     help: false,
     version: false,
   }
-  for (let index = 0; index < args.length; index += 1) {
-    const argument = args[index]
-    if (argument === "--version") {
-      if (args.length !== 1) {
-        throw new Error("--version must be used alone")
-      }
-      parsed.version = true
-      continue
-    }
-    if (parsed.version) {
-      throw new Error("--version must be used alone")
-    }
-    if (argument === "--help") {
-      parsed.help = true
-      continue
-    }
-    if (argument === "--cause-fixed") {
-      if (parsed.causeFixed) {
-        throw new Error("Duplicate --cause-fixed argument")
-      }
-      parsed.causeFixed = true
-      continue
-    }
-    const key = VALUE_OPTIONS[argument]
-    if (!key) {
-      throw new Error(`Unknown argument: ${argument}`)
-    }
-    const value = args[index + 1]
-    if (typeof value !== "string" || value.length === 0 || value.startsWith("--")) {
-      throw new Error(`Missing value for ${argument}`)
-    }
-    if (parsed[key] !== null) {
-      throw new Error(`Duplicate argument: ${argument}`)
-    }
-    parsed[key] = value
-    index += 1
+}
+
+function handleVersionOption({ argument, args, parsed }) {
+  if (argument !== "--version") {
+    return false
   }
-  if (parsed.help || parsed.version) {
-    return parsed
+  if (args.length !== 1) {
+    throw new Error("--version must be used alone")
   }
+  parsed.version = true
+  return true
+}
+
+function handleBooleanOption(argument, parsed) {
+  if (argument === "--help") {
+    parsed.help = true
+    return true
+  }
+  if (argument === "--cause-fixed") {
+    if (parsed.causeFixed) {
+      throw new Error("Duplicate --cause-fixed argument")
+    }
+    parsed.causeFixed = true
+    return true
+  }
+  return false
+}
+
+function readValueOption({ args, index, argument, parsed }) {
+  const key = VALUE_OPTIONS[argument]
+  if (!key) {
+    throw new Error("Unknown argument: " + argument)
+  }
+  const value = args[index + 1]
+  if (typeof value !== "string" || value.length === 0 || value.startsWith("--")) {
+    throw new Error("Missing value for " + argument)
+  }
+  if (parsed[key] !== null) {
+    throw new Error("Duplicate argument: " + argument)
+  }
+  parsed[key] = value
+  return index + 1
+}
+
+function validateParsedCommandArguments(parsed) {
   for (const key of ["contextPath", "operatorId", "actionId", "resolutionReason"]) {
     if (!parsed[key]) {
-      throw new Error(`Missing required argument: ${key}`)
+      throw new Error("Missing required argument: " + key)
     }
   }
   if (!parsed.causeFixed) {
@@ -110,6 +110,29 @@ export function parseLegacyPositionReducerStopArguments(args = []) {
   }
   validateCommandMetadata(parsed)
   return parsed
+}
+
+/**
+ * Parse the offline STOP-resolution command arguments.
+ * @param {string[]} args
+ * @returns {{contextPath: string|null, operatorId: string|null, actionId: string|null, resolutionReason: string|null, causeFixed: boolean, help: boolean, version: boolean}}
+ */
+export function parseLegacyPositionReducerStopArguments(args = []) {
+  const parsed = createParsedCommandArguments()
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index]
+    if (handleVersionOption({ argument, args, parsed })) {
+      continue
+    }
+    if (handleBooleanOption(argument, parsed)) {
+      continue
+    }
+    index = readValueOption({ args, index, argument, parsed })
+  }
+  if (parsed.help || parsed.version) {
+    return parsed
+  }
+  return validateParsedCommandArguments(parsed)
 }
 
 function validateResolutionContext(context) {
@@ -310,8 +333,65 @@ async function executeResolution({
   return 0
 }
 
+function printCommandIdentity({ printIdentity, identityStdout, scriptName, writeError }) {
+  try {
+    printIdentity({
+      packageRoot,
+      repositoryRoot,
+      scriptName,
+      stdout: identityStdout,
+    })
+    return true
+  } catch (error) {
+    writeError(error.message)
+    return false
+  }
+}
+
+function parseCommandArguments({ args, writeError }) {
+  try {
+    return parseLegacyPositionReducerStopArguments(args)
+  } catch (error) {
+    writeError(error.message)
+    return null
+  }
+}
+
+function resolveHelpOrVersion({ parsed, writeOutput }) {
+  if (parsed.version) {
+    return 0
+  }
+  if (parsed.help) {
+    writeOutput(HELP)
+    return 0
+  }
+  return null
+}
+
+function authenticateCommandOperator({ parsed, getUserInfo, writeError }) {
+  try {
+    return authenticateLocalOperator({
+      operatorId: parsed.operatorId,
+      getUserInfo,
+    })
+  } catch (error) {
+    writeError(error.message)
+    return null
+  }
+}
+
+async function executeResolutionSafely(options) {
+  try {
+    return await executeResolution(options)
+  } catch (error) {
+    options.writeError(error.message)
+    return 1
+  }
+}
+
 /**
- * Print source identity before parsing or operator work. --version exits without authentication, evidence reads, store creation or mutations.
+ * Print source identity before parsing or operator work. --version exits without authentication,
+ * evidence reads, store creation or mutations.
  * @param {object} options
  * @returns {Promise<0|1>}
  */
@@ -323,62 +403,48 @@ export async function runLegacyPositionReducerStopCommand({
   readContext = readFile,
   createStore = createResolutionStore,
   createWorkflow = createLegacyPositionReducerStopWorkflow,
-  writeOutput = (value) => process.stdout.write(`${value}\n`),
+  writeOutput = (value) => process.stdout.write(String(value) + "\n"),
   writeError = (value) => defaultLogger.error(value),
   scriptName = DEFAULT_SCRIPT_NAME,
   printIdentity = printCliIdentity,
   identityStdout = process.stdout,
 } = {}) {
-  try {
-    printIdentity({
-      packageRoot,
-      repositoryRoot,
-      scriptName,
-      stdout: identityStdout,
-    })
-  } catch (error) {
-    writeError(error.message)
+  const identityPrinted = printCommandIdentity({
+    printIdentity,
+    identityStdout,
+    scriptName,
+    writeError,
+  })
+  if (!identityPrinted) {
     return 1
   }
-  let parsed
-  try {
-    parsed = parseLegacyPositionReducerStopArguments(args)
-  } catch (error) {
-    writeError(error.message)
+  const parsed = parseCommandArguments({ args, writeError })
+  if (!parsed) {
     return 1
   }
-  if (parsed.version) {
-    return 0
+  const earlyExit = resolveHelpOrVersion({ parsed, writeOutput })
+  if (earlyExit !== null) {
+    return earlyExit
   }
-  if (parsed.help) {
-    writeOutput(HELP)
-    return 0
-  }
-  let operatorIdentity
-  try {
-    operatorIdentity = authenticateLocalOperator({
-      operatorId: parsed.operatorId,
-      getUserInfo,
-    })
-  } catch (error) {
-    writeError(error.message)
+  const operatorIdentity = authenticateCommandOperator({
+    parsed,
+    getUserInfo,
+    writeError,
+  })
+  if (!operatorIdentity) {
     return 1
   }
-  try {
-    return await executeResolution({
-      parsed,
-      operatorIdentity,
-      env,
-      cwd,
-      readContext,
-      createStore,
-      createWorkflow,
-      writeOutput,
-    })
-  } catch (error) {
-    writeError(error.message)
-    return 1
-  }
+  return executeResolutionSafely({
+    parsed,
+    operatorIdentity,
+    env,
+    cwd,
+    readContext,
+    createStore,
+    createWorkflow,
+    writeOutput,
+    writeError,
+  })
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -164,11 +164,13 @@ function createAccountSnapshot({
       }),
     ],
     getFreeBalance: ({ assetId }) => ({
-      amount: assetId === quoteAsset.id
-        ? quoteQuantity
-        : assetId === baseAsset.id
-          ? baseQuantity
-          : "0",
+      amount: resolveFreeBalanceAmount({
+        assetId,
+        baseAsset,
+        quoteAsset,
+        baseQuantity,
+        quoteQuantity,
+      }),
     }),
     getPortfolioBaseQuantityBaseline: () => "0",
     getAdditionalTrackedBaseQuantityBaseline: () => "0",
