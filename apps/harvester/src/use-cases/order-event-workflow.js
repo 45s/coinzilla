@@ -1,7 +1,7 @@
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/orders/provider-provenance.js"
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId, StrategyId } from "../domain/strategies/strategy-ids.js"
 import { resolveAggressiveSellFillAllocations } from "../domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import {
@@ -90,7 +90,7 @@ function createProviderAttributedFillHistoryBroker({ broker, state, ordersByBrok
 }
 
 function isRecoverySellerTerminalSell({ ownership, order } = {}) {
-  return ownership?.strategyId === StrategyId.RECOVERY_SELLER && order?.side === "SELL"
+  return isLegacyPositionReducerStrategyId(ownership?.strategyId) && order?.side === "SELL"
 }
 
 async function pauseAndLatchRecoverySellerTerminalFailure({
@@ -877,7 +877,7 @@ async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
-  const isRecoverySellerOwned = ownership?.strategyId === StrategyId.RECOVERY_SELLER
+  const isRecoverySellerOwned = isLegacyPositionReducerStrategyId(ownership?.strategyId)
   if (isRecoverySellerOwned && fill.side === "SELL") {
     return createStagedRecoverySellerSellAccounting({ isRecoverySellerOwned })
   }
