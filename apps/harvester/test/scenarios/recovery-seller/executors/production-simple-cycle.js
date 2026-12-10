@@ -11,6 +11,10 @@ import {
   TradingRules,
 } from "@coinzilla/entities"
 import { addDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
+import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
+import { allocateStrategyOrderCommitments } from "../../../../src/use-cases/strategy-order-commitments.js"
+import { createLegacyPositionReducerActionAuthorizer } from "../../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js"
+import { isPostOnlyOrderCrossing } from "../../../../src/use-cases/conservative-trading-engine.js"
 import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
 import tokenSpecification from "../../../../token-specification.json" with { type: "json" }
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
@@ -132,12 +136,15 @@ function createSharedState() {
   }
 }
 
-function createAccountSnapshot() {
+function createAccountSnapshot({
+  baseQuantity = String(pairConfig.legacyPosition.quantity),
+  quoteQuantity = String(pairConfig.investment),
+} = {}) {
   return {
     balances: [
       new Balance({
         free: new Quantity({
-          amount: String(pairConfig.legacyPosition.quantity),
+          amount: baseQuantity,
           asset: baseAsset,
         }),
         locked: new Quantity({
@@ -147,7 +154,7 @@ function createAccountSnapshot() {
       }),
       new Balance({
         free: new Quantity({
-          amount: "1000",
+          amount: quoteQuantity,
           asset: quoteAsset,
         }),
         locked: new Quantity({
@@ -228,7 +235,7 @@ function createOfflineBroker({ placeOrderFailure = false } = {}) {
     },
   }
 }
-function createSubmitterFixture({ store, accounting, stopWorkflow, broker }) {
+function createSubmitterFixture({ store, accounting, stopWorkflow, broker, canSubmit }) {
   const unresolved = []
   const submit = createLegacyPositionReducerOrderSubmitter({
     broker,
@@ -260,7 +267,7 @@ function createSubmitterFixture({ store, accounting, stopWorkflow, broker }) {
         ownership,
         durableIntent,
       }),
-    canSubmit: () => true,
+    canSubmit,
   })
   return {
     submit,
@@ -268,7 +275,11 @@ function createSubmitterFixture({ store, accounting, stopWorkflow, broker }) {
   }
 }
 
-function createDispatchFixture({ accounting, stopWorkflow }) {
+function createDispatchFixture({
+  accounting,
+  stopWorkflow,
+  getAccountSnapshot,
+}) {
   return createLegacyPositionReducerRuntimeDispatch({
     legacyPositionReducerWorkflow: accounting,
     legacyPositionReducerStopWorkflow: stopWorkflow,
@@ -276,7 +287,7 @@ function createDispatchFixture({ accounting, stopWorkflow }) {
       [market.symbol]: pairConfig,
     },
     getLegacyPositionReducerMarketMetadata: async () => marketMetadata,
-    getAccountSnapshot: async () => createAccountSnapshot(),
+    getAccountSnapshot,
     getPortfolio: () => accounting.getPortfolio(),
     evaluateBuyDecision: evaluateLegacyPositionReducerBuyDecision,
   })
@@ -304,10 +315,19 @@ function createOrderEventState({ sharedState }) {
     buyExecutionTotals: new Map(),
     sellExecutionTotals: new Map(),
     processedFillsByOrder: new Map(),
+    prices: new Map(),
+    books: new Map(),
+    paused: new Set(),
+    durablePausedMarkets: new Set(),
+    operatorPausedMarkets: new Set(),
+    operatorBuyPausedMarkets: new Set(),
+    operatorAllBuysPaused: false,
+    volatilityProtection: new Map(),
+    shutdownBuyGate: false,
   }
 }
 
-function createMixedSellEventReconciler({ accounting, sharedState }) {
+function createMixedSellEventReconciler({ accounting, sharedState, accountSnapshotRef }) {
   return async ({ order, canonicalFills }) => {
     const reconciliation = createMixedSellFillReconciliation({
       order,
@@ -327,13 +347,28 @@ function createMixedSellEventReconciler({ accounting, sharedState }) {
         allocation,
       }).reconciliation
     }
-    return accounting.reconcileTerminalMixedSell({
+    const result = await accounting.reconcileTerminalMixedSell({
       reconciliation: staged,
       terminalOrder: order,
       canonicalFills,
       canonicalFillAllocations: allocations,
       minProfit: String(pairConfig.minProfit),
     })
+    if (result?.ok === true) {
+      const soldBaseQuantity = canonicalFills.reduce((total, fill) =>
+        addDecimal({ left: total, right: fill.quantity.amount }), "0")
+      const receivedQuoteQuantity = canonicalFills.reduce((total, fill) =>
+        addDecimal({ left: total, right: fill.quoteQuantity.amount }), "0")
+      accountSnapshotRef.baseQuantity = subtractDecimal({
+        left: accountSnapshotRef.baseQuantity,
+        right: soldBaseQuantity,
+      })
+      accountSnapshotRef.quoteQuantity = addDecimal({
+        left: accountSnapshotRef.quoteQuantity,
+        right: receivedQuoteQuantity,
+      })
+    }
+    return result
   }
 }
 
@@ -343,11 +378,24 @@ function createOrderEventCallbacks({
   sharedState,
   pauseCalls,
   initialBuyPrice,
+  accountSnapshotRef,
 }) {
   return {
     updateTradingAccounting: async () => toResult({ data: { applied: true } }),
-    updateLegacyPositionReducerAccounting: ({ fill }) =>
-      accounting.applyBuyFill({ fill }),
+    updateLegacyPositionReducerAccounting: ({ fill }) => {
+      const result = accounting.applyBuyFill({ fill })
+      if (result?.ok === true) {
+        accountSnapshotRef.baseQuantity = addDecimal({
+          left: accountSnapshotRef.baseQuantity,
+          right: fill.quantity.amount,
+        })
+        accountSnapshotRef.quoteQuantity = subtractDecimal({
+          left: accountSnapshotRef.quoteQuantity,
+          right: fill.quoteQuantity.amount,
+        })
+      }
+      return result
+    },
     recordBuyExecutionFill: async () => {},
     recordSellExecutionFill: async () => {},
     pause: async (reason) => {
@@ -357,6 +405,7 @@ function createOrderEventCallbacks({
     reconcileLegacyPositionReducerMixedSell: createMixedSellEventReconciler({
       accounting,
       sharedState,
+      accountSnapshotRef,
     }),
     latchLegacyPositionReducerStop: stopWorkflow.latch,
     resolveRecoveryManagedCancellation: () => false,
@@ -381,6 +430,7 @@ function createOrderEventWorkflow({
   sharedState,
   offlineBroker,
   initialBuyPrice,
+  accountSnapshotRef,
 }) {
   const pauseCalls = []
   const workflow = makeOrderEventWorkflow({
@@ -408,6 +458,7 @@ function createOrderEventWorkflow({
       sharedState,
       pauseCalls,
       initialBuyPrice,
+      accountSnapshotRef,
     }),
   })
   const events = []
@@ -494,15 +545,55 @@ function createIntegrationRuntime({
   initialBuyPrice,
 }) {
   const offlineBroker = createOfflineBroker({ placeOrderFailure })
+  const executionState = createOrderEventState({ sharedState })
+  const accountSnapshotRef = {
+    baseQuantity: String(pairConfig.legacyPosition.quantity),
+    quoteQuantity: String(pairConfig.investment),
+  }
+  const getAccountSnapshot = async () => createAccountSnapshot(accountSnapshotRef)
+  const hasBlockingOpenOrdersForSymbol = () =>
+    executionState.registry.getActiveOrders({ marketId: market.id }).some((order) =>
+      !executionState.registry.getOwnership({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      }))
+  const authorizeLegacyPositionReducerAction = createLegacyPositionReducerActionAuthorizer({
+    state: executionState,
+    legacyPositionReducerPairs: { [market.symbol]: pairConfig },
+    legacyPositionReducerStopWorkflow: stopWorkflow,
+    getPortfolio: () => accounting.getPortfolio(),
+    getAccountSnapshot,
+    getAdditionalTrackedBaseQuantity: () => "0",
+    getAdditionalTrackedQuoteCashFlow: () => "0",
+    allocateOrderCommitments: allocateStrategyOrderCommitments,
+  })
+  const canSubmit = createSubmissionGate({
+    state: executionState,
+    isLegacyPositionReducerBuyAdmissionBlocked: stopWorkflow.isBuyAdmissionBlocked,
+    isLegacyPositionReducerSellAdmissionBlocked: stopWorkflow.isSellAdmissionBlocked,
+    isStopping: () => false,
+    isShutdownRecoverySubmissionAllowed: () => false,
+    hasBlockingOpenOrdersForSymbol,
+    canTrade: () => true,
+    isMarketPriceFresh: () => true,
+    getVolatilityData: () => toResult({
+      data: { status: { isReady: true }, metrics: { volatilityRatio: "0" } },
+    }),
+    isVolatilityProtectionEnabledForSymbol: () => pairConfig.enableVolatilityProtection === true,
+    isMarketBookFresh: () => true,
+    isPostOnlyOrderCrossing,
+  })
   const submitter = createSubmitterFixture({
     store,
     accounting,
     stopWorkflow,
     broker: offlineBroker.broker,
+    canSubmit,
   })
   const dispatch = createDispatchFixture({
     accounting,
     stopWorkflow,
+    getAccountSnapshot,
   })
   const orderEvents = createOrderEventWorkflow({
     accounting,
@@ -510,9 +601,15 @@ function createIntegrationRuntime({
     sharedState,
     offlineBroker,
     initialBuyPrice,
+    accountSnapshotRef,
   })
   return {
     offlineBroker,
+    executionState,
+    accountSnapshotRef,
+    getAccountSnapshot,
+    hasBlockingOpenOrdersForSymbol,
+    authorizeLegacyPositionReducerAction,
     submitter,
     dispatch,
     orderEvents,
@@ -561,32 +658,29 @@ async function createIntegrationFixture({ placeOrderFailure = false, initialBuyP
   }
 }
 
+function updateExecutionMarketState({ fixture, price }) {
+  fixture.executionState.prices.set(market.symbol, {
+    symbol: market.symbol,
+    price,
+    timestamp: 1,
+  })
+  fixture.executionState.books.set(market.symbol, {
+    symbol: market.symbol,
+    bestBidPrice: subtractDecimal({ left: price, right: "0.01" }),
+    bestAskPrice: addDecimal({ left: price, right: "0.01" }),
+    timestamp: 1,
+  })
+}
+
 async function dispatchInitialBuy({ fixture, initialBuyPrice }) {
+  updateExecutionMarketState({ fixture, price: initialBuyPrice })
   return fixture.dispatch({
-    symbol: "ARBUSDT",
-    state: {
-      prices: new Map([
-        [
-          "ARBUSDT",
-          {
-            symbol: "ARBUSDT",
-            price: initialBuyPrice,
-          },
-        ],
-      ]),
-      paused: new Set(),
-      durablePausedMarkets: new Set(),
-      operatorPausedMarkets: new Set(),
-    },
+    symbol: market.symbol,
+    state: fixture.executionState,
     isMarketPriceFresh: () => true,
     isStopping: () => false,
-    hasBlockingOpenOrdersForSymbol: () => false,
-    authorizeLegacyPositionReducerAction: async ({ action }) => ({
-      ok: true,
-      data: {
-        allowed: action.strategyId === "legacy-position-reducer",
-      },
-    }),
+    hasBlockingOpenOrdersForSymbol: fixture.hasBlockingOpenOrdersForSymbol,
+    authorizeLegacyPositionReducerAction: fixture.authorizeLegacyPositionReducerAction,
     submitLegacyPositionReducerOrder: fixture.submitter.submit,
   })
 }
@@ -701,26 +795,14 @@ async function dispatchAtPrice({
   fixture,
   price,
 }) {
+  updateExecutionMarketState({ fixture, price })
   return fixture.dispatch({
-    symbol: "ARBUSDT",
-    state: {
-      prices: new Map([
-        ["ARBUSDT", {
-          symbol: "ARBUSDT",
-          price,
-        }],
-      ]),
-      paused: new Set(),
-      durablePausedMarkets: new Set(),
-      operatorPausedMarkets: new Set(),
-    },
+    symbol: market.symbol,
+    state: fixture.executionState,
     isMarketPriceFresh: () => true,
     isStopping: () => false,
-    hasBlockingOpenOrdersForSymbol: () => false,
-    authorizeLegacyPositionReducerAction: async ({ action }) => ({
-      ok: true,
-      data: { allowed: action.strategyId === "legacy-position-reducer" },
-    }),
+    hasBlockingOpenOrdersForSymbol: fixture.hasBlockingOpenOrdersForSymbol,
+    authorizeLegacyPositionReducerAction: fixture.authorizeLegacyPositionReducerAction,
     submitLegacyPositionReducerOrder: fixture.submitter.submit,
   })
 }
