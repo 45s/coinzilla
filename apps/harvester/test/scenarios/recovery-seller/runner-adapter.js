@@ -244,5 +244,6 @@ export async function executeLegacyPositionReducerRunnerScenario({
   })
   return result.output
 }
-// Compatibility export for older scenario-runner integrations.
+// Compatibility exports for older scenario-runner integrations.
 export const getRecoverySellerRunnerCatalog = getLegacyPositionReducerRunnerCatalog
+export const executeRecoverySellerRunnerScenario = executeLegacyPositionReducerRunnerScenario
