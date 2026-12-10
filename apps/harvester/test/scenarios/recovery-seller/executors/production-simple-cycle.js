@@ -381,12 +381,8 @@ function createOrderEventWorkflow({
   const publishedEvents = []
   const loggerEntries = []
   const events = []
-  const fillAccounting = createConservativeExecutionFillAccounting({
-    state: executionState,
-  })
-  const cancellationState = createRecoveryManagedCancellationState({
-    state: executionState,
-  })
+  const fillAccounting = createConservativeExecutionFillAccounting({ state: executionState })
+  const cancellationState = createRecoveryManagedCancellationState({ state: executionState })
   const eventPublisher = {
     publish: async (event) => {
       publishedEvents.push(event)
@@ -420,12 +416,7 @@ function createOrderEventWorkflow({
       if (order?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
         throw new Error("Unexpected non-LPR order entered the isolated LPR accounting scenario")
       }
-      return toResult({
-        data: {
-          applied: false,
-          delegatedToLegacyPositionReducer: true,
-        },
-      })
+      return toResult({ data: { applied: false, delegatedToLegacyPositionReducer: true } })
     },
     updateLegacyPositionReducerAccounting: ({ fill }) => accounting.applyBuyFill({ fill }),
     recordBuyExecutionFill: fillAccounting.recordBuyExecutionFill,
@@ -434,10 +425,7 @@ function createOrderEventWorkflow({
       pauseCalls.push(reason)
       throw new Error("Unexpected safety pause in the successful LPR simple-cycle scenario")
     },
-    reconcileLegacyPositionReducerMixedSell: createMixedSellEventReconciler({
-      accounting,
-      sharedState,
-    }),
+    reconcileLegacyPositionReducerMixedSell: createMixedSellEventReconciler({ accounting, sharedState }),
     latchLegacyPositionReducerStop: stopWorkflow.latch,
     resolveRecoveryManagedCancellation: cancellationState.resolveRecoveryManagedCancellation,
     cancelAndReconcileRecoverySells: failUnexpected("cancelAndReconcileRecoverySells"),
@@ -451,11 +439,7 @@ function createOrderEventWorkflow({
       if (ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
         return toResult({ error: new Error("Reconciled BUY price requires canonical LPR order ownership") })
       }
-      return toResult({
-        data: {
-          price: accounting.getBuyExecutionVwap({ cycleId: ownership.cycleId }),
-        },
-      })
+      return toResult({ data: { price: accounting.getBuyExecutionVwap({ cycleId: ownership.cycleId }) } })
     },
     assertReconciledSellExecution: fillAccounting.assertReconciledSellExecution,
     completeRecoveryCycle: failUnexpected("completeRecoveryCycle"),
@@ -565,9 +549,7 @@ function createProductionGates({
       }))
   const authorizeLegacyPositionReducerAction = createLegacyPositionReducerActionAuthorizer({
     state: executionState,
-    legacyPositionReducerPairs: {
-      [market.symbol]: pairConfig,
-    },
+    legacyPositionReducerPairs: { [market.symbol]: pairConfig },
     legacyPositionReducerStopWorkflow: stopWorkflow,
     getPortfolio: () => accounting.getPortfolio(),
     getAccountSnapshot,
@@ -580,19 +562,14 @@ function createProductionGates({
     isLegacyPositionReducerBuyAdmissionBlocked: stopWorkflow.isBuyAdmissionBlocked,
     isLegacyPositionReducerSellAdmissionBlocked: stopWorkflow.isSellAdmissionBlocked,
     isStopping: () => sharedState.stopping === true,
-    isShutdownRecoverySubmissionAllowed: () =>
-      sharedState.shutdownRecoverySubmissionAllowed === true,
+    isShutdownRecoverySubmissionAllowed: () => sharedState.shutdownRecoverySubmissionAllowed === true,
     hasBlockingOpenOrdersForSymbol,
     canTrade: () => sharedState.tradingEnabled === true,
     isMarketPriceFresh: () => true,
     getVolatilityData: () => toResult({
-      data: {
-        status: { isReady: true },
-        metrics: { volatilityRatio: "0" },
-      },
+      data: { status: { isReady: true }, metrics: { volatilityRatio: "0" } },
     }),
-    isVolatilityProtectionEnabledForSymbol: () =>
-      pairConfig.enableVolatilityProtection === true,
+    isVolatilityProtectionEnabledForSymbol: () => pairConfig.enableVolatilityProtection === true,
     isMarketBookFresh: () => true,
     isPostOnlyOrderCrossing,
   })
@@ -614,12 +591,8 @@ function createIntegrationRuntime({
 }) {
   const offlineBroker = createOfflineBroker({ placeOrderFailure })
   const executionState = createConservativeEngineState({
-    initialState: {
-      orderRegistry: sharedState.orderRegistry,
-    },
-    pairs: {
-      [market.symbol]: pairConfig,
-    },
+    initialState: { orderRegistry: sharedState.orderRegistry },
+    pairs: { [market.symbol]: pairConfig },
     sharedAccountState: sharedState,
   })
   const accountSnapshotRef = {
@@ -646,10 +619,7 @@ function createIntegrationRuntime({
     getAccountSnapshot: gates.getAccountSnapshot,
   })
   const transitionDispatches = []
-  const dispatchTransition = async ({
-    symbol = market.symbol,
-    source = "market-tick",
-  } = {}) => {
+  const dispatchTransition = async ({ symbol = market.symbol, source = "market-tick" } = {}) => {
     const result = await dispatch({
       symbol,
       state: executionState,
@@ -659,11 +629,7 @@ function createIntegrationRuntime({
       authorizeLegacyPositionReducerAction: gates.authorizeLegacyPositionReducerAction,
       submitLegacyPositionReducerOrder: submitter.submit,
     })
-    transitionDispatches.push({
-      source,
-      symbol,
-      result,
-    })
+    transitionDispatches.push({ source, symbol, result })
     return result
   }
   const orderEvents = createOrderEventWorkflow({
@@ -750,10 +716,7 @@ function updateExecutionMarketState({ fixture, price }) {
 }
 
 async function dispatchInitialBuy({ fixture, initialBuyPrice }) {
-  return dispatchAtPrice({
-    fixture,
-    price: initialBuyPrice,
-  })
+  return dispatchAtPrice({ fixture, price: initialBuyPrice })
 }
 
 function assertAppliedBuyFillAccounting({ fixture, order, ownership, initialBuyPrice }) {
@@ -881,23 +844,13 @@ function createFilledOrder({
 }
 
 async function dispatchAtPrice({ fixture, price }) {
-  updateExecutionMarketState({
-    fixture,
-    price,
-  })
-  return fixture.dispatchTransition({
-    symbol: market.symbol,
-    source: "market-tick",
-  })
+  updateExecutionMarketState({ fixture, price })
+  return fixture.dispatchTransition({ symbol: market.symbol, source: "market-tick" })
 }
 
-async function submitAndAssertRecoverySell({
-  fixture,
-  ownership,
-}) {
-  const transition = fixture.transitionDispatches
-    .filter(({ source }) => source === "user-data-event")
-    .at(0)
+async function submitAndAssertRecoverySell({ fixture, ownership }) {
+  const transition = fixture.transitionDispatches.filter(({ source }) =>
+    source === "user-data-event").at(0)
   assert.equal(transition?.result?.ok, true,
     `BUY-fill event reevaluation failed: ${JSON.stringify(describeResultErrors(transition?.result))}`)
   assert.equal(transition?.result?.data?.submitted, true,
@@ -925,8 +878,6 @@ async function submitAndAssertRecoverySell({
   assert.equal(fixture.submitter.unresolved.length, 0)
   return order
 }
-
-function createLegacyPositionReducerSellFill
 
 function createLegacyPositionReducerSellFill({ order, sellPrice }) {
   return new Fill({
@@ -983,22 +934,12 @@ async function reconcileRecoverySellFill({
   sellPrice,
   nextBuyPrice,
 }) {
-  updateExecutionMarketState({
-    fixture,
-    price: nextBuyPrice,
-  })
-  const result = await processRecoverySellTerminalEvent({
-    fixture,
-    order,
-    sellPrice,
-  })
+  updateExecutionMarketState({ fixture, price: nextBuyPrice })
+  const result = await processRecoverySellTerminalEvent({ fixture, order, sellPrice })
   assert.equal(result.ok, true, `SELL terminal reconciliation failed: ${JSON.stringify(describeResultErrors(result))}`)
   assert.equal(result.data?.terminalFillHistoryReconciled, true,
     "The production user-data workflow must confirm terminal SELL Fill reconciliation.")
-  assertLegacyPositionReducerOrderOwnership({
-    accounting: fixture.accounting,
-    order,
-  })
+  assertLegacyPositionReducerOrderOwnership({ accounting: fixture.accounting, order })
   const cycleOutcome = fixture.accounting.getCycleOutcome({ cycleId })
   const reservation = fixture.accounting.getReservedSellCycle({ cycleId })
   const durableMixedSellRecorded = fixture.store.records.some(({ factType }) =>
@@ -1006,9 +947,7 @@ async function reconcileRecoverySellFill({
   assert.equal(cycleOutcome.status, "CLOSED")
   assert.equal(reservation, undefined)
   assert.equal(fixture.accounting.getActiveOrders().length, 0)
-  const closedCycle = fixture.accounting.getCycleStateForMarket({
-    marketId: market.id,
-  })
+  const closedCycle = fixture.accounting.getCycleStateForMarket({ marketId: market.id })
   const closedPosition = fixture.accounting.getPortfolio().getPosition({
     marketId: market.id,
     positionId: closedCycle.positionId,
@@ -1017,12 +956,11 @@ async function reconcileRecoverySellFill({
     "A fully recovered cycle must leave no active recovery quantity.")
   assert.equal(closedPosition?.spent.amount ?? "0", "0",
     "A profitable closed cycle must leave no outstanding recovery cost basis.")
-  assert.equal(fixture.accounting.getLegacyPosition({
-    marketId: market.id,
-  }).remainingQuantity, subtractDecimal({
-    left: String(pairConfig.legacyPosition.quantity),
-    right: String(pairConfig.sellQuantity),
-  }))
+  assert.equal(fixture.accounting.getLegacyPosition({ marketId: market.id }).remainingQuantity,
+    subtractDecimal({
+      left: String(pairConfig.legacyPosition.quantity),
+      right: String(pairConfig.sellQuantity),
+    }))
   assert.equal(durableMixedSellRecorded, true,
     "The mixed-SELL accounting result must be durably recorded.")
   const appendSnapshot = fixture.mixedSellAppendSnapshots.at(-1)
@@ -1039,13 +977,9 @@ async function reconcileRecoverySellFill({
   }
 }
 
-async function submitNextCycleBuy({
-  fixture,
-  previousCycleId,
-}) {
-  const transition = fixture.transitionDispatches
-    .filter(({ source }) => source === "user-data-event")
-    .at(-1)
+async function submitNextCycleBuy({ fixture, previousCycleId }) {
+  const transition = fixture.transitionDispatches.filter(({ source }) =>
+    source === "user-data-event").at(-1)
   assert.equal(transition?.result?.ok, true,
     `SELL-fill event reevaluation failed: ${JSON.stringify(describeResultErrors(transition?.result))}`)
   assert.equal(transition?.result?.data?.submitted, true,
@@ -1067,8 +1001,6 @@ async function submitNextCycleBuy({
     nextCycleIdentityDistinct: ownership.cycleId !== previousCycleId,
   }
 }
-
-async function completeInitialBuy({
 
 async function completeInitialBuy({ fixture, initialBuyPrice, sellPrice }) {
   const initialBuy = await dispatchInitialBuy({
@@ -1154,19 +1086,13 @@ async function completeRecoverySellAndNextCycle({
     name: "assertThreeOrderSubmissionsWereDurable",
     operation: async () => assertThreeOrderSubmissionsWereDurable({ fixture }),
   })
-  return {
-    sellOrder,
-    sellAccounting,
-    nextBuy,
-  }
+  return { sellOrder, sellAccounting, nextBuy }
 }
 
 async function runRealPolicyRecoverySellScenario({ input }) {
   const fixture = await runNamedStep({
     name: "createIntegrationFixture",
-    operation: () => createIntegrationFixture({
-      initialBuyPrice: input.initialBuyPrice,
-    }),
+    operation: () => createIntegrationFixture({ initialBuyPrice: input.initialBuyPrice }),
   })
   const buyProgress = await runNamedStep({
     name: "completeInitialBuy",
@@ -1196,10 +1122,8 @@ async function runRealPolicyRecoverySellScenario({ input }) {
       nextCycleIdentityDistinct: nextBuy.nextCycleIdentityDistinct,
     },
     evidence: {
-      buyFillDurableBeforePortfolioCommit:
-        fixture.fillAppendSnapshots[0]?.positionExists === false,
-      mixedSellDurableBeforeProjectionCommit:
-        sellAccounting.mixedSellDurableBeforeProjectionCommit,
+      buyFillDurableBeforePortfolioCommit: fixture.fillAppendSnapshots[0]?.positionExists === false,
+      mixedSellDurableBeforeProjectionCommit: sellAccounting.mixedSellDurableBeforeProjectionCommit,
       userDataEventCount: fixture.orderEvents.events.length,
       userDataEvents: fixture.orderEvents.events.map((event) => ({
         eventType: event.eventType,
@@ -1226,8 +1150,6 @@ async function runRealPolicyRecoverySellScenario({ input }) {
   }
 }
 
-const EXPECTED_SIMPLE_CYCLE
-
 const EXPECTED_SIMPLE_CYCLE = Object.freeze({
   initialBuySubmitted: true,
   buyFillApplied: true,
@@ -1243,12 +1165,7 @@ const EXPECTED_SIMPLE_CYCLE = Object.freeze({
 
 function createScenarioAssertions({ output, evidence }) {
   const assertions = Object.entries(EXPECTED_SIMPLE_CYCLE).map(([name, expected]) =>
-    Object.freeze({
-      name,
-      passed: output[name] === expected,
-      actual: output[name],
-      expected,
-    }))
+    Object.freeze({ name, passed: output[name] === expected, actual: output[name], expected }))
   assertions.push(Object.freeze({
     name: "BUY Fill append precedes Portfolio publication",
     passed: evidence.buyFillDurableBeforePortfolioCommit,
@@ -1263,11 +1180,9 @@ function createScenarioAssertions({ output, evidence }) {
   }))
   assertions.push(Object.freeze({
     name: "BUY and SELL terminal updates enter the production user-data event workflow",
-    passed: evidence.userDataEventCount === 2 &&
-      evidence.userDataEvents.every((event) =>
-        event.eventType === "executionReport" &&
-        event.executionType === "TRADE" &&
-        event.orderStatus === "FILLED"),
+    passed: evidence.userDataEventCount === 2 && evidence.userDataEvents.every((event) =>
+      event.eventType === "executionReport" && event.executionType === "TRADE" &&
+      event.orderStatus === "FILLED"),
     actual: evidence.userDataEvents,
     expected: 2,
   }))
@@ -1275,16 +1190,14 @@ function createScenarioAssertions({ output, evidence }) {
     source === "user-data-event")
   assertions.push(Object.freeze({
     name: "BUY Fill event automatically dispatches the mixed recovery SELL",
-    passed: eventDispatches[0]?.ok === true &&
-      eventDispatches[0]?.submitted === true &&
+    passed: eventDispatches[0]?.ok === true && eventDispatches[0]?.submitted === true &&
       eventDispatches[0]?.action === "SELL",
     actual: eventDispatches[0] ?? null,
     expected: { ok: true, action: "SELL", submitted: true },
   }))
   assertions.push(Object.freeze({
     name: "terminal SELL Fill event automatically dispatches the next BUY",
-    passed: eventDispatches[1]?.ok === true &&
-      eventDispatches[1]?.submitted === true &&
+    passed: eventDispatches[1]?.ok === true && eventDispatches[1]?.submitted === true &&
       eventDispatches[1]?.action === "BUY",
     actual: eventDispatches[1] ?? null,
     expected: { ok: true, action: "BUY", submitted: true },
@@ -1312,10 +1225,7 @@ function createScenarioAssertions({ output, evidence }) {
     passed: evidence.offlineBrokerCalls.placeOrder === 3 &&
       evidence.offlineBrokerCalls.getFills === 2,
     actual: evidence.offlineBrokerCalls,
-    expected: {
-      placeOrder: 3,
-      getFills: 2,
-    },
+    expected: { placeOrder: 3, getFills: 2 },
   }))
   assertions.push(Object.freeze({
     name: "the event workflow does not request an emergency pause",
@@ -1374,8 +1284,6 @@ function createScenarioTrace({ evidence }) {
     }),
   ])
 }
-
-export async function executeProductionSimpleCycleScenario
 
 export async function executeProductionSimpleCycleScenario({
   definition,
