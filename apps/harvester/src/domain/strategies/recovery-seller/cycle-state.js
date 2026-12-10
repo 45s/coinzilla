@@ -362,6 +362,10 @@ export function startNextLegacyPositionReducerCycle({ previousState, nextCycleId
  * @param {object} input.state Cycle state snapshot.
  * @returns {object} The validated cycle state.
  */
+
+// Historical helper name retained for existing domain consumers.
+export const createRecoverySellerCycleState = createLegacyPositionReducerCycleState
+
 export function assertLegacyPositionReducerCycleState({ state } = {}) {
   assertCycleState(state)
   return state
