@@ -117,6 +117,11 @@ export const scenario = defineScenario({
       kind: "normal",
       },
       {
+        path: "src/index.test.js",
+      name: "constructs and injects durable operational state for enabled LPR while CG restart recovery is disabled",
+      kind: "integration",
+      },
+      {
         path: "test/bootstrap/process-lifecycle-recovery.test.js",
       name: "starts a fresh current-session runtime after a clean prior process when restart recovery is disabled",
       kind: "normal",
@@ -128,5 +133,5 @@ export const scenario = defineScenario({
       },
     ],
       coverageStatus: "TEST-MAPPED",
-      coverageReason: "Mapped tests prove that recovery-disabled restarts create a fresh current-process session after PREFLIGHT, prior-session orders/fills remain external, recovery-enabled unclean history remains blocked, clean recovery-enabled restart remains observation-only, the durable account-level LPR STOP latch: LPR STOP stays strategy-scoped, and unresolved ACCOUNT blockers remain fail-closed. Runtime state restoration remains disabled.",
+      coverageReason: "Mapped tests prove that recovery-disabled restarts create a fresh current-process session after PREFLIGHT, enabled LPR retains its durable STOP store when CG restart restoration is disabled, prior-session orders/fills remain external, recovery-enabled unclean history remains blocked, clean recovery-enabled restart remains observation-only, LPR STOP stays strategy-scoped, and unresolved ACCOUNT blockers remain fail-closed. Runtime state restoration remains disabled.",
   })
