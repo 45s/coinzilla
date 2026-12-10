@@ -71,7 +71,7 @@ test("selects CG and LPR markets independently while preserving strategy-owned p
     ...config({ enabledSymbols: ["BTCUSDT"] }),
     strategies: {
       ...config({ enabledSymbols: ["BTCUSDT"] }).strategies,
-      legacy-position-reducer: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
           ETHUSDT: legacyPositionReducerPair(),
@@ -101,7 +101,7 @@ test("selects CG and LPR markets independently while preserving strategy-owned p
   })
 
   assert.deepEqual(Object.keys(result.appConfig.strategies.CG_coinGrabber.pairs), ["BTCUSDT"])
-  assert.deepEqual(Object.keys(result.appConfig.strategies.legacy-position-reducer.pairs), ["ETHUSDT"])
+  assert.deepEqual(Object.keys(result.appConfig.strategies["legacy-position-reducer"].pairs), ["ETHUSDT"])
   assert.deepEqual(Object.keys(result.pairs), ["BTCUSDT", "ETHUSDT"])
   assert.deepEqual(result.marketSymbols, ["BTCUSDT", "ETHUSDT"])
   assert.deepEqual(result.executionSymbols, ["BTCUSDT", "ETHUSDT"])
@@ -122,7 +122,7 @@ test("recovery master OFF removes configured LPR routes without disabling Conser
     },
     strategies: {
       ...config({ enabledSymbols: ["BTCUSDT"] }).strategies,
-      legacy-position-reducer: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
           ETHUSDT: legacyPositionReducerPair(),
@@ -151,9 +151,9 @@ test("recovery master OFF removes configured LPR routes without disabling Conser
 
   assert.deepEqual(Object.keys(result.appConfig.strategies.CG_coinGrabber.pairs), ["BTCUSDT"],
     "The enabled Conservative market must remain configured.")
-  assert.equal(result.appConfig.strategies.legacy-position-reducer.enabled, false,
+  assert.equal(result.appConfig.strategies["legacy-position-reducer"].enabled, false,
     "The recovery master switch must override the statically enabled RS strategy.")
-  assert.deepEqual(result.appConfig.strategies.legacy-position-reducer.pairs, {},
+  assert.deepEqual(result.appConfig.strategies["legacy-position-reducer"].pairs, {},
     "Disabled recovery must not retain any executable RS pair.")
   assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), [],
     "No Legacy Position Reducer pairs may reach runtime composition while recovery is disabled.")
@@ -171,7 +171,7 @@ test("recovery master OFF removes configured LPR routes without disabling Conser
 test("rejects conflicting volatility settings for a market routed to CG and LPR", async () => {
   const cfg = config({ enabledSymbols: ["BTCUSDT"] })
   cfg.strategies.CG_coinGrabber.pairs.BTCUSDT.enableVolatilityProtection = true
-  cfg.strategies.legacy-position-reducer = {
+  cfg.strategies["legacy-position-reducer"] = {
     enabled: true,
     pairs: {
       BTCUSDT: legacyPositionReducerPair({ enableVolatilityProtection: false }),
@@ -207,7 +207,7 @@ test("rejects an LPR route unless the RS strategy is explicitly enabled", async 
       ...config(),
       strategies: {
         ...config().strategies,
-        legacy-position-reducer: {
+        "legacy-position-reducer": {
           enabled: false,
           pairs: {
             ETHUSDT: legacyPositionReducerPair(),
@@ -242,7 +242,7 @@ test("resolves an RS-only provider account without creating a Conservative execu
     ...config({ enabledSymbols: ["BTCUSDT"] }),
     strategies: {
       ...config({ enabledSymbols: ["BTCUSDT"] }).strategies,
-      legacy-position-reducer: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
           ETHUSDT: legacyPositionReducerPair(),
@@ -480,7 +480,7 @@ test("resolves RS-only provider routes when Conservative has no configured marke
     ...config({ enabledSymbols: [] }),
     strategies: {
       ...config({ enabledSymbols: [] }).strategies,
-      legacy-position-reducer: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
           ETHUSDT: legacyPositionReducerPair(),
@@ -513,7 +513,7 @@ test("does not assign a strategy owner when both strategies explicitly route the
     ...config(),
     strategies: {
       ...config().strategies,
-      legacy-position-reducer: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
           BTCUSDT: legacyPositionReducerPair(),
@@ -585,7 +585,7 @@ test("resolves the configured default LINEA and ARB LPR markets when CG process 
     marketDataSymbols: ["LINEAUSDT", "ARBUSDT"],
   })
 
-  assert.equal(result.appConfig.strategies.legacy-position-reducer.enabled, true,
+  assert.equal(result.appConfig.strategies["legacy-position-reducer"].enabled, true,
     "The default enabled RS strategy must remain enabled with CG process recovery disabled.")
   assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), ["LINEAUSDT", "ARBUSDT"],
     "Both default TESTNET LPR markets must survive configuration resolution.")
@@ -603,7 +603,7 @@ test("rejects enabled RS configuration when provider execution routes are missin
     ...baseConfig,
     strategies: {
       ...baseConfig.strategies,
-      legacy-position-reducer: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: { ETHUSDT: legacyPositionReducerPair() },
       },
@@ -641,7 +641,7 @@ test("keeps enabled LPR execution routes when CG process recovery is disabled", 
           recovery: { enabled: false },
         },
       },
-      legacy-position-reducer: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: Object.fromEntries(legacyPositionReducerSymbols.map((symbol) => [
           symbol,
@@ -671,9 +671,9 @@ test("keeps enabled LPR execution routes when CG process recovery is disabled", 
     executionRoutes,
   })
 
-  assert.equal(result.appConfig.strategies.legacy-position-reducer.enabled, true,
+  assert.equal(result.appConfig.strategies["legacy-position-reducer"].enabled, true,
     "The CG process-recovery switch must not disable the independent RS strategy.")
-  assert.deepEqual(Object.keys(result.appConfig.strategies.legacy-position-reducer.pairs), legacyPositionReducerSymbols,
+  assert.deepEqual(Object.keys(result.appConfig.strategies["legacy-position-reducer"].pairs), legacyPositionReducerSymbols,
     "The enabled RS market must remain in the effective runtime configuration.")
   assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), legacyPositionReducerSymbols,
     "The RS market must survive strategy pair resolution.")
