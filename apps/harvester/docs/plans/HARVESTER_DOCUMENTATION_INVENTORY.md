@@ -118,8 +118,8 @@ The complete recursive tree at `7590d332a307c7ef7bea37f0ba8721b399bd96e8` contai
 | `apps/harvester/docs/audits/sessions/AUDIT_SESSION_2026-11-13_15-50-59Z.md` | Preserved session audit. |
 | `apps/harvester/docs/audits/sessions/AUDIT_SESSION_2026-11-13_15-50-59Z_ORDER_FILL_LEDGER.md` | Matching session order/fill ledger. |
 | `apps/harvester/docs/audits/sessions/AUDIT_SESSION_2026-11-14_23-41-12Z.md` | Preserved session audit. |
-| `apps/harvester/docs/domain/recovery-seller-domain-specification.md` | Proposed Recovery Seller domain specification. |
-| `apps/harvester/docs/domain/recovery-seller-implementation-roadmap.md` | Proposed Recovery Seller implementation roadmap. |
+| `apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md` | Proposed Legacy Position Reducer domain specification. |
+| `apps/harvester/docs/domain/legacy-position-reducer-implementation-roadmap.md` | Proposed Legacy Position Reducer implementation roadmap. |
 | `apps/harvester/docs/operations/submission-deferrals.md` | Order-submission deferral operations guide. |
 | `apps/harvester/docs/operations/telegram-command-center.md` | Telegram Command Center runbook. |
 | `apps/harvester/docs/operator-control/README.md` | Operator-control capability index. |
@@ -144,7 +144,7 @@ The complete recursive tree at `007f631a3db04b1a2d1ca3d21bb9af65123bd014` contai
 
 | Added path | Purpose |
 | --- | --- |
-| `apps/harvester/docs/domain/RECOVERY_SELLER_POLICY_BLOCKERS.md` | Dated source/test audit of Conservative behavior, Recovery Seller policy implementation, owner decisions and remaining fail-closed RS-4/RS-5 boundaries. |
+| `apps/harvester/docs/domain/LEGACY_POSITION_REDUCER_POLICY_BLOCKERS.md` | Dated source/test audit of Conservative behavior, Legacy Position Reducer policy implementation, owner decisions and remaining fail-closed LPR-4/LPR-5 boundaries. |
 
 ## Content-based findings
 
@@ -204,7 +204,7 @@ The complete recursive Git tree at this checkpoint contains **94 Harvester Markd
 | Added path | Initial classification / disposition |
 | --- | --- |
 | `apps/harvester/docs/architecture/decisions/0006-market-pause-cancels-owned-buys.md` | **KEEP — accepted decision.** Matches the owned-BUY pause/cancel contract delivered by merged PR #1436; exact-head tests and required CI passed. |
-| `apps/harvester/docs/architecture/strategy-extensibility-audit-roadmap.md` | **KEEP — draft discussion, not a runtime contract.** Owner-approved direction and RS-4/RS-5 completion match merged PR #1515; referenced source paths exist. |
+| `apps/harvester/docs/architecture/strategy-extensibility-audit-roadmap.md` | **KEEP — draft discussion, not a runtime contract.** Owner-approved direction and LPR-4/LPR-5 completion match merged PR #1515; referenced source paths exist. |
 | `apps/harvester/docs/audits/sessions/AUDIT_SESSION_2026-11-19_02-16-31Z.md` | Historical session evidence; preserve original conclusions, timestamp and provenance. |
 | `apps/harvester/docs/infrastructure/execution-routing.md` | **KEEP — current infrastructure contract.** Matches merged PR #1455, source and targeted tests; Binance remains the only registered Harvester execution provider. |
 | `apps/harvester/docs/operations/trading-history-backups.md` | **KEEP — current operational runbook.** Commands, paths, online/WAL-safe backup, restore-check, manifest, retention and permissions match merged PR #1567, implementation and exact-head CI. |
@@ -220,7 +220,7 @@ The current count is a path-completeness result. Historical audits and session r
 
 ## S-10 factual-review boundary — 2026-11-21
 
-All 94 current Harvester Markdown/MDX paths have a path-level inventory entry or dated historical addition/removal disposition. The six additions since the 89-path checkpoint have individual source/status evidence; the interim observer guide is retired with PR #1455. Existing source-verification records from PRs #883, #895, #906, #909, #964, #968, #1037, #1041 and #1415 remain the evidence for their respective documents. The S-10 pass also corrected the Recovery Seller implementation roadmap to reflect merged PR #1515 and its successful exact-head workflows, and fixed the Conservative Domain Specification's duplicate section number plus all three inbound anchors.
+All 94 current Harvester Markdown/MDX paths have a path-level inventory entry or dated historical addition/removal disposition. The six additions since the 89-path checkpoint have individual source/status evidence; the interim observer guide is retired with PR #1455. Existing source-verification records from PRs #883, #895, #906, #909, #964, #968, #1037, #1041 and #1415 remain the evidence for their respective documents. The S-10 pass also corrected the Legacy Position Reducer implementation roadmap to reflect merged PR #1515 and its successful exact-head workflows, and fixed the Conservative Domain Specification's duplicate section number plus all three inbound anchors.
 
 **Not verified:** a KEEP disposition alone does not prove every statement in the remaining maintained Harvester docs. Documents without one of the source-verification records above or a later explicit S-10 evidence row remain not independently revalidated; preserve them, do not rewrite them speculatively, and require owner/source review before future behavior changes.
 
