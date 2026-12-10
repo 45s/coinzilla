@@ -146,7 +146,7 @@ async function requestLegacyPositionReducerUnknownSellReconciliation({
   const reconciliation = await dependencies.cancelAndReconcileRecoverySells({
     symbol,
     marketId: order.market.id,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: ownership.positionId,
     cycleId: ownership.cycleId,
     reconcileOnly: true,
@@ -283,7 +283,7 @@ function getActiveLegacyPositionReducerSells({ state, order } = {}) {
       clientOrderId: activeOrder.clientOrderId,
       brokerOrderId: activeOrder.brokerOrderId,
     })
-    return ownership?.strategyId === StrategyId.RECOVERY_SELLER &&
+    return ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
       ownership.cycleId === buyOwnership?.cycleId &&
       ownership.positionId === buyOwnership?.positionId
   })
