@@ -6,8 +6,10 @@ import {
   assertStrategyPortfolioCapabilities,
   createStrategyPortfolioCapabilitiesFactory,
 } from "./create-strategy-portfolio-capabilities-factory.js"
-import { createLegacyPositionReducerAccountingWorkflow } from "../../strategies/legacy-position-reducer/index.js"
-import { createLegacyPositionReducerRuntimeDispatch } from "../../strategies/legacy-position-reducer/index.js"
+import {
+  createLegacyPositionReducerAccountingWorkflow,
+  createLegacyPositionReducerRuntimeDispatch,
+} from "../../strategies/legacy-position-reducer/index.js"
 import { createAccountRuntimeRegistry } from "../../application/providers/account-runtime-registry.js"
 import { resolveBinanceProviderIdentity } from "../../domain/provider-identity.js"
 import {

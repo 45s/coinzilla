@@ -250,7 +250,6 @@ function createWorkflowDependencies({
   isStopping,
   accountingResult,
   updateAggressiveTradingAccounting,
-  resolveAggressiveSellFillAllocations: resolveAggressiveSellFillAllocationsCapability,
   reconcileAggressiveGridBuyOrderTerminal,
   reconcileAggressiveGridSellOrderTerminal,
   updateLegacyPositionReducerAccounting,
@@ -278,7 +277,7 @@ function createWorkflowDependencies({
       accountingResult,
     }),
     updateAggressiveTradingAccounting,
-    resolveAggressiveSellFillAllocations: resolveAggressiveSellFillAllocationsCapability,
+    resolveAggressiveSellFillAllocations,
     reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal,
     updateLegacyPositionReducerAccounting,
@@ -338,7 +337,6 @@ const DEFAULT_WORKFLOW_OPTIONS = Object.freeze({
   isStopping: () => false,
   activeOrders: Object.freeze([]),
   requireProviderProvenance: false,
-  resolveAggressiveSellFillAllocations,
   isCurrentProcessClientOrderId: () => false,
 })
 

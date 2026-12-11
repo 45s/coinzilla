@@ -2,7 +2,6 @@ import { isMarketDataFresh } from "../../domain/market/is-market-data-fresh.js"
 import { StrategyId } from "../domain/strategy-ids.js"
 import { createStopWorkflow as createAggressiveStopWorkflow, resolveAggressiveSellFillAllocations } from "../../strategies/coin-grabber/aggressive/index.js"
 import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
-import { conservativeStrategyPolicy } from "../../strategies/coin-grabber/conservative/index.js"
 import {
   GC_AGGRESSIVE_CONFIG,
   GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
@@ -11,7 +10,10 @@ import { createStrategyLogger } from "../../application/logging/create-strategy-
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
-import { makeConservativeTradingEngine } from "../../strategies/coin-grabber/conservative/index.js"
+import {
+  conservativeStrategyPolicy,
+  makeConservativeTradingEngine,
+} from "../../strategies/coin-grabber/conservative/index.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
 import {
   assertStrategyPortfolioCapabilities,
@@ -258,7 +260,14 @@ function createHarvesterTradingEngineActivator({ startup,
   freshness } = {}) {
   return () => {
     startup.evaluateLegacyPositionReducerTransition?.setMarketPriceFreshness?.(freshness.isMarketPriceFresh)
-    resources.tradingEngine = createHarvesterTradingEngine(createHarvesterTradingEngineOptions({ startup, portfolio, resources, freshness }))
+    resources.tradingEngine = createHarvesterTradingEngine(
+      createHarvesterTradingEngineOptions({
+        startup,
+        portfolio,
+        resources,
+        freshness,
+      }),
+    )
     portfolio.processMarketPrice = resources.tradingEngine.processMarketPrice
     portfolio.processMarketBook = resources.tradingEngine.processBookTicker
   }
