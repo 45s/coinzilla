@@ -278,66 +278,101 @@ function getStrategySubmissionPolicy({ dependencies, ownership } = {}) {
   return dependencies.strategySubmissionPolicies?.[strategyId]
 }
 
-export function createSubmissionGate(dependencies = {}) {
-  return ({ order, purpose, ownership } = {}) => {
-    const { symbol } = order.market
-    const accountBlocker = getAccountSafetySubmissionBlocker({
-      dependencies,
-      symbol,
-    })
-    if (accountBlocker) {
-      return accountBlocker
-    }
-    const strategyPolicy = getStrategySubmissionPolicy({
-      dependencies,
-      ownership,
-    })
-    if (purpose !== null && purpose !== undefined && !strategyPolicy) {
-      return defer({
+function getStrategyAdmissionBlocker({
+  dependencies,
+  order,
+  purpose,
+  ownership,
+  symbol,
+}) {
+  const strategyPolicy = getStrategySubmissionPolicy({
+    dependencies,
+    ownership,
+  })
+  if (purpose !== null && purpose !== undefined && !strategyPolicy) {
+    return {
+      blocker: defer({
         symbol,
         reason: "STRATEGY_SUBMISSION_POLICY_UNAVAILABLE",
-      })
+      }),
     }
-    const policyContext = {
-      dependencies,
-      order,
-      purpose,
-      ownership,
-      symbol,
-      state: dependencies.state,
-      strategyPolicy,
-    }
-    const strategyStopBlocker = strategyPolicy?.getStopAdmissionBlocker?.(policyContext)
-    if (strategyStopBlocker) {
-      return strategyStopBlocker
-    }
-    const shutdownRecoverySubmission = isShutdownRecoverySubmission({
-      dependencies,
-      order,
-      purpose,
-      strategyPolicy,
-    })
-    const shutdownBlocker = strategyPolicy?.getShutdownSubmissionBlocker?.({
-      dependencies,
-      order,
-      symbol,
-      shutdownRecoverySubmission,
-    }) ?? null
-    if (shutdownBlocker) {
-      return shutdownBlocker
-    }
-    const context = createSubmissionContext({
-      dependencies,
-      order,
-      purpose,
-      ownership,
-      symbol,
-      shutdownRecoverySubmission,
-      strategyPolicy,
-    })
-    return getSubmissionStateBlocker(context) ??
-      getVolatilitySubmissionBlocker(context) ??
-      getMarketBookSubmissionBlocker(context) ??
-      { allowed: true }
   }
+  const policyContext = {
+    dependencies,
+    order,
+    purpose,
+    ownership,
+    symbol,
+    state: dependencies.state,
+    strategyPolicy,
+  }
+  const strategyStopBlocker = strategyPolicy?.getStopAdmissionBlocker?.(policyContext)
+  if (strategyStopBlocker) {
+    return { blocker: strategyStopBlocker }
+  }
+  const shutdownRecoverySubmission = isShutdownRecoverySubmission({
+    dependencies,
+    order,
+    purpose,
+    strategyPolicy,
+  })
+  const shutdownBlocker = strategyPolicy?.getShutdownSubmissionBlocker?.({
+    dependencies,
+    order,
+    symbol,
+    shutdownRecoverySubmission,
+  }) ?? null
+  if (shutdownBlocker) {
+    return { blocker: shutdownBlocker }
+  }
+  return {
+    strategyPolicy,
+    shutdownRecoverySubmission,
+  }
+}
+
+function getSubmissionGateBlocker({
+  dependencies,
+  order,
+  purpose,
+  ownership,
+}) {
+  const { symbol } = order.market
+  const accountBlocker = getAccountSafetySubmissionBlocker({
+    dependencies,
+    symbol,
+  })
+  if (accountBlocker) {
+    return accountBlocker
+  }
+  const admission = getStrategyAdmissionBlocker({
+    dependencies,
+    order,
+    purpose,
+    ownership,
+    symbol,
+  })
+  if (admission.blocker) {
+    return admission.blocker
+  }
+  const context = createSubmissionContext({
+    dependencies,
+    order,
+    purpose,
+    ownership,
+    symbol,
+    shutdownRecoverySubmission: admission.shutdownRecoverySubmission,
+    strategyPolicy: admission.strategyPolicy,
+  })
+  return getSubmissionStateBlocker(context) ??
+    getVolatilitySubmissionBlocker(context) ??
+    getMarketBookSubmissionBlocker(context) ??
+    { allowed: true }
+}
+
+export function createSubmissionGate(dependencies = {}) {
+  return (submission = {}) => getSubmissionGateBlocker({
+    dependencies,
+    ...submission,
+  })
 }
