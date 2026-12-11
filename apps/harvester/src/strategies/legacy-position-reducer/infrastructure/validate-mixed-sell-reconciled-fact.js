@@ -1,5 +1,5 @@
-import { requireNonEmptyString, sha256OperationalStateValue } from "../operational-state-canonical.js"
-import { MAX_FACT_ID_LENGTH } from "./operational-state-fact-schema.js"
+import { requireNonEmptyString, sha256OperationalStateValue } from "../../../infrastructure/operational-state/operational-state-canonical.js"
+import { MAX_FACT_ID_LENGTH } from "../../../infrastructure/operational-state/helpers/operational-state-fact-schema.js"
 
 function createReconciliationFactId({ factType, marketId, cycleId, sellOrderClientId, sellOrderBrokerOrderId }) {
   const identity = JSON.stringify([
