@@ -13,6 +13,7 @@ const test = (...args) => {
 
 function createDependencies({ recoverySubmissionAllowed = false } = {}) {
   return {
+    strategyId: StrategyId.COIN_GRABBER,
     strategySubmissionPolicies: {
       [StrategyId.COIN_GRABBER]: createConservativeSubmissionPolicy(),
       [StrategyId.LEGACY_POSITION_REDUCER]: createLegacyPositionReducerSubmissionPolicy(),
