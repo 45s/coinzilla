@@ -3,8 +3,6 @@ import test from "node:test"
 import { projectHarvesterOperationalState } from "./project-harvester.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 
-const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
-
 const runtimeSessionId = "historical-rs-session"
 const fingerprint = "f".repeat(64)
 
