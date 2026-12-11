@@ -1,7 +1,6 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
 
-const SUPPORTED_PURPOSES = new Set([null, "CONSERVATIVE_BUY", "CONSERVATIVE_SELL", "RECOVERY_BUY", "RECOVERY_SELL"])
 
 function validateCanonicalMarketIdentity({ market }) {
   const requiredMarketValues = [
@@ -42,8 +41,8 @@ function validateSubmissionIntent({ operationalStateStore, order, purpose, owner
   if (order.status !== "PENDING" || order.brokerOrderId != null) {
     throw new TypeError("Order-submission intent must identify a PENDING order without broker acknowledgement")
   }
-  if (!SUPPORTED_PURPOSES.has(purpose)) {
-    throw new TypeError("Order-submission intent purpose must be null or a supported CG/RS strategy purpose")
+  if (purpose !== null && (typeof purpose !== "string" || !purpose.trim())) {
+    throw new TypeError("Order-submission intent purpose must be null or a non-empty strategy purpose")
   }
   if (typeof validateStrategySubmissionOwnership !== "function" &&
       (purpose !== null || ownership !== undefined)) {
