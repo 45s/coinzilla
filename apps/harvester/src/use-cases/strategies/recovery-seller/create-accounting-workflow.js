@@ -5,21 +5,17 @@
  * commission handling, and durable fact commitment share one atomic accounting
  * boundary. Splitting these steps into independent state-mutating workflows
  * would permit partial Portfolio/RecoveryLedger/reservation publication.
- * Follow-up #2106 should extract pure allocation and validation helpers
- * test-first while preserving this single commit boundary.
+ * Pure allocation and validation calculations live in local helpers with
+ * direct tests; state-mutating steps stay in this coordinator and preserve
+ * the single account-wide serialization and commit boundary.
  */
 
 import { randomUUID } from "node:crypto"
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import {
   addDecimal,
-  assertDecimalString,
   compareDecimal,
-  DEFAULT_DECIMAL_DIVISION_SCALE,
-  DECIMAL_ROUNDING_MODES,
-  divideDecimal,
   ensure,
-  multiplyDecimal,
   subtractDecimal,
   toResult,
 } from "@coinzilla/utils"
@@ -33,12 +29,7 @@ import {
   LegacyPositionReducerAccountingError,
 } from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 import { applyReconciledMixedSellOrder } from "../../../domain/strategies/recovery-seller/mixed-sell-fill-accounting.js"
-import { createMixedSellFillAllocation } from "../../../domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
-import {
-  createMixedSellFillReconciliation,
-  stageMixedSellFillAllocation,
-} from "../../../domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
-import { calculateLegacyPositionReducerProfitability } from "../../../domain/strategies/recovery-seller/calculate-profitability.js"
+import { createMixedSellFillReconciliation } from "../../../domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
 import {
   createLegacyPositionReducerCycleState,
   recordLegacyPositionReducerCycleSellSubmission,
@@ -55,6 +46,22 @@ import {
 import {
   createLegacyPositionReducerExecutionCallbacks,
 } from "./order-callbacks.js"
+import {
+  calculateTerminalMixedSellOrderProfitability,
+} from "./helpers/calculate-terminal-mixed-sell-profitability.js"
+import {
+  assertCanonicalLegacyPositionReducerBuyFillQuantities,
+  calculateLegacyPositionReducerBuyExecutionVwap,
+  isLegacyPositionReducerBuyExecutionIdentityCompatible,
+} from "./helpers/legacy-position-reducer-buy-execution-calculations.js"
+import {
+  calculateLegacyPositionReducerPendingBuyCommitment,
+  calculateRemainingLegacyPositionReducerSellReservationQuantity,
+  normalizeReservedLegacyPositionReducerSellPlan,
+} from "./helpers/legacy-position-reducer-order-commitments.js"
+import {
+  stageLegacyPositionReducerTerminalMixedSellAllocations,
+} from "./helpers/stage-terminal-mixed-sell-allocations.js"
 
 const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "REJECTED", "EXPIRED"])
 
@@ -86,81 +93,8 @@ function createLegacyPositionReducerTransitionCycleState({
   })
 }
 
-function calculateNetAllocatedQuoteProceeds({ allocationSide, quoteAssetId }) {
-  let netProceeds = allocationSide.quoteProceeds
-  for (const commission of allocationSide.commissions) {
-    if (commission.assetId === quoteAssetId) {
-      netProceeds = subtractDecimal({
-        left: netProceeds,
-        right: commission.amount,
-      })
-    } else if (commission.quoteValue !== undefined) {
-      netProceeds = subtractDecimal({
-        left: netProceeds,
-        right: commission.quoteValue.amount,
-      })
-    }
-  }
-  return netProceeds
-}
 
-function calculateAllocationTotals({ canonicalFillAllocations, quoteAssetId }) {
-  const totals = {
-    recoveryNetQuoteProceeds: "0",
-    legacyNetQuoteProceeds: "0",
-    legacyBaseDebit: "0",
-  }
-  for (const allocation of canonicalFillAllocations) {
-    totals.recoveryNetQuoteProceeds = addDecimal({
-      left: totals.recoveryNetQuoteProceeds,
-      right: calculateNetAllocatedQuoteProceeds({
-        allocationSide: allocation.recovery,
-        quoteAssetId,
-      }),
-    })
-    totals.legacyNetQuoteProceeds = addDecimal({
-      left: totals.legacyNetQuoteProceeds,
-      right: calculateNetAllocatedQuoteProceeds({
-        allocationSide: allocation.legacy,
-        quoteAssetId,
-      }),
-    })
-    totals.legacyBaseDebit = addDecimal({
-      left: totals.legacyBaseDebit,
-      right: allocation.legacy.baseDebit,
-    })
-  }
-  return Object.freeze(totals)
-}
 
-function calculateOrderProfitability({
-  portfolio,
-  positionId,
-  legacyPosition,
-  market,
-  canonicalFillAllocations,
-  minProfit,
-}) {
-  const recoveryPosition = portfolio.getPosition({
-    marketId: market.id,
-    positionId,
-  })
-  if (!recoveryPosition) {
-    throw new TypeError("Legacy Position Reducer profitability requires its owned recovery Position")
-  }
-  const totals = calculateAllocationTotals({
-    canonicalFillAllocations,
-    quoteAssetId: market.quoteAsset.id,
-  })
-  return calculateLegacyPositionReducerProfitability({
-    recoveryCostBasis: recoveryPosition.spent.amount,
-    recoveryNetQuoteProceeds: totals.recoveryNetQuoteProceeds,
-    minProfit,
-    legacyAverageCost: legacyPosition.averageCost,
-    legacyBaseDebit: totals.legacyBaseDebit,
-    legacyNetQuoteProceeds: totals.legacyNetQuoteProceeds,
-  })
-}
 
 function resolveLegacyPositionReducerBuyOrderOwnership({ registry, fill }) {
   if (!(fill instanceof Fill) || fill.side !== "BUY") {
@@ -205,31 +139,7 @@ function resolveLegacyPositionReducerBuyOrderOwnership({ registry, fill }) {
   }
 }
 
-function assertCanonicalLegacyPositionReducerBuyFillQuantities({ fill } = {}) {
-  const quantity = fill.quantity?.amount
-  const quoteQuantity = fill.quoteQuantity?.amount
-  const hasCanonicalQuantities = typeof quantity === "string" &&
-    typeof quoteQuantity === "string" &&
-    fill.quantity.asset.id === fill.market.baseAsset.id &&
-    fill.quoteQuantity.asset.id === fill.market.quoteAsset.id
-  if (!hasCanonicalQuantities) {
-    throw new TypeError("Legacy Position Reducer BUY execution requires canonical base and quote quantities")
-  }
-  return {
-    quantity,
-    quoteQuantity,
-  }
-}
 
-function isLegacyPositionReducerBuyExecutionIdentityCompatible({ existing, identity } = {}) {
-  if (!existing) {
-    return true
-  }
-  return existing.marketId === identity.marketId &&
-    existing.positionId === identity.positionId &&
-    existing.baseAssetId === identity.baseAssetId &&
-    existing.quoteAssetId === identity.quoteAssetId
-}
 
 function createNextLegacyPositionReducerBuyExecution({ state, fill, ownership } = {}) {
   const { quantity, quoteQuantity } = assertCanonicalLegacyPositionReducerBuyFillQuantities({ fill })
@@ -270,17 +180,6 @@ function createNextLegacyPositionReducerBuyExecution({ state, fill, ownership } 
   })
 }
 
-function calculateLegacyPositionReducerBuyExecutionVwap({ execution } = {}) {
-  if (!execution) {
-    return undefined
-  }
-  return divideDecimal({
-    left: execution.quoteQuantity,
-    right: execution.quantity,
-    scale: 18,
-    rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
-  })
-}
 
 async function applyLegacyPositionReducerBuyFillTransition({
   state,
@@ -449,7 +348,7 @@ function calculateTerminalMixedSellAccounting({
     canonicalFillAllocations,
   })
   const profitability = accounting.applied
-    ? calculateOrderProfitability({
+    ? calculateTerminalMixedSellOrderProfitability({
         portfolio: state.portfolio,
         positionId: ownership.positionId,
         legacyPosition: legacyRecord.position,
@@ -880,59 +779,6 @@ function hasConflictingActiveLegacyPositionReducerSell({ state, order, cycleId }
   })
 }
 
-function normalizeReservedLegacyPositionReducerSellPlan({ order, sellPlan }) {
-  if (sellPlan === undefined) {
-    return undefined
-  }
-  if (!sellPlan || typeof sellPlan !== "object" || Array.isArray(sellPlan)) {
-    throw new TypeError("Legacy Position Reducer SELL reservation requires an immutable allocation plan")
-  }
-  for (const field of ["quantity", "recoverySellQuantity", "legacySellQuantity", "minProfit"]) {
-    assertDecimalString({
-      value: sellPlan[field],
-      field: `sellPlan.${field}`,
-    })
-  }
-  const allocatedQuantity = addDecimal({
-    left: sellPlan.recoverySellQuantity,
-    right: sellPlan.legacySellQuantity,
-  })
-  const matchesOrder = compareDecimal({
-    left: sellPlan.quantity,
-    right: order.originalQuantity.amount,
-  }) === 0
-  const validAllocation = compareDecimal({
-    left: sellPlan.recoverySellQuantity,
-    right: "0",
-  }) > 0 && compareDecimal({
-    left: sellPlan.legacySellQuantity,
-    right: "0",
-  }) >= 0 && compareDecimal({
-    left: allocatedQuantity,
-    right: sellPlan.quantity,
-  }) === 0 && compareDecimal({
-    left: sellPlan.minProfit,
-    right: "0",
-  }) > 0
-  if (!matchesOrder || !validAllocation) {
-    throw new LegacyPositionReducerAccountingError({
-      message: "Legacy Position Reducer SELL allocation plan does not match the reserved order quantity and profitability policy",
-      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
-      context: {
-        clientOrderId: order.clientOrderId,
-        cycleId: sellPlan.cycleId,
-        reservedQuantity: order.originalQuantity.amount,
-        plannedQuantity: sellPlan.quantity,
-      },
-    })
-  }
-  return Object.freeze({
-    quantity: sellPlan.quantity,
-    recoverySellQuantity: sellPlan.recoverySellQuantity,
-    legacySellQuantity: sellPlan.legacySellQuantity,
-    minProfit: sellPlan.minProfit,
-  })
-}
 
 function storeLegacyPositionReducerSellReservation({ state, order, ownership, sellPlan }) {
   state.legacyPositionReducerSellReservations.set(ownership.cycleId, Object.freeze({
@@ -1153,7 +999,7 @@ function getRemainingLegacySellReservationQuantity({ state, order } = {}) {
     order,
     allowBrokerOrderIdUpdate: false,
   })
-  return calculateRemainingLegacySellReservationQuantity({
+  return calculateRemainingLegacyPositionReducerSellReservationQuantity({
     sellPlan,
     order,
     cycleId: ownership.cycleId,
@@ -1186,104 +1032,8 @@ function resolveReservedLegacyPositionReducerSellPlan({ state, order }) {
   }
 }
 
-function sumCanonicalFillQuantities({ canonicalFills }) {
-  let total = "0"
-  for (const fill of canonicalFills) {
-    total = addDecimal({
-      left: total,
-      right: fill.quantity.amount,
-    })
-  }
-  return total
-}
 
-function createTerminalMixedSellFillAllocation({
-  state,
-  fill,
-  sellPlan,
-  cumulativeFillQuantity,
-  cumulativeRecoveryQuantity,
-}) {
-  const cumulativeRecoveryTarget = divideDecimal({
-    left: multiplyDecimal({
-      left: cumulativeFillQuantity,
-      right: sellPlan.recoverySellQuantity,
-    }),
-    right: sellPlan.quantity,
-    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
-    rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
-  })
-  const recoveryQuantity = subtractDecimal({
-    left: cumulativeRecoveryTarget,
-    right: cumulativeRecoveryQuantity,
-  })
-  const legacyQuantity = subtractDecimal({
-    left: fill.quantity.amount,
-    right: recoveryQuantity,
-  })
-  const allocation = createMixedSellFillAllocation({
-    fill,
-    orderRegistry: state.orderRegistry,
-    recoveryQuantity,
-    legacyQuantity,
-  })
-  return {
-    allocation,
-    cumulativeRecoveryTarget,
-  }
-}
 
-function stageTerminalMixedSellAllocations({
-  state,
-  order,
-  canonicalFills,
-  sellPlan,
-  reconciliation,
-}) {
-  const totalExecutedQuantity = sumCanonicalFillQuantities({ canonicalFills })
-  if (compareDecimal({
-    left: totalExecutedQuantity,
-    right: order.executedQuantity.amount,
-  }) !== 0) {
-    throw new LegacyPositionReducerAccountingError({
-      message: "Legacy Position Reducer terminal reconciliation fill quantity differs from the canonical terminal order",
-      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
-      context: {
-        clientOrderId: order.clientOrderId,
-        brokerOrderId: order.brokerOrderId,
-        canonicalExecutedQuantity: order.executedQuantity.amount,
-        reconciledFillQuantity: totalExecutedQuantity,
-      },
-    })
-  }
-  let cumulativeFillQuantity = "0"
-  let cumulativeRecoveryQuantity = "0"
-  let stagedReconciliation = reconciliation
-  const canonicalFillAllocations = []
-  for (const fill of canonicalFills) {
-    cumulativeFillQuantity = addDecimal({
-      left: cumulativeFillQuantity,
-      right: fill.quantity.amount,
-    })
-    const stagedFill = createTerminalMixedSellFillAllocation({
-      state,
-      fill,
-      sellPlan,
-      cumulativeFillQuantity,
-      cumulativeRecoveryQuantity,
-    })
-    stagedReconciliation = stageMixedSellFillAllocation({
-      reconciliation: stagedReconciliation,
-      allocation: stagedFill.allocation,
-    }).reconciliation
-    canonicalFillAllocations.push(stagedFill.allocation)
-    cumulativeRecoveryQuantity = stagedFill.cumulativeRecoveryTarget
-  }
-  return {
-    reconciliation: stagedReconciliation,
-    canonicalFillAllocations,
-  }
-}
 
 function createTerminalMixedSellReconciliationInput({ state, order, canonicalFills }) {
   if (!(order instanceof CanonicalOrder) || !Array.isArray(canonicalFills)) {
@@ -1298,8 +1048,8 @@ function createTerminalMixedSellReconciliationInput({ state, order, canonicalFil
     orderRegistry: state.orderRegistry,
   })
   return {
-    ...stageTerminalMixedSellAllocations({
-      state,
+    ...stageLegacyPositionReducerTerminalMixedSellAllocations({
+      orderRegistry: state.orderRegistry,
       order,
       canonicalFills,
       sellPlan,
@@ -1548,90 +1298,7 @@ function resolveLegacyPositionReducerTransitionCycleState({
   })
 }
 
-function calculateLegacyPositionReducerPendingBuyCommitment({ activeOrders, cycleId }) {
-  let total = "0"
-  for (const order of activeOrders) {
-    if (order.side !== "BUY" ||
-        order.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
-        order.ownership.cycleId !== cycleId) {
-      continue
-    }
-    const remainingQuantity = subtractDecimal({
-      left: order.originalQuantity.amount,
-      right: order.executedQuantity.amount,
-    })
-    const quoteCommitment = multiplyDecimal({
-      left: remainingQuantity,
-      right: order.limitPrice.amount,
-    })
-    total = addDecimal({
-      left: total,
-      right: quoteCommitment,
-    })
-  }
-  return total
-}
 
-function calculateRemainingLegacySellReservationQuantity({ sellPlan, order, cycleId, clientOrderId } = {}) {
-  if (!sellPlan) {
-    throw new LegacyPositionReducerAccountingError({
-      message: "Legacy Position Reducer active SELL reservation is missing its durable allocation plan",
-      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
-      context: {
-        cycleId,
-        clientOrderId,
-      },
-    })
-  }
-  const executedQuantity = order?.executedQuantity?.amount ?? "0"
-  if (compareDecimal({
-    left: executedQuantity,
-    right: sellPlan.quantity,
-  }) > 0) {
-    throw new LegacyPositionReducerAccountingError({
-      message: "Legacy Position Reducer active SELL execution exceeds its reserved allocation quantity",
-      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
-      context: {
-        cycleId,
-        clientOrderId,
-        executedQuantity,
-        reservedQuantity: sellPlan.quantity,
-      },
-    })
-  }
-  const cumulativeRecoveryQuantity = divideDecimal({
-    left: multiplyDecimal({
-      left: executedQuantity,
-      right: sellPlan.recoverySellQuantity,
-    }),
-    right: sellPlan.quantity,
-    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
-    rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
-  })
-  const executedLegacyQuantity = subtractDecimal({
-    left: executedQuantity,
-    right: cumulativeRecoveryQuantity,
-  })
-  const remainingLegacyQuantity = subtractDecimal({
-    left: sellPlan.legacySellQuantity,
-    right: executedLegacyQuantity,
-  })
-  if (compareDecimal({
-    left: remainingLegacyQuantity,
-    right: "0",
-  }) < 0) {
-    throw new LegacyPositionReducerAccountingError({
-      message: "Legacy Position Reducer active SELL execution over-consumed its reserved legacy allocation",
-      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
-      context: {
-        cycleId,
-        clientOrderId,
-        remainingLegacyQuantity,
-      },
-    })
-  }
-  return remainingLegacyQuantity
-}
 
 function getRemainingReservedLegacySellQuantityForMarket({ state, marketId, activeOrders } = {}) {
   let total = "0"
@@ -1660,7 +1327,7 @@ function getRemainingReservedLegacySellQuantityForMarket({ state, marketId, acti
     }
     total = addDecimal({
       left: total,
-      right: calculateRemainingLegacySellReservationQuantity({
+      right: calculateRemainingLegacyPositionReducerSellReservationQuantity({
         sellPlan: reservation.sellPlan,
         order: activeOrder,
         cycleId: reservation.cycleId,

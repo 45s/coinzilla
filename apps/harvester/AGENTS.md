@@ -160,3 +160,10 @@ For per-case folders, the strategy registry must discover canonical `scenario.js
 - When moving a strategy use case, update every consumer, relative import, scenario `implementation` metadata/factory, targeted-test registration, critical-behavior source/test mapping, domain test inventory, architecture/DDD audit, roadmap and archived audit links. Do not consider a move complete until HSR scenario discovery resolves every implementation path.
 - Root-level compatibility facades are allowed only when they are intentionally retained re-exports, not duplicate implementations; document the compatibility reason and preserve a focused test where applicable.
 - Transitional coupling tracked in the DDD audit: `create-portfolio-workflow.js` remains the account-wide Portfolio serialization owner but still contains Aggressive-specific grid/accounting behavior and imports an Aggressive strategy adapter. Preserve the shared queue and atomic account boundary; extract strategy capabilities behind injected ports in a separate test-first change rather than moving the whole Portfolio workflow into one strategy folder.
+
+## Legacy Position Reducer accounting boundary
+
+- Keep `src/use-cases/strategies/recovery-seller/create-accounting-workflow.js` as the single account-wide serialized accounting transaction coordinator.
+- Pure deterministic allocation, profitability, validation, and commitment calculations may live under the strategy-local `helpers/` directory. Every production helper module must have a directly colocated `.test.js` file and remain free of I/O and mutable state commits.
+- Do not move Portfolio/RecoveryLedger projection commits, SELL reservation publication/release, durable execution-fill barriers, cycle closure, or rollback into independently committing workflows. Preserve the existing ordering and failure-atomicity boundary.
+- Changes to strategy policy, accounting formulas, precision, order identity, idempotency, UNKNOWN outcomes, STOP behavior, or runtime configuration are outside an architecture-only extraction and require separate evidence and authorization.

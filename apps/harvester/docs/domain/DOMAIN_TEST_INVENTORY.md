@@ -4,7 +4,7 @@ status: active
 type: testing
 owner: harvester
 created: 2026-11-10
-last_verified: 2026-12-09
+last_verified: 2026-12-11
 ---
 
 # Harvester domain logic test inventory
@@ -482,3 +482,14 @@ These cases are independent of the production bootstrap regressions in `src/boot
 - **Direct application tests:** `create-order-event-workflow.test.js`, `create-unknown-sell-reconciliation-workflow.test.js`, `create-sell-repricing-workflow.test.js`, `create-recovery-sell-cancellation-workflow.test.js`, `create-owned-order-management.test.js`, and `reconcile-owned-order-fills.test.js` cover dispatch, single-active-SELL ownership, unchanged-target preservation, terminal partial-BUY repricing behind a durable buy-admission STOP (without a market pause that would block SELL replacement), shutdown deferral, canonical fill reconciliation, terminal cancellation races, and STOP-acknowledgement failure.
 - **Typed failure vocabulary:** `LegacyPositionReducerTransitionError`, `LegacyPositionReducerAccountingError`, and `RecoverySellCancellationError` provide stable codes and bounded diagnostic context for strategy transitions, reservation/accounting failures, and shared cancellation/reconciliation failures.
 - **Coverage mapping:** The direct cases are registered in `critical-behaviors.json` under `LEGACY_POSITION_REDUCER_SINGLE_ACTIVE_SELL_RECALCULATION`, `BROKER_HISTORY_RECONCILIATION`, and `LEGACY_POSITION_REDUCER_STOP_RESOLUTION`. This entry records the intended source/test mapping; it is not a claim that the current PR head has passed CI. Exact-head Actions and local test/lint execution remain required before merge.
+
+## 2026-12-11 — Legacy Position Reducer accounting helper tests
+
+The large `create-accounting-workflow.test.js` remains the end-to-end regression suite for the single serialized accounting transaction. Pure deterministic calculations are now tested directly beside their strategy-local helper modules:
+
+- `helpers/calculate-terminal-mixed-sell-profitability.test.js` — quote/valued third-asset commission deductions, recovery/legacy proceeds, and independent plus combined profitability.
+- `helpers/legacy-position-reducer-buy-execution-calculations.test.js` — canonical base/quote quantity identity, cross-market execution identity rejection, and exact 18-place VWAP.
+- `helpers/legacy-position-reducer-order-commitments.test.js` — immutable SELL-plan validation, exact canonical fill totals, cycle-scoped pending BUY commitment, and proportional remaining legacy SELL reservation.
+- `helpers/stage-terminal-mixed-sell-allocations.test.js` — cumulative-target allocation across partial fills, immutable allocation staging, and rejection of incomplete canonical fill history.
+
+All four direct test files are named under `LEGACY_POSITION_REDUCER_ACCOUNTING_AND_RECONCILIATION` in `critical-behaviors.json`. These helper tests supplement rather than replace the coordinator's atomicity, durability, idempotency, and serialization integration assertions.
