@@ -1,4 +1,4 @@
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
 
 export const strategyMetadataById = Object.freeze({
   [StrategyId.COIN_GRABBER]: Object.freeze({
@@ -15,3 +15,15 @@ export const strategyMetadataById = Object.freeze({
   }),
 })
 
+/**
+ * Resolve the backend-owned display name while preserving the stored strategy ID.
+ * Historical aliases are accepted only for display; callers must not rewrite persisted facts.
+ */
+export function getStrategyDisplayName({ strategyId } = {}) {
+  try {
+    const canonicalStrategyId = normalizeStrategyId({ strategyId })
+    return strategyMetadataById[canonicalStrategyId]?.displayName ?? null
+  } catch {
+    return null
+  }
+}
