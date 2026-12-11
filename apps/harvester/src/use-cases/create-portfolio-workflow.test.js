@@ -58,7 +58,10 @@ const createWorkflow = (options = {}) => createPortfolioWorkflow({
 })
 
 nodeTest("keeps the shared Portfolio workflow strategy-neutral until capabilities are composed", () => {
-  const workflow = createPortfolioWorkflow({ logger: {} })
+  const workflow = createPortfolioWorkflow({
+    evaluateStrategy: () => ({ action: "NO_ACTION" }),
+    logger: {},
+  })
 
   for (const capability of [
     "getRecoveryLedger",
