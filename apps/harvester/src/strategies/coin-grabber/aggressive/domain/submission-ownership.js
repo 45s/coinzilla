@@ -7,7 +7,7 @@ const PURPOSE_SIDES = Object.freeze({
 
 function requireIdentifier({ value, field } = {}) {
   if (typeof value !== "string" || !value.trim() || value.length > 256) {
-    throw new TypeError(\`Aggressive submission ownership requires a valid \${field}\`)
+    throw new TypeError("Aggressive submission ownership requires a valid " + field)
   }
   return value.trim()
 }

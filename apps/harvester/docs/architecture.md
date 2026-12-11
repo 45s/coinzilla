@@ -37,7 +37,7 @@ The architecture fitness evaluator in `scripts/ddd-layer-boundaries.js` and Harv
 
 ## Canonical strategy identity
 
-Aggressive `GRID_BUY` ownership is market-Position scoped; `GRID_SELL` ownership additionally requires the exact originating BUY-fill inventory lot. Conservative ownership is Position-scoped without an LPR cycle, and LPR ownership is Position/cycle scoped. The shared registry composes all three policies only through their public strategy entrypoints.
+Aggressive `GRID_BUY` ownership is market-Position scoped; `GRID_SELL` ownership additionally requires the exact originating BUY-fill inventory lot. The offline evidence adapter validates and constructs each commission independently before assembling the canonical fill, keeping commission identity and quote valuation exact. Conservative ownership is Position-scoped without an LPR cycle, and LPR ownership is Position/cycle scoped. The shared registry composes all three policies only through their public strategy entrypoints.
 
 The LPR bounded context is named `legacy-position-reducer` in source, public APIs and composition. `recovery-seller` is not its canonical source namespace. Historical RS scenario IDs and explicitly documented compatibility adapters may retain old identifiers; they must not own or duplicate the implementation.
 

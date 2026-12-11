@@ -11,7 +11,12 @@ test("defers journal replay when LPR SELL activity lacks mixed-allocation eviden
   assert.throws(
     () => assertLegacyPositionReducerJournalReplayDeferred({
       data: {
-        orders: [{ strategyId: StrategyId.LEGACY_POSITION_REDUCER, purpose: "RECOVERY_SELL", side: "SELL", clientOrderId: "sell-1" }],
+        orders: [{
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+          purpose: "RECOVERY_SELL",
+          side: "SELL",
+          clientOrderId: "sell-1",
+        }],
         fills: [],
       },
     }),
@@ -49,7 +54,12 @@ test("replays a fully evidenced LPR BUY fill through the idempotent account Port
     cycleId: "cycle-1",
   }
   assert.doesNotThrow(
-    () => assertLegacyPositionReducerJournalReplayDeferred({ data: { orders: [item], fills: [fill] } }),
+    () => assertLegacyPositionReducerJournalReplayDeferred({
+      data: {
+        orders: [item],
+        fills: [fill],
+      },
+    }),
     "A fully acknowledged and exactly matched LPR BUY fill is the supported replay path.",
   )
   const appliedFillIds = new Set()
@@ -57,22 +67,76 @@ test("replays a fully evidenced LPR BUY fill through the idempotent account Port
     applyFill: ({ fill: appliedFill }) => {
       const applied = !appliedFillIds.has(appliedFill.id)
       appliedFillIds.add(appliedFill.id)
-      return { portfolio, applied }
+      return {
+        portfolio,
+        applied,
+      }
     },
   }
-  const state = { portfolio, legacyPositionReducerBuyExecutionByCycle: new Map() }
-  const executionFill = { ...fill, id: "fill-1", quantity: { amount: "1.25" }, quoteQuantity: { amount: "2.5" } }
-  replayLegacyPositionReducerFill({ item, fill: executionFill, state })
-  replayLegacyPositionReducerFill({ item, fill: executionFill, state })
-  assert.equal(state.legacyPositionReducerBuyExecutionByCycle.get("cycle-1").quantity, "1.25", "Duplicate replay must not double-count the LPR cycle's BUY quantity.")
-  assert.equal(state.legacyPositionReducerBuyExecutionByCycle.get("cycle-1").fillIds.size, 1, "The LPR cycle replay ledger must retain one canonical fill identity.")
+  const state = {
+    portfolio,
+    legacyPositionReducerBuyExecutionByCycle: new Map(),
+  }
+  const executionFill = {
+    ...fill,
+    id: "fill-1",
+    quantity: {
+      amount: "1.25",
+    },
+    quoteQuantity: {
+      amount: "2.5",
+    },
+  }
+  replayLegacyPositionReducerFill({
+    item,
+    fill: executionFill,
+    state,
+  })
+  replayLegacyPositionReducerFill({
+    item,
+    fill: executionFill,
+    state,
+  })
+  assert.equal(
+    state.legacyPositionReducerBuyExecutionByCycle.get("cycle-1").quantity,
+    "1.25",
+    "Duplicate replay must not double-count the LPR cycle's BUY quantity.",
+  )
+  assert.equal(
+    state.legacyPositionReducerBuyExecutionByCycle.get("cycle-1").fillIds.size,
+    1,
+    "The LPR cycle replay ledger must retain one canonical fill identity.",
+  )
 })
 
 test("creates canonical LPR order ownership and ignores orders owned by another strategy", () => {
   const ownership = createLegacyPositionReducerOrderOwnership({
-    order: { strategyId: StrategyId.LEGACY_POSITION_REDUCER, positionId: "position-1", purpose: "RECOVERY_BUY", cycleId: "cycle-1", clientOrderId: "buy-1", brokerOrderId: "broker-1" },
+    order: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "position-1",
+      purpose: "RECOVERY_BUY",
+      cycleId: "cycle-1",
+      clientOrderId: "buy-1",
+      brokerOrderId: "broker-1",
+    },
   })
-  assert.equal(ownership.strategyId, StrategyId.LEGACY_POSITION_REDUCER, "Recovered order ownership must use the canonical LPR identity.")
-  assert.equal(ownership.positionId, "position-1", "Recovered order ownership must preserve its Position identity.")
-  assert.equal(createLegacyPositionReducerOrderOwnership({ order: { strategyId: StrategyId.COIN_GRABBER } }), undefined, "The LPR replay adapter must not claim Coin Grabber orders.")
+  assert.equal(
+    ownership.strategyId,
+    StrategyId.LEGACY_POSITION_REDUCER,
+    "Recovered order ownership must use the canonical LPR identity.",
+  )
+  assert.equal(
+    ownership.positionId,
+    "position-1",
+    "Recovered order ownership must preserve its Position identity.",
+  )
+  assert.equal(
+    createLegacyPositionReducerOrderOwnership({
+      order: {
+        strategyId: StrategyId.COIN_GRABBER,
+      },
+    }),
+    undefined,
+    "The LPR replay adapter must not claim Coin Grabber orders.",
+  )
 })
