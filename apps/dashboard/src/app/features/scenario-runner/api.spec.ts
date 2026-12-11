@@ -65,13 +65,13 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     const request = http.expectOne(`${API_BASE}/catalog`);
 
     expect(request.request.method).toBe('GET');
-    request.flush({ ok: true, data: [{ strategyId: 'opaque-registration', strategyKey: 'LPR', strategyName: 'Legacy Position Reducer', scenarios: [catalogEntry] }] });
+    request.flush({ ok: true, data: [{ strategyId: 'opaque-registration', strategyKey: 'strategy-alpha', strategyName: 'Backend Strategy Alpha', scenarios: [catalogEntry] }] });
 
     await expect(response).resolves.toEqual([{
       ...catalogEntry,
       registrationId: 'opaque-registration',
-      strategyKey: 'LPR',
-      strategyName: 'Legacy Position Reducer',
+      strategyKey: 'strategy-alpha',
+      strategyName: 'Backend Strategy Alpha',
       catalogKey: '["opaque-registration","example-scenario"]',
     }]);
   });
