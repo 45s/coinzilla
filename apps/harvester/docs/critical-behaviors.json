@@ -230,6 +230,11 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/submit-transition.test.js",
           "name": "does not change the BUY reference when the executable decision submits only a SELL",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submit-transition.test.js",
+          "name": "returns a failed submission result without changing the BUY reference",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",

@@ -126,7 +126,7 @@ test("isolates Aggressive grid state by account and rejects invalid transition i
   )
 })
 
-nodeTest("exposes Aggressive accounting and inventory operations from the composed Portfolio capabilities", () => {
+test("exposes Aggressive accounting and inventory operations from the composed Portfolio capabilities", () => {
   const { capabilities } = createCapabilities()
 
   assert.equal(typeof capabilities.updateAggressiveTradingAccounting, "function")
