@@ -419,7 +419,7 @@ SELL has an additional ordering invariant: durable submission intent is recorded
 
 A generic account-scoped safety blocker continues to block every order side. The LPR-specific STOP contract below must not be implemented by weakening that generic account blocker.
 
-Sources: [create-action-authorizer.js](../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js), [strategy-order-commitments.js](../../src/use-cases/strategy-order-commitments.js), [create-order-submitter.js](../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js), [create-submission-gate.js](../../src/use-cases/create-submission-gate.js).
+Sources: [create-action-authorizer.js](../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js), [strategy-order-commitments.js](../../src/use-cases/strategy-order-commitments.js), [create-order-submitter.js](../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js), [create-submission-gate.js](../../src/shared/application/create-submission-gate.js).
 
 ## 8. Fill and terminal SELL reconciliation
 
@@ -552,7 +552,7 @@ Do **not** weaken the generic account-scoped safety blocker to implement the LPR
 
 Tracked in [#1843](https://github.com/45s/coinzilla/issues/1843).
 
-Sources: [create-runtime-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js), [create-transition-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js), [create-stop-workflow.js](../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js), [stop-decision.js](../../src/strategies/legacy-position-reducer/domain/stop-decision.js), [resolve-stop.js](../../src/strategies/legacy-position-reducer/use-cases/resolve-stop.js), [create-submission-gate.js](../../src/use-cases/create-submission-gate.js).
+Sources: [create-runtime-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js), [create-transition-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js), [create-stop-workflow.js](../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js), [stop-decision.js](../../src/strategies/legacy-position-reducer/domain/stop-decision.js), [resolve-stop.js](../../src/strategies/legacy-position-reducer/use-cases/resolve-stop.js), [create-submission-gate.js](../../src/shared/application/create-submission-gate.js).
 
 ## 11. Source map
 
@@ -561,7 +561,7 @@ Sources: [create-runtime-evaluator.js](../../src/strategies/legacy-position-redu
 | Process startup, durable STOP restore, runtime composition, legacy initialization | [start-harvester.js](../../src/bootstrap/start-harvester.js) |
 | LPR dispatch factory | [create-legacy-position-reducer-runtime-dispatch.js](../../src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js) |
 | Fresh-price acceptance and normal market trigger | [create-market-price-transition-handler.js](../../src/use-cases/create-market-price-transition-handler.js) |
-| Serialized market-book, deferred-evaluation and public engine entry points | [conservative-trading-engine.js](../../src/use-cases/conservative-trading-engine.js) |
+| Serialized market-book, deferred-evaluation and public engine entry points | [conservative-trading-engine.js](../../src/strategies/coin-grabber/conservative/use-cases/trading-engine.js) |
 | Conservative-first / LPR-second shared dispatch | [create-latest-transition-evaluator.js](../../src/shared/bootstrap/create-latest-transition-evaluator.js) |
 | Fresh price, pair config, metadata and runtime readiness snapshot | [create-runtime-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js) |
 | SELL-first / BUY-fallback composition | [create-transition-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js) |
@@ -575,7 +575,7 @@ Sources: [create-runtime-evaluator.js](../../src/strategies/legacy-position-redu
 | Terminal order fill-history reconciliation and LPR STOP on reconciliation failure | [order-event-workflow.js](../../src/use-cases/order-event-workflow.js) |
 | Shared LPR Portfolio/legacy/cycle accounting | [create-accounting-workflow.js](../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js) |
 | Durable STOP restore/latch and internal resolver | [create-stop-workflow.js](../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js), [resolve-stop.js](../../src/strategies/legacy-position-reducer/use-cases/resolve-stop.js) |
-| Final shared order admission gate | [create-submission-gate.js](../../src/use-cases/create-submission-gate.js) |
+| Final shared order admission gate | [create-submission-gate.js](../../src/shared/application/create-submission-gate.js) |
 | Global LPR enabled flag | [legacy-position-reducer.js](../../config/strategies/legacy-position-reducer.js) |
 | Per-market LPR route map | [legacy-position-reducer.js](../../legacy-position-reducer.js) |
 
