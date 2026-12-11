@@ -26,7 +26,7 @@ function readChangedFiles() {
 
   const output = execFileSync(
     "git",
-    ["diff", "--name-only", "-z", `${baseSha}...${headSha}`],
+    ["diff", "--find-renames", "--diff-filter=ACMRT", "--name-only", "-z", `${baseSha}...${headSha}`],
     {
       cwd: APP_ROOT,
       encoding: "utf8",
