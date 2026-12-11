@@ -1489,7 +1489,10 @@ index,
 state })
     }
     const syntheticRecords = createSyntheticJournalRecords({ state })
-    const projected = projectHarvesterJournalRecovery({ records: syntheticRecords, validateStrategySubmissionOwnership })
+    const projected = projectHarvesterJournalRecovery({
+      records: syntheticRecords,
+      validateStrategySubmissionOwnership,
+    })
     if (projected?.ok !== true) {
       return projected
     }
