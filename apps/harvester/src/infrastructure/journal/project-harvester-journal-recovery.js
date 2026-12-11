@@ -724,7 +724,7 @@ state })
 }
 
 function handleSubmissionRequestedEvent({ data, sequence, state }) {
-  const intent = requireOrderIntent({ data })
+  const intent = requireOrderIntent({ data, validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership })
   if (data.status !== "PENDING") {
     throw new Error("Submission intent must record PENDING status")
   }
@@ -796,10 +796,8 @@ field: "clientOrderId" })
 clientOrderId,
 eventName: name })
   const intent = requireOrderIntent({
-    data: { ...data,
-price: order.price,
-quantity: order.quantity,
-type: order.type },
+    data: { ...data, price: order.price, quantity: order.quantity, type: order.type },
+    validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership,
   })
   assertSameIntent({ current: order,
 next: intent })
@@ -1078,7 +1076,7 @@ sequence })
 }
 
 function handleFillAppliedEvent({ data, sequence, state }) {
-  const fill = requireFill({ data })
+  const fill = requireFill({ data, validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership })
   const order = resolveFillOrder({ fill,
 state })
   const fingerprint = fillFingerprint({ fill })
