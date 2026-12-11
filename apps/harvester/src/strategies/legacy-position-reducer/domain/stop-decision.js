@@ -3,7 +3,7 @@ import { ensure } from "@coinzilla/utils"
 /**
  * Stable lifecycle outcomes shared by the pure Legacy Position Reducer policy.
  */
-export const RECOVERY_SELLER_LIFECYCLE_OUTCOMES = Object.freeze({
+export const LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES = Object.freeze({
   SUBMIT: "SUBMIT",
   WAIT: "WAIT",
   BLOCK: "BLOCK",
@@ -13,14 +13,14 @@ export const RECOVERY_SELLER_LIFECYCLE_OUTCOMES = Object.freeze({
 /**
  * Stable reason for a condition outside the explicitly approved LPR scenarios.
  */
-export const RECOVERY_SELLER_STOP_REASON_CODE = "UNEXPECTED_OR_UNMODELED_CONDITION"
+export const LEGACY_POSITION_REDUCER_STOP_REASON_CODE = "UNEXPECTED_OR_UNMODELED_CONDITION"
 
 const NON_TRADING_STOP_OUTCOMES = new Set([
-  RECOVERY_SELLER_LIFECYCLE_OUTCOMES.WAIT,
-  RECOVERY_SELLER_LIFECYCLE_OUTCOMES.RECONCILE,
+  LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.WAIT,
+  LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.RECONCILE,
 ])
 
-const VALID_OUTCOMES = new Set(Object.values(RECOVERY_SELLER_LIFECYCLE_OUTCOMES))
+const VALID_OUTCOMES = new Set(Object.values(LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES))
 
 /**
  * Build the fail-closed decision for an LPR condition outside the approved
@@ -38,8 +38,8 @@ export function createLegacyPositionReducerStopDecision({ explanation } = {}) {
   })
 
   return Object.freeze({
-    outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.BLOCK,
-    reasonCode: RECOVERY_SELLER_STOP_REASON_CODE,
+    outcome: LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.BLOCK,
+    reasonCode: LEGACY_POSITION_REDUCER_STOP_REASON_CODE,
     explanation: validatedExplanation.trim(),
     blocksNewTradingActions: true,
     reconciliationRequired: true,
@@ -69,8 +69,8 @@ function isValidStopDecision(decision) {
     decision &&
     typeof decision === "object" &&
     !Array.isArray(decision) &&
-    decision.outcome === RECOVERY_SELLER_LIFECYCLE_OUTCOMES.BLOCK &&
-    decision.reasonCode === RECOVERY_SELLER_STOP_REASON_CODE &&
+    decision.outcome === LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.BLOCK &&
+    decision.reasonCode === LEGACY_POSITION_REDUCER_STOP_REASON_CODE &&
     typeof decision.explanation === "string" &&
     decision.explanation.trim().length > 0 &&
     decision.blocksNewTradingActions === true &&
@@ -282,7 +282,7 @@ export function applyLegacyPositionReducerStopGate({ stopState, decision } = {})
   }
 
   if (!isValidLifecycleDecision(decision) ||
-      (decision.reasonCode === RECOVERY_SELLER_STOP_REASON_CODE && !isValidStopDecision(decision))) {
+      (decision.reasonCode === LEGACY_POSITION_REDUCER_STOP_REASON_CODE && !isValidStopDecision(decision))) {
     const stopDecision = createLegacyPositionReducerStopDecision({
       explanation: "Legacy Position Reducer policy produced a missing, invalid, or unsupported lifecycle decision",
     })
@@ -314,9 +314,3 @@ export function applyLegacyPositionReducerStopGate({ stopState, decision } = {})
 }
 
 // Historical source-level API aliases retained for existing domain consumers.
-export const createRecoverySellerStopDecision = createLegacyPositionReducerStopDecision
-export const createRecoverySellerStopState = createLegacyPositionReducerStopState
-export const assertRecoverySellerStopState = assertLegacyPositionReducerStopState
-export const latchRecoverySellerStop = latchLegacyPositionReducerStop
-export const resolveRecoverySellerStopState = resolveLegacyPositionReducerStopState
-export const applyRecoverySellerStopGate = applyLegacyPositionReducerStopGate
