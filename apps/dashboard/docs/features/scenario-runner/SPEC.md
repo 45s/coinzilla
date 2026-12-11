@@ -12,6 +12,7 @@ HSR remains the execution and verification host. It discovers canonical executab
 - HSR owns automated scenario execution and production-flow verification.
 - Dashboard owns only API transport adaptation, strategy-first scenario browsing, read-only graph rendering, run-history navigation and generic evidence presentation.
 - Strategy options come only from Harvester's published `strategyKey` and `strategyName`. The opaque `strategyId` is used only as a routing token inside the HTTP adapter; it is never displayed or interpreted by Dashboard.
+- Scenario IDs are opaque backend-owned identifiers: Dashboard displays each ID verbatim and must not parse, shorten, normalize, prefix-match or infer strategy membership from its text. If a presentation label or semantic classification is needed, Harvester must publish it as a separate DTO field.
 - Dashboard must display Given, When, Then and Must not exactly as supplied by Harvester. When Given contains `businessSituation`, `configuration` and `initialState`, DSR presents them as separate readable sections while preserving the complete source object. It must not infer or rewrite business semantics.
 - Dashboard renders the exact canonical graph DTO. It does not author graphs, infer guards, select transitions or mutate scenario definitions.
 - The DSR page performs no scenario submission, cancellation, replay, graph mutation, profile/session mutation or batch execution.
