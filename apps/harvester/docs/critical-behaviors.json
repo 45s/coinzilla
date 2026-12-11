@@ -71,11 +71,14 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.js",
         "src/strategies/coin-grabber/conservative/use-cases/trading-engine.js",
         "src/infrastructure/brokers/binance-broker-adapter.js",
-        "src/domain/orders/recovery-seller-submission-ownership.js",
         "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.js",
         "src/strategies/coin-grabber/conservative/use-cases/submit-transition.js",
-        "src/use-cases/record-order-submission-outcome.js"
+        "src/use-cases/record-order-submission-outcome.js",
+        "src/shared/domain/orders/strategy-submission-ownership.js",
+        "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
+        "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
+        "src/strategies/legacy-position-reducer/domain/submission-ownership.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -237,6 +240,21 @@
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/submit-transition.test.js",
           "name": "returns a failed submission result without changing the BUY reference",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/domain/orders/strategy-submission-ownership.test.js",
+          "name": "fails closed when the strategy has no registered ownership policy",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
+          "name": "rejects a recovery SELL when strategy ownership is missing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
+          "name": "rejects an LPR owner using a Conservative-only purpose",
           "kind": "failure"
         }
       ],
@@ -683,7 +701,9 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-market-book.js",
         "src/shared/application/get-strategy-evaluation-gate.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-latest-transition-evaluator.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-latest-transition-evaluator.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-submission-policy.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1006,6 +1026,21 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.test.js",
           "name": "fails closed when shared bootstrap does not inject the public strategy evaluator",
           "kind": "failure"
+        },
+        {
+          "path": "src/shared/application/create-submission-gate.test.js",
+          "name": "fails closed instead of applying another strategy's submission policy",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/application/create-submission-gate.test.js",
+          "name": "keeps the shutdown gate active for untagged SELL submissions",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-submission-policy.test.js",
+          "name": "Conservative submission policy reserves one recovery SELL per owned Position",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -2582,7 +2617,8 @@
         "src/infrastructure/operational-state/project-harvester.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-engine-order-event-context.js",
         "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
-        "src/strategies/legacy-position-reducer/domain/recovery-seller-transition-error.js"
+        "src/strategies/legacy-position-reducer/domain/recovery-seller-transition-error.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2744,6 +2780,16 @@
         {
           "path": "src/infrastructure/operational-state/operational-state-record-validation.test.js",
           "name": "rejects historical Recovery Seller STOP facts on append while preserving read-only replay validation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.test.js",
+          "name": "LPR STOP blocks new BUY spending while allowing the recovery SELL",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.test.js",
+          "name": "LPR STOP fails closed when SELL persistence is unverified",
           "kind": "failure"
         }
       ],
@@ -4003,7 +4049,11 @@
         "src/domain/orders/order-ownership.js",
         "src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js",
         "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
-        "src/strategies/legacy-position-reducer/use-cases/order-callbacks.js"
+        "src/strategies/legacy-position-reducer/use-cases/order-callbacks.js",
+        "src/shared/domain/orders/strategy-submission-ownership.js",
+        "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
+        "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
+        "src/strategies/legacy-position-reducer/domain/submission-ownership.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -4036,6 +4086,16 @@
           "path": "test/scenarios/recovery-seller/runtime/rs-runtime-sell-submission-001-production-recovery-seller-runtime-submits-one/execution.test.js",
           "name": "RS-RUNTIME-SELL-SUBMISSION-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR",
           "kind": "integration"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
+          "name": "accepts LPR BUY and SELL purposes with Position and cycle identity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
+          "name": "rejects LPR ownership without a cycle or with a mismatched side",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -5455,24 +5515,6 @@
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/domain/orders/recovery-seller-submission-ownership.js",
-      "baseline": {
-        "lines": 97.14,
-        "branches": 95,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      }
     },
     {
       "path": "src/domain/orders/sell-price.js",
@@ -7825,6 +7867,114 @@
       },
       "baselineRevision": "a87b932915848b576281916426aba94ce8737af3",
       "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
+    },
+    {
+      "path": "src/shared/domain/orders/strategy-submission-ownership.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "latestObserved": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "latestObserved": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "latestObserved": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "latestObserved": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-submission-policy.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "latestObserved": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "latestObserved": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
     }
   ],
   "runtimeScope": {
