@@ -132,8 +132,8 @@ const strategyLayerDependencies = {
   bootstrap: ["domain", "application", "use-cases", "infrastructure", "bootstrap"],
 }
 
-const compareStrategyViolations = (violations) => {
-  const [left, right] = violations
+const compareStrategyViolations = (...args) => {
+  const [left, right] = args
   return left.file.localeCompare(right.file) ||
     left.import.localeCompare(right.import) ||
     left.target.localeCompare(right.target)
