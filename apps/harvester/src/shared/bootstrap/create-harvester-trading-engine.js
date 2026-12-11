@@ -21,6 +21,7 @@ import {
   resolveLegacyPositionReducerTransitionEvaluator,
   validateLegacyPositionReducerRecoverySellCancellationScope,
   canReconcileLegacyPositionReducerUnknownSell,
+  handleLegacyPositionReducerOrderStatus,
 } from "../../strategies/legacy-position-reducer/index.js"
 import { createHarvesterOrderEventContext } from "./create-harvester-order-event-context.js"
 
@@ -49,6 +50,7 @@ function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
     evaluateLegacyPositionReducerTransition,
     latchLegacyPositionReducerSubmissionFailure,
     allowUnknownOrderReconciliation: canReconcileLegacyPositionReducerUnknownSell,
+    handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
     validateRecoverySellCancellationScope: ({ context, symbol, strategyId, positionId, cycleId }) =>
       isLegacyPositionReducerStrategyId(strategyId)
         ? validateLegacyPositionReducerRecoverySellCancellationScope({
