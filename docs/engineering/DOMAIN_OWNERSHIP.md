@@ -114,6 +114,7 @@ The following examples were checked against the current source tree. They show t
 | Harvester Domain | `apps/harvester/src/domain/strategies/recovery-seller/evaluate-buy-decision.js` | Imports domain siblings and domain-neutral decimal helpers from `@coinzilla/utils`; does not import Brokers, DB, Telegram, or infrastructure adapters. |
 | Harvester Application | `apps/harvester/src/use-cases/execute-strategy-decision.js` | Imports canonical `@coinzilla/entities` values, `@coinzilla/utils`, and Harvester domain policies; broker operations arrive through injected options. |
 | Harvester Infrastructure | `apps/harvester/src/infrastructure/persistence/order-history-repository.js` | Imports the public `@coinzilla/db` contract and Harvester-owned domain errors/transitions; persistence-specific coordination stays in Infrastructure. |
+| Harvester strategy-local Application helper | `apps/harvester/src/use-cases/strategies/recovery-seller/helpers/stage-terminal-mixed-sell-allocations.js` | Owns deterministic LPR mixed-SELL allocation staging over canonical order/fill evidence and the owning strategy's Domain functions; the parent accounting coordinator retains state mutation, durable barriers, and account-wide serialization. |
 | Brokers Domain | `packages/brokers/src/domain/user-data-recovery-policy.js` | Owns a pure recovery-completion decision and has no imports. |
 | Brokers Application | `packages/brokers/src/application/user-data-session.js` | Imports the Domain policy and its own Application port contract; it does not import Binance protocol code. |
 | Brokers Infrastructure | `packages/brokers/src/infrastructure/binance/spot/user-data-client-adapter.js` | Imports Binance-specific protocol adapters and adapts them to the Brokers Application port. |
@@ -168,3 +169,5 @@ An agent changing shared infrastructure must:
 - A task PR should have one primary owning domain. Split coordinated work into multiple PRs when practical.
 
 See [the mandatory AI-agent workflow](../../AI_AGENT_WORKFLOW.md) for request, branch, merge, and release procedures.
+
+Harvester strategy-local helpers remain owned by their strategy even when they operate on shared Portfolio, Position, or canonical-order values. Other strategies must not import another strategy's private helpers. Cross-strategy reuse belongs in genuinely shared Domain/Application contracts, not in a strategy-local helper or a technical abstraction.
