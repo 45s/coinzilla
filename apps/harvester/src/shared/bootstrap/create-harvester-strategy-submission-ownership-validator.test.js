@@ -1,7 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { StrategyId } from "../../shared/domain/strategy-ids.js"
-import { validateStrategySubmissionOwnership } from "./recovery-seller-submission-ownership.js"
+import { StrategyId } from "../domain/strategy-ids.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "./create-harvester-strategy-submission-ownership-validator.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
 const legacyPositionReducerOwnership = Object.freeze({
   strategyId: StrategyId.LEGACY_POSITION_REDUCER,
@@ -45,7 +47,7 @@ test("rejects ownership metadata from a strategy outside the supported CG and LP
         strategyId: "UNREGISTERED_STRATEGY",
       },
     }),
-    /strategy and purpose/,
+    /no registered policy/,
     "A submission owned by an unsupported strategy must not be persisted as CG or LPR activity.",
   )
 })
@@ -142,7 +144,7 @@ test("rejects a CG owner using the Legacy Position Reducer BUY purpose", () => {
         purpose: "RECOVERY_BUY",
       },
     }),
-    /supported strategy and purpose/,
+    /purpose must match its canonical order side/,
     "A valid CG Position must not be accepted as a Legacy Position Reducer BUY.",
   )
 })
