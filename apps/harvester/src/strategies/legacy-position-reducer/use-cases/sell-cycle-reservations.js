@@ -2,7 +2,7 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 import { addDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { validateStrategySubmissionOwnership } from "../../../domain/orders/recovery-seller-submission-ownership.js"
+import { validateLegacyPositionReducerSubmissionOwnership } from "../domain/submission-ownership.js"
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
@@ -120,7 +120,7 @@ function reserveLegacyPositionReducerSellCycleTransition({
   if (!(order instanceof CanonicalOrder) || order.side !== "SELL") {
     throw new TypeError("Legacy Position Reducer cycle reservation requires a canonical SELL order")
   }
-  const normalizedOwnership = validateStrategySubmissionOwnership({
+  const normalizedOwnership = validateLegacyPositionReducerSubmissionOwnership({
     order,
     purpose: "RECOVERY_SELL",
     ownership,
