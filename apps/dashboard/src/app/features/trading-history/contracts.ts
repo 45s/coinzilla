@@ -38,7 +38,6 @@ export interface OrderRecord {
   readonly exchangeOrderId: string | null;
   readonly clientOrderId: string | null;
   readonly strategyId: string | null;
-  readonly strategyName?: string | null;
   readonly positionId: string | null;
   readonly ownershipPurpose: string | null;
   readonly cycleId: string | null;
@@ -98,7 +97,6 @@ export interface FillRecord {
   readonly clientOrderId: string | null;
   readonly orderId: string | null;
   readonly strategyId: string | null;
-  readonly strategyName?: string | null;
   readonly positionId: string | null;
   readonly cycleId: string | null;
   readonly side: 'BUY' | 'SELL';
@@ -143,7 +141,6 @@ export interface CommissionRecord {
   readonly exchangeTradeId: string | null;
   readonly exchangeOrderId: string | null;
   readonly strategyId: string | null;
-  readonly strategyName?: string | null;
   readonly exchangeExecutedAt: string | null;
   readonly localObservedAt: string | null;
 }
