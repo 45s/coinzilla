@@ -10,6 +10,8 @@ created: 2026-11-24
 
 **Identity compatibility:** DSR and all user-facing strategy metadata use `Legacy Position Reducer` / `LPR` with strategy ID `legacy-position-reducer`. The internal scenario source directory remains `test/scenarios/recovery-seller/`, and existing `RS-...` scenario IDs and previously published `recovery-seller.*` executor IDs remain stable as historical references; new executors use the canonical `legacy-position-reducer.*` prefix.
 
+**Scenario-suite PR provenance:** [PR #1823](https://github.com/45s/coinzilla/pull/1823) was closed unmerged after its scenario-suite content was transferred into [merged PR #1852](https://github.com/45s/coinzilla/pull/1852), merge commit `ef5f5e25b0994f244eb6b29b62f5d48235df4544`. Any later references below to the #1823 working tree or its open-review state are historical checkpoints, not current PR status. The merged suite remains PARTIAL by family; no scenario is promoted to VERIFIED by PR merge or CI alone.
+
 **Purpose:** this is the implementation contract for an AI agent asked to build or extend Legacy Position Reducer domain scenarios. An agent must be able to follow it from a clean repository checkout without relying on chat history, guessing architecture, or asking the owner to restate decisions.
 
 **Scope:** scenario design, executable scenario architecture, fixtures, domain/application boundaries, financial oracles, coverage evidence, documentation synchronization, issue maintenance, and phased delivery.
