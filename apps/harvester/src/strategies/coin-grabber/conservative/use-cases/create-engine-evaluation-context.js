@@ -72,7 +72,9 @@ function createConservativeEngineRecoverySubmissionContext({ context } = {}) {
 
 function createEngineLegacyPositionReducerActionAuthorizer({ context, dependencies } = {}) {
   const legacyPositionReducerPairs = dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs
-  if (Object.keys(legacyPositionReducerPairs ?? {}).length === 0) return undefined
+  if (Object.keys(legacyPositionReducerPairs ?? {}).length === 0) {
+    return undefined
+  }
   const createAuthorizer = dependencies.createLegacyPositionReducerActionAuthorizer
   if (typeof createAuthorizer !== "function") {
     throw new TypeError("Shared bootstrap must inject the public Legacy Position Reducer action-authorizer factory")
