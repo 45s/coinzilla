@@ -140,6 +140,7 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     createLatestTransitionEvaluator: options.createLatestTransitionEvaluator,
     createLegacyPositionReducerActionAuthorizer: options.createLegacyPositionReducerActionAuthorizer,
     createLegacyPositionReducerOrderSubmitter: options.createLegacyPositionReducerOrderSubmitter,
+    handleStrategyOrderStatus: options.handleStrategyOrderStatus,
     reconcileAggressiveGridBuyOrderTerminal: options.reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal: options.reconcileAggressiveGridSellOrderTerminal,
     updateLegacyPositionReducerAccounting: options.legacyPositionReducerWorkflow?.applyBuyFill,
