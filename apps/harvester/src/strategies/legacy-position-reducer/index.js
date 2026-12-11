@@ -12,3 +12,4 @@ export { createLegacyPositionReducerAccountingWorkflow } from "./use-cases/creat
 export { evaluateLegacyPositionReducerTransitionForMarket } from "./use-cases/evaluate-transition-for-market.js"
 export { createLegacyPositionReducerActionAuthorizer } from "./use-cases/create-action-authorizer.js"
 export { recordLegacyPositionReducerMixedSellReconciled } from "./use-cases/record-mixed-sell-reconciled.js"
+export { createLegacyPositionReducerOrderSubmitter } from "./use-cases/create-order-submitter.js"
