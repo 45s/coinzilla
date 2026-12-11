@@ -130,3 +130,37 @@ test("Harvester strategies and shared modules enforce strategy-first DDD isolati
     ].join("\n"),
   )
 })
+
+
+async function listDirectoryNames(directory) {
+  try {
+    const entries = await readdir(directory, { withFileTypes: true })
+    return entries.map((entry) => entry.name).sort()
+  } catch (error) {
+    if (error?.code === "ENOENT") {
+      return []
+    }
+    throw error
+  }
+}
+
+test("strategy-owned domain and use-case modules do not remain in generic roots", async () => {
+  const legacyDomainStrategyEntries = await listDirectoryNames(
+    path.join(sourceRoot, "domain/strategies"),
+  )
+  const legacyUseCaseStrategyEntries = await listDirectoryNames(
+    path.join(sourceRoot, "use-cases/strategies"),
+  )
+
+  assert.deepEqual(
+    legacyDomainStrategyEntries.filter((name) => name !== "strategy-ids.js" &&
+      name !== "strategy-ids.test.js"),
+    [],
+    "Strategy domain implementations must be owned by src/strategies/<strategy>/domain; only the documented shared-identity compatibility facade may remain.",
+  )
+  assert.deepEqual(
+    legacyUseCaseStrategyEntries,
+    [],
+    "Strategy application workflows and their direct tests must be owned by src/strategies/<strategy>/use-cases, not a generic use-cases/strategies tree.",
+  )
+})
