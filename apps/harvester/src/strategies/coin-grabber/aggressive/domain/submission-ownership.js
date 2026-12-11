@@ -7,7 +7,7 @@ const PURPOSE_SIDES = Object.freeze({
 
 function requireIdentifier({ value, field } = {}) {
   if (typeof value !== "string" || !value.trim() || value.length > 256) {
-    throw new TypeError("Aggressive submission ownership requires a valid " + field)
+    throw new TypeError(`Aggressive submission ownership requires a valid ${field}`)
   }
   return value.trim()
 }
@@ -29,7 +29,10 @@ export function validateAggressiveSubmissionOwnership({ order, purpose, ownershi
   }
   const normalized = {
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
-    positionId: requireIdentifier({ value: ownership.positionId, field: "positionId" }),
+    positionId: requireIdentifier({
+      value: ownership.positionId,
+      field: "positionId",
+    }),
     purpose,
   }
   if (purpose === "GRID_SELL") {

@@ -297,7 +297,7 @@ function createCanonicalCommission({ commission, index, assetsByLookup }) {
   const asset = assetsByLookup.require({
     id: commission.assetId,
     code: commission.asset,
-    field: \`tradeHistory.fill.commissions[\${index}]\`,
+    field: `tradeHistory.fill.commissions[${index}]`,
   })
   const quoteValue = commission.quoteValue === undefined
     ? undefined
@@ -348,7 +348,7 @@ function createCanonicalFill({ input, marketsBySymbol, assetsByLookup }) {
   })
   const market = marketsBySymbol.get(symbol)
   if (!market) {
-    throw new Error(\`Canonical Market metadata is missing for trade-history fill \${symbol}\`)
+    throw new Error(`Canonical Market metadata is missing for trade-history fill ${symbol}`)
   }
   const commissions = createCanonicalCommissions({
     input,
