@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js";
-import { makeConservativeTradingEngine, conservativeStrategyPolicy } from "../index.js";
+import { conservativeStrategyPolicy } from "../index.js";
+import { createHarvesterTradingEngine } from "../../../../shared/bootstrap/create-harvester-trading-engine.js";
 import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js";
 
 const rsOnlyMarketSymbol = "LINEAUSDT";
@@ -53,7 +54,7 @@ const appConfig = {
 };
 
 function createEngine({ emittedSystemLogs } = {}) {
-  return makeConservativeTradingEngine({
+  return createHarvesterTradingEngine({
     createLatestTransitionEvaluator,
     broker: {
       placeOrder: async () => ({
