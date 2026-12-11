@@ -1197,3 +1197,6 @@ Strategy-consumer migration: production scripts and tests now use the canonical 
 
 
 LPR transition failures use the canonical `LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES` contract. Historical RS wording is retained only inside stable persisted diagnostic strings where changing it would break evidence compatibility.
+
+
+The offline evidence adapter maps commission entries with their original indices so canonical fact paths remain stable, while keeping helper and fill-construction functions within the strict ESLint function-length and parameter limits.

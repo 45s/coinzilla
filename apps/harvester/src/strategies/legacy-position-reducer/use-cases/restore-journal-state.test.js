@@ -35,7 +35,10 @@ function createReplayableBuyEvidence() {
     positionId: "position-1",
     cycleId: "cycle-1",
   }
-  return { item, fill }
+  return {
+    item,
+    fill,
+  }
 }
 
 function createIdempotentPortfolio() {
@@ -89,11 +92,23 @@ test("replays a fully evidenced LPR BUY fill through the idempotent account Port
   const executionFill = {
     ...fill,
     id: "fill-1",
-    quantity: { amount: "1.25" },
-    quoteQuantity: { amount: "2.5" },
+    quantity: {
+      amount: "1.25",
+    },
+    quoteQuantity: {
+      amount: "2.5",
+    },
   }
-  replayLegacyPositionReducerFill({ item, fill: executionFill, state })
-  replayLegacyPositionReducerFill({ item, fill: executionFill, state })
+  replayLegacyPositionReducerFill({
+    item,
+    fill: executionFill,
+    state,
+  })
+  replayLegacyPositionReducerFill({
+    item,
+    fill: executionFill,
+    state,
+  })
   const execution = state.legacyPositionReducerBuyExecutionByCycle.get("cycle-1")
   assert.equal(execution.quantity, "1.25", "Duplicate replay must not double-count the LPR cycle's BUY quantity.")
   assert.equal(execution.fillIds.size, 1, "The LPR cycle replay ledger must retain one canonical fill identity.")

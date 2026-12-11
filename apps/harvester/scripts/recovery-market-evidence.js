@@ -329,7 +329,7 @@ function createCanonicalCommissions({ input, assetsByLookup }) {
     value: input.commissions ?? [],
     field: "tradeHistory.fill.commissions",
   })
-  return commissionInputs.map((commission, index) =>
+  return Array.from(commissionInputs.entries(), ([index, commission]) =>
     createCanonicalCommission({
       commission,
       index,
@@ -350,10 +350,6 @@ function createCanonicalFill({ input, marketsBySymbol, assetsByLookup }) {
   if (!market) {
     throw new Error(`Canonical Market metadata is missing for trade-history fill ${symbol}`)
   }
-  const commissions = createCanonicalCommissions({
-    input,
-    assetsByLookup,
-  })
   return new Fill({
     tradeId: requireString({
       value: input.tradeId,
@@ -394,7 +390,10 @@ function createCanonicalFill({ input, marketsBySymbol, assetsByLookup }) {
     }),
     liquidityRole: input.liquidityRole,
     ...(input.executedAt === undefined ? {} : { executedAt: input.executedAt }),
-    commissions,
+    commissions: createCanonicalCommissions({
+      input,
+      assetsByLookup,
+    }),
     commissionStatus: input.commissionStatus,
   })
 }
