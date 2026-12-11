@@ -1,5 +1,4 @@
 import { allocateOrderCommitments } from "../../../../domain/orders/allocate-order-commitments.js"
-import { createLegacyPositionReducerActionAuthorizer } from "../../../legacy-position-reducer/use-cases/create-action-authorizer.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "../../../../use-cases/create-market-price-transition-handler.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
 import { createRecoverySellCancellationWorkflow } from "./create-recovery-sell-cancellation-workflow.js"
