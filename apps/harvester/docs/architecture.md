@@ -1224,3 +1224,6 @@ The shared order-event unit tests now use the same public strategy-adapter regis
 
 
 Both the Recovery Seller scenario runtime and production simple-cycle executor now construct the same strategy-adapter registry used by Harvester bootstrap before invoking shared order-event orchestration.
+
+
+An order-event adapter that has no terminal reconciliation policy returns a neutral skipped result; this preserves the shared workflow's existing contract for ordinary Conservative orders while keeping strategy policy inside the owning adapter.

@@ -125,7 +125,7 @@ function createTerminalOrderReconciler({
         },
       })
     }
-    return adapter.reconcileTerminalOrder({
+    const result = await adapter.reconcileTerminalOrder({
       state,
       pause,
       order: registeredOrder,
@@ -133,6 +133,7 @@ function createTerminalOrderReconciler({
       canonicalFills,
       replacementAuthorized: state.replacementIntents?.has(registeredOrder.market.symbol) === true,
     })
+    return result ?? toResult({ data: { skipped: true } })
   }
 }
 
