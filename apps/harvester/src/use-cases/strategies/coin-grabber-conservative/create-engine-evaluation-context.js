@@ -1,6 +1,5 @@
 import { allocateOrderCommitments } from "../../../domain/orders/allocate-order-commitments.js"
 import { createLegacyPositionReducerActionAuthorizer } from "../recovery-seller/create-action-authorizer.js"
-import { createLatestTransitionEvaluator } from "../../create-latest-transition-evaluator.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "../../create-market-price-transition-handler.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
 import { createRecoverySellCancellationWorkflow } from "./create-recovery-sell-cancellation-workflow.js"
@@ -146,6 +145,10 @@ function createConservativeEngineEvaluationContext({ context } = {}) {
     context,
     dependencies,
   })
+  const createLatestTransitionEvaluator = context.dependencies?.createLatestTransitionEvaluator
+  if (typeof createLatestTransitionEvaluator !== "function") {
+    throw new Error("Shared bootstrap must inject the public strategy transition evaluator")
+  }
   context.evaluateLatestTransition = createLatestTransitionEvaluator(
     createLatestTransitionEvaluatorDependencies({
       context,

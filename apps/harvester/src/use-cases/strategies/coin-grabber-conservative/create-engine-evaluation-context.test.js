@@ -58,6 +58,8 @@ function createEvaluatorFixture() {
     strategyPolicy: () => ({ action: "NO_ACTION" }),
     legacyPositionReducerPairs: {},
     aggressivePairs: {},
+    createLatestTransitionEvaluator: (evaluatorDependencies) => (options) =>
+      evaluatorDependencies.evaluateLatestTransition(options),
   }
   return {
     state,
@@ -230,4 +232,15 @@ nodeTest("creates the canonical LPR authorizer and maps historical dependencies 
 
   assert.equal(typeof canonical, "function", "Canonical LPR routes must create the account-wide authorizer.")
   assert.equal(typeof historical, "function", "Historical Recovery Seller dependencies must map at the explicit compatibility boundary.")
+})
+
+
+nodeTest("fails closed when shared bootstrap does not inject the public strategy evaluator", () => {
+  const { context } = createEvaluatorFixture()
+  context.dependencies = {}
+
+  assert.throws(
+    () => createConservativeEngineEvaluationContext({ context }),
+    /Shared bootstrap must inject the public strategy transition evaluator/,
+  )
 })

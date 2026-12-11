@@ -93,7 +93,7 @@ export const scenario = defineScenario({
       "src/bootstrap/market/load-market-metadata.js",
       "src/use-cases/create-market-metadata-cache.js",
       "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
-      "src/use-cases/create-latest-transition-evaluator.js",
+      "src/shared/bootstrap/create-latest-transition-evaluator.js",
       "docs/exchange-trading-constraints.md",
     ],
     relatedExistingTests: [
@@ -153,7 +153,7 @@ export const scenario = defineScenario({
         kind: "failure",
       },
       {
-        path: "src/use-cases/create-latest-transition-evaluator.test.js",
+        path: "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
         name: "does not refresh exchange filters before Conservative strategy evaluation",
         kind: "normal",
       },

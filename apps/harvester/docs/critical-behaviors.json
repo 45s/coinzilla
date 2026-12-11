@@ -1001,6 +1001,11 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-latest-transition-evaluator.test.js",
           "name": "honors the shutdown BUY gate before evaluating Conservative policy",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-evaluation-context.test.js",
+          "name": "fails closed when shared bootstrap does not inject the public strategy evaluator",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
