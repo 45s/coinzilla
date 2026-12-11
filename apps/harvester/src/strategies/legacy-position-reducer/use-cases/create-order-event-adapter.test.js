@@ -7,10 +7,21 @@ test("routes LPR BUY fills through the LPR accounting workflow", async () => {
   const adapter = createLegacyPositionReducerOrderEventAdapter({
     updateLegacyPositionReducerAccounting: async (input) => {
       calls.push(input)
-      return { ok: true, data: { applied: true } }
+      return {
+        ok: true,
+        data: {
+          applied: true,
+        },
+      }
     },
   })
-  const input = { fill: { side: "BUY" }, order: {}, ownership: {} }
+  const input = {
+    fill: {
+      side: "BUY",
+    },
+    order: {},
+    ownership: {},
+  }
   const result = await adapter.applyExecutionFill(input)
   assert.equal(result.ok, true)
   assert.deepEqual(calls, [input])
@@ -21,7 +32,10 @@ test("stages LPR SELL fills for terminal mixed-allocation reconciliation", async
   const adapter = createLegacyPositionReducerOrderEventAdapter({
     recordSellExecutionFill: ({ fill }) => recorded.push(fill),
   })
-  const fill = { side: "SELL", id: "sell-fill-1" }
+  const fill = {
+    side: "SELL",
+    id: "sell-fill-1",
+  }
   const result = await adapter.applyExecutionFill({ fill })
   assert.equal(result.ok, true)
   assert.equal(result.data.stagedForTerminalReconciliation, true)
