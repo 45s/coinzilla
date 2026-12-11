@@ -257,7 +257,7 @@ function createSubmissionContext({ dependencies, order, purpose, ownership, symb
 }
 
 function getStrategySubmissionPolicy({ dependencies, ownership, purpose } = {}) {
-  if (purpose === null) {
+  if (purpose === null || purpose === undefined) {
     return undefined
   }
   let strategyId = ownership?.strategyId ?? StrategyId.COIN_GRABBER
@@ -287,7 +287,7 @@ export function createSubmissionGate(dependencies = {}) {
       ownership,
       purpose,
     })
-    if (purpose !== null && !strategyPolicy) {
+    if (purpose !== null && purpose !== undefined && !strategyPolicy) {
       return defer({
         symbol,
         reason: "STRATEGY_SUBMISSION_POLICY_UNAVAILABLE",
