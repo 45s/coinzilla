@@ -8,7 +8,6 @@ import {
 } from "../../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 import {
   assertCanonicalLegacyPositionReducerBuyFillQuantities,
-  calculateLegacyPositionReducerBuyExecutionVwap,
   isLegacyPositionReducerBuyExecutionIdentityCompatible,
 } from "./helpers/legacy-position-reducer-buy-execution-calculations.js"
 import { createLegacyPositionReducerTransitionCycleState } from "./cycle-state.js"

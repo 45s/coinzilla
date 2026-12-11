@@ -190,52 +190,7 @@ function createLegacyPositionReducerAccountingOperations({
       transition: initializeLegacyPositionsTransition,
     }),
   }
-} = {}) {
-  return {
-    applyBuyFill: createSerializedWorkflowOperation({
-      state,
-      transition: ({ state: currentState, fill }) => applyLegacyPositionReducerBuyFillTransition({
-        state: currentState,
-        fill,
-        onOperationalStateExecutionFill,
-      }),
-    }),
-    reconcileTerminalMixedSell: createSerializedWorkflowOperation({
-      state,
-      transition: (input) => reconcileTerminalMixedSellTransition({
-        ...input,
-        onOperationalStateLegacyPositionReducerMixedSellReconciled,
-      }),
-    }),
-    reconcileTerminalMixedSellFromCanonicalOrder: createSerializedWorkflowOperation({
-      state,
-      transition: ({ state: currentState, order, canonicalFills, replacementAuthorized = false }) => {
-        const reconciliationInput = createTerminalMixedSellReconciliationInput({
-          state: currentState,
-          order,
-          canonicalFills,
-        })
-        return reconcileTerminalMixedSellTransition({
-          state: currentState,
-          terminalOrder: order,
-          canonicalFills,
-          ...reconciliationInput,
-          replacementAuthorized,
-          onOperationalStateLegacyPositionReducerMixedSellReconciled,
-        })
-      },
-    }),
-    reserveSellCycle: createSerializedWorkflowOperation({
-      state,
-      transition: reserveLegacyPositionReducerSellCycleTransition,
-    }),
-    initializeLegacyPositions: createSerializedWorkflowOperation({
-      state,
-      transition: initializeLegacyPositionsTransition,
-    }),
-  }
 }
-
 function createLegacyPositionReducerAccountingWorkflowApi({
   state,
   operations,
@@ -292,13 +247,6 @@ function createLegacyPositionReducerAccountingWorkflowApi({
     }),
   })
 }
-
-/**
- * Compatibility boundary for historical Recovery Seller accounting-workflow callers.
- *
- * @param {object} options - Historical or canonical accounting dependencies.
- * @returns {object} Canonical Legacy Position Reducer accounting workflow.
- */
 export function createRecoverySellerAccountingWorkflow(options = {}) {
   return createLegacyPositionReducerAccountingWorkflow({
     ...options,

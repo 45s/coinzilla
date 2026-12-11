@@ -410,7 +410,7 @@ function prepareTerminalMixedSellTransition(input) {
   })
 }
 
-async function reconcileTerminalMixedSellTransition({
+export async function reconcileTerminalMixedSellTransition({
   state,
   reconciliation,
   terminalOrder,
