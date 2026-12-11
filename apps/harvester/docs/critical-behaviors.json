@@ -6612,7 +6612,12 @@
         "functions": 95
       },
       "baselineRevision": "19bca62314ec88047016bb842e9d257d56e17e2a",
-      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037."
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037.",
+      "latestObserved": {
+        "lines": 95.45,
+        "branches": 93.55,
+        "functions": 100
+      }
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.js",
@@ -6642,7 +6647,12 @@
         "functions": 95
       },
       "baselineRevision": "19bca62314ec88047016bb842e9d257d56e17e2a",
-      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037."
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037.",
+      "latestObserved": {
+        "lines": 96.05,
+        "branches": 85.92,
+        "functions": 100
+      }
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js",
@@ -7596,19 +7606,19 @@
     ]
   },
   "latestCoverageMeasurement": {
-    "measuredAt": "2026-12-08T22:41:56Z",
-    "branch": "refactor/harvester/ddd-workflows-2106",
-    "prHeadSha": "66f201dc9b0b24edb2630341bd527723a67e707a",
-    "baseDevelopSha": "cd15a582ae4bb20e8383d8030b418e8b57d7d2ed",
-    "workflowRunId": 48178630470,
-    "harvesterJobId": 147875501085,
+    "measuredAt": "2026-12-11T03:58:10Z",
+    "branch": "refactor/harvester/recovery-seller-accounting-helpers-2106",
+    "prHeadSha": "8fb94d46f6648142634b746678a84b99a891fcdd",
+    "baseDevelopSha": "6847f46e1b89dc68b04812edcf00b9cdc84e937f",
+    "workflowRunId": 48709438691,
+    "harvesterJobId": 149728825461,
     "aggregate": {
-      "lines": 91.5,
-      "branches": 85.01,
-      "functions": 96.4
+      "lines": 91.59,
+      "branches": 85.38,
+      "functions": 96.54
     },
-    "checkedCriticalModuleCount": 133,
+    "checkedCriticalModuleCount": 173,
     "gatePassed": true,
-    "note": "Exact PR #2107 head passed the Harvester critical-module coverage gate for all 133 modules. The read-only Binance TESTNET integration step was skipped by workflow configuration; no exchange operations were performed."
+    "note": "Exact synchronized PR #2118 head passed the Harvester critical-module coverage gate for all 173 modules. The read-only Binance TESTNET integration step was skipped by CI policy; no LIVE or TESTNET exchange writes were performed."
   }
 }
