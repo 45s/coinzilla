@@ -102,8 +102,14 @@ nodeTest("rejects contradictory third-asset identities at the shared commission 
     quoteQuantity: "65000",
     commissions: [
       new Commission({
-        amount: new Money({ amount: "0.001", asset: feeAsset }),
-        quoteValue: new Money({ amount: "0.1", asset: market.quoteAsset }),
+        amount: new Money({
+          amount: "0.001",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.1",
+          asset: market.quoteAsset,
+        }),
       }),
       new Commission({
         amount: new Money({ amount: "0.001", asset: contradictoryAsset }),
@@ -1965,10 +1971,18 @@ nodeTest("warns when third-asset commission baseline persistence is not configur
     tradeId: "third-asset-baseline-not-configured",
     quantity: "0.01",
     quoteQuantity: "650",
-    commissions: [new Commission({
-      amount: new Money({ amount: "0.001", asset: feeAsset }),
-      quoteValue: new Money({ amount: "0.1", asset: market.quoteAsset }),
-    })],
+    commissions: [
+      new Commission({
+        amount: new Money({
+          amount: "0.001",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.1",
+          asset: market.quoteAsset,
+        }),
+      }),
+    ],
   })
 
   const result = await workflow.updateTradingAccounting({ fill })
