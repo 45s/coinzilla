@@ -1212,3 +1212,6 @@ Each strategy now exposes a public order-event adapter. Conservative owns its fi
 
 
 Shared order-event orchestration now resolves an injected adapter from registered strategy ownership. Strategy-specific fill accounting, grid reconciliation, mixed-SELL staging, and STOP handling are no longer selected or implemented by the shared use-case.
+
+
+`createHarvesterOrderEventContext` is the composition boundary for the three public order-event adapters. It binds strategy IDs to public entrypoints and passes only the resulting registry into the shared application workflow; the shared workflow does not import or inspect strategy implementations.

@@ -1,5 +1,6 @@
 import { toResult } from "@coinzilla/utils"
 import { makeOrderEventWorkflow } from "../../use-cases/order-event-workflow.js"
+import { createHarvesterOrderEventAdapters } from "./create-harvester-order-event-adapters.js"
 
 function createLegacyPositionReducerStopLatch({ dependencies } = {}) {
   return ({ order, reason, error } = {}) => {
@@ -17,18 +18,19 @@ function createLegacyPositionReducerStopLatch({ dependencies } = {}) {
 
 export function createHarvesterOrderEventContext({ context, createOwnedOrderManagementHandlers } = {}) {
   const { dependencies } = context
+  const strategyAdapters = createHarvesterOrderEventAdapters({
+    state: context.state,
+    dependencies,
+    pause: context.pause,
+  })
   const orderEventWorkflow = makeOrderEventWorkflow({
     state: context.state,
     broker: dependencies.broker,
     eventPublisher: dependencies.eventPublisher,
     logger: dependencies.logger,
     pairs: context.pairs,
-    updateTradingAccounting: dependencies.updateTradingAccounting,
-    updateAggressiveTradingAccounting: dependencies.updateAggressiveTradingAccounting,
-    resolveAggressiveSellFillAllocations: dependencies.resolveAggressiveSellFillAllocations,
-    reconcileAggressiveGridBuyOrderTerminal: dependencies.reconcileAggressiveGridBuyOrderTerminal,
-    reconcileAggressiveGridSellOrderTerminal: dependencies.reconcileAggressiveGridSellOrderTerminal,
-    updateLegacyPositionReducerAccounting: dependencies.updateLegacyPositionReducerAccounting,
+    strategyOrderEventAdapters: strategyAdapters.byStrategyId,
+    defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
     handleStrategyOrderStatus: dependencies.handleStrategyOrderStatus,
     recordBuyExecutionFill: context.recordBuyExecutionFill,
     recordSellExecutionFill: context.recordSellExecutionFill,
@@ -36,7 +38,9 @@ export function createHarvesterOrderEventContext({ context, createOwnedOrderMana
     resolveRecoveryManagedCancellation: context.resolveRecoveryManagedCancellation,
     cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
     refreshAccountSnapshot: dependencies.refreshAccountSnapshot,
-    getLegacyPositionReducerSellPlan: dependencies.getLegacyPositionReducerSellPlan,
+    getRecoverySellPlan: dependencies.getLegacyPositionReducerSellPlan,
+    reconcileMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder,
+    latchStrategyStop: createLegacyPositionReducerStopLatch({ dependencies }),
     evaluateLatestTransition: context.evaluateLatestTransition,
     getReconciledBuyExecutionPrice: context.getReconciledBuyExecutionPrice,
     assertReconciledSellExecution: context.assertReconciledSellExecution,
@@ -45,7 +49,6 @@ export function createHarvesterOrderEventContext({ context, createOwnedOrderMana
     isStopping: dependencies.isStopping,
     onUnownedExternalOrderObserved: dependencies.onUnownedExternalOrderObserved,
     isCurrentProcessClientOrderId: context.submit?.isCurrentProcessClientOrderId,
-    reconcileLegacyPositionReducerMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder,
     latchLegacyPositionReducerStop: createLegacyPositionReducerStopLatch({ dependencies }),
   })
   Object.assign(context, orderEventWorkflow)
