@@ -24,3 +24,4 @@ export {
   replayLegacyPositionReducerFill,
   createLegacyPositionReducerOrderOwnership,
 } from "./use-cases/restore-journal-state.js"
+export { validateLegacyPositionReducerSubmissionOwnership } from "./domain/submission-ownership.js"
