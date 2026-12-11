@@ -31,7 +31,7 @@ export { createConservativeEngineOrderEventContext }
 function resolveLegacyPositionReducerEvaluator({ canonical, historical } = {}) {
   if (canonical !== undefined && historical !== undefined && canonical !== historical) {
     throw new TypeError(
-      "evaluateLegacyPositionReducerTransition conflicts with historical evaluateRecoverySellerTransition",
+      "Conflicting evaluateLegacyPositionReducerTransition and historical evaluateRecoverySellerTransition callbacks",
     )
   }
   return canonical ?? historical
