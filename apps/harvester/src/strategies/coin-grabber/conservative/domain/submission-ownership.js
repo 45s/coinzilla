@@ -8,7 +8,7 @@ const PURPOSE_SIDES = Object.freeze({
 
 function requireIdentifier({ value, field } = {}) {
   if (typeof value !== "string" || value.trim().length === 0 || value.length > 256) {
-    throw new TypeError("Conservative submission ownership requires a valid " + field)
+    throw new TypeError(`Conservative submission ownership requires a valid ${field}`)
   }
   return value.trim()
 }
@@ -23,7 +23,10 @@ export function validateConservativeSubmissionOwnership({ order, purpose, owners
   }
   return Object.freeze({
     strategyId: StrategyId.COIN_GRABBER,
-    positionId: requireIdentifier({ value: ownership.positionId, field: "positionId" }),
+    positionId: requireIdentifier({
+      value: ownership.positionId,
+      field: "positionId",
+    }),
     purpose,
   })
 }
