@@ -37,12 +37,9 @@
     "src/use-cases/",
     "src/use-cases/audit-recovered-account-state.js",
     "src/use-cases/collect-owned-order-snapshots.js",
-    "src/use-cases/conservative-trading-engine.js",
     "src/use-cases/create-conservative-shutdown-safety.js",
     "src/use-cases/create-portfolio-workflow.js",
-    "src/use-cases/create-recovery-seller-stop-workflow.js",
     "src/use-cases/create-shutdown-safety.js",
-    "src/use-cases/create-submission-gate.js",
     "src/use-cases/create-user-data-event-transition.js",
     "src/use-cases/execute-strategy-decision.js",
     "src/use-cases/fetch-account-trade-history.js",
@@ -50,7 +47,6 @@
     "src/use-cases/reconcile-terminal-order-fills.js",
     "src/use-cases/record-safety-control-facts.js",
     "src/use-cases/resolve-offline-user-data-account-blockers.js",
-    "src/use-cases/resolve-recovery-seller-stop.js",
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
     "src/shared/application/restore-harvester-journal-state.js",
@@ -58,10 +54,12 @@
     "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.js",
     "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
     "src/strategies/legacy-position-reducer/use-cases/resolve-stop.js",
-    "src/use-cases/update-aggressive-trading-accounting.js",
     "src/shared/application/",
     "src/shared/bootstrap/",
-    "src/strategies/coin-grabber/aggressive/"
+    "src/strategies/coin-grabber/aggressive/",
+    "src/strategies/coin-grabber/conservative/",
+    "src/strategies/legacy-position-reducer/",
+    "src/shared/domain/orders/strategy-submission-ownership.js"
   ],
   "behaviors": [
     {
