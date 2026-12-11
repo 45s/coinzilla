@@ -444,3 +444,35 @@ nodeTest("uses the default deferral reason and null details when a deferred subm
   assert.equal(result.data.deferralDetails, null)
   assert.equal(harness.state.lastAdjustmentPrices.has("ADAUSDT"), false)
 })
+nodeTest("uses the last confirmed BUY price when no explicit reference override exists", async () => {
+  const harness = createHarness()
+  harness.state.buyReferenceOverrides.delete("ADAUSDT")
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(harness.state.lastAdjustmentPrices.get("ADAUSDT"), "0.49")
+  assert.equal(harness.state.buyReferenceOverrides.has("ADAUSDT"), false)
+})
+
+nodeTest("uses the current market price when no BUY reference has been recorded", async () => {
+  const harness = createHarness()
+  harness.state.buyReferenceOverrides.delete("ADAUSDT")
+  harness.state.lastBuyPrices.delete("ADAUSDT")
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(harness.state.lastAdjustmentPrices.get("ADAUSDT"), "0.5")
+  assert.equal(harness.state.buyReferenceOverrides.has("ADAUSDT"), false)
+})
