@@ -830,7 +830,9 @@ async function handleOrderStatus({ dependencies, order, symbol, recoveryMode } =
     symbol,
     recoveryMode,
   })
-  if (strategyResult) return strategyResult
+  if (strategyResult) {
+    return strategyResult
+  }
   const handlers = [
     handleOpenSellReplacement,
     handlePartialBuyDuringShutdown,
