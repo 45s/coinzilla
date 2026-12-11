@@ -146,36 +146,3 @@ export async function evaluateLegacyPositionReducerTransitionForMarket({
     return toResult({ error })
   }
 }
-// Compatibility boundary for historical runtime composition callers.
-export function evaluateRecoverySellerTransitionForMarket({
-  dependencies = {},
-  options,
-  conservativeResult,
-} = {}) {
-  return evaluateLegacyPositionReducerTransitionForMarket({
-    dependencies: {
-      ...dependencies,
-      evaluateLegacyPositionReducerTransition:
-        dependencies.evaluateLegacyPositionReducerTransition ??
-        dependencies.evaluateRecoverySellerTransition,
-      authorizeLegacyPositionReducerAction:
-        dependencies.authorizeLegacyPositionReducerAction ??
-        dependencies.authorizeRecoverySellerAction,
-      legacyPositionReducerPairs:
-        dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs,
-      legacyPositionReducerWorkflow:
-        dependencies.legacyPositionReducerWorkflow ?? dependencies.recoverySellerWorkflow,
-      legacyPositionReducerStopWorkflow:
-        dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
-      submitLegacyPositionReducerOrder:
-        dependencies.submitLegacyPositionReducerOrder ?? dependencies.submitRecoverySellerOrder,
-      getLegacyPositionReducerMarketMetadata:
-        dependencies.getLegacyPositionReducerMarketMetadata ??
-        dependencies.getRecoverySellerMarketMetadata,
-      legacyPositionReducerLogger:
-        dependencies.legacyPositionReducerLogger ?? dependencies.recoverySellerLogger,
-    },
-    options,
-    conservativeResult,
-  })
-}
