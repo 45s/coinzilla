@@ -1215,3 +1215,6 @@ Shared order-event orchestration now resolves an injected adapter from registere
 
 
 `createHarvesterOrderEventContext` is the composition boundary for the three public order-event adapters. It binds strategy IDs to public entrypoints and passes only the resulting registry into the shared application workflow; the shared workflow does not import or inspect strategy implementations.
+
+
+Direct tests now cover Conservative fill identity/state cleanup, Aggressive originating-lot allocation and terminal reconciliation, LPR SELL staging and STOP-on-failure, and the shared bootstrap registry's canonical strategy mappings.
