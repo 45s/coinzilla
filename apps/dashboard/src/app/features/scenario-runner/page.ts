@@ -218,14 +218,7 @@ export class ScenarioRunnerComponent {
   }
 
   scenarioOptionLabel(item: ScenarioCatalogEntry): string {
-    const graphScenarioPrefix = `${item.strategyKey}-RUNTIME-GRAPH-`;
-    const scenarioNumber = item.id.startsWith(graphScenarioPrefix)
-      ? item.id.slice(graphScenarioPrefix.length)
-      : '';
-    const shortId = /^\d+$/.test(scenarioNumber)
-      ? `${item.strategyKey}${scenarioNumber.padStart(3, '0')}`
-      : item.id;
-    return `${shortId} — ${item.name}`;
+    return `${item.id} — ${item.name}`;
   }
 
   getScenarioField(value: unknown, field: string): unknown {

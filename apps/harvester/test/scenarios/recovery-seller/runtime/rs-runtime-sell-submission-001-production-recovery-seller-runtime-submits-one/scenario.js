@@ -4,7 +4,7 @@ import { RUNTIME_FIXTURE, RUNTIME_SELL_SUBMISSION_INPUT, RUNTIME_SCENARIO_READIN
 export const scenario = defineScenario({
     id: "RS-RUNTIME-SELL-SUBMISSION-001",
     family: "RS-RUNTIME",
-    name: "Production Recovery Seller runtime submits one authorized recovery SELL",
+    name: "Production Legacy Position Reducer runtime submits one authorized recovery SELL",
     priority: "P0",
     authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
     layer: "APPLICATION",

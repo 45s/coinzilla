@@ -34,7 +34,7 @@ export const scenario = makeBuyCase({
       },
       executionQuantity: "3",
       executionVwap: "11.333333333333333333",
-      positionStrategyId: "RS_recoverySeller",
+      positionStrategyId: "legacy-position-reducer",
       legacyPosition: {
         invested: "50",
         originalQuantity: "10",
@@ -51,5 +51,5 @@ export const scenario = makeBuyCase({
     rules: ["RS_BUY_NET_BASE_AFTER_FEES", "RS_BUY_ACTUAL_QUOTE_COST"],
     invariants: ["RS_FINANCIAL_CONSERVATION", "RS_NO_CROSS_SUBSIDY"],
       caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-016-multiple-recovery-buy-tranches-leave-the-operato/execution.test.js",
-    caseTestTitle: "RS-002-016 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+    caseTestTitle: "RS-002-016 executes its canonical Legacy Position Reducer BUY accounting behavior through HSR",
 })

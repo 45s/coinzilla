@@ -5,7 +5,7 @@
  * state, terminal-fill, and reservation-release boundary for an owned Recovery
  * SELL. The steps share one order identity and must remain fail-closed as a
  * single orchestration sequence. It is currently composed by Conservative
- * order management and reused by Recovery Seller. Follow-up #2106 should
+ * order management and reused by Legacy Position Reducer. Follow-up #2106 should
  * extract the strategy-neutral cancellation core into shared use-cases and
  * inject the RS-specific UNKNOWN-order resolver; do not duplicate this state
  * machine in a strategy folder.
@@ -17,7 +17,7 @@ import {
   RecoverySellCancellationError,
 } from "../../../domain/orders/recovery-sell-cancellation-error.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { failureResult, withFailure } from "../../recovery-failure.js"
 import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
 import {
@@ -329,7 +329,7 @@ function validateStaleRecoverySellCanonicalLookup({ context, order, symbol, look
         symbol,
         error: lookup?.errors?.[0] ??
           new RecoverySellCancellationError({
-            message: "Canonical Recovery Seller SELL state is unavailable after a stale cancellation response",
+            message: "Canonical Legacy Position Reducer SELL state is unavailable after a stale cancellation response",
             code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_UNAVAILABLE,
             symbol,
             order,
@@ -350,7 +350,7 @@ function validateStaleRecoverySellCanonicalLookup({ context, order, symbol, look
         order,
         symbol,
         error: new RecoverySellCancellationError({
-          message: "Broker did not return the identity-matching canonical Recovery Seller SELL after cancellation",
+          message: "Broker did not return the identity-matching canonical Legacy Position Reducer SELL after cancellation",
           code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_IDENTITY_MISMATCH,
           symbol,
           order,
@@ -663,7 +663,7 @@ function attachCanonicalRecoverySellBrokerIdentity({ context, order, canonicalOr
       order,
       symbol,
       error: new RecoverySellCancellationError({
-        message: "Canonical Recovery Seller SELL broker identity could not be attached to its original order",
+        message: "Canonical Legacy Position Reducer SELL broker identity could not be attached to its original order",
         code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.BROKER_ID_ATTACHMENT_FAILED,
         symbol,
         order,
@@ -688,7 +688,7 @@ function ensureCanonicalRecoverySellRegistry({ context, order, canonicalOrder, s
       order,
       symbol,
       error: new RecoverySellCancellationError({
-        message: "Unknown Recovery Seller SELL is not registered under its original client order identity",
+        message: "Unknown Legacy Position Reducer SELL is not registered under its original client order identity",
         code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.UNKNOWN_ORDER_IDENTITY_MISMATCH,
         symbol,
         order,
@@ -723,7 +723,7 @@ function resolveAppliedCanonicalRecoverySellOrder({ context, order, canonicalOrd
       order,
       symbol,
       error: new RecoverySellCancellationError({
-        message: "Canonical Recovery Seller SELL is not registered under its original client order identity",
+        message: "Canonical Legacy Position Reducer SELL is not registered under its original client order identity",
         code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.UNKNOWN_ORDER_IDENTITY_MISMATCH,
         symbol,
         order,
@@ -746,7 +746,7 @@ function resolveAppliedCanonicalRecoverySellOrder({ context, order, canonicalOrd
       order,
       symbol,
       error: new RecoverySellCancellationError({
-        message: "Canonical Recovery Seller SELL lookup did not resolve the registered order state",
+        message: "Canonical Legacy Position Reducer SELL lookup did not resolve the registered order state",
         code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_UPDATE_FAILED,
         symbol,
         order,
@@ -808,7 +808,7 @@ async function reconcileUnknownRecoverySellOrder({ context, order, symbol } = {}
       symbol,
       error: lookup?.errors?.[0] ??
         new RecoverySellCancellationError({
-        message: "Canonical Recovery Seller SELL lookup did not return an authoritative result",
+        message: "Canonical Legacy Position Reducer SELL lookup did not return an authoritative result",
         code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_UNAVAILABLE,
         symbol,
         order,
@@ -828,7 +828,7 @@ async function reconcileUnknownRecoverySellOrder({ context, order, symbol } = {}
       symbol,
       error: lookup.errors?.[0] ??
         new RecoverySellCancellationError({
-        message: "Broker did not return the identity-matching canonical Recovery Seller SELL state",
+        message: "Broker did not return the identity-matching canonical Legacy Position Reducer SELL state",
         code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_IDENTITY_MISMATCH,
         symbol,
         order,
@@ -858,7 +858,7 @@ function resolveRecoverySellOrderBeforeCancellation({
       },
     })
   }
-  if (strategyId === StrategyId.RECOVERY_SELLER) {
+  if (isLegacyPositionReducerStrategyId(strategyId)) {
     return reconcileUnknownRecoverySellOrder({
       context,
       order,
@@ -1056,7 +1056,7 @@ async function processRecoverySellReconciliation({ context, order, symbol, strat
       order: currentOrder,
       symbol,
       error: new RecoverySellCancellationError({
-      message: "Canonical Recovery Seller SELL did not resolve to an active or reconciled terminal state",
+      message: "Canonical Legacy Position Reducer SELL did not resolve to an active or reconciled terminal state",
       code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.UNKNOWN_ORDER_STATUS,
       symbol,
       order: currentOrder,
@@ -1081,7 +1081,7 @@ async function reconcileRecoverySellsWithoutCancellation({
   const reconciledOrders = []
   for (const order of activeSells) {
     context.logger?.info?.({
-      message: "Harvester Recovery Seller SELL reconciliation requested",
+      message: "Harvester Legacy Position Reducer SELL reconciliation requested",
       reason: "UNKNOWN_SELL_CANONICAL_RECONCILIATION",
       symbol,
       clientOrderId: order.clientOrderId,
@@ -1131,12 +1131,15 @@ function isRecoverySellCancellationTarget({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
-  return ownership?.strategyId === strategyId &&
+  const sameStrategy = isLegacyPositionReducerStrategyId(strategyId)
+    ? isLegacyPositionReducerStrategyId(ownership?.strategyId)
+    : ownership?.strategyId === strategyId
+  return sameStrategy &&
     ownership.positionId === positionId &&
     ownership.cycleId === cycleId
 }
 
-async function rejectUnscopedRecoverySellerCancellation({
+async function rejectUnscopedLegacyPositionReducerCancellation({
   context,
   symbol,
   strategyId,
@@ -1149,11 +1152,11 @@ async function rejectUnscopedRecoverySellerCancellation({
     return undefined
   }
   const error = new RecoverySellCancellationError({
-    message: "Recovery Seller SELL cancellation requires verified Position and cycle ownership",
+    message: "Legacy Position Reducer SELL cancellation requires verified Position and cycle ownership",
     code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.OWNERSHIP_UNAVAILABLE,
     symbol,
     stage: "RECOVERY_SELL_CANCELLATION_OWNERSHIP",
-    operation: "rejectUnscopedRecoverySellerCancellation",
+    operation: "rejectUnscopedLegacyPositionReducerCancellation",
     context: {
       ...(strategyId === undefined ? {} : { strategyId }),
       ...(positionId === undefined ? {} : { positionId }),
@@ -1209,7 +1212,7 @@ async function cancelRecoverySells({
   getOwnedActiveOrders,
   reconcileOnly = false,
 }) {
-  const ownershipFailure = await rejectUnscopedRecoverySellerCancellation({
+  const ownershipFailure = await rejectUnscopedLegacyPositionReducerCancellation({
     context,
     symbol,
     strategyId,

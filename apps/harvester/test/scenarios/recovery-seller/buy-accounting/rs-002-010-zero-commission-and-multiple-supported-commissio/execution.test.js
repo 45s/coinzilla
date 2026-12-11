@@ -4,14 +4,14 @@ import test from "node:test"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
 
-test("RS-002-010 executes its canonical Recovery Seller BUY accounting behavior through HSR", async () => {
+test("RS-002-010 executes its canonical Legacy Position Reducer BUY accounting behavior through HSR", async () => {
   assert.equal(
     scenario.executable,
     true,
     "This migrated BUY accounting scenario must retain its existing executable DSR contract.",
   )
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
 

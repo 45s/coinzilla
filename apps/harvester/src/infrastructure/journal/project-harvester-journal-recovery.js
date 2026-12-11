@@ -1,6 +1,6 @@
 import { addDecimal, assertDecimalString, compareDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
-import { validateRecoverySellerSubmissionOwnership } from "../../domain/orders/recovery-seller-submission-ownership.js"
+import { StrategyId, normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
+import { validateLegacyPositionReducerSubmissionOwnership } from "../../domain/orders/recovery-seller-submission-ownership.js"
 
 const EVENT = Object.freeze({
   STARTED: "harvester.started",
@@ -138,7 +138,7 @@ function requireJournalOrderOwnership({ data } = {}) {
         purpose,
       }
     : undefined
-  const normalized = validateRecoverySellerSubmissionOwnership({
+  const normalized = validateLegacyPositionReducerSubmissionOwnership({
     order: { side: data.side },
     purpose,
     ownership,
@@ -186,9 +186,19 @@ positive: true })
   }
 }
 
+function normalizeJournalStrategyId(value) {
+  return value === undefined ? undefined : normalizeStrategyId({ strategyId: value })
+}
+
 function assertSameIntent({ current, next }) {
   for (const field of ["clientOrderId", "providerInstanceId", "providerType", "accountId", "symbol", "side", "type", "price", "quantity", "purpose", "strategyId", "positionId", "cycleId"]) {
-    if (current[field] !== next[field]) {
+    const currentValue = field === "strategyId"
+      ? normalizeJournalStrategyId(current[field])
+      : current[field]
+    const nextValue = field === "strategyId"
+      ? normalizeJournalStrategyId(next[field])
+      : next[field]
+    if (currentValue !== nextValue) {
       throw new Error(`Journal order event changed immutable ${  field  } for ${  current.clientOrderId}`)
     }
   }
@@ -801,7 +811,15 @@ next: intent })
 }
 
 function assertJournalOrderFieldsMatch({ data, order, fields, message }) {
-  if (fields.some((field) => data[field] !== order[field])) {
+  if (fields.some((field) => {
+    const dataValue = field === "strategyId"
+      ? normalizeJournalStrategyId(data[field])
+      : data[field]
+    const orderValue = field === "strategyId"
+      ? normalizeJournalStrategyId(order[field])
+      : order[field]
+    return dataValue !== orderValue
+  })) {
     throw new Error(message)
   }
 }
@@ -1036,7 +1054,7 @@ sequence })
   }
   if (
     order.side === "SELL" &&
-    order.strategyId !== StrategyId.RECOVERY_SELLER &&
+    order.strategyId !== StrategyId.LEGACY_POSITION_REDUCER &&
     compareDecimal({
       left: cumulativeFillQuantity,
       right: order.quantity,

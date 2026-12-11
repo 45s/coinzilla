@@ -2,10 +2,10 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { Readable } from "node:stream"
 import {
-  executeRecoverySellerRunnerScenario,
-  getRecoverySellerRunnerCatalog,
+  executeLegacyPositionReducerRunnerScenario,
+  getLegacyPositionReducerRunnerCatalog,
 } from "./runner-adapter.js"
-import { createRecoverySellerHarvesterOptions } from "./executors/production-harvester-runtime.js"
+import { createLegacyPositionReducerHarvesterOptions } from "./executors/production-harvester-runtime.js"
 import { Fill, Money, Quantity } from "../../bootstrap/broker-test-support.js"
 import { startHarvester } from "../../../src/bootstrap/start-harvester.js"
 import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
@@ -23,16 +23,16 @@ import { recoverySellerGraphBuyLifecycle007Scenario as CANCELED_AFTER_PARTIAL_FI
 import { recoverySellerGraphBuyLifecycle008Scenario as EXPIRED_AFTER_PARTIAL_FILL_DEFINITION } from "./market-tick-buy-fill/expired-after-partial-fill/scenario.js"
 import { createScenarioGraphExecutionPayload } from "../shared/hsr.js"
 
-const [CATALOG_ENTRY] = getRecoverySellerRunnerCatalog({
+const [CATALOG_ENTRY] = getLegacyPositionReducerRunnerCatalog({
   scenarioDefinitions: [DEFINITION],
 })
 const GRAPH_EXECUTION = createScenarioGraphExecutionPayload({
   scenario: DEFINITION,
 })
 
-test("RS graph runner executes a market event through the production Harvester runtime", async () => {
-  const result = await executeRecoverySellerRunnerScenario({
-    runId: "rs-graph-market-tick",
+test("LPR graph runner executes a market event through the production Harvester runtime", async () => {
+  const result = await executeLegacyPositionReducerRunnerScenario({
+    runId: "lpr-graph-market-tick",
     scenarioId: DEFINITION.id,
     definition: DEFINITION,
     catalogEntry: CATALOG_ENTRY,
@@ -49,7 +49,7 @@ test("RS graph runner executes a market event through the production Harvester r
   assert.equal(result.history[0].event.price, "1")
   assert.equal(result.history[1].event.price, "1")
   const buyOrders = result.history[0].evidence.orders.filter((order) =>
-    order.strategyId === "RS_recoverySeller" && order.side === "BUY")
+    order.strategyId === "legacy-position-reducer" && order.side === "BUY")
   assert.equal(buyOrders.length, 1)
   assert.equal(buyOrders[0].price, "0.997")
   assert.equal(buyOrders[0].quantity, "100")
@@ -61,7 +61,7 @@ test("RS graph runner executes a market event through the production Harvester r
 
 
 test("DSR blocks graph definitions without registered production event and evidence ports", () => {
-  const [catalogEntry] = getRecoverySellerRunnerCatalog({
+  const [catalogEntry] = getLegacyPositionReducerRunnerCatalog({
     scenarioDefinitions: [DEFINITION],
     executorRegistry: {
       resolve: () => async () => ({}),
@@ -80,9 +80,9 @@ test("DSR blocks graph definitions without registered production event and evide
   "The catalog must explain why graph execution is unavailable.")
 })
 
-test("Recovery Seller runner rejects unknown execution modes instead of falling back to ordered execution", async () => {
-  await assert.rejects(executeRecoverySellerRunnerScenario({
-    runId: "rs-graph-unknown-mode",
+test("Legacy Position Reducer runner rejects unknown execution modes instead of falling back to ordered execution", async () => {
+  await assert.rejects(executeLegacyPositionReducerRunnerScenario({
+    runId: "lpr-graph-unknown-mode",
     scenarioId: DEFINITION.id,
     definition: DEFINITION,
     catalogEntry: CATALOG_ENTRY,
@@ -90,17 +90,17 @@ test("Recovery Seller runner rejects unknown execution modes instead of falling 
     execution: {
       mode: "unknown",
     },
-  }), /Unsupported Recovery Seller execution mode/,
+  }), /Unsupported Legacy Position Reducer execution mode/,
   "Unknown execution modes must fail closed instead of being interpreted as legacy scenario input.")
 })
 
 test("process-backed HSR transports graph execution separately and injects it into production runtime", async () => {
   const adapter = createProcessScenarioAdapter({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
   })
   const result = await adapter.execute({
-    runId: "rs-graph-process-worker",
+    runId: "lpr-graph-process-worker",
     scenarioId: DEFINITION.id,
     definition: DEFINITION,
     catalogEntry: CATALOG_ENTRY,
@@ -117,7 +117,7 @@ test("process-backed HSR transports graph execution separately and injects it in
     "The market-price event sent separately from scenario input must arrive unchanged through worker IPC.")
   assert.equal(result.history[0].event.price, "1")
   const buyOrders = result.history[0].evidence.orders.filter((order) =>
-    order.strategyId === "RS_recoverySeller" && order.side === "BUY")
+    order.strategyId === "legacy-position-reducer" && order.side === "BUY")
   assert.equal(buyOrders.length, 1)
   assert.equal(buyOrders[0].price, "0.997")
   assert.equal(buyOrders[0].quantity, "100")
@@ -132,13 +132,13 @@ function createGraphApiHost() {
   return createScenarioRunnerHost({
     sourceRevision: "a".repeat(40),
     adapters: [createProcessScenarioAdapter({
-      strategyId: "RS",
+      strategyId: "legacy-position-reducer",
       spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
     })],
     strategyRegistrations: [{
-      strategyId: "RS",
-      strategyKey: "RS",
-      strategyName: "Recovery Seller",
+      strategyId: "legacy-position-reducer",
+      strategyKey: "LPR",
+      strategyName: "Legacy Position Reducer",
       scenarios: [
         DEFINITION,
         NEXT_DEFINITION,
@@ -189,7 +189,7 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
     const response = await submitGraphApiRequest({
       host,
       body: {
-        strategyId: "RS",
+        strategyId: "legacy-position-reducer",
         scenarioId: DEFINITION.id,
         input: DEFINITION.defaultInput,
         execution,
@@ -228,7 +228,7 @@ test("Scenario Runner API fails graph runs with unknown transitions without inje
     const response = await submitGraphApiRequest({
       host,
       body: {
-        strategyId: "RS",
+        strategyId: "legacy-position-reducer",
         scenarioId: DEFINITION.id,
         input: DEFINITION.defaultInput,
         execution,
@@ -270,16 +270,16 @@ test("concurrent production graph branches do not share order or event state", a
     },
   }
   const [first, second] = await Promise.all([
-    executeRecoverySellerRunnerScenario({
-      runId: "rs-graph-concurrent-one",
+    executeLegacyPositionReducerRunnerScenario({
+      runId: "lpr-graph-concurrent-one",
       scenarioId: DEFINITION.id,
       definition: DEFINITION,
       catalogEntry: CATALOG_ENTRY,
       input: DEFINITION.defaultInput,
       execution: GRAPH_EXECUTION,
     }),
-    executeRecoverySellerRunnerScenario({
-      runId: "rs-graph-concurrent-two",
+    executeLegacyPositionReducerRunnerScenario({
+      runId: "lpr-graph-concurrent-two",
       scenarioId: DEFINITION.id,
       definition: DEFINITION,
       catalogEntry: CATALOG_ENTRY,
@@ -546,14 +546,14 @@ test("production graph branches own isolated broker, portfolio, event, store, cl
     ...DEFINITION.defaultInput,
     baseBalanceFree: "400",
   }
-  const firstOptions = await createRecoverySellerHarvesterOptions({
+  const firstOptions = await createLegacyPositionReducerHarvesterOptions({
     definition: DEFINITION,
-    runId: "rs-graph-branch-one",
+    runId: "lpr-graph-branch-one",
     input: branchInput,
   })
-  const secondOptions = await createRecoverySellerHarvesterOptions({
+  const secondOptions = await createLegacyPositionReducerHarvesterOptions({
     definition: DEFINITION,
-    runId: "rs-graph-branch-two",
+    runId: "lpr-graph-branch-two",
     input: branchInput,
   })
   const first = firstOptions.scenarioContext

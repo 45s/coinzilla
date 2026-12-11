@@ -1,17 +1,17 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { StrategyId } from "../strategy-ids.js"
-import { evaluateRecoverySellerBuyDecision } from "./evaluate-buy-decision.js"
+import { evaluateLegacyPositionReducerBuyDecision } from "./evaluate-buy-decision.js"
 import {
-  createRecoverySellerCycleState,
-  recordRecoverySellerCycleSellSubmission,
+  createLegacyPositionReducerCycleState,
+  recordLegacyPositionReducerCycleSellSubmission,
 } from "./cycle-state.js"
 import {
-  reconcileRecoverySellerCycleSellWithStop,
-  recordRecoverySellerCycleSellUnknown,
-  startNextRecoverySellerCycleWithStop,
+  reconcileLegacyPositionReducerCycleSellWithStop,
+  recordLegacyPositionReducerCycleSellUnknown,
+  startNextLegacyPositionReducerCycleWithStop,
 } from "./lifecycle-state.js"
-import { createRecoverySellerStopState } from "./stop-decision.js"
+import { createLegacyPositionReducerStopState } from "./stop-decision.js"
 
 const marketPrice = {
   symbol: "ZROUSDT",
@@ -90,7 +90,7 @@ function makeOwnedOrder({
     clientOrderId,
     brokerOrderId,
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       purpose: side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL",
       positionId,
       cycleId,
@@ -106,7 +106,7 @@ function evaluateBuy({
   lastBuyPrice,
   investment = "100",
 }) {
-  return evaluateRecoverySellerBuyDecision({
+  return evaluateLegacyPositionReducerBuyDecision({
     stopState,
     cycleState,
     marketPrice,
@@ -127,14 +127,14 @@ function evaluateBuy({
 }
 
 function createCycle() {
-  return createRecoverySellerCycleState({
+  return createLegacyPositionReducerCycleState({
     cycleId: "rs-cycle-1",
     positionId: "rs-position-1",
   })
 }
 
 function createSubmittedCycle() {
-  return recordRecoverySellerCycleSellSubmission({
+  return recordLegacyPositionReducerCycleSellSubmission({
     state: createCycle(),
     orderIdentity: {
       clientOrderId: "rs-sell-1",
@@ -193,7 +193,7 @@ function assertNextBuyAndInvestmentLimit({ stopState, cycleState }) {
     investment: "15",
   })
   assert.equal(atLimit.decision.outcome, "BLOCK",
-    "The RS per-pair investment limit blocks a new BUY without changing the existing cycle.")
+    "The LPR per-pair investment limit blocks a new BUY without changing the existing cycle.")
 }
 
 function assertExistingSellWait({ stopState, sellSubmitted }) {
@@ -220,7 +220,7 @@ function assertExistingSellWait({ stopState, sellSubmitted }) {
 }
 
 function createStoppedReconciledCycle({ stopState, sellSubmitted }) {
-  const unknownSell = recordRecoverySellerCycleSellUnknown({
+  const unknownSell = recordLegacyPositionReducerCycleSellUnknown({
     stopState,
     cycleState: sellSubmitted,
     explanation: "The SELL submission acknowledgement is unknown",
@@ -229,7 +229,7 @@ function createStoppedReconciledCycle({ stopState, sellSubmitted }) {
   assert.equal(unknownSell.decision.outcome, "RECONCILE")
   assert.equal(unknownSell.decision.orderIdentity.clientOrderId, "rs-sell-1")
 
-  const reconciled = reconcileRecoverySellerCycleSellWithStop({
+  const reconciled = reconcileLegacyPositionReducerCycleSellWithStop({
     stopState: unknownSell.stopState,
     cycleState: unknownSell.cycleState,
     orderIdentity: {
@@ -250,7 +250,7 @@ function createStoppedReconciledCycle({ stopState, sellSubmitted }) {
 }
 
 function assertNewCycleRemainsStopped({ reconciled, unknownSell }) {
-  const nextCycle = startNextRecoverySellerCycleWithStop({
+  const nextCycle = startNextLegacyPositionReducerCycleWithStop({
     stopState: reconciled.stopState,
     previousState: reconciled.cycleState,
     nextCycleId: "rs-cycle-2",
@@ -267,7 +267,7 @@ function assertNewCycleRemainsStopped({ reconciled, unknownSell }) {
 }
 
 test("proves offline BUY, WAIT, one-SELL, STOP, RECONCILE and no-auto-resume lifecycle", () => {
-  const stopState = createRecoverySellerStopState()
+  const stopState = createLegacyPositionReducerStopState()
   const cycleState = createCycle()
   assertInitialBuyAndExistingBuyWait({
     stopState,
@@ -277,7 +277,7 @@ test("proves offline BUY, WAIT, one-SELL, STOP, RECONCILE and no-auto-resume lif
     stopState,
     cycleState,
   })
-  const sellSubmitted = recordRecoverySellerCycleSellSubmission({
+  const sellSubmitted = recordLegacyPositionReducerCycleSellSubmission({
     state: cycleState,
     orderIdentity: {
       clientOrderId: "rs-sell-1",
@@ -298,12 +298,12 @@ test("proves offline BUY, WAIT, one-SELL, STOP, RECONCILE and no-auto-resume lif
 })
 
 test("proves terminal cancellation remains unresolved and cannot start another cycle", () => {
-  const unknownSell = recordRecoverySellerCycleSellUnknown({
-    stopState: createRecoverySellerStopState(),
+  const unknownSell = recordLegacyPositionReducerCycleSellUnknown({
+    stopState: createLegacyPositionReducerStopState(),
     cycleState: createSubmittedCycle(),
     explanation: "The SELL submission acknowledgement is unknown",
   })
-  const canceled = reconcileRecoverySellerCycleSellWithStop({
+  const canceled = reconcileLegacyPositionReducerCycleSellWithStop({
     stopState: unknownSell.stopState,
     cycleState: unknownSell.cycleState,
     orderIdentity: {
@@ -318,7 +318,7 @@ test("proves terminal cancellation remains unresolved and cannot start another c
     "A terminal canceled or underfilled SELL does not become a closed cycle even if the realized combined result is profitable.")
   assert.equal(canceled.stopState, unknownSell.stopState)
   assert.throws(
-    () => startNextRecoverySellerCycleWithStop({
+    () => startNextLegacyPositionReducerCycleWithStop({
       stopState: canceled.stopState,
       previousState: canceled.cycleState,
       nextCycleId: "rs-cycle-2",

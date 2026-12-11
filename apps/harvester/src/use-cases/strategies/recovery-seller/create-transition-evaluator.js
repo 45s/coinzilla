@@ -5,15 +5,15 @@ import {
   toResult,
 } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { evaluateRecoverySellerBuyDecision } from "../../../domain/strategies/recovery-seller/evaluate-buy-decision.js"
-import { evaluateRecoverySellerSellDecision } from "../../../domain/strategies/recovery-seller/evaluate-sell-decision.js"
+import { evaluateLegacyPositionReducerBuyDecision } from "../../../domain/strategies/recovery-seller/evaluate-buy-decision.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../../domain/strategies/recovery-seller/evaluate-sell-decision.js"
 
 function validateTransitionInput({ symbol, marketPrice, marketMetadata, pairConfig }) {
   if (typeof symbol !== "string" || !symbol.trim()) {
-    throw new TypeError("Recovery Seller transition requires a market symbol")
+    throw new TypeError("Legacy Position Reducer transition requires a market symbol")
   }
   if (!marketPrice || marketPrice.symbol !== symbol) {
-    throw new TypeError("Recovery Seller transition requires a matching market-price snapshot")
+    throw new TypeError("Legacy Position Reducer transition requires a matching market-price snapshot")
   }
   assertDecimalString({
     value: marketPrice.price,
@@ -26,25 +26,25 @@ function validateTransitionInput({ symbol, marketPrice, marketMetadata, pairConf
     throw new RangeError("marketPrice.price must be greater than zero")
   }
   if (!marketMetadata?.market || marketMetadata.market.symbol !== symbol) {
-    throw new TypeError("Recovery Seller transition requires matching canonical market metadata")
+    throw new TypeError("Legacy Position Reducer transition requires matching canonical market metadata")
   }
   if (!pairConfig || typeof pairConfig !== "object" || Array.isArray(pairConfig)) {
-    throw new TypeError("Recovery Seller transition requires pairConfig")
+    throw new TypeError("Legacy Position Reducer transition requires pairConfig")
   }
 }
 
 function validateSnapshot(snapshot) {
   if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
-    throw new TypeError("Recovery Seller transition snapshot must be an object")
+    throw new TypeError("Legacy Position Reducer transition snapshot must be an object")
   }
   if (!Array.isArray(snapshot.activeOrders)) {
-    throw new TypeError("Recovery Seller transition snapshot activeOrders must be an array")
+    throw new TypeError("Legacy Position Reducer transition snapshot activeOrders must be an array")
   }
   if (typeof snapshot.strategyStopped !== "boolean" ||
       typeof snapshot.marketPaused !== "boolean" ||
       typeof snapshot.reconciliationComplete !== "boolean" ||
       typeof snapshot.sellAdmissionBlocked !== "boolean") {
-    throw new TypeError("Recovery Seller transition snapshot requires explicit readiness flags")
+    throw new TypeError("Legacy Position Reducer transition snapshot requires explicit readiness flags")
   }
   return snapshot
 }
@@ -66,11 +66,11 @@ function hasRecoveryInventory({ recoveryPosition }) {
 function canEvaluateSell({ snapshot }) {
   const partiallyFilledRecoveryBuyOrders = snapshot.activeOrders.filter((order) =>
     order.side === "BUY" &&
-    order.ownership?.strategyId === StrategyId.RECOVERY_SELLER &&
+    order.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
     order.status === "PARTIALLY_FILLED")
   const hasBlockingActiveOrders = snapshot.activeOrders.some((order) =>
     order.side !== "BUY" ||
-    order.ownership?.strategyId !== StrategyId.RECOVERY_SELLER ||
+    order.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
     order.status !== "PARTIALLY_FILLED")
   return hasBlockingActiveOrders === false &&
     partiallyFilledRecoveryBuyOrders.length <= 1 &&
@@ -87,11 +87,11 @@ function canEvaluateSell({ snapshot }) {
 function getPriceTickSize({ marketMetadata }) {
   const { constraints: rules } = marketMetadata.tradingRules ?? {}
   if (!Array.isArray(rules)) {
-    throw new TypeError("Recovery Seller SELL submission requires normalized exchange trading rules")
+    throw new TypeError("Legacy Position Reducer SELL submission requires normalized exchange trading rules")
   }
   const matches = rules.filter((rule) => rule.type === "PRICE_INCREMENT")
   if (matches.length !== 1 || matches[0].status !== "SUPPORTED") {
-    throw new Error("Recovery Seller SELL submission requires one supported PRICE_INCREMENT rule")
+    throw new Error("Legacy Position Reducer SELL submission requires one supported PRICE_INCREMENT rule")
   }
   const amount = matches[0].value?.amount
   assertDecimalString({
@@ -113,7 +113,7 @@ function createSellAction({ sellDecision, snapshot, marketPrice, marketMetadata,
   }
   const { orderIntent } = sellDecision
   if (!orderIntent?.plan || orderIntent.side !== "SELL") {
-    throw new TypeError("Recovery Seller SELL policy returned an incomplete order intent")
+    throw new TypeError("Legacy Position Reducer SELL policy returned an incomplete order intent")
   }
   assertDecimalString({
     value: minProfit,
@@ -140,7 +140,7 @@ function createSellAction({ sellDecision, snapshot, marketPrice, marketMetadata,
     left: price,
     right: orderIntent.plan.price,
   }) < 0) {
-    throw new Error("Recovery Seller SELL execution price fell below its planned profitability target")
+    throw new Error("Legacy Position Reducer SELL execution price fell below its planned profitability target")
   }
   return Object.freeze({
     ...orderIntent,
@@ -150,7 +150,7 @@ function createSellAction({ sellDecision, snapshot, marketPrice, marketMetadata,
     }),
     side: "SELL",
     purpose: "RECOVERY_SELL",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: snapshot.cycleState.positionId,
     cycleId: snapshot.cycleState.cycleId,
     price,
@@ -162,11 +162,11 @@ function createBuyAction({ buyDecision }) {
     return undefined
   }
   if (!buyDecision.action || buyDecision.action.side !== "BUY") {
-    throw new TypeError("Recovery Seller BUY policy returned an incomplete order action")
+    throw new TypeError("Legacy Position Reducer BUY policy returned an incomplete order action")
   }
   return Object.freeze({
     ...buyDecision.action,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 }
 
@@ -191,7 +191,7 @@ function evaluateSell({ evaluateSellDecision, snapshot, input }) {
 }
 
 /**
- * Compose the pure Recovery Seller BUY/SELL policies with the durable order
+ * Compose the pure Legacy Position Reducer BUY/SELL policies with the durable order
  * submitter. The SELL policy's planned minimum price is the trigger: below it,
  * the evaluator continues the next BUY tranche; at/above it, the evaluator
  * submits one owned mixed SELL. Existing orders, STOP, pause and incomplete
@@ -201,12 +201,12 @@ function evaluateSell({ evaluateSellDecision, snapshot, input }) {
  * Position/legacy accounting, available Spot allocation and pending BUY
  * commitment. This evaluator does not invent or persist those facts.
  *
- * @param {object} input Dependencies for reading the current RS snapshot and submitting one owned action.
+ * @param {object} input Dependencies for reading the current LPR snapshot and submitting one owned action.
  * @param {Function} input.getSnapshot Read the authoritative market/cycle/account snapshot.
- * @param {Function} input.submitOrder Submit through createRecoverySellerOrderSubmitter.
+ * @param {Function} input.submitOrder Submit through createLegacyPositionReducerOrderSubmitter.
  * @param {Function} [input.authorizeAction] Authorize account-wide quote/base commitments before submission.
- * @param {Function} [input.evaluateBuyDecision] Pure RS BUY policy override for testing.
- * @param {Function} [input.evaluateSellDecision] Pure RS SELL policy override for testing.
+ * @param {Function} [input.evaluateBuyDecision] Pure LPR BUY policy override for testing.
+ * @param {Function} [input.evaluateSellDecision] Pure LPR SELL policy override for testing.
  * @returns {Function} Async transition evaluator for createLatestTransitionEvaluator.
  */
 async function submitAuthorizedAction({
@@ -228,7 +228,7 @@ async function submitAuthorizedAction({
       return authorization
     }
     return toResult({
-      error: new TypeError("Recovery Seller action authorization returned an invalid result"),
+      error: new TypeError("Legacy Position Reducer action authorization returned an invalid result"),
     })
   }
   return submitOrder({
@@ -238,7 +238,7 @@ async function submitAuthorizedAction({
   })
 }
 
-async function evaluateRecoverySellerSellTransition({
+async function evaluateLegacyPositionReducerSellTransition({
   input,
   snapshot,
   submitOrder,
@@ -273,7 +273,7 @@ async function evaluateRecoverySellerSellTransition({
   })
 }
 
-async function evaluateRecoverySellerBuyTransition({
+async function evaluateLegacyPositionReducerBuyTransition({
   input,
   snapshot,
   submitOrder,
@@ -301,7 +301,7 @@ async function evaluateRecoverySellerBuyTransition({
   })
 }
 
-async function evaluateRecoverySellerTransition({
+async function evaluateLegacyPositionReducerTransition({
   input,
   getSnapshot,
   submitOrder,
@@ -313,7 +313,7 @@ async function evaluateRecoverySellerTransition({
     validateTransitionInput(input)
     const snapshot = validateSnapshot(await getSnapshot(input))
     if (canEvaluateSell({ snapshot })) {
-      const sellResult = await evaluateRecoverySellerSellTransition({
+      const sellResult = await evaluateLegacyPositionReducerSellTransition({
         input,
         snapshot,
         submitOrder,
@@ -324,7 +324,7 @@ async function evaluateRecoverySellerTransition({
         return sellResult
       }
     }
-    return evaluateRecoverySellerBuyTransition({
+    return evaluateLegacyPositionReducerBuyTransition({
       input,
       snapshot,
       submitOrder,
@@ -339,7 +339,7 @@ async function evaluateRecoverySellerTransition({
 }
 
 /**
- * Compose the pure Recovery Seller BUY/SELL policies with the durable order
+ * Compose the pure Legacy Position Reducer BUY/SELL policies with the durable order
  * submitter. The SELL policy's planned minimum price is the trigger: below it,
  * the evaluator continues the next BUY tranche; at/above it, the evaluator
  * submits one owned mixed SELL. Existing orders, STOP, pause and incomplete
@@ -349,19 +349,19 @@ async function evaluateRecoverySellerTransition({
  * Position/legacy accounting, available Spot allocation and pending BUY
  * commitment. This evaluator does not invent or persist those facts.
  *
- * @param {object} input Dependencies for reading the current RS snapshot and submitting one owned action.
+ * @param {object} input Dependencies for reading the current LPR snapshot and submitting one owned action.
  * @param {Function} input.getSnapshot Read the authoritative market/cycle/account snapshot.
- * @param {Function} input.submitOrder Submit through createRecoverySellerOrderSubmitter.
- * @param {Function} [input.evaluateBuyDecision] Pure RS BUY policy override for testing.
- * @param {Function} [input.evaluateSellDecision] Pure RS SELL policy override for testing.
+ * @param {Function} input.submitOrder Submit through createLegacyPositionReducerOrderSubmitter.
+ * @param {Function} [input.evaluateBuyDecision] Pure LPR BUY policy override for testing.
+ * @param {Function} [input.evaluateSellDecision] Pure LPR SELL policy override for testing.
  * @returns {Function} Async transition evaluator for createLatestTransitionEvaluator.
  */
-export function createRecoverySellerTransitionEvaluator({
+export function createLegacyPositionReducerTransitionEvaluator({
   getSnapshot,
   submitOrder,
   authorizeAction = async () => toResult({ data: { allowed: true } }),
-  evaluateBuyDecision = evaluateRecoverySellerBuyDecision,
-  evaluateSellDecision = evaluateRecoverySellerSellDecision,
+  evaluateBuyDecision = evaluateLegacyPositionReducerBuyDecision,
+  evaluateSellDecision = evaluateLegacyPositionReducerSellDecision,
 } = {}) {
   for (const [name, callback] of Object.entries({
     getSnapshot,
@@ -374,7 +374,7 @@ export function createRecoverySellerTransitionEvaluator({
       throw new TypeError(`${name} must be a function`)
     }
   }
-  return (input = {}) => evaluateRecoverySellerTransition({
+  return (input = {}) => evaluateLegacyPositionReducerTransition({
     input,
     getSnapshot,
     submitOrder,

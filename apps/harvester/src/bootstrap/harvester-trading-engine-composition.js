@@ -21,27 +21,27 @@ function createRecoveredTradingEngineState(recoveredState) {
   return state
 }
 
-export function assertRecoverySellerRuntimeAcceptance({
-  recoverySellerPairs,
+export function assertLegacyPositionReducerRuntimeAcceptance({
+  legacyPositionReducerPairs,
   acceptanceComplete = false,
 } = {}) {
-  if (Object.keys(recoverySellerPairs ?? {}).length === 0) {
+  if (Object.keys(legacyPositionReducerPairs ?? {}).length === 0) {
     return
   }
   if (acceptanceComplete !== true) {
-    throw new Error("Recovery Seller remains disabled until RS-4 integration and RS-5 offline lifecycle acceptance are complete")
+    throw new Error("Legacy Position Reducer remains disabled until LPR-4 integration and LPR-5 offline lifecycle acceptance are complete")
   }
 }
 
-export function assertRecoverySellerEvaluatorConfigured({
-  recoverySellerPairs,
-  evaluateRecoverySellerTransition,
+export function assertLegacyPositionReducerEvaluatorConfigured({
+  legacyPositionReducerPairs,
+  evaluateLegacyPositionReducerTransition,
 } = {}) {
-  if (Object.keys(recoverySellerPairs ?? {}).length === 0) {
+  if (Object.keys(legacyPositionReducerPairs ?? {}).length === 0) {
     return
   }
-  if (typeof evaluateRecoverySellerTransition !== "function") {
-    throw new Error("Configured Recovery Seller routes require a production transition evaluator before broker connection")
+  if (typeof evaluateLegacyPositionReducerTransition !== "function") {
+    throw new Error("Configured Legacy Position Reducer routes require a production transition evaluator before broker connection")
   }
 }
 
@@ -119,25 +119,25 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     getMarketMetadata: options.getMarketMetadata,
     getAccountSnapshot: options.getAccountSnapshot,
     refreshAccountSnapshot: options.refreshAccountSnapshot,
-    getRecoverySellerSellPlan: options.getRecoverySellerSellPlan,
+    getLegacyPositionReducerSellPlan: options.getLegacyPositionReducerSellPlan,
     getAdditionalTrackedBaseQuantity: options.getAdditionalTrackedBaseQuantity,
     getAdditionalTrackedQuoteCashFlow: options.getAdditionalTrackedQuoteCashFlow,
-    recoverySellerPairs: options.recoverySellerPairs,
+    legacyPositionReducerPairs: options.legacyPositionReducerPairs,
     aggressivePairs: options.aggressivePairs ?? {},
     aggressiveAcceptanceComplete: options.aggressiveAcceptanceComplete === true,
     getAggressiveGridState: options.getAggressiveGridState,
     transitionAggressiveGridState: options.transitionAggressiveGridState,
     getAggressiveInventoryBasisLedger: options.getAggressiveInventoryBasisLedger,
     evaluateAggressiveStrategy: options.evaluateAggressiveStrategy,
-    recoverySellerWorkflow: options.recoverySellerWorkflow,
-    recoverySellerStopWorkflow: options.recoverySellerStopWorkflow,
-    getRecoverySellerMarketMetadata: options.getRecoverySellerMarketMetadata,
-    evaluateRecoverySellerTransition: options.evaluateRecoverySellerTransition,
+    legacyPositionReducerWorkflow: options.legacyPositionReducerWorkflow,
+    legacyPositionReducerStopWorkflow: options.legacyPositionReducerStopWorkflow,
+    getLegacyPositionReducerMarketMetadata: options.getLegacyPositionReducerMarketMetadata,
+    evaluateLegacyPositionReducerTransition: options.evaluateLegacyPositionReducerTransition,
     updateTradingAccounting: options.updateTradingAccounting,
     updateAggressiveTradingAccounting: options.updateAggressiveTradingAccounting,
     reconcileAggressiveGridBuyOrderTerminal: options.reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal: options.reconcileAggressiveGridSellOrderTerminal,
-    updateRecoverySellerAccounting: options.recoverySellerWorkflow?.applyBuyFill,
+    updateLegacyPositionReducerAccounting: options.legacyPositionReducerWorkflow?.applyBuyFill,
     completeRecoveryCycle: options.completeRecoveryCycle,
     requireOperationalStateSubmissionDurability: options.requireOperationalStateSubmissionDurability,
     isMarketPriceFresh: options.isMarketPriceFresh,

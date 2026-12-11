@@ -8,7 +8,7 @@ import {
   subtractDecimal,
 } from "@coinzilla/utils"
 import { Fill } from "@coinzilla/entities"
-import { StrategyId } from "../strategy-ids.js"
+import { isLegacyPositionReducerStrategyId } from "../strategy-ids.js"
 import { OrderRegistry } from "../../orders/order-registry.js"
 import { createFillFingerprint } from "../../fills/fill-fingerprint.js"
 import { validateFillCommissions } from "../../fills/validate-fill-commissions.js"
@@ -71,14 +71,14 @@ function resolveRegisteredOrderOwnership({ fill, orderRegistry }) {
   if (!orderOwnership) {
     throw new TypeError("Mixed SELL allocation requires registered order ownership")
   }
-  if (orderOwnership.strategyId !== StrategyId.RECOVERY_SELLER) {
-    throw new TypeError("Mixed SELL allocation requires Recovery Seller order ownership")
+  if (!isLegacyPositionReducerStrategyId(orderOwnership.strategyId)) {
+    throw new TypeError("Mixed SELL allocation requires Legacy Position Reducer order ownership")
   }
   if (orderOwnership.purpose !== "RECOVERY_SELL") {
     throw new TypeError("Mixed SELL allocation requires RECOVERY_SELL order purpose")
   }
   if (typeof orderOwnership.cycleId !== "string" || !orderOwnership.cycleId.trim()) {
-    throw new TypeError("Mixed SELL allocation requires a registered Recovery Seller cycleId")
+    throw new TypeError("Mixed SELL allocation requires a registered Legacy Position Reducer cycleId")
   }
 
   return Object.freeze({
@@ -294,8 +294,8 @@ function createAllocationSide({ grossBaseQuantity, quoteProceeds, commissions, b
  * @param {object} input
  * @param {Fill} input.fill Canonical exchange execution.
  * @param {OrderRegistry} input.orderRegistry Immutable registry of acknowledged Harvester orders and ownership.
- * @param {string} input.recoveryQuantity Gross base quantity attributed to the RS recovery Position.
- * @param {string} input.legacyQuantity Gross base quantity attributed to the separate RS legacy projection.
+ * @param {string} input.recoveryQuantity Gross base quantity attributed to the LPR recovery Position.
+ * @param {string} input.legacyQuantity Gross base quantity attributed to the separate LPR legacy projection.
  * @returns {object} Immutable allocation facts bound to the original Fill and order owner.
  * @throws {TypeError|RangeError} If execution identity, ownership, commissions or split is invalid.
  */

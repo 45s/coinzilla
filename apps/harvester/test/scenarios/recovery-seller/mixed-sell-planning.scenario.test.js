@@ -10,16 +10,16 @@ import { calculateAccountSnapshotBaselines } from "../../../src/domain/account/c
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
 import { allocateStrategyOrderCommitments } from "../../../src/use-cases/strategy-order-commitments.js"
 import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
-import { evaluateRecoverySellerSellDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
-import { createRecoverySellerCycleState } from "../../../src/domain/strategies/recovery-seller/cycle-state.js"
-import { createRecoverySellerStopState } from "../../../src/domain/strategies/recovery-seller/stop-decision.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
+import { createLegacyPositionReducerCycleState } from "../../../src/domain/strategies/recovery-seller/cycle-state.js"
+import { createLegacyPositionReducerStopState } from "../../../src/domain/strategies/recovery-seller/stop-decision.js"
 import { calculateVerifiedLegacySpotAllocation } from "../../../src/domain/strategies/recovery-seller/legacy-spot-allocation.js"
-import { calculateRecoverySellerSellPlan } from "../../../src/domain/strategies/recovery-seller/calculate-sell-plan.js"
+import { calculateLegacyPositionReducerSellPlan } from "../../../src/domain/strategies/recovery-seller/calculate-sell-plan.js"
 import {
-  recoverySellerScenarioRegistry,
-  recoverySellerMixedSellPlanningScenarios,
+  legacyPositionReducerScenarioRegistry,
+  legacyPositionReducerMixedSellPlanningScenarios,
 } from "./registry/index.js"
-import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
+import { runLegacyPositionReducerDomainScenario } from "./runners/run-domain-scenario.js"
 
 const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
   resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
@@ -39,7 +39,7 @@ function calculatePlan({ input }) {
     scale: 36,
     rounding: "toward-zero",
   })
-  return calculateRecoverySellerSellPlan({
+  return calculateLegacyPositionReducerSellPlan({
     recoveryQuantity: input.recoveryQuantity,
     configuredLegacyQuantity: input.configuredLegacyQuantity,
     legacyRemainingQuantity: input.legacyRemainingQuantity,
@@ -71,13 +71,13 @@ function selectPlan(plan) {
 }
 
 async function assertRegisteredScenario({ id }) {
-  const scenario = recoverySellerMixedSellPlanningScenarios.find((item) => item.id === id)
+  const scenario = legacyPositionReducerMixedSellPlanningScenarios.find((item) => item.id === id)
   assert.ok(scenario,
     `The business matrix scenario ${id} must exist as a declarative RS-003 registry record.`)
-  assert.ok(recoverySellerScenarioRegistry.includes(scenario),
+  assert.ok(legacyPositionReducerScenarioRegistry.includes(scenario),
     `The shared RS registry must include ${id} so schema validation and reporting cannot omit it.`)
 
-  const result = await runRecoverySellerDomainScenario({
+  const result = await runLegacyPositionReducerDomainScenario({
     scenario,
     handlers: {
       "calculate-mixed-sell-plan": calculatePlan,
@@ -103,7 +103,7 @@ test("RS-003-003: exhausted legacy inventory produces a recovery-only SELL plan"
 })
 
 test("the shared RS registry includes the first eight RS-003 planning, custody, reservation and Fill-allocation scenarios", () => {
-  const actualIds = recoverySellerScenarioRegistry
+  const actualIds = legacyPositionReducerScenarioRegistry
     .filter((scenario) => scenario.family === "RS-003")
     .map((scenario) => scenario.id)
     .sort()
@@ -253,7 +253,7 @@ test("verified Spot availability below, equal to, and above the required legacy 
           quoteCode: "USDT",
           tradeId: `spot-boundary-${index}`,
           positionId: "rs-recovery-position",
-          strategy: "RS",
+          strategy: "legacy-position-reducer",
           quantity: "1",
           quoteQuantity: "10",
         }],
@@ -294,7 +294,7 @@ test("verified Spot allocation subtracts every shared Portfolio position across 
           quoteCode: "FDUSD",
           tradeId: "rs-zro-fdusd",
           positionId: "rs-zro-fdusd-position",
-          strategy: "RS",
+          strategy: "legacy-position-reducer",
           quantity: "3",
           quoteQuantity: "30",
         },
@@ -323,13 +323,13 @@ test("verified Spot allocation subtracts every shared Portfolio position across 
 })
 
 async function assertRegisteredSpotScenario({ id }) {
-  const scenario = recoverySellerMixedSellPlanningScenarios.find((item) => item.id === id)
+  const scenario = legacyPositionReducerMixedSellPlanningScenarios.find((item) => item.id === id)
   assert.ok(scenario,
     `The business matrix scenario ${id} must exist as a declarative RS-003 registry record.`)
-  assert.ok(recoverySellerScenarioRegistry.includes(scenario),
+  assert.ok(legacyPositionReducerScenarioRegistry.includes(scenario),
     `The shared RS registry must include ${id} so schema validation and reporting cannot omit it.`)
 
-  const result = await runRecoverySellerDomainScenario({
+  const result = await runLegacyPositionReducerDomainScenario({
     scenario,
     handlers: {
       "calculate-mixed-sell-plan": calculatePlan,
@@ -435,7 +435,7 @@ function createReservationPortfolio({ baseAsset, targetMarket }) {
       quoteCode: "USDT",
       tradeId: "rs-reservation-recovery-buy",
       positionId: "rs-reservation-recovery-position",
-      strategy: "RS",
+      strategy: "legacy-position-reducer",
       quantity: "1",
       quoteQuantity: "10",
     },
@@ -857,13 +857,13 @@ test("RS-003-007-C: a cross-market CG reservation reduces shared base availabili
 })
 
 async function assertRegisteredReservationScenario() {
-  const scenario = recoverySellerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-007")
+  const scenario = legacyPositionReducerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-007")
   assert.ok(scenario,
     "RS-003-007 must exist as a declarative same-/cross-market reservation scenario.")
-  assert.ok(recoverySellerScenarioRegistry.includes(scenario),
+  assert.ok(legacyPositionReducerScenarioRegistry.includes(scenario),
     "The shared RS registry must include RS-003-007.")
 
-  const result = await runRecoverySellerDomainScenario({
+  const result = await runLegacyPositionReducerDomainScenario({
     scenario,
     handlers: {
       "calculate-same-cross-market-sell-reservation": ({ input }) => ({
@@ -904,12 +904,12 @@ function assertAccountWideReservationBoundary() {
 }
 
 async function assertRegisteredAccountWideReservationScenario() {
-  const scenario = recoverySellerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-006")
+  const scenario = legacyPositionReducerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-006")
   assert.ok(scenario,
     "RS-003-006 must exist as a declarative account-wide reservation scenario.")
-  assert.ok(recoverySellerScenarioRegistry.includes(scenario),
+  assert.ok(legacyPositionReducerScenarioRegistry.includes(scenario),
     "The shared RS registry must include RS-003-006.")
-  const result = await runRecoverySellerDomainScenario({
+  const result = await runLegacyPositionReducerDomainScenario({
     scenario,
     handlers: {
       "calculate-account-wide-sell-reservation": () => evaluateAccountWideReservationScenario(),
@@ -944,12 +944,12 @@ test("RS-003-009: a SELL commitment created after the account snapshot is subtra
 
 
 test("RS-003-009: registered post-snapshot SELL reservation reduces shared base availability exactly once", async () => {
-  const scenario = recoverySellerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-009")
+  const scenario = legacyPositionReducerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-009")
   assert.ok(scenario,
     "RS-003-009 must exist as a declarative post-snapshot account commitment scenario.")
-  assert.ok(recoverySellerScenarioRegistry.includes(scenario),
+  assert.ok(legacyPositionReducerScenarioRegistry.includes(scenario),
     "The shared RS registry must include RS-003-009.")
-  const result = await runRecoverySellerDomainScenario({
+  const result = await runLegacyPositionReducerDomainScenario({
     scenario,
     handlers: {
       "calculate-post-snapshot-sell-reservation": () => evaluateConcurrentReservationScenario(),
@@ -1068,18 +1068,18 @@ function createExchangeFilterScenarioDecision({ input }) {
     market,
     baseAsset,
   })
-  const decision = evaluateRecoverySellerSellDecision({
+  const decision = evaluateLegacyPositionReducerSellDecision({
     pairConfig: {
       minProfit: 0.01,
       makerPercent: 0,
       takerPercent: 0.075,
     },
     marketMetadata,
-    cycleState: createRecoverySellerCycleState({
+    cycleState: createLegacyPositionReducerCycleState({
       cycleId: "rs-filter-cycle",
       positionId: "rs-filter-position",
     }),
-    stopState: createRecoverySellerStopState(),
+    stopState: createLegacyPositionReducerStopState(),
     planInput: {
       recoveryQuantity: input.candidate.recoveryQuantity,
       configuredLegacyQuantity: "0.01",
@@ -1097,12 +1097,12 @@ function createExchangeFilterScenarioDecision({ input }) {
 }
 
 test("RS-003-010-A: a supported MIN_NOTIONAL violation blocks SELL without adjustment", async () => {
-  const scenario = recoverySellerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-010")
+  const scenario = legacyPositionReducerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-010")
   assert.ok(scenario,
     "RS-003-010 must be a declarative exchange-filter business scenario.")
-  assert.ok(recoverySellerScenarioRegistry.includes(scenario),
+  assert.ok(legacyPositionReducerScenarioRegistry.includes(scenario),
     "The shared RS registry must include the exchange-filter scenario.")
-  const result = await runRecoverySellerDomainScenario({
+  const result = await runLegacyPositionReducerDomainScenario({
     scenario,
     handlers: {
       "evaluate-exchange-filter-block": createExchangeFilterScenarioDecision,
@@ -1121,12 +1121,12 @@ test("RS-003-006: account-wide SELL reservations across markets are summed and s
 })
 
 test("RS-003-011-A: missing required MIN_NOTIONAL metadata blocks SELL", async () => {
-  const scenario = recoverySellerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-011")
+  const scenario = legacyPositionReducerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-011")
   assert.ok(scenario,
     "RS-003-011 must be a declarative missing-filter business scenario.")
-  assert.ok(recoverySellerScenarioRegistry.includes(scenario),
+  assert.ok(legacyPositionReducerScenarioRegistry.includes(scenario),
     "The shared RS registry must include the missing-filter scenario.")
-  const result = await runRecoverySellerDomainScenario({
+  const result = await runLegacyPositionReducerDomainScenario({
     scenario,
     handlers: {
       "evaluate-missing-required-filter": createExchangeFilterScenarioDecision,
@@ -1141,7 +1141,7 @@ test("RS-003-011-A: missing required MIN_NOTIONAL metadata blocks SELL", async (
 
 
 
-export const recoverySellerMixedSellPlanningHandlers = Object.freeze({
+export const legacyPositionReducerMixedSellPlanningHandlers = Object.freeze({
   "calculate-mixed-sell-plan": ({ input }) => selectPlan(calculatePlan({ input })),
   "calculate-verified-legacy-spot-allocation": ({ input }) => {
     if (Array.isArray(input.cases)) {
@@ -1167,3 +1167,4 @@ export const recoverySellerMixedSellPlanningHandlers = Object.freeze({
   "evaluate-exchange-filter-block": createExchangeFilterScenarioDecision,
   "evaluate-missing-required-filter": createExchangeFilterScenarioDecision,
 })
+

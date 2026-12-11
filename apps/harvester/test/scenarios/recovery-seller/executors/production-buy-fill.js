@@ -15,13 +15,13 @@ function assertScenarioInputMatchesProductionFixture({ input, fixture }) {
     baseCommission: fixture.fill.commissions[0].amount.amount,
     netBase: "6993",
     actualQuoteCost: fixture.fill.quoteQuantity.amount,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: fixture.ownership.positionId,
     cycleId: fixture.ownership.cycleId,
   }
   for (const [key, value] of Object.entries(expected)) {
     assert.equal(input[key], value,
-      `Canonical RS BUY scenario input ${key} must match the real production Fill fixture.`)
+      `Canonical LPR BUY scenario input ${key} must match the real production Fill fixture.`)
   }
 }
 
@@ -63,10 +63,10 @@ async function executeSuccessfulProductionBuyFill({ fixture, input }) {
     input,
     fixture,
   })
-  const workflow = fixture.context.recoverySellerWorkflow
+  const workflow = fixture.context.legacyPositionReducerWorkflow
   const first = await workflow.applyBuyFill({ fill: fixture.fill })
   assert.equal(first.ok, true,
-    first.errors?.[0]?.message ?? "The production RS BUY Fill must apply after its durable append.")
+    first.errors?.[0]?.message ?? "The production LPR BUY Fill must apply after its durable append.")
   const duplicate = await workflow.applyBuyFill({ fill: fixture.fill })
   assert.equal(duplicate.ok, true,
     duplicate.errors?.[0]?.message ?? "An identical canonical BUY Fill must be accepted idempotently.")
@@ -120,7 +120,7 @@ async function executeFailedProductionBuyFill({ fixture, input }) {
     input,
     fixture,
   })
-  const workflow = fixture.context.recoverySellerWorkflow
+  const workflow = fixture.context.legacyPositionReducerWorkflow
   const initialPortfolio = workflow.getPortfolio()
   const result = await workflow.applyBuyFill({ fill: fixture.fill })
   assert.equal(result.ok, false,
@@ -152,7 +152,7 @@ function createProductionBuyFillTrace() {
     Object.freeze({
       id: "production-startup",
       kind: "production-application",
-      label: "Compose the real Harvester RS runtime and run-local Operational State Store",
+      label: "Compose the real Harvester LPR runtime and run-local Operational State Store",
       source: "createHarvesterStartupContext",
     }),
     Object.freeze({
@@ -165,7 +165,7 @@ function createProductionBuyFillTrace() {
       id: "canonical-buy-fill",
       kind: "production-application",
       label: "Persist canonical BUY Fill before applying Portfolio accounting",
-      source: "createRecoverySellerAccountingWorkflow.applyBuyFill",
+      source: "createLegacyPositionReducerAccountingWorkflow.applyBuyFill",
     }),
   ])
 }
@@ -178,7 +178,7 @@ function createProductionBuyFillResult({ definition, runId, input, actual }) {
   })
   return Object.freeze({
     runId,
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: definition.id,
     scenarioName: definition.name,
     input,
@@ -211,7 +211,7 @@ export async function executeProductionBuyFillScenario({
     throw new Error("Scenario worker was cancelled")
   }
   if (!definition || typeof definition.id !== "string") {
-    throw new TypeError("A canonical Recovery Seller BUY scenario definition is required")
+    throw new TypeError("A canonical Legacy Position Reducer BUY scenario definition is required")
   }
   const scenarioInput = {
     ...definition.given.input,

@@ -264,7 +264,7 @@ function createSafetyPauseEngine({
     eventPublisher: createSafetyPauseEventPublisher(options.eventPublisher),
     onOperationalStateStrategyMarketPaused: options.onOperationalStateStrategyMarketPaused,
     onSafetyBlockerRaised: options.onSafetyBlockerRaised,
-    recoverySellerWorkflow: options.recoverySellerWorkflow,
+    legacyPositionReducerWorkflow: options.legacyPositionReducerWorkflow,
     initialState: options.initialState,
     ...createSafetyPauseEngineCallbacks({
       options,
@@ -549,10 +549,10 @@ function createLateRecoverySellEvent({ recoverySell }) {
   }
 }
 
-test("accounts a late recovery SELL fill exactly once after safety pause without reopening BUYs", async () => {
+test("accounts a late Legacy Position Reducer SELL fill exactly once after safety pause without reopening BUYs", async () => {
   const [buyOne, buyTwo, recoverySell] = makeActiveOrders()
   const reconciledSellFills = []
-  const recoverySellerWorkflow = {
+  const legacyPositionReducerWorkflow = {
     reconcileTerminalMixedSellFromCanonicalOrder: async ({ order, canonicalFills }) => {
       assert.equal(order.status, "FILLED")
       reconciledSellFills.push(...canonicalFills)
@@ -567,7 +567,7 @@ test("accounts a late recovery SELL fill exactly once after safety pause without
     },
   }
   const harness = await createSafetyPauseHarness({
-    recoverySellerWorkflow,
+    legacyPositionReducerWorkflow,
     initialState: {
       orderRegistry: createOwnedOrderRegistry({
         orders: [buyOne, buyTwo, recoverySell],
@@ -720,7 +720,7 @@ test("keeps the BUY gate active when pause fact persistence and publication fail
   assert.ok(snapshot.blockers.includes("STRATEGY_PAUSE_CANCELLATION_INCOMPLETE"))
 })
 
-test("continues Recovery Seller evaluation when the Conservative strategy is safety-paused", async () => {
+test("continues Legacy Position Reducer evaluation when the Conservative strategy is safety-paused", async () => {
   const state = {
     shutdownBuyGate: false,
     paused: new Set(["DOGEUSDT"]),
@@ -732,13 +732,13 @@ test("continues Recovery Seller evaluation when the Conservative strategy is saf
   const evaluate = createLatestTransitionEvaluator({
     state,
     pairs: { DOGEUSDT: { enabled: true } },
-    recoverySellerPairs: { DOGEUSDT: { enabled: true } },
+    legacyPositionReducerPairs: { DOGEUSDT: { enabled: true } },
     hasBlockingOpenOrdersForSymbol: () => false,
     isStopping: () => false,
     canTrade: () => true,
     isMarketPriceFresh: () => true,
     getCurrentMarketMetadata: () => marketMetadata,
-    evaluateRecoverySellerTransition: async ({ state: recoveryState }) => {
+    evaluateLegacyPositionReducerTransition: async ({ state: recoveryState }) => {
       assert.ok(recoveryState.paused.has("DOGEUSDT"))
       recoverySellEvaluations += 1
       return {

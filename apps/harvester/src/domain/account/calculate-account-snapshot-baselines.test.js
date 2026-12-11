@@ -238,7 +238,7 @@ tradeId: "rs-btc-buy",
 quantity: "3",
 quoteQuantity: "60" }),
     positionId: "position:rs:btcusdt",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
   const result = calculateAccountSnapshotBaselines({ portfolio,

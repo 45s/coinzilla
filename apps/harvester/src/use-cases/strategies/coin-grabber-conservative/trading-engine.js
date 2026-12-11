@@ -16,7 +16,7 @@ import {
 import {
   createConservativeEngineOrderEventContext,
   createConservativeEngineProtectionContext,
-  latchRecoverySellerSubmissionFailure,
+  latchLegacyPositionReducerSubmissionFailure,
 } from "./create-engine-order-event-context.js"
 import { createOwnedOrderManagementHandlers } from "./create-owned-order-management.js"
 import {
@@ -28,7 +28,20 @@ import { validateConservativeTradingEngineOptions } from "./validate-trading-eng
 
 export { createConservativeEngineOrderEventContext }
 
+function resolveLegacyPositionReducerEvaluator({ canonical, historical } = {}) {
+  if (canonical !== undefined && historical !== undefined && canonical !== historical) {
+    throw new TypeError(
+      "Conflicting evaluateLegacyPositionReducerTransition and historical evaluateRecoverySellerTransition callbacks",
+    )
+  }
+  return canonical ?? historical
+}
+
 function createConservativeTradingEngineDependencies({ options = {} } = {}) {
+  const {
+    evaluateRecoverySellerTransition: historicalEvaluateRecoverySellerTransition,
+    ...canonicalOptions
+  } = options
   const {
     getAdditionalTrackedBaseQuantity = () => [],
     getAdditionalTrackedQuoteCashFlow = () => [],
@@ -38,10 +51,15 @@ function createConservativeTradingEngineDependencies({ options = {} } = {}) {
     logger,
     volatilityLogger = logger,
     initialState = {},
-  } = options
+  } = canonicalOptions
+  const evaluateLegacyPositionReducerTransition = resolveLegacyPositionReducerEvaluator({
+    canonical: canonicalOptions.evaluateLegacyPositionReducerTransition,
+    historical: historicalEvaluateRecoverySellerTransition,
+  })
 
   return {
-    ...options,
+    ...canonicalOptions,
+    evaluateLegacyPositionReducerTransition,
     getAdditionalTrackedBaseQuantity,
     getAdditionalTrackedQuoteCashFlow,
     hasUnownedOpenOrdersForSymbol,
@@ -54,10 +72,10 @@ function createConservativeTradingEngineDependencies({ options = {} } = {}) {
         strategyId: StrategyId.COIN_GRABBER,
       })
       : logger,
-    recoverySellerLogger: logger
+    legacyPositionReducerLogger: logger
       ? createStrategyLogger({
         logger,
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       })
       : logger,
     initialState,
@@ -73,7 +91,7 @@ export function makeConservativeTradingEngine(options = {}) {
   createConservativeEngineSubmissionContext({
     context,
     isPostOnlyOrderCrossing,
-    latchRecoverySellerSubmissionFailure,
+    latchLegacyPositionReducerSubmissionFailure,
   })
   createConservativeEngineRecoverySubmissionContext({ context })
   createConservativeEngineEvaluationContext({ context })

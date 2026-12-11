@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createScenarioRunner } from "../../application/scenario-runner/create-scenario-runner.js"
+import { normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
 import { isTrustedProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import {
   isValidScenarioInputSchema,
@@ -384,7 +385,10 @@ function createScenarioCatalogEntry({ scenario,
 
 function createStrategyCatalogEntry({ registration,
    adapters }) {
-  const matchingAdapters = adapters.filter((adapter) => adapter?.strategyId === registration.strategyId)
+  const strategyId = normalizeStrategyId({ strategyId: registration.strategyId })
+  const matchingAdapters = adapters.filter((adapter) =>
+    typeof adapter?.strategyId === "string" &&
+    normalizeStrategyId({ strategyId: adapter.strategyId }) === strategyId)
   if (matchingAdapters.length > 1) {
     throw new TypeError(`Multiple Scenario Runner adapters registered for strategy: ${registration.strategyId}`)
   }
@@ -415,20 +419,30 @@ function resolveStrategyRegistrations({ strategyRegistrations }) {
   if (strategyRegistrations === undefined) {
     throw new TypeError("Scenario Runner host requires canonical strategyRegistrations")
   }
-  return strategyRegistrations
+  return Object.freeze(strategyRegistrations.map((registration) => {
+    if (typeof registration?.strategyId !== "string" || !registration.strategyId.trim()) {
+      return registration
+    }
+    return Object.freeze({
+      ...registration,
+      strategyId: normalizeStrategyId({ strategyId: registration.strategyId }),
+    })
+  }))
 }
 
 function bindScenarioDefinitionsToAdapters({ adapters,
    strategyRegistrations }) {
   return Object.freeze(adapters.map((adapter) => {
+    const adapterStrategyId = normalizeStrategyId({ strategyId: adapter.strategyId })
     const registration = strategyRegistrations.find(
-      ({ strategyId }) => strategyId === adapter.strategyId,
+      ({ strategyId }) => normalizeStrategyId({ strategyId }) === adapterStrategyId,
     )
     if (!registration) {
       return adapter
     }
     return Object.freeze({
       ...adapter,
+      strategyId: adapterStrategyId,
       execute: (request = {}) => {
         const scenarios = typeof registration.getScenarios === "function"
           ? registration.getScenarios()
@@ -457,7 +471,8 @@ function canExecuteCatalogScenario({
         strategyId,
         scenarioId,
       }) {
-  return catalog.some((strategy) => strategy.strategyId === strategyId &&
+  const canonicalStrategyId = normalizeStrategyId({ strategyId })
+  return catalog.some((strategy) => strategy.strategyId === canonicalStrategyId &&
     strategy.scenarios.some((scenario) =>
       scenario.id === scenarioId && scenario.executable === true))
 }
@@ -468,7 +483,8 @@ function validateCatalogScenarioInput({
         scenarioId,
         input,
       }) {
-  const strategy = catalog.find((item) => item.strategyId === strategyId)
+  const canonicalStrategyId = normalizeStrategyId({ strategyId })
+  const strategy = catalog.find((item) => item.strategyId === canonicalStrategyId)
   const scenario = strategy?.scenarios.find((item) => item.id === scenarioId)
   if (!scenario?.inputSchema) {
     return {

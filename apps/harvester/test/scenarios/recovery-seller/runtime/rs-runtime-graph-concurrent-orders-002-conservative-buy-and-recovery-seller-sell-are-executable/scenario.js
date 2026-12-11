@@ -529,7 +529,7 @@ const CONCURRENT_ORDERS_STEP = {
   transitionId: "concurrent-orders-open",
   event: CONCURRENT_MARKET_TICK,
 }
-// The Recovery Seller BUY fill establishes an active cycle before the two strategies open concurrent commitments.
+// The Legacy Position Reducer BUY fill establishes an active cycle before the two strategies open concurrent commitments.
 const GRAPH_PREFIX = [
   INITIAL_ORDERS_STEP,
   RECOVERY_BUY_STEP,
@@ -586,7 +586,7 @@ const BUY_PARTIAL_CONTINUE_STEP = {
 export const scenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-002",
   family: "RS-RUNTIME",
-  name: "Conservative BUY and Recovery Seller SELL execute concurrently through both fill orderings and lifecycle paths",
+  name: "Conservative BUY and Legacy Position Reducer SELL execute concurrently through both fill orderings and lifecycle paths",
   priority: "P0",
   authority: [
     "apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md",
@@ -627,7 +627,7 @@ export const scenario = defineScenario({
   subcases: [
     createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002-A",
-      description: "Conservative BUY and Recovery Seller SELL both remain partial when BUY fills first",
+      description: "Conservative BUY and Legacy Position Reducer SELL both remain partial when BUY fills first",
       input: BASE_INPUT,
       graphSteps: [
         ...GRAPH_PREFIX,
@@ -649,7 +649,7 @@ export const scenario = defineScenario({
     }),
     createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002-B",
-      description: "Conservative BUY and Recovery Seller SELL both remain partial when SELL fills first",
+      description: "Conservative BUY and Legacy Position Reducer SELL both remain partial when SELL fills first",
       input: BASE_INPUT,
       graphSteps: [
         ...GRAPH_PREFIX,
@@ -743,7 +743,7 @@ export const scenario = defineScenario({
     }),
     createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002-E",
-      description: "A rejected Recovery Seller SELL leaves the Conservative BUY order open",
+      description: "A rejected Legacy Position Reducer SELL leaves the Conservative BUY order open",
       input: SELL_REJECTED_INPUT,
       graphSteps: [
         INITIAL_ORDERS_STEP,
@@ -766,7 +766,7 @@ export const scenario = defineScenario({
     }),
     createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002-F",
-      description: "A rejected Conservative BUY prevents Recovery Seller BUY admission while the shared market is paused",
+      description: "A rejected Conservative BUY prevents Legacy Position Reducer BUY admission while the shared market is paused",
       input: BUY_REJECTED_INPUT,
       graphSteps: [{
         transitionId: "buy-rejected",
@@ -785,7 +785,7 @@ export const scenario = defineScenario({
     }),
     createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002-G",
-      description: "A canceled Conservative BUY is reconsidered while the Recovery Seller SELL remains open",
+      description: "A canceled Conservative BUY is reconsidered while the Legacy Position Reducer SELL remains open",
       input: BASE_INPUT,
       graphSteps: [
         ...GRAPH_PREFIX,
@@ -814,7 +814,7 @@ export const scenario = defineScenario({
     }),
     createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002-H",
-      description: "A canceled Recovery Seller SELL is reconsidered while the Conservative BUY remains open",
+      description: "A canceled Legacy Position Reducer SELL is reconsidered while the Conservative BUY remains open",
       input: BASE_INPUT,
       graphSteps: [
         ...GRAPH_PREFIX,
@@ -843,7 +843,7 @@ export const scenario = defineScenario({
     }),
     createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002-I",
-      description: "An expired Conservative BUY is reconsidered while the Recovery Seller SELL remains open",
+      description: "An expired Conservative BUY is reconsidered while the Legacy Position Reducer SELL remains open",
       input: BASE_INPUT,
       graphSteps: [
         ...GRAPH_PREFIX,
@@ -872,7 +872,7 @@ export const scenario = defineScenario({
     }),
     createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002-J",
-      description: "An expired Recovery Seller SELL is reconsidered while the Conservative BUY remains open",
+      description: "An expired Legacy Position Reducer SELL is reconsidered while the Conservative BUY remains open",
       input: BASE_INPUT,
       graphSteps: [
         ...GRAPH_PREFIX,

@@ -6,13 +6,13 @@ import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { prepareHarvesterStartupState, startHarvester } from "../../src/bootstrap/start-harvester.js"
 import { createBroker } from "./broker-test-support.js"
 import { resolveHarvesterOptions } from "../../src/bootstrap/config/resolve-harvester-options.js"
-import { createRecoverySellerStopWorkflow } from "../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
+import { createLegacyPositionReducerStopWorkflow } from "../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
 import { recordConfigurationBaseline } from "../../src/use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../src/use-cases/record-process-started.js"
 import { recordProcessStopped } from "../../src/use-cases/record-process-stopped.js"
 import {
-  assertRecoverySellerEvaluatorConfigured,
-  assertRecoverySellerRuntimeAcceptance,
+  assertLegacyPositionReducerEvaluatorConfigured,
+  assertLegacyPositionReducerRuntimeAcceptance,
 } from "../../src/bootstrap/harvester-runtime-setup.js"
 
 export function createFileOperationalStateStore(options = {}) {
@@ -33,7 +33,11 @@ export function createFileOperationalStateStore(options = {}) {
   })
 }
 
-export { mkdtemp, rm, os, path, prepareHarvesterStartupState, startHarvester, resolveHarvesterOptions, createRecoverySellerStopWorkflow, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, assertRecoverySellerEvaluatorConfigured, assertRecoverySellerRuntimeAcceptance }
+const createRecoverySellerStopWorkflow = createLegacyPositionReducerStopWorkflow
+const assertRecoverySellerEvaluatorConfigured = assertLegacyPositionReducerEvaluatorConfigured
+const assertRecoverySellerRuntimeAcceptance = assertLegacyPositionReducerRuntimeAcceptance
+
+export { mkdtemp, rm, os, path, prepareHarvesterStartupState, startHarvester, resolveHarvesterOptions, createLegacyPositionReducerStopWorkflow, createRecoverySellerStopWorkflow, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, assertLegacyPositionReducerEvaluatorConfigured, assertRecoverySellerEvaluatorConfigured, assertLegacyPositionReducerRuntimeAcceptance, assertRecoverySellerRuntimeAcceptance }
 export { Asset, Balance, CanonicalOrder, Fill, Market, Money, Order, Quantity, TradingRules, multiplyDecimal, createMarketTradingRules, createMarketMetadata, createOpenOrderSnapshot, createBinanceCapabilities, createBrokerTestState, createBrokerOrderPorts, createBrokerAccountPorts, createBrokerCandlePorts, createBrokerPriceStreamPorts, createBrokerUserDataPorts, createBroker, makeVolatilityReadyBroker } from "./broker-test-support.js"
 
 export const testEventPublisher = Object.freeze({

@@ -33,7 +33,7 @@ const market = new Market({
   quoteAsset,
 })
 const positionId = "rs-position-1"
-const strategyId = StrategyId.RECOVERY_SELLER
+const strategyId = StrategyId.LEGACY_POSITION_REDUCER
 
 function makeFill({
   tradeId = "sell-1",

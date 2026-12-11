@@ -9,8 +9,8 @@ import { ScenarioRunnerComponent } from './page';
 const executable: ScenarioCatalogEntry = {
   catalogKey: 'opaque-one::scenario-one',
   registrationId: 'opaque-one',
-  strategyKey: 'RS',
-  strategyName: 'Recovery Seller',
+  strategyKey: 'strategy-alpha',
+  strategyName: 'Backend Strategy Alpha',
   id: 'RS-RUNTIME-GRAPH-001',
   name: 'Initial ADA BUY',
   layer: 'application',
@@ -21,7 +21,7 @@ const executable: ScenarioCatalogEntry = {
   defaultInput: { input: 'default' },
   description: 'Description supplied by the backend.',
   given: {
-    businessSituation: 'RS is configured and waiting for a market price.',
+    businessSituation: 'Backend Strategy Alpha is configured and waiting for a market price.',
     configuration: { investment: '80', orderQuantity: '6' },
     initialState: { portfolio: { quantity: '2.5' }, openOrders: [] },
   },
@@ -35,8 +35,8 @@ const blocked: ScenarioCatalogEntry = {
   ...executable,
   catalogKey: 'opaque-two::scenario-two',
   registrationId: 'opaque-two',
-  strategyKey: 'CG',
-  strategyName: 'Conservative',
+  strategyKey: 'strategy-beta',
+  strategyName: 'Backend Strategy Beta',
   id: 'scenario-two',
   name: 'Backend scenario two',
   executionStatus: 'BLOCKED',
@@ -214,18 +214,18 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     const scenarioSelector = nativeElement.querySelector<HTMLSelectElement>('.scenario-control select');
     const strategySelector = nativeElement.querySelector<HTMLSelectElement>('.strategy-control select');
     expect(strategySelector, 'The strategy control must remain available for switching strategies.').not.toBeNull();
-    expect(strategySelector?.value, 'The first backend-published strategy must be selected by default.').toBe('RS');
+    expect(strategySelector?.value, 'The first backend-published strategy must be selected by default.').toBe('strategy-alpha');
     expect(strategySelector?.querySelector('option[value=""]'), 'The strategy selector must not show a placeholder item.').toBeNull();
     expect(scenarioSelector?.disabled, 'Default strategy selection must immediately enable its scenario selector.').toBe(false);
     expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(2);
-    expect(scenarioSelector?.textContent).toContain('RS001 — Initial ADA BUY');
+    expect(scenarioSelector?.textContent).toContain('RS-RUNTIME-GRAPH-001 — Initial ADA BUY');
     expect(component.catalogKey(), 'The first executable scenario for the default strategy must be selected automatically.')
       .toBe(executable.catalogKey);
     expect(component.selectedScenario?.id).toBe(executable.id);
     expect(nativeElement.querySelector('input[type="search"]'), 'Scenario discovery must not add a search input.')
       .toBeNull();
 
-    component.selectStrategy('CG');
+    component.selectStrategy('strategy-beta');
     fixture.detectChanges();
     expect(component.catalogKey(), 'Changing strategy must select its first available backend scenario.')
       .toBe(blocked.catalogKey);
@@ -237,7 +237,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   });
 
   it('renders backend metadata and exposes only read-only scenario review controls', () => {
-    component.selectStrategy('CG');
+    component.selectStrategy('strategy-beta');
     component.selectScenario(blocked.catalogKey);
     fixture.detectChanges();
 
@@ -253,7 +253,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       'Read-only DSR must not expose a manual scenario execution action.').toBe(false);
     expect(nativeElement.textContent, 'The UI must explain the backend readiness blocker.').toContain('Backend has not registered an execution adapter.');
 
-    component.selectStrategy('RS');
+    component.selectStrategy('strategy-alpha');
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
     expect(nativeElement.textContent, 'Backend-provided scenario descriptions must be visible.').toContain('Description supplied by the backend.');
@@ -266,13 +266,13 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       ...executable,
       catalogKey: 'opaque-one::scenario-full-fill',
       id: 'RS-RUNTIME-GRAPH-003',
-      name: 'RS BUY fully filled',
+      name: 'Backend Strategy Alpha BUY fully filled',
     };
     const partialFillScenario: ScenarioCatalogEntry = {
       ...executable,
       catalogKey: 'opaque-one::scenario-partial-fill',
       id: 'RS-RUNTIME-GRAPH-004',
-      name: 'RS BUY partially filled',
+      name: 'Backend Strategy Alpha BUY partially filled',
     };
     const firstScenario = Object.assign({}, executable, {
       nextScenarioId: fullFillScenario.id,
@@ -290,8 +290,8 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
 
     let nextButtons = nativeElement.querySelectorAll<HTMLButtonElement>('[aria-label^="Open next scenario:"]');
     expect(nextButtons, 'The initial BUY must expose both backend-published fill branches.').toHaveLength(2);
-    expect(nextButtons.item(0)?.textContent, 'The first branch must retain the existing full-fill continuation.').toContain('RS003');
-    expect(nextButtons.item(1)?.textContent, 'The second branch must expose the partial-fill continuation.').toContain('RS004');
+    expect(nextButtons.item(0)?.textContent, 'The first branch must retain the existing full-fill continuation.').toContain('RS-RUNTIME-GRAPH-003');
+    expect(nextButtons.item(1)?.textContent, 'The second branch must expose the partial-fill continuation.').toContain('RS-RUNTIME-GRAPH-004');
 
     nextButtons.item(0)?.click();
     fixture.detectChanges();
@@ -307,13 +307,27 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(component.selectedScenario?.id, 'The partial-fill link must select its canonical scenario.').toBe('RS-RUNTIME-GRAPH-004');
   });
 
+  it('renders backend scenario IDs verbatim without interpreting their naming convention', () => {
+    expect(component.scenarioOptionLabel({
+      ...executable,
+      strategyKey: 'strategy-alpha',
+      id: 'RS-RUNTIME-GRAPH-2',
+    })).toBe('RS-RUNTIME-GRAPH-2 — Initial ADA BUY');
+    expect(component.scenarioOptionLabel({
+      ...executable,
+      strategyKey: 'strategy-beta',
+      id: 'unrelated-opaque-id/7',
+      name: 'Example scenario',
+    })).toBe('unrelated-opaque-id/7 — Example scenario');
+  });
+
   it('renders canonical Given, When, Then and forbidden outcomes for review', () => {
-    component.selectStrategy('RS');
+    component.selectStrategy('strategy-alpha');
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
 
     expect(nativeElement.querySelector('[aria-label="Given initial state"]')?.textContent).toContain('2.5');
-    expect(nativeElement.querySelector('.scenario-summary-card')?.textContent).toContain('RS is configured and waiting for a market price.');
+    expect(nativeElement.querySelector('.scenario-summary-card')?.textContent).toContain('Backend Strategy Alpha is configured and waiting for a market price.');
     expect(nativeElement.querySelector('[aria-label="Given initial state"]')?.textContent).toContain('orderQuantity');
     expect(nativeElement.querySelector('[aria-label="When business steps"]')?.textContent).toContain('BUY_FILL');
     expect(nativeElement.querySelector('[aria-label="Then expected outcome"]')?.textContent).toContain('3.75');
@@ -336,7 +350,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   });
 
   it('renders backend graph nodes and directed transitions in a scrollable diagram', () => {
-    component.selectStrategy('RS');
+    component.selectStrategy('strategy-alpha');
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
 

@@ -1,11 +1,11 @@
 import { toResult } from "@coinzilla/utils"
-import { evaluateRecoverySellerSellDecision } from "../../../domain/strategies/recovery-seller/evaluate-sell-decision.js"
-import { createRecoverySellerTransitionEvaluator } from "./create-transition-evaluator.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../../domain/strategies/recovery-seller/evaluate-sell-decision.js"
+import { createLegacyPositionReducerTransitionEvaluator } from "./create-transition-evaluator.js"
 
 function assertRuntimeDependencies({
-  recoverySellerWorkflow,
-  recoverySellerStopWorkflow,
-  getRecoverySellerMarketMetadata,
+  legacyPositionReducerWorkflow,
+  legacyPositionReducerStopWorkflow,
+  getLegacyPositionReducerMarketMetadata,
   getAccountSnapshot,
   isMarketPriceFresh,
   isStopping,
@@ -13,11 +13,11 @@ function assertRuntimeDependencies({
   submitOrder,
 }) {
   const dependencies = [
-    [recoverySellerWorkflow?.getTransitionSnapshot, "recoverySellerWorkflow.getTransitionSnapshot"],
-    [recoverySellerStopWorkflow?.getState, "recoverySellerStopWorkflow.getState"],
-    [recoverySellerStopWorkflow?.isBuyAdmissionBlocked, "recoverySellerStopWorkflow.isBuyAdmissionBlocked"],
-    [recoverySellerStopWorkflow?.isSellAdmissionBlocked, "recoverySellerStopWorkflow.isSellAdmissionBlocked"],
-    [getRecoverySellerMarketMetadata, "getRecoverySellerMarketMetadata"],
+    [legacyPositionReducerWorkflow?.getTransitionSnapshot, "legacyPositionReducerWorkflow.getTransitionSnapshot"],
+    [legacyPositionReducerStopWorkflow?.getState, "legacyPositionReducerStopWorkflow.getState"],
+    [legacyPositionReducerStopWorkflow?.isBuyAdmissionBlocked, "legacyPositionReducerStopWorkflow.isBuyAdmissionBlocked"],
+    [legacyPositionReducerStopWorkflow?.isSellAdmissionBlocked, "legacyPositionReducerStopWorkflow.isSellAdmissionBlocked"],
+    [getLegacyPositionReducerMarketMetadata, "getLegacyPositionReducerMarketMetadata"],
     [getAccountSnapshot, "getAccountSnapshot"],
     [isMarketPriceFresh, "isMarketPriceFresh"],
     [isStopping, "isStopping"],
@@ -37,10 +37,10 @@ function isMarketPaused({ state, symbol }) {
     state.operatorPausedMarkets?.has(symbol) === true
 }
 
-async function getRecoverySellerRuntimeSnapshot({
+async function getLegacyPositionReducerRuntimeSnapshot({
   input,
-  recoverySellerWorkflow,
-  recoverySellerStopWorkflow,
+  legacyPositionReducerWorkflow,
+  legacyPositionReducerStopWorkflow,
   getAccountSnapshot,
   getPortfolio,
   isMarketPriceFresh,
@@ -50,11 +50,11 @@ async function getRecoverySellerRuntimeSnapshot({
   const { symbol, state, marketPrice, marketMetadata, pairConfig } = input
   const [accountSnapshot, stopState] = await Promise.all([
     getAccountSnapshot({ symbol }),
-    recoverySellerStopWorkflow.getState(),
+    legacyPositionReducerStopWorkflow.getState(),
   ])
   const buyAdmissionBlocked = stopState?.status === "STOPPED" ||
-    recoverySellerStopWorkflow.isBuyAdmissionBlocked() === true
-  const sellAdmissionBlocked = recoverySellerStopWorkflow.isSellAdmissionBlocked() === true
+    legacyPositionReducerStopWorkflow.isBuyAdmissionBlocked() === true
+  const sellAdmissionBlocked = legacyPositionReducerStopWorkflow.isSellAdmissionBlocked() === true
   const strategyStopped = isStopping() === true
   const marketPaused = isMarketPaused({
     state,
@@ -66,7 +66,7 @@ async function getRecoverySellerRuntimeSnapshot({
     state.requiresReconciliation !== true &&
     state.safetyHaltRequired !== true &&
     state.accountingFailed !== true
-  const snapshot = recoverySellerWorkflow.getTransitionSnapshot({
+  const snapshot = legacyPositionReducerWorkflow.getTransitionSnapshot({
     marketMetadata,
     pairConfig,
     accountSnapshot,
@@ -78,9 +78,9 @@ async function getRecoverySellerRuntimeSnapshot({
     reconciliationComplete,
     thirdAssetFeeQuoteValue: pairConfig.thirdAssetFeeQuoteValue,
   })
-  const portfolioReaderAvailable = typeof recoverySellerWorkflow.getPortfolio === "function"
+  const portfolioReaderAvailable = typeof legacyPositionReducerWorkflow.getPortfolio === "function"
   const canonicalPortfolioReaderAvailable = typeof getPortfolio === "function"
-  const portfolio = portfolioReaderAvailable ? recoverySellerWorkflow.getPortfolio() : undefined
+  const portfolio = portfolioReaderAvailable ? legacyPositionReducerWorkflow.getPortfolio() : undefined
   const canonicalPortfolio = canonicalPortfolioReaderAvailable ? getPortfolio() : undefined
   return {
     ...snapshot,
@@ -101,7 +101,7 @@ function readDiagnosticAmount(value) {
   return value?.amount ?? value ?? null
 }
 
-function createRecoverySellerPositionDiagnostic({ recoveryPosition }) {
+function createLegacyPositionReducerPositionDiagnostic({ recoveryPosition }) {
   const position = recoveryPosition?.value ?? recoveryPosition
   if (!position) {
     return null
@@ -113,7 +113,7 @@ function createRecoverySellerPositionDiagnostic({ recoveryPosition }) {
   })
 }
 
-function createRecoverySellerActiveOrderDiagnostic({ order }) {
+function createLegacyPositionReducerActiveOrderDiagnostic({ order }) {
   return Object.freeze({
     clientOrderId: order.clientOrderId ?? null,
     side: order.side ?? null,
@@ -122,9 +122,9 @@ function createRecoverySellerActiveOrderDiagnostic({ order }) {
   })
 }
 
-function createRecoverySellerRuntimeSnapshotDiagnostic({ input, snapshot }) {
+function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot }) {
   return Object.freeze({
-    message: "Harvester Recovery Seller runtime snapshot",
+    message: "Harvester Legacy Position Reducer runtime snapshot",
     symbol: input.symbol,
     marketId: snapshot.marketId ?? input.marketMetadata?.market?.id ?? null,
     portfolioReaderAvailable: snapshot.portfolioReaderAvailable === true,
@@ -133,13 +133,13 @@ function createRecoverySellerRuntimeSnapshotDiagnostic({ input, snapshot }) {
     canonicalPortfolioPositions: snapshot.canonicalPortfolioPositions ?? [],
     marketPrice: input.marketPrice?.price ?? null,
     cycleState: snapshot.cycleState ?? null,
-    recoveryPosition: createRecoverySellerPositionDiagnostic({
+    recoveryPosition: createLegacyPositionReducerPositionDiagnostic({
       recoveryPosition: snapshot.recoveryPosition,
     }),
     planInput: snapshot.planInput ?? null,
     portfolioPositions: snapshot.portfolioPositions ?? [],
     activeOrders: Object.freeze(snapshot.activeOrders.map((order) =>
-      createRecoverySellerActiveOrderDiagnostic({ order }))),
+      createLegacyPositionReducerActiveOrderDiagnostic({ order }))),
     marketPaused: snapshot.marketPaused,
     reconciliationComplete: snapshot.reconciliationComplete,
     strategyStopped: snapshot.strategyStopped,
@@ -149,9 +149,9 @@ function createRecoverySellerRuntimeSnapshotDiagnostic({ input, snapshot }) {
 }
 
 function createRuntimeTransitionEvaluator({
-  recoverySellerWorkflow,
-  recoverySellerStopWorkflow,
-  getRecoverySellerMarketMetadata,
+  legacyPositionReducerWorkflow,
+  legacyPositionReducerStopWorkflow,
+  getLegacyPositionReducerMarketMetadata,
   getAccountSnapshot,
   getPortfolio,
   isMarketPriceFresh,
@@ -164,9 +164,9 @@ function createRuntimeTransitionEvaluator({
   logger,
 }) {
   assertRuntimeDependencies({
-    recoverySellerWorkflow,
-    recoverySellerStopWorkflow,
-    getRecoverySellerMarketMetadata,
+    legacyPositionReducerWorkflow,
+    legacyPositionReducerStopWorkflow,
+    getLegacyPositionReducerMarketMetadata,
     getAccountSnapshot,
     getPortfolio,
     isMarketPriceFresh,
@@ -174,19 +174,19 @@ function createRuntimeTransitionEvaluator({
     hasBlockingOpenOrdersForSymbol,
     submitOrder,
   })
-  return createRecoverySellerTransitionEvaluator({
+  return createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async (input) => {
-      const snapshot = await getRecoverySellerRuntimeSnapshot({
+      const snapshot = await getLegacyPositionReducerRuntimeSnapshot({
         input,
-        recoverySellerWorkflow,
-        recoverySellerStopWorkflow,
+        legacyPositionReducerWorkflow,
+        legacyPositionReducerStopWorkflow,
         getAccountSnapshot,
         getPortfolio,
         isMarketPriceFresh,
         isStopping,
         hasBlockingOpenOrdersForSymbol,
       })
-      logger?.debug?.(createRecoverySellerRuntimeSnapshotDiagnostic({
+      logger?.debug?.(createLegacyPositionReducerRuntimeSnapshotDiagnostic({
         input,
         snapshot,
       }))
@@ -199,11 +199,11 @@ function createRuntimeTransitionEvaluator({
   })
 }
 
-async function evaluateRecoverySellerRuntimeInput({
+async function evaluateLegacyPositionReducerRuntimeInput({
   input,
-  recoverySellerPairs,
+  legacyPositionReducerPairs,
   isMarketPriceFresh,
-  getRecoverySellerMarketMetadata,
+  getLegacyPositionReducerMarketMetadata,
   evaluateTransition,
 }) {
   const { symbol } = input
@@ -216,7 +216,7 @@ async function evaluateRecoverySellerRuntimeInput({
       },
     })
   }
-  const pairConfig = recoverySellerPairs?.[symbol]
+  const pairConfig = legacyPositionReducerPairs?.[symbol]
   if (!pairConfig) {
     return toResult({
       data: {
@@ -225,10 +225,10 @@ async function evaluateRecoverySellerRuntimeInput({
       },
     })
   }
-  const marketMetadata = await getRecoverySellerMarketMetadata({ symbol })
+  const marketMetadata = await getLegacyPositionReducerMarketMetadata({ symbol })
   if (!marketMetadata) {
     return toResult({
-      error: new TypeError(`Recovery Seller market metadata is unavailable for ${symbol}`),
+      error: new TypeError(`Legacy Position Reducer market metadata is unavailable for ${symbol}`),
     })
   }
   const result = await evaluateTransition({
@@ -243,7 +243,7 @@ async function evaluateRecoverySellerRuntimeInput({
   }
   if (!result || typeof result !== "object" || Array.isArray(result)) {
     return toResult({
-      error: new TypeError("Recovery Seller transition evaluator returned an invalid result"),
+      error: new TypeError("Legacy Position Reducer transition evaluator returned an invalid result"),
     })
   }
   return toResult({
@@ -251,21 +251,21 @@ async function evaluateRecoverySellerRuntimeInput({
   })
 }
 
-async function resolveRecoverySellerSellPlanContext({
+async function resolveLegacyPositionReducerSellPlanContext({
   symbol,
-  recoverySellerPairs,
-  getRecoverySellerMarketMetadata,
+  legacyPositionReducerPairs,
+  getLegacyPositionReducerMarketMetadata,
 }) {
-  const pairConfig = recoverySellerPairs?.[symbol]
+  const pairConfig = legacyPositionReducerPairs?.[symbol]
   if (!pairConfig) {
     return toResult({
-      error: new TypeError(`Recovery Seller pair configuration is unavailable for ${symbol}`),
+      error: new TypeError(`Legacy Position Reducer pair configuration is unavailable for ${symbol}`),
     })
   }
-  const marketMetadata = await getRecoverySellerMarketMetadata({ symbol })
+  const marketMetadata = await getLegacyPositionReducerMarketMetadata({ symbol })
   if (!marketMetadata) {
     return toResult({
-      error: new TypeError(`Recovery Seller market metadata is unavailable for ${symbol}`),
+      error: new TypeError(`Legacy Position Reducer market metadata is unavailable for ${symbol}`),
     })
   }
   return toResult({
@@ -276,7 +276,7 @@ async function resolveRecoverySellerSellPlanContext({
   })
 }
 
-function getRecoverySellerSellPlanCycleState({ snapshot }) {
+function getLegacyPositionReducerSellPlanCycleState({ snapshot }) {
   return snapshot.cycleState
     ? {
       ...snapshot.cycleState,
@@ -289,17 +289,17 @@ function getRecoverySellerSellPlanCycleState({ snapshot }) {
     : snapshot.cycleState
 }
 
-function createRecoverySellerSellPlanPreview({
+function createLegacyPositionReducerSellPlanPreview({
   snapshot,
   pairConfig,
   marketMetadata,
   evaluateSellDecision,
 }) {
-  const cycleState = getRecoverySellerSellPlanCycleState({
+  const cycleState = getLegacyPositionReducerSellPlanCycleState({
     snapshot,
   })
   const { planInput } = snapshot
-  const sellDecision = (evaluateSellDecision ?? evaluateRecoverySellerSellDecision)({
+  const sellDecision = (evaluateSellDecision ?? evaluateLegacyPositionReducerSellDecision)({
     pairConfig,
     marketMetadata,
     cycleState,
@@ -314,22 +314,22 @@ function createRecoverySellerSellPlanPreview({
   })
 }
 
-function resolveRecoverySellerSellPlanPreviewInput({ recoverySellerWorkflow, snapshot } = {}) {
-  if (typeof recoverySellerWorkflow.getSellPlanPreviewInput === "function") {
-    return recoverySellerWorkflow.getSellPlanPreviewInput({ snapshot })
+function resolveLegacyPositionReducerSellPlanPreviewInput({ legacyPositionReducerWorkflow, snapshot } = {}) {
+  if (typeof legacyPositionReducerWorkflow.getSellPlanPreviewInput === "function") {
+    return legacyPositionReducerWorkflow.getSellPlanPreviewInput({ snapshot })
   }
   if (snapshot.cycleState?.sellOrderIdentity) {
-    throw new Error("Recovery Seller active SELL preview requires its durable reservation boundary")
+    throw new Error("Legacy Position Reducer active SELL preview requires its durable reservation boundary")
   }
   return snapshot.planInput
 }
 
-async function getRecoverySellerSellPlan({
+async function getLegacyPositionReducerSellPlan({
   input,
-  recoverySellerWorkflow,
-  recoverySellerStopWorkflow,
-  recoverySellerPairs,
-  getRecoverySellerMarketMetadata,
+  legacyPositionReducerWorkflow,
+  legacyPositionReducerStopWorkflow,
+  legacyPositionReducerPairs,
+  getLegacyPositionReducerMarketMetadata,
   getAccountSnapshot,
   getPortfolio,
   isMarketPriceFresh,
@@ -339,16 +339,16 @@ async function getRecoverySellerSellPlan({
 }) {
   try {
     const { symbol } = input
-    const contextResult = await resolveRecoverySellerSellPlanContext({
+    const contextResult = await resolveLegacyPositionReducerSellPlanContext({
       symbol,
-      recoverySellerPairs,
-      getRecoverySellerMarketMetadata,
+      legacyPositionReducerPairs,
+      getLegacyPositionReducerMarketMetadata,
     })
     if (contextResult?.ok !== true) {
       return contextResult
     }
     const { pairConfig, marketMetadata } = contextResult.data
-    const snapshot = await getRecoverySellerRuntimeSnapshot({
+    const snapshot = await getLegacyPositionReducerRuntimeSnapshot({
       input: {
         ...input,
         symbol,
@@ -358,19 +358,19 @@ async function getRecoverySellerSellPlan({
         marketMetadata,
         pairConfig,
       },
-      recoverySellerWorkflow,
-      recoverySellerStopWorkflow,
+      legacyPositionReducerWorkflow,
+      legacyPositionReducerStopWorkflow,
       getAccountSnapshot,
       getPortfolio,
       isMarketPriceFresh,
       isStopping,
       hasBlockingOpenOrdersForSymbol,
     })
-    const planInput = resolveRecoverySellerSellPlanPreviewInput({
-      recoverySellerWorkflow,
+    const planInput = resolveLegacyPositionReducerSellPlanPreviewInput({
+      legacyPositionReducerWorkflow,
       snapshot,
     })
-    return createRecoverySellerSellPlanPreview({
+    return createLegacyPositionReducerSellPlanPreview({
       snapshot: {
         ...snapshot,
         planInput,
@@ -384,11 +384,11 @@ async function getRecoverySellerSellPlan({
   }
 }
 
-export function createRecoverySellerRuntimeEvaluator({
-  recoverySellerWorkflow,
-  recoverySellerStopWorkflow,
-  recoverySellerPairs,
-  getRecoverySellerMarketMetadata,
+export function createLegacyPositionReducerRuntimeEvaluator({
+  legacyPositionReducerWorkflow,
+  legacyPositionReducerStopWorkflow,
+  legacyPositionReducerPairs,
+  getLegacyPositionReducerMarketMetadata,
   getAccountSnapshot,
   getPortfolio,
   isMarketPriceFresh,
@@ -401,9 +401,9 @@ export function createRecoverySellerRuntimeEvaluator({
   logger,
 } = {}) {
   const evaluateTransition = createRuntimeTransitionEvaluator({
-    recoverySellerWorkflow,
-    recoverySellerStopWorkflow,
-    getRecoverySellerMarketMetadata,
+    legacyPositionReducerWorkflow,
+    legacyPositionReducerStopWorkflow,
+    getLegacyPositionReducerMarketMetadata,
     getAccountSnapshot,
     getPortfolio,
     isMarketPriceFresh,
@@ -415,19 +415,19 @@ export function createRecoverySellerRuntimeEvaluator({
     evaluateSellDecision,
     logger,
   })
-  const evaluate = (input = {}) => evaluateRecoverySellerRuntimeInput({
+  const evaluate = (input = {}) => evaluateLegacyPositionReducerRuntimeInput({
     input,
-    recoverySellerPairs,
+    legacyPositionReducerPairs,
     isMarketPriceFresh,
-    getRecoverySellerMarketMetadata,
+    getLegacyPositionReducerMarketMetadata,
     evaluateTransition,
   })
-  evaluate.getSellPlan = (input = {}) => getRecoverySellerSellPlan({
+  evaluate.getSellPlan = (input = {}) => getLegacyPositionReducerSellPlan({
     input,
-    recoverySellerWorkflow,
-    recoverySellerStopWorkflow,
-    recoverySellerPairs,
-    getRecoverySellerMarketMetadata,
+    legacyPositionReducerWorkflow,
+    legacyPositionReducerStopWorkflow,
+    legacyPositionReducerPairs,
+    getLegacyPositionReducerMarketMetadata,
     getAccountSnapshot,
     getPortfolio,
     isMarketPriceFresh,

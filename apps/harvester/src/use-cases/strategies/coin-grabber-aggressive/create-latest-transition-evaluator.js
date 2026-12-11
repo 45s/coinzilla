@@ -536,7 +536,7 @@ function validateAggressiveTransitionRoute({
   }
   if (dependencies.pairs?.[symbol] || dependencies.recoverySellerPairs?.[symbol]) {
     return toResult({
-      error: new Error("GC-aggressive execution routes cannot overlap CG or RS routes"),
+      error: new Error("GC-aggressive execution routes cannot overlap Conservative or Legacy Position Reducer routes"),
     })
   }
   if (preflightOnly === true) {

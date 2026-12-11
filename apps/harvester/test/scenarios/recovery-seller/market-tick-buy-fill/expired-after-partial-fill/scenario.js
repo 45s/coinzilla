@@ -18,7 +18,7 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
   },
   given: {
     ...firstPartialScenario.given,
-    businessSituation: "The initial 100 ARB Recovery Seller BUY has received 40 ARB; the exchange then expires the remaining open quantity.",
+    businessSituation: "The initial 100 ARB Legacy Position Reducer BUY has received 40 ARB; the exchange then expires the remaining open quantity.",
   },
   when:
     [
@@ -29,13 +29,13 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
       },
       {
         "type": "BUY_PARTIAL_FILL",
-        "strategyId": "RS_recoverySeller",
+        "strategyId": "legacy-position-reducer",
         "quantity": "40",
         "price": "0.997"
       },
       {
         "type": "BUY_EXPIRED",
-        "strategyId": "RS_recoverySeller"
+        "strategyId": "legacy-position-reducer"
       }
     ],
   inputSchema: {
@@ -46,7 +46,7 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
   },
   then: {
     decision: {
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       action: "BUY",
     },
     buyOrderSubmitted: true,
@@ -65,7 +65,7 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
           "executedQuantity": "40",
           "status": "EXPIRED",
           "type": "LIMIT_MAKER",
-          "strategyId": "RS_recoverySeller"
+          "strategyId": "legacy-position-reducer"
         },
         {
           "side": "SELL",
@@ -74,7 +74,7 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
           "executedQuantity": "0",
           "status": "OPEN",
           "type": "LIMIT_MAKER",
-          "strategyId": "RS_recoverySeller"
+          "strategyId": "legacy-position-reducer"
         }
       ],
     positionQuantities: ["40"],
@@ -89,7 +89,7 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
     "cancel the still-open BUY to create SELL coverage",
     "create more than one active recovery SELL for the Position",
     "apply any canonical BUY fill to the production Portfolio more than once",
-    "read or import the operator's live recoverySellerPairs configuration",
+    "read or import the operator's live legacyPositionReducerPairs configuration",
     "treat legacyPosition as exchange free balance or confirmed custody",
     "connect to a real exchange or submit a real exchange order",
   ],

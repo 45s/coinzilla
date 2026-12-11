@@ -1,7 +1,7 @@
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
 import { ReadonlyMap } from "./readonly-map.js"
 
-const EXECUTABLE_STRATEGY_IDS = new Set([StrategyId.COIN_GRABBER, StrategyId.RECOVERY_SELLER])
+const EXECUTABLE_STRATEGY_IDS = new Set([StrategyId.COIN_GRABBER, StrategyId.LEGACY_POSITION_REDUCER])
 const TRADING_ENVIRONMENTS = new Set(["testnet", "live"])
 
 function isRecord(value) {
@@ -51,7 +51,7 @@ function isStrategyEnabled({
   if (!isRecord(strategy)) {
     return false
   }
-  if (strategyId === StrategyId.RECOVERY_SELLER) {
+  if (strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
     return strategy.enabled === true
   }
   return strategy.enabled !== false
@@ -109,37 +109,41 @@ function addConfiguredRoute({
 }) {
   assertRouteShape({ route,
   index })
-  if (!EXECUTABLE_STRATEGY_IDS.has(route.strategyId)) {
+  const normalizedRoute = {
+    ...route,
+    strategyId: normalizeStrategyId({ strategyId: route.strategyId }),
+  }
+  if (!EXECUTABLE_STRATEGY_IDS.has(normalizedRoute.strategyId)) {
     throw new TypeError(
       `Execution routing contains unsupported strategy ${route.strategyId}`,
     )
   }
   if (!isStrategyEnabled({
     appConfig,
-    strategyId: route.strategyId,
+    strategyId: normalizedRoute.strategyId,
   })) {
     throw new TypeError(`Execution route references disabled strategy ${route.strategyId}`)
   }
-  const pairs = pairsByStrategy.get(route.strategyId)
-  if (!pairs || !Object.hasOwn(pairs, route.symbol)) {
-    throw new TypeError(`Execution route references unconfigured symbol ${route.symbol} for ${route.strategyId}`)
+  const pairs = pairsByStrategy.get(normalizedRoute.strategyId)
+  if (!pairs || !Object.hasOwn(pairs, normalizedRoute.symbol)) {
+    throw new TypeError(`Execution route references unconfigured symbol ${normalizedRoute.symbol} for ${normalizedRoute.strategyId}`)
   }
-  if (pairs[route.symbol]?.enabled !== true) {
-    throw new TypeError(`Execution route references disabled market ${route.symbol}`)
+  if (pairs[normalizedRoute.symbol]?.enabled !== true) {
+    throw new TypeError(`Execution route references disabled market ${normalizedRoute.symbol}`)
   }
-  const key = createRouteKey(route)
+  const key = createRouteKey(normalizedRoute)
   if (routeByStrategyMarket.has(key)) {
     throw new TypeError(
-      `Execution routing contains a duplicate route for ${route.strategyId}/${route.symbol}`,
+      `Execution routing contains a duplicate route for ${normalizedRoute.strategyId}/${normalizedRoute.symbol}`,
     )
   }
-  const provider = providerById.get(route.providerInstanceId)
+  const provider = providerById.get(normalizedRoute.providerInstanceId)
   if (!provider) {
     throw new TypeError(
-      `Execution route for ${route.strategyId}/${route.symbol} references unknown provider instance ${route.providerInstanceId}`,
+      `Execution route for ${normalizedRoute.strategyId}/${normalizedRoute.symbol} references unknown provider instance ${normalizedRoute.providerInstanceId}`,
     )
   }
-  const pairEnvironment = pairs[route.symbol].tradingEnvironment
+  const pairEnvironment = pairs[normalizedRoute.symbol].tradingEnvironment
   if (
     pairEnvironment &&
     pairEnvironment !== "both" &&
@@ -149,7 +153,7 @@ function addConfiguredRoute({
       `Execution route for ${route.symbol} uses ${provider.environment}, but the market is configured for ${pairEnvironment}`,
     )
   }
-  routeByStrategyMarket.set(key, route.providerInstanceId)
+  routeByStrategyMarket.set(key, normalizedRoute.providerInstanceId)
 }
 
 function resolveConfiguredRoutes({ configuredRouting,

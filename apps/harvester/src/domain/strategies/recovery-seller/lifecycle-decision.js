@@ -1,7 +1,7 @@
 import {
-  applyRecoverySellerStopGate,
-  createRecoverySellerStopDecision,
-  latchRecoverySellerStop,
+  applyLegacyPositionReducerStopGate,
+  createLegacyPositionReducerStopDecision,
+  latchLegacyPositionReducerStop,
   RECOVERY_SELLER_LIFECYCLE_OUTCOMES,
 } from "./stop-decision.js"
 
@@ -80,7 +80,7 @@ function isValidLifecycleDecision(decision) {
 }
 
 /**
- * Create one immutable, deterministic RS lifecycle outcome.
+ * Create one immutable, deterministic LPR lifecycle outcome.
  *
  * - SUBMIT: permission to hand one eligible new order intent to the shared engine.
  * - WAIT: an acknowledged, known active order remains untouched pending its next update.
@@ -98,7 +98,7 @@ function isValidLifecycleDecision(decision) {
  * @param {{clientOrderId: string, brokerOrderId?: string}} [input.orderIdentity] Existing order identity for WAIT/RECONCILE.
  * @returns {object} Immutable lifecycle decision.
  */
-export function createRecoverySellerLifecycleDecision({
+export function createLegacyPositionReducerLifecycleDecision({
   outcome,
   reasonCode,
   explanation,
@@ -129,8 +129,8 @@ export function createRecoverySellerLifecycleDecision({
 }
 
 function createTransitionStop({ previousDecision, nextDecision }) {
-  return createRecoverySellerStopDecision({
-    explanation: `Unsupported Recovery Seller lifecycle transition ${previousDecision.outcome} → ${nextDecision.outcome}`,
+  return createLegacyPositionReducerStopDecision({
+    explanation: `Unsupported Legacy Position Reducer lifecycle transition ${previousDecision.outcome} → ${nextDecision.outcome}`,
   })
 }
 
@@ -153,22 +153,22 @@ function createTransitionStop({ previousDecision, nextDecision }) {
  * @param {object} input.nextDecision Candidate next lifecycle decision.
  * @returns {{stopState: object, decision: object}} Immutable transition result.
  */
-export function applyRecoverySellerLifecycleTransition({
+export function applyLegacyPositionReducerLifecycleTransition({
   stopState,
   previousDecision,
   nextDecision,
 } = {}) {
   if (!isValidLifecycleDecision(nextDecision)) {
-    const stopDecision = createRecoverySellerStopDecision({
-      explanation: "Recovery Seller policy produced a missing or invalid lifecycle decision",
+    const stopDecision = createLegacyPositionReducerStopDecision({
+      explanation: "Legacy Position Reducer policy produced a missing or invalid lifecycle decision",
     })
-    return applyRecoverySellerStopGate({
+    return applyLegacyPositionReducerStopGate({
       stopState,
       decision: stopDecision,
     })
   }
 
-  const gated = applyRecoverySellerStopGate({
+  const gated = applyLegacyPositionReducerStopGate({
     stopState,
     decision: nextDecision,
   })
@@ -181,17 +181,17 @@ export function applyRecoverySellerLifecycleTransition({
   }
 
   if (!isValidLifecycleDecision(previousDecision)) {
-    const stopDecision = createRecoverySellerStopDecision({
-      explanation: "Recovery Seller lifecycle contains a missing or invalid previous decision",
+    const stopDecision = createLegacyPositionReducerStopDecision({
+      explanation: "Legacy Position Reducer lifecycle contains a missing or invalid previous decision",
     })
-    return applyRecoverySellerStopGate({
+    return applyLegacyPositionReducerStopGate({
       stopState: gated.stopState,
       decision: stopDecision,
     })
   }
 
   if (!ALLOWED_TRANSITIONS[previousDecision.outcome].includes(nextDecision.outcome)) {
-    return applyRecoverySellerStopGate({
+    return applyLegacyPositionReducerStopGate({
       stopState: gated.stopState,
       decision: createTransitionStop({
         previousDecision,
@@ -219,25 +219,25 @@ export function applyRecoverySellerLifecycleTransition({
  * @param {string} input.explanation Diagnostic evidence for operator review.
  * @returns {{stopState: object, stopDecision: object, decision: object}} Immutable STOP and reconciliation result.
  */
-export function createRecoverySellerStopAndReconcileDecision({
+export function createLegacyPositionReducerStopAndReconcileDecision({
   stopState,
   orderIdentity,
   explanation,
 } = {}) {
-  const stopDecision = createRecoverySellerStopDecision({
+  const stopDecision = createLegacyPositionReducerStopDecision({
     explanation,
   })
-  const latchedState = latchRecoverySellerStop({
+  const latchedState = latchLegacyPositionReducerStop({
     state: stopState,
     decision: stopDecision,
   })
-  const reconcileDecision = createRecoverySellerLifecycleDecision({
+  const reconcileDecision = createLegacyPositionReducerLifecycleDecision({
     outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.RECONCILE,
     reasonCode: "RECONCILIATION_REQUIRED_AFTER_GLOBAL_STOP",
     explanation,
     orderIdentity,
   })
-  const gated = applyRecoverySellerLifecycleTransition({
+  const gated = applyLegacyPositionReducerLifecycleTransition({
     stopState: latchedState,
     nextDecision: reconcileDecision,
   })

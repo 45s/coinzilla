@@ -137,7 +137,7 @@ function createWorkflowCalls() {
     cancellations: [],
     evaluations: [],
     buyExecutionPriceReads: [],
-    recoverySellerStops: [],
+    legacyPositionReducerStops: [],
   }
 }
 
@@ -251,11 +251,11 @@ function createWorkflowDependencies({
   updateAggressiveTradingAccounting,
   reconcileAggressiveGridBuyOrderTerminal,
   reconcileAggressiveGridSellOrderTerminal,
-  updateRecoverySellerAccounting,
-  reconcileRecoverySellerMixedSell,
-  latchRecoverySellerStop,
+  updateLegacyPositionReducerAccounting,
+  reconcileLegacyPositionReducerMixedSell,
+  latchLegacyPositionReducerStop,
   refreshAccountSnapshot,
-  getRecoverySellerSellPlan,
+  getLegacyPositionReducerSellPlan,
   cancelAndReconcileRecoverySells,
   evaluateLatestTransition,
 } = {}) {
@@ -278,11 +278,11 @@ function createWorkflowDependencies({
     updateAggressiveTradingAccounting,
     reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal,
-    updateRecoverySellerAccounting,
-    reconcileRecoverySellerMixedSell,
-    latchRecoverySellerStop,
+    updateLegacyPositionReducerAccounting,
+    reconcileLegacyPositionReducerMixedSell,
+    latchLegacyPositionReducerStop,
     refreshAccountSnapshot,
-    getRecoverySellerSellPlan,
+    getLegacyPositionReducerSellPlan,
     ...createWorkflowEventOperations({ calls }),
     resolveRecoveryManagedCancellation: () => false,
     ...createWorkflowTransitionDependencies({
@@ -1128,29 +1128,29 @@ test("uses the registry-enriched provider identity when an exchange update omits
 })
 
 
-test("routes Recovery Seller-owned fills to RS accounting without mutating Conservative accounting", async () => {
-  const recoverySellerOrder = makeOrder({
+test("routes Legacy Position Reducer-owned fills to LPR accounting without mutating Conservative accounting", async () => {
+  const legacyPositionReducerOrder = makeOrder({
     clientOrderId: "h-arbusdt-rs-buy-1",
   })
-  const recoverySellerFill = makeFill({
-    clientOrderId: recoverySellerOrder.clientOrderId,
+  const legacyPositionReducerFill = makeFill({
+    clientOrderId: legacyPositionReducerOrder.clientOrderId,
   })
   const ownership = {
-    clientOrderId: recoverySellerOrder.clientOrderId,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    clientOrderId: legacyPositionReducerOrder.clientOrderId,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "doge-recovery-seller-position",
     purpose: "RECOVERY_BUY",
     cycleId: "doge-recovery-seller-cycle-1",
   }
   const registry = createLifecycleRegistry({
-    currentOrder: recoverySellerOrder,
+    currentOrder: legacyPositionReducerOrder,
     ownership,
   })
-  const recoverySellerAccountingCalls = []
+  const legacyPositionReducerAccountingCalls = []
   const { workflow, calls } = makeWorkflow({
     registry,
-    updateRecoverySellerAccounting: async ({ fill }) => {
-      recoverySellerAccountingCalls.push(fill)
+    updateLegacyPositionReducerAccounting: async ({ fill }) => {
+      legacyPositionReducerAccountingCalls.push(fill)
       return toResult({ data: {
         applied: true,
         duplicate: false,
@@ -1159,42 +1159,42 @@ test("routes Recovery Seller-owned fills to RS accounting without mutating Conse
   })
 
   const result = await workflow.processExecutionFillTransition({
-    order: recoverySellerOrder,
-    fill: recoverySellerFill,
+    order: legacyPositionReducerOrder,
+    fill: legacyPositionReducerFill,
   })
 
-  assert.equal(result.ok, true, "A valid RS-owned canonical fill must be applied through the RS accounting workflow.")
-  assert.deepEqual(recoverySellerAccountingCalls, [recoverySellerFill], "The RS workflow must receive the canonical fill exactly once.")
+  assert.equal(result.ok, true, "A valid LPR-owned canonical fill must be applied through the LPR accounting workflow.")
+  assert.deepEqual(legacyPositionReducerAccountingCalls, [legacyPositionReducerFill], "The LPR workflow must receive the canonical fill exactly once.")
   assert.deepEqual(calls.accounting, [], "An RS fill must never mutate Conservative Portfolio/RecoveryLedger accounting.")
   assert.deepEqual(calls.buyFills, [], "RS BUY fills must not enter Conservative BUY execution totals.")
 })
 
 
 test("stages streamed RS SELL fills for complete terminal mixed-SELL reconciliation", async () => {
-  const recoverySellerOrder = makeOrder({
+  const legacyPositionReducerOrder = makeOrder({
     side: "SELL",
     clientOrderId: "h-arbusdt-rs-sell-1",
   })
-  const recoverySellerFill = makeFill({
+  const legacyPositionReducerFill = makeFill({
     side: "SELL",
-    clientOrderId: recoverySellerOrder.clientOrderId,
+    clientOrderId: legacyPositionReducerOrder.clientOrderId,
   })
   const ownership = {
-    clientOrderId: recoverySellerOrder.clientOrderId,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    clientOrderId: legacyPositionReducerOrder.clientOrderId,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "doge-recovery-seller-position",
     purpose: "RECOVERY_SELL",
     cycleId: "doge-recovery-seller-cycle-1",
   }
   const registry = createLifecycleRegistry({
-    currentOrder: recoverySellerOrder,
+    currentOrder: legacyPositionReducerOrder,
     ownership,
   })
-  const recoverySellerAccountingCalls = []
+  const legacyPositionReducerAccountingCalls = []
   const { workflow, calls } = makeWorkflow({
     registry,
-    updateRecoverySellerAccounting: async ({ fill }) => {
-      recoverySellerAccountingCalls.push(fill)
+    updateLegacyPositionReducerAccounting: async ({ fill }) => {
+      legacyPositionReducerAccountingCalls.push(fill)
       return toResult({ data: {
         applied: true,
         duplicate: false,
@@ -1203,15 +1203,15 @@ test("stages streamed RS SELL fills for complete terminal mixed-SELL reconciliat
   })
 
   const result = await workflow.processExecutionFillTransition({
-    order: recoverySellerOrder,
-    fill: recoverySellerFill,
+    order: legacyPositionReducerOrder,
+    fill: legacyPositionReducerFill,
   })
 
   assert.equal(result.ok, true, "A canonical streamed RS SELL fill must be staged without committing either accounting projection.")
   assert.equal(result.data.stagedForTerminalReconciliation, true, "The staged result must make the terminal mixed-SELL barrier explicit.")
-  assert.deepEqual(calls.sellFills, [recoverySellerFill], "The canonical SELL fill must remain available to complete terminal history reconciliation.")
+  assert.deepEqual(calls.sellFills, [legacyPositionReducerFill], "The canonical SELL fill must remain available to complete terminal history reconciliation.")
   assert.deepEqual(calls.accounting, [], "An RS SELL fill must never be applied to Conservative accounting.")
-  assert.deepEqual(recoverySellerAccountingCalls, [], "The RS mixed-SELL accounting workflow must wait for the complete terminal fill history.")
+  assert.deepEqual(legacyPositionReducerAccountingCalls, [], "The RS mixed-SELL accounting workflow must wait for the complete terminal fill history.")
   assert.deepEqual(calls.pauses, [], "A valid partial RS SELL fill is expected evidence, not an accounting failure.")
 })
 
@@ -1228,7 +1228,7 @@ function createProfitableMixedSellRecorder({ mixedSellReconciliations } = {}) {
   }
 }
 
-function createTerminalRecoverySellerOrderFixture({
+function createTerminalLegacyPositionReducerOrderFixture({
   terminalStatus,
   executedQuantity,
   fillQuantity,
@@ -1258,7 +1258,7 @@ function createTerminalRecoverySellerOrderFixture({
   })
   const ownership = {
     clientOrderId: terminalOrder.clientOrderId,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "doge-recovery-seller-position",
     purpose: "RECOVERY_SELL",
     cycleId: "doge-recovery-seller-cycle-1",
@@ -1271,13 +1271,13 @@ function createTerminalRecoverySellerOrderFixture({
   }
 }
 
-function createTerminalRecoverySellerOrderEventFixture({
+function createTerminalLegacyPositionReducerOrderEventFixture({
   terminalStatus = "FILLED",
   executedQuantity = "1",
   fillQuantity = "1",
   replacementAuthorized = false,
 } = {}) {
-  const orderFixture = createTerminalRecoverySellerOrderFixture({
+  const orderFixture = createTerminalLegacyPositionReducerOrderFixture({
     terminalStatus,
     executedQuantity,
     fillQuantity,
@@ -1290,9 +1290,9 @@ function createTerminalRecoverySellerOrderEventFixture({
   const { workflow, calls, state } = makeWorkflow({
     registry,
     terminalFills: [orderFixture.fill],
-    reconcileRecoverySellerMixedSell: createProfitableMixedSellRecorder({ mixedSellReconciliations }),
-    latchRecoverySellerStop: async (input) => {
-      calls.recoverySellerStops.push(input)
+    reconcileLegacyPositionReducerMixedSell: createProfitableMixedSellRecorder({ mixedSellReconciliations }),
+    latchLegacyPositionReducerStop: async (input) => {
+      calls.legacyPositionReducerStops.push(input)
       return toResult({ data: { durable: true } })
     },
   })
@@ -1310,7 +1310,7 @@ function createTerminalRecoverySellerOrderEventFixture({
 
 async function assertPartialTerminalSellStops({ terminalStatus } = {}) {
   const { terminalOrder, workflow, calls, mixedSellReconciliations } =
-    createTerminalRecoverySellerOrderEventFixture({
+    createTerminalLegacyPositionReducerOrderEventFixture({
       terminalStatus,
       executedQuantity: "0.5",
       fillQuantity: "0.5",
@@ -1323,20 +1323,20 @@ async function assertPartialTerminalSellStops({ terminalStatus } = {}) {
   })
   assert.equal(mixedSellReconciliations.length, 1)
   assert.equal(result.ok, false)
-  assert.equal(calls.recoverySellerStops.length, 1)
-  assert.equal(calls.recoverySellerStops[0].reason, "RS_TERMINAL_SELL_NOT_FILLED_STOP")
-  assert.equal(calls.recoverySellerStops[0].order, terminalOrder)
+  assert.equal(calls.legacyPositionReducerStops.length, 1)
+  assert.equal(calls.legacyPositionReducerStops[0].reason, "RS_TERMINAL_SELL_NOT_FILLED_STOP")
+  assert.equal(calls.legacyPositionReducerStops[0].order, terminalOrder)
   assert.equal(calls.pauses[0].reason, "RS_TERMINAL_SELL_NOT_FILLED_STOP")
   assert.deepEqual(calls.completedCycles, [])
 }
 
-test("durably stops after profitable partial CANCELED and EXPIRED Recovery Seller SELLs", async () => {
+test("durably stops after profitable partial CANCELED and EXPIRED Legacy Position Reducer SELLs", async () => {
   await assertPartialTerminalSellStops({ terminalStatus: "CANCELED" })
   await assertPartialTerminalSellStops({ terminalStatus: "EXPIRED" })
 })
 
 test("reconciles an explicitly repriced partial SELL without latching STOP", async () => {
-  const fixture = createTerminalRecoverySellerOrderEventFixture({
+  const fixture = createTerminalLegacyPositionReducerOrderEventFixture({
     terminalStatus: "CANCELED",
     executedQuantity: "0.5",
     fillQuantity: "0.5",
@@ -1351,7 +1351,7 @@ test("reconciles an explicitly repriced partial SELL without latching STOP", asy
 
   assert.equal(result.ok, true)
   assert.equal(fixture.mixedSellReconciliations.length, 1)
-  assert.equal(fixture.calls.recoverySellerStops.length, 0)
+  assert.equal(fixture.calls.legacyPositionReducerStops.length, 0)
   assert.equal(fixture.calls.pauses.length, 0)
   assert.equal(
     fixture.state.reconciledTerminalOrderClientIds.has(fixture.terminalOrder.clientOrderId),
@@ -1366,7 +1366,7 @@ test("routes terminal RS SELL fill history through mixed accounting without Cons
     workflow,
     calls,
     mixedSellReconciliations,
-  } = createTerminalRecoverySellerOrderEventFixture()
+  } = createTerminalLegacyPositionReducerOrderEventFixture()
   const result = await workflow.processUserDataEventTransition({
     event: {
       eventType: "executionReport",
@@ -1381,7 +1381,7 @@ test("routes terminal RS SELL fill history through mixed accounting without Cons
   assert.deepEqual(calls.completedCycles, [], "RS SELL must never enter Conservative recovery-cycle completion.")
   assert.deepEqual(calls.sellFills, [fill], "The terminal canonical fill must be staged exactly once.")
 })
-function createUnderTargetRecoverySellerOrderEventFixture() {
+function createUnderTargetLegacyPositionReducerOrderEventFixture() {
   const terminalOrder = makeOrder({
     side: "SELL",
     status: "FILLED",
@@ -1400,7 +1400,7 @@ function createUnderTargetRecoverySellerOrderEventFixture() {
     currentOrder: terminalOrder,
     ownership: {
       clientOrderId: terminalOrder.clientOrderId,
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "doge-recovery-seller-position",
       purpose: "RECOVERY_SELL",
       cycleId: "doge-recovery-seller-cycle-under-target-1",
@@ -1409,15 +1409,15 @@ function createUnderTargetRecoverySellerOrderEventFixture() {
   const { workflow, calls } = makeWorkflow({
     registry,
     terminalFills: [fill],
-    reconcileRecoverySellerMixedSell: async () => toResult({
+    reconcileLegacyPositionReducerMixedSell: async () => toResult({
       data: {
         profitability: {
           eligible: false,
         },
       },
     }),
-    latchRecoverySellerStop: async (input) => {
-      calls.recoverySellerStops.push(input)
+    latchLegacyPositionReducerStop: async (input) => {
+      calls.legacyPositionReducerStops.push(input)
       return toResult({
         data: {
           durable: true,
@@ -1433,7 +1433,7 @@ function createUnderTargetRecoverySellerOrderEventFixture() {
 }
 
 test("durably latches global RS STOP after a reconciled FILLED SELL misses profitability", async () => {
-  const { terminalOrder, workflow, calls } = createUnderTargetRecoverySellerOrderEventFixture()
+  const { terminalOrder, workflow, calls } = createUnderTargetLegacyPositionReducerOrderEventFixture()
   const result = await workflow.processUserDataEventTransition({
     event: {
       eventType: "executionReport",
@@ -1443,11 +1443,11 @@ test("durably latches global RS STOP after a reconciled FILLED SELL misses profi
 
   assert.equal(result.ok, false,
     "A FILLED under-target SELL must not be reported as a successful terminal strategy transition.")
-  assert.equal(calls.recoverySellerStops.length, 1,
+  assert.equal(calls.legacyPositionReducerStops.length, 1,
     "The adverse realized-profit result must durably latch account-wide STOP.")
-  assert.equal(calls.recoverySellerStops[0].order, terminalOrder,
+  assert.equal(calls.legacyPositionReducerStops[0].order, terminalOrder,
     "The STOP evidence must identify the exact canonical terminal SELL.")
-  assert.equal(calls.recoverySellerStops[0].reason, "RS_TERMINAL_SELL_PROFITABILITY_STOP",
+  assert.equal(calls.legacyPositionReducerStops[0].reason, "RS_TERMINAL_SELL_PROFITABILITY_STOP",
     "The durable STOP must use the stable under-target terminal reason.")
   assert.equal(calls.pauses[0].reason, "RS_TERMINAL_SELL_PROFITABILITY_STOP",
     "The affected market must also pause when the global STOP is latched.")
@@ -1471,7 +1471,7 @@ test("latches the durable global RS STOP when terminal mixed-SELL reconciliation
     currentOrder: terminalOrder,
     ownership: {
       clientOrderId: terminalOrder.clientOrderId,
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "doge-recovery-seller-position",
       purpose: "RECOVERY_SELL",
       cycleId: "doge-recovery-seller-cycle-stop-1",
@@ -1480,8 +1480,8 @@ test("latches the durable global RS STOP when terminal mixed-SELL reconciliation
   const { workflow, calls } = makeWorkflow({
     registry,
     terminalFills: [fill],
-    latchRecoverySellerStop: async (input) => {
-      calls.recoverySellerStops.push(input)
+    latchLegacyPositionReducerStop: async (input) => {
+      calls.legacyPositionReducerStops.push(input)
       return toResult({
         data: {
           durable: true,
@@ -1498,9 +1498,9 @@ test("latches the durable global RS STOP when terminal mixed-SELL reconciliation
   })
 
   assert.equal(result.ok, false)
-  assert.equal(calls.recoverySellerStops.length, 1)
-  assert.equal(calls.recoverySellerStops[0].order, terminalOrder)
-  assert.equal(calls.recoverySellerStops[0].reason, "RS_TERMINAL_MIXED_SELL_RECONCILIATION_UNAVAILABLE")
+  assert.equal(calls.legacyPositionReducerStops.length, 1)
+  assert.equal(calls.legacyPositionReducerStops[0].order, terminalOrder)
+  assert.equal(calls.legacyPositionReducerStops[0].reason, "RS_TERMINAL_MIXED_SELL_RECONCILIATION_UNAVAILABLE")
   assert.equal(calls.pauses[0].reason, "RS_TERMINAL_MIXED_SELL_RECONCILIATION_UNAVAILABLE")
 })
 
@@ -1533,7 +1533,7 @@ test("fails closed for a registered order owned by an unsupported strategy", asy
   assert.equal(calls.pauses[0]?.reason, "EXECUTION_ACCOUNTING_FAILED", "Unsupported attribution must fail closed.")
 })
 
-function createRejectedRecoverySellerOrderEventFixture() {
+function createRejectedLegacyPositionReducerOrderEventFixture() {
   const previousOrder = makeOrder({
     side: "SELL",
     status: "OPEN",
@@ -1554,7 +1554,7 @@ function createRejectedRecoverySellerOrderEventFixture() {
     currentOrder: previousOrder,
     ownership: {
       clientOrderId: previousOrder.clientOrderId,
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "doge-recovery-seller-position",
       purpose: "RECOVERY_SELL",
       cycleId: "doge-recovery-seller-cycle-rejected-1",
@@ -1564,7 +1564,7 @@ function createRejectedRecoverySellerOrderEventFixture() {
   const { workflow, calls } = makeWorkflow({
     registry,
     terminalFills: [],
-    reconcileRecoverySellerMixedSell: async (input) => {
+    reconcileLegacyPositionReducerMixedSell: async (input) => {
       mixedSellReconciliations.push(input)
       return toResult({
         data: {
@@ -1573,8 +1573,8 @@ function createRejectedRecoverySellerOrderEventFixture() {
         },
       })
     },
-    latchRecoverySellerStop: async (input) => {
-      calls.recoverySellerStops.push(input)
+    latchLegacyPositionReducerStop: async (input) => {
+      calls.legacyPositionReducerStops.push(input)
       return toResult({ data: { durable: true } })
     },
   })
@@ -1588,7 +1588,7 @@ function createRejectedRecoverySellerOrderEventFixture() {
 
 test("routes a zero-fill REJECTED RS SELL through terminal mixed accounting without cycle completion", async () => {
   const { terminalOrder, workflow, calls, mixedSellReconciliations } =
-    createRejectedRecoverySellerOrderEventFixture()
+    createRejectedLegacyPositionReducerOrderEventFixture()
   const result = await workflow.processUserDataEventTransition({
     event: {
       eventType: "executionReport",
@@ -1597,8 +1597,8 @@ test("routes a zero-fill REJECTED RS SELL through terminal mixed accounting with
   })
 
   assert.equal(result.ok, false, "A zero-fill REJECTED RS SELL must fail closed and latch STOP.")
-  assert.equal(calls.recoverySellerStops.length, 1)
-  assert.equal(calls.recoverySellerStops[0].reason, "RS_TERMINAL_SELL_NOT_FILLED_STOP")
+  assert.equal(calls.legacyPositionReducerStops.length, 1)
+  assert.equal(calls.legacyPositionReducerStops[0].reason, "RS_TERMINAL_SELL_NOT_FILLED_STOP")
   assert.equal(calls.pauses[0].reason, "RS_TERMINAL_SELL_NOT_FILLED_STOP")
   assert.equal(mixedSellReconciliations.length, 1)
   assert.deepEqual(mixedSellReconciliations[0].canonicalFills, [])
@@ -1842,7 +1842,7 @@ test("reconciles GC grid SELL fills before releasing the originating lot", async
 })
 
 
-function createRecoverySellerFilledBuyEventFixture() {
+function createLegacyPositionReducerFilledBuyEventFixture() {
   const clientOrderId = "h-arbusdt-rs-buy-terminal-reevaluate"
   const brokerOrderId = "broker-rs-buy-terminal-reevaluate"
   const pendingOrder = makeOrder({
@@ -1867,7 +1867,7 @@ function createRecoverySellerFilledBuyEventFixture() {
   })
   const ownership = {
     clientOrderId,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "doge-recovery-seller-position",
     purpose: "RECOVERY_BUY",
     cycleId: "doge-recovery-seller-cycle-1",
@@ -1876,12 +1876,12 @@ function createRecoverySellerFilledBuyEventFixture() {
     currentOrder: pendingOrder,
     ownership,
   })
-  const recoverySellerAccountingCalls = []
+  const legacyPositionReducerAccountingCalls = []
   const { workflow, state } = makeWorkflow({
     registry,
     terminalFills: [fill],
-    updateRecoverySellerAccounting: async ({ fill: accountedFill }) => {
-      recoverySellerAccountingCalls.push(accountedFill)
+    updateLegacyPositionReducerAccounting: async ({ fill: accountedFill }) => {
+      legacyPositionReducerAccountingCalls.push(accountedFill)
       return toResult({
         data: {
           applied: true,
@@ -1894,13 +1894,13 @@ function createRecoverySellerFilledBuyEventFixture() {
     clientOrderId,
     filledOrder,
     fill,
-    recoverySellerAccountingCalls,
+    legacyPositionReducerAccountingCalls,
     workflow,
     state,
   }
 }
 
-function createRecoverySellerSameTargetRegistry({ buyOrder, sellOrder } = {}) {
+function createLegacyPositionReducerSameTargetRegistry({ buyOrder, sellOrder } = {}) {
   const orders = new Map([
     [buyOrder.clientOrderId, buyOrder],
     [sellOrder.clientOrderId, sellOrder],
@@ -1910,14 +1910,14 @@ function createRecoverySellerSameTargetRegistry({ buyOrder, sellOrder } = {}) {
   const ownership = new Map([
     [buyOrder.clientOrderId, {
       clientOrderId: buyOrder.clientOrderId,
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId,
       purpose: "RECOVERY_BUY",
       cycleId,
     }],
     [sellOrder.clientOrderId, {
       clientOrderId: sellOrder.clientOrderId,
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId,
       purpose: "RECOVERY_SELL",
       cycleId,
@@ -1947,16 +1947,16 @@ function createRecoverySellerSameTargetRegistry({ buyOrder, sellOrder } = {}) {
   };
 }
 
-function createRecoverySellerSameTargetWorkflow({
+function createLegacyPositionReducerSameTargetWorkflow({
   registry,
   buyClientOrderId,
   sellClientOrderId,
   refreshAccountSnapshot,
-  getRecoverySellerSellPlan,
+  getLegacyPositionReducerSellPlan,
   cancelAndReconcileRecoverySells,
   evaluateLatestTransition,
   isStopping,
-  latchRecoverySellerStop,
+  latchLegacyPositionReducerStop,
 } = {}) {
   const accountRefreshes = [];
   const sellPlanReads = [];
@@ -1964,7 +1964,7 @@ function createRecoverySellerSameTargetWorkflow({
     registry,
     isCurrentProcessClientOrderId: (clientOrderId) =>
       [buyClientOrderId, sellClientOrderId].includes(clientOrderId),
-    updateRecoverySellerAccounting: async () => toResult({
+    updateLegacyPositionReducerAccounting: async () => toResult({
       data: {
         applied: true,
         duplicate: false,
@@ -1974,7 +1974,7 @@ function createRecoverySellerSameTargetWorkflow({
       accountRefreshes.push(input);
       return toResult({ data: { refreshed: true } });
     }),
-    getRecoverySellerSellPlan: getRecoverySellerSellPlan ?? (async (input) => {
+    getLegacyPositionReducerSellPlan: getLegacyPositionReducerSellPlan ?? (async (input) => {
       sellPlanReads.push(input);
       return toResult({
         data: {
@@ -1992,7 +1992,7 @@ function createRecoverySellerSameTargetWorkflow({
     cancelAndReconcileRecoverySells,
     evaluateLatestTransition,
     isStopping,
-    latchRecoverySellerStop,
+    latchLegacyPositionReducerStop,
   });
   return {
     ...runtime,
@@ -2001,7 +2001,7 @@ function createRecoverySellerSameTargetWorkflow({
   };
 }
 
-function createRecoverySellerSameTargetFixture(options = {}) {
+function createLegacyPositionReducerSameTargetFixture(options = {}) {
   const buyClientOrderId = "h-arbusdt-rs-buy-same-target";
   const pendingBuyOrder = makeOrder({
     status: "OPEN",
@@ -2031,12 +2031,12 @@ function createRecoverySellerSameTargetFixture(options = {}) {
     clientOrderId: buyClientOrderId,
     brokerOrderId: "broker-rs-buy-same-target",
   });
-  const { registry, orders } = createRecoverySellerSameTargetRegistry({
+  const { registry, orders } = createLegacyPositionReducerSameTargetRegistry({
     buyOrder: pendingBuyOrder,
     sellOrder: activeSellOrder,
   });
   return {
-    ...createRecoverySellerSameTargetWorkflow({
+    ...createLegacyPositionReducerSameTargetWorkflow({
       ...options,
       registry,
       buyClientOrderId,
@@ -2049,7 +2049,7 @@ function createRecoverySellerSameTargetFixture(options = {}) {
   };
 }
 
-test("keeps the active Recovery Seller SELL when a BUY fill leaves its target unchanged", async () => {
+test("keeps the active Legacy Position Reducer SELL when a BUY fill leaves its target unchanged", async () => {
   const {
     workflow,
     calls,
@@ -2059,7 +2059,7 @@ test("keeps the active Recovery Seller SELL when a BUY fill leaves its target un
     partialBuyOrder,
     fill,
     orders,
-  } = createRecoverySellerSameTargetFixture();
+  } = createLegacyPositionReducerSameTargetFixture();
   const result = await workflow.processUserDataEventTransition({
     event: {
       eventType: "executionReport",
@@ -2080,7 +2080,7 @@ test("keeps the active Recovery Seller SELL when a BUY fill leaves its target un
 });
 
 
-test("reconciles an UNKNOWN active Recovery Seller SELL before preserving an unchanged target", async () => {
+test("reconciles an UNKNOWN active Legacy Position Reducer SELL before preserving an unchanged target", async () => {
   const reconciliationCalls = []
   const canonicalOpenSell = makeOrder({
     side: "SELL",
@@ -2090,7 +2090,7 @@ test("reconciles an UNKNOWN active Recovery Seller SELL before preserving an unc
     clientOrderId: "h-arbusdt-rs-sell-same-target",
     brokerOrderId: "broker-rs-sell-same-target",
   })
-  const fixture = createRecoverySellerSameTargetFixture({
+  const fixture = createLegacyPositionReducerSameTargetFixture({
     activeSellStatus: "UNKNOWN",
     cancelAndReconcileRecoverySells: async (input) => {
       reconciliationCalls.push(input)
@@ -2114,7 +2114,7 @@ test("reconciles an UNKNOWN active Recovery Seller SELL before preserving an unc
     "An UNKNOWN SELL must be canonically reconciled before its target can be preserved.")
   assert.equal(reconciliationCalls[0].reconcileOnly, true,
     "An unchanged UNKNOWN SELL must be resolved without requesting cancellation.")
-  assert.equal(reconciliationCalls[0].strategyId, "RS_recoverySeller")
+  assert.equal(reconciliationCalls[0].strategyId, "legacy-position-reducer")
   assert.equal(typeof reconciliationCalls[0].positionId, "string")
   assert.equal(typeof reconciliationCalls[0].cycleId, "string")
   assert.equal(result.ok, true)
@@ -2124,8 +2124,8 @@ test("reconciles an UNKNOWN active Recovery Seller SELL before preserving an unc
   assert.equal(fixture.orders.get(fixture.buyClientOrderId).status, "PARTIALLY_FILLED")
 })
 
-test("fails closed when an UNKNOWN active Recovery Seller SELL cannot be canonically reconciled", async () => {
-  const fixture = createRecoverySellerSameTargetFixture({
+test("fails closed when an UNKNOWN active Legacy Position Reducer SELL cannot be canonically reconciled", async () => {
+  const fixture = createLegacyPositionReducerSameTargetFixture({
     activeSellStatus: "UNKNOWN",
     cancelAndReconcileRecoverySells: async () => ({
       ok: false,
@@ -2150,8 +2150,8 @@ test("fails closed when an UNKNOWN active Recovery Seller SELL cannot be canonic
 })
 
 
-test("fails closed when refreshing the account snapshot for a Recovery Seller BUY fill fails", async () => {
-  const fixture = createRecoverySellerSameTargetFixture({
+test("fails closed when refreshing the account snapshot for a Legacy Position Reducer BUY fill fails", async () => {
+  const fixture = createLegacyPositionReducerSameTargetFixture({
     refreshAccountSnapshot: async () => ({
       ok: false,
       errors: [new Error("account snapshot refresh failed")],
@@ -2171,9 +2171,9 @@ test("fails closed when refreshing the account snapshot for a Recovery Seller BU
   assert.deepEqual(fixture.calls.cancellations, [])
 })
 
-test("fails closed when the Recovery Seller SELL-plan preview fails", async () => {
-  const fixture = createRecoverySellerSameTargetFixture({
-    getRecoverySellerSellPlan: async () => ({
+test("fails closed when the Legacy Position Reducer SELL-plan preview fails", async () => {
+  const fixture = createLegacyPositionReducerSameTargetFixture({
+    getLegacyPositionReducerSellPlan: async () => ({
       ok: false,
       errors: [new Error("SELL-plan preview unavailable")],
     }),
@@ -2194,8 +2194,8 @@ test("fails closed when the Recovery Seller SELL-plan preview fails", async () =
 
 test("latches STOP and preserves active SELL coverage when no replacement plan is eligible", async () => {
   const stopCalls = []
-  const fixture = createRecoverySellerSameTargetFixture({
-    getRecoverySellerSellPlan: async () => toResult({
+  const fixture = createLegacyPositionReducerSameTargetFixture({
+    getLegacyPositionReducerSellPlan: async () => toResult({
       data: {
         sellDecision: {
           decision: {
@@ -2205,7 +2205,7 @@ test("latches STOP and preserves active SELL coverage when no replacement plan i
         },
       },
     }),
-    latchRecoverySellerStop: async (input) => {
+    latchLegacyPositionReducerStop: async (input) => {
       stopCalls.push(input)
       return toResult({ data: { durable: true } })
     },
@@ -2226,7 +2226,7 @@ test("latches STOP and preserves active SELL coverage when no replacement plan i
   assert.equal(result.data.recoverySellReplanPending, true,
     "The Position must retain an explicit pending SELL-replan state.")
   assert.equal(stopCalls.length, 1,
-    "The ineligible target must durably latch the Recovery Seller STOP.")
+    "The ineligible target must durably latch the Legacy Position Reducer STOP.")
   assert.equal(stopCalls[0].reason, "SELL_TARGET_NOT_ELIGIBLE",
     "The STOP must identify why replacement planning was refused.")
   assert.deepEqual(fixture.calls.cancellations, [],
@@ -2242,8 +2242,8 @@ test("latches STOP and preserves active SELL coverage when no replacement plan i
 })
 
 test("fails closed when an ineligible SELL target has no durable STOP workflow", async () => {
-  const fixture = createRecoverySellerSameTargetFixture({
-    getRecoverySellerSellPlan: async () => toResult({
+  const fixture = createLegacyPositionReducerSameTargetFixture({
+    getLegacyPositionReducerSellPlan: async () => toResult({
       data: {
         sellDecision: {
           decision: {
@@ -2269,8 +2269,8 @@ test("fails closed when an ineligible SELL target has no durable STOP workflow",
 })
 
 test("fails closed when persisting the ineligible-target STOP throws", async () => {
-  const fixture = createRecoverySellerSameTargetFixture({
-    getRecoverySellerSellPlan: async () => toResult({
+  const fixture = createLegacyPositionReducerSameTargetFixture({
+    getLegacyPositionReducerSellPlan: async () => toResult({
       data: {
         sellDecision: {
           decision: {
@@ -2280,7 +2280,7 @@ test("fails closed when persisting the ineligible-target STOP throws", async () 
         },
       },
     }),
-    latchRecoverySellerStop: async () => {
+    latchLegacyPositionReducerStop: async () => {
       throw new Error("durable STOP write failed")
     },
   })
@@ -2299,8 +2299,8 @@ test("fails closed when persisting the ineligible-target STOP throws", async () 
 })
 
 test("fails closed when the ineligible-target STOP is not durably acknowledged", async () => {
-  const fixture = createRecoverySellerSameTargetFixture({
-    getRecoverySellerSellPlan: async () => toResult({
+  const fixture = createLegacyPositionReducerSameTargetFixture({
+    getLegacyPositionReducerSellPlan: async () => toResult({
       data: {
         sellDecision: {
           decision: {
@@ -2310,7 +2310,7 @@ test("fails closed when the ineligible-target STOP is not durably acknowledged",
         },
       },
     }),
-    latchRecoverySellerStop: async () => toResult({
+    latchLegacyPositionReducerStop: async () => toResult({
       data: { durable: false },
     }),
   })
@@ -2325,7 +2325,7 @@ test("fails closed when the ineligible-target STOP is not durably acknowledged",
 
   assert.equal(result.ok, false)
   assert.match(result.errors[0].message, /not durably acknowledged/)
-  assert.equal(result.errors[0].name, "RecoverySellerStopAcknowledgementError",
+  assert.equal(result.errors[0].name, "LegacyPositionReducerStopAcknowledgementError",
     "A non-durable RS STOP acknowledgement must expose its owning typed failure.")
   assert.equal(result.errors[0].code, "HARVESTER_RECOVERY_SELLER_STOP_NOT_DURABLE",
     "A non-durable RS STOP acknowledgement must expose a stable diagnostic code.")
@@ -2334,8 +2334,8 @@ test("fails closed when the ineligible-target STOP is not durably acknowledged",
   assert.deepEqual(fixture.calls.cancellations, [])
 })
 
-test("defers Recovery Seller BUY-fill repricing while shutdown is active", async () => {
-  const fixture = createRecoverySellerSameTargetFixture({
+test("defers Legacy Position Reducer BUY-fill repricing while shutdown is active", async () => {
+  const fixture = createLegacyPositionReducerSameTargetFixture({
     isStopping: () => true,
   })
   const result = await fixture.workflow.processUserDataEventTransition({
@@ -2354,9 +2354,9 @@ test("defers Recovery Seller BUY-fill repricing while shutdown is active", async
   assert.deepEqual(fixture.calls.cancellations, [])
 })
 
-test("retains a deferred Recovery Seller replacement when SELL cancellation is not yet final", async () => {
-  const fixture = createRecoverySellerSameTargetFixture({
-    getRecoverySellerSellPlan: async () => toResult({
+test("retains a deferred Legacy Position Reducer replacement when SELL cancellation is not yet final", async () => {
+  const fixture = createLegacyPositionReducerSameTargetFixture({
+    getLegacyPositionReducerSellPlan: async () => toResult({
       data: {
         sellDecision: {
           decision: { outcome: "SUBMIT" },
@@ -2386,15 +2386,15 @@ test("retains a deferred Recovery Seller replacement when SELL cancellation is n
   assert.equal(result.data.reevaluate, false)
 })
 
-test("requests immediate Recovery Seller reevaluation after a fully reconciled BUY fill", async () => {
+test("requests immediate Legacy Position Reducer reevaluation after a fully reconciled BUY fill", async () => {
   const {
     clientOrderId,
     filledOrder,
     fill,
-    recoverySellerAccountingCalls,
+    legacyPositionReducerAccountingCalls,
     workflow,
     state,
-  } = createRecoverySellerFilledBuyEventFixture()
+  } = createLegacyPositionReducerFilledBuyEventFixture()
 
   const result = await workflow.processUserDataEventTransition({
     event: {
@@ -2405,20 +2405,20 @@ test("requests immediate Recovery Seller reevaluation after a fully reconciled B
     },
   })
 
-  assert.equal(result.ok, true, "A fully filled Recovery Seller BUY must pass complete canonical fill reconciliation.")
-  assert.equal(result.data.reevaluate, true, "A terminal Recovery Seller BUY must request evaluation after its inventory is accounted.")
-  assert.deepEqual(recoverySellerAccountingCalls, [fill], "The canonical BUY fill must be applied through Recovery Seller accounting exactly once.")
+  assert.equal(result.ok, true, "A fully filled Legacy Position Reducer BUY must pass complete canonical fill reconciliation.")
+  assert.equal(result.data.reevaluate, true, "A terminal Legacy Position Reducer BUY must request evaluation after its inventory is accounted.")
+  assert.deepEqual(legacyPositionReducerAccountingCalls, [fill], "The canonical BUY fill must be applied through Legacy Position Reducer accounting exactly once.")
   assert.equal(state.registry.getOrder({ clientOrderId }).status, "FILLED", "The shared order registry must expose the terminal BUY state before reevaluation.")
 })
 
 test("refreshes account custody again when the stale SELL cancellation path is already reconciled", async () => {
   const refreshes = []
-  const fixture = createRecoverySellerSameTargetFixture({
+  const fixture = createLegacyPositionReducerSameTargetFixture({
     refreshAccountSnapshot: async (input) => {
       refreshes.push(input.reason)
       return toResult({ data: { refreshed: true } })
     },
-    getRecoverySellerSellPlan: async () => toResult({
+    getLegacyPositionReducerSellPlan: async () => toResult({
       data: {
         sellDecision: {
           decision: { outcome: "SUBMIT" },
@@ -2452,15 +2452,15 @@ test("refreshes account custody again when the stale SELL cancellation path is a
   assert.equal(result.data.reevaluate, true)
 })
 
-test("defers Recovery Seller BUY reevaluation while authoritative recovery is active", async () => {
+test("defers Legacy Position Reducer BUY reevaluation while authoritative recovery is active", async () => {
   const {
     clientOrderId,
     filledOrder,
     fill,
-    recoverySellerAccountingCalls,
+    legacyPositionReducerAccountingCalls,
     workflow,
     state,
-  } = createRecoverySellerFilledBuyEventFixture()
+  } = createLegacyPositionReducerFilledBuyEventFixture()
 
   const result = await workflow.processUserDataEventTransition({
     event: {
@@ -2472,15 +2472,15 @@ test("defers Recovery Seller BUY reevaluation while authoritative recovery is ac
     recoveryMode: true,
   })
 
-  assert.equal(result.ok, true, "A fully filled Recovery Seller BUY must remain valid during authoritative recovery.")
+  assert.equal(result.ok, true, "A fully filled Legacy Position Reducer BUY must remain valid during authoritative recovery.")
   assert.notEqual(result.data.reevaluate, true, "Recovery mode must not trigger a strategy evaluation before reconciliation barriers complete.")
   assert.equal(result.data.recoveryReplacementDeferred, true, "The BUY fill must leave an explicit deferred reevaluation outcome.")
   assert.equal(state.deferredEvaluations.has(filledOrder.market.symbol), true, "The market must be queued for reevaluation after recovery completes.")
-  assert.deepEqual(recoverySellerAccountingCalls, [fill], "The canonical BUY fill must still be accounted exactly once during recovery.")
+  assert.deepEqual(legacyPositionReducerAccountingCalls, [fill], "The canonical BUY fill must still be accounted exactly once during recovery.")
   assert.equal(state.registry.getOrder({ clientOrderId }).status, "FILLED", "The shared order registry must retain the terminal BUY state during recovery.")
 })
 
-function createRecoverySellerPartialBuyEventFixture() {
+function createLegacyPositionReducerPartialBuyEventFixture() {
   const clientOrderId = "h-arbusdt-rs-buy-partial-recovery"
   const brokerOrderId = "broker-rs-buy-partial-recovery"
   const pendingOrder = makeOrder({
@@ -2505,7 +2505,7 @@ function createRecoverySellerPartialBuyEventFixture() {
   })
   const ownership = {
     clientOrderId,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "doge-recovery-seller-position-partial",
     purpose: "RECOVERY_BUY",
     cycleId: "doge-recovery-seller-cycle-partial",
@@ -2514,11 +2514,11 @@ function createRecoverySellerPartialBuyEventFixture() {
     currentOrder: pendingOrder,
     ownership,
   })
-  const recoverySellerAccountingCalls = []
+  const legacyPositionReducerAccountingCalls = []
   const runtime = makeWorkflow({
     registry,
-    updateRecoverySellerAccounting: async ({ fill: accountedFill }) => {
-      recoverySellerAccountingCalls.push(accountedFill)
+    updateLegacyPositionReducerAccounting: async ({ fill: accountedFill }) => {
+      legacyPositionReducerAccountingCalls.push(accountedFill)
       return toResult({
         data: {
           applied: true,
@@ -2531,19 +2531,19 @@ function createRecoverySellerPartialBuyEventFixture() {
     ...runtime,
     partialOrder,
     fill,
-    recoverySellerAccountingCalls,
+    legacyPositionReducerAccountingCalls,
   }
 }
 
-test("defers partial Recovery Seller BUY repricing while authoritative recovery is active", async () => {
+test("defers partial Legacy Position Reducer BUY repricing while authoritative recovery is active", async () => {
   const {
     workflow,
     state,
     calls,
     partialOrder,
     fill,
-    recoverySellerAccountingCalls,
-  } = createRecoverySellerPartialBuyEventFixture()
+    legacyPositionReducerAccountingCalls,
+  } = createLegacyPositionReducerPartialBuyEventFixture()
   const result = await workflow.processUserDataEventTransition({
     event: {
       eventType: "executionReport",
@@ -2558,5 +2558,5 @@ test("defers partial Recovery Seller BUY repricing while authoritative recovery 
   assert.equal(result.data.recoverySellReplanPending, true)
   assert.equal(state.deferredEvaluations.has(partialOrder.market.symbol), true)
   assert.deepEqual(calls.evaluations, [])
-  assert.deepEqual(recoverySellerAccountingCalls, [fill])
+  assert.deepEqual(legacyPositionReducerAccountingCalls, [fill])
 })

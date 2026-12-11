@@ -9,15 +9,15 @@ import {
 } from "@coinzilla/utils"
 import { calculateInitialBuyPrice } from "../conservative/initial-buy-price.js"
 import { StrategyId } from "../strategy-ids.js"
-import { assertRecoverySellerCycleState } from "./cycle-state.js"
+import { assertLegacyPositionReducerCycleState } from "./cycle-state.js"
 import {
-  applyRecoverySellerLifecycleTransition,
-  createRecoverySellerLifecycleDecision,
-  createRecoverySellerStopAndReconcileDecision,
+  applyLegacyPositionReducerLifecycleTransition,
+  createLegacyPositionReducerLifecycleDecision,
+  createLegacyPositionReducerStopAndReconcileDecision,
 } from "./lifecycle-decision.js"
 import {
-  applyRecoverySellerStopGate,
-  createRecoverySellerStopDecision,
+  applyLegacyPositionReducerStopGate,
+  createLegacyPositionReducerStopDecision,
   RECOVERY_SELLER_LIFECYCLE_OUTCOMES,
 } from "./stop-decision.js"
 
@@ -78,13 +78,13 @@ function getRuleAmount({ marketMetadata, type, required = true }) {
 
 function validatePositionId({ cycleState }) {
   if (typeof cycleState?.positionId !== "string" || !cycleState.positionId.trim()) {
-    throw new TypeError("Recovery Seller BUY policy requires a stable positionId")
+    throw new TypeError("Legacy Position Reducer BUY policy requires a stable positionId")
   }
 }
 
 function validateMarketPrice({ marketPrice }) {
   if (!marketPrice || typeof marketPrice.symbol !== "string" || !marketPrice.symbol.trim()) {
-    throw new TypeError("Recovery Seller BUY policy requires a market symbol")
+    throw new TypeError("Legacy Position Reducer BUY policy requires a market symbol")
   }
   assertPositiveDecimal({
     value: marketPrice.price,
@@ -94,7 +94,7 @@ function validateMarketPrice({ marketPrice }) {
 
 function validatePairConfig({ pairConfig }) {
   if (!pairConfig || typeof pairConfig !== "object" || Array.isArray(pairConfig)) {
-    throw new TypeError("Recovery Seller BUY policy requires pairConfig")
+    throw new TypeError("Legacy Position Reducer BUY policy requires pairConfig")
   }
   assertPositiveDecimal({
     value: String(pairConfig.orderQuantity),
@@ -120,13 +120,13 @@ function validatePairConfig({ pairConfig }) {
 
 function validateMarketMetadata({ marketPrice, marketMetadata }) {
   if (!marketMetadata?.market || marketMetadata.market.symbol !== marketPrice.symbol) {
-    throw new TypeError("Recovery Seller BUY policy requires matching canonical market metadata")
+    throw new TypeError("Legacy Position Reducer BUY policy requires matching canonical market metadata")
   }
   if (typeof marketMetadata.orderType !== "string" || !marketMetadata.orderType.trim()) {
-    throw new TypeError("Recovery Seller BUY policy requires a configured orderType")
+    throw new TypeError("Legacy Position Reducer BUY policy requires a configured orderType")
   }
   if (!Array.isArray(marketMetadata.tradingRules?.constraints)) {
-    throw new TypeError("Recovery Seller BUY policy requires normalized exchange trading rules")
+    throw new TypeError("Legacy Position Reducer BUY policy requires normalized exchange trading rules")
   }
 }
 
@@ -134,7 +134,7 @@ function validateReadinessFlags({ strategyStopped, marketPaused, reconciliationC
   if (typeof strategyStopped !== "boolean" ||
       typeof marketPaused !== "boolean" ||
       typeof reconciliationComplete !== "boolean") {
-    throw new TypeError("Recovery Seller BUY policy requires explicit strategy, market and reconciliation readiness flags")
+    throw new TypeError("Legacy Position Reducer BUY policy requires explicit strategy, market and reconciliation readiness flags")
   }
 }
 
@@ -148,7 +148,7 @@ function validateRecoveryAccounting({
   const recoverySpent = hasRecoveryPosition ? recoveryPosition.spent : "0"
   if (hasRecoveryPosition) {
     if (recoveryPosition.positionId !== cycleState.positionId) {
-      throw new Error("Recovery Seller Position identity does not match the current cycle ownership")
+      throw new Error("Legacy Position Reducer Position identity does not match the current cycle ownership")
     }
     assertPositiveDecimal({
       value: recoveryPosition.quantity,
@@ -172,14 +172,14 @@ function validateRecoveryAccounting({
         left: cumulativeNetSellProceeds,
         right: "0",
       }) > 0) {
-    throw new Error("Recovery Seller has SELL proceeds without a recovery Position")
+    throw new Error("Legacy Position Reducer has SELL proceeds without a recovery Position")
   }
   if (cycleState.status === "ACCUMULATING" &&
       compareDecimal({
         left: cumulativeNetSellProceeds,
         right: "0",
       }) > 0) {
-    throw new Error("Recovery Seller accumulating cycle cannot already contain SELL proceeds")
+    throw new Error("Legacy Position Reducer accumulating cycle cannot already contain SELL proceeds")
   }
   return {
     recoverySpent,
@@ -260,7 +260,7 @@ function validateInput({
     reconciliationComplete,
   })
   if (!Array.isArray(activeOrders)) {
-    throw new TypeError("Recovery Seller BUY policy activeOrders must be an array")
+    throw new TypeError("Legacy Position Reducer BUY policy activeOrders must be an array")
   }
   const recoveryAccounting = validateRecoveryAccounting({
     recoveryPosition,
@@ -277,10 +277,10 @@ function validateInput({
 }
 
 function createStopResult({ stopState, explanation }) {
-  const stopDecision = createRecoverySellerStopDecision({
+  const stopDecision = createLegacyPositionReducerStopDecision({
     explanation,
   })
-  const gated = applyRecoverySellerStopGate({
+  const gated = applyLegacyPositionReducerStopGate({
     stopState,
     decision: stopDecision,
   })
@@ -299,13 +299,13 @@ function createStopAndReconcileIfOrderExists({
 }) {
   if (Array.isArray(activeOrders)) {
     const [existingOrder] = activeOrders.filter((order) =>
-      order?.ownership?.strategyId === StrategyId.RECOVERY_SELLER &&
+      order?.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
       order?.market?.symbol === symbol &&
       typeof order.clientOrderId === "string" &&
       order.clientOrderId.trim(),
     )
     if (existingOrder) {
-      return createRecoverySellerStopAndReconcileDecision({
+      return createLegacyPositionReducerStopAndReconcileDecision({
         stopState,
         orderIdentity: {
           clientOrderId: existingOrder.clientOrderId,
@@ -329,7 +329,7 @@ function hasValidOrderOwnership({ order, cycleState }) {
   const expectedPurpose = order.side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
   return Boolean(
     order.ownership &&
-    order.ownership.strategyId === StrategyId.RECOVERY_SELLER &&
+    order.ownership.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
     order.ownership.cycleId === cycleState.cycleId &&
     order.ownership.positionId === cycleState.positionId &&
     typeof order.ownership.positionId === "string" &&
@@ -340,7 +340,7 @@ function hasValidOrderOwnership({ order, cycleState }) {
 
 function findBlockingOrders({ activeOrders, symbol, cycleState }) {
   if (!Array.isArray(activeOrders)) {
-    throw new TypeError("Recovery Seller activeOrders must be an array")
+    throw new TypeError("Legacy Position Reducer activeOrders must be an array")
   }
   for (const order of activeOrders) {
     if (!order || typeof order !== "object" || Array.isArray(order) ||
@@ -351,7 +351,7 @@ function findBlockingOrders({ activeOrders, symbol, cycleState }) {
           order,
           cycleState,
         })) {
-      throw new Error("Recovery Seller received a malformed, unowned or unsupported active-order snapshot")
+      throw new Error("Legacy Position Reducer received a malformed, unowned or unsupported active-order snapshot")
     }
   }
   return activeOrders.filter((order) => order.market.symbol === symbol)
@@ -359,7 +359,7 @@ function findBlockingOrders({ activeOrders, symbol, cycleState }) {
 
 function createCycleReconciliationResult({ stopState, orderIdentity, explanation }) {
   if (orderIdentity?.clientOrderId) {
-    return createRecoverySellerStopAndReconcileDecision({
+    return createLegacyPositionReducerStopAndReconcileDecision({
       stopState,
       orderIdentity,
       explanation,
@@ -372,7 +372,7 @@ function createCycleReconciliationResult({ stopState, orderIdentity, explanation
 }
 
 function createWaitDecision({ stopState, previousDecision, order, reasonCode, explanation }) {
-  const decision = createRecoverySellerLifecycleDecision({
+  const decision = createLegacyPositionReducerLifecycleDecision({
     outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.WAIT,
     reasonCode,
     explanation,
@@ -381,7 +381,7 @@ function createWaitDecision({ stopState, previousDecision, order, reasonCode, ex
       brokerOrderId: order.brokerOrderId,
     },
   })
-  return applyRecoverySellerLifecycleTransition({
+  return applyLegacyPositionReducerLifecycleTransition({
     stopState,
     previousDecision,
     nextDecision: decision,
@@ -408,18 +408,18 @@ function resolveClosedOrUnresolvedCycle({ stopState, previousDecision, blockingO
     return createCycleReconciliationResult({
       stopState,
       orderIdentity: getOrderIdentity(order),
-      explanation: "Recovery Seller has an active order after its cycle became terminal or unresolved",
+      explanation: "Legacy Position Reducer has an active order after its cycle became terminal or unresolved",
     })
   }
   const isClosed = cycleState.status === "CLOSED"
-  const decision = createRecoverySellerLifecycleDecision({
+  const decision = createLegacyPositionReducerLifecycleDecision({
     outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.BLOCK,
     reasonCode: isClosed ? "CYCLE_CLOSED" : "CYCLE_UNRESOLVED",
     explanation: isClosed
-      ? "The prior Recovery Seller cycle is closed; a distinct next-cycle state is required before another BUY"
-      : "The Recovery Seller cycle has an unresolved terminal SELL and cannot start another BUY",
+      ? "The prior Legacy Position Reducer cycle is closed; a distinct next-cycle state is required before another BUY"
+      : "The Legacy Position Reducer cycle has an unresolved terminal SELL and cannot start another BUY",
   })
-  return applyRecoverySellerLifecycleTransition({
+  return applyLegacyPositionReducerLifecycleTransition({
     stopState,
     previousDecision,
     nextDecision: decision,
@@ -444,7 +444,7 @@ function validateSubmittedCycleActiveOrders({ stopState, identity, blockingOrder
       result: createCycleReconciliationResult({
         stopState,
         orderIdentity: identity,
-        explanation: "Recovery Seller cycle must have at most one active BUY alongside its one active SELL",
+        explanation: "Legacy Position Reducer cycle must have at most one active BUY alongside its one active SELL",
       }),
     }
   }
@@ -459,7 +459,7 @@ function validateSubmittedCycleSellOrder({ stopState, identity, order }) {
     return createCycleReconciliationResult({
       stopState,
       orderIdentity: identity,
-      explanation: "Recovery Seller active order identity conflicts with the cycle's single SELL identity",
+      explanation: "Legacy Position Reducer active order identity conflicts with the cycle's single SELL identity",
     })
   }
   if (["PENDING", "UNKNOWN"].includes(order.status) ||
@@ -472,14 +472,14 @@ function validateSubmittedCycleSellOrder({ stopState, identity, order }) {
         clientOrderId: identity.clientOrderId,
         ...(brokerOrderId ? { brokerOrderId } : {}),
       },
-      explanation: "Recovery Seller cycle SELL acknowledgement or execution outcome remains unresolved",
+      explanation: "Legacy Position Reducer cycle SELL acknowledgement or execution outcome remains unresolved",
     })
   }
   if (!["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
     return createCycleReconciliationResult({
       stopState,
       orderIdentity: identity,
-      explanation: "Recovery Seller cycle SELL has an unsupported active-order state",
+      explanation: "Legacy Position Reducer cycle SELL has an unsupported active-order state",
     })
   }
   return null
@@ -500,7 +500,7 @@ function resolveSubmittedCycleSell({ stopState, previousDecision, blockingOrders
     return createCycleReconciliationResult({
       stopState,
       orderIdentity: identity,
-      explanation: "Recovery Seller cycle records a submitted SELL but the active-order snapshot has no authoritative terminal result",
+      explanation: "Legacy Position Reducer cycle records a submitted SELL but the active-order snapshot has no authoritative terminal result",
     })
   }
   const [order] = matchingOrders
@@ -527,7 +527,7 @@ function resolveAccumulatingCycle({ stopState, previousDecision, blockingOrders 
     return createCycleReconciliationResult({
       stopState,
       orderIdentity: getOrderIdentity(sellOrder),
-      explanation: "Recovery Seller has a SELL order that was not recorded in the cycle's one-SELL state",
+      explanation: "Legacy Position Reducer has a SELL order that was not recorded in the cycle's one-SELL state",
     })
   }
   if (blockingOrders.length === 0) {
@@ -538,7 +538,7 @@ function resolveAccumulatingCycle({ stopState, previousDecision, blockingOrders 
     return createCycleReconciliationResult({
       stopState,
       orderIdentity: getOrderIdentity(order),
-      explanation: "Recovery Seller has multiple active BUY orders in one cycle",
+      explanation: "Legacy Position Reducer has multiple active BUY orders in one cycle",
     })
   }
   const [order] = blockingOrders
@@ -548,13 +548,13 @@ function resolveAccumulatingCycle({ stopState, previousDecision, blockingOrders 
     return createCycleReconciliationResult({
       stopState,
       orderIdentity: getOrderIdentity(order),
-      explanation: "Recovery Seller BUY submission or acknowledgement outcome is unresolved",
+      explanation: "Legacy Position Reducer BUY submission or acknowledgement outcome is unresolved",
     })
   }
   if (typeof order.clientOrderId !== "string" || !order.clientOrderId.trim()) {
     return createStopResult({
       stopState,
-      explanation: "Recovery Seller active BUY has no original clientOrderId",
+      explanation: "Legacy Position Reducer active BUY has no original clientOrderId",
     })
   }
   return createWaitDecision({
@@ -562,7 +562,7 @@ function resolveAccumulatingCycle({ stopState, previousDecision, blockingOrders 
     previousDecision,
     order,
     reasonCode: "WAIT_FOR_EXISTING_RS_BUY",
-    explanation: "An existing acknowledged Recovery Seller BUY must reach an authoritative terminal state before another tranche is considered",
+    explanation: "An existing acknowledged Legacy Position Reducer BUY must reach an authoritative terminal state before another tranche is considered",
   })
 }
 
@@ -603,7 +603,7 @@ function resolveExistingOrder({
   }
   return createStopResult({
     stopState,
-    explanation: "Recovery Seller cycle has an unsupported lifecycle status",
+    explanation: "Legacy Position Reducer cycle has an unsupported lifecycle status",
   })
 }
 
@@ -611,19 +611,19 @@ function getReadinessBlock({ strategyStopped, marketPaused, reconciliationComple
   if (strategyStopped) {
     return {
       reasonCode: "STRATEGY_STOPPED",
-      explanation: "Recovery Seller is stopped by its operator and may not create a new BUY",
+      explanation: "Legacy Position Reducer is stopped by its operator and may not create a new BUY",
     }
   }
   if (marketPaused) {
     return {
       reasonCode: "MARKET_PAUSED",
-      explanation: "The market is paused and Recovery Seller may not create a new BUY",
+      explanation: "The market is paused and Legacy Position Reducer may not create a new BUY",
     }
   }
   if (!reconciliationComplete) {
     return {
       reasonCode: "RECONCILIATION_INCOMPLETE",
-      explanation: "Recovery Seller cannot create a new BUY while order, fill, inventory or reservation reconciliation is incomplete",
+      explanation: "Legacy Position Reducer cannot create a new BUY while order, fill, inventory or reservation reconciliation is incomplete",
     }
   }
   return undefined
@@ -631,7 +631,7 @@ function getReadinessBlock({ strategyStopped, marketPaused, reconciliationComple
 
 function createBuyPlan({ marketPrice, pairConfig, rules, hasRecoveryPosition, lastBuyPrice }) {
   if (hasRecoveryPosition && lastBuyPrice === undefined) {
-    throw new Error("Active Recovery Seller Position requires reconciled completed-BUY VWAP before the next standing BUY")
+    throw new Error("Active Legacy Position Reducer Position requires reconciled completed-BUY VWAP before the next standing BUY")
   }
   const referencePrice = hasRecoveryPosition ? lastBuyPrice : marketPrice.price
   assertPositiveDecimal({
@@ -784,7 +784,7 @@ function createBuyDisposition({ reason, plan, rules, pairConfig }) {
 }
 
 function createLifecycleResult({ stopState, previousDecision, decision, action, buyDisposition }) {
-  const gated = applyRecoverySellerLifecycleTransition({
+  const gated = applyLegacyPositionReducerLifecycleTransition({
     stopState,
     previousDecision,
     nextDecision: decision,
@@ -802,14 +802,14 @@ function createLifecycleResult({ stopState, previousDecision, decision, action, 
 
 function assertStopStateProvided({ stopState }) {
   if (!stopState) {
-    throw new TypeError("Recovery Seller BUY policy requires a valid STOP state")
+    throw new TypeError("Legacy Position Reducer BUY policy requires a valid STOP state")
   }
 }
 
 function createBuyFailureResult({ stopState, activeOrders, marketPrice, error }) {
   const explanation = error instanceof Error && error.message
-    ? `Recovery Seller BUY policy failed closed: ${error.message}`
-    : "Recovery Seller BUY policy encountered an unmodeled condition"
+    ? `Legacy Position Reducer BUY policy failed closed: ${error.message}`
+    : "Legacy Position Reducer BUY policy encountered an unmodeled condition"
   return createStopAndReconcileIfOrderExists({
     stopState,
     activeOrders,
@@ -819,11 +819,11 @@ function createBuyFailureResult({ stopState, activeOrders, marketPrice, error })
 }
 
 /**
- * Evaluate one RS BUY tranche using the established Conservative cadence,
+ * Evaluate one LPR BUY tranche using the established Conservative cadence,
  * configured orderQuantity, percentage-below-reference pricing and exchange
  * tick/step checks. This function is pure: it creates an intent decision only.
  *
- * activeOrders must contain only orders already resolved as owned by this RS
+ * activeOrders must contain only orders already resolved as owned by this LPR
  * market/cycle through OrderRegistry ownership, including matching strategyId,
  * purpose, positionId and cycleId. Shared account balance and
  * aggregate reservations remain the Trading Engine allocator's responsibility.
@@ -839,7 +839,7 @@ function getExistingOrderResult({
   marketPrice,
   cycleState,
 }) {
-  assertRecoverySellerCycleState({
+  assertLegacyPositionReducerCycleState({
     state: cycleState,
   })
   const existingOrderResult = resolveExistingOrder({
@@ -865,7 +865,7 @@ function getExistingOrderResult({
   if (stopState.status !== "STOPPED") {
     return undefined
   }
-  const gated = applyRecoverySellerStopGate({
+  const gated = applyLegacyPositionReducerStopGate({
     stopState,
   })
   return Object.freeze({
@@ -885,7 +885,7 @@ function getPendingBuyCommitmentResult({ stopState, pendingBuyCommitment } = {})
   return {
     result: createStopResult({
       stopState,
-      explanation: "Recovery Seller has an unresolved BUY commitment without an identifiable active order",
+      explanation: "Legacy Position Reducer has an unresolved BUY commitment without an identifiable active order",
     }),
   }
 }
@@ -931,7 +931,7 @@ function evaluateBuyReadiness({
     reconciliationComplete,
   })
   if (readinessBlock) {
-    const decision = createRecoverySellerLifecycleDecision({
+    const decision = createLegacyPositionReducerLifecycleDecision({
       outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.BLOCK,
       reasonCode: readinessBlock.reasonCode,
       explanation: readinessBlock.explanation,
@@ -953,10 +953,10 @@ function getBuyExchangeFilterResult({ stopState, previousDecision, filterReason,
   if (!filterReason) {
     return undefined
   }
-  const decision = createRecoverySellerLifecycleDecision({
+  const decision = createLegacyPositionReducerLifecycleDecision({
     outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.BLOCK,
     reasonCode: "BUY_EXCHANGE_FILTER_REJECTED",
-    explanation: `Recovery Seller BUY is outside the current exchange filters: ${filterReason}`,
+    explanation: `Legacy Position Reducer BUY is outside the current exchange filters: ${filterReason}`,
   })
   return {
     result: createLifecycleResult({
@@ -991,10 +991,10 @@ function getBuyInvestmentLimitResult({
   })) {
     return undefined
   }
-  const decision = createRecoverySellerLifecycleDecision({
+  const decision = createLegacyPositionReducerLifecycleDecision({
     outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.BLOCK,
     reasonCode: "INVESTMENT_LIMIT_REACHED",
-    explanation: "Recovery Seller's own per-pair investment limit blocks another BUY tranche",
+    explanation: "Legacy Position Reducer's own per-pair investment limit blocks another BUY tranche",
   })
   return {
     result: createLifecycleResult({
@@ -1061,10 +1061,10 @@ function createBuySubmitResult({
   cycleState,
   plan,
 }) {
-  const decision = createRecoverySellerLifecycleDecision({
+  const decision = createLegacyPositionReducerLifecycleDecision({
     outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.SUBMIT,
     reasonCode: "BUY_TRANCHE_ELIGIBLE",
-    explanation: "Recovery Seller BUY tranche passed its pure policy and exchange-filter checks",
+    explanation: "Legacy Position Reducer BUY tranche passed its pure policy and exchange-filter checks",
   })
   return createLifecycleResult({
     stopState,
@@ -1085,18 +1085,18 @@ function createBuySubmitResult({
 }
 
 /**
- * Evaluate one RS BUY tranche using the established Conservative cadence,
+ * Evaluate one LPR BUY tranche using the established Conservative cadence,
  * configured orderQuantity, percentage-below-reference pricing and exchange
  * tick/step checks. This function is pure: it creates an intent decision only.
  *
- * activeOrders must contain only orders already resolved as owned by this RS
+ * activeOrders must contain only orders already resolved as owned by this LPR
  * market/cycle through OrderRegistry ownership. Shared account balance and
  * aggregate reservations remain the Trading Engine allocator's responsibility.
  *
  * @param {object} input Pure market, pair, recovery accounting, order and STOP snapshots.
  * @returns {object} Immutable lifecycle decision and optional BUY intent.
  */
-function evaluateReadyRecoverySellerBuyDecision({
+function evaluateReadyLegacyPositionReducerBuyDecision({
   stopState,
   previousDecision,
   marketPrice,
@@ -1152,7 +1152,7 @@ function evaluateReadyRecoverySellerBuyDecision({
   })
 }
 
-export function evaluateRecoverySellerBuyDecision({
+export function evaluateLegacyPositionReducerBuyDecision({
   stopState,
   previousDecision,
   marketPrice,
@@ -1182,7 +1182,7 @@ export function evaluateRecoverySellerBuyDecision({
     if (existingOrderResult) {
       return existingOrderResult
     }
-    return evaluateReadyRecoverySellerBuyDecision({
+    return evaluateReadyLegacyPositionReducerBuyDecision({
       stopState,
       previousDecision,
       marketPrice,

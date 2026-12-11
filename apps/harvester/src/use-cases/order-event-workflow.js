@@ -1,7 +1,7 @@
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/orders/provider-provenance.js"
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId, StrategyId } from "../domain/strategies/strategy-ids.js"
 import { resolveAggressiveSellFillAllocations } from "../domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import {
@@ -89,35 +89,35 @@ function createProviderAttributedFillHistoryBroker({ broker, state, ordersByBrok
   }
 }
 
-function isRecoverySellerTerminalSell({ ownership, order } = {}) {
-  return ownership?.strategyId === StrategyId.RECOVERY_SELLER && order?.side === "SELL"
+function isLegacyPositionReducerTerminalSell({ ownership, order } = {}) {
+  return isLegacyPositionReducerStrategyId(ownership?.strategyId) && order?.side === "SELL"
 }
 
-async function pauseAndLatchRecoverySellerTerminalFailure({
+async function pauseAndLatchLegacyPositionReducerTerminalFailure({
   pause,
-  latchRecoverySellerStop,
+  latchLegacyPositionReducerStop,
   order,
   reason,
   error,
 } = {}) {
   let failure = error
   try {
-    if (typeof latchRecoverySellerStop !== "function") {
-      throw new Error("Recovery Seller terminal reconciliation requires the durable global STOP workflow")
+    if (typeof latchLegacyPositionReducerStop !== "function") {
+      throw new Error("Legacy Position Reducer terminal reconciliation requires the durable global STOP workflow")
     }
-    const stopped = await latchRecoverySellerStop({
+    const stopped = await latchLegacyPositionReducerStop({
       order,
       reason,
       error,
     })
     if (stopped?.ok !== true || stopped.data?.durable !== true) {
       throw stopped?.errors?.[0] ??
-        new Error("Recovery Seller terminal reconciliation STOP was not durably acknowledged")
+        new Error("Legacy Position Reducer terminal reconciliation STOP was not durably acknowledged")
     }
   } catch (stopError) {
     failure = new AggregateError(
       [error, stopError],
-      "Recovery Seller terminal reconciliation failed and its global STOP could not be confirmed",
+      "Legacy Position Reducer terminal reconciliation failed and its global STOP could not be confirmed",
     )
   }
   await pause({
@@ -128,7 +128,7 @@ async function pauseAndLatchRecoverySellerTerminalFailure({
   return toResult({ error: failure })
 }
 
-function resolveUnfilledRecoverySellerTerminalFailure({
+function resolveUnfilledLegacyPositionReducerTerminalFailure({
   order,
   result,
   canonicalFills,
@@ -141,11 +141,11 @@ function resolveUnfilledRecoverySellerTerminalFailure({
   }
   return {
     reason: "RS_TERMINAL_SELL_NOT_FILLED_STOP",
-    error: new Error(`Recovery Seller terminal SELL ended as ${order.status}; the cycle remains unresolved`),
+    error: new Error(`Legacy Position Reducer terminal SELL ended as ${order.status}; the cycle remains unresolved`),
   }
 }
 
-function resolveRecoverySellerTerminalFailure({
+function resolveLegacyPositionReducerTerminalFailure({
   order,
   result,
   canonicalFills = [],
@@ -155,11 +155,11 @@ function resolveRecoverySellerTerminalFailure({
     return {
       reason: "RS_TERMINAL_MIXED_SELL_RECONCILIATION_FAILED",
       error: result?.errors?.[0] ??
-        new Error("Recovery Seller terminal mixed-SELL reconciliation failed"),
+        new Error("Legacy Position Reducer terminal mixed-SELL reconciliation failed"),
     }
   }
   if (order.status !== "FILLED") {
-    return resolveUnfilledRecoverySellerTerminalFailure({
+    return resolveUnfilledLegacyPositionReducerTerminalFailure({
       order,
       result,
       canonicalFills,
@@ -169,44 +169,44 @@ function resolveRecoverySellerTerminalFailure({
   if (result.data?.profitability?.eligible !== true) {
     return {
       reason: "RS_TERMINAL_SELL_PROFITABILITY_STOP",
-      error: new Error("Recovery Seller FILLED SELL did not meet the approved realized-profitability threshold"),
+      error: new Error("Legacy Position Reducer FILLED SELL did not meet the approved realized-profitability threshold"),
     }
   }
   return null
 }
 
-async function reconcileRecoverySellerTerminalSell({
+async function reconcileLegacyPositionReducerTerminalSell({
   order,
   canonicalFills,
   pause,
-  latchRecoverySellerStop,
-  reconcileRecoverySellerMixedSell,
+  latchLegacyPositionReducerStop,
+  reconcileLegacyPositionReducerMixedSell,
   replacementAuthorized = false,
 } = {}) {
-  if (typeof reconcileRecoverySellerMixedSell !== "function") {
-    return pauseAndLatchRecoverySellerTerminalFailure({
+  if (typeof reconcileLegacyPositionReducerMixedSell !== "function") {
+    return pauseAndLatchLegacyPositionReducerTerminalFailure({
       pause,
-      latchRecoverySellerStop,
+      latchLegacyPositionReducerStop,
       order,
       reason: "RS_TERMINAL_MIXED_SELL_RECONCILIATION_UNAVAILABLE",
-      error: new Error("Recovery Seller terminal SELL requires the mixed-SELL accounting workflow"),
+      error: new Error("Legacy Position Reducer terminal SELL requires the mixed-SELL accounting workflow"),
     })
   }
-  const result = await reconcileRecoverySellerMixedSell({
+  const result = await reconcileLegacyPositionReducerMixedSell({
     order,
     canonicalFills,
     replacementAuthorized,
   })
-  const failure = resolveRecoverySellerTerminalFailure({
+  const failure = resolveLegacyPositionReducerTerminalFailure({
     order,
     result,
     canonicalFills,
     replacementAuthorized,
   })
   if (failure) {
-    return pauseAndLatchRecoverySellerTerminalFailure({
+    return pauseAndLatchLegacyPositionReducerTerminalFailure({
       pause,
-      latchRecoverySellerStop,
+      latchLegacyPositionReducerStop,
       order,
       ...failure,
     })
@@ -301,8 +301,8 @@ function createTerminalOrderReconciler({
   pause,
   reconcileAggressiveGridBuyOrderTerminal,
   reconcileAggressiveGridSellOrderTerminal,
-  reconcileRecoverySellerMixedSell,
-  latchRecoverySellerStop,
+  reconcileLegacyPositionReducerMixedSell,
+  latchLegacyPositionReducerStop,
 } = {}) {
   return async ({ order, canonicalFills } = {}) => {
     const ownership = state.registry?.getOwnership?.({
@@ -331,7 +331,7 @@ function createTerminalOrderReconciler({
     if (aggressiveSellResult !== undefined) {
       return aggressiveSellResult
     }
-    if (!isRecoverySellerTerminalSell({
+    if (!isLegacyPositionReducerTerminalSell({
       ownership,
       order,
     })) {
@@ -341,12 +341,12 @@ function createTerminalOrderReconciler({
         },
       })
     }
-    const result = await reconcileRecoverySellerTerminalSell({
+    const result = await reconcileLegacyPositionReducerTerminalSell({
       order,
       canonicalFills,
       pause,
-      latchRecoverySellerStop,
-      reconcileRecoverySellerMixedSell,
+      latchLegacyPositionReducerStop,
+      reconcileLegacyPositionReducerMixedSell,
       replacementAuthorized: state.replacementIntents?.has(order.market.symbol) === true,
     })
     if (result?.ok === true) {
@@ -363,8 +363,8 @@ function createReconcileTerminalOrderFillsTransition({
   processExecutionFillTransition,
   reconcileAggressiveGridBuyOrderTerminal,
   reconcileAggressiveGridSellOrderTerminal,
-  reconcileRecoverySellerMixedSell,
-  latchRecoverySellerStop,
+  reconcileLegacyPositionReducerMixedSell,
+  latchLegacyPositionReducerStop,
 }) {
   const ordersByBrokerId = new Map()
   const attributedBroker = createProviderAttributedFillHistoryBroker({
@@ -377,8 +377,8 @@ function createReconcileTerminalOrderFillsTransition({
     pause,
     reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal,
-    reconcileRecoverySellerMixedSell,
-    latchRecoverySellerStop,
+    reconcileLegacyPositionReducerMixedSell,
+    latchLegacyPositionReducerStop,
   })
   const reconcile = makeReconcileTerminalOrderFills({
     broker: attributedBroker,
@@ -421,7 +421,7 @@ function createProcessExecutionFillTransition({
   eventPublisher,
   updateTradingAccounting,
   updateAggressiveTradingAccounting,
-  updateRecoverySellerAccounting,
+  updateLegacyPositionReducerAccounting,
   recordBuyExecutionFill,
   recordSellExecutionFill,
   pause,
@@ -432,7 +432,7 @@ function createProcessExecutionFillTransition({
     eventPublisher,
     updateTradingAccounting,
     updateAggressiveTradingAccounting,
-    updateRecoverySellerAccounting,
+    updateLegacyPositionReducerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
     pause,
@@ -453,7 +453,7 @@ function createWorkflowUserDataEventTransition({
   resolveRecoveryManagedCancellation,
   cancelAndReconcileRecoverySells,
   refreshAccountSnapshot,
-  getRecoverySellerSellPlan,
+  getLegacyPositionReducerSellPlan,
   evaluateLatestTransition,
   getReconciledBuyExecutionPrice,
   assertReconciledSellExecution,
@@ -464,8 +464,8 @@ function createWorkflowUserDataEventTransition({
   isCurrentProcessClientOrderId,
   processExecutionFillTransition,
   reconcileTerminalOrderFills,
-  reconcileRecoverySellerMixedSell,
-  latchRecoverySellerStop,
+  reconcileLegacyPositionReducerMixedSell,
+  latchLegacyPositionReducerStop,
 }) {
   return createUserDataEventTransition({
     state,
@@ -476,7 +476,7 @@ function createWorkflowUserDataEventTransition({
     resolveRecoveryManagedCancellation,
     cancelAndReconcileRecoverySells,
     refreshAccountSnapshot,
-    getRecoverySellerSellPlan,
+    getLegacyPositionReducerSellPlan,
     evaluateLatestTransition,
     getReconciledBuyExecutionPrice,
     assertReconciledSellExecution,
@@ -487,8 +487,8 @@ function createWorkflowUserDataEventTransition({
     isCurrentProcessClientOrderId,
     processExecutionFillTransition,
     reconcileTerminalOrderFills,
-    reconcileRecoverySellerMixedSell,
-    latchRecoverySellerStop,
+    reconcileLegacyPositionReducerMixedSell,
+    latchLegacyPositionReducerStop,
   })
 }
 
@@ -510,13 +510,14 @@ export function makeOrderEventWorkflow(options = {}) {
     updateAggressiveTradingAccounting,
     reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal,
-    updateRecoverySellerAccounting,
+    updateLegacyPositionReducerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
     pause,
     requireProviderProvenance: requireProviderProvenanceOverride,
-    reconcileRecoverySellerMixedSell,
-    latchRecoverySellerStop,
+    reconcileLegacyPositionReducerMixedSell,
+    latchLegacyPositionReducerStop,
+    getLegacyPositionReducerSellPlan,
   } = options
   const requireProviderProvenance = resolveProviderProvenanceRequirement({
     override: requireProviderProvenanceOverride,
@@ -528,7 +529,7 @@ export function makeOrderEventWorkflow(options = {}) {
     eventPublisher,
     updateTradingAccounting,
     updateAggressiveTradingAccounting,
-    updateRecoverySellerAccounting,
+    updateLegacyPositionReducerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
     pause,
@@ -541,11 +542,14 @@ export function makeOrderEventWorkflow(options = {}) {
     processExecutionFillTransition,
     reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal,
-    reconcileRecoverySellerMixedSell,
-    latchRecoverySellerStop,
+    reconcileLegacyPositionReducerMixedSell,
+    latchLegacyPositionReducerStop,
   })
   const processUserDataEventTransition = createWorkflowUserDataEventTransition({
     ...options,
+    getLegacyPositionReducerSellPlan,
+    reconcileLegacyPositionReducerMixedSell,
+    latchLegacyPositionReducerStop,
     processExecutionFillTransition,
     reconcileTerminalOrderFills,
   })
@@ -820,11 +824,11 @@ async function resolveAggressiveFillAccounting({
   fill,
   order,
   ownership,
-  isRecoverySellerOwned,
+  isLegacyPositionReducerOwned,
 } = {}) {
   if (typeof updateAggressiveTradingAccounting !== "function") {
     return {
-      isRecoverySellerOwned,
+      isLegacyPositionReducerOwned,
       accounting: toResult({
         error: new Error("GC-aggressive accounting workflow is unavailable for a GC-owned fill"),
       }),
@@ -840,12 +844,12 @@ async function resolveAggressiveFillAccounting({
     }
   } catch (error) {
     return {
-      isRecoverySellerOwned,
+      isLegacyPositionReducerOwned,
       accounting: toResult({ error }),
     }
   }
   return {
-    isRecoverySellerOwned,
+    isLegacyPositionReducerOwned,
     accounting: await updateAggressiveTradingAccounting({
       fill,
       order,
@@ -855,9 +859,9 @@ async function resolveAggressiveFillAccounting({
   }
 }
 
-function createStagedRecoverySellerSellAccounting({ isRecoverySellerOwned } = {}) {
+function createStagedLegacyPositionReducerSellAccounting({ isLegacyPositionReducerOwned } = {}) {
   return {
-    isRecoverySellerOwned,
+    isLegacyPositionReducerOwned,
     accounting: toResult({
       data: {
         stagedForTerminalReconciliation: true,
@@ -871,28 +875,28 @@ async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
     state,
     updateTradingAccounting,
     updateAggressiveTradingAccounting,
-    updateRecoverySellerAccounting,
+    updateLegacyPositionReducerAccounting,
   } = dependencies
   const ownership = state.registry?.getOwnership?.({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
-  const isRecoverySellerOwned = ownership?.strategyId === StrategyId.RECOVERY_SELLER
-  if (isRecoverySellerOwned && fill.side === "SELL") {
-    return createStagedRecoverySellerSellAccounting({ isRecoverySellerOwned })
+  const isLegacyPositionReducerOwned = isLegacyPositionReducerStrategyId(ownership?.strategyId)
+  if (isLegacyPositionReducerOwned && fill.side === "SELL") {
+    return createStagedLegacyPositionReducerSellAccounting({ isLegacyPositionReducerOwned })
   }
-  if (isRecoverySellerOwned && typeof updateRecoverySellerAccounting !== "function") {
+  if (isLegacyPositionReducerOwned && typeof updateLegacyPositionReducerAccounting !== "function") {
     return {
-      isRecoverySellerOwned,
+      isLegacyPositionReducerOwned,
       accounting: toResult({
-        error: new Error("Recovery Seller BUY accounting workflow is unavailable for an RS-owned fill"),
+        error: new Error("Legacy Position Reducer BUY accounting workflow is unavailable for an LPR-owned fill"),
       }),
     }
   }
-  if (isRecoverySellerOwned) {
+  if (isLegacyPositionReducerOwned) {
     return {
-      isRecoverySellerOwned,
-      accounting: await updateRecoverySellerAccounting({
+      isLegacyPositionReducerOwned,
+      accounting: await updateLegacyPositionReducerAccounting({
         fill,
         order,
         ownership,
@@ -905,28 +909,28 @@ async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
       fill,
       order,
       ownership,
-      isRecoverySellerOwned,
+      isLegacyPositionReducerOwned,
     })
   }
   if (ownership && ownership.strategyId !== StrategyId.COIN_GRABBER) {
     return resolveUnsupportedStrategyFillAccounting({
       ownership,
-      isRecoverySellerOwned,
+      isLegacyPositionReducerOwned,
     })
   }
   return resolveConservativeFillAccounting({
     updateTradingAccounting,
     fill,
-    isRecoverySellerOwned,
+    isLegacyPositionReducerOwned,
   })
 }
 
 function resolveUnsupportedStrategyFillAccounting({
   ownership,
-  isRecoverySellerOwned,
+  isLegacyPositionReducerOwned,
 } = {}) {
   return {
-    isRecoverySellerOwned,
+    isLegacyPositionReducerOwned,
     accounting: toResult({
       error: new Error(`Execution fill has unsupported registered strategy ownership: ${ownership.strategyId}`),
     }),
@@ -936,26 +940,26 @@ function resolveUnsupportedStrategyFillAccounting({
 async function resolveConservativeFillAccounting({
   updateTradingAccounting,
   fill,
-  isRecoverySellerOwned,
+  isLegacyPositionReducerOwned,
 } = {}) {
   return {
-    isRecoverySellerOwned,
+    isLegacyPositionReducerOwned,
     accounting: await updateTradingAccounting({ fill }),
   }
 }
 
-function stageRecoverySellerSellExecutionFill({
+function stageLegacyPositionReducerSellExecutionFill({
   accounting,
-  isRecoverySellerOwned,
+  isLegacyPositionReducerOwned,
   recordSellExecutionFill,
   fill,
 } = {}) {
-  if (!isRecoverySellerOwned || accounting?.data?.stagedForTerminalReconciliation !== true) {
+  if (!isLegacyPositionReducerOwned || accounting?.data?.stagedForTerminalReconciliation !== true) {
     return undefined
   }
   if (typeof recordSellExecutionFill !== "function") {
     return toResult({
-      error: new TypeError("Recovery Seller SELL staging requires the canonical execution-fill recorder"),
+      error: new TypeError("Legacy Position Reducer SELL staging requires the canonical execution-fill recorder"),
     })
   }
   recordSellExecutionFill({ fill })
@@ -970,14 +974,14 @@ async function applyValidatedExecutionFill({ dependencies, order, fill }) {
     recordSellExecutionFill,
     pause,
   } = dependencies
-  const { accounting, isRecoverySellerOwned } = await resolveExecutionFillAccounting({
+  const { accounting, isLegacyPositionReducerOwned } = await resolveExecutionFillAccounting({
     dependencies,
     order,
     fill,
   })
-  const stagedResult = stageRecoverySellerSellExecutionFill({
+  const stagedResult = stageLegacyPositionReducerSellExecutionFill({
     accounting,
-    isRecoverySellerOwned,
+    isLegacyPositionReducerOwned,
     recordSellExecutionFill,
     fill,
   })
@@ -1001,7 +1005,7 @@ async function applyValidatedExecutionFill({ dependencies, order, fill }) {
       eventPublisher,
     })
   }
-  if (!isRecoverySellerOwned) {
+  if (!isLegacyPositionReducerOwned) {
     recordExecutionFillIdentity({
       state,
       order,

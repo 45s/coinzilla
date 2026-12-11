@@ -205,7 +205,7 @@ test("HSR rejects actual business output that differs from Then even when the ex
 
   await assert.rejects(executeBusinessScenario({
     host,
-    registration: { strategyId: "RS" },
+    registration: { strategyId: "legacy-position-reducer" },
     scenario,
     businessContract: scenario.details,
   }), /actual production business (?:output|state).*canonical Then/i,
@@ -353,7 +353,7 @@ test("HSR executes every declared graph subcase with its own path, input profile
   await executeBusinessScenario({
     host,
     registration: {
-      strategyId: "RS",
+      strategyId: "legacy-position-reducer",
     },
     scenario,
     businessContract: scenario,

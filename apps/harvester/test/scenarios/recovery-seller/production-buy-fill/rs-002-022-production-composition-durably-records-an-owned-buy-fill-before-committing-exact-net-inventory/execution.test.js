@@ -6,7 +6,7 @@ import { scenario } from "./scenario.js"
 
 test("RS-002-022 executes the production BUY Fill durability contract through HSR", async () => {
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
 

@@ -12,8 +12,8 @@ import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledge
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
 import { makeConservativeTradingEngine } from "./conservative-trading-engine.js"
-import { createRecoverySellerAccountingWorkflow } from "./strategies/recovery-seller/create-accounting-workflow.js"
-import { createRecoverySellerStopWorkflow } from "./strategies/recovery-seller/create-stop-workflow.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "./strategies/recovery-seller/create-accounting-workflow.js"
+import { createLegacyPositionReducerStopWorkflow } from "./strategies/recovery-seller/create-stop-workflow.js"
 import { createHarnessBroker } from "../../test-support/conservative-trading-engine-harness.js"
 
 const baseAsset = new Asset({
@@ -121,10 +121,10 @@ function createSharedAccountState() {
 function createEngineOptions({
   sharedAccountState,
   brokerState,
-  evaluateRecoverySellerTransition,
-  recoverySellerPairs,
-  recoverySellerWorkflow,
-  recoverySellerStopWorkflow,
+  evaluateLegacyPositionReducerTransition,
+  legacyPositionReducerPairs,
+  legacyPositionReducerWorkflow,
+  legacyPositionReducerStopWorkflow,
 } = {}) {
   return {
     broker: {
@@ -168,19 +168,19 @@ function createEngineOptions({
     hasUnownedOpenOrdersForSymbol: () => false,
     initialState: { orderRegistry: sharedAccountState.orderRegistry },
     sharedAccountState,
-    evaluateRecoverySellerTransition,
-    recoverySellerPairs,
-    recoverySellerWorkflow,
-    recoverySellerStopWorkflow,
+    evaluateLegacyPositionReducerTransition,
+    legacyPositionReducerPairs,
+    legacyPositionReducerWorkflow,
+    legacyPositionReducerStopWorkflow,
   }
 }
 
 function createEngine({
   sharedAccountState,
-  evaluateRecoverySellerTransition,
-  recoverySellerPairs = {},
-  recoverySellerWorkflow,
-  recoverySellerStopWorkflow,
+  evaluateLegacyPositionReducerTransition,
+  legacyPositionReducerPairs = {},
+  legacyPositionReducerWorkflow,
+  legacyPositionReducerStopWorkflow,
 }) {
   const brokerState = createHarnessBroker({
     market,
@@ -198,10 +198,10 @@ function createEngine({
   const engine = makeConservativeTradingEngine(createEngineOptions({
     sharedAccountState,
     brokerState,
-    evaluateRecoverySellerTransition,
-    recoverySellerPairs,
-    recoverySellerWorkflow,
-    recoverySellerStopWorkflow,
+    evaluateLegacyPositionReducerTransition,
+    legacyPositionReducerPairs,
+    legacyPositionReducerWorkflow,
+    legacyPositionReducerStopWorkflow,
   }))
   return {
     engine,
@@ -209,10 +209,10 @@ function createEngine({
   }
 }
 
-test("Conservative engine and RS accounting workflow observe one live account OrderRegistry", async () => {
+test("Conservative engine and LPR accounting workflow observe one live account OrderRegistry", async () => {
   const sharedAccountState = createSharedAccountState()
   const initialRegistry = sharedAccountState.orderRegistry
-  const recoverySellerWorkflow = createRecoverySellerAccountingWorkflow({
+  const legacyPositionReducerWorkflow = createLegacyPositionReducerAccountingWorkflow({
     sharedState: sharedAccountState,
   })
   const { engine } = createEngine({ sharedAccountState })
@@ -249,14 +249,14 @@ test("Conservative engine and RS accounting workflow observe one live account Or
     "The account registry must contain the submitted Conservative BUY.",
   )
   assert.equal(
-    recoverySellerWorkflow.getOrderRegistry(),
+    legacyPositionReducerWorkflow.getOrderRegistry(),
     sharedAccountState.orderRegistry,
-    "The RS accounting workflow must observe the exact current registry snapshot used by the CG engine.",
+    "The LPR accounting workflow must observe the exact current registry snapshot used by the CG engine.",
   )
 })
 
 
-async function createRecoverySellerStopWorkflowForTest() {
+async function createLegacyPositionReducerStopWorkflowForTest() {
   const operationalStateStore = {
     append: async () => ({
       ok: true,
@@ -267,14 +267,14 @@ async function createRecoverySellerStopWorkflowForTest() {
       data: { records: [] },
     }),
   }
-  const result = await createRecoverySellerStopWorkflow({
+  const result = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore,
   })
   assert.equal(result.ok, true)
   return result.data
 }
 
-function createRecoverySellerTransitionStub({ evaluatedSymbols } = {}) {
+function createLegacyPositionReducerTransitionStub({ evaluatedSymbols } = {}) {
   return async ({ symbol }) => {
     evaluatedSymbols.push(symbol)
     return {
@@ -282,29 +282,29 @@ function createRecoverySellerTransitionStub({ evaluatedSymbols } = {}) {
       data: {
         symbol,
         skipped: true,
-        reason: "RS_POLICY_NOT_READY",
+        reason: "LPR_POLICY_NOT_READY",
       },
     }
   }
 }
 
-test("Conservative engine dispatches RS evaluation through the shared account transition", async () => {
+test("Conservative engine dispatches LPR evaluation through the shared account transition", async () => {
   const sharedAccountState = createSharedAccountState()
-  const recoverySellerWorkflow = createRecoverySellerAccountingWorkflow({
+  const legacyPositionReducerWorkflow = createLegacyPositionReducerAccountingWorkflow({
     sharedState: sharedAccountState,
   })
-  const recoverySellerStopWorkflow = await createRecoverySellerStopWorkflowForTest()
+  const legacyPositionReducerStopWorkflow = await createLegacyPositionReducerStopWorkflowForTest()
   const evaluatedSymbols = []
   const { engine } = createEngine({
     sharedAccountState,
-    recoverySellerWorkflow,
-    recoverySellerStopWorkflow,
-    recoverySellerPairs: {
+    legacyPositionReducerWorkflow,
+    legacyPositionReducerStopWorkflow,
+    legacyPositionReducerPairs: {
       DOGEUSDT: {
         enabled: true,
       },
     },
-    evaluateRecoverySellerTransition: createRecoverySellerTransitionStub({
+    evaluateLegacyPositionReducerTransition: createLegacyPositionReducerTransitionStub({
       evaluatedSymbols,
     }),
   })
@@ -332,11 +332,11 @@ test("Conservative engine dispatches RS evaluation through the shared account tr
   assert.deepEqual(
     evaluatedSymbols,
     ["DOGEUSDT"],
-    "The shared engine must dispatch the same market transition to the configured RS policy exactly once.",
+    "The shared engine must dispatch the same market transition to the configured LPR policy exactly once.",
   )
   assert.equal(
     typeof sharedAccountState.runTransition,
     "function",
-    "RS evaluation must run under the account-owned transition coordinator.",
+    "LPR evaluation must run under the account-owned transition coordinator.",
   )
 })

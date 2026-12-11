@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { StrategyId } from "../../domain/strategies/strategy-ids.js"
-import { strategyMetadataById } from "./strategy-metadata.js"
+import { getStrategyDisplayName, strategyMetadataById } from "./strategy-metadata.js"
 import { strategyLogMarkers } from "./strategy-log-markers.js"
 import { appConfig } from "../../../config/index.js"
 
@@ -14,9 +14,9 @@ const expectedStrategyMetadata = Object.freeze({
     displayName: "Coin Grabber Aggressive",
     logMarker: "🟠 GC-A",
   }),
-  [StrategyId.RECOVERY_SELLER]: Object.freeze({
-    displayName: "Recovery Seller",
-    logMarker: "🔴 RS",
+  [StrategyId.LEGACY_POSITION_REDUCER]: Object.freeze({
+    displayName: "Legacy Position Reducer",
+    logMarker: "🟣 LPR",
   }),
 })
 
@@ -28,7 +28,7 @@ test("strategy metadata covers every canonical strategy ID without changing iden
   )
   assert.deepEqual(
     Object.keys(strategyMetadataById).sort(),
-    Object.values(StrategyId).sort(),
+    [...new Set(Object.values(StrategyId))].sort(),
     "The metadata registry must neither omit a canonical strategy nor introduce an identity that is not registered.",
   )
 })
@@ -70,7 +70,14 @@ test("strategy log markers are derived from canonical strategy metadata", () => 
 test("application strategy configuration uses canonical strategy IDs", () => {
   assert.deepEqual(
     Object.keys(appConfig.strategies).sort(),
-    Object.values(StrategyId).sort(),
+    [...new Set(Object.values(StrategyId))].sort(),
     "Application configuration must key each strategy by its canonical ID rather than repeat serialized strategy identity strings.",
   )
+})
+
+test("resolves canonical and historical LPR display names without changing stored identifiers", () => {
+  assert.equal(getStrategyDisplayName({ strategyId: "legacy-position-reducer" }), "Legacy Position Reducer")
+  assert.equal(getStrategyDisplayName({ strategyId: "RS_recoverySeller" }), "Legacy Position Reducer")
+  assert.equal(getStrategyDisplayName({ strategyId: "recovery-seller" }), "Legacy Position Reducer")
+  assert.equal(getStrategyDisplayName({ strategyId: "unknown-strategy" }), null)
 })

@@ -1,4 +1,4 @@
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId, StrategyId } from "../domain/strategies/strategy-ids.js"
 import { compareDecimal } from "@coinzilla/utils"
 import {
   createVolatilityProtectionState,
@@ -111,7 +111,7 @@ function getConservativeRecoverySellReservationBlocker({
 function isConservativeBuyAdmissionCandidate({ order, purpose, ownership } = {}) {
   return order.side === "BUY" &&
     purpose !== "RECOVERY_BUY" &&
-    ownership?.strategyId !== StrategyId.RECOVERY_SELLER
+    ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER
 }
 
 function readConservativeRecoveryAdmissionSnapshot({ dependencies, order, symbol } = {}) {
@@ -412,51 +412,62 @@ function getMarketBookSubmissionBlocker({
   return null
 }
 
-const RECOVERY_SELLER_STOP_ADMISSION_REASONS = Object.freeze({
+// Persisted reason-code values retain historical spelling; internal policy uses the canonical LPR symbol.
+const LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS = Object.freeze({
   BUY_GATE_ACTIVE: "RECOVERY_SELLER_STOP_BUY_GATE_ACTIVE",
   PERSISTENCE_UNVERIFIED: "RECOVERY_SELLER_STOP_PERSISTENCE_UNVERIFIED",
   RECOVERY_SELL_ONLY: "RECOVERY_SELLER_STOP_RECOVERY_SELL_ONLY",
 })
 
-function getRecoverySellerStopSubmissionBlocker({
+// Compatibility boundary: accept historical callback names only when canonical callbacks are absent.
+function readLegacyPositionReducerStopAdmissionState(dependencies) {
+  return {
+    sellAdmissionBlocked: dependencies.isLegacyPositionReducerSellAdmissionBlocked?.() ??
+      dependencies.isRecoverySellerSellAdmissionBlocked?.(),
+    buyAdmissionBlocked: dependencies.isLegacyPositionReducerBuyAdmissionBlocked?.() ??
+      dependencies.isRecoverySellerBuyAdmissionBlocked?.(),
+  }
+}
+
+function getLegacyPositionReducerStopSubmissionBlocker({
   dependencies,
   order,
   purpose,
   ownership,
   symbol,
 } = {}) {
-  if (ownership?.strategyId !== StrategyId.RECOVERY_SELLER) {
+  if (!isLegacyPositionReducerStrategyId(ownership?.strategyId)) {
     return null
   }
-  const sellAdmissionBlocked = dependencies.isRecoverySellerSellAdmissionBlocked?.()
+  const { sellAdmissionBlocked, buyAdmissionBlocked } =
+    readLegacyPositionReducerStopAdmissionState(dependencies)
   if (sellAdmissionBlocked === true) {
     return defer({
       symbol,
-      reason: RECOVERY_SELLER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
+      reason: LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
     })
   }
-  if (dependencies.isRecoverySellerBuyAdmissionBlocked?.() !== true) {
+  if (buyAdmissionBlocked !== true) {
     return null
   }
   if (sellAdmissionBlocked !== false) {
     return defer({
       symbol,
-      reason: RECOVERY_SELLER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
+      reason: LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
     })
   }
+  let reason
   if (order.side === "BUY") {
-    return defer({
-      symbol,
-      reason: RECOVERY_SELLER_STOP_ADMISSION_REASONS.BUY_GATE_ACTIVE,
-    })
+    reason = LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.BUY_GATE_ACTIVE
+  } else if (order.side === "SELL" && purpose !== "RECOVERY_SELL") {
+    reason = LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.RECOVERY_SELL_ONLY
   }
-  if (order.side === "SELL" && purpose !== "RECOVERY_SELL") {
-    return defer({
+  return reason
+    ? defer({
       symbol,
-      reason: RECOVERY_SELLER_STOP_ADMISSION_REASONS.RECOVERY_SELL_ONLY,
+      reason,
     })
-  }
-  return null
+    : null
 }
 
 function getAccountSafetySubmissionBlocker({ dependencies, symbol } = {}) {
@@ -530,15 +541,15 @@ export function createSubmissionGate(dependencies = {}) {
     if (accountBlocker) {
       return accountBlocker
     }
-    const recoverySellerStopBlocker = getRecoverySellerStopSubmissionBlocker({
+    const legacyPositionReducerStopBlocker = getLegacyPositionReducerStopSubmissionBlocker({
       dependencies,
       order,
       purpose,
       ownership,
       symbol,
     })
-    if (recoverySellerStopBlocker) {
-      return recoverySellerStopBlocker
+    if (legacyPositionReducerStopBlocker) {
+      return legacyPositionReducerStopBlocker
     }
     const shutdownRecoverySubmission = isShutdownRecoverySubmission({
       dependencies,

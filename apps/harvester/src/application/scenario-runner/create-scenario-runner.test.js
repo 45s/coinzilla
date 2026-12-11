@@ -32,6 +32,40 @@ test("runner creates isolated run records and completes through a strategy adapt
   assert.equal(result.strategyId, "example")
 })
 
+
+test("runner canonicalizes historical LPR aliases before adapter lookup and new run persistence", async () => {
+  const receivedStrategyIds = []
+  let runSequence = 0
+  const adapter = {
+    strategyId: "legacy-position-reducer",
+    execute: ({ strategyId, onStarted }) => {
+      onStarted()
+      receivedStrategyIds.push(strategyId)
+      return { output: { strategyId } }
+    },
+    cancel: async () => true,
+  }
+  const runner = createScenarioRunner({
+    adapters: [adapter],
+    createRunId: () => `run-lpr-alias-${++runSequence}`,
+  })
+  for (const historicalStrategyId of ["RS", "RS_recoverySeller", "recovery-seller"]) {
+    const accepted = runner.submit({
+      strategyId: historicalStrategyId,
+      scenarioId: "RS-legacy-compatibility",
+    })
+    const completed = await runner.waitForRun(accepted.runId)
+    assert.equal(completed.status, SCENARIO_RUN_STATUS.COMPLETED)
+    assert.equal(completed.strategyId, "legacy-position-reducer",
+      "New run records must store only the canonical LPR identifier.")
+  }
+  assert.deepEqual(receivedStrategyIds, [
+    "legacy-position-reducer",
+    "legacy-position-reducer",
+    "legacy-position-reducer",
+  ], "Adapters must receive canonical strategy IDs regardless of historical request aliases.")
+})
+
 test("runner blocks unknown strategies before executing", async () => {
   const runner = createScenarioRunner({ adapters: [] })
   const result = runner.submit({

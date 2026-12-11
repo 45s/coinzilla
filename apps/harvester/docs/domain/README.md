@@ -11,12 +11,12 @@
 - [Domain glossary](DOMAIN_GLOSSARY.md) — domain terms and ownership boundaries.
 - [Portfolio domain](portfolio.md) — Portfolio concepts, fill application and domain boundaries.
 - [Conservative behavior baseline](CONSERVATIVE_BEHAVIOR_BASELINE.md) — superseded historical pointer only; never use as current rules.
-- [Recovery Seller policy blocker audit](RECOVERY_SELLER_POLICY_BLOCKERS.md) — source-based CG comparison, current RS gaps, owner decisions and execution gates.
+- [Legacy Position Reducer policy blocker audit](LEGACY_POSITION_REDUCER_POLICY_BLOCKERS.md) — source-based CG comparison, current LPR gaps, owner decisions and execution gates.
 
-- [Recovery Seller Domain Specification](recovery-seller-domain-specification.md) — draft RS contract, legacy accounting and profitability invariants, and concurrent operation with CG.
-- [Recovery Seller Domain Scenario Testing Playbook](recovery-seller-scenario-testing.md) — detailed AI-agent contract for RS scenario matrices, schemas, financial oracles, test layers, file trees, evidence and issue synchronization.
-- [Recovery Seller Runtime Flows](recovery-seller-runtime-flows.md) — source-verified startup/event entry points, decision flows, order/fill lifecycle schemas and current implementation gaps.
-- [Recovery Seller Runtime Audit — 2026-11-25](../audits/reports/2026-11-25_17-15-00_recovery-seller-runtime-audit.md) — historical findings and verification boundary for source baseline `ebeaf346fbaa44ae75ba6fd9256bfdd1ba01d765`.
-- [Recovery Seller Implementation Roadmap](recovery-seller-implementation-roadmap.md) — RS-1–RS-5 implementation and offline acceptance are complete; remaining scenario-coverage, terminal-SELL/STOP and operator-resolution gates stay tracked here and in their GitHub issues. It does not authorize exchange sessions.
+- [Legacy Position Reducer Domain Specification](legacy-position-reducer-domain-specification.md) — draft LPR contract, legacy accounting and profitability invariants, and concurrent operation with CG.
+- [Legacy Position Reducer Domain Scenario Testing Playbook](legacy-position-reducer-scenario-testing.md) — detailed AI-agent contract for LPR scenario matrices, schemas, financial oracles, test layers, file trees, evidence and issue synchronization.
+- [Legacy Position Reducer Runtime Flows](legacy-position-reducer-runtime-flows.md) — source-verified startup/event entry points, decision flows, order/fill lifecycle schemas and current implementation gaps.
+- [Legacy Position Reducer Runtime Audit — 2026-11-25](../audits/reports/2026-11-25_17-15-00_recovery-seller-runtime-audit.md) — historical findings and verification boundary for source baseline `ebeaf346fbaa44ae75ba6fd9256bfdd1ba01d765`.
+- [Legacy Position Reducer Implementation Roadmap](legacy-position-reducer-implementation-roadmap.md) — LPR-1–LPR-5 implementation and offline acceptance are complete; remaining scenario-coverage, terminal-SELL/STOP and operator-resolution gates stay tracked here and in their GitHub issues. It does not authorize exchange sessions.
 
 Other documents may explain or verify behavior, but must link to the canonical specification rather than define competing strategy rules.

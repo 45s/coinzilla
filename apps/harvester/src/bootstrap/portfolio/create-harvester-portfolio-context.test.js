@@ -15,7 +15,7 @@ function createPortfolioContextFixture() {
     env: {},
     logger: {},
     evaluateStrategy: () => ({ action: "HOLD" }),
-    recoverySellerPairs: {},
+    legacyPositionReducerPairs: {},
     accountSnapshotManagerRef: {
       current: {
         getAccountSnapshot: () => accountSnapshot,
@@ -29,7 +29,7 @@ function createPortfolioContextFixture() {
   }
 }
 
-test("composes CG and RS workflows over one provider-account state", () => {
+test("composes CG and LPR workflows over one provider-account state", () => {
   const { context, providerIdentity } = createPortfolioContextFixture()
 
   assert.equal(
@@ -45,7 +45,7 @@ test("composes CG and RS workflows over one provider-account state", () => {
   assert.equal(
     context.recoveredState,
     context.accountRuntime.state,
-    "CG and RS accounting must share the provider-account runtime state",
+    "CG and LPR accounting must share the provider-account runtime state",
   )
 })
 

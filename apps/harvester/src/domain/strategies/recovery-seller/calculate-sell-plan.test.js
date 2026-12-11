@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { calculateRecoverySellerSellPlan } from "./calculate-sell-plan.js"
+import { calculateLegacyPositionReducerSellPlan } from "./calculate-sell-plan.js"
 
 const validInput = {
   recoveryQuantity: "1",
@@ -20,8 +20,8 @@ const validInput = {
 
 test("returns a frozen deterministic plan without mutating caller input", () => {
   const input = Object.freeze({ ...validInput })
-  const first = calculateRecoverySellerSellPlan(input)
-  const second = calculateRecoverySellerSellPlan(input)
+  const first = calculateLegacyPositionReducerSellPlan(input)
+  const second = calculateLegacyPositionReducerSellPlan(input)
 
   assert.equal(Object.isFrozen(first), true,
     "The SELL plan must be immutable before any application workflow consumes it.")
@@ -34,7 +34,7 @@ test("returns a frozen deterministic plan without mutating caller input", () => 
 })
 
 test("raises the SELL target to prevent recovery profit subsidizing a legacy loss", () => {
-  const plan = calculateRecoverySellerSellPlan(validInput)
+  const plan = calculateLegacyPositionReducerSellPlan(validInput)
 
   assert.equal(plan.recoveryRequiredNetQuoteProceeds, "10.1101",
     "Recovery's allocated proceeds must independently cover recovery cost plus minProfit.")
@@ -53,7 +53,7 @@ test("raises the SELL target to prevent recovery profit subsidizing a legacy los
 })
 
 test("raises the SELL target to prevent legacy profit subsidizing a recovery shortfall", () => {
-  const plan = calculateRecoverySellerSellPlan({
+  const plan = calculateLegacyPositionReducerSellPlan({
     ...validInput,
     legacyAverageCost: "0.01",
   })
@@ -71,7 +71,7 @@ test("raises the SELL target to prevent legacy profit subsidizing a recovery sho
 })
 
 test("grosses up quote commission after applying all independent profitability targets", () => {
-  const plan = calculateRecoverySellerSellPlan({
+  const plan = calculateLegacyPositionReducerSellPlan({
     ...validInput,
     quoteFeeRate: "0.01",
   })
@@ -86,7 +86,7 @@ test("grosses up quote commission after applying all independent profitability t
 
 
 test("grosses up quote and third-asset fees after selecting the strictest allocation target", () => {
-  const plan = calculateRecoverySellerSellPlan({
+  const plan = calculateLegacyPositionReducerSellPlan({
     ...validInput,
     quoteFeeRate: "0.01",
     thirdAssetFeeQuoteValue: "0.05",
@@ -101,7 +101,7 @@ test("grosses up quote and third-asset fees after selecting the strictest alloca
 })
 
 test("adds a reliably quote-valued third-asset commission to gross proceeds", () => {
-  const plan = calculateRecoverySellerSellPlan({
+  const plan = calculateLegacyPositionReducerSellPlan({
     ...validInput,
     recoveryQuantity: "1",
     legacyRemainingQuantity: "0",
@@ -118,7 +118,7 @@ test("adds a reliably quote-valued third-asset commission to gross proceeds", ()
 })
 
 test("grosses up base-asset commission without dropping the authorized legacy slice", () => {
-  const plan = calculateRecoverySellerSellPlan({
+  const plan = calculateLegacyPositionReducerSellPlan({
     ...validInput,
     baseFeeRate: "0.01",
   })
@@ -142,7 +142,7 @@ test("grosses up base-asset commission without dropping the authorized legacy sl
 })
 
 test("rounds the minimum price upward to the exchange price tick", () => {
-  const plan = calculateRecoverySellerSellPlan({
+  const plan = calculateLegacyPositionReducerSellPlan({
     ...validInput,
     priceTickSize: "0.1",
   })
@@ -155,7 +155,7 @@ test("rounds the minimum price upward to the exchange price tick", () => {
 
 test("fails closed when the quantity step cannot include the full base-fee-adjusted inventory", () => {
   assert.throws(
-    () => calculateRecoverySellerSellPlan({
+    () => calculateLegacyPositionReducerSellPlan({
       ...validInput,
       baseFeeRate: "0.02",
       quantityStepSize: "0.1",
@@ -166,7 +166,7 @@ test("fails closed when the quantity step cannot include the full base-fee-adjus
 })
 
 test("uses the smaller remaining authorized legacy quantity", () => {
-  const plan = calculateRecoverySellerSellPlan({
+  const plan = calculateLegacyPositionReducerSellPlan({
     ...validInput,
     configuredLegacyQuantity: "0.05",
     legacyRemainingQuantity: "0.01",
@@ -183,7 +183,7 @@ test("uses the smaller remaining authorized legacy quantity", () => {
 
 test("does not silently omit authorized legacy inventory when Spot availability is unverified or reserved", () => {
   assert.throws(
-    () => calculateRecoverySellerSellPlan({
+    () => calculateLegacyPositionReducerSellPlan({
       ...validInput,
       verifiedUnreservedLegacyQuantity: "0",
     }),
@@ -193,7 +193,7 @@ test("does not silently omit authorized legacy inventory when Spot availability 
 })
 
 test("allows recovery-only SELL only after the authorized legacy quantity is exhausted", () => {
-  const plan = calculateRecoverySellerSellPlan({
+  const plan = calculateLegacyPositionReducerSellPlan({
     ...validInput,
     legacyRemainingQuantity: "0",
     verifiedUnreservedLegacyQuantity: "0",
@@ -216,7 +216,7 @@ test("allows recovery-only SELL only after the authorized legacy quantity is exh
 
 test("fails closed when decimal precision cannot represent the authorized legacy allocation", () => {
   assert.throws(
-    () => calculateRecoverySellerSellPlan({
+    () => calculateLegacyPositionReducerSellPlan({
       ...validInput,
       configuredLegacyQuantity: "0.0000000000000000000000000000000000001",
       legacyRemainingQuantity: "0.0000000000000000000000000000000000001",
@@ -230,7 +230,7 @@ test("fails closed when decimal precision cannot represent the authorized legacy
 
 test("fails closed when decimal precision would omit the recovery allocation", () => {
   assert.throws(
-    () => calculateRecoverySellerSellPlan({
+    () => calculateLegacyPositionReducerSellPlan({
       ...validInput,
       recoveryQuantity: "0.0000000000000000000000000000000000001",
       configuredLegacyQuantity: "1",
@@ -245,7 +245,7 @@ test("fails closed when decimal precision would omit the recovery allocation", (
 
 test("rejects invalid fee rates and missing third-asset quote valuation input", () => {
   assert.throws(
-    () => calculateRecoverySellerSellPlan({
+    () => calculateLegacyPositionReducerSellPlan({
       ...validInput,
       quoteFeeRate: "1",
     }),
@@ -253,7 +253,7 @@ test("rejects invalid fee rates and missing third-asset quote valuation input", 
     "Quote fee rates at or above 100% cannot produce a valid net-proceeds plan.",
   )
   assert.throws(
-    () => calculateRecoverySellerSellPlan({
+    () => calculateLegacyPositionReducerSellPlan({
       ...validInput,
       thirdAssetFeeQuoteValue: undefined,
     }),
@@ -264,11 +264,11 @@ test("rejects invalid fee rates and missing third-asset quote valuation input", 
 
 test("rejects minProfit below the existing Conservative quote-asset minimum", () => {
   assert.throws(
-    () => calculateRecoverySellerSellPlan({
+    () => calculateLegacyPositionReducerSellPlan({
       ...validInput,
       minProfit: "0.009",
     }),
     /minProfit must be at least 0.01/,
-    "Recovery Seller must enforce the existing per-pair minimum profit floor rather than accepting a smaller positive amount.",
+    "Legacy Position Reducer must enforce the existing per-pair minimum profit floor rather than accepting a smaller positive amount.",
   )
 })

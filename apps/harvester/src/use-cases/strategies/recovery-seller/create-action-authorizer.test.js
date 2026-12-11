@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { allocateOrderCommitments } from "../../../domain/orders/allocate-order-commitments.js"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { createRecoverySellerActionAuthorizer } from "./create-action-authorizer.js"
+import { createLegacyPositionReducerActionAuthorizer, createRecoverySellerActionAuthorizer } from "./create-action-authorizer.js"
 
 const symbol = "ZROUSDT"
 const action = Object.freeze({
@@ -91,17 +91,17 @@ function createAuthorizer({
         baseBalance,
       })
     : accountSnapshot
-  const recoverySellerStopWorkflow = createAuthorizerStopWorkflow({
+  const legacyPositionReducerStopWorkflow = createAuthorizerStopWorkflow({
     onLatch: () => {
       latchCount += 1
     },
   })
-  const authorize = createRecoverySellerActionAuthorizer({
+  const authorize = createLegacyPositionReducerActionAuthorizer({
     state,
-    recoverySellerPairs: {
+    legacyPositionReducerPairs: {
       [symbol]: { investment },
     },
-    recoverySellerStopWorkflow,
+    legacyPositionReducerStopWorkflow,
     getPortfolio: () => portfolio,
     getAccountSnapshot: () => currentSnapshot,
     getAdditionalTrackedBaseQuantity: () => [],
@@ -334,3 +334,28 @@ test("RS-002-020-B: counts an owned pending BUY commitment exactly once at the p
   assert.equal(belowCapResult.data.reason, "PAIR_INVESTMENT_LIMIT", "The pending commitment must be included once; omitting it would incorrectly allow the proposed BUY.")
   assert.equal(belowCapRuntime.getLatchCount(), 0, "A pair investment limit deferral must not latch STOP.")
 })
+
+test("legacy action-authorizer factory and dependency names remain a compatibility boundary", () => {
+  const authorize = createRecoverySellerActionAuthorizer({
+    recoverySellerPairs: {
+      [symbol]: {
+        enabled: true,
+        investment: 100,
+      },
+    },
+    recoverySellerStopWorkflow: createAuthorizerStopWorkflow({ onLatch: () => {} }),
+    getPortfolio: () => ({
+      positions: [],
+      getPosition: () => undefined,
+    }),
+    getAccountSnapshot: () => createDefaultAccountSnapshot({
+      quoteBalance: "100",
+      baseBalance: "0",
+    }),
+    getAdditionalTrackedBaseQuantity: () => "0",
+    getAdditionalTrackedQuoteCashFlow: () => "0",
+    allocateOrderCommitments,
+  })
+  assert.equal(typeof authorize, "function")
+})
+

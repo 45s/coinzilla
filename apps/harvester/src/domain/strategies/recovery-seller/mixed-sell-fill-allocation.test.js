@@ -108,7 +108,7 @@ function makeOrder(overrides = {}) {
 
 function makeOwnership(overrides = {}) {
   const ownership = {
-    strategyId: overrides.strategyId ?? StrategyId.RECOVERY_SELLER,
+    strategyId: overrides.strategyId ?? StrategyId.LEGACY_POSITION_REDUCER,
     positionId: overrides.positionId ?? "rs-position-1",
     purpose: overrides.purpose ?? "RECOVERY_SELL",
   }
@@ -306,8 +306,8 @@ test("requires SELL-side registered ownership that matches the canonical order a
         strategyId: StrategyId.COIN_GRABBER,
       }),
     })),
-    /Recovery Seller/i,
-    "A non-RS order owner cannot receive Recovery Seller allocation.",
+    /Legacy Position Reducer/i,
+    "A non-LPR order owner cannot receive Legacy Position Reducer allocation.",
   )
 })
 
@@ -393,7 +393,7 @@ test("resolves immutable Recovery Seller ownership from the registered order reg
   )
   assert.equal(
     allocation.orderOwnership.strategyId,
-    StrategyId.RECOVERY_SELLER,
+    StrategyId.LEGACY_POSITION_REDUCER,
     "Mixed SELL allocation must derive its Recovery Seller attribution from the immutable registered ownership record.",
   )
 })

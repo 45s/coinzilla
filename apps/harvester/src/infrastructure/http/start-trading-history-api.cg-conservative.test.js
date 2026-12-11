@@ -7,11 +7,11 @@ function assertConservativeCatalog({ serverInput }) {
   const conservativeRegistration = serverInput.scenarioRunnerCatalog.find((strategy) =>
     strategy.strategyId === "CG-conservative")
   assert.ok(conservativeRegistration,
-    "The Harvester API must publish CG-conservative beside Recovery Seller for the Dashboard strategy selector.")
+    "The Harvester API must publish CG-conservative beside Legacy Position Reducer for the Dashboard strategy selector.")
   assert.equal(conservativeRegistration.scenarios.length, 23,
     "The local Dashboard catalogue must expose all twenty-three Conservative domain scenarios.")
-  assert.ok(serverInput.scenarioRunnerCatalog.some((strategy) => strategy.strategyId === "RS"),
-    "Adding Conservative must preserve the existing Recovery Seller registration.")
+  assert.ok(serverInput.scenarioRunnerCatalog.some((strategy) => strategy.strategyId === "legacy-position-reducer"),
+    "Adding Conservative must preserve the existing Legacy Position Reducer registration.")
 
   const adaFullCycle = conservativeRegistration.scenarios.find((scenario) =>
     scenario.id === "CON-SELL-002")
@@ -40,7 +40,7 @@ function assertConservativeCatalog({ serverInput }) {
     input: {},
   })
   assert.equal(blockedRun.status, "Blocked",
-    "The local API must refuse CG execution instead of routing a domain coverage record through the Recovery Seller worker.")
+    "The local API must refuse CG execution instead of routing a domain coverage record through the Legacy Position Reducer worker.")
 }
 
 test("serves all CG-conservative domain scenarios through the local Dashboard catalogue without enabling fake execution", async () => {

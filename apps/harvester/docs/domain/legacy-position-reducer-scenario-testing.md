@@ -1,50 +1,52 @@
 ---
-title: Recovery Seller Domain Scenario Testing Playbook
+title: Legacy Position Reducer Domain Scenario Testing Playbook
 status: active
 type: testing
 owner: harvester
 created: 2026-11-24
 ---
 
-# Recovery Seller (RS) domain scenario testing playbook
+# Legacy Position Reducer (LPR) domain scenario testing playbook
 
-**Purpose:** this is the implementation contract for an AI agent asked to build or extend Recovery Seller domain scenarios. An agent must be able to follow it from a clean repository checkout without relying on chat history, guessing architecture, or asking the owner to restate decisions.
+**Identity compatibility:** DSR and all user-facing strategy metadata use `Legacy Position Reducer` / `LPR` with strategy ID `legacy-position-reducer`. The internal scenario source directory remains `test/scenarios/recovery-seller/`, and existing `RS-...` scenario IDs and previously published `recovery-seller.*` executor IDs remain stable as historical references; new executors use the canonical `legacy-position-reducer.*` prefix.
+
+**Purpose:** this is the implementation contract for an AI agent asked to build or extend Legacy Position Reducer domain scenarios. An agent must be able to follow it from a clean repository checkout without relying on chat history, guessing architecture, or asking the owner to restate decisions.
 
 **Scope:** scenario design, executable scenario architecture, fixtures, domain/application boundaries, financial oracles, coverage evidence, documentation synchronization, issue maintenance, and phased delivery.
 
 ## Scenario ownership and runner boundary
 
-Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract) and the [canonical Harvester scenario source contract](../../test/scenarios/README.md). RS definitions are plain immutable objects created only with the shared `defineScenario({...})` factory; never add a `Scenario` class, `defineRecoverySellerScenario`, a second factory, or a second RS catalogue. The canonical RS registry includes the runtime definitions, and the DSR catalogue is only a projection of that registry. The RS executor registry binds executor IDs and invokes the shared execution contract; it does not own scenario metadata.
+Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract) and the [canonical Harvester scenario source contract](../../test/scenarios/README.md). LPR definitions are plain immutable objects created only with the shared `defineScenario({...})` factory; never add a `Scenario` class, `defineLegacyPositionReducerScenario`, a second factory, or a second LPR catalogue. The canonical LPR registry includes the runtime definitions, and the DSR catalogue is only a projection of that registry. The LPR executor registry binds executor IDs and invokes the shared execution contract; it does not own scenario metadata.
 
-**This document does not change RS trading behavior.** The draft [Recovery Seller Domain Specification](recovery-seller-domain-specification.md), its accepted decisions, and the owning issue remain the authority for business behavior. This playbook explains how to prove that behavior. It must never invent retry, replacement, automatic STOP clearing, liquidation, dust, restart, or recovery policy.
+**This document does not change LPR trading behavior.** The draft [Legacy Position Reducer Domain Specification](legacy-position-reducer-domain-specification.md), its accepted decisions, and the owning issue remain the authority for business behavior. This playbook explains how to prove that behavior. It must never invent retry, replacement, automatic STOP clearing, liquidation, dust, restart, or recovery policy.
 
 ## 1. Read this first: authority and ownership
 
-An AI agent must read these sources before designing or editing an RS scenario. The order is deliberate.
+An AI agent must read these sources before designing or editing an LPR scenario. The order is deliberate.
 
 | Order | Source | What it controls | What it does not control |
 | --- | --- | --- | --- |
-| 1 | Root [AGENTS.md](../../../../AGENTS.md) and [Harvester AGENTS.md](../../AGENTS.md) | Mandatory agent, branch, safety, docs and delivery rules | RS business rules |
-| 2 | [ENGINEERING_STANDARDS.md](../../../../ENGINEERING_STANDARDS.md), [AI_AGENT_WORKFLOW.md](../../../../AI_AGENT_WORKFLOW.md), [Task Workflows](../../../../docs/engineering/TASK_WORKFLOWS.md) | Repository engineering, TDD, branch freshness, issue/PR and documentation workflow | RS business rules |
-| 3 | [TRADING_FIRST.md](../TRADING_FIRST.md) | Harvester trading safety and product priority | Detailed RS accounting formulas |
-| 4 | [Recovery Seller Domain Specification](recovery-seller-domain-specification.md) | RS behavior contract, accounting, lifecycle and safety invariants | Scenario coverage status |
-| 5 | [Recovery Seller Implementation Roadmap](recovery-seller-implementation-roadmap.md) | RS implementation phases and dependencies | Scenario coverage status |
-| 6 | **This playbook** | Exact RS scenario-authoring and implementation method | New trading policy |
-| 7 | [Issue #1780](https://github.com/45s/coinzilla/issues/1780) | Live RS scenario matrix, priority, blockers, current evidence and next action | Generic scenario methodology |
-| 8 | [Domain Scenario Testing Methodology](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md) | Shared strategy-neutral test-design method | RS-specific rules or matrices |
-| 9 | [Repository Scenario Catalog](../../../../docs/testing/SCENARIO_CATALOG.md) | Repository-wide behavior navigation and concise evidence mapping | Detailed RS matrix or behavior authority |
-| 10 | [Domain Test Inventory](DOMAIN_TEST_INVENTORY.md) and [critical behavior contract](../critical-behaviors.json) | Supplemental source/test inventory and critical-module ownership | New RS scenario coverage credit |
+| 1 | Root [AGENTS.md](../../../../AGENTS.md) and [Harvester AGENTS.md](../../AGENTS.md) | Mandatory agent, branch, safety, docs and delivery rules | LPR business rules |
+| 2 | [ENGINEERING_STANDARDS.md](../../../../ENGINEERING_STANDARDS.md), [AI_AGENT_WORKFLOW.md](../../../../AI_AGENT_WORKFLOW.md), [Task Workflows](../../../../docs/engineering/TASK_WORKFLOWS.md) | Repository engineering, TDD, branch freshness, issue/PR and documentation workflow | LPR business rules |
+| 3 | [TRADING_FIRST.md](../TRADING_FIRST.md) | Harvester trading safety and product priority | Detailed LPR accounting formulas |
+| 4 | [Legacy Position Reducer Domain Specification](legacy-position-reducer-domain-specification.md) | LPR behavior contract, accounting, lifecycle and safety invariants | Scenario coverage status |
+| 5 | [Legacy Position Reducer Implementation Roadmap](legacy-position-reducer-implementation-roadmap.md) | LPR implementation phases and dependencies | Scenario coverage status |
+| 6 | **This playbook** | Exact LPR scenario-authoring and implementation method | New trading policy |
+| 7 | [Issue #1780](https://github.com/45s/coinzilla/issues/1780) | Live LPR scenario matrix, priority, blockers, current evidence and next action | Generic scenario methodology |
+| 8 | [Domain Scenario Testing Methodology](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md) | Shared strategy-neutral test-design method | LPR-specific rules or matrices |
+| 9 | [Repository Scenario Catalog](../../../../docs/testing/SCENARIO_CATALOG.md) | Repository-wide behavior navigation and concise evidence mapping | Detailed LPR matrix or behavior authority |
+| 10 | [Domain Test Inventory](DOMAIN_TEST_INVENTORY.md) and [critical behavior contract](../critical-behaviors.json) | Supplemental source/test inventory and critical-module ownership | New LPR scenario coverage credit |
 
 ### 1.1 Single ownership rules
 
-- The RS specification owns expected RS behavior. If it is draft, contradictory, or silent, do not fill the gap with assumptions.
+- The LPR specification owns expected LPR behavior. If it is draft, contradictory, or silent, do not fill the gap with assumptions.
 - Issue #1780 owns RS-001 through RS-010, subcase expansion, risk priority, implementation sequence, blockers and evidence.
-- The shared methodology owns generic scenario-testing rules. Do not copy it into RS docs or change it just to add an RS-specific rule.
-- The repository catalog is a navigation layer. Keep its RS section concise and link to this playbook and #1780.
+- The shared methodology owns generic scenario-testing rules. Do not copy it into LPR docs or change it just to add an LPR-specific rule.
+- The repository catalog is a navigation layer. Keep its LPR section concise and link to this playbook and #1780.
 - The Harvester domain inventory remains a supplemental index of existing source/tests. It is not the new scenario matrix.
 - The Harvester roadmap is a short phase/status summary. Do not paste the full issue or this playbook into it.
 - The critical-behavior JSON is a separate enforced critical-module/test contract. Do not repurpose it as the scenario registry.
-- A test filename, passing test count, line coverage percentage, or existing regression test is never sufficient proof of an RS matrix row.
+- A test filename, passing test count, line coverage percentage, or existing regression test is never sufficient proof of an LPR matrix row.
 
 ### 1.2 Source-of-truth conflict rule
 
@@ -63,9 +65,9 @@ A scenario agent may document a discrepancy. It may not resolve a trading-policy
 
 ### 2.1 Mission
 
-Build a new, independently readable RS scenario suite that proves observable business behavior through realistic sequences, exact financial/accounting assertions, state-transition proofs, and safety outcomes.
+Build a new, independently readable LPR scenario suite that proves observable business behavior through realistic sequences, exact financial/accounting assertions, state-transition proofs, and safety outcomes.
 
-For every important RS behavior, the suite must answer:
+For every important LPR behavior, the suite must answer:
 
 - What exact business rule is being proved?
 - What initial Portfolio, Position, cycle, order, ownership, custody and reservation facts exist?
@@ -81,15 +83,15 @@ For every important RS behavior, the suite must answer:
 
 This initiative does not authorize:
 
-- Changing RS trading policy, configuration defaults, strategy activation or runtime behavior merely to make a scenario pass.
+- Changing LPR trading policy, configuration defaults, strategy activation or runtime behavior merely to make a scenario pass.
 - Changing CG/Conservative behavior.
-- Reusing or crediting existing RS unit, workflow, runtime, operator or integration tests as scenario coverage.
+- Reusing or crediting existing LPR unit, workflow, runtime, operator or integration tests as scenario coverage.
 - Rewriting existing tests into a new framework before the new scenario design is understood.
-- Implementing a second Portfolio, Position, Fill, OrderRegistry, accounting engine, exchange-filter engine or RS state machine inside test helpers.
+- Implementing a second Portfolio, Position, Fill, OrderRegistry, accounting engine, exchange-filter engine or LPR state machine inside test helpers.
 - Broker/API calls, order placement/cancellation, credential use, exchange sessions, TESTNET/LIVE experiments, or exchange-state changes.
 - Restart/replay support, standalone final-residual liquidation, advanced pause/disable/abandon/resume lifecycle flows, or third-asset commission valuation without an independently approved contract and source.
 - Inventing automatic STOP clearing, weakening the evidence-backed administrator resolution contract, SELL retry/replacement, post-fill recovery, continuation after terminal CANCELED/EXPIRED outcomes with prior partial fills, dust treatment or new-cycle behavior.
-- Building a generic test framework for all strategies inside this RS-specific task.
+- Building a generic test framework for all strategies inside this LPR-specific task.
 
 ### 2.3 What counts as success
 
@@ -107,8 +109,8 @@ This is the source ownership map at the initial audit checkpoint. Re-check the c
 apps/harvester/
 ├── config/
 │   └── strategies/
-│       └── rs-recovery-seller.js
-├── rs-recovery-seller.js
+│       └── legacy-position-reducer.js
+├── legacy-position-reducer.js
 └── src/
     ├── domain/
     │   ├── app-config.js
@@ -127,19 +129,19 @@ apps/harvester/
     │           ├── mixed-sell-fill-accounting.js
     │           ├── mixed-sell-fill-allocation.js
     │           ├── mixed-sell-fill-reconciliation.js
-    │           ├── recovery-seller-accounting-error.js
+    │           ├── legacy-position-reducer-accounting-error.js
     │           └── stop-decision.js
     └── use-cases/
-        ├── create-recovery-seller-accounting-workflow.js
-        ├── create-recovery-seller-action-authorizer.js
-        ├── create-recovery-seller-order-submitter.js
-        ├── create-recovery-seller-runtime-evaluator.js
-        ├── create-recovery-seller-stop-workflow.js
-        ├── create-recovery-seller-transition-evaluator.js
-        ├── record-recovery-seller-mixed-sell-reconciled.js
-        ├── recovery-seller-order-callbacks.js
-        ├── recovery-seller-submission-ownership.js
-        └── resolve-recovery-seller-stop.js
+        ├── create-legacy-position-reducer-accounting-workflow.js
+        ├── create-legacy-position-reducer-action-authorizer.js
+        ├── create-legacy-position-reducer-order-submitter.js
+        ├── create-legacy-position-reducer-runtime-evaluator.js
+        ├── create-legacy-position-reducer-stop-workflow.js
+        ├── create-legacy-position-reducer-transition-evaluator.js
+        ├── record-legacy-position-reducer-mixed-sell-reconciled.js
+        ├── legacy-position-reducer-order-callbacks.js
+        ├── legacy-position-reducer-submission-ownership.js
+        └── resolve-legacy-position-reducer-stop.js
 ~~~
 
 This is a responsibility map, not a promise that every listed module must be imported by every scenario. Follow dependency direction and use the smallest real production composition that proves the business claim.
@@ -150,11 +152,11 @@ This table describes the current develop implementation at the audit checkpoint.
 
 | Existing file | Responsibility and scenario boundary |
 | --- | --- |
-| apps/harvester/src/domain/app-config.js | Validates application configuration, selects pairs for the resolved trading environment and resolves runtime configuration. It does not own RS profitability or inventory policy. |
+| apps/harvester/src/domain/app-config.js | Validates application configuration, selects pairs for the resolved trading environment and resolves runtime configuration. It does not own LPR profitability or inventory policy. |
 | apps/harvester/src/domain/strategies/recovery-seller/calculate-profitability.js | Calculates the independent recovery, legacy and combined-cycle profitability gates from supplied exact values. |
 | apps/harvester/src/domain/strategies/recovery-seller/calculate-sell-plan.js | Plans the additive recovery-plus-legacy SELL, eligible legacy slice, fee gross-up, quantity allocation and minimum price using exact decimal arithmetic. |
 | apps/harvester/src/domain/strategies/recovery-seller/cycle-state.js | Owns immutable cycle identity, one SELL identity per cycle, unknown submission state, terminal reconciliation outcome and next-cycle preconditions. |
-| apps/harvester/src/domain/strategies/recovery-seller/evaluate-buy-decision.js | Pure RS BUY eligibility and intent planning using configured tranche quantity, cadence/reference price and market precision. |
+| apps/harvester/src/domain/strategies/recovery-seller/evaluate-buy-decision.js | Pure LPR BUY eligibility and intent planning using configured tranche quantity, cadence/reference price and market precision. |
 | apps/harvester/src/domain/strategies/recovery-seller/evaluate-sell-decision.js | Pure pre-submission SELL policy: fee/order-type selection, filter validation, planned order and fail-closed STOP outcome. It does not submit or retry. |
 | apps/harvester/src/domain/strategies/recovery-seller/legacy-accounting-state.js | Creates/reads the legacy-position map and derives additional tracked quote cash flow/base quantity from verified account and Portfolio state. |
 | apps/harvester/src/domain/strategies/recovery-seller/legacy-position.js | Creates fixed original legacy basis, caps each cycle's legacy slice at the remaining quantity and records reconciled legacy sales without rewriting original average cost. |
@@ -162,22 +164,22 @@ This table describes the current develop implementation at the audit checkpoint.
 | apps/harvester/src/domain/strategies/recovery-seller/lifecycle-decision.js | Defines pure per-order lifecycle outcomes/transitions, including WAIT/RECONCILE behavior and the one-order lifecycle rules. |
 | apps/harvester/src/domain/strategies/recovery-seller/lifecycle-state.js | Composes cycle lifecycle state with sticky STOP state for unknown sole-SELL outcomes and guarded next-cycle transitions. |
 | apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.js | Applies a fully reconciled canonical mixed SELL to both recovery Portfolio and legacy projections atomically; no input snapshot is mutated on failure. |
-| apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js | Binds one canonical Fill to registered RS order ownership and splits gross base quantity, quote proceeds and commission facts between recovery and legacy. |
+| apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js | Binds one canonical Fill to registered LPR order ownership and splits gross base quantity, quote proceeds and commission facts between recovery and legacy. |
 | apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js | Stages canonical Fill allocations, detects duplicate/conflicting identities, validates terminal order/history completeness and produces reconciled allocation evidence. |
-| apps/harvester/src/domain/strategies/recovery-seller/recovery-seller-accounting-error.js | Defines typed RS accounting errors for domain/application failure boundaries. |
+| apps/harvester/src/domain/strategies/recovery-seller/legacy-position-reducer-accounting-error.js | Defines typed LPR accounting errors for domain/application failure boundaries. |
 | apps/harvester/src/domain/strategies/recovery-seller/stop-decision.js | Defines sticky STOP decisions/state/gating and the evidence-backed administrator resolution preconditions. STOP blocks new BUY spending, not an otherwise valid recovery SELL. |
-| apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js | Coordinates RS BUY accounting and terminal mixed-SELL accounting across shared Portfolio, legacy accounting, order registry and cycle snapshots. |
-| apps/harvester/src/use-cases/create-recovery-seller-action-authorizer.js | Authorizes RS actions against shared account-wide quote/base commitments, RS budget, recovery inventory and verified unreserved legacy Spot. |
-| apps/harvester/src/use-cases/create-recovery-seller-order-submitter.js | Coordinates durable submission intent, broker submission, acknowledgement and unknown/unresolved submission outcomes for RS-owned orders. |
-| apps/harvester/src/use-cases/create-recovery-seller-runtime-evaluator.js | Composes RS runtime readiness, market state, STOP and strategy evaluation at the runtime boundary. |
-| apps/harvester/src/use-cases/create-recovery-seller-stop-workflow.js | Restores and persists the durable RS STOP blocker/state used by runtime safety gates. |
-| apps/harvester/src/use-cases/create-recovery-seller-transition-evaluator.js | Composes pure RS BUY/SELL policies with the real accounting-workflow snapshot and decides whether to continue a BUY tranche or submit the sole SELL. |
-| apps/harvester/src/use-cases/record-recovery-seller-mixed-sell-reconciled.js | Persists the durable terminal mixed-SELL completion fact only after both accounting projections and profitability outcome are verified; controls reservation-release boundary. |
-| apps/harvester/src/use-cases/recovery-seller-order-callbacks.js | Supplies RS-owned pending, acknowledgement, submission-failure/deferred and execution callbacks to the shared submitter/event workflow. |
-| apps/harvester/src/use-cases/recovery-seller-submission-ownership.js | Re-exports the shared domain validator for immutable RS submission ownership; do not duplicate ownership validation in scenario helpers. |
-| apps/harvester/src/use-cases/resolve-recovery-seller-stop.js | Implements the evidence-backed durable administrator resolution use case. The operator facade must expose it only through its existing trusted-operator authorization boundary. |
+| apps/harvester/src/use-cases/create-legacy-position-reducer-accounting-workflow.js | Coordinates LPR BUY accounting and terminal mixed-SELL accounting across shared Portfolio, legacy accounting, order registry and cycle snapshots. |
+| apps/harvester/src/use-cases/create-legacy-position-reducer-action-authorizer.js | Authorizes LPR actions against shared account-wide quote/base commitments, LPR budget, recovery inventory and verified unreserved legacy Spot. |
+| apps/harvester/src/use-cases/create-legacy-position-reducer-order-submitter.js | Coordinates durable submission intent, broker submission, acknowledgement and unknown/unresolved submission outcomes for LPR-owned orders. |
+| apps/harvester/src/use-cases/create-legacy-position-reducer-runtime-evaluator.js | Composes LPR runtime readiness, market state, STOP and strategy evaluation at the runtime boundary. |
+| apps/harvester/src/use-cases/create-legacy-position-reducer-stop-workflow.js | Restores and persists the durable LPR STOP blocker/state used by runtime safety gates. |
+| apps/harvester/src/use-cases/create-legacy-position-reducer-transition-evaluator.js | Composes pure LPR BUY/SELL policies with the real accounting-workflow snapshot and decides whether to continue a BUY tranche or submit the sole SELL. |
+| apps/harvester/src/use-cases/record-legacy-position-reducer-mixed-sell-reconciled.js | Persists the durable terminal mixed-SELL completion fact only after both accounting projections and profitability outcome are verified; controls reservation-release boundary. |
+| apps/harvester/src/use-cases/legacy-position-reducer-order-callbacks.js | Supplies LPR-owned pending, acknowledgement, submission-failure/deferred and execution callbacks to the shared submitter/event workflow. |
+| apps/harvester/src/use-cases/legacy-position-reducer-submission-ownership.js | Re-exports the shared domain validator for immutable LPR submission ownership; do not duplicate ownership validation in scenario helpers. |
+| apps/harvester/src/use-cases/resolve-legacy-position-reducer-stop.js | Implements the evidence-backed durable administrator resolution use case. The operator facade must expose it only through its existing trusted-operator authorization boundary. |
 
-Shared collaborators live outside the RS-specific tree: shared Portfolio/Position accounting, canonical Fill/Order identity and OrderRegistry, account snapshots and commitment allocation, the serialized Trading Engine, market TradingRules, Journal and Operational State Store. Inspect their actual consumers and imports before adding a fake port or duplicate abstraction.
+Shared collaborators live outside the LPR-specific tree: shared Portfolio/Position accounting, canonical Fill/Order identity and OrderRegistry, account snapshots and commitment allocation, the serialized Trading Engine, market TradingRules, Journal and Operational State Store. Inspect their actual consumers and imports before adding a fake port or duplicate abstraction.
 
 ### 3.2 Existing scenario test tree
 
@@ -186,10 +188,10 @@ PR #1793 is merged. These four files are the initial new scenario-evidence slice
 ~~~text
 apps/harvester/test/
 └── scenarios/
-    ├── recovery-seller-cycle-lifecycle.scenario.test.js
-    ├── recovery-seller-mixed-sell-accounting.scenario.test.js
-    ├── recovery-seller-profitability.scenario.test.js
-    └── recovery-seller-sell-planner.scenario.test.js
+    ├── legacy-position-reducer-cycle-lifecycle.scenario.test.js
+    ├── legacy-position-reducer-mixed-sell-accounting.scenario.test.js
+    ├── legacy-position-reducer-profitability.scenario.test.js
+    └── legacy-position-reducer-sell-planner.scenario.test.js
 ~~~
 
 PR #1823 adds five nested scenario files:
@@ -212,15 +214,15 @@ The following is the target structure for the first framework PR and later famil
 
 ~~~text
 apps/harvester/test/scenarios/
-├── recovery-seller/                         # New RS framework
+├── recovery-seller/                         # New LPR framework
 │   ├── registry/
 │   │   ├── index.js                         # Stable scenario registry export
 │   │   ├── define-scenario.js               # Scenario record validation/factory
 │   │   ├── validate-registry.js              # IDs, references, schema and completeness
-│   │   ├── config-fields.js                  # RS config field inventory
-│   │   ├── domain-rules.js                   # Stable RS rule identifiers
+│   │   ├── config-fields.js                  # LPR config field inventory
+│   │   ├── domain-rules.js                   # Stable LPR rule identifiers
 │   │   ├── decisions.js                      # Decision/outcome identifiers
-│   │   ├── states.js                         # Actual RS cycle-state identifiers
+│   │   ├── states.js                         # Actual LPR cycle-state identifiers
 │   │   ├── transitions.js                    # Valid transition inventory
 │   │   └── invariants.js                     # Stable invariant identifiers
 │   ├── scenarios/
@@ -258,10 +260,10 @@ apps/harvester/test/scenarios/
 │   ├── mixed-sell-accounting.scenario.test.js   # PR 5 / RS-006
 │   ├── shared-account-concurrency.scenario.test.js # PR 6 / RS-008
 │   └── stop-and-failures.scenario.test.js       # PR 7 / RS-009, after owner decision
-├── recovery-seller-cycle-lifecycle.scenario.test.js
-├── recovery-seller-mixed-sell-accounting.scenario.test.js
-├── recovery-seller-profitability.scenario.test.js
-└── recovery-seller-sell-planner.scenario.test.js
+├── legacy-position-reducer-cycle-lifecycle.scenario.test.js
+├── legacy-position-reducer-mixed-sell-accounting.scenario.test.js
+├── legacy-position-reducer-profitability.scenario.test.js
+└── legacy-position-reducer-sell-planner.scenario.test.js
 ~~~
 
 Introduce this tree incrementally. PR 1 must not create empty directories or speculative abstractions for all future phases. Create only the registry/schema/validator/runner pieces required by the first registered scenario. Add each family module when its first scenario is implemented.
@@ -275,9 +277,9 @@ apps/harvester/
 └── docs/
     └── domain/
         ├── README.md                       # Domain docs index
-        ├── recovery-seller-domain-specification.md
-        ├── recovery-seller-implementation-roadmap.md
-        ├── recovery-seller-scenario-testing.md  # This playbook
+        ├── legacy-position-reducer-domain-specification.md
+        ├── legacy-position-reducer-implementation-roadmap.md
+        ├── legacy-position-reducer-scenario-testing.md  # This playbook
         └── DOMAIN_TEST_INVENTORY.md        # Supplemental existing-test inventory
 
 docs/testing/
@@ -286,14 +288,14 @@ docs/testing/
 
 GitHub:
 ├── #1779  Shared scenario methodology (completed dependency)
-├── #1780  RS scenario matrix, priorities, blockers and evidence (primary owner)
+├── #1780  LPR scenario matrix, priorities, blockers and evidence (primary owner)
 ├── #1783  Repository-wide scenario catalog (cross-domain index)
 └── #1809  Production workflow-to-SELL-evaluator cycle-state defect
 ~~~
 
-## 4. RS domain model that scenarios must preserve
+## 4. LPR domain model that scenarios must preserve
 
-Read the corresponding sections in the canonical RS specification before writing an assertion. The summaries below are guardrails, not replacements for that specification.
+Read the corresponding sections in the canonical LPR specification before writing an assertion. The summaries below are guardrails, not replacements for that specification.
 
 ### 4.1 Inventory is not one number
 
@@ -301,7 +303,7 @@ Keep these concepts distinct in every fixture and assertion:
 
 | Concept | Meaning | Scenario mistake to avoid |
 | --- | --- | --- |
-| Recovery inventory | Net base quantity acquired from canonical BUY fills owned by the current RS cycle/Position | Using requested BUY quantity or gross base before base commission |
+| Recovery inventory | Net base quantity acquired from canonical BUY fills owned by the current LPR cycle/Position | Using requested BUY quantity or gross base before base commission |
 | Recovery cost | Actual quote cost attributed to confirmed recovery BUY fills, including supported actual fee treatment | Recalculating from a current market price |
 | Legacy basis | Operator-declared historical investment and original quantity | Treating configuration as a synthetic Portfolio fill |
 | Legacy remaining quantity | Authorized legacy quantity remaining after completed cycles | Resetting it to original configured amount every cycle |
@@ -321,7 +323,7 @@ Relevant production boundaries:
 - `apps/harvester/src/domain/strategies/recovery-seller/legacy-spot-allocation.js` — total Spot custody minus aggregate Portfolio base, capped by authorized legacy remainder.
 - `apps/harvester/src/use-cases/strategy-account-balance-context.js` — reads snapshot free balances and computes account-wide active BUY/SELL commitments.
 - `apps/harvester/src/domain/orders/allocate-order-commitments.js` — applies snapshot-relative Portfolio/additional-inventory/commitment deltas and enforces remaining account and pair capacity.
-- `apps/harvester/src/use-cases/create-recovery-seller-action-authorizer.js` — supplies RS-owned active orders and the recovery-plus-verified-legacy candidate to the shared allocator.
+- `apps/harvester/src/use-cases/create-legacy-position-reducer-action-authorizer.js` — supplies LPR-owned active orders and the recovery-plus-verified-legacy candidate to the shared allocator.
 
 **Never subtract `Balance.locked`, the same active-order commitment, or the same Portfolio quantity twice.** Do not replace the snapshot-relative allocator with a naive formula such as `Balance.total - Portfolio - all active orders`; the actual account-free-balance and baseline contract is more specific. Scenarios must assert both the custody result and the final executable/deferred allocation when testing these boundaries.
 
@@ -359,7 +361,7 @@ Conceptual combined quantity = 401 DOGE
 
 This illustration proves additive semantics only. It does not define DOGE price, commission, market filters or operator defaults.
 
-### 4.3 Exact RS cycle states
+### 4.3 Exact LPR cycle states
 
 The current domain module `cycle-state.js` defines these states:
 
@@ -398,7 +400,7 @@ This exact shape is a source observation. The canonical factory remains the pref
 - A terminal `CANCELED` or `EXPIRED` order may contain prior partial fills. Reconcile the complete canonical fill set and commissions before applying the approved terminal outcome; the cycle remains UNRESOLVED. A global STOP latched for the outcome blocks additional BUY spending only. `REJECTED` and other terminal outcomes likewise do not authorize a replacement SELL or a new BUY cycle.
 - A cycle closes only after a fully reconciled FILLED SELL, successful accounting/commitment handling and all applicable profitability gates.
 - A later cycle is distinct and requires an eligible CLOSED prior cycle under the approved contract.
-- Reaching the RS recovery investment limit blocks new BUYs only. An already-open recovery SELL remains live and untouched: do not cancel, replace or reprice it because the BUY budget is exhausted. Continue canonical fill/order reconciliation until its terminal outcome is known before considering another cycle.
+- Reaching the LPR recovery investment limit blocks new BUYs only. An already-open recovery SELL remains live and untouched: do not cancel, replace or reprice it because the BUY budget is exhausted. Continue canonical fill/order reconciliation until its terminal outcome is known before considering another cycle.
 - Do not import Conservative SELL replacement/cancellation behavior.
 
 ### 4.5 Profitability is three independent gates
@@ -413,9 +415,9 @@ An order intent, broker acknowledgement, requested quantity, price quote, cancel
 
 ### 4.7 Global safety and reconciliation
 
-**Account-scoped admission precedence:** an active `scope: ACCOUNT` safety blocker is a stronger shared-engine gate than market-level strategy-pause or volatility exceptions. It blocks every BUY/SELL submission across strategies, markets, sides and purposes, including the Recovery Seller recovery-SELL exception. Existing-order reconciliation and confirmed-fill accounting remain non-trading work and continue under their own safety contracts. See [TRADING_FIRST.md](../TRADING_FIRST.md) and [ADR-0008](../architecture/decisions/0008-strategy-safety-pause-cancels-owned-buys.md).
+**Account-scoped admission precedence:** an active `scope: ACCOUNT` safety blocker is a stronger shared-engine gate than market-level strategy-pause or volatility exceptions. It blocks every BUY/SELL submission across strategies, markets, sides and purposes, including the Legacy Position Reducer recovery-SELL exception. Existing-order reconciliation and confirmed-fill accounting remain non-trading work and continue under their own safety contracts. See [TRADING_FIRST.md](../TRADING_FIRST.md) and [ADR-0008](../architecture/decisions/0008-strategy-safety-pause-cancels-owned-buys.md).
 
-The RS contract requires unexpected, missing, contradictory or unsupported conditions to fail closed. Already-submitted orders and confirmed fills still require reconciliation/accounting; STOP is not permission to abandon them.
+The LPR contract requires unexpected, missing, contradictory or unsupported conditions to fail closed. Already-submitted orders and confirmed fills still require reconciliation/accounting; STOP is not permission to abandon them.
 
 The owner resolved the STOP contract on 2026-11-24: STOP blocks additional BUY investment only; otherwise-valid recovery SELLs and reconciliation continue; an authorized administrator may clear STOP only after the cause is fixed, reconciliation/accounting evidence is complete, and the resolution fact is durable. See section 13.
 
@@ -445,32 +447,32 @@ The audited strategy-level configuration is:
 
 Primary source paths:
 
-- Operator-maintained pair entries: `apps/harvester/rs-recovery-seller.js`.
-- Strategy config composition: `apps/harvester/config/strategies/rs-recovery-seller.js`.
+- Operator-maintained pair entries: `apps/harvester/legacy-position-reducer.js`.
+- Strategy config composition: `apps/harvester/config/strategies/legacy-position-reducer.js`.
 - Config validation/resolution: `apps/harvester/src/domain/app-config.js`.
-- Exchange-derived precision source: `apps/harvester/token-specification.json`; do not add `pricePrecision` or `quantityPrecision` to operator-maintained RS pair entries.
+- Exchange-derived precision source: `apps/harvester/token-specification.json`; do not add `pricePrecision` or `quantityPrecision` to operator-maintained LPR pair entries.
 
 External pair entries must use the existing `TRADING_ENVIRONMENTS.BOTH`, `.TESTNET` or `.LIVE` constants and the existing `EXTERNAL_ORDERS_POLICIES.IGNORE` or `.BLOCK` constants; preserve their serialized values. Do not add a second environment/policy vocabulary or create duplicate pair configuration boundaries.
 
-The strategy config currently sets `enabled: true`. This is settled, not an open discrepancy: owner-approved issue [#1713](https://github.com/45s/coinzilla/issues/1713) and merged [PR #1711](https://github.com/45s/coinzilla/pull/1711) approved the enabled-by-default setting, and the canonical RS specification §15 was corrected to match. Preserve this decision; do not reintroduce a disabled-default blocker or change the default in scenario work. Per-pair `enabled` and `tradingEnvironment` remain authoritative for market-route eligibility. This configuration default does not start Harvester or authorize a TESTNET/LIVE exchange session.
+The strategy config currently sets `enabled: true`. This is settled, not an open discrepancy: owner-approved issue [#1713](https://github.com/45s/coinzilla/issues/1713) and merged [PR #1711](https://github.com/45s/coinzilla/pull/1711) approved the enabled-by-default setting, and the canonical LPR specification §15 was corrected to match. Preserve this decision; do not reintroduce a disabled-default blocker or change the default in scenario work. Per-pair `enabled` and `tradingEnvironment` remain authoritative for market-route eligibility. This configuration default does not start Harvester or authorize a TESTNET/LIVE exchange session.
 
-**Volatility is market-owned, not RS-owned.** This is an implemented shared-market contract, not a planned RS-specific engine. Current production path (verified after merged [PR #1744](https://github.com/45s/coinzilla/pull/1744), tracked by [#1728](https://github.com/45s/coinzilla/issues/1728)):
+**Volatility is market-owned, not LPR-owned.** This is an implemented shared-market contract, not a planned LPR-specific engine. Current production path (verified after merged [PR #1744](https://github.com/45s/coinzilla/pull/1744), tracked by [#1728](https://github.com/45s/coinzilla/issues/1728)):
 
-- `src/bootstrap/config/resolve-harvester-options.js` builds `marketPairs` from the environment-selected CG pairs plus enabled RS pairs; when both strategies enable the same market, conflicting explicit `enableVolatilityProtection` values are rejected.
+- `src/bootstrap/config/resolve-harvester-options.js` builds `marketPairs` from the environment-selected CG pairs plus enabled LPR pairs; when both strategies enable the same market, conflicting explicit `enableVolatilityProtection` values are rejected.
 - `src/bootstrap/start-harvester.js` passes the effective `startup.pairs` as `volatilityPairs` to the shared Trading Engine and passes the market-data pair set to candle-history startup.
 - `src/use-cases/conservative-trading-engine.js` initializes volatility state from `volatilityPairs` and supplies one common market protection eligibility gate to strategy submissions.
-- `src/use-cases/create-candle-history-service.js` creates history/state by market symbol for enabled markets with volatility protection enabled; it does not own CG/RS strategy inventory.
+- `src/use-cases/create-candle-history-service.js` creates history/state by market symbol for enabled markets with volatility protection enabled; it does not own CG/LPR strategy inventory.
 - `src/use-cases/create-submission-gate.js` applies the same market-volatility blocker to both strategy submission paths, with an explicit `SELL` + `RECOVERY_SELL` exception for volatility only (all other safety gates still apply).
 - `src/use-cases/volatility-protection-workflow.js` scopes volatility-triggered cancellation to Harvester-owned BUY orders; it does not cancel SELL orders or external/manual orders.
 
-An enabled RS-only market therefore receives the same market-level state/gate without a CG execution route. RS scenarios must prove that the real RS submission path respects this shared gate, including the approved recovery-SELL exception and disabled-market behavior. They must not calculate volatility, own candle history, create an RS volatility state machine or duplicate market tests. See [Harvester Volatility Protection](../volatility-protection.md), [#1728](https://github.com/45s/coinzilla/issues/1728) and [PR #1744](https://github.com/45s/coinzilla/pull/1744). This RS proof is reserved as `RS-008-017`.
+An enabled LPR-only market therefore receives the same market-level state/gate without a CG execution route. LPR scenarios must prove that the real LPR submission path respects this shared gate, including the approved recovery-SELL exception and disabled-market behavior. They must not calculate volatility, own candle history, create an LPR volatility state machine or duplicate market tests. See [Harvester Volatility Protection](../volatility-protection.md), [#1728](https://github.com/45s/coinzilla/issues/1728) and [PR #1744](https://github.com/45s/coinzilla/pull/1744). This LPR proof is reserved as `RS-008-017`.
 
 The runtime references `thirdAssetFeeQuoteValue` in some paths, but it is not part of the validated operator pair configuration contract. Do not document it as a supported user-configurable field or fabricate its source.
 
-**Change-impact rule:** whenever an RS configuration field is added, removed, renamed, retyped, defaulted, or changes validation, the implementing agent must update:
+**Change-impact rule:** whenever an LPR configuration field is added, removed, renamed, retyped, defaulted, or changes validation, the implementing agent must update:
 
 1. The configuration field catalog in the scenario registry.
-2. Relevant RS rule/decision links.
+2. Relevant LPR rule/decision links.
 3. The scenario matrix and boundary/invalid cases.
 4. The repository catalog if observable behavior changes.
 5. #1780 and the Harvester roadmap.
@@ -506,7 +508,7 @@ Every executable registry record must contain:
 | `priority` | P0, P1 or P2 |
 | `authority` | Exact specification section and approved decision references |
 | `layer` | DOMAIN or APPLICATION; REPLAY only as a deferred disposition |
-| `configFields` | Relevant validated RS configuration field IDs |
+| `configFields` | Relevant validated LPR configuration field IDs |
 | `covers.rules` | Stable domain-rule IDs |
 | `covers.decisions` | Stable decision/outcome IDs |
 | `covers.states` | Actual lifecycle state IDs |
@@ -535,7 +537,7 @@ export const recoveryOnlyProfitabilityScenario = Object.freeze({
   name: "recovery-only cycle still passes its required profit gates",
   priority: "P0",
   authority: [
-    "recovery-seller-domain-specification.md#profitability",
+    "legacy-position-reducer-domain-specification.md#profitability",
     "issue-1780: scenario matrix D and H",
   ],
   layer: "DOMAIN",
@@ -636,7 +638,7 @@ export const recoveryOnlyProfitabilityScenario = Object.freeze({
     "apps/harvester/src/domain/strategies/recovery-seller/cycle-state.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller-profitability.scenario.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer-profitability.scenario.test.js",
     title: "recovery-only operation still requires recovery and combined profit after legacy exhaustion",
   },
   status: "PARTIAL",
@@ -662,7 +664,7 @@ scenario:
   family: RS-003
   priority: P0
   authority:
-    - document: recovery-seller-domain-specification.md
+    - document: legacy-position-reducer-domain-specification.md
       section: sellQuantity is additive
   layer: DOMAIN
   configFields:
@@ -730,7 +732,7 @@ The registry validator must fail when:
 - A VERIFIED record lacks a test file, named case, exact SHA and required evidence.
 - A BLOCKED record has no explanation and explicit unblock condition.
 - An UNSUPPORTED record claims executable support or omits its contract reason.
-- A test mapping is copied from an existing ordinary RS regression test and presented as new #1780 scenario evidence.
+- A test mapping is copied from an existing ordinary LPR regression test and presented as new #1780 scenario evidence.
 
 The validator checks references and structure. It does not prove that assertions are meaningful or that a financial oracle is correct; those require review.
 
@@ -843,16 +845,16 @@ An invariant ID is not covered by one happy-path test. It needs adversarial case
 
 ## 8. Test-layer selection and production composition
 
-Follow the shared [Domain Scenario Testing Methodology](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md). RS-specific layer choices are:
+Follow the shared [Domain Scenario Testing Methodology](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md). LPR-specific layer choices are:
 
 ### 8.1 DOMAIN scenarios
 
-Use DOMAIN when the claim is a deterministic RS policy, calculation, allocation, state transition or accounting rule.
+Use DOMAIN when the claim is a deterministic LPR policy, calculation, allocation, state transition or accounting rule.
 
-- Compose real RS domain modules.
+- Compose real LPR domain modules.
 - Use canonical domain entities/factories for Portfolio, Position, Fill, Order and market metadata.
 - Do not create broker mocks for a pure calculation.
-- Do not hand-code a fake RS evaluator or accounting projection.
+- Do not hand-code a fake LPR evaluator or accounting projection.
 - Assert exact returned decisions and full relevant state.
 
 Typical real components include:
@@ -876,22 +878,22 @@ Use APPLICATION when the claim depends on orchestration, broker-call count, orde
 
 Compose real use cases and inject deterministic fake external ports:
 
-- `create-recovery-seller-accounting-workflow.js`
-- `create-recovery-seller-action-authorizer.js`
-- `create-recovery-seller-order-submitter.js`
-- `create-recovery-seller-runtime-evaluator.js`
-- `create-recovery-seller-stop-workflow.js`
-- `create-recovery-seller-transition-evaluator.js`
-- `record-recovery-seller-mixed-sell-reconciled.js`
-- `resolve-recovery-seller-stop.js` only for behavior permitted by the resolved contract.
+- `create-legacy-position-reducer-accounting-workflow.js`
+- `create-legacy-position-reducer-action-authorizer.js`
+- `create-legacy-position-reducer-order-submitter.js`
+- `create-legacy-position-reducer-runtime-evaluator.js`
+- `create-legacy-position-reducer-stop-workflow.js`
+- `create-legacy-position-reducer-transition-evaluator.js`
+- `record-legacy-position-reducer-mixed-sell-reconciled.js`
+- `resolve-legacy-position-reducer-stop.js` only for behavior permitted by the resolved contract.
 
 A domain test cannot claim that the broker was called once, a reservation is durable, or a persistence barrier was crossed. Those are application-level assertions.
 
-Scenario Runner application-level cases tracked under issue #1836 are maintained separately in `docs/testing/SCENARIO_CATALOG.md`. They exercise production use cases with simulated ports, but they do not count as domain scenario-suite coverage under #1780 and must not promote an RS family to VERIFIED.
+Scenario Runner application-level cases tracked under issue #1836 are maintained separately in `docs/testing/SCENARIO_CATALOG.md`. They exercise production use cases with simulated ports, but they do not count as domain scenario-suite coverage under #1780 and must not promote an LPR family to VERIFIED.
 
 ### 8.3 REPLAY scenarios
 
-Full RS process restart/replay is currently unsupported/deferred. Do not add tests that claim restart restoration works. A test may verify that unsupported RS replay is rejected or that an existing CG-only replay path does not accidentally restore RS, but label the exact claim and do not promote it to supported restart coverage.
+Full LPR process restart/replay is currently unsupported/deferred. Do not add tests that claim restart restoration works. A test may verify that unsupported LPR replay is rejected or that an existing CG-only replay path does not accidentally restore LPR, but label the exact claim and do not promote it to supported restart coverage.
 
 ### 8.4 Test layer decision table
 
@@ -904,9 +906,9 @@ Full RS process restart/replay is currently unsupported/deferred. Do not add tes
 | Unknown submission cannot retry | APPLICATION |
 | REST-first and stream-first duplicate handling | APPLICATION with controlled event delivery |
 | Recovery/legacy projections commit together | DOMAIN projection plus APPLICATION durable boundary when persistence is part of the claim |
-| CG and RS cannot over-reserve account base/quote | Real shared allocator, composed in APPLICATION scenario for cross-strategy runtime claims |
+| CG and LPR cannot over-reserve account base/quote | Real shared allocator, composed in APPLICATION scenario for cross-strategy runtime claims |
 | STOP blocks new BUY spending; eligible recovery SELL and reconciliation continue | APPLICATION |
-| Process restart restores RS state | UNSUPPORTED until separately authorized |
+| Process restart restores LPR state | UNSUPPORTED until separately authorized |
 
 ## 9. Fixtures, builders and deterministic external ports
 
@@ -941,7 +943,7 @@ Follow Harvester's DDD boundary: pure deterministic trading calculations/decisio
 | Fill fixture | Construct canonical Fill from explicit execution facts | Derive expected profit with production calculation |
 | Order fixture | Construct canonical order/ownership identity | Invent accepted order ownership |
 | Spot custody fixture | Supply a named authoritative snapshot | Treat wallet total/EARN as free Spot |
-| Broker fake | Record calls and return configured outcomes | Decide RS policy |
+| Broker fake | Record calls and return configured outcomes | Decide LPR policy |
 | Store fake | Record writes and fail at named boundaries | Simulate durable success without recording it |
 | Event controller | Deliver exact events in selected order | Mutate accounting behind production workflow |
 | Failure injector | Fail at a named boundary | Skip the production boundary being tested |
@@ -1010,7 +1012,7 @@ Every event must carry canonical identity and exact facts. Identical duplicates 
 
 ### 10.2 Required mixed SELL oracle example
 
-The RS specification's no-commission ZRO example is the reference worked example:
+The LPR specification's no-commission ZRO example is the reference worked example:
 
 | Input | Value |
 | --- | ---: |
@@ -1075,7 +1077,7 @@ For each applicable monetary/quantity threshold, cover:
 - One smallest meaningful exact unit below.
 - One smallest meaningful exact unit above.
 
-For exchange rules, use the real TradingRules contract and test tick size, step size, minimum/maximum price, minimum/maximum quantity and minimum/maximum notional as applicable. Assert exact rounded quantity/price and net proceeds, not only whether a plan exists. Include tiny quantities whose decimal serialization may use exponent notation, wrong symbol/base/quote metadata, and UTC timestamp/freshness plus canonical market-readiness boundaries wherever they gate an RS decision.
+For exchange rules, use the real TradingRules contract and test tick size, step size, minimum/maximum price, minimum/maximum quantity and minimum/maximum notional as applicable. Assert exact rounded quantity/price and net proceeds, not only whether a plan exists. Include tiny quantities whose decimal serialization may use exponent notation, wrong symbol/base/quote metadata, and UTC timestamp/freshness plus canonical market-readiness boundaries wherever they gate an LPR decision.
 
 ### 10.6 Worked fee and accounting oracle examples
 
@@ -1289,7 +1291,7 @@ Every important scenario added to the registry must include this same evidence s
 
 A scenario that starts only from a prebuilt recovery Position may still be useful for a narrow SELL-domain rule, but it does not prove the preceding BUY workflow. Link it to a separate BUY scenario rather than claiming full-cycle coverage.
 
-#### RS-E2E-001 — successful mixed cycle with two BUY fills and two SELL fills
+#### LPR-E2E-001 — successful mixed cycle with two BUY fills and two SELL fills
 
 **Purpose:** prove that actual BUY commissions establish net recovery inventory/cost, that the configured legacy slice is additive, that partial SELL fills are staged under one order identity, and that terminal reconciliation commits both accounting projections exactly once.
 
@@ -1311,12 +1313,12 @@ Logical initial Portfolio / Position snapshot:
 
 | Owner / projection | Base quantity | Recovery cost / spent | Notes |
 | --- | ---: | ---: | --- |
-| RS recovery Position | 0.000000 ZRO | 0.000000 USDT | New cycle; no confirmed BUY fills |
+| LPR recovery Position | 0.000000 ZRO | 0.000000 USDT | New cycle; no confirmed BUY fills |
 | Other strategy Position(s) | 0.000000 ZRO | 0.000000 USDT | No ZRO claim in this fixture |
-| RS legacy authorization | 0.010000 ZRO | 0.200000 USDT historical basis | Separate from the RS recovery Position |
+| LPR legacy authorization | 0.010000 ZRO | 0.200000 USDT historical basis | Separate from the LPR recovery Position |
 | Spot ZRO custody snapshot | 0.010000 ZRO | — | Total and free are both 0.010000 before the recovery BUY |
 
-The fixture must also state that there are no active ZRO SELL reservations, no pending/unknown RS order, and no other account commitment that reduces the available balance. Do not infer free balance from total custody in a test that includes locks or commitments.
+The fixture must also state that there are no active ZRO SELL reservations, no pending/unknown LPR order, and no other account commitment that reduces the available balance. Do not infer free balance from total custody in a test that includes locks or commitments.
 
 **BUY facts and first transition**
 
@@ -1343,7 +1345,7 @@ BUY totals:
   actual recovery cost = 10.010000 USDT
 ~~~
 
-After B1, the RS Position reflects only 0.400000 net ZRO and 4.004000 USDT cost. After B2, it reflects 1.000000 net ZRO and 10.010000 USDT cost. The cycle remains `ACCUMULATING`; an order acknowledgement alone must not create either amount.
+After B1, the LPR Position reflects only 0.400000 net ZRO and 4.004000 USDT cost. After B2, it reflects 1.000000 net ZRO and 10.010000 USDT cost. The cycle remains `ACCUMULATING`; an order acknowledgement alone must not create either amount.
 
 **SELL planning and fills**
 
@@ -1426,17 +1428,17 @@ Final logical accounting:
 
 | Projection | Final base quantity | Cost basis consumed | Net proceeds | Net result |
 | --- | ---: | ---: | ---: | ---: |
-| RS recovery Position/cycle | 0.000000 ZRO | 10.010000 USDT | 20.979000 USDT | +10.969000 USDT |
-| RS legacy allocation | 0.000000 ZRO remaining from authorized slice | 0.200000 USDT | 0.209790 USDT | +0.009790 USDT |
+| LPR recovery Position/cycle | 0.000000 ZRO | 10.010000 USDT | 20.979000 USDT | +10.969000 USDT |
+| LPR legacy allocation | 0.000000 ZRO remaining from authorized slice | 0.200000 USDT | 0.209790 USDT | +0.009790 USDT |
 | Combined cycle | 1.010000 ZRO sold | 10.210000 USDT | 21.188790 USDT | +10.978790 USDT |
 
-The RS recovery Position has no remaining quantity from this cycle. The legacy remainder is decremented by exactly 0.010000 ZRO, once, only after the complete terminal reconciliation and atomic recovery/legacy accounting commit. Unrelated Portfolio Positions and other strategy budgets remain unchanged. The order reservation is released only after the authoritative terminal state and complete fill reconciliation.
+The LPR recovery Position has no remaining quantity from this cycle. The legacy remainder is decremented by exactly 0.010000 ZRO, once, only after the complete terminal reconciliation and atomic recovery/legacy accounting commit. Unrelated Portfolio Positions and other strategy budgets remain unchanged. The order reservation is released only after the authoritative terminal state and complete fill reconciliation.
 
 **Expected decision:** SELL is eligible; after complete terminal reconciliation and successful accounting, the cycle is `CLOSED`.
 
 **Forbidden side effects:** no second SELL identity; no replacement/reprice after S1; no legacy decrement on planning, submission or partial-fill delivery; no duplicate accounting for replayed S1/S2; no fee treated as zero; no double subtraction of Spot locks/commitments; no mutation of another strategy's Position or budget; no next cycle before closure.
 
-#### RS-E2E-002 — recovery profit cannot subsidize a legacy loss
+#### LPR-E2E-002 — recovery profit cannot subsidize a legacy loss
 
 **Purpose:** prove that a positive recovery result and positive combined result cannot override a failing legacy gate.
 
@@ -1444,8 +1446,8 @@ Initial logical state:
 
 | Projection | Quantity | Cost |
 | --- | ---: | ---: |
-| RS recovery Position | 1.000000 ZRO | 10.000000 USDT |
-| RS legacy authorization | 0.010000 ZRO | 0.200000 USDT (20.000000 USDT/ZRO) |
+| LPR recovery Position | 1.000000 ZRO | 10.000000 USDT |
+| LPR legacy authorization | 0.010000 ZRO | 0.200000 USDT (20.000000 USDT/ZRO) |
 | Combined candidate | 1.010000 ZRO | 10.200000 USDT |
 
 There are no active orders or reservations. The single SELL order is fully filled for 1.010000 ZRO at 15.000000 USDT/ZRO. No commission applies. The exact allocation is:
@@ -1472,7 +1474,7 @@ This is a pre-submission decision scenario: the SELL is only a candidate, not an
 
 **Forbidden side effects:** no broker call; no SELL identity or reservation; no Portfolio/Position mutation; no legacy decrement; no cross-subsidy; no hiding the legacy loss in a combined number.
 
-#### RS-E2E-003 — unknown SELL submission is reconciled, never blindly retried
+#### LPR-E2E-003 — unknown SELL submission is reconciled, never blindly retried
 
 **Purpose:** prove that an ambiguous broker response preserves the original order identity and reservation and does not create a duplicate SELL.
 
@@ -1480,8 +1482,8 @@ Initial logical state:
 
 | Projection | Quantity | Cost |
 | --- | ---: | ---: |
-| RS recovery Position | 1.000000 ZRO | 10.000000 USDT |
-| RS legacy authorization | 0.010000 ZRO | 0.200000 USDT |
+| LPR recovery Position | 1.000000 ZRO | 10.000000 USDT |
+| LPR legacy authorization | 0.010000 ZRO | 0.200000 USDT |
 | Eligible SELL candidate | 1.010000 ZRO | — |
 
 There are no pre-existing orders or reservations. The application durably records the sole client identity `rs-e2e-003-sell` and its base reservation, then calls the broker once. The broker may have accepted the order, but the response times out before the application receives an acknowledgement.
@@ -1519,8 +1521,8 @@ Use the same structure for every high-risk family, not only the three examples a
 - BUY base-fee and quote-fee attribution, multiple tranches, duplicate and conflicting canonical fills (RS-002).
 - SELL partial fill followed by terminal `CANCELED`/`EXPIRED` with prior fills, including full fill-history reconciliation and reservation release (RS-005/006).
 - Recovery/legacy atomic projection failure at each commit boundary (RS-006).
-- CG/RS shared account base and quote commitments, snapshot-relative allocation, and strategy-budget isolation (RS-008).
-- Market-owned volatility gate for RS-only markets, including the approved recovery-SELL exception (RS-008).
+- CG/LPR shared account base and quote commitments, snapshot-relative allocation, and strategy-budget isolation (RS-008).
+- Market-owned volatility gate for LPR-only markets, including the approved recovery-SELL exception (RS-008).
 - STOP blocking new BUY spending while eligible recovery SELL and permitted fill/order reconciliation continue (RS-009).
 - Third-asset commission valuation missing, stale, ambiguous and authoritative (RS-004/006), only when an approved valuation source exists.
 - Restart/replay behavior only after a separate contract and implementation are authorized (RS-010).
@@ -1533,7 +1535,7 @@ Issue #1780 is the live detailed checklist. This section explains what each fami
 
 ### RS-001 — Authorization, legacy basis and verified Spot custody (P0)
 
-**Business question:** does RS sell only explicitly authorized legacy quantity that is currently verified, available and unreserved in Spot?
+**Business question:** does LPR sell only explicitly authorized legacy quantity that is currently verified, available and unreserved in Spot?
 
 Required cases:
 
@@ -1544,8 +1546,8 @@ Required cases:
 5. Verified Spot custody is independent of historical basis.
 6. Wallet total includes Spot plus EARN/other custody; only verified Spot is eligible.
 7. Spot quantity below required slice blocks without consuming off-Spot inventory.
-8. External/manual/startup-snapshot orders and inventory are not adopted as RS-owned.
-9. Existing CG/other-strategy allocations reduce physical availability without becoming RS ownership.
+8. External/manual/startup-snapshot orders and inventory are not adopted as LPR-owned.
+9. Existing CG/other-strategy allocations reduce physical availability without becoming LPR ownership.
 10. Stale, missing, incomplete or conflicting custody evidence fails closed.
 11. Spot transfers change availability only through approved evidence; historical basis remains unchanged.
 12. Reservations and account snapshot baselines are not double-counted.
@@ -1558,15 +1560,15 @@ Required assertions: exact legacy basis, remaining quantity, verified Spot quant
 
 ### RS-002 — Recovery BUY eligibility and canonical BUY accounting (P0)
 
-**Business question:** does recovery inventory reflect only confirmed canonical RS BUY fills and actual commissions?
+**Business question:** does recovery inventory reflect only confirmed canonical LPR BUY fills and actual commissions?
 
 Required cases:
 
 1. Valid initial recovery BUY eligibility from an empty recovery allocation.
 2. BUY is blocked when authorization, legacy basis, market readiness, account snapshot, investment budget or safety evidence is invalid/missing.
 3. Exact BUY intent identity, market, side, order type, price, quantity, quote commitment and reason/disposition.
-4. BUY fill ownership dispatches to RS accounting and never to CG accounting.
-5. Full BUY fill updates shared Portfolio and the correct RS Position exactly once.
+4. BUY fill ownership dispatches to LPR accounting and never to CG accounting.
+5. Full BUY fill updates shared Portfolio and the correct LPR Position exactly once.
 6. Partial BUY fill updates only confirmed executed quantity/cost/fees; the unfilled quote commitment remains reserved.
 7. Multiple BUY fills at equal and different prices produce exact accumulated cost, net base quantity and actual execution VWAP.
 8. BUY base-asset commission reduces net acquired base.
@@ -1575,14 +1577,14 @@ Required cases:
 11. Third-asset fee valuation is currently UNSUPPORTED/BLOCKED: no authoritative execution-time quote-value source is approved. Missing/ambiguous valuation fails closed and is not treated as zero. If a source is approved later, test its asset identity, quote asset, rate/value and timestamp/freshness.
 12. Duplicate identical BUY Fill is idempotent across repeated delivery.
 13. Same Fill identity with changed quantity, price, market, order or commission is rejected without partial mutation.
-14. Fill for wrong strategy/Position/order/market/side cannot be attributed to RS.
+14. Fill for wrong strategy/Position/order/market/side cannot be attributed to LPR.
 15. Overfill, impossible quantity, invalid precision, negative/zero values or commission beyond supported bounds are rejected safely.
 16. BUY acknowledgement before fill, fill before acknowledgement and immediate terminal acknowledgement preserve exact accounting and order ownership.
 17. Unknown BUY submission outcome blocks unsafe duplicate BUY and retains identity/commitment for reconciliation.
 18. Open/partial/unknown BUY lifecycle blocks the next BUY at every boundary required by the contract.
 19. Investment cap below, at and above the boundary is enforced exactly; committed quote is included and not double-counted.
 20. Multiple BUY tranches do not rewrite legacy basis.
-21. Per-pair RS budget cannot borrow unused CG or other-strategy budget.
+21. Per-pair LPR budget cannot borrow unused CG or other-strategy budget.
 
 Core source ownership: accounting workflow, Portfolio/Position, canonical Fill identity, BUY evaluator, action authorizer, order submitter.
 
@@ -1600,7 +1602,7 @@ Required cases:
 4. Verified Spot quantity below, equal to and above the required legacy slice.
 5. Verified Spot allocation derives from authoritative Spot total minus all Portfolio Positions for the canonical base asset, capped by authorized remaining legacy quantity.
 6. Account-wide existing SELL reservations and shared base commitments are respected.
-7. Cross-market reservations and same-market CG/RS reservations cannot double-sell the same physical base inventory.
+7. Cross-market reservations and same-market CG/LPR reservations cannot double-sell the same physical base inventory.
 8. Exact recovery/legacy allocation split and quantity conservation.
 9. Real TradingRules filters, including quantity/notional and tick/step boundaries; include tiny exact decimal quantities whose serialized representation may use exponent notation as subcase `RS-003-009-A`.
 
@@ -1608,7 +1610,7 @@ Required cases:
 10. Any candidate SELL violating a supported price/quantity increment, min/max price, min/max quantity or min/max notional filter latches global sticky STOP; no automatic adjustment, split, retry or dust reinterpretation.
 11. Missing required filter metadata fails closed/STOPs under the approved market contract.
 12. After a successfully completed cycle is fully reconciled and all applicable profitability gates pass, a residual unsellable solely because of current quantity/notional filters is retained as bonus dust; record exact residual and limiting filter.
-13. Retained bonus dust is permanently excluded from all future RS recovery/legacy inventory, SELL targets, profitability and available-inventory calculations.
+13. Retained bonus dust is permanently excluded from all future LPR recovery/legacy inventory, SELL targets, profitability and available-inventory calculations.
 14. Price-filter failures, unavailable commission valuation, incomplete fill/order reconciliation, active reservations or other unresolved accounting/risk conditions are not dust and block successful completion.
 15. Ordinary sellable residual is not dust and cannot be hidden or discarded; dust classification cannot bypass the combined profitability gate.
 16. Missing custody, invalid precision, invalid filter metadata and allocation ambiguity fail closed.
@@ -1686,7 +1688,7 @@ Required cases:
 2. One canonical SELL Fill is split between recovery and legacy using the approved allocation contract.
 3. Multiple partial SELL fills are accumulated and reconciled exactly.
 4. Allocation sum equals canonical SELL Fill quantity under approved fee treatment; partial SELL consumes exact allocated quantities and fees from the correct allocation.
-5. Recovery and legacy projections derive from identical accepted Fill facts; recovery allocation uses only canonical RS recovery fills and attributed proceeds.
+5. Recovery and legacy projections derive from identical accepted Fill facts; recovery allocation uses only canonical LPR recovery fills and attributed proceeds.
 6. SELL base-asset commission reduces net base quantity/proceeds allocation according to the approved accounting contract.
 7. SELL quote-asset commission reduces net quote proceeds exactly.
 8. Third-asset SELL commission valuation is currently UNSUPPORTED/BLOCKED because no authoritative execution-time quote-value source is approved; missing/ambiguous valuation fails closed.
@@ -1701,7 +1703,7 @@ Required cases:
 17. Durable barrier and reservation retention/release are verified at application layer.
 18. Confirmed canonical fills are committed exactly once even if subsequent profitability is false.
 19. Shared Portfolio totals reconcile to strategy-owned allocations plus correctly classified unallocated inventory; no synthetic custody is created.
-20. Streamed RS SELL fills are staged under RS ownership and are not applied as standalone CG fills.
+20. Streamed LPR SELL fills are staged under LPR ownership and are not applied as standalone CG fills.
 21. Terminal mixed-SELL reconciliation receives the complete canonical REST/stream Fill history.
 22. Atomic accounting failure prevents order-registry publication and cycle closure.
 
@@ -1711,7 +1713,7 @@ Core source ownership: mixed SELL allocation/accounting/reconciliation, Portfoli
 
 ### RS-007 — Unknown outcomes and no blind retry (P0)
 
-**Business question:** when broker outcome is unknown, does RS preserve original identity/commitment and reconcile without resubmitting?
+**Business question:** when broker outcome is unknown, does LPR preserve original identity/commitment and reconcile without resubmitting?
 
 Required cases:
 
@@ -1734,18 +1736,18 @@ Required cases:
 
 Core source ownership: order submitter, lifecycle decision, order callbacks, accounting workflow, order registry and persistence.
 
-### RS-008 — CG/RS shared account resources and concurrency (P0)
+### RS-008 — CG/LPR shared account resources and concurrency (P0)
 
-**Business question:** can CG and RS run independently while never spending/selling the same physical account inventory twice?
+**Business question:** can CG and LPR run independently while never spending/selling the same physical account inventory twice?
 
 Required cases:
 
-1. CG and RS run concurrently on different markets with independent Position/order ownership.
-2. CG and RS run concurrently on the same market with multiple independent Positions.
+1. CG and LPR run concurrently on different markets with independent Position/order ownership.
+2. CG and LPR run concurrently on the same market with multiple independent Positions.
 3. Shared Portfolio represents actual account custody once; strategy Positions do not duplicate wallet balance.
 4. Shared quote availability is never double-spent across concurrent intents.
 5. Shared base inventory/reservations prevent double-sell and oversell.
-6. RS cannot consume unused CG budget; CG cannot consume unused RS budget.
+6. LPR cannot consume unused CG budget; CG cannot consume unused LPR budget.
 7. Strategy-specific order/fill ownership is immutable through submit, acknowledgement, stream, REST and terminal reconciliation.
 8. A Fill is attributed to exactly one owning Position/strategy.
 9. Concurrent decision attempts serialize account-level reservation/submission transitions and produce deterministic results.
@@ -1753,12 +1755,12 @@ Required cases:
 11. Same-symbol market-data subscription deduplication does not merge strategy ownership.
 12. One strategy's pause/disable/STOP does not silently change another strategy's policy; account-wide safety reservations remain authoritative.
 13. External/manual order isolation remains intact while multiple strategies are active.
-14. The shared serialized transition queue orders CG/RS decisions, submissions and Fill transitions.
-15. Bootstrap routes RS-only and concurrent CG/RS strategies by explicit strategy ownership and environment selectors.
+14. The shared serialized transition queue orders CG/LPR decisions, submissions and Fill transitions.
+15. Bootstrap routes LPR-only and concurrent CG/LPR strategies by explicit strategy ownership and environment selectors.
 16. Runtime configuration does not enable a deferred operational session or bypass per-market environment filtering.
 17. An active ACCOUNT-scope safety blocker blocks every broker submission across strategies, markets, sides and purposes, including a shutdown `RECOVERY_SELL`; market-scoped blockers retain their documented scope.
 
-Core source ownership: shared Portfolio, account snapshot/commitment allocator, Trading Engine serialization, RS/CG ownership and action authorization.
+Core source ownership: shared Portfolio, account snapshot/commitment allocator, Trading Engine serialization, LPR/CG ownership and action authorization.
 
 ### RS-009 — STOP, failure atomicity and continued reconciliation (P0; SPECIFIED)
 
@@ -1767,7 +1769,7 @@ Core source ownership: shared Portfolio, account snapshot/commitment allocator, 
 Owner-approved contract, recorded in [#1780](https://github.com/45s/coinzilla/issues/1780) on 2026-11-24:
 
 1. STOP blocks every new BUY and any action that commits additional quote investment.
-2. STOP does **not** block an otherwise-valid SELL of already-owned RS inventory. The normal one-SELL-per-cycle rule, profitability, custody, account-wide reservation, exchange-filter, market-readiness and order-identity gates still apply. This allowance does not override an active ACCOUNT-scope safety blocker, which is a global shared-engine admission stop.
+2. STOP does **not** block an otherwise-valid SELL of already-owned LPR inventory. The normal one-SELL-per-cycle rule, profitability, custody, account-wide reservation, exchange-filter, market-readiness and order-identity gates still apply. This allowance does not override an active ACCOUNT-scope safety blocker, which is a global shared-engine admission stop.
 3. STOP does not create a replacement/second SELL. A cycle whose sole SELL is active or unresolved remains governed by its existing identity and terminal lifecycle contract.
 4. Existing orders continue through WAIT/RECONCILE as appropriate. Confirmed canonical fills and commissions continue to be accounted exactly once.
 5. The first STOP reason remains durable and visible. Later market events cannot clear or replace it.
@@ -1777,7 +1779,7 @@ Owner-approved contract, recorded in [#1780](https://github.com/45s/coinzilla/is
 9. Unknown broker submission outcomes retain the original client identity and reservation; no blind retry or duplicate order is permitted.
 10. Duplicate confirmed fills are idempotent; conflicting duplicate facts fail safely.
 11. STOP must not suppress terminal order history, confirmed fills, accounting updates or reservation release when authoritative terminal facts and successful accounting justify release.
-12. Process shutdown, market pause, stale market data, unresolved orders and independent safety blockers remain separate gates; this contract changes only the effect of the RS STOP latch.
+12. Process shutdown, market pause, stale market data, unresolved orders and independent safety blockers remain separate gates; this contract changes only the effect of the LPR STOP latch.
 
 **Allowed while STOP is active:** existing-order WAIT/RECONCILE; exact-once confirmed-fill accounting; and a new recovery SELL only when the cycle has not already used its sole SELL lifecycle, no stronger ACCOUNT-scope blocker is active, and every independent SELL gate passes.
 
@@ -1794,7 +1796,7 @@ This family is a disposition register, not permission to invent functionality.
 - Full process restart/replay restoration is unsupported/deferred.
 - Third-asset fee quote valuation has no approved authoritative execution-time source.
 - Missing or ambiguous third-asset valuation must fail closed.
-- No scenario may claim successful RS restart recovery or fabricate a third-asset conversion rate.
+- No scenario may claim successful LPR restart recovery or fabricate a third-asset conversion rate.
 - Advanced pause/disable/abandon/resume transitions remain deferred.
 - Automatic STOP clear/reset/unpause/resume is not permitted under the current contract.
 - Separate final-residual liquidation without a new BUY remains unresolved.
@@ -1811,25 +1813,25 @@ Every family below explicitly answers the 22 contract questions required by the 
 
 | Contract field | RS-001 definition |
 | --- | --- |
-| 1. Purpose | Prove that RS may use only explicitly authorized legacy quantity that is currently verified, available and unreserved in Spot. |
-| 2. Preconditions | RS strategy/pair route is configured; operator-declared original invested quote and original base quantity are valid; authoritative account snapshot, Portfolio and active-order commitments are available and fresh. |
+| 1. Purpose | Prove that LPR may use only explicitly authorized legacy quantity that is currently verified, available and unreserved in Spot. |
+| 2. Preconditions | LPR strategy/pair route is configured; operator-declared original invested quote and original base quantity are valid; authoritative account snapshot, Portfolio and active-order commitments are available and fresh. |
 | 3. Configuration inputs | Pair enabled/environment; legacyPosition.invested; legacyPosition.quantity; sellQuantity; canonical market/base/quote identity. Do not add a second legacy-basis field. |
 | 4. Runtime-derived inputs | Spot total/free/locked balances; EARN/off-Spot balances; all Portfolio base Positions; active OrderRegistry commitments; external/manual orders; snapshot timestamp and account identity. |
 | 5. Domain rules | Historical average cost derives from original invested quote/original quantity. Verified additional Spot is authoritative Spot total minus aggregate Portfolio base quantity, capped by remaining authorized legacy quantity. The shared allocator accounts for reservations once. |
 | 6. Decision inputs | Basis validity, account/market identity, snapshot freshness, Spot custody, aggregate Portfolio base, active commitments and configured legacy remainder. |
-| 7. Expected decision | Permit only the eligible authorized slice when every gate passes; otherwise WAIT/BLOCK/STOP according to the missing or contradictory evidence. Never adopt an external order or balance as RS-owned. |
+| 7. Expected decision | Permit only the eligible authorized slice when every gate passes; otherwise WAIT/BLOCK/STOP according to the missing or contradictory evidence. Never adopt an external order or balance as LPR-owned. |
 | 8. State before | Operator-declared legacy basis exists separately from verified custody; recovery Position may be empty; no synthetic Fill or Portfolio Position is created. |
 | 9. State after | Authorization snapshot is derived; original basis is unchanged. Remaining legacy quantity changes only after a successfully reconciled legacy sale. |
 | 10. Portfolio effects | None during authorization. Portfolio remains the actual-accounting aggregate; wallet balances do not create Positions or fills. |
 | 11. Reservation effects | Available Spot is reduced by aggregate Portfolio base and active commitments exactly once. Do not subtract locked balances or reservations twice. |
-| 12. Order effects | No order is submitted by this family. External/manual/startup-snapshot orders remain external and cannot become RS-owned. |
+| 12. Order effects | No order is submitted by this family. External/manual/startup-snapshot orders remain external and cannot become LPR-owned. |
 | 13. Commission effects | N/A before execution. Later canonical SELL commissions belong to RS-006 and must not change historical basis. |
 | 14. Profitability calculation | N/A at authorization. A valid legacy allocation is only an input to the separate RS-004 profitability gates. |
 | 15. Invariants | Legacy basis, recovery inventory and verified Spot custody remain distinct; no synthetic inventory; no cross-strategy ownership; no double-subtracted commitments. |
 | 16. Failure cases | Missing/zero/negative/malformed basis; stale/missing snapshot; Spot total below aggregate Portfolio base; EARN-only custody; conflicting account/market identity; insufficient Spot; unexplained locked balance. |
 | 17. Duplicate/replay cases | Repeated identical snapshots are idempotent. Conflicting snapshots/identities are rejected. Restart restoration is not supported by this family. |
 | 18. Required assertions | Exact original basis and average cost; authorized remaining legacy; verified Spot; unreserved quantity; unchanged Portfolio; no synthetic Fill; no unauthorized SELL intent. |
-| 19. Existing regression tests | legacy-position.test.js; legacy-spot-allocation.test.js; create-recovery-seller-action-authorizer.test.js. These are regression references, not #1780 scenario evidence. |
+| 19. Existing regression tests | legacy-position.test.js; legacy-spot-allocation.test.js; create-legacy-position-reducer-action-authorizer.test.js. These are regression references, not #1780 scenario evidence. |
 | 20. Missing scenario tests | New named scenarios for basis validation, Spot/EARN custody, external inventory isolation, stale snapshots, aggregate Portfolio subtraction and reservation interaction. |
 | 21. Blocked decisions | Runtime authorization revocation/expiry remains deferred under FITDIB. Missing or contradictory current custody evidence fails closed; do not infer a recovery path. |
 | 22. Acceptance criteria | Every #1780 section A case is mapped to stable IDs; exact basis/custody/reservation assertions pass on a recorded SHA; no existing regression test is counted as scenario credit. |
@@ -1838,8 +1840,8 @@ Every family below explicitly answers the 22 contract questions required by the 
 
 | Contract field | RS-002 definition |
 | --- | --- |
-| 1. Purpose | Prove that recovery inventory and cost basis arise only from confirmed canonical RS BUY fills and actual commission facts. |
-| 2. Preconditions | RS route and pair are eligible; legacy authorization/custody, market metadata, account snapshot and shared allocator are valid; no conflicting active BUY/SELL lifecycle blocks the action. |
+| 1. Purpose | Prove that recovery inventory and cost basis arise only from confirmed canonical LPR BUY fills and actual commission facts. |
+| 2. Preconditions | LPR route and pair are eligible; legacy authorization/custody, market metadata, account snapshot and shared allocator are valid; no conflicting active BUY/SELL lifecycle blocks the action. |
 | 3. Configuration inputs | Pair enabled/environment; orderQuantity; investment cap; BUY cadence/reference-price settings; market precision and configured fee assumptions used for reservation. |
 | 4. Runtime-derived inputs | Market price/readiness; TradingRules; current recovery Position; account quote availability; Portfolio; OrderRegistry; active commitments; canonical order ownership and Fill history. |
 | 5. Domain rules | Only confirmed canonical BUY fills change recovery inventory. Base commission reduces net base; quote commission increases actual quote cost. Unknown outcomes preserve identity and commitment. |
@@ -1847,7 +1849,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 7. Expected decision | SUBMIT only for a valid BUY intent; WAIT for a known active order; RECONCILE for unknown outcome; BLOCK/STOP for invalid or contradictory evidence. |
 | 8. State before | Empty or accumulating recovery allocation with a stable cycle/Position identity and no unresolved prior BUY lifecycle. |
 | 9. State after | Confirmed fills update recovery net quantity/cost once; partial fills leave unfilled commitments reserved; next tranche is allowed only after prior BUY terminal reconciliation. |
-| 10. Portfolio effects | Apply each accepted Fill to the correct RS Position exactly once. Do not apply RS BUY fills to CG accounting or create inventory from intent/acknowledgement. |
+| 10. Portfolio effects | Apply each accepted Fill to the correct LPR Position exactly once. Do not apply LPR BUY fills to CG accounting or create inventory from intent/acknowledgement. |
 | 11. Reservation effects | Quote commitment is held through open/partial/unknown outcomes and released only at the approved terminal accounting boundary. Do not double-count committed quote. |
 | 12. Order effects | Preserve strategy/Position/cycle/purpose ownership; no duplicate BUY while an order is active or unresolved; exact intent fields and broker-call count are asserted. |
 | 13. Commission effects | Base fee reduces acquired net base; quote fee increases actual quote cost; multiple records are summed exactly. Third-asset valuation is BLOCKED without an approved execution-time quote-value source. |
@@ -1856,7 +1858,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 16. Failure cases | Invalid/negative/zero Fill; overfill; wrong order/Position/strategy/market; invalid precision; contradictory commission identity; missing account state; unknown acknowledgement; persistence failure. |
 | 17. Duplicate/replay cases | Identical Fill replay is a no-op; same identity with changed facts is rejected atomically. Process restart/replay restoration remains unsupported. |
 | 18. Required assertions | Exact net base, quote cost, actual execution VWAP inputs, applied Fill identities, pending quote commitment, order ownership, cycle state and exact broker-call count. |
-| 19. Existing regression tests | create-recovery-seller-accounting-workflow.test.js (includes cycle-scoped BUY VWAP assertions); create-recovery-seller-runtime-evaluator.test.js; order-event-workflow.test.js. Zero scenario credit. |
+| 19. Existing regression tests | create-legacy-position-reducer-accounting-workflow.test.js (includes cycle-scoped BUY VWAP assertions); create-legacy-position-reducer-runtime-evaluator.test.js; order-event-workflow.test.js. Zero scenario credit. |
 | 20. Missing scenario tests | New RS-002 registry cases for full/partial/multiple BUY fills, base/quote fees, duplicate/conflicting identity, investment boundaries, unknown submission and CG exclusion. |
 | 21. Blocked decisions | Third-asset quote valuation source and process restart/replay remain deferred. Missing/ambiguous third-asset valuation must fail closed, never equal zero by assumption. |
 | 22. Acceptance criteria | Every #1780 section B case has stable IDs and independent exact-decimal expected values; real Portfolio/Fill ownership is asserted; new scenarios are merged and verified before status changes. |
@@ -1883,7 +1885,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 16. Failure cases | Insufficient Spot; stale snapshot; missing filters; tick/step/min/max/min-notional violation; invalid fee; precision ambiguity; active reservation; incomplete reconciliation. |
 | 17. Duplicate/replay cases | Repeated evaluation cannot create another SELL; duplicate planner invocation is side-effect-free; stale prior-cycle facts cannot change a new cycle. |
 | 18. Required assertions | Exact plan fields, allocation split, fee reserve, net-proceeds target, filter result, no Portfolio mutation and zero broker calls for blocked cases. |
-| 19. Existing regression tests | calculate-sell-plan.test.js; legacy-spot-allocation.test.js; mixed-sell-fill-allocation.test.js; recovery-seller-sell-planner.scenario.test.js. New scenario evidence is registered in `test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js` and remains PARTIAL. |
+| 19. Existing regression tests | calculate-sell-plan.test.js; legacy-spot-allocation.test.js; mixed-sell-fill-allocation.test.js; legacy-position-reducer-sell-planner.scenario.test.js. New scenario evidence is registered in `test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js` and remains PARTIAL. |
 | 20. Missing scenario tests | Concurrent reservation changes between snapshot and allocation, full workflow/custody composition for legacy exhaustion, partial/multiple fills, fee-asset boundaries, TradingRules tick/step/min/max boundaries, durable reservation and complete dust/filter subcases. |
 | 21. Blocked decisions | The #1809 production fix is merged in PR #1815 at `cbf07da54fd2e14fbeb3f96d4d9f8efe48d597c2`; all six workflows passed on its exact PR head `20963617c9d9d73c31b47865e0aa34c4a966cc8e`. The workflow-to-default-evaluator prerequisite is therefore unblocked. Third-asset valuation and standalone final-residual liquidation remain blocked/unsupported. |
 | 22. Acceptance criteria | All #1780 sections C/H/I planner cases have stable IDs; exact intent and no-submit assertions pass; the real workflow/default-evaluator prerequisite is proved by merged PR #1815 and exact merged-head checks. Remaining planner, reservation, fee, filter, dust and atomicity cases stay PARTIAL until separately mapped and verified. |
@@ -1910,7 +1912,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 16. Failure cases | Below/equal/above thresholds; missing fee; wrong fee asset; invalid division/precision; filter failure; one allocation profitable while another loses; post-fill adverse result. |
 | 17. Duplicate/replay cases | Repeated pure evaluation is deterministic and side-effect-free; duplicate actual Fill accounting is handled by RS-006, not by recalculating a synthetic result. |
 | 18. Required assertions | Exact per-allocation cost/proceeds/profit, combined profit, target max, fee gross-up, rounded order fields and failed-gate reason. |
-| 19. Existing regression tests | calculate-profitability.test.js; calculate-sell-plan.test.js; recovery-seller-profitability.scenario.test.js; recovery-seller-sell-planner.scenario.test.js. New scenario evidence remains PARTIAL. |
+| 19. Existing regression tests | calculate-profitability.test.js; calculate-sell-plan.test.js; legacy-position-reducer-profitability.scenario.test.js; legacy-position-reducer-sell-planner.scenario.test.js. New scenario evidence remains PARTIAL. |
 | 20. Missing scenario tests | Actual partial/multiple fill fees, all exact threshold neighbors, complete mixed-commission cases and post-fill adverse application outcomes. |
 | 21. Blocked decisions | Third-asset fee quote valuation source is not approved. Do not compute a successful third-asset profitability case or assume a zero fee. |
 | 22. Acceptance criteria | Every #1780 section D case has independent oracle values and complete plan assertions; both cross-subsidy directions and recovery-only operation are proved. |
@@ -1937,7 +1939,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 16. Failure cases | Unknown acknowledgement; PARTIALLY_FILLED while order remains active; terminal CANCELED/REJECTED/EXPIRED with prior partial fills; incomplete REST/stream history; persistence failure; duplicate terminal event; conflicting order identity. |
 | 17. Duplicate/replay cases | Duplicate event/completion is idempotent; conflicting identity rejected; stale prior-cycle fills cannot close or mutate a later cycle. |
 | 18. Required assertions | Exact broker-call count; stable order/cycle identity; state before/after; reservation held/released once; no second SELL/BUY; exact terminal disposition. |
-| 19. Existing regression tests | recovery-seller-cycle-lifecycle.scenario.test.js; create-recovery-seller-accounting-workflow.test.js; create-recovery-seller-order-submitter.test.js. New lifecycle scenario evidence remains PARTIAL. |
+| 19. Existing regression tests | legacy-position-reducer-cycle-lifecycle.scenario.test.js; create-legacy-position-reducer-accounting-workflow.test.js; create-legacy-position-reducer-order-submitter.test.js. New lifecycle scenario evidence remains PARTIAL. |
 | 20. Missing scenario tests | Application-composed broker-call count, durable reservation races, partial-fill race, full terminal history and complete STOP integration. |
 | 21. STOP decision | Owner-approved investment-only contract is RESOLVED. The remaining RS-009 gaps are implementation and scenario proof: the runtime SELL gate must permit only an otherwise-valid first SELL, and the trusted operator facade must expose evidence-backed administrator resolution. No automatic clear, replacement SELL or next-cycle path is permitted. |
 | 22. Acceptance criteria | Every #1780 section E case is mapped and proved through real lifecycle composition; no cycle closes/releases before all required gates. |
@@ -1947,7 +1949,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | Contract field | RS-006 definition |
 | --- | --- |
 | 1. Purpose | Prove that recovery and legacy accounting consume the same canonical mixed-SELL Fill set and commit atomically. |
-| 2. Preconditions | Registered RS SELL ownership; complete authoritative terminal order/fill history; valid recovery/legacy snapshots and durable commit boundary. |
+| 2. Preconditions | Registered LPR SELL ownership; complete authoritative terminal order/fill history; valid recovery/legacy snapshots and durable commit boundary. |
 | 3. Configuration inputs | sellQuantity; legacy original basis; pair minProfit; supported fee settings and market precision. |
 | 4. Runtime-derived inputs | Canonical REST/stream Fills; registered order identity; recovery Position; legacy position; commission assets/values; current reservations and durable facts. |
 | 5. Domain rules | Split each canonical Fill by the approved recovery/legacy allocation; allocate commissions exactly; commit both projections together; confirmed fills are accounted even if profitability fails. |
@@ -1964,7 +1966,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 16. Failure cases | Partial fill history; conflicting REST/stream facts; duplicate identity with changed facts; invalid commission; precision ambiguity; one projection fails; persistence fails. |
 | 17. Duplicate/replay cases | Identical terminal replay is a no-op; conflicting replay rejects atomically; duplicate REST/stream order in either sequence is exact-once. Process restart restoration remains deferred. |
 | 18. Required assertions | Both complete before/after snapshots; allocation and commission sums; durable fact; registry/cycle state; reservation retention/release; no partial commit. |
-| 19. Existing regression tests | mixed-sell-fill-allocation.test.js; mixed-sell-fill-accounting.test.js; mixed-sell-fill-reconciliation.test.js; record-recovery-seller-mixed-sell-reconciled.test.js; recovery-seller-mixed-sell-accounting.scenario.test.js. New scenario evidence remains PARTIAL. |
+| 19. Existing regression tests | mixed-sell-fill-allocation.test.js; mixed-sell-fill-accounting.test.js; mixed-sell-fill-reconciliation.test.js; record-legacy-position-reducer-mixed-sell-reconciled.test.js; legacy-position-reducer-mixed-sell-accounting.scenario.test.js. New scenario evidence remains PARTIAL. |
 | 20. Missing scenario tests | Multiple partial fills with reordered REST/stream facts, mixed fee assets, durable commit barrier and failure at every projection/publication boundary. |
 | 21. Blocked decisions | Third-asset quote valuation remains BLOCKED; STOP disposition after some failure paths remains subject to RS-009 contract resolution. |
 | 22. Acceptance criteria | Every #1780 sections C/E/F/J atomicity row has stable IDs; complete canonical history and all failure boundaries are proved with independent exact-decimal assertions. |
@@ -1991,54 +1993,54 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 16. Failure cases | Timeout before/after broker acceptance; missing response; lookup not found; lookup failed; partial/incomplete history; durable outcome write failure. |
 | 17. Duplicate/replay cases | Repeated identical unknown event is idempotent; conflicting identity/status is rejected; duplicate lookup results do not create new orders. |
 | 18. Required assertions | Exact broker-call count stays one; original IDs/intent/reservation retained; correct RECONCILE/WAIT/BLOCK; confirmed fills applied once. |
-| 19. Existing regression tests | create-recovery-seller-order-submitter.test.js; order-event-workflow.test.js; recovery-seller-cycle-lifecycle.scenario.test.js. Callback behavior is covered through the submitter/event workflow; there is no standalone recovery-seller-order-callbacks.test.js. New scenario evidence remains PARTIAL. |
+| 19. Existing regression tests | create-legacy-position-reducer-order-submitter.test.js; order-event-workflow.test.js; legacy-position-reducer-cycle-lifecycle.scenario.test.js. Callback behavior is covered through the submitter/event workflow; there is no standalone legacy-position-reducer-order-callbacks.test.js. New scenario evidence remains PARTIAL. |
 | 20. Missing scenario tests | Real submitter plus durable store and broker lookup across every unknown timing point, including lookup not-found and persistence failure. |
 | 21. Blocked decisions | No automatic retry/replacement policy is approved. Restart/replay is separately deferred under RS-010. |
 | 22. Acceptance criteria | Every #1780 section E/F/J unknown-outcome case has exact identity, reservation and broker-call assertions; no scenario permits retry. |
 
-#### RS-008 — CG/RS shared account resources and concurrency
+#### RS-008 — CG/LPR shared account resources and concurrency
 
 | Contract field | RS-008 definition |
 | --- | --- |
-| 1. Purpose | Prove that CG and RS may operate independently without double-spending quote or double-selling shared physical base inventory. |
+| 1. Purpose | Prove that CG and LPR may operate independently without double-spending quote or double-selling shared physical base inventory. |
 | 2. Preconditions | One authoritative provider-account runtime; shared Portfolio/OrderRegistry/serialized transition path; both strategy configurations and account snapshot valid. |
-| 3. Configuration inputs | Independent CG and RS pair maps, strategy budgets/investment limits, pair enabled/environment selectors and supported order settings. |
+| 3. Configuration inputs | Independent CG and LPR pair maps, strategy budgets/investment limits, pair enabled/environment selectors and supported order settings. |
 | 4. Runtime-derived inputs | Shared Portfolio; Spot/free/locked balances; EARN custody; all active orders/commitments; strategy-owned Positions; effective market volatility configuration/state; market subscriptions; account identity. |
-| 5. Domain rules | Physical account custody is represented once. Strategy Positions/ownership/budgets remain separate. Shared allocator serializes account-wide quote/base commitments. Volatility protection is market-owned and strategy-neutral; RS consumes the common gate and never owns a separate volatility engine. An ACCOUNT-scope safety blocker preempts every strategy/side/purpose; market-scoped exceptions cannot bypass it. |
+| 5. Domain rules | Physical account custody is represented once. Strategy Positions/ownership/budgets remain separate. Shared allocator serializes account-wide quote/base commitments. Volatility protection is market-owned and strategy-neutral; LPR consumes the common gate and never owns a separate volatility engine. An ACCOUNT-scope safety blocker preempts every strategy/side/purpose; market-scoped exceptions cannot bypass it. |
 | 6. Decision inputs | Each strategy's own eligibility/budget, account-wide free quote/base, and the shared market-level volatility protection decision. |
-| 7. Expected decision | SUBMIT only when strategy budget, shared allocator and market safety gates permit it; otherwise WAIT/BLOCK. An active market-volatility block applies consistently to RS and CG, subject to the approved recovery-SELL exception. |
+| 7. Expected decision | SUBMIT only when strategy budget, shared allocator and market safety gates permit it; otherwise WAIT/BLOCK. An active market-volatility block applies consistently to LPR and CG, subject to the approved recovery-SELL exception. |
 | 8. State before | Concurrent strategy evaluations may target same or different markets against one shared account state. |
 | 9. State after | Independent Position/order ownership remains; serialized allocation prevents double-spend/oversell and deterministic conflicts defer/block one action. |
 | 10. Portfolio effects | One actual Portfolio aggregate; multiple independent strategy-owned Positions; no duplicate wallet balance or cross-attribution. |
 | 11. Reservation effects | Quote/base commitments are account-wide across markets/strategies; each strategy retains its own budget; no double subtraction or double reservation. |
 | 12. Order effects | Immutable strategy/Position/cycle/purpose ownership survives submit, acknowledgement, stream, REST and terminal reconciliation. |
 | 13. Commission effects | Actual fee facts are applied to the owning strategy Position and shared account baseline; no fee or asset is attributed to both strategies. |
-| 14. Profitability calculation | Each strategy evaluates its own cost basis and net proceeds. A profitable CG/RS outcome cannot subsidize the other strategy or borrow its budget. |
+| 14. Profitability calculation | Each strategy evaluates its own cost basis and net proceeds. A profitable CG/LPR outcome cannot subsidize the other strategy or borrow its budget. |
 | 15. Invariants | Shared custody conserved once; no double-spend/double-sell; budgets independent; ownership immutable; same-symbol market-data deduplication does not merge strategy identity. |
-| 16. Failure cases | Concurrent reservation race; missing account snapshot; conflicting order ownership; one projection fails; Spot/EARN mismatch; stale market/environment route; conflicting CG/RS volatility settings or unavailable market protection state. |
+| 16. Failure cases | Concurrent reservation race; missing account snapshot; conflicting order ownership; one projection fails; Spot/EARN mismatch; stale market/environment route; conflicting CG/LPR volatility settings or unavailable market protection state. |
 | 17. Duplicate/replay cases | Duplicate Fill is attributed once to its owner; conflicting strategy identity is rejected; replay restoration remains deferred. |
-| 18. Required assertions | Same/different-market concurrency; quote/base before/after; active commitments; strategy-owned Positions; broker calls; no cross-budget/cross-fill attribution; RS-only market protection; shared RS/CG gate; disabled-market behavior; recovery-SELL exception; account-blocker precedence across every order side/purpose. |
-| 19. Existing regression tests | create-recovery-seller-action-authorizer.test.js; create-recovery-seller-accounting-workflow.test.js; account-runtime-registry.test.js; order-event-workflow.test.js. Zero scenario credit. |
-| 20. Missing scenario tests | New deterministic same-market and different-market CG/RS concurrency scenarios covering quote/base contention and failure atomicity, plus RS-008-017 for the shared market-owned volatility gate. |
+| 18. Required assertions | Same/different-market concurrency; quote/base before/after; active commitments; strategy-owned Positions; broker calls; no cross-budget/cross-fill attribution; LPR-only market protection; shared LPR/CG gate; disabled-market behavior; recovery-SELL exception; account-blocker precedence across every order side/purpose. |
+| 19. Existing regression tests | create-legacy-position-reducer-action-authorizer.test.js; create-legacy-position-reducer-accounting-workflow.test.js; account-runtime-registry.test.js; order-event-workflow.test.js. Zero scenario credit. |
+| 20. Missing scenario tests | New deterministic same-market and different-market CG/LPR concurrency scenarios covering quote/base contention and failure atomicity, plus RS-008-017 for the shared market-owned volatility gate. |
 | 21. Blocked decisions | No additional strategy borrowing or shared-budget policy is implied. Runtime authorization revocation/expiry remains deferred under FITDIB. |
-| 22. Acceptance criteria | Every #1780 section G/J case has stable IDs and exact concurrent outcomes; prove no double-spend, double-sell, ownership leakage, or RS bypass of the shared market-volatility gate. |
+| 22. Acceptance criteria | Every #1780 section G/J case has stable IDs and exact concurrent outcomes; prove no double-spend, double-sell, ownership leakage, or LPR bypass of the shared market-volatility gate. |
 
-**Required scenario case `RS-008-017` — RS respects the market-owned volatility gate**
+**Required scenario case `RS-008-017` — LPR respects the market-owned volatility gate**
 
 - **Given:** an enabled market in the effective market-pair union, with `enableVolatilityProtection` explicitly enabled; the shared market service reports a protection-active snapshot.
-- **When:** the real RS BUY/SELL submission path evaluates that market.
-- **Then:** RS consumes the same market protection eligibility/state as CG. A blocked RS BUY is deferred. The market-owned cancellation workflow may cancel Harvester-owned BUY orders for the protected market across CG and RS, but must not cancel SELL orders or external/manual orders. Recovery SELL (`side: SELL`, `purpose: RECOVERY_SELL`) bypasses the volatility blocker only; every other safety gate still applies.
-- **Subcases:** `RS-008-017-A` RS-only market receives the market-level gate without a CG route; `RS-008-017-B` same-market CG/RS configurations with conflicting explicit protection values fail during configuration resolution; `RS-008-017-C` disabled protection bypasses only volatility-specific work while all other safety gates remain active; `RS-008-017-D` `RECOVERY_SELL` bypasses only the volatility blocker while other blockers remain active; `RS-008-017-E` cancellation includes Harvester-owned CG/RS BUY orders but never SELL or external/manual orders.
-- **Scenario mapping — `RS-008-017-A` (TEST-MAPPED):** the named application regression resolves an RS-only ETHUSDT route without a synthetic CG route, then invokes the real shared `createSubmissionGate` and asserts an active market-owned protection state blocks the RS recovery BUY.
-- **Scenario mapping — `RS-008-017-B` (TEST-MAPPED):** registered in the shared RS registry. The named APPLICATION scenario runs `resolveHarvesterOptions` with enabled CG/RS routes and conflicting explicit protection booleans, expecting the exact market-specific rejection. The scenario test passed on head `f90e6eab54d396cf3bfa6e9366de070a81ffcb81`; six-workflow exact-head validation is in progress.
+- **When:** the real LPR BUY/SELL submission path evaluates that market.
+- **Then:** LPR consumes the same market protection eligibility/state as CG. A blocked LPR BUY is deferred. The market-owned cancellation workflow may cancel Harvester-owned BUY orders for the protected market across CG and LPR, but must not cancel SELL orders or external/manual orders. Recovery SELL (`side: SELL`, `purpose: RECOVERY_SELL`) bypasses the volatility blocker only; every other safety gate still applies.
+- **Subcases:** `RS-008-017-A` LPR-only market receives the market-level gate without a CG route; `RS-008-017-B` same-market CG/LPR configurations with conflicting explicit protection values fail during configuration resolution; `RS-008-017-C` disabled protection bypasses only volatility-specific work while all other safety gates remain active; `RS-008-017-D` `RECOVERY_SELL` bypasses only the volatility blocker while other blockers remain active; `RS-008-017-E` cancellation includes Harvester-owned CG/LPR BUY orders but never SELL or external/manual orders.
+- **Scenario mapping — `RS-008-017-A` (TEST-MAPPED):** the named application regression resolves an LPR-only ETHUSDT route without a synthetic CG route, then invokes the real shared `createSubmissionGate` and asserts an active market-owned protection state blocks the LPR recovery BUY.
+- **Scenario mapping — `RS-008-017-B` (TEST-MAPPED):** registered in the shared LPR registry. The named APPLICATION scenario runs `resolveHarvesterOptions` with enabled CG/LPR routes and conflicting explicit protection booleans, expecting the exact market-specific rejection. The scenario test passed on head `f90e6eab54d396cf3bfa6e9366de070a81ffcb81`; six-workflow exact-head validation is in progress.
 - **Scenario mapping — `RS-008-017-C` (TEST-MAPPED):** the named application regression calls the real `createSubmissionGate` with protection disabled and an otherwise eligible BUY, asserting volatility data is not read and the BUY is not volatility-blocked. A second case proves an independent market pause still blocks.
 - **Scenario mapping — `RS-008-017-D` (TEST-MAPPED):** the named application regression invokes the real `createSubmissionGate` with active market-owned volatility. It proves a separate market pause still blocks recovery SELL, and the order is allowed only when all other gates pass. This is offline and does not start Harvester or call a broker.
-- **Scenario mapping — `RS-008-017-E` (TEST-MAPPED):** the named offline application test composes the real market-volatility workflow with the real Conservative engine cancellation boundary and a canonical OrderRegistry containing CG/RS BUYs and a SELL. It asserts only the owned BUY identities are canceled, the SELL remains OPEN, and an external/manual broker ID is untouched.
-- **Scenario mapping — `RS-008-018-A` (TEST-MAPPED):** a real Conservative engine application regression seeds a canonical RS-owned DOGEUSDT BUY commitment, then evaluates CG on SOLUSDT with only 150 USDT free. It asserts CG defers with `INSUFFICIENT_QUOTE_BALANCE`, submits no BUY, and preserves RS ownership.
-- **Scenario mapping — `RS-008-018-B` (TEST-MAPPED):** a named accounting-workflow regression concurrently applies canonical RS and CG BUY fills on the same market through the real workflows sharing one account state. It asserts the exact same Portfolio instance, two strategy-owned Positions, exact independent base quantities and exactly-once Fill identities.
-- **Scenario mappings — `RS-008-018-C/D` (TEST-MAPPED):** the pure account allocator receives summed CG+RS quote reservations and defers a further BUY that would exceed free quote (C); it also rejects a further SELL after summed CG+RS base commitments exhaust shared inventory (D). These are deterministic allocation-boundary tests, not a claim that concurrent runtime dispatch is serialized.
-- **Scenario mapping — `RS-008-018-E` (TEST-MAPPED):** two concurrent real Conservative engine market-price evaluations on different markets race against one existing RS-owned BUY reservation. With 250 USDT free and 100 USDT already reserved by RS, the shared serialized transition queue allows exactly one 100 USDT CG BUY; the other CG intent defers for insufficient quote. The test asserts one new CG order, one deferred evaluation, and preservation of the RS order identity. This is runtime-level concurrent BUY dispatch evidence for the seeded-RS-reservation case; it does not prove two newly created CG/RS intents race atomically or cross-asset atomicity.
-- **Scenario mapping — `RS-008-018-F` (TEST-MAPPED):** the real Conservative engine evaluates a CG SELL while the shared OrderRegistry contains an RS-owned active SELL reserving the entire free base balance. The harness supplies zero exchange-free base and one Portfolio base unit; the allocator must reject the CG SELL with the account-wide available-base-after-commitments error, submit no BUY or SELL, and preserve the RS order identity/status. This proves runtime enforcement against a seeded RS base reservation, not a concurrent newly-created CG/RS SELL race.
+- **Scenario mapping — `RS-008-017-E` (TEST-MAPPED):** the named offline application test composes the real market-volatility workflow with the real Conservative engine cancellation boundary and a canonical OrderRegistry containing CG/LPR BUYs and a SELL. It asserts only the owned BUY identities are canceled, the SELL remains OPEN, and an external/manual broker ID is untouched.
+- **Scenario mapping — `RS-008-018-A` (TEST-MAPPED):** a real Conservative engine application regression seeds a canonical LPR-owned DOGEUSDT BUY commitment, then evaluates CG on SOLUSDT with only 150 USDT free. It asserts CG defers with `INSUFFICIENT_QUOTE_BALANCE`, submits no BUY, and preserves LPR ownership.
+- **Scenario mapping — `RS-008-018-B` (TEST-MAPPED):** a named accounting-workflow regression concurrently applies canonical LPR and CG BUY fills on the same market through the real workflows sharing one account state. It asserts the exact same Portfolio instance, two strategy-owned Positions, exact independent base quantities and exactly-once Fill identities.
+- **Scenario mappings — `RS-008-018-C/D` (TEST-MAPPED):** the pure account allocator receives summed CG+LPR quote reservations and defers a further BUY that would exceed free quote (C); it also rejects a further SELL after summed CG+LPR base commitments exhaust shared inventory (D). These are deterministic allocation-boundary tests, not a claim that concurrent runtime dispatch is serialized.
+- **Scenario mapping — `RS-008-018-E` (TEST-MAPPED):** two concurrent real Conservative engine market-price evaluations on different markets race against one existing LPR-owned BUY reservation. With 250 USDT free and 100 USDT already reserved by LPR, the shared serialized transition queue allows exactly one 100 USDT CG BUY; the other CG intent defers for insufficient quote. The test asserts one new CG order, one deferred evaluation, and preservation of the LPR order identity. This is runtime-level concurrent BUY dispatch evidence for the seeded-LPR-reservation case; it does not prove two newly created CG/LPR intents race atomically or cross-asset atomicity.
+- **Scenario mapping — `RS-008-018-F` (TEST-MAPPED):** the real Conservative engine evaluates a CG SELL while the shared OrderRegistry contains an LPR-owned active SELL reserving the entire free base balance. The harness supplies zero exchange-free base and one Portfolio base unit; the allocator must reject the CG SELL with the account-wide available-base-after-commitments error, submit no BUY or SELL, and preserve the LPR order identity/status. This proves runtime enforcement against a seeded LPR base reservation, not a concurrent newly-created CG/LPR SELL race.
 - These mappings prove RS-008-017-A/B/C/D/E and RS-008-018-A/B/C/D/E/F only; concurrent SELL/base intent interleavings, cross-asset atomic reservation and broader serialization/failure interleavings remain missing.
 - **Boundary:** do not recalculate ATR/volatility, construct candles, test market-state transitions or duplicate the market-owned volatility test suite here. Those belong to the market-level tests and [#1728](https://github.com/45s/coinzilla/issues/1728).
 
@@ -2048,7 +2050,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | --- | --- |
 | 1. Purpose | Prove STOP blocks additional BUY investment only, while eligible recovery SELL, existing-order reconciliation and confirmed-fill accounting continue safely. |
 | 2. Preconditions | STOP is durably latched or a failure is injected at a defined lifecycle boundary; original order/fill identities and durable state are available where applicable. |
-| 3. Configuration inputs | Existing RS global/pair enabled and environment settings only. No new reset/resume configuration is introduced. |
+| 3. Configuration inputs | Existing LPR global/pair enabled and environment settings only. No new reset/resume configuration is introduced. |
 | 4. Runtime-derived inputs | Sticky STOP state/reason; durable store; active order identities; canonical REST/stream history; account snapshot; Portfolio/legacy projections; reservations. |
 | 5. Domain rules | STOP blocks new BUY spending. An otherwise-valid SELL remains eligible only if the cycle has not used its sole SELL lifecycle and all independent SELL gates pass. WAIT/RECONCILE and confirmed-fill accounting continue. |
 | 6. Decision inputs | STOP latch, proposed order side/purpose, cycle SELL identity/status, reconciliation completeness, durable facts, fill ownership, accounting and reservation consistency. |
@@ -2064,7 +2066,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 16. Failure cases | Missing/malformed/conflicting evidence; persistence failure; unknown acknowledgement; invalid filters; invalid precision; projection failure; unmodeled terminal outcome; administrator-resolution failure. |
 | 17. Duplicate/replay cases | Repeated STOP evidence preserves first reason; duplicate reconciliation/fill is idempotent; conflicting evidence cannot clear STOP; administrator resolution is explicit and evidence-backed. Restart/replay remains unsupported. |
 | 18. Required assertions | No BUY broker submission; valid eligible SELL can submit; no second/replacement SELL; STOP state/reason retained; original identity/reservation preserved; reconciliation allowed; atomic Portfolio/legacy state. |
-| 19. Existing regression tests | stop-decision.test.js; resolve-recovery-seller-stop.test.js; create-harvester-operator.test.js. These prove existing implementation surfaces, not complete #1780 scenario coverage. |
+| 19. Existing regression tests | stop-decision.test.js; resolve-legacy-position-reducer-stop.test.js; create-harvester-operator.test.js. These prove existing implementation surfaces, not complete #1780 scenario coverage. |
 | 20. Missing scenario tests | New scenario suite proving BUY blocking, eligible SELL allowance, reconciliation/accounting under STOP, and authorized durable administrator resolution. |
 | 21. Blocked decisions | No STOP contract blocker remains. Restart/replay and third-asset valuation remain separately deferred/blocked under RS-010. |
 | 22. Acceptance criteria | Owner decision is recorded in the canonical specification and #1780; all approved STOP cases have named positive/negative assertions and exact-head evidence.
@@ -2080,7 +2082,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 5. Domain rules | Unsupported behavior stays unsupported. Missing third-asset valuation fails closed. No synthetic restore, fabricated quote conversion, blind order replay or standalone final-residual SELL. |
 | 6. Decision inputs | Explicit owner-approved contract, authoritative source, freshness policy, implementation prerequisites and recovery semantics; absent any prerequisite, disposition is BLOCKED/UNSUPPORTED. |
 | 7. Expected decision | BLOCK/STOP or explicit UNSUPPORTED disposition; never claim a successful unsupported operation. |
-| 8. State before | Existing process state may contain in-memory RS facts, but durable restart restoration is not implemented/accepted. |
+| 8. State before | Existing process state may contain in-memory LPR facts, but durable restart restoration is not implemented/accepted. |
 | 9. State after | No fabricated restored state; no invented next cycle/order; unsupported state remains visibly blocked. |
 | 10. Portfolio effects | Do not seed Portfolio from wallet balances or synthetic fills. Restore only after a separate approved replay contract and canonical evidence path exist. |
 | 11. Reservation effects | Do not release or recreate reservations from incomplete/unrestored facts. No restart assumption may free a live commitment. |
@@ -2091,7 +2093,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 16. Failure cases | Missing/corrupt replay facts; incomplete order/fill history; missing fee source; stale/ambiguous quote conversion; unsupported lifecycle request. |
 | 17. Duplicate/replay cases | Replay semantics are not approved. Do not claim idempotent restart restoration; future work must define interruption-point behavior first. |
 | 18. Required assertions | Explicit BLOCKED/UNSUPPORTED status; no broker call; no Portfolio mutation; no reservation release; no fabricated commission/profitability result. |
-| 19. Existing regression tests | Shared DTO, operational-state and commission-accounting regression tests may exist, but none constitutes RS restart/replay or authoritative third-asset scenario evidence. Zero #1780 scenario credit. |
+| 19. Existing regression tests | Shared DTO, operational-state and commission-accounting regression tests may exist, but none constitutes LPR restart/replay or authoritative third-asset scenario evidence. Zero #1780 scenario credit. |
 | 20. Missing scenario tests | All restart interruption points; authoritative third-asset valuation; standalone final-residual liquidation; advanced pause/disable/abandon/resume; authorization revocation/expiry. |
 | 21. Blocked decisions | Restart/replay contract; third-asset source/freshness; standalone final-residual liquidation; advanced lifecycle; authorization revocation/expiry remain deferred or unresolved under their owning decisions. |
 | 22. Acceptance criteria | A separate owner-approved issue/spec defines each capability, source of truth and safety boundary before a new scenario family/case is authored or any status changes. |
@@ -2261,7 +2263,7 @@ Every relevant family must consider these dimensions. Do not blindly multiply ev
 | Order outcome | Accepted, rejected, timeout before acceptance, unknown after acceptance, active lookup, terminal lookup, not found, lookup failure |
 | Execution | No fill, partial fill, multiple partial fills, full fill, partial then cancel, terminal with incomplete history |
 | Persistence | Before intent, after intent, after broker acceptance, fill append, recovery projection, legacy projection, reservation release |
-| Concurrency | Same market, different market, same base asset, shared quote, simultaneous CG/RS, duplicate evaluator invocation |
+| Concurrency | Same market, different market, same base asset, shared quote, simultaneous CG/LPR, duplicate evaluator invocation |
 | Market rules | Tick, step, min/max price, min/max quantity, min/max notional, missing metadata |
 | Safety | STOP clear/stopped, market pause, reconciliation pending, stale snapshot, unknown external order |
 | Market identity/readiness | Correct/wrong symbol, base/quote, market metadata, UTC timestamp/freshness and environment selection |
@@ -2317,8 +2319,8 @@ These blockers must appear in the registry, #1780, the repository catalog where 
 
 ### 13.2 Strategy enabled default — RESOLVED by #1713 / PR #1711
 
-- Owner-approved issue #1713 and merged PR #1711 explicitly set RS_RECOVERY_SELLER_CONFIG.enabled: true by default.
-- The current config test asserts this default; the canonical RS specification §15 now records the same decision.
+- Owner-approved issue #1713 and merged PR #1711 explicitly set LEGACY_POSITION_REDUCER_CONFIG.enabled: true by default.
+- The current config test asserts this default; the canonical LPR specification §15 now records the same decision.
 - Each pair's enabled and tradingEnvironment remain authoritative for market route eligibility.
 - Enabling the strategy in configuration does not start Harvester, open an exchange connection, or authorize a TESTNET/LIVE session.
 - This is no longer a scenario-contract blocker. Do not revert to the historical disabled-default checkpoint.
@@ -2333,7 +2335,7 @@ These blockers must appear in the registry, #1780, the repository catalog where 
 
 ### 13.4 Dust and exchange-filter behavior — specified contract, not a blocker
 
-The RS specification distinguishes a candidate SELL order that violates an exchange filter from a residual remaining after a successfully completed cycle. These are different events and must have different scenario outcomes.
+The LPR specification distinguishes a candidate SELL order that violates an exchange filter from a residual remaining after a successfully completed cycle. These are different events and must have different scenario outcomes.
 
 **Candidate SELL filter violation:**
 
@@ -2345,7 +2347,7 @@ The RS specification distinguishes a candidate SELL order that violates an excha
 
 - Only after the SELL is terminal and fully reconciled, all canonical fills/commissions/proceeds/reservations are resolved, and all applicable recovery, legacy and combined profitability gates pass, may a precisely identified residual that cannot be sold solely because of current exchange quantity/notional filters be classified as retained bonus dust.
 - Record the exact residual quantity and the specific limiting quantity/notional filter.
-- Retained bonus dust remains in the account but is permanently excluded from all future RS cycle calculations: it is not recovery inventory, not legacy inventory, not part of a later SELL target, not part of later profitability, and not counted again as available RS inventory.
+- Retained bonus dust remains in the account but is permanently excluded from all future LPR cycle calculations: it is not recovery inventory, not legacy inventory, not part of a later SELL target, not part of later profitability, and not counted again as available LPR inventory.
 - Ordinary sellable residual is not dust and cannot be hidden or discarded.
 - Price-filter failures, unavailable commission valuation, incomplete fill/order reconciliation, active reservations and other unresolved accounting/risk conditions are not dust and block successful completion.
 - Dust classification cannot bypass the combined profitability gate.
@@ -2355,7 +2357,7 @@ The RS specification distinguishes a candidate SELL order that violates an excha
 - A remaining authorized legacy quantity smaller than configured sellQuantity may be sold as the legacy component of the current cycle SELL if it is Spot-available/unreserved and all independent profitability and exchange filters pass. Use the smaller actual quantity; never round up, force, silently discard or classify an ordinary sellable remainder as dust.
 - A separate final residual from an already completed recovery cycle, with no new BUY, remains unresolved/deferred. The smaller-remainder rule does not authorize that standalone liquidation.
 
-These distinctions are specified in the RS domain contract and must be scenario-tested. They are not owner-decision blockers. The STOP policy blocker is resolved in §13.1; RS-009 remains SPECIFIED until its new scenario evidence is implemented and verified.
+These distinctions are specified in the LPR domain contract and must be scenario-tested. They are not owner-decision blockers. The STOP policy blocker is resolved in §13.1; RS-009 remains SPECIFIED until its new scenario evidence is implemented and verified.
 
 ### 13.5 Workflow-to-evaluator cycle-state defect — fix in PR #1815, merge/verification pending
 
@@ -2363,7 +2365,7 @@ Issue #1809 identified that the real accounting workflow emitted an accumulating
 
 The production fix is isolated in [PR #1815](https://github.com/45s/coinzilla/pull/1815), separate from this scenario initiative. It uses the canonical cycle-state factory at the application boundary, preserves the sole SELL identity for submitted cycles, and does not reinterpret unresolved outcomes as accumulating.
 
-The new composed cases in `test/scenarios/recovery-seller-sell-planner.scenario.test.js` use the real accounting workflow and real default SELL evaluator. They prove:
+The new composed cases in `test/scenarios/legacy-position-reducer-sell-planner.scenario.test.js` use the real accounting workflow and real default SELL evaluator. They prove:
 
 - An eligible mixed SELL reaches the planner and submits exactly `1.01 ZRO` (1.00 recovery + 0.01 verified legacy), preserving cycle and Position identity.
 - Missing verified Spot custody reaches the actual custody guard and produces zero broker submissions.
@@ -2376,7 +2378,7 @@ TDD evidence:
 - GREEN: the three composed workflow cases in merged PR #1815 passed Harvester Targeted Tests and all six workflows on exact PR head `20963617c9d9d73c31b47865e0aa34c4a966cc8e`.
 - PR #1815 is merged. PR #1823 remains open for owner review; do not mark RS-003 VERIFIED until every approved RS-003 requirement is covered, merged and verified on the exact merged head.
 
-PR #1815 is merged at `cbf07da54fd2e14fbeb3f96d4d9f8efe48d597c2`; its exact PR head `20963617c9d9d73c31b47865e0aa34c4a966cc8e` passed all six workflows. The prerequisite is unblocked, but RS-003 remains PARTIAL because the full matrix is not complete. PR #1823 now adds registered DOMAIN cases RS-003-001…008, matching approved playbook §11.1 cases 1–8: additive configured legacy slice, smaller authorized remainder, recovery-only planning after legacy exhaustion, below/equal/above verified Spot quantity boundaries, shared Portfolio subtraction across markets/CG+RS positions, account-wide existing SELL reservations with snapshot baseline, same-market RS/CG plus cross-market CG reservations, and exact recovery/legacy allocation of one canonical SELL Fill. RS-003-001…003 call `calculateRecoverySellerSellPlan`; RS-003-004/005 call `calculateVerifiedLegacySpotAllocation`; RS-003-006 composes multiple CanonicalOrders, `calculateAccountSnapshotBaselines`, `allocateStrategyOrderCommitments` and `allocateOrderCommitments`; RS-003-007 verifies same-/cross-market ownership and reservation behavior; RS-003-008 calls `createMixedSellFillAllocation` and asserts exact 400+1 gross base, quote proceeds and quote commission conservation. The planner cases derive legacy average cost from `legacyPosition.invested / legacyPosition.quantity`; no separate average-cost configuration input exists. The DOGE/USDT amounts are illustrative fixture values, not pair defaults or fee policy. These cases do not claim reservation races, full TradingRules boundaries, other commission assets, multi-Fill atomicity, durable reservation or dust coverage.
+PR #1815 is merged at `cbf07da54fd2e14fbeb3f96d4d9f8efe48d597c2`; its exact PR head `20963617c9d9d73c31b47865e0aa34c4a966cc8e` passed all six workflows. The prerequisite is unblocked, but RS-003 remains PARTIAL because the full matrix is not complete. PR #1823 now adds registered DOMAIN cases RS-003-001…008, matching approved playbook §11.1 cases 1–8: additive configured legacy slice, smaller authorized remainder, recovery-only planning after legacy exhaustion, below/equal/above verified Spot quantity boundaries, shared Portfolio subtraction across markets/CG+LPR positions, account-wide existing SELL reservations with snapshot baseline, same-market LPR/CG plus cross-market CG reservations, and exact recovery/legacy allocation of one canonical SELL Fill. RS-003-001…003 call `calculateLegacyPositionReducerSellPlan`; RS-003-004/005 call `calculateVerifiedLegacySpotAllocation`; RS-003-006 composes multiple CanonicalOrders, `calculateAccountSnapshotBaselines`, `allocateStrategyOrderCommitments` and `allocateOrderCommitments`; RS-003-007 verifies same-/cross-market ownership and reservation behavior; RS-003-008 calls `createMixedSellFillAllocation` and asserts exact 400+1 gross base, quote proceeds and quote commission conservation. The planner cases derive legacy average cost from `legacyPosition.invested / legacyPosition.quantity`; no separate average-cost configuration input exists. The DOGE/USDT amounts are illustrative fixture values, not pair defaults or fee policy. These cases do not claim reservation races, full TradingRules boundaries, other commission assets, multi-Fill atomicity, durable reservation or dust coverage.
 
 ## 14. Implementation roadmap: exact AI-agent execution sequence
 
@@ -2386,10 +2388,10 @@ This is the approved test-only implementation sequence. Deliver one focused PR p
 
 **Status: IMPLEMENTED; exact-head verification PASSED — [PR #1819](https://github.com/45s/coinzilla/pull/1819), exact head `06786f5a3c01f87b5e5d30e945ec7e8662f4b75b`.** All five exact-head workflows pass; the targeted scenario file passes 13/13 and the full Harvester suite passes 2,743/2,743. Harvester coverage is 90.60% lines / 83.71% branches / 96.07% functions. The initial registry/catalogs, immutable scenario record helper, traceability validator, ordered DOMAIN runner, execution report and targeted-test registration are implemented. `RS-004-011` remains **TEST-MAPPED**, not VERIFIED, until owner review/merge and merged-head evidence are recorded. No application runner, production behavior, config or exchange operation is included.
 
-- **Objective:** prove the framework with one real RS domain scenario before expanding the matrix.
+- **Objective:** prove the framework with one real LPR domain scenario before expanding the matrix.
 - **Scope:** implement stable family/case records, schema validation, rule/decision/state/invariant catalogs, ordered Given/When/Then steps, a thin DOMAIN runner, evidence output, and one registered `RS-004-011` all-gates-pass scenario.
 - **Files:** add only the necessary planned files: `test/scenarios/recovery-seller/registry/{index,define-scenario,validate-registry,config-fields,domain-rules,decisions,states,transitions,invariants}.js`; `runners/{execute-scenario-steps,run-domain-scenario}.js`; `scenarios/profitability.js`; `registry-and-runner.scenario.test.js`. Update `apps/harvester/package.json` targeted-test registration, this playbook, #1780 and the Harvester roadmap.
-- **Tests:** duplicate/unknown IDs, broken references, malformed records, missing fields, invalid status/ownership; run the real `calculateRecoverySellerProfitability()` for RS-004-011 and assert all applicable gates using an independent exact-decimal oracle.
+- **Tests:** duplicate/unknown IDs, broken references, malformed records, missing fields, invalid status/ownership; run the real `calculateLegacyPositionReducerProfitability()` for RS-004-011 and assert all applicable gates using an independent exact-decimal oracle.
 - **Acceptance:** the real domain path runs; detailed assertion messages exist; the execution report names the case, exact test mapping, status, evidence and result; the runner does not auto-promote status; no production/config/runtime behavior changes.
 - **Dependencies:** merged #1779 methodology, #1780 matrix/case IDs, existing Harvester Node test conventions and exact-decimal utilities.
 - **Out of scope:** application runner, fake broker/store, all-family pre-registration, mass migration of PR #1793 tests, new dependencies, production changes and exchange operations.
@@ -2399,10 +2401,10 @@ This is the approved test-only implementation sequence. Deliver one focused PR p
 
 - **Objective:** prove legacy basis, verified Spot custody, recovery BUY eligibility and canonical BUY accounting are distinct and fail closed.
 - **Scope:** operator-declared basis; immutable average cost; Spot total versus free balance; Portfolio-owned base; EARN/off-Spot and external/manual isolation; shared reservations; BUY intent, full/partial/multiple fills, base/quote/zero/multiple supported fees, identity conflicts, ownership, overfill, unknown outcomes, investment cap and pair-budget isolation.
-- **Files:** add `scenarios/authorization-custody.js`, `scenarios/buy-accounting.js`, `authorization-custody.scenario.test.js`, `buy-accounting.scenario.test.js`, and the thin `runners/run-application-scenario.js`; extend `registry/index.js` to include every RS-001/RS-002 record and update `apps/harvester/package.json` only for the new test files. Exercise `legacy-position.js`, `legacy-spot-allocation.js`, `legacy-accounting-state.js`, `evaluate-buy-decision.js`, `create-recovery-seller-action-authorizer.js`, `strategy-account-balance-context.js`, `allocate-order-commitments.js`, `order-ownership.js`, `order-registry.js`, `create-recovery-seller-accounting-workflow.js`, `order-event-workflow.js`, `create-user-data-event-transition.js` and `reconcile-terminal-order-fills.js`.
+- **Files:** add `scenarios/authorization-custody.js`, `scenarios/buy-accounting.js`, `authorization-custody.scenario.test.js`, `buy-accounting.scenario.test.js`, and the thin `runners/run-application-scenario.js`; extend `registry/index.js` to include every RS-001/RS-002 record and update `apps/harvester/package.json` only for the new test files. Exercise `legacy-position.js`, `legacy-spot-allocation.js`, `legacy-accounting-state.js`, `evaluate-buy-decision.js`, `create-legacy-position-reducer-action-authorizer.js`, `strategy-account-balance-context.js`, `allocate-order-commitments.js`, `order-ownership.js`, `order-registry.js`, `create-legacy-position-reducer-accounting-workflow.js`, `order-event-workflow.js`, `create-user-data-event-transition.js` and `reconcile-terminal-order-fills.js`.
 - **Tests:** DOMAIN for basis/custody; APPLICATION with the real accounting workflow, shared Portfolio/OrderRegistry and deterministic fake external ports only where identity/acknowledgement/reservation is the behavior. The registry contains all 14 RS-001 records and all 20 reserved RS-002 business-matrix IDs (001–003 and 005–021), plus cross-cutting application case RS-002-004 for #1780 J.01. Do not count pre-existing workflow tests as scenario evidence.
-- **Current evidence (PR #1823 working tree):** RS-001 is PARTIAL: all 14 cases are registered and mapped; the stale-snapshot freshness subcases in RS-001-010 and RS-001-014 remain BLOCKED because the canonical account snapshot has no authoritative freshness marker. RS-002 has 15 of its 20 reserved business-matrix IDs TEST-MAPPED and five PARTIAL (RS-002-002, -006, -012, -015 and -018); no reserved RS-002 parent case remains wholly BLOCKED. Cross-cutting RS-002-004 is also TEST-MAPPED. RS-002-017 now composes acknowledgement-before-fill, fill-before-acknowledgement and immediate terminal acknowledgement through the production order-event workflow and real RS accounting workflow. Remaining partial blockers are application authorization/account snapshot, unfilled partial-order commitment, successful third-asset valuation, overfill/TradingRules enforcement, and reconciliation of an owned UNKNOWN BUY while STOP is latched. These are not VERIFIED; this task did not execute the tests or CI.
-- **Acceptance:** exact independent net-base/quote-cost oracles; base and quote fees are accounted; zero and multiple fee records are covered; identical replay is a no-op; conflicting facts and wrong ownership fail without mutation; no synthetic inventory or legacy-basis rewrite. The mapped application cases also assert RS/CG Position isolation, investment-cap boundaries, active-order suppression, durable unknown-submission facts, shared quote-budget isolation, and all three BUY acknowledgement/fill event orderings through the production event workflow. Keep the explicitly blocked subcases PARTIAL until their real owning boundaries are composed and tested.
+- **Current evidence (PR #1823 working tree):** RS-001 is PARTIAL: all 14 cases are registered and mapped; the stale-snapshot freshness subcases in RS-001-010 and RS-001-014 remain BLOCKED because the canonical account snapshot has no authoritative freshness marker. RS-002 has 15 of its 20 reserved business-matrix IDs TEST-MAPPED and five PARTIAL (RS-002-002, -006, -012, -015 and -018); no reserved RS-002 parent case remains wholly BLOCKED. Cross-cutting RS-002-004 is also TEST-MAPPED. RS-002-017 now composes acknowledgement-before-fill, fill-before-acknowledgement and immediate terminal acknowledgement through the production order-event workflow and real LPR accounting workflow. Remaining partial blockers are application authorization/account snapshot, unfilled partial-order commitment, successful third-asset valuation, overfill/TradingRules enforcement, and reconciliation of an owned UNKNOWN BUY while STOP is latched. These are not VERIFIED; this task did not execute the tests or CI.
+- **Acceptance:** exact independent net-base/quote-cost oracles; base and quote fees are accounted; zero and multiple fee records are covered; identical replay is a no-op; conflicting facts and wrong ownership fail without mutation; no synthetic inventory or legacy-basis rewrite. The mapped application cases also assert LPR/CG Position isolation, investment-cap boundaries, active-order suppression, durable unknown-submission facts, shared quote-budget isolation, and all three BUY acknowledgement/fill event orderings through the production event workflow. Keep the explicitly blocked subcases PARTIAL until their real owning boundaries are composed and tested.
 - **Dependencies:** PR 1; #1780; actual shared Portfolio, account snapshot and commitment contracts.
 - **Out of scope:** production policy/runtime changes, mixed SELL planning, STOP changes, restart/replay, successful third-asset valuation, config changes, broker network calls and exchange operations.
 - **Exit:** every unblocked RS-001/002 case has exact evidence; blocked cases retain reasons; targeted/full Harvester tests and required exact-head CI pass.
@@ -2411,10 +2413,10 @@ This is the approved test-only implementation sequence. Deliver one focused PR p
 
 - **Objective:** prove the exact additive SELL plan and all independent profitability gates.
 - **Scope:** recovery net quantity + eligible legacy slice; smaller remainder/exhaustion; verified unreserved Spot; shared reservations; allocation split; fee reserves/gross-up; maker/taker order type; tick/step/min/max filters; minimum notional; exact net proceeds; all three profitability gates; no-submit behavior; post-completion dust distinction.
-- **Files:** add `scenarios/mixed-sell-planning.js`, `scenarios/profitability.js`, `mixed-sell-planning.scenario.test.js`, `profitability.scenario.test.js`; update targeted-test registration. Exercise `calculate-sell-plan.js`, `calculate-profitability.js`, `evaluate-sell-decision.js`, `create-recovery-seller-transition-evaluator.js`, the action authorizer and shared allocator.
+- **Files:** add `scenarios/mixed-sell-planning.js`, `scenarios/profitability.js`, `mixed-sell-planning.scenario.test.js`, `profitability.scenario.test.js`; update targeted-test registration. Exercise `calculate-sell-plan.js`, `calculate-profitability.js`, `evaluate-sell-decision.js`, `create-legacy-position-reducer-transition-evaluator.js`, the action authorizer and shared allocator.
 - **Tests:** real DOMAIN planner/evaluator/profitability with independent decimal oracles; assert exact price, quantity, order type, fee reserve, net proceeds, split, filter result and broker non-submission. Include exact/adjacent thresholds, precision, tiny serialized quantities and missing metadata.
 - **Acceptance:** all unblocked RS-003/004 cases have stable IDs/tests; neither allocation subsidizes another; all supported fees are netted; filter violation follows the approved STOP contract; dust is only post-successful-completion quantity/notional residual. Full application wiring must use the real workflow snapshot.
-- **Dependencies:** PR 1/2; canonical RS §§3/5/8/9; #1809 for the workflow-to-evaluator proof. If #1809 is not fixed, keep that application case BLOCKED—never inject a canonical state to claim end-to-end coverage.
+- **Dependencies:** PR 1/2; canonical LPR §§3/5/8/9; #1809 for the workflow-to-evaluator proof. If #1809 is not fixed, keep that application case BLOCKED—never inject a canonical state to claim end-to-end coverage.
 - **Out of scope:** production fixes under #1780, order submission lifecycle, multi-fill commit, third-asset valuation, restart/replay, standalone residual liquidation and exchange operations.
 - **Exit:** planner/economics boundaries have independent expected values; #1809 is fixed separately or remains an explicit blocker; exact-head checks pass.
 
@@ -2422,7 +2424,7 @@ This is the approved test-only implementation sequence. Deliver one focused PR p
 
 - **Objective:** prove one SELL per cycle and no blind retry under unknown outcomes.
 - **Scope:** durable reservation/identity boundary, broker-call count, repeated evaluation, acknowledgement, timeout before/after acceptance, active/terminal/not-found/failed lookup, partial-fill staging, terminal reconciliation and reservation release. Keep open `PARTIALLY_FILLED` distinct from terminal cancel/expiry with prior fills.
-- **Files:** add `scenarios/sell-lifecycle.js`, `scenarios/unknown-outcomes.js`, `sell-lifecycle.scenario.test.js`, `unknown-outcomes.scenario.test.js`; update targeted-test registration. Exercise `cycle-state.js`, `lifecycle-decision.js`, `lifecycle-state.js`, `create-recovery-seller-order-submitter.js`, `recovery-seller-order-callbacks.js` and the accounting workflow.
+- **Files:** add `scenarios/sell-lifecycle.js`, `scenarios/unknown-outcomes.js`, `sell-lifecycle.scenario.test.js`, `unknown-outcomes.scenario.test.js`; update targeted-test registration. Exercise `cycle-state.js`, `lifecycle-decision.js`, `lifecycle-state.js`, `create-legacy-position-reducer-order-submitter.js`, `legacy-position-reducer-order-callbacks.js` and the accounting workflow.
 - **Tests:** DOMAIN state/transition tests; APPLICATION real submitter/workflow with deterministic broker/store fakes and a recorded broker-call log. Cover every RS-005/007 case, including identity conflicts, duplicate delivery, lookup outcomes, partial/cancel races, incomplete reconciliation and persistence failures.
 - **Acceptance:** at most one SELL submission per cycle; original identity persists; reservation is created/retained/released only at approved boundaries; no replacement SELL/next BUY/reset; required reconciliation continues while STOP is active.
 - **Dependencies:** PR 1–3; existing durable intent/outcome and OrderRegistry contracts; #1809 only if the tested path traverses the real default evaluator.
@@ -2433,29 +2435,29 @@ This is the approved test-only implementation sequence. Deliver one focused PR p
 
 - **Objective:** prove exact-once recovery/legacy allocation over the complete canonical SELL Fill set and atomic projection commit.
 - **Scope:** multiple partial fills; REST/stream permutations; duplicates/conflicts; incomplete history; base/quote commissions; exact allocation; Portfolio + legacy atomicity; durable completion; reservation and registry publication boundaries; post-fill adverse profitability.
-- **Files:** add `scenarios/mixed-sell-accounting.js`, `mixed-sell-accounting.scenario.test.js`; update targeted-test registration. Exercise `mixed-sell-fill-allocation.js`, `mixed-sell-fill-reconciliation.js`, `mixed-sell-fill-accounting.js`, `legacy-position.js`, `create-recovery-seller-accounting-workflow.js` and `record-recovery-seller-mixed-sell-reconciled.js`.
+- **Files:** add `scenarios/mixed-sell-accounting.js`, `mixed-sell-accounting.scenario.test.js`; update targeted-test registration. Exercise `mixed-sell-fill-allocation.js`, `mixed-sell-fill-reconciliation.js`, `mixed-sell-fill-accounting.js`, `legacy-position.js`, `create-legacy-position-reducer-accounting-workflow.js` and `record-legacy-position-reducer-mixed-sell-reconciled.js`.
 - **Tests:** real DOMAIN allocation/accounting plus APPLICATION workflow with canonical OrderRegistry, controlled event delivery and persistence failure injection. Assert Portfolio, legacy state, Fill identities, terminal order, cycle, reservation, durable fact and registry publication before/after every failure.
 - **Acceptance:** identical Fill replay is a no-op; conflicting facts reject atomically; incomplete history cannot commit; both projections remain unchanged on either-side failure; reservation remains held; confirmed fills are never discarded for failed profitability.
 - **Dependencies:** PR 1–4 and existing durable completion/shared Portfolio contracts.
 - **Out of scope:** restart/replay, automatic repair, third-asset valuation, standalone liquidation and production policy changes.
 - **Exit:** every unblocked RS-006 case has multi-Fill/atomicity evidence; targeted/full tests and exact-head CI pass.
 
-### PR 6 — RS-008: CG/RS shared account concurrency
+### PR 6 — RS-008: CG/LPR shared account concurrency
 
 - **Objective:** prove physical account resources are shared once while strategy ownership, Positions and budgets remain independent.
-- **Scope:** same/different markets; shared quote/base commitments; budget isolation; immutable order/Fill ownership; serialized decisions; market-data subscription deduplication; pause/STOP isolation; external/manual order isolation; RS compliance with the shared market-owned volatility gate; account-scoped blocker precedence over all market-level exceptions.
-- **Files:** add `scenarios/shared-account-concurrency.js`, `shared-account-concurrency.scenario.test.js`; update targeted-test registration. Exercise `allocate-order-commitments.js`, `strategy-account-balance-context.js`, `strategy-order-commitments.js`, `src/bootstrap/config/resolve-harvester-options.js`, `src/bootstrap/start-harvester.js`, `src/domain/market/create-market-volatility-protection-eligibility.js`, `src/use-cases/conservative-trading-engine.js`, `src/use-cases/create-candle-history-service.js`, `src/use-cases/create-submission-gate.js`, `src/use-cases/volatility-protection-workflow.js`, the RS action authorizer/accounting workflow and actual shared market-subscription coordinator.
-- **Tests:** shared allocator DOMAIN tests and APPLICATION tests with real engine composition, two independent Positions and deterministic concurrent event ordering. Assert RS-only market gate availability, shared RS/CG protection eligibility, conflicting config rejection, disabled-market behavior, volatility-only recovery-SELL exception and owned-BUY-only cancellation (no SELL/manual cancellation) without reimplementing volatility calculations. Do not create a fake allocator or second Portfolio.
-- **Acceptance:** no double-spend/oversell/duplicate custody/cross-strategy budget borrowing; each Fill has one owner; serialized decisions are deterministic; one strategy's policy state cannot silently change another's; RS cannot bypass the shared market-volatility gate or own a duplicate volatility engine; an ACCOUNT-scope blocker prevents every broker submission, including shutdown recovery SELL.
+- **Scope:** same/different markets; shared quote/base commitments; budget isolation; immutable order/Fill ownership; serialized decisions; market-data subscription deduplication; pause/STOP isolation; external/manual order isolation; LPR compliance with the shared market-owned volatility gate; account-scoped blocker precedence over all market-level exceptions.
+- **Files:** add `scenarios/shared-account-concurrency.js`, `shared-account-concurrency.scenario.test.js`; update targeted-test registration. Exercise `allocate-order-commitments.js`, `strategy-account-balance-context.js`, `strategy-order-commitments.js`, `src/bootstrap/config/resolve-harvester-options.js`, `src/bootstrap/start-harvester.js`, `src/domain/market/create-market-volatility-protection-eligibility.js`, `src/use-cases/conservative-trading-engine.js`, `src/use-cases/create-candle-history-service.js`, `src/use-cases/create-submission-gate.js`, `src/use-cases/volatility-protection-workflow.js`, the LPR action authorizer/accounting workflow and actual shared market-subscription coordinator.
+- **Tests:** shared allocator DOMAIN tests and APPLICATION tests with real engine composition, two independent Positions and deterministic concurrent event ordering. Assert LPR-only market gate availability, shared LPR/CG protection eligibility, conflicting config rejection, disabled-market behavior, volatility-only recovery-SELL exception and owned-BUY-only cancellation (no SELL/manual cancellation) without reimplementing volatility calculations. Do not create a fake allocator or second Portfolio.
+- **Acceptance:** no double-spend/oversell/duplicate custody/cross-strategy budget borrowing; each Fill has one owner; serialized decisions are deterministic; one strategy's policy state cannot silently change another's; LPR cannot bypass the shared market-volatility gate or own a duplicate volatility engine; an ACCOUNT-scope blocker prevents every broker submission, including shutdown recovery SELL.
 - **Dependencies:** PR 1–5 and existing shared Trading Engine, Portfolio and OrderRegistry contracts.
-- **Out of scope:** new shared infrastructure, provider migration, new strategy policies, volatility calculations/candle-history/state-machine implementation (owned by market-level tests), any RS-specific volatility engine and live exchange concurrency.
+- **Out of scope:** new shared infrastructure, provider migration, new strategy policies, volatility calculations/candle-history/state-machine implementation (owned by market-level tests), any LPR-specific volatility engine and live exchange concurrency.
 - **Exit:** all unblocked RS-008 cases have same/different-market evidence; exact-head tests/CI pass; catalog/issue/roadmap reflect actual evidence.
 
 ### PR 7 — RS-009: STOP and failure atomicity
 
 - **Objective:** prove the owner-approved investment-only STOP contract end to end.
 - **Scope:** block new BUY spending; permit otherwise-valid recovery SELL only when the cycle's sole SELL lifecycle remains unused and no stronger ACCOUNT-scope blocker is active; continue existing-order reconciliation and exact-once confirmed-fill accounting; expose explicit evidence-backed administrator resolution through the trusted operator facade.
-- **Files:** add `scenarios/stop-and-failures.js`, `stop-and-failures.scenario.test.js`; update targeted-test registration. Exercise `stop-decision.js`, `lifecycle-decision.js`, `lifecycle-state.js`, `create-recovery-seller-stop-workflow.js`, `create-recovery-seller-accounting-workflow.js`, `resolve-recovery-seller-stop.js`, and `create-harvester-operator.js`.
+- **Files:** add `scenarios/stop-and-failures.js`, `stop-and-failures.scenario.test.js`; update targeted-test registration. Exercise `stop-decision.js`, `lifecycle-decision.js`, `lifecycle-state.js`, `create-legacy-position-reducer-stop-workflow.js`, `create-legacy-position-reducer-accounting-workflow.js`, `resolve-legacy-position-reducer-stop.js`, and `create-harvester-operator.js`.
 - **Tests:** DOMAIN policy gates and APPLICATION durable STOP/reconciliation with deterministic ports; inject malformed/conflicting evidence, persistence/projection failures, duplicate/out-of-order events and post-fill adverse outcomes. Assert no BUY submission, valid eligible SELL submission, no second/replacement SELL, first STOP evidence, reservation conservation and continued reconciliation. Prove authorized manual resolution and unauthorized rejection.
 - **Acceptance:** no additional BUY spending while STOP is active; all independent SELL gates remain intact; an ACCOUNT-scope blocker overrides the recovery-SELL allowance; reconciliation and exact-once accounting continue; only an authorized administrator can clear STOP after complete evidence and durable acknowledgement; no automatic clear/resume occurs.
 - **Dependencies:** owner decision recorded in [#1780](https://github.com/45s/coinzilla/issues/1780); PR 1 and relevant PR 4/5 evidence; existing durable STOP workflow.
@@ -2543,16 +2545,16 @@ These documents/issues have different roles. Keep them synchronized without dupl
 | Artifact | What must be updated | What must not be copied into it |
 | --- | --- | --- |
 | This playbook | Framework/schema/authoring contract, family instructions, file-tree changes, phase sequencing, persistent blockers | Every test run or complete issue history |
-| RS specification | Only owner-approved business contract changes | Test implementation progress |
-| RS implementation roadmap | Production implementation phases and dependencies | Scenario matrix details unless a source-backed blocker affects implementation |
+| LPR specification | Only owner-approved business contract changes | Test implementation progress |
+| LPR implementation roadmap | Production implementation phases and dependencies | Scenario matrix details unless a source-backed blocker affects implementation |
 | Harvester ROADMAP.md | Short scenario phase, active issue, current blocker and next PR | Full scenario tables or every test case |
 | #1780 | Full live matrix, every subcase status, named test mapping, blocker, PR, exact SHA/CI and next action | Generic scenario methodology |
-| #1779 | Shared methodology only; completed dependency should remain closed | RS matrix and test progress |
-| #1783 | Repository catalog status and cross-domain navigation work | Detailed RS case-by-case matrix |
-| #1809 | Production workflow-to-evaluator defect and its production fix evidence | General RS scenario framework |
-| SCENARIO_CATALOG.md | Concise RS family descriptions/status and links to playbook/#1780 | Full implementation playbook |
+| #1779 | Shared methodology only; completed dependency should remain closed | LPR matrix and test progress |
+| #1783 | Repository catalog status and cross-domain navigation work | Detailed LPR case-by-case matrix |
+| #1809 | Production workflow-to-evaluator defect and its production fix evidence | General LPR scenario framework |
+| SCENARIO_CATALOG.md | Concise LPR family descriptions/status and links to playbook/#1780 | Full implementation playbook |
 | DOMAIN_TEST_INVENTORY.md | Supplemental source/existing-test inventory and explicit no-credit rule | New scenario registry or duplicated matrix |
-| critical-behaviors.json | Existing critical module/test contract when its ownership genuinely changes | RS scenario registry |
+| critical-behaviors.json | Existing critical module/test contract when its ownership genuinely changes | LPR scenario registry |
 
 ### 16.1 Update triggers
 
@@ -2594,12 +2596,12 @@ Never write "all scenarios covered" without a row-by-row audit. Never leave a st
 
 ## 17. AI-agent task procedure: from request to review-ready PR
 
-An agent asked to "implement RS domain scenarios" must execute this sequence without relying on chat history.
+An agent asked to "implement LPR domain scenarios" must execute this sequence without relying on chat history.
 
 ### Step 1 — Repository and current-state audit
 
 1. Read root and Harvester AGENTS files. Do not run a Task Preflight command or create a preflight attestation; Harvester AGENTS explicitly says it is not a required development step.
-2. Read applicable task checklist, engineering standards, AI workflow, TRADING_FIRST, Harvester roadmap, this playbook, RS spec, RS implementation roadmap, shared methodology and scenario catalog.
+2. Read applicable task checklist, engineering standards, AI workflow, TRADING_FIRST, Harvester roadmap, this playbook, LPR spec, LPR implementation roadmap, shared methodology and scenario catalog.
 3. Fetch current develop SHA and check whether the working branch is based on it.
 4. Read #1780 and its latest comments; identify the next unchecked P0 subcase.
 5. Read related open issues, especially #1809 and any newly linked blocker.
@@ -2637,12 +2639,12 @@ For each case:
 3. Establish RED if behavior is absent/incorrect; if it passes immediately, inspect whether the intended production path was truly exercised.
 4. Keep expected financial values independent.
 5. Assert complete relevant state and forbidden side effects; every assertion needs a detailed diagnostic message.
-6. Register every new scenario test file in `apps/harvester/package.json` under `config.targetedTestFiles`. Paths are relative to the Harvester package root (for example, `test/scenarios/recovery-seller-profitability.scenario.test.js`). The targeted-test runner rejects missing, duplicate, absolute or out-of-package paths.
+6. Register every new scenario test file in `apps/harvester/package.json` under `config.targetedTestFiles`. Paths are relative to the Harvester package root (for example, `test/scenarios/legacy-position-reducer-profitability.scenario.test.js`). The targeted-test runner rejects missing, duplicate, absolute or out-of-package paths.
 7. Run the narrowest targeted test. Canonical commands:
 
 ~~~bash
 # One scenario file (from repository root):
-pnpm --filter @coinzilla/harvester exec node --test --test-reporter=spec test/scenarios/recovery-seller-profitability.scenario.test.js
+pnpm --filter @coinzilla/harvester exec node --test --test-reporter=spec test/scenarios/legacy-position-reducer-profitability.scenario.test.js
 
 # All configured Harvester targeted regression files, including registered scenario files:
 pnpm --filter @coinzilla/harvester run test:targeted
@@ -2659,7 +2661,7 @@ pnpm --filter @coinzilla/harvester test
 
 1. Update registry and traceability.
 2. Update #1780 with exact scenario ID, case title, status, missing subcases and evidence.
-3. Update catalog RS entry if its human-readable status or mapping changed.
+3. Update catalog LPR entry if its human-readable status or mapping changed.
 4. Update Harvester roadmap phase/next action.
 5. Update domain inventory only if its supplemental source/test mapping changed.
 6. Update or link a production issue when a real implementation defect was exposed.
@@ -2687,7 +2689,7 @@ Do not stop the entire initiative because one family is blocked; continue indepe
 
 A review-ready scenario PR should make every applicable answer obvious:
 
-- [ ] Is the scenario derived from the canonical RS contract, not an existing test?
+- [ ] Is the scenario derived from the canonical LPR contract, not an existing test?
 - [ ] Is the family and case ID stable and unique?
 - [ ] Are all input facts visible and exact?
 - [ ] Does the test call the real production domain/use-case path?
@@ -2710,9 +2712,9 @@ A review-ready scenario PR should make every applicable answer obvious:
 
 ## 19. Frequently asked implementation questions
 
-**Should an agent inspect and grade all existing RS tests first?**
+**Should an agent inspect and grade all existing LPR tests first?**
 
-No. Existing RS tests remain ordinary regression protection and receive zero scenario-matrix credit. Build the new matrix from the RS specification and #1780. Inspect existing source/tests only to understand real production composition and avoid duplicating helpers; do not use them as proof.
+No. Existing LPR tests remain ordinary regression protection and receive zero scenario-matrix credit. Build the new matrix from the LPR specification and #1780. Inspect existing source/tests only to understand real production composition and avoid duplicating helpers; do not use them as proof.
 
 **Should all scenarios be in one file?**
 
@@ -2746,21 +2748,21 @@ No. It can report execution. Human-reviewed authority, independent oracle, all r
 
 No. Keep it in the registry/matrix with BLOCKED status, exact reason and unblock condition. Unsupported capabilities remain UNSUPPORTED.
 
-**Should RS inherit Conservative replacement SELL behavior?**
+**Should LPR inherit Conservative replacement SELL behavior?**
 
-No. RS has its own one-SELL-per-cycle contract. Shared infrastructure does not imply shared strategy semantics.
+No. LPR has its own one-SELL-per-cycle contract. Shared infrastructure does not imply shared strategy semantics.
 
 **Should the agent add a separate final residual SELL without a new BUY?**
 
 No. The smaller-remainder rule applies to the legacy slice within the current cycle SELL. Standalone final-residual liquidation without a new BUY remains unresolved and must not be invented.
 
-**Should volatility protection be implemented or asserted as an RS-only state machine?**
+**Should volatility protection be implemented or asserted as an LPR-only state machine?**
 
-No. Volatility protection is market-owned and strategy-neutral. RS is one strategy route that must respect the market gate; it does not own candle history or volatility state transitions.
+No. Volatility protection is market-owned and strategy-neutral. LPR is one strategy route that must respect the market gate; it does not own candle history or volatility state transitions.
 
 **Should the agent change STOP, dust or third-asset policy while writing tests, or revisit the enabled default?**
 
-Do not change STOP, dust or third-asset policy without the required owner decision. The enabled default is already resolved by owner-approved #1713 / merged PR #1711 and is recorded in the canonical RS specification; do not revert it in a scenario PR.
+Do not change STOP, dust or third-asset policy without the required owner decision. The enabled default is already resolved by owner-approved #1713 / merged PR #1711 and is recorded in the canonical LPR specification; do not revert it in a scenario PR.
 
 **Does a merged PR mean the family is complete?**
 
@@ -2782,40 +2784,40 @@ This section is a dated baseline, not a permanent status source. #1780 is the li
 - Branch: `develop`.
 - Audited develop SHA: `a72cfb0fb66461290a8855a6df774dcdd87b2c6e`.
 - PR #1795 (shared methodology) is merged. Merge commit: `05deb23a12c56ad64b231f0c59392e6d916447b1`.
-- PR #1793 (initial RS scenario slice) is merged. PR head: `4d59272ea22317b3540d2356082b270328542c7e`; merge commit: `9902d6a01d675a988a40f0fb2130c3eb477675ef`.
+- PR #1793 (initial LPR scenario slice) is merged. PR head: `4d59272ea22317b3540d2356082b270328542c7e`; merge commit: `9902d6a01d675a988a40f0fb2130c3eb477675ef`.
 - PR #1793 exact-head check runs: all required checks reported success on its PR head; the read-only Binance TESTNET workflow was skipped. The scenario families remain PARTIAL/MISSING/BLOCKED as shown in #1780; successful CI does not make the matrix complete.
 - Issue #1809 remains open for the workflow-to-evaluator cycle-state defect.
 - Issue #1779 is now closed as completed after shared-methodology PR #1795 merged.
-- Issue #1780 remains the primary open RS scenario matrix.
+- Issue #1780 remains the primary open LPR scenario matrix.
 - Issue #1783 remains the repository-wide catalog tracker; it should point to this playbook but continue to own cross-domain catalog work.
 
 **Baseline warning:** re-fetch current branch, PRs, issues, source files and CI before using any of these statuses in a future task. Do not assume this dated baseline remains current.
 
 ## 2026-11-28 — RS-004 profitability input-boundary scenarios
 
-- Added six independently named deterministic domain cases in `test/scenarios/recovery-seller-profitability-input-boundaries.scenario.test.js`: exact legacy break-even, sub-cent legacy loss, exhausted legacy allocation, legacy proceeds with no legacy debit rejected, non-positive recovery basis rejected, and non-positive minimum profit rejected.
+- Added six independently named deterministic domain cases in `test/scenarios/legacy-position-reducer-profitability-input-boundaries.scenario.test.js`: exact legacy break-even, sub-cent legacy loss, exhausted legacy allocation, legacy proceeds with no legacy debit rejected, non-positive recovery basis rejected, and non-positive minimum profit rejected.
 - Registered the file in Harvester targeted tests. These are test mappings, not verified scenario evidence; exact-head execution and oracle review remain outstanding.
 - No production trading logic or behavior was changed.
 
-## Production RS BUY execution-fill scenarios — 2026-11-29
+## Production LPR BUY execution-fill scenarios — 2026-11-29
 
-The production bootstrap durability path now has independent RS APPLICATION scenario records under RS-002:
+The production bootstrap durability path now has independent LPR APPLICATION scenario records under RS-002:
 
-- **RS-002-022** — `production-buy-fill.scenario.test.js`: composes `createHarvesterStartupContext()` with the production `createHarvesterPortfolioContext()`, records the owned submission intent and acknowledgement, then applies the canonical BUY Fill. It asserts one durable intent, acknowledgement and `EXECUTION_FILL_APPLIED` fact; the durable append observes no RS Position yet; after append completion the Portfolio contains exactly 6,993 LINEA net base and 11.494 USDT actual quote cost; the 7 LINEA commission and immutable strategy/Position/cycle ownership remain explicit; identical Fill delivery is idempotent; a reused canonical Fill identity with changed execution facts is rejected without changing the accepted Portfolio.
-- **RS-002-023** — the same APPLICATION test file: injects an `EXECUTION_FILL_APPLIED` append failure and asserts no durable Fill fact, no RS Position and an unchanged Portfolio reference.
+- **RS-002-022** — `production-buy-fill.scenario.test.js`: composes `createHarvesterStartupContext()` with the production `createHarvesterPortfolioContext()`, records the owned submission intent and acknowledgement, then applies the canonical BUY Fill. It asserts one durable intent, acknowledgement and `EXECUTION_FILL_APPLIED` fact; the durable append observes no LPR Position yet; after append completion the Portfolio contains exactly 6,993 LINEA net base and 11.494 USDT actual quote cost; the 7 LINEA commission and immutable strategy/Position/cycle ownership remain explicit; identical Fill delivery is idempotent; a reused canonical Fill identity with changed execution facts is rejected without changing the accepted Portfolio.
+- **RS-002-023** — the same APPLICATION test file: injects an `EXECUTION_FILL_APPLIED` append failure and asserts no durable Fill fact, no LPR Position and an unchanged Portfolio reference.
 
 These scenarios are distinct from the production-bootstrap regression tests in `start-harvester.test.js`; those regressions do not receive scenario coverage credit. The scenarios exercise the real production composition and use the existing file-backed Operational State Store with deterministic TESTNET configuration and no broker/network operation.
 
-`start-harvester.js` remains a composition boundary: it passes the execution-fill persistence callback into the RS accounting workflow. Commission calculation, conversion and accounting policy remain outside bootstrap. Third-asset quote valuation remains unsupported; these scenarios use an actual base-asset commission only.
+`start-harvester.js` remains a composition boundary: it passes the execution-fill persistence callback into the LPR accounting workflow. Commission calculation, conversion and accounting policy remain outside bootstrap. Third-asset quote valuation remains unsupported; these scenarios use an actual base-asset commission only.
 
-PR #2019 merged into `develop` at `f679eceda59942c1aede96341c09ca14c60e8083` from final PR head `a481ec848e50e4ec12d3d82b96e5a149b4ecfbd9`; all six required GitHub Actions workflow groups passed on that exact head. The scenarios remain **TEST-MAPPED**, not VERIFIED, pending assertion-level review against the broader RS-002 source-to-test matrix. They do not claim process restart/replay restoration; that remains deferred by the RS contract.
+PR #2019 merged into `develop` at `f679eceda59942c1aede96341c09ca14c60e8083` from final PR head `a481ec848e50e4ec12d3d82b96e5a149b4ecfbd9`; all six required GitHub Actions workflow groups passed on that exact head. The scenarios remain **TEST-MAPPED**, not VERIFIED, pending assertion-level review against the broader RS-002 source-to-test matrix. They do not claim process restart/replay restoration; that remains deferred by the LPR contract.
 
 ## 2026-11-30 — RS-005-016 full simple-cycle application scenario
 
-- Registered **RS-005-016** in `test/scenarios/recovery-seller/scenarios/production-simple-cycle.js` and the Recovery Seller scenario registry.
-- The exact test lives in `test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js` and runs through `runRecoverySellerApplicationScenario()`; scenario definitions and executable scenario tests stay in the Recovery Seller scenario suite, never in bootstrap or scenario-runner infrastructure. It does not replace the production BUY/SELL evaluators with synthetic decisions.
+- Registered **RS-005-016** in `test/scenarios/recovery-seller/scenarios/production-simple-cycle.js` and the Legacy Position Reducer scenario registry.
+- The exact test lives in `test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js` and runs through `runLegacyPositionReducerApplicationScenario()`; scenario definitions and executable scenario tests stay in the Legacy Position Reducer scenario suite, never in bootstrap or scenario-runner infrastructure. It does not replace the production BUY/SELL evaluators with synthetic decisions.
 - Deterministic offline sequence: initial BUY decision/submission and canonical BUY Fill; market at the planned profitability threshold produces one mixed recovery/legacy SELL; a canonical SELL Fill is allocated and reconciled through the production accounting workflow; the durable mixed-SELL fact commits, the sole-SELL reservation releases, the cycle closes, and a distinct next cycle submits its initial BUY.
-- This is an APPLICATION scenario and remains **TEST-MAPPED** until the exact PR head passes CI and owner review. It does not make RS-005 or any broader RS family VERIFIED.
+- This is an APPLICATION scenario and remains **TEST-MAPPED** until the exact PR head passes CI and owner review. It does not make RS-005 or any broader LPR family VERIFIED.
 - Explicit boundaries: terminal order snapshots are applied directly to the shared OrderRegistry rather than exercising production user-data stream/REST delivery; restart/replay remains unsupported; third-asset commission quote valuation remains blocked; the historical 7,000 LINEA incident is not reconstructed without authoritative historical market/filter/order facts.
 - Tracking: [issue #1780](https://github.com/45s/coinzilla/issues/1780).
 
@@ -2825,11 +2827,21 @@ When a mixed SELL closes a profitable cycle, the accounting workflow resets that
 
 ## 2026-12-02 — canonical DSR fixture boundary
 
-Recovery Seller DSR executors must call the same production bootstrap/domain/application composition as Harvester. Replace only external boundaries with run-local simulation. For BUY-fill scenarios, the shared production fixture supports two persistence modes: file-backed Operational State Store for focused integration tests, and a run-local in-memory simulated store for DSR workers. The DSR mode must not call `mkdtemp`, write to the host filesystem, reuse production persistence, or claim disk durability. Both modes exercise the same production startup composition, order ownership, durable-append callback contract, and Portfolio accounting workflow; only the persistence port differs. The canonical scenario test invokes the same DSR executor so it cannot maintain a second BUY-fill algorithm or oracle.
+Legacy Position Reducer DSR executors must call the same production bootstrap/domain/application composition as Harvester. Replace only external boundaries with run-local simulation. For BUY-fill scenarios, the shared production fixture supports two persistence modes: file-backed Operational State Store for focused integration tests, and a run-local in-memory simulated store for DSR workers. The DSR mode must not call `mkdtemp`, write to the host filesystem, reuse production persistence, or claim disk durability. Both modes exercise the same production startup composition, order ownership, durable-append callback contract, and Portfolio accounting workflow; only the persistence port differs. The canonical scenario test invokes the same DSR executor so it cannot maintain a second BUY-fill algorithm or oracle.
 
-## 2026-12-02 — Recovery Seller DSR inventory execution
+## 2026-12-02 — Legacy Position Reducer DSR inventory execution
 
-The public Recovery Seller Scenario Runner API acceptance discovers the complete canonical inventory (71 scenarios), validates each published input contract, submits every scenario through the process-backed DSR API, waits for completion, and verifies independent assertions and production-function traces. The acceptance also verifies run history through the public detail/list routes. The full 71-scenario inventory and Windows local Scenario Runner integration passed on source head `e588db2e7dc7db2cec952a18d085f0dd9457993e`. The consolidated PR exact head `2036d222a157c070d2ca646cfdd2230bbce9644b` passed all six required workflow groups and merged to `develop` at `965003654577386f7ad815bfd57704a72ced6285`. This proves DSR launchability only. TEST-MAPPED/PARTIAL domain coverage statuses remain unchanged until their independent business assertions and named evidence satisfy this playbook. The DSR worker uses guarded simulation, not OS-level sandboxing, and run-local persistence; it does not prove production disk durability, process-restart restoration, live broker behavior or exchange acceptance.
+The public Legacy Position Reducer Scenario Runner API acceptance discovers the complete canonical inventory (71 scenarios), validates each published input contract, submits every scenario through the process-backed DSR API, waits for completion, and verifies independent assertions and production-function traces. The acceptance also verifies run history through the public detail/list routes. The full 71-scenario inventory and Windows local Scenario Runner integration passed on source head `e588db2e7dc7db2cec952a18d085f0dd9457993e`. The consolidated PR exact head `2036d222a157c070d2ca646cfdd2230bbce9644b` passed all six required workflow groups and merged to `develop` at `965003654577386f7ad815bfd57704a72ced6285`. This proves DSR launchability only. TEST-MAPPED/PARTIAL domain coverage statuses remain unchanged until their independent business assertions and named evidence satisfy this playbook. The DSR worker uses guarded simulation, not OS-level sandboxing, and run-local persistence; it does not prove production disk durability, process-restart restoration, live broker behavior or exchange acceptance.
+
+## 2026-12-10 — RS-005-016 configured ARBUSDT production-flow correction
+
+The current **RS-005-016** definition supersedes the earlier synthetic ZRO fixture and the 2026-11-30 direct-snapshot description above:
+
+- The scenario reads `legacyPositionReducerPairs.ARBUSDT` from the operator-maintained strategy configuration. It does not copy order quantity, legacy quantity/basis, investment or profitability settings into scenario input.
+- The market precision used by its offline market metadata is derived from the configured ARB entry in `token-specification.json`. The scenario input contains only deterministic BUY and SELL price events; the accounting result and SELL quantity are produced by the real strategy and accounting functions.
+- The HSR test runs the same discovered definition through the canonical Legacy Position Reducer executor. The production runtime dispatch, action authorizer, submission gate, BUY/SELL policy, durable order submitter, mixed-fill allocation, accounting workflow and production user-data event reconciliation remain in the execution path. Market prices, order-book data, an immutable synchronous account-snapshot baseline (using the production authorization read contract), and broker acknowledgements/fills are deterministic offline boundary inputs. The executor must use the production accounting workflow's getAdditionalTrackedBaseQuantity and getAdditionalTrackedQuoteCashFlow projections for fill-driven deltas; it must not mutate the baseline snapshot or substitute empty arrays; no strategy policy or safety gate is replaced, no exchange is contacted, and no LIVE/TESTNET order is placed. Offline Fill events contain no commission entries, so positive-commission reconciliation and live exchange fees are not claimed by this case.
+- The configured legacy inventory remainder is asserted after the mixed SELL; the scenario does not assume that the entire legacy position is sold.
+- The scenario remains **TEST-MAPPED**, not VERIFIED. Public HTTP/Dashboard acceptance and broader RS-005 family verification remain separate.
 
 ## 2026-12-05 — owner-directed per-business-case folders
 
@@ -2849,10 +2861,10 @@ For the new per-case layout, the earlier requirement to manually add every scena
 
 ## Scenario-owned configuration and independent runtime outcomes
 
-A production-flow RS scenario owns its complete strategy configuration in
+A production-flow LPR scenario owns its complete strategy configuration in
 `given.configuration`. Its executor must pass that configuration into the real
 Harvester composition; it must not import or look up the operator's live
-`recoverySellerPairs` list. This keeps a scenario reproducible even when an
+`legacyPositionReducerPairs` list. This keeps a scenario reproducible even when an
 operator changes the markets enabled for live trading.
 
 HSR owns the external simulation fixture: market metadata and trading filters,
@@ -2869,7 +2881,7 @@ The BUY-lifecycle graphs explicitly seed the configured 1 ARB legacy slice in
 simulated Spot custody. They use zero maker/taker fees so these application
 graphs isolate order lifecycle and replacement behavior from fee/filter
 rounding; fee valuation and base-fee constraints remain covered by the
-Recovery Seller sell-plan tests. Therefore a 40/70/80/100 ARB recovery position
+Legacy Position Reducer sell-plan tests. Therefore a 40/70/80/100 ARB recovery position
 expects one 41/71/81/101 ARB mixed SELL respectively (recovery plus the
 configured legacy slice).
 
@@ -2885,18 +2897,26 @@ successful worker status alone is not business acceptance.
 
 The APPLICATION-layer production-runtime walkthrough `RS-RUNTIME-GRAPH-004` exercises the first partial fill against the same scenario-owned ARBUSDT configuration used by GRAPH-001/003. The submitted BUY is 100 ARB at 0.997 USDT; the simulated exchange reports 40 ARB, so the independent expected execution is 39.88 USDT and the unfilled order remainder is 60 ARB. The confirmed 40 ARB plus the explicitly funded 1 ARB legacy slice receives one 41 ARB SELL while the original BUY remains open.
 
-The HSR proof asserts the production BUY remains `PARTIALLY_FILLED`, only 40 ARB / 39.88 USDT is applied to the Recovery Seller Portfolio, the canonical fill identity is applied exactly once, and exactly one 41 ARB SELL (40 recovery + 1 legacy) is active. DSR exposes GRAPH-004 as a second continuation from GRAPH-001 alongside the existing full-fill GRAPH-003.
+The HSR proof asserts the production BUY remains `PARTIALLY_FILLED`, only 40 ARB / 39.88 USDT is applied to the Legacy Position Reducer Portfolio, the canonical fill identity is applied exactly once, and exactly one 41 ARB SELL (40 recovery + 1 legacy) is active. DSR exposes GRAPH-004 as a second continuation from GRAPH-001 alongside the existing full-fill GRAPH-003.
 
-**Coverage boundary:** GRAPH-004 through GRAPH-009 are APPLICATION runtime graphs, not a replacement for the RS-002 domain scenario matrix under #1780. They prove one active recovery SELL after the first partial fill, SELL cancellation/reconciliation/replacement after later BUY fills, final SELL coverage after full BUY completion, and preservation of SELL coverage when a partially filled BUY is canceled or expires. GRAPH-009 covers the 40 + 40 ARB branch and an 81 ARB SELL (80 recovery + 1 legacy) while the BUY remains partially filled. They do not cover BUY_REJECTED, commission assets, complete quote/base balance reconciliation, or full quote-commitment/reservation conservation. Do not promote RS-002 or any RS family to VERIFIED from these graphs.
+**Coverage boundary:** GRAPH-004 through GRAPH-009 are APPLICATION runtime graphs, not a replacement for the RS-002 domain scenario matrix under #1780. They prove one active recovery SELL after the first partial fill, SELL cancellation/reconciliation/replacement after later BUY fills, final SELL coverage after full BUY completion, and preservation of SELL coverage when a partially filled BUY is canceled or expires. GRAPH-009 covers the 40 + 40 ARB branch and an 81 ARB SELL (80 recovery + 1 legacy) while the BUY remains partially filled. They do not cover BUY_REJECTED, commission assets, complete quote/base balance reconciliation, or full quote-commitment/reservation conservation. Do not promote RS-002 or any LPR family to VERIFIED from these graphs.
 
 ## HSR BUY lifecycle graph continuation — #2103
 
-The follow-up runtime graph family from PR #2104 contains GRAPH-005 through GRAPH-008: second partial fill (70 ARB executed / 30 remaining), full completion after 40 + 30 + 30 ARB fills, cancellation after a confirmed 40 ARB partial fill, and expiry after the same confirmed partial fill. PR #2105 adds GRAPH-009 for the 40 + 40 ARB branch (80 executed / 20 remaining). Each confirmed BUY fill recalculates the Position's one active recovery SELL; replacement is submitted only after the prior SELL is authoritatively terminal and reconciled. The original BUY remains active until full fill or a terminal broker/shutdown outcome. These are application-level production-flow scenarios, not VERIFIED RS domain-family coverage. They reuse the GRAPH-004 ARBUSDT configuration and the existing production graph event adapter. BUY rejection remains excluded until a real production event contract exists. Exact-head verification for PR #2104 at `f7397bf7eb16a1fc967f8f400dd1681f162c4b9e` passed its then-current checks; PR #2105 must pass its own exact-head workflows before this extension is considered verified.
+The follow-up runtime graph family from PR #2104 contains GRAPH-005 through GRAPH-008: second partial fill (70 ARB executed / 30 remaining), full completion after 40 + 30 + 30 ARB fills, cancellation after a confirmed 40 ARB partial fill, and expiry after the same confirmed partial fill. PR #2105 adds GRAPH-009 for the 40 + 40 ARB branch (80 executed / 20 remaining). Each confirmed BUY fill recalculates the Position's one active recovery SELL; replacement is submitted only after the prior SELL is authoritatively terminal and reconciled. The original BUY remains active until full fill or a terminal broker/shutdown outcome. These are application-level production-flow scenarios, not VERIFIED LPR domain-family coverage. They reuse the GRAPH-004 ARBUSDT configuration and the existing production graph event adapter. BUY rejection remains excluded until a real production event contract exists. Exact-head verification for PR #2104 at `f7397bf7eb16a1fc967f8f400dd1681f162c4b9e` passed its then-current checks; PR #2105 must pass its own exact-head workflows before this extension is considered verified.
 
 ## Submission failures before pending-order registration
 
-A Recovery Seller SELL allocation-plan validation failure or failed durable-intent acknowledgement occurs before the shared pending-order registration callback and before broker I/O. Such a failure must be returned without creating a registered active order or misclassifying the unsubmitted order as an UNKNOWN broker outcome. The run-local STOP callback is required once durable SELL-intent persistence is attempted, even if the write fails before acknowledgement, or registration has been attempted. A failed pre-registration intent write must latch STOP without registering an active UNKNOWN order or calling the broker. If the intent commits but cycle reservation fails, retain the intent identity and latch STOP; broker I/O remains forbidden. If a refreshed SELL target has no eligible replacement plan, durably latch the RS STOP and preserve both the existing active SELL and the original BUY; never cancel coverage without an eligible replacement. Production and HSR compositions must forward the durable `latchRecoverySellerStop` port through `makeOrderEventWorkflow` into `createUserDataEventTransition`; missing wiring must fail closed. SELL-plan previews must also merge per-event and last-runtime price maps; an empty event map must not erase the latest fresh market price. A submitted cycle's preview copy must clear its prior SELL identity and terminal fields before applying the ACCUMULATING invariant; the persisted cycle remains unchanged until cancellation reconciliation succeeds. The canonical scenario and HSR evidence must keep this distinction observable.
+A Legacy Position Reducer SELL allocation-plan validation failure or failed durable-intent acknowledgement occurs before the shared pending-order registration callback and before broker I/O. Such a failure must be returned without creating a registered active order or misclassifying the unsubmitted order as an UNKNOWN broker outcome. The run-local STOP callback is required once durable SELL-intent persistence is attempted, even if the write fails before acknowledgement, or registration has been attempted. A failed pre-registration intent write must latch STOP without registering an active UNKNOWN order or calling the broker. If the intent commits but cycle reservation fails, retain the intent identity and latch STOP; broker I/O remains forbidden. If a refreshed SELL target has no eligible replacement plan, durably latch the LPR STOP and preserve both the existing active SELL and the original BUY; never cancel coverage without an eligible replacement. Production and HSR compositions must forward the durable `latchLegacyPositionReducerStop` port through `makeOrderEventWorkflow` into `createUserDataEventTransition`; missing wiring must fail closed. SELL-plan previews must also merge per-event and last-runtime price maps; an empty event map must not erase the latest fresh market price. A submitted cycle's preview copy must clear its prior SELL identity and terminal fields before applying the ACCUMULATING invariant; the persisted cycle remains unchanged until cancellation reconciliation succeeds. The canonical scenario and HSR evidence must keep this distinction observable.
 
 ## 2026-12-10 — terminal partial-BUY post-fill transition
 
-A Recovery Seller BUY that reaches `CANCELED`, `EXPIRED`, or `REJECTED` with a confirmed non-zero execution must first durably latch the buy-admission STOP. After that acknowledgement, its confirmed inventory must enter the same SELL-target comparison used for nonterminal BUY fills. An unchanged active SELL is retained; stale coverage is canceled only through Position/cycle-scoped canonical reconciliation before the queued replacement evaluation. A market-wide pause must not block this required SELL management. If the target genuinely changes, the old SELL must reach canonical terminal reconciliation and racing fills/fees must be accounted before a second account-custody refresh; replacement evaluation stays pending and fails closed if that refresh is unavailable. HSR GRAPH-007 must also assert that this unchanged SELL retains its original order identity and that no canceled/replacement SELL is created; checking only the final active-order count is insufficient to detect unnecessary order churn. The production transition now explicitly routes terminal partial BUYs through the same SELL-target comparison as nonterminal BUY fills, while preserving terminal state if cancellation is deferred. A deferred cancellation explicitly returns `reevaluate: false` and retains the pending replan intent. The post-cancellation refresh has its own stable transition error code so operators can distinguish it from a failed pre-cancellation target preview. The accounting snapshot removes every durable RS SELL reservation from unreserved Spot legacy quantity, then the hypothetical ACCUMULATING preview restores only the exact current SELL's remaining legacy slice. The restore uses the accounting workflow's cumulative proportional recovery/legacy fill attribution; missing, mismatched or over-consumed reservations fail closed before a replacement target is evaluated. Regression coverage checks proportional mixed-fill attribution, exact order/Position/cycle ownership, and the preview's restored quantity. Transition snapshot assembly keeps active-order discovery and cycle resolution in a dedicated helper so the plan-input reservation logic remains independently auditable. Reservation API methods are grouped behind a focused boundary, and the runtime evaluator resolves preview inputs before resetting the hypothetical cycle state. Test fixtures for missing and over-consumed reservation states remain isolated from the production lifecycle path. The preview resolver also recognizes the exact durably reserved PENDING order while broker acknowledgement is unresolved, preventing a second SELL from being evaluated in that window. Until execution fills are reflected in the canonical order, the full pending reservation remains excluded; once the order's cumulative execution is canonical, only its proportional remaining legacy slice is restored. Ownership/order resolution is isolated from the pure preview-input assembly so strict complexity remains bounded. Preview-only reservation reads disable broker-identity backfill, preserving durable reservation state until the acknowledgement workflow owns that mutation. Runtime preview regressions use the runtime evaluator test suite's imported test runner, while accounting reservation regressions use the accounting suite's own imported test runner. Reservation ownership and allocation-plan validation are split into dedicated helpers to preserve strict complexity limits. Ownership error context omits absent broker IDs so pending-order failures remain typed and serializable. Regression order snapshots copy canonical fields explicitly rather than spreading non-enumerable CanonicalOrder accessors. The pending-order ownership lookup is kept in the same multi-line style as the surrounding accounting boundaries. The partial-fill fixture builder keeps the regression test focused on reservation arithmetic rather than CanonicalOrder construction. The runtime lifecycle submitter now reserves the exact mixed SELL allocation carried by its action, matching the production submitter contract. The refresh callback's established contract treats explicit `{ ok: false }` or a thrown error as failure; successful mutation-style callbacks may return no result. After canonical cancellation and racing-fill reconciliation complete, the workflow refreshes custody again with `RECOVERY_SELLER_SELL_RECONCILED`; a failed refresh leaves the replan pending and does not schedule replacement evaluation. Focused regression tests cover CANCELED, EXPIRED and REJECTED, the STOP-gated entry point, shutdown deferral and deferred cancellation; this is application-level behavior evidence, not a promotion of the RS domain scenario family to VERIFIED.
+A Legacy Position Reducer BUY that reaches `CANCELED`, `EXPIRED`, or `REJECTED` with a confirmed non-zero execution must first durably latch the buy-admission STOP. After that acknowledgement, its confirmed inventory must enter the same SELL-target comparison used for nonterminal BUY fills. An unchanged active SELL is retained; stale coverage is canceled only through Position/cycle-scoped canonical reconciliation before the queued replacement evaluation. A market-wide pause must not block this required SELL management. If the target genuinely changes, the old SELL must reach canonical terminal reconciliation and racing fills/fees must be accounted before a second account-custody refresh; replacement evaluation stays pending and fails closed if that refresh is unavailable. HSR GRAPH-007 must also assert that this unchanged SELL retains its original order identity and that no canceled/replacement SELL is created; checking only the final active-order count is insufficient to detect unnecessary order churn. The production transition now explicitly routes terminal partial BUYs through the same SELL-target comparison as nonterminal BUY fills, while preserving terminal state if cancellation is deferred. A deferred cancellation explicitly returns `reevaluate: false` and retains the pending replan intent. The post-cancellation refresh has its own stable transition error code so operators can distinguish it from a failed pre-cancellation target preview. The accounting snapshot removes every durable LPR SELL reservation from unreserved Spot legacy quantity, then the hypothetical ACCUMULATING preview restores only the exact current SELL's remaining legacy slice. The restore uses the accounting workflow's cumulative proportional recovery/legacy fill attribution; missing, mismatched or over-consumed reservations fail closed before a replacement target is evaluated. Regression coverage checks proportional mixed-fill attribution, exact order/Position/cycle ownership, and the preview's restored quantity. Transition snapshot assembly keeps active-order discovery and cycle resolution in a dedicated helper so the plan-input reservation logic remains independently auditable. Reservation API methods are grouped behind a focused boundary, and the runtime evaluator resolves preview inputs before resetting the hypothetical cycle state. Test fixtures for missing and over-consumed reservation states remain isolated from the production lifecycle path. The preview resolver also recognizes the exact durably reserved PENDING order while broker acknowledgement is unresolved, preventing a second SELL from being evaluated in that window. Until execution fills are reflected in the canonical order, the full pending reservation remains excluded; once the order's cumulative execution is canonical, only its proportional remaining legacy slice is restored. Ownership/order resolution is isolated from the pure preview-input assembly so strict complexity remains bounded. Preview-only reservation reads disable broker-identity backfill, preserving durable reservation state until the acknowledgement workflow owns that mutation. Runtime preview regressions use the runtime evaluator test suite's imported test runner, while accounting reservation regressions use the accounting suite's own imported test runner. Reservation ownership and allocation-plan validation are split into dedicated helpers to preserve strict complexity limits. Ownership error context omits absent broker IDs so pending-order failures remain typed and serializable. Regression order snapshots copy canonical fields explicitly rather than spreading non-enumerable CanonicalOrder accessors. The pending-order ownership lookup is kept in the same multi-line style as the surrounding accounting boundaries. The partial-fill fixture builder keeps the regression test focused on reservation arithmetic rather than CanonicalOrder construction. The runtime lifecycle submitter now reserves the exact mixed SELL allocation carried by its action, matching the production submitter contract. The refresh callback's established contract treats explicit `{ ok: false }` or a thrown error as failure; successful mutation-style callbacks may return no result. After canonical cancellation and racing-fill reconciliation complete, the workflow refreshes custody again with `RECOVERY_SELLER_SELL_RECONCILED`; a failed refresh leaves the replan pending and does not schedule replacement evaluation. Focused regression tests cover CANCELED, EXPIRED and REJECTED, the STOP-gated entry point, shutdown deferral and deferred cancellation; this is application-level behavior evidence, not a promotion of the LPR domain scenario family to VERIFIED.
+
+### RS-005-016 production user-data event and next-market-tick execution contract
+
+The production-simple-cycle executor must use the production `createLegacyPositionReducerRuntimeDispatch`, `createLegacyPositionReducerAccountingWorkflow`, `createLegacyPositionReducerActionAuthorizer`, and `makeOrderEventWorkflow` functions. Runtime dispatch, accounting, and user-data event processing must share the same runtime state and order registry. A confirmed BUY Fill is processed by the production order-event workflow, which requests reevaluation; the harness then supplies the next deterministic market tick and invokes production runtime dispatch to evaluate and submit the mixed recovery SELL. A terminal SELL Fill is likewise processed through the production event workflow before the harness invokes the next market-tick dispatch for the subsequent BUY. The scenario does not claim that the user-data event handler itself immediately submits the next order. The executor must use the accounting workflow's real `getAdditionalTrackedBaseQuantity` and `getAdditionalTrackedQuoteCashFlow` projections; empty stubs bypass the tracked-balance contract and fail authorization. Generic strategy callbacks outside this LPR scenario must fail fast rather than return successful no-op results. The scenario asserts production user-data event processing, the BUY-to-SELL-to-next-BUY lifecycle, order ownership, terminal fill reconciliation, durable mixed accounting, and exact decimal results.
+
+### RS-005-016 offline fee boundary
+
+The production simple-cycle scenario reads the configured ARBUSDT pair and overrides only its maker/taker fee percentages to zero because its canonical offline BUY and SELL fills carry no commissions. It explicitly supplies a zero third-asset fee valuation. This keeps the scenario's fee assumptions consistent with its actual simulated fills; it does not alter production fee policy or exchange precision/filter metadata.

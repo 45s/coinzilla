@@ -16,7 +16,7 @@ import { mapStrategyPausedData } from "../../../application/events/lifecycle-eve
 import { publishLifecycleEvent } from "../../../application/events/publish-lifecycle-event.js"
 import { validateCancellationEligibility } from "../../../domain/orders/validate-cancellation-eligibility.js"
 import { createSubmissionGate } from "../../create-submission-gate.js"
-import { createRecoverySellerOrderSubmitter } from "../../strategies/recovery-seller/create-order-submitter.js"
+import { createLegacyPositionReducerOrderSubmitter } from "../../strategies/recovery-seller/create-order-submitter.js"
 import { makeExecuteStrategyDecision } from "../../execute-strategy-decision.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-order-submission-lifecycle.js"
 
@@ -190,16 +190,47 @@ error })}
   })
 }
 
-function createRecoverySellerStopAdmissionCallbacks({ dependencies } = {}) {
+function createLegacyPositionReducerStopAdmissionCallbacks({ dependencies } = {}) {
   return {
-    isRecoverySellerBuyAdmissionBlocked: () =>
-      dependencies.recoverySellerStopWorkflow?.isBuyAdmissionBlocked?.() === true,
-    isRecoverySellerSellAdmissionBlocked: () =>
-      dependencies.recoverySellerStopWorkflow?.isSellAdmissionBlocked?.() === true,
+    isLegacyPositionReducerBuyAdmissionBlocked: () =>
+      (dependencies.legacyPositionReducerStopWorkflow)?.isBuyAdmissionBlocked?.() === true,
+    isLegacyPositionReducerSellAdmissionBlocked: () =>
+      (dependencies.legacyPositionReducerStopWorkflow)?.isSellAdmissionBlocked?.() === true,
   }
 }
 
-function createConservativeEngineSubmissionContext({ context, isPostOnlyOrderCrossing, latchRecoverySellerSubmissionFailure } = {}) {
+function createLegacyPositionReducerSubmission({ context, dependencies, latchSubmissionFailure } = {}) {
+  if (Object.keys(dependencies.legacyPositionReducerPairs ?? {}).length === 0) {
+    return
+  }
+  if (typeof dependencies.legacyPositionReducerStopWorkflow?.latch !== "function") {
+    throw new TypeError("Legacy Position Reducer submission requires the durable STOP workflow")
+  }
+  if (typeof latchSubmissionFailure !== "function") {
+    throw new TypeError("Legacy Position Reducer submission requires the durable STOP failure handler")
+  }
+  const latchStrategySubmissionFailure = (input = {}) => latchSubmissionFailure({
+    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
+    ...input,
+  })
+  context.submitLegacyPositionReducerOrder = createLegacyPositionReducerOrderSubmitter({
+    broker: dependencies.broker,
+    legacyPositionReducerAccountingWorkflow: dependencies.legacyPositionReducerWorkflow,
+    onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
+    onDurableSubmissionOutcome: dependencies.onOperationalStateSubmissionOutcome,
+    onUnresolvedSubmission: latchStrategySubmissionFailure,
+    onOrderValidationFailure: latchStrategySubmissionFailure,
+    canSubmit: context.canSubmit,
+    onSellReserved: dependencies.onLegacyPositionReducerSellReserved ??
+      (dependencies.legacyPositionReducerWorkflow)?.reserveSellCycle,
+  })
+}
+
+function createConservativeEngineSubmissionContext({
+  context,
+  isPostOnlyOrderCrossing,
+  latchLegacyPositionReducerSubmissionFailure,
+} = {}) {
   const { dependencies } = context
   context.shutdownRecoverySubmission = { allowed: false }
   context.canSubmit = createSubmissionGate({
@@ -214,27 +245,15 @@ function createConservativeEngineSubmissionContext({ context, isPostOnlyOrderCro
     isVolatilityProtectionEnabledForSymbol: context.isVolatilityProtectionEnabledForSymbol,
     hasBlockingOpenOrdersForSymbol: context.hasBlockingOpenOrdersForSymbol,
     getAccountSafetyBlocker: dependencies.getAccountSafetyBlocker,
-    ...createRecoverySellerStopAdmissionCallbacks({ dependencies }),
+    ...createLegacyPositionReducerStopAdmissionCallbacks({ dependencies }),
     isPostOnlyOrderCrossing,
     isShutdownRecoverySubmissionAllowed: () => context.shutdownRecoverySubmission.allowed,
   })
-  if (Object.keys(dependencies.recoverySellerPairs ?? {}).length > 0) {
-    const latchSubmissionFailure = (input = {}) => latchRecoverySellerSubmissionFailure({
-      recoverySellerStopWorkflow: dependencies.recoverySellerStopWorkflow,
-      ...input,
-    })
-    context.submitRecoverySellerOrder = createRecoverySellerOrderSubmitter({
-      broker: dependencies.broker,
-      recoverySellerAccountingWorkflow: dependencies.recoverySellerWorkflow,
-      onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
-      onDurableSubmissionOutcome: dependencies.onOperationalStateSubmissionOutcome,
-      onUnresolvedSubmission: latchSubmissionFailure,
-      onOrderValidationFailure: latchSubmissionFailure,
-      canSubmit: context.canSubmit,
-      onSellReserved: dependencies.onRecoverySellerSellReserved ??
-        dependencies.recoverySellerWorkflow?.reserveSellCycle,
-    })
-  }
+  createLegacyPositionReducerSubmission({
+    context,
+    dependencies,
+    latchSubmissionFailure: latchLegacyPositionReducerSubmissionFailure,
+  })
   context.submit = makeExecuteStrategyDecision({
     broker: dependencies.broker,
     onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
@@ -262,5 +281,15 @@ export {
   createConservativeEngineSubmissionContext,
   createMarketVolatilityRuntime,
   createSerializedTransitionQueue,
-  createRecoverySellerStopAdmissionCallbacks,
+  createLegacyPositionReducerStopAdmissionCallbacks,
+}
+// Compatibility export for older submission-gate integrations.
+export function createRecoverySellerStopAdmissionCallbacks({ dependencies = {} } = {}) {
+  return createLegacyPositionReducerStopAdmissionCallbacks({
+    dependencies: {
+      ...dependencies,
+      legacyPositionReducerStopWorkflow:
+        dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
+    },
+  })
 }

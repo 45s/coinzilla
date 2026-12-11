@@ -5,7 +5,7 @@ function resolveStepInput({ step, context, index }) {
   }
   if (typeof inputKey !== "string" || inputKey.trim().length === 0 ||
       !Object.hasOwn(context, inputKey)) {
-    throw new Error(`Recovery Seller scenario step ${index} references missing input "${inputKey}"`)
+    throw new Error(`Legacy Position Reducer scenario step ${index} references missing input "${inputKey}"`)
   }
   const { [inputKey]: input } = context
   return input
@@ -14,7 +14,7 @@ function resolveStepInput({ step, context, index }) {
 function validateStep({ step, index }) {
   if (!step || typeof step !== "object" || Array.isArray(step) ||
       typeof step.type !== "string" || step.type.length === 0) {
-    throw new TypeError(`Recovery Seller scenario step ${index} must have a type`)
+    throw new TypeError(`Legacy Position Reducer scenario step ${index} must have a type`)
   }
 }
 
@@ -23,7 +23,7 @@ function saveStepOutput({ step, index, result, context }) {
     return
   }
   if (typeof step.saveAs !== "string" || step.saveAs.trim().length === 0) {
-    throw new TypeError(`Recovery Seller scenario step ${index} saveAs must be non-empty`)
+    throw new TypeError(`Legacy Position Reducer scenario step ${index} saveAs must be non-empty`)
   }
   Object.defineProperty(context, step.saveAs, {
     configurable: true,
@@ -42,7 +42,7 @@ async function executeStep({ step, index, handlers, context }) {
     ? handlers[step.type]
     : undefined
   if (typeof handler !== "function") {
-    throw new Error(`Recovery Seller scenario has no handler for step type "${step.type}"`)
+    throw new Error(`Legacy Position Reducer scenario has no handler for step type "${step.type}"`)
   }
   const input = resolveStepInput({
     step,
@@ -66,16 +66,16 @@ async function executeStep({ step, index, handlers, context }) {
  * @param {object} [input.initialContext] Initial scenario context.
  * @returns {object} Frozen ordered results and named step outputs.
  */
-export async function executeRecoverySellerScenarioSteps({
+export async function executeLegacyPositionReducerScenarioSteps({
   steps,
   handlers,
   initialContext = {},
 } = {}) {
   if (!Array.isArray(steps)) {
-    throw new TypeError("Recovery Seller scenario steps must be an array")
+    throw new TypeError("Legacy Position Reducer scenario steps must be an array")
   }
   if (!handlers || typeof handlers !== "object" || Array.isArray(handlers)) {
-    throw new TypeError("Recovery Seller scenario handlers must be an object")
+    throw new TypeError("Legacy Position Reducer scenario handlers must be an object")
   }
 
   const context = { ...initialContext }
@@ -101,3 +101,5 @@ export async function executeRecoverySellerScenarioSteps({
     results: Object.freeze(results),
   })
 }
+// Compatibility export for existing scenario definitions during the LPR migration.
+export const executeRecoverySellerScenarioSteps = executeLegacyPositionReducerScenarioSteps

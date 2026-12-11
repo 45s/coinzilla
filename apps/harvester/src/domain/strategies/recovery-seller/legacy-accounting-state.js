@@ -39,47 +39,59 @@ function assertLegacyPositionAmounts(position) {
   }
 }
 
+function normalizeLegacyAccountingFillIdentity(accounting) {
+  const appliedFillFingerprints = accounting.appliedFillFingerprints ?? []
+  const appliedFillIds = accounting.appliedFillIds ??
+    appliedFillFingerprints.map(({ id }) => id)
+  return {
+    ...accounting,
+    appliedFillIds,
+    appliedFillFingerprints,
+  }
+}
+
 function assertLegacyAccountingFillIdentityShape(accounting) {
   ensure.array({
     value: accounting.appliedFillIds,
     name: "legacyAccounting.appliedFillIds",
-    errMsg: "Recovery Seller legacy Fill identity history is invalid",
+    errMsg: "Legacy Position Reducer legacy Fill identity history is invalid",
   })
   ensure.array({
     value: accounting.appliedFillFingerprints,
     name: "legacyAccounting.appliedFillFingerprints",
-    errMsg: "Recovery Seller legacy Fill identity history is invalid",
+    errMsg: "Legacy Position Reducer legacy Fill identity history is invalid",
   })
-  if (accounting.appliedFillIds.length !== accounting.appliedFillFingerprints.length) {
-    throw new TypeError("Recovery Seller legacy Fill identity history is invalid")
+  if (accounting.appliedFillFingerprints.length > accounting.appliedFillIds.length) {
+    throw new TypeError("Legacy Position Reducer legacy Fill identity history is invalid")
   }
 }
 
 function assertLegacyAccountingFillIdentityRecords(accounting) {
+  const knownFillIds = new Set(accounting.appliedFillIds)
   const seenFillIds = new Set()
-  for (const [index, item] of accounting.appliedFillFingerprints.entries()) {
+  for (const item of accounting.appliedFillFingerprints) {
     ensure.object({
       value: item,
       name: "legacyAccounting.appliedFillFingerprints[]",
-      errMsg: "Recovery Seller legacy Fill identity history is invalid",
+      errMsg: "Legacy Position Reducer legacy Fill identity history is invalid",
     })
     ensure.nonEmptyString({
       value: item.id,
       name: "legacyAccounting.appliedFillFingerprints[].id",
-      errMsg: "Recovery Seller legacy Fill identity history is invalid",
+      errMsg: "Legacy Position Reducer legacy Fill identity history is invalid",
     })
     ensure.nonEmptyString({
       value: item.fillFingerprint,
       name: "legacyAccounting.appliedFillFingerprints[].fillFingerprint",
-      errMsg: "Recovery Seller legacy Fill identity history is invalid",
+      errMsg: "Legacy Position Reducer legacy Fill identity history is invalid",
     })
     ensure.nonEmptyString({
       value: item.allocationFingerprint,
       name: "legacyAccounting.appliedFillFingerprints[].allocationFingerprint",
-      errMsg: "Recovery Seller legacy Fill identity history is invalid",
+      errMsg: "Legacy Position Reducer legacy Fill identity history is invalid",
     })
-    if (item.id !== accounting.appliedFillIds[index] || seenFillIds.has(item.id)) {
-      throw new TypeError("Recovery Seller legacy Fill identity history is invalid")
+    if (!knownFillIds.has(item.id) || seenFillIds.has(item.id)) {
+      throw new TypeError("Legacy Position Reducer legacy Fill identity history is invalid")
     }
     seenFillIds.add(item.id)
   }
@@ -135,7 +147,12 @@ function assertLegacyPositionRecord(record) {
     errMsg: "Recovery Seller initialLegacyPositions must contain market, position and accounting records",
   })
   assertLegacyPositionAmounts(record.position)
-  assertLegacyAccountingState(record.accounting)
+  const accounting = normalizeLegacyAccountingFillIdentity(record.accounting)
+  assertLegacyAccountingState(accounting)
+  return Object.freeze({
+    ...record,
+    accounting: Object.freeze(accounting),
+  })
 }
 
 export function createLegacyPositionMap(records) {
@@ -145,14 +162,14 @@ export function createLegacyPositionMap(records) {
   })
   const positions = new Map()
   for (const record of records) {
-    assertLegacyPositionRecord(record)
+    const normalizedRecord = assertLegacyPositionRecord(record)
     if (positions.has(record.market.id)) {
-      throw new TypeError(`Recovery Seller legacy Position already exists for market ${record.market.id}`)
+      throw new TypeError(`Legacy Position Reducer legacy Position already exists for market ${record.market.id}`)
     }
     positions.set(record.market.id, Object.freeze({
-      market: record.market,
-      position: record.position,
-      accounting: record.accounting,
+      market: normalizedRecord.market,
+      position: normalizedRecord.position,
+      accounting: normalizedRecord.accounting,
     }))
   }
   return positions
@@ -166,14 +183,14 @@ export function initializeLegacyPositionsTransition({ state, records } = {}) {
   })
   const nextLegacyPositions = new Map(state.legacyPositions)
   for (const record of records) {
-    assertLegacyPositionRecord(record)
+    const normalizedRecord = assertLegacyPositionRecord(record)
     if (nextLegacyPositions.has(record.market.id)) {
-      throw new TypeError(`Recovery Seller legacy Position already exists for market ${record.market.id}`)
+      throw new TypeError(`Legacy Position Reducer legacy Position already exists for market ${record.market.id}`)
     }
     nextLegacyPositions.set(record.market.id, Object.freeze({
-      market: record.market,
-      position: record.position,
-      accounting: record.accounting,
+      market: normalizedRecord.market,
+      position: normalizedRecord.position,
+      accounting: normalizedRecord.accounting,
     }))
   }
   state.legacyPositions = nextLegacyPositions

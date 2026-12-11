@@ -31,17 +31,17 @@ nodeTest("reports missing required broker port capabilities without claiming val
   assert.equal(snapshot.exchangeValidated, false, "Unvalidated exchange capabilities must remain false.")
 })
 
-nodeTest("requires market snapshots only for Conservative execution routes", () => {
+nodeTest("requires market snapshots only when a Conservative execution route is enabled", () => {
   const conservative = createHarvesterReadinessConfiguration({
     startup: {
       enabledSymbols: ["ADAUSDT", "DOGEUSDT"],
       executionRoutes: [
         { strategyId: "CG_coinGrabber" },
-        { strategyId: "RS_recoverySeller" },
+        { strategyId: "legacy-position-reducer" },
       ],
       marketPriceStrategyIds: {
         ADAUSDT: "CG_coinGrabber",
-        DOGEUSDT: "RS_recoverySeller",
+        DOGEUSDT: "legacy-position-reducer",
       },
       configurationFingerprint: "fingerprint",
       pairs: {},
@@ -53,10 +53,10 @@ nodeTest("requires market snapshots only for Conservative execution routes", () 
     startup: {
       enabledSymbols: ["DOGEUSDT"],
       executionRoutes: [
-        { strategyId: "RS_recoverySeller" },
+        { strategyId: "legacy-position-reducer" },
       ],
       marketPriceStrategyIds: {
-        DOGEUSDT: "RS_recoverySeller",
+        DOGEUSDT: "legacy-position-reducer",
       },
       configurationFingerprint: "fingerprint",
       pairs: {},
@@ -64,6 +64,18 @@ nodeTest("requires market snapshots only for Conservative execution routes", () 
   })
   assert.equal(recoveryOnly.marketSnapshotRequired, false)
   assert.deepEqual(recoveryOnly.conservativeMarkets, [])
+  const historicalRecoveryOnly = createHarvesterReadinessConfiguration({
+    startup: {
+      enabledSymbols: ["DOGEUSDT"],
+      executionRoutes: [{ strategyId: "RS_recoverySeller" }],
+      marketPriceStrategyIds: { DOGEUSDT: "RS" },
+      configurationFingerprint: "fingerprint",
+      pairs: {},
+    },
+  })
+  assert.equal(historicalRecoveryOnly.marketSnapshotRequired, false,
+    "Historical LPR route identifiers must normalize at the startup readiness boundary.")
+  assert.deepEqual(historicalRecoveryOnly.conservativeMarkets, [])
 })
 
 nodeTest("uses a safe fallback startup code when an error code is not canonical", () => {

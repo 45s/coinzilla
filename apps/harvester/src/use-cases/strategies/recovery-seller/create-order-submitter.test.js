@@ -10,9 +10,9 @@ import {
 } from "@coinzilla/entities"
 import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
-import { createRecoverySellerAccountingWorkflow } from "./create-accounting-workflow.js"
-import { createRecoverySellerOrderSubmitter } from "./create-order-submitter.js"
-import { createRecoverySellerStopWorkflow } from "./create-stop-workflow.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "./create-accounting-workflow.js"
+import { createLegacyPositionReducerOrderSubmitter } from "./create-order-submitter.js"
+import { createLegacyPositionReducerStopWorkflow } from "./create-stop-workflow.js"
 
 const baseAsset = new Asset({
   id: "zro",
@@ -77,7 +77,7 @@ function createSharedState() {
     recoveryLedgers: new Map(),
     orderRegistry: OrderRegistry.empty(),
     legacyPositions: new Map(),
-    recoverySellerBuyExecutionByCycle: new Map(),
+    legacyPositionReducerBuyExecutionByCycle: new Map(),
     updateQueue: Promise.resolve(),
   }
 }
@@ -144,13 +144,13 @@ function createSubmitter({
   onDurableSubmissionOutcome,
   canSubmit = () => true,
 } = {}) {
-  const workflow = createRecoverySellerAccountingWorkflow({
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
     sharedState,
   })
   const durableFacts = []
-  const submit = createRecoverySellerOrderSubmitter({
+  const submit = createLegacyPositionReducerOrderSubmitter({
     broker,
-    recoverySellerAccountingWorkflow: workflow,
+    legacyPositionReducerAccountingWorkflow: workflow,
     onDurableSubmissionIntent: onDurableSubmissionIntent ?? (async (fact) => {
       durableFacts.push({
         type: "INTENT",
@@ -236,7 +236,7 @@ function createDurableStopLatchCallback({ stopWorkflowResult, unresolved } = {})
       error,
     })
     return stopWorkflowResult.data.latch({
-      explanation: `Recovery Seller submission requires operator reconciliation (${reason ?? outcome}): ${error?.message ?? "durable intent failure"}`,
+      explanation: `Legacy Position Reducer submission requires operator reconciliation (${reason ?? outcome}): ${error?.message ?? "durable intent failure"}`,
       orderIdentity: {
         clientOrderId: order.clientOrderId,
       },
@@ -244,7 +244,7 @@ function createDurableStopLatchCallback({ stopWorkflowResult, unresolved } = {})
   }
 }
 
-function assertDurableRecoverySellerStop({ stopWorkflowResult, operationalStateStore } = {}) {
+function assertDurableLegacyPositionReducerStop({ stopWorkflowResult, operationalStateStore } = {}) {
   assert.equal(stopWorkflowResult.data.getStopState().status, "STOPPED")
   assert.equal(operationalStateStore.records.length, 1)
   assert.equal(operationalStateStore.records[0].factType, "SAFETY_BLOCKER_RAISED")
@@ -255,7 +255,7 @@ function assertNoPhantomSellOrder({ sharedState, placeOrderCalls } = {}) {
   assert.equal(placeOrderCalls, 0)
 }
 
-test("submits one RS order through the shared executor and registers immutable RS ownership", async () => {
+test("submits one LPR order through the shared executor and registers immutable LPR ownership", async () => {
   const sharedState = createSharedState()
   const unresolved = []
   let pendingWasRegisteredBeforeBroker = false
@@ -295,7 +295,7 @@ test("submits one RS order through the shared executor and registers immutable R
     }),
     {
       clientOrderId: submittedOrder.clientOrderId,
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       positionId: "rs-position-1",
       purpose: "RECOVERY_BUY",
       cycleId: "rs-cycle-1",
@@ -304,7 +304,7 @@ test("submits one RS order through the shared executor and registers immutable R
   )
 })
 
-test("shared volatility gate defers an RS BUY before broker submission", async () => {
+test("shared volatility gate defers an LPR BUY before broker submission", async () => {
   const sharedState = createSharedState()
   const unresolved = []
   const brokerCalls = []
@@ -331,16 +331,16 @@ test("shared volatility gate defers an RS BUY before broker submission", async (
   })
 
   assert.equal(result.ok, true, "A market-protection deferral must be a handled result.")
-  assert.deepEqual(brokerCalls, [], "An RS BUY must not reach the broker while shared market volatility protection is active.")
-  assert.equal(workflow.getActiveOrders().length, 0, "A deferred RS BUY must not be registered as an active order.")
+  assert.deepEqual(brokerCalls, [], "An LPR BUY must not reach the broker while shared market volatility protection is active.")
+  assert.equal(workflow.getActiveOrders().length, 0, "A deferred LPR BUY must not be registered as an active order.")
   assert.equal(unresolved.length, 0, "A known volatility deferral is not an unresolved submission.")
 })
 
-test("retains an unknown RS submission and persists sticky STOP without retry", async () => {
+test("retains an unknown LPR submission and persists sticky STOP without retry", async () => {
   const sharedState = createSharedState()
   const unresolved = []
   const operationalStateStore = createMemoryOperationalStateStore()
-  const stopWorkflowResult = await createRecoverySellerStopWorkflow({
+  const stopWorkflowResult = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore,
   })
   assert.equal(stopWorkflowResult.ok, true)
@@ -357,7 +357,7 @@ test("retains an unknown RS submission and persists sticky STOP without retry", 
         outcome,
       })
       return stopWorkflowResult.data.latch({
-        explanation: `RS order submission is unresolved: ${outcome}`,
+        explanation: `LPR order submission is unresolved: ${outcome}`,
         orderIdentity: {
           clientOrderId: order.clientOrderId,
         },
@@ -387,7 +387,7 @@ test("retains an unknown RS submission and persists sticky STOP without retry", 
   )
 })
 
-test("blocks RS SELL when no durable single-cycle reservation callback is supplied", async () => {
+test("blocks LPR SELL when no durable single-cycle reservation callback is supplied", async () => {
   const sharedState = createSharedState()
   const unresolved = []
   let placeOrderCalls = 0
@@ -416,7 +416,7 @@ test("blocks RS SELL when no durable single-cycle reservation callback is suppli
   assert.equal(placeOrderCalls, 0)
 })
 
-test("durably reserves the sole RS SELL cycle before registry registration and broker I/O", async () => {
+test("durably reserves the sole LPR SELL cycle before registry registration and broker I/O", async () => {
   const sharedState = createSharedState()
   const unresolved = []
   let reservedOrder
@@ -462,7 +462,7 @@ test("durably reserves the sole RS SELL cycle before registry registration and b
 
   assert.equal(result.ok, true, result.errors?.[0]?.message)
   assert.equal(reservedOrder.pendingAlreadyRegistered, false)
-  assert.equal(reservedOrder.ownership.strategyId, "RS_recoverySeller")
+  assert.equal(reservedOrder.ownership.strategyId, "legacy-position-reducer")
   assert.equal(reservedOrder.ownership.purpose, "RECOVERY_SELL")
   assert.equal(pendingWasRegisteredAtBroker, true)
   assert.equal(durableFacts.filter((fact) => fact.type === "INTENT").length, 1, "The shared executor must reuse the already committed SELL intent instead of appending a duplicate.")
@@ -504,7 +504,7 @@ test("latches durable STOP without registering an order when SELL intent persist
   const sharedState = createSharedState()
   const unresolved = []
   const operationalStateStore = createMemoryOperationalStateStore()
-  const stopWorkflowResult = await createRecoverySellerStopWorkflow({
+  const stopWorkflowResult = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore,
   })
   assert.equal(stopWorkflowResult.ok, true)
@@ -550,7 +550,7 @@ test("latches durable STOP without registering an order when SELL intent persist
     sharedState,
     placeOrderCalls,
   })
-  assertDurableRecoverySellerStop({
+  assertDurableLegacyPositionReducerStop({
     stopWorkflowResult,
     operationalStateStore,
   })
@@ -603,7 +603,7 @@ test("latches STOP when the reserved sole SELL is deferred before broker submiss
   const sharedState = createSharedState()
   const unresolved = []
   const operationalStateStore = createMemoryOperationalStateStore()
-  const stopWorkflowResult = await createRecoverySellerStopWorkflow({
+  const stopWorkflowResult = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore,
   })
   let placeOrderCalls = 0
@@ -630,7 +630,7 @@ test("latches STOP when the reserved sole SELL is deferred before broker submiss
         outcome,
       })
       return stopWorkflowResult.data.latch({
-        explanation: "The sole RS SELL was reserved but submission was deferred",
+        explanation: "The sole LPR SELL was reserved but submission was deferred",
         orderIdentity: {
           clientOrderId: order.clientOrderId,
         },
@@ -656,7 +656,7 @@ test("latches STOP when the reserved sole SELL is deferred before broker submiss
   assert.equal(operationalStateStore.records.length, 1)
 })
 
-test("does not call the broker when the RS lifecycle decision is not SUBMIT", async () => {
+test("does not call the broker when the LPR lifecycle decision is not SUBMIT", async () => {
   const sharedState = createSharedState()
   const unresolved = []
   let placeOrderCalls = 0
@@ -686,7 +686,7 @@ test("does not call the broker when the RS lifecycle decision is not SUBMIT", as
 })
 
 
-test("rejects malformed Recovery Seller ownership before broker placement", async () => {
+test("rejects malformed Legacy Position Reducer ownership before broker placement", async () => {
   let placeOrderCalls = 0
   const { submit } = createSubmitter({
     sharedState: createSharedState(),
@@ -716,11 +716,11 @@ test("rejects malformed Recovery Seller ownership before broker placement", asyn
 })
 
 test("validates optional order-submitter callbacks before composing the executor", () => {
-  const recoverySellerAccountingWorkflow = createRecoverySellerAccountingWorkflow({
+  const legacyPositionReducerAccountingWorkflow = createLegacyPositionReducerAccountingWorkflow({
     sharedState: createSharedState(),
   })
   const callbacks = {
-    recoverySellerAccountingWorkflow,
+    legacyPositionReducerAccountingWorkflow,
     onDurableSubmissionIntent: async () => ({
       ok: true,
       data: { durable: true },
@@ -736,12 +736,12 @@ test("validates optional order-submitter callbacks before composing the executor
     canSubmit: async () => true,
   }
 
-  assert.throws(() => createRecoverySellerOrderSubmitter({
+  assert.throws(() => createLegacyPositionReducerOrderSubmitter({
     ...callbacks,
     createClientOrderId: "not-a-function",
   }), /createClientOrderId must be a function/,
   "An invalid client-order-ID factory must be rejected at composition time.")
-  assert.throws(() => createRecoverySellerOrderSubmitter({
+  assert.throws(() => createLegacyPositionReducerOrderSubmitter({
     ...callbacks,
     onSellReserved: "not-a-function",
   }), /onSellReserved must be a function/,
@@ -774,10 +774,10 @@ test("rejects missing actions and actions owned by another strategy", async () =
   assert.match(missingAction.errors[0].message, /one policy order action/,
     "A missing action must retain the stable submission validation error.")
   assert.equal(foreignAction.ok, false, "An action owned by another strategy must be rejected.")
-  assert.equal(foreignAction.errors[0].message, "Recovery Seller cannot submit an order owned by another strategy",
-    "A foreign strategy action must fail at the Recovery Seller ownership boundary.")
+  assert.equal(foreignAction.errors[0].message, "Legacy Position Reducer cannot submit an order owned by another strategy",
+    "A foreign strategy action must fail at the Legacy Position Reducer ownership boundary.")
   assert.equal(foreignAction.errors[0].code, "HARVESTER_RS_SELL_SUBMISSION_OWNERSHIP_INVALID",
-    "Cross-strategy ownership must retain the stable Recovery Seller error code.")
+    "Cross-strategy ownership must retain the stable Legacy Position Reducer error code.")
 })
 
 test("latches a durable STOP when SELL intent acknowledgement is not durable", async () => {
@@ -801,7 +801,7 @@ test("latches a durable STOP when SELL intent acknowledgement is not durable", a
 
   assert.equal(result.ok, false, "A SELL without a durable intent must not reach broker placement.")
   assert.equal(result.errors[0].code, "HARVESTER_RS_SELL_SUBMISSION_INTENT_NOT_DURABLE",
-    "Missing durable-intent acknowledgement must produce the typed Recovery Seller failure.")
+    "Missing durable-intent acknowledgement must produce the typed Legacy Position Reducer failure.")
   assert.equal(unresolved[0].reason, "SELL_INTENT_PERSISTENCE_FAILED",
     "The unresolved STOP must identify the failed durable-intent boundary.")
 })
@@ -823,14 +823,14 @@ test("latches a durable STOP when the sole-SELL reservation acknowledgement is n
 
   assert.equal(result.ok, false, "A SELL without a durable cycle reservation must not reach broker placement.")
   assert.equal(result.errors[0].code, "HARVESTER_RS_SELL_SUBMISSION_RESERVATION_NOT_DURABLE",
-    "Missing reservation acknowledgement must produce the typed Recovery Seller failure.")
+    "Missing reservation acknowledgement must produce the typed Legacy Position Reducer failure.")
   assert.equal(unresolved[0].reason, "SELL_SUBMISSION_REQUIRES_RECONCILIATION",
     "The unresolved STOP must identify the failed cycle-reservation boundary.")
 })
 
 test("latches a registered SELL when the post-registration submission gate defers it", async () => {
   const sharedState = createSharedState()
-  const workflow = createRecoverySellerAccountingWorkflow({ sharedState })
+  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
   const callbacks = workflow.getExecutionCallbacks()
   const deferredError = new Error("submission deferral callback failed")
   const workflowWithCallbacks = {
@@ -844,9 +844,9 @@ test("latches a registered SELL when the post-registration submission gate defer
   }
   const unresolved = []
   let gateCalls = 0
-  const submit = createRecoverySellerOrderSubmitter({
+  const submit = createLegacyPositionReducerOrderSubmitter({
     broker: createBroker(),
-    recoverySellerAccountingWorkflow: workflowWithCallbacks,
+    legacyPositionReducerAccountingWorkflow: workflowWithCallbacks,
     onDurableSubmissionIntent: async () => ({
       ok: true,
       data: { durable: true },
@@ -891,7 +891,7 @@ test("latches a registered SELL when the post-registration submission gate defer
 
 test("latches unresolved SELL submission when the failure callback throws", async () => {
   const sharedState = createSharedState()
-  const workflow = createRecoverySellerAccountingWorkflow({ sharedState })
+  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
   const callbacks = workflow.getExecutionCallbacks()
   const failureCallbackError = new Error("submission failure callback failed")
   const workflowWithCallbacks = {
@@ -904,9 +904,9 @@ test("latches unresolved SELL submission when the failure callback throws", asyn
     }),
   }
   const unresolved = []
-  const submit = createRecoverySellerOrderSubmitter({
+  const submit = createLegacyPositionReducerOrderSubmitter({
     broker: createBroker({ placeOrderFailure: true }),
-    recoverySellerAccountingWorkflow: workflowWithCallbacks,
+    legacyPositionReducerAccountingWorkflow: workflowWithCallbacks,
     onDurableSubmissionIntent: async () => ({
       ok: true,
       data: { durable: true },

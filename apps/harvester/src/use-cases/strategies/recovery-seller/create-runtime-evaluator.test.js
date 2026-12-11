@@ -14,13 +14,13 @@ import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { createOrderOwnership } from "../../../domain/orders/order-ownership.js"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { assertRecoverySellerCycleState } from "../../../domain/strategies/recovery-seller/cycle-state.js"
+import { assertLegacyPositionReducerCycleState } from "../../../domain/strategies/recovery-seller/cycle-state.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
 } from "../../../domain/strategies/recovery-seller/legacy-position.js"
-import { createRecoverySellerAccountingWorkflow } from "./create-accounting-workflow.js"
-import { createRecoverySellerRuntimeEvaluator } from "./create-runtime-evaluator.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "./create-accounting-workflow.js"
+import { createLegacyPositionReducerRuntimeEvaluator } from "./create-runtime-evaluator.js"
 
 const symbol = "ZROUSDT"
 const marketPrice = Object.freeze({
@@ -98,11 +98,11 @@ function createRuntimeEvaluator({
   isMarketPriceFresh,
   isStopping,
   hasBlockingOpenOrdersForSymbol,
-  recoverySellerPairs,
+  legacyPositionReducerPairs,
   logger,
   portfolio,
   getPortfolio,
-  getRecoverySellerMarketMetadata = async () => marketMetadata,
+  getLegacyPositionReducerMarketMetadata = async () => marketMetadata,
   getAccountSnapshot = async () => accountSnapshot,
   evaluateSellDecision,
   evaluateBuyDecision,
@@ -111,8 +111,8 @@ function createRuntimeEvaluator({
   recoveryPosition,
   getSellPlanPreviewInput,
 }) {
-  return createRecoverySellerRuntimeEvaluator({
-    recoverySellerWorkflow: createRuntimeWorkflow({
+  return createLegacyPositionReducerRuntimeEvaluator({
+    legacyPositionReducerWorkflow: createRuntimeWorkflow({
       capture,
       portfolio,
       cycleState,
@@ -120,13 +120,13 @@ function createRuntimeEvaluator({
       recoveryPosition,
       getSellPlanPreviewInput,
     }),
-    recoverySellerStopWorkflow: {
+    legacyPositionReducerStopWorkflow: {
       getState: () => stopStateOverride,
       isBuyAdmissionBlocked: () => buyAdmissionBlocked,
       isSellAdmissionBlocked: () => sellAdmissionBlocked,
     },
-    recoverySellerPairs,
-    getRecoverySellerMarketMetadata,
+    legacyPositionReducerPairs,
+    getLegacyPositionReducerMarketMetadata,
     getAccountSnapshot,
     isMarketPriceFresh,
     isStopping,
@@ -159,9 +159,9 @@ function createRuntime({
   isMarketPriceFresh = () => true,
   isStopping = () => false,
   hasBlockingOpenOrdersForSymbol = () => false,
-  recoverySellerPairs = { [symbol]: pairConfig },
+  legacyPositionReducerPairs = { [symbol]: pairConfig },
   logger,
-  getRecoverySellerMarketMetadata,
+  getLegacyPositionReducerMarketMetadata,
   getAccountSnapshot,
   evaluateSellDecision,
   evaluateBuyDecision,
@@ -188,11 +188,11 @@ function createRuntime({
     isMarketPriceFresh,
     isStopping,
     hasBlockingOpenOrdersForSymbol,
-    recoverySellerPairs,
+    legacyPositionReducerPairs,
     logger,
     portfolio,
     getPortfolio: () => portfolio,
-    getRecoverySellerMarketMetadata,
+    getLegacyPositionReducerMarketMetadata,
     getAccountSnapshot,
     evaluateSellDecision,
     evaluateBuyDecision,
@@ -211,7 +211,7 @@ function createRuntime({
     getBuyDecisionInput: () => capture.buyDecisionInput,
   }
 }
-test("logs the production Recovery Seller snapshot before policy evaluation", async () => {
+test("logs the production Legacy Position Reducer snapshot before policy evaluation", async () => {
   const records = []
   const runtime = createRuntime({
     logger: {
@@ -220,7 +220,7 @@ test("logs the production Recovery Seller snapshot before policy evaluation", as
   })
   await runtime.evaluate(runtime.input)
   const diagnostic = records.find((record) =>
-    record.message === "Harvester Recovery Seller runtime snapshot")
+    record.message === "Harvester Legacy Position Reducer runtime snapshot")
 
   assert.ok(diagnostic, "The runtime must emit a structured snapshot diagnostic.")
   assert.equal(diagnostic.symbol, symbol)
@@ -287,7 +287,7 @@ test("logs populated portfolio and active-order diagnostics", async () => {
   await runtime.evaluate(runtime.input)
 
   const diagnostic = records.find((record) =>
-    record.message === "Harvester Recovery Seller runtime snapshot")
+    record.message === "Harvester Legacy Position Reducer runtime snapshot")
   assert.deepEqual(diagnostic.recoveryPosition, {
     quantity: "3",
     spent: "12",
@@ -340,7 +340,7 @@ test("builds the runtime snapshot from canonical market, account and stop state"
   assert.equal(snapshotInput.marketMetadata, marketMetadata,
     "The runtime snapshot must use the configured canonical market metadata.")
   assert.equal(snapshotInput.pairConfig, pairConfig,
-    "The runtime snapshot must preserve the configured Recovery Seller pair policy.")
+    "The runtime snapshot must preserve the configured Legacy Position Reducer pair policy.")
   assert.equal(snapshotInput.accountSnapshot, accountSnapshot,
     "The runtime snapshot must use the authoritative account-balance snapshot.")
   assert.equal(snapshotInput.strategyStopped, false,
@@ -370,7 +370,7 @@ test("does not submit when an owned active order is awaiting reconciliation", as
 
   assert.equal(result.ok, true, "An unresolved owned order must produce a safe evaluation result.")
   assert.equal(result.data.decision.outcome, "WAIT",
-    "A new RS order must not be submitted while an owned active order is awaiting reconciliation.")
+    "A new LPR order must not be submitted while an owned active order is awaiting reconciliation.")
   assert.equal(checkedSymbol, symbol,
     "The runtime must check unresolved owned orders for the exact market being evaluated.")
   assert.equal(snapshotInput.strategyStopped, false)
@@ -394,9 +394,9 @@ test("blocks new BUY admission while allowing the runtime to remain active for e
   assert.equal(snapshotInput.strategyStopped, false,
     "Account STOP must not mark the whole strategy runtime as shut down.")
   assert.equal(snapshotInput.buyAdmissionBlocked, true,
-    "An RS STOP must block new BUY spending.")
+    "An LPR STOP must block new BUY spending.")
   assert.equal(snapshotInput.sellAdmissionBlocked, false,
-    "A durable RS STOP must leave the first recovery SELL independently eligible.")
+    "A durable LPR STOP must leave the first recovery SELL independently eligible.")
   assert.equal(runtime.getBuyDecisionInput().strategyStopped, true,
     "The BUY policy must receive the admission gate without globally stopping the runtime.")
 })
@@ -419,9 +419,9 @@ test("skips evaluation when market price is missing or stale", async () => {
   assert.equal(missingPriceRuntime.getSnapshotInput(), undefined)
 })
 
-test("skips symbols without an enabled Recovery Seller pair", async () => {
+test("skips symbols without an enabled Legacy Position Reducer pair", async () => {
   const runtime = createRuntime({
-    recoverySellerPairs: {},
+    legacyPositionReducerPairs: {},
   })
   const result = await runtime.evaluate(runtime.input)
 
@@ -487,7 +487,7 @@ test("previews an active SELL using a valid hypothetical accumulating cycle with
     cycleState: submittedCycleState,
     evaluateSellDecision: (input) => {
       capturedCycleState = input.cycleState
-      assertRecoverySellerCycleState({ state: input.cycleState })
+      assertLegacyPositionReducerCycleState({ state: input.cycleState })
       return expectedDecision
     },
   })
@@ -568,13 +568,13 @@ test("previews an accumulating SELL plan when the workflow has no reservation pr
 
 test("sell-plan preview fails closed when the pair configuration or market metadata is missing", async () => {
   const missingPairRuntime = createRuntime({
-    recoverySellerPairs: {},
+    legacyPositionReducerPairs: {},
   })
   const missingPairResult = await missingPairRuntime.evaluate.getSellPlan(missingPairRuntime.input)
   assert.equal(missingPairResult.ok, false)
 
   const missingMetadataRuntime = createRuntime({
-    getRecoverySellerMarketMetadata: async () => undefined,
+    getLegacyPositionReducerMarketMetadata: async () => undefined,
   })
   const missingMetadataResult = await missingMetadataRuntime.evaluate.getSellPlan(missingMetadataRuntime.input)
   assert.equal(missingMetadataResult.ok, false)
@@ -680,7 +680,7 @@ function createRuntimeLifecycleBuyFill({ buyOrder, market, baseAsset, quoteAsset
 }
 
 function createRuntimeLifecycleWorkflow({ buyOrder, buyOwnership, market } = {}) {
-  return createRecoverySellerAccountingWorkflow({
+  return createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: new Portfolio(),
     initialOrderRegistry: new OrderRegistry({
       orders: [buyOrder],
@@ -830,21 +830,21 @@ function createRuntimeLifecycleEvaluator({ workflow, market, baseAsset, quoteAss
     quoteAsset,
   })
   const accountSnapshotForRuntime = createRuntimeLifecycleAccountSnapshot({ baseAsset })
-  return createRecoverySellerRuntimeEvaluator({
-    recoverySellerWorkflow: workflow,
-    recoverySellerStopWorkflow: {
+  return createLegacyPositionReducerRuntimeEvaluator({
+    legacyPositionReducerWorkflow: workflow,
+    legacyPositionReducerStopWorkflow: {
       getState: () => stopState,
       isBuyAdmissionBlocked: () => false,
       isSellAdmissionBlocked: () => false,
     },
-    recoverySellerPairs: {
+    legacyPositionReducerPairs: {
       [symbol]: {
         sellQuantity: "0.01",
         minProfit: "0.1",
         thirdAssetFeeQuoteValue: "0",
       },
     },
-    getRecoverySellerMarketMetadata: async () => metadata,
+    getLegacyPositionReducerMarketMetadata: async () => metadata,
     getAccountSnapshot: async () => accountSnapshotForRuntime,
     isMarketPriceFresh: () => true,
     isStopping: () => false,
@@ -936,7 +936,7 @@ test("composes a filled recovery BUY into one reserved mixed SELL and blocks a d
 })
 
 
-test("keeps RS SELL admission closed while STOP persistence is pending", async () => {
+test("keeps LPR SELL admission closed while STOP persistence is pending", async () => {
   const runtime = createRuntime({
     buyAdmissionBlocked: true,
     sellAdmissionBlocked: true,
@@ -1058,7 +1058,7 @@ test("fails closed when an active SELL preview cannot resolve its durable reserv
 
 test("returns a typed failure when canonical market metadata is unavailable", async () => {
   const runtime = createRuntime({
-    getRecoverySellerMarketMetadata: async () => undefined,
+    getLegacyPositionReducerMarketMetadata: async () => undefined,
   })
 
   const result = await runtime.evaluate(runtime.input)
@@ -1102,7 +1102,7 @@ test("fails active SELL preview when the durable reservation boundary is unavail
 })
 
 test("rejects incomplete runtime dependencies at composition time", () => {
-  assert.throws(() => createRecoverySellerRuntimeEvaluator({}),
-    /recoverySellerWorkflow\.getTransitionSnapshot must be a function/,
+  assert.throws(() => createLegacyPositionReducerRuntimeEvaluator({}),
+    /legacyPositionReducerWorkflow\.getTransitionSnapshot must be a function/,
     "The runtime must reject missing authoritative workflow dependencies before it can evaluate.")
 })

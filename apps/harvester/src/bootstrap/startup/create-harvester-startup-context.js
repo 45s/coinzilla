@@ -1,9 +1,9 @@
 import { defaultLogger } from "@coinzilla/utils"
 import { loadAppConfig } from "../../infrastructure/config/load-app-config.js"
-import { createRecoverySellerStopWorkflow } from "../../use-cases/strategies/recovery-seller/create-stop-workflow.js"
+import { createLegacyPositionReducerStopWorkflow } from "../../use-cases/strategies/recovery-seller/create-stop-workflow.js"
 import { resolveHarvesterOptions } from "../config/resolve-harvester-options.js"
 import { prepareTelegramOperatorControl } from "../operator-control/prepare-telegram-operator-control.js"
-import { assertRecoverySellerRuntimeAcceptance } from "../harvester-runtime-setup.js"
+import { assertLegacyPositionReducerRuntimeAcceptance } from "../harvester-runtime-setup.js"
 import { createMarketPriceErrorHandler } from "../create-market-price-error-handler.js"
 import { conservativeStrategyPolicy } from "../../domain/strategies/conservative/strategy-policy.js"
 import {
@@ -13,7 +13,7 @@ import {
   resolveStartupOptionsForProcessRecovery,
 } from "../operational-state/harvester-operational-state-startup.js"
 
-const RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE = true
+const LEGACY_POSITION_REDUCER_RUNTIME_ACCEPTANCE_COMPLETE = true
 
 async function prepareHarvesterOperatorControl({ dependencies, resolved } = {}) {
   const {
@@ -26,8 +26,8 @@ async function prepareHarvesterOperatorControl({ dependencies, resolved } = {}) 
     logger,
   } = dependencies
   const recoveryComponentEnabled = resolved.appConfig.components?.recovery?.enabled !== false
-  const recoverySellerEnabled = Object.keys(resolved.recoverySellerPairs ?? {}).length > 0
-  const retainOperationalStateStore = recoveryComponentEnabled || recoverySellerEnabled
+  const legacyPositionReducerEnabled = Object.keys(resolved.legacyPositionReducerPairs ?? {}).length > 0
+  const retainOperationalStateStore = recoveryComponentEnabled || legacyPositionReducerEnabled
   const telegramConfig = recoveryComponentEnabled
     ? resolved.appConfig.operatorControl?.telegram
     : {
@@ -61,7 +61,7 @@ export async function prepareHarvesterStartupState({ dependencies, resolved } = 
     dependencies,
     resolved,
   })
-  const recoverySellerEnabled = Object.keys(resolved.recoverySellerPairs ?? {}).length > 0
+  const legacyPositionReducerEnabled = Object.keys(resolved.legacyPositionReducerPairs ?? {}).length > 0
   const {
     startupOptions,
     processContinuity,
@@ -70,21 +70,21 @@ export async function prepareHarvesterStartupState({ dependencies, resolved } = 
     operationalStateStore,
     logger: dependencies.logger,
   })
-  let recoverySellerStopWorkflow
-  if (recoverySellerEnabled) {
+  let legacyPositionReducerStopWorkflow
+  if (legacyPositionReducerEnabled) {
     if (!operationalStateStore) {
-      const error = new Error("Configured Recovery Seller routes require a verified durable Operational State Store")
+      const error = new Error("Configured Legacy Position Reducer routes require a verified durable Operational State Store")
       error.code = "RECOVERY_SELLER_OPERATIONAL_STATE_STORE_REQUIRED"
       throw error
     }
-    const stopWorkflowResult = await createRecoverySellerStopWorkflow({
+    const stopWorkflowResult = await createLegacyPositionReducerStopWorkflow({
       operationalStateStore,
     })
     if (stopWorkflowResult?.ok !== true) {
       throw stopWorkflowResult?.errors?.[0] ??
-        new Error("Recovery Seller durable STOP state could not be restored before process start")
+        new Error("Legacy Position Reducer durable STOP state could not be restored before process start")
     }
-    recoverySellerStopWorkflow = stopWorkflowResult.data
+    legacyPositionReducerStopWorkflow = stopWorkflowResult.data
   }
   await persistHarvesterProcessStartFromStartup({
     dependencies,
@@ -96,7 +96,7 @@ export async function prepareHarvesterStartupState({ dependencies, resolved } = 
     operationalStateStore,
     startupOptions,
     processContinuity,
-    recoverySellerStopWorkflow,
+    legacyPositionReducerStopWorkflow,
   }
 }
 
@@ -141,9 +141,9 @@ async function resolveHarvesterStartupConfiguration({ dependencies }) {
       ...resolved,
       brokerName: dependencies.providerIdentity.providerType,
     })
-  assertRecoverySellerRuntimeAcceptance({
-    recoverySellerPairs: providerResolved.recoverySellerPairs,
-    acceptanceComplete: RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE,
+  assertLegacyPositionReducerRuntimeAcceptance({
+    legacyPositionReducerPairs: providerResolved.legacyPositionReducerPairs,
+    acceptanceComplete: LEGACY_POSITION_REDUCER_RUNTIME_ACCEPTANCE_COMPLETE,
   })
   return { resolved: providerResolved }
 }
@@ -173,8 +173,8 @@ export async function createHarvesterStartupContext({ options } = {}) {
     marketDataSymbols: dependencies.marketDataSymbols,
     executionSymbols: resolved.executionSymbols,
     marketSymbols: resolved.marketSymbols,
-    recoverySellerPairs: resolved.recoverySellerPairs,
-    evaluateRecoverySellerTransition: dependencies.evaluateRecoverySellerTransition,
+    legacyPositionReducerPairs: resolved.legacyPositionReducerPairs,
+    evaluateLegacyPositionReducerTransition: dependencies.evaluateLegacyPositionReducerTransition,
     executionRoutes: Object.freeze([...(resolved.executionRoutes ?? [])]),
     marketDataSources: dependencies.marketDataSources,
     marketDataProviderTypes: dependencies.marketDataProviderTypes,
@@ -198,7 +198,7 @@ export async function createHarvesterStartupContext({ options } = {}) {
     strategyShutdownParticipants: dependencies.strategyShutdownParticipants,
     operatorControlLifecycle: startupState.operatorControlLifecycle,
     operationalStateStore: startupState.operationalStateStore,
-    recoverySellerStopWorkflow: startupState.recoverySellerStopWorkflow,
+    legacyPositionReducerStopWorkflow: startupState.legacyPositionReducerStopWorkflow,
     accountSnapshotManagerRef,
     onCommissionAsset,
     ...operationalStateCallbacks,

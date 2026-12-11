@@ -3,7 +3,7 @@ import test from "node:test"
 import { Asset, CanonicalOrder, Market, Money, Quantity } from "@coinzilla/entities"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
-import { createRecoverySellerExecutionCallbacks } from "./order-callbacks.js"
+import { createLegacyPositionReducerExecutionCallbacks } from "./order-callbacks.js"
 
 const baseAsset = new Asset({
   id: "binance:ZRO",
@@ -20,7 +20,7 @@ const market = new Market({
   quoteAsset,
 })
 const ownership = {
-  strategyId: StrategyId.RECOVERY_SELLER,
+  strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   positionId: "rs-position-1",
   purpose: "RECOVERY_BUY",
   cycleId: "rs-cycle-1",
@@ -58,11 +58,11 @@ function createFixture() {
   const state = { orderRegistry: OrderRegistry.empty() }
   return {
     state,
-    callbacks: createRecoverySellerExecutionCallbacks({ state }),
+    callbacks: createLegacyPositionReducerExecutionCallbacks({ state }),
   }
 }
 
-test("registers pending RS order ownership and preserves it through broker acknowledgement", () => {
+test("registers pending LPR order ownership and preserves it through broker acknowledgement", () => {
   const { state, callbacks } = createFixture()
   const pendingOrder = createOrder()
 
@@ -70,13 +70,13 @@ test("registers pending RS order ownership and preserves it through broker ackno
     order: pendingOrder,
     ownership,
   })
-  assert.equal(pending.applied, true, "The first valid RS pending order must be registered before broker submission.")
+  assert.equal(pending.applied, true, "The first valid LPR pending order must be registered before broker submission.")
   assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }).status, "PENDING",
     "The registry must retain the pending state until a broker acknowledgement is received.")
   assert.deepEqual(state.orderRegistry.getOwnership({ clientOrderId: pendingOrder.clientOrderId }), {
     clientOrderId: pendingOrder.clientOrderId,
     ...ownership,
-  }, "The pending order must be attributed to the exact RS Position and cycle before submission.")
+  }, "The pending order must be attributed to the exact LPR Position and cycle before submission.")
 
   const acknowledgement = callbacks.onAcknowledgedOrder({
     order: createOrder({
@@ -85,14 +85,14 @@ test("registers pending RS order ownership and preserves it through broker ackno
     }),
   })
   assert.equal(acknowledgement.ownership.positionId, ownership.positionId,
-    "Broker acknowledgement must return the original RS Position ownership.")
+    "Broker acknowledgement must return the original LPR Position ownership.")
   assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }).status, "UNKNOWN",
     "Acknowledgement attaches canonical broker identity but remains unresolved until authoritative order state arrives.")
   assert.deepEqual(state.orderRegistry.getOwnership({ brokerOrderId: "broker-rs-buy-1" }), {
     clientOrderId: pendingOrder.clientOrderId,
     brokerOrderId: "broker-rs-buy-1",
     ...ownership,
-  }, "The canonical broker order ID must inherit the same immutable RS Position and cycle ownership.")
+  }, "The canonical broker order ID must inherit the same immutable LPR Position and cycle ownership.")
 })
 
 test("retains UNKNOWN submission outcomes and their ownership for reconciliation", () => {
@@ -110,14 +110,14 @@ test("retains UNKNOWN submission outcomes and their ownership for reconciliation
 
   assert.equal(result.applied, true, "An ambiguous submission outcome must transition the pending order to UNKNOWN.")
   assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }).status, "UNKNOWN",
-    "An uncertain RS submission must remain registered and block duplicate submission until reconciliation.")
+    "An uncertain LPR submission must remain registered and block duplicate submission until reconciliation.")
   assert.deepEqual(state.orderRegistry.getOwnership({ clientOrderId: pendingOrder.clientOrderId }), {
     clientOrderId: pendingOrder.clientOrderId,
     ...ownership,
-  }, "Unknown-order reconciliation must retain the original RS Position and cycle attribution.")
+  }, "Unknown-order reconciliation must retain the original LPR Position and cycle attribution.")
 })
 
-test("removes a rejected pending RS order and its ownership without retaining a false active order", () => {
+test("removes a rejected pending LPR order and its ownership without retaining a false active order", () => {
   const { state, callbacks } = createFixture()
   const pendingOrder = createOrder()
   callbacks.onPendingOrder({
@@ -163,7 +163,7 @@ test("distinguishes an unregistered deferral from a registered pending-order def
     "Removing a deferred pending order must remove its ownership record atomically.")
 })
 
-test("rejects pending RS orders without complete strategy and cycle ownership", () => {
+test("rejects pending LPR orders without complete strategy and cycle ownership", () => {
   const { state, callbacks } = createFixture()
   const pendingOrder = createOrder()
 
@@ -175,9 +175,9 @@ test("rejects pending RS orders without complete strategy and cycle ownership", 
         cycleId: "",
       },
     }),
-    /Recovery Seller submission requires matching RS strategy, Position, purpose and cycle ownership/,
-    "A pending RS order without a valid cycle identity must fail before entering the shared order registry.",
+    /Legacy Position Reducer submission requires matching LPR strategy, Position, purpose and cycle ownership/,
+    "A pending LPR order without a valid cycle identity must fail before entering the shared order registry.",
   )
   assert.equal(state.orderRegistry.orders.length, 0,
-    "Invalid RS ownership must leave the canonical order registry unchanged.")
+    "Invalid LPR ownership must leave the canonical order registry unchanged.")
 })

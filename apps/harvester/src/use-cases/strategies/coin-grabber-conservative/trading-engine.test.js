@@ -463,6 +463,8 @@ function createHarnessEngineCoreOptions({ options, brokerState } = {}) {
     onOperationalStateCancellationIntent: options.onOperationalStateCancellationIntent,
     onOperationalStateCancellationOutcome: options.onOperationalStateCancellationOutcome,
     onOperationalStateStrategyMarketPaused: options.onOperationalStateStrategyMarketPaused,
+    evaluateLegacyPositionReducerTransition: options.evaluateLegacyPositionReducerTransition,
+    evaluateRecoverySellerTransition: options.evaluateRecoverySellerTransition,
     eventPublisher: effectiveEventPublisher,
     appConfig: options.appConfig ?? appConfig,
     now: options.now,
@@ -12486,4 +12488,30 @@ test("pauses a market after durable submission-intent failure so repeated ticks 
   assert.equal(second.ok, true, "A later market tick must be safely deferred by the latched market pause.")
   assert.equal(intentCalls, 1, "The paused market must not generate another durable intent with a new client order ID.")
   assert.equal(brokerCalls, 0, "No repeated broker placement may occur while the intent failure pause remains active.")
+})
+
+
+test("maps the historical Recovery Seller evaluator only at the engine compatibility boundary", async () => {
+  const evaluator = async () => ({
+    ok: true,
+    data: { evaluated: true },
+  })
+  const canonical = await createHarness({
+    evaluateLegacyPositionReducerTransition: evaluator,
+  })
+  assert.ok(canonical.engine, "The canonical LPR evaluator must compose.")
+
+  const historical = await createHarness({
+    evaluateRecoverySellerTransition: evaluator,
+  })
+  assert.ok(historical.engine, "The historical evaluator alias must be normalized at the public boundary.")
+
+  await assert.rejects(
+    () => createHarness({
+      evaluateLegacyPositionReducerTransition: async () => ({ ok: true }),
+      evaluateRecoverySellerTransition: async () => ({ ok: true }),
+    }),
+    /Conflicting evaluateLegacyPositionReducerTransition/,
+    "Conflicting canonical and historical evaluator callbacks must fail instead of hiding broken integration.",
+  )
 })

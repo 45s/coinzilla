@@ -25,7 +25,7 @@ import {
   startPendingUserDataRecovery,
 } from "./operational-state/harvester-operational-state-startup.js"
 
-// RS-4/RS-5 offline acceptance is complete. RS is enabled by default; pair-level tradingEnvironment controls eligibility.
+// LPR-4/LPR-5 offline acceptance is complete. LPR is enabled by default; pair-level tradingEnvironment controls eligibility.
 
 
 

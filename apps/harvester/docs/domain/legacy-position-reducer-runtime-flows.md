@@ -1,87 +1,87 @@
 ---
-title: Recovery Seller Runtime Flows
+title: Legacy Position Reducer Runtime Flows
 status: active
 type: architecture
 owner: harvester
 created: 2026-11-25
-last_verified: 2026-11-26
-source_commit: ebeaf346fbaa44ae75ba6fd9256bfdd1ba01d765
+last_verified: 2026-12-10
+source_commit: f26d228aeb1254d6acc3c4d04a8a3330ffb69655
 ---
 
-# Recovery Seller Runtime Flows
+# Legacy Position Reducer Runtime Flows
 
 **Document type:** maintained implementation map
 
 **Owner issue:** [#1841](https://github.com/45s/coinzilla/issues/1841)
 
-**Normative domain contract:** [Recovery Seller Domain Specification](./recovery-seller-domain-specification.md)
+**Normative domain contract:** [Legacy Position Reducer Domain Specification](./legacy-position-reducer-domain-specification.md)
 
-> This document answers **where RS starts, what invokes it, what it reads, and what it does next**. It is a source-navigation map, not a second policy authority. The diagrams describe the inspected implementation and explicitly flag places where it does not yet satisfy the owner-approved contract. Do not infer exchange authorization from runtime acceptance or these diagrams.
+> This document answers **where LPR starts, what invokes it, what it reads, and what it does next**. It is a source-navigation map, not a second policy authority. The diagrams describe the inspected implementation and explicitly flag places where it does not yet satisfy the owner-approved contract. Do not infer exchange authorization from runtime acceptance or these diagrams.
 
 ## 1. Runtime at a glance
 
-Recovery Seller (RS) is not a separate polling loop or broker client. It is composed into Harvester's existing account-owned, serialized Trading Engine:
+Legacy Position Reducer (LPR) is not a separate polling loop or broker client. It is composed into Harvester's existing account-owned, serialized Trading Engine:
 
-- RS uses the account's shared `Portfolio`, `OrderRegistry`, legacy-position state and update queue.
-- RS evaluates through the shared `createLatestTransitionEvaluator` dispatch.
-- RS order intents are authorized by the shared quote/base commitment allocator.
-- RS orders are submitted through the engine-owned submitter and the normal broker port.
-- RS BUY fills update the owned recovery Position; SELL fills are staged and reconciled as a complete terminal mixed-SELL boundary.
-- The durable RS STOP workflow is restored before process start and is separate from the in-memory cycle snapshot.
+- LPR uses the account's shared `Portfolio`, `OrderRegistry`, legacy-position state and update queue.
+- LPR evaluates through the shared `createLatestTransitionEvaluator` dispatch.
+- LPR order intents are authorized by the shared quote/base commitment allocator.
+- LPR orders are submitted through the engine-owned submitter and the normal broker port.
+- LPR BUY fills update the owned recovery Position; SELL fills are staged and reconciled as a complete terminal mixed-SELL boundary.
+- The durable LPR STOP workflow is restored before process start and is separate from the in-memory cycle snapshot.
 
-Global configuration is enabled by default in `RS_RECOVERY_SELLER_CONFIG`; the resolved per-market map still controls whether a symbol is eligible and which `tradingEnvironment` it may use. The current configured LINEAUSDT route is TESTNET-only. This does **not** authorize a TESTNET or LIVE session.
+Global configuration is enabled by default in `LEGACY_POSITION_REDUCER_CONFIG`; the resolved per-market map still controls whether a symbol is eligible and which `tradingEnvironment` it may use. The current configured LINEAUSDT route is TESTNET-only. This does **not** authorize a TESTNET or LIVE session.
 
 Process restart/replay and authoritative third-asset commission valuation remain deferred.
 
 ## 2. Startup is composition, not the first strategy decision
 
-The startup path restores safety state and constructs the RS runtime. It does not submit the first BUY or SELL merely because Harvester started.
+The startup path restores safety state and constructs the LPR runtime. It does not submit the first BUY or SELL merely because Harvester started.
 
 ```mermaid
 flowchart TD
-    A["startHarvester()"] --> B["Resolve app config and eligible recoverySellerPairs"]
-    B --> C{"Any RS pair configured?"}
-    C -- "No" --> Z["No RS runtime dispatch"]
+    A["startHarvester()"] --> B["Resolve app config and eligible legacyPositionReducerPairs"]
+    B --> C{"Any LPR pair configured?"}
+    C -- "No" --> Z["No LPR runtime dispatch"]
     C -- "Yes" --> D["Require verified Operational State Store"]
-    D --> E["Restore durable RS STOP before process start"]
+    D --> E["Restore durable LPR STOP before process start"]
     E --> F["Resolve account runtime from AccountRuntimeRegistry"]
-    F --> G["Create RS accounting workflow over shared account state"]
-    G --> H["Create RS runtime dispatch"]
+    F --> G["Create LPR accounting workflow over shared account state"]
+    G --> H["Create LPR runtime dispatch"]
     H --> I["Load canonical market metadata"]
     I --> J["Initialize configured legacy-position basis"]
     J --> K["Create shared serialized Trading Engine"]
     K --> L["Start user-data and market-data services"]
     L --> M["Wait for fresh price and trading readiness"]
-    M --> N["First RS evaluation: fresh-price event, or readiness resume for an already-deferred symbol"]
+    M --> N["First LPR evaluation: fresh-price event, or readiness resume for an already-deferred symbol"]
 ```
 
 Important startup boundaries:
 
-1. If an RS route is configured, startup requires a verified Operational State Store. Failure to restore durable STOP state prevents process start.
-2. `createRecoverySellerAccountingWorkflow` is created with the account runtime's shared state; it is not an isolated Portfolio or OrderRegistry.
-3. `createRecoverySellerRuntimeDispatch` composes the runtime evaluator, account-wide action authorizer and engine-owned submitter.
+1. If an LPR route is configured, startup requires a verified Operational State Store. Failure to restore durable STOP state prevents process start.
+2. `createLegacyPositionReducerAccountingWorkflow` is created with the account runtime's shared state; it is not an isolated Portfolio or OrderRegistry.
+3. `createLegacyPositionReducerRuntimeDispatch` composes the runtime evaluator, account-wide action authorizer and engine-owned submitter.
 4. Canonical market metadata is loaded before legacy-position initialization and engine activation.
 5. Legacy configuration establishes an operator-authorized historical basis. It does not prove wallet custody or sellable quantity; current Spot balances and reservations are checked again during planning/authorization.
-6. The current runtime does not restore an RS cycle from a process-restart/replay contract. That work remains explicitly deferred.
+6. The current runtime does not restore an LPR cycle from a process-restart/replay contract. That work remains explicitly deferred.
 
-Primary source: [start-harvester.js](../../src/bootstrap/start-harvester.js), [create-recovery-seller-runtime-dispatch.js](../../src/bootstrap/create-recovery-seller-runtime-dispatch.js), [create-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js).
+Primary source: [start-harvester.js](../../src/bootstrap/start-harvester.js), [create-legacy-position-reducer-runtime-dispatch.js](../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js), [create-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js).
 
 ## 3. Actual entry points and event triggers
 
 ### 3.1 Trigger matrix
 
-| Entry point | What it does for RS | Does it immediately evaluate RS? |
+| Entry point | What it does for LPR | Does it immediately evaluate LPR? |
 |---|---|---|
 | Accepted fresh market-price event | Stores the fresh price and calls the shared latest-transition evaluator | **Yes.** This is the normal recurring decision trigger. |
-| RS BUY execution report / fill | Validates registered RS ownership and applies the canonical BUY fill to the recovery Position and BUY execution VWAP | **No direct reevaluation.** The RS order handler does not set the user-data `reevaluate` flag. |
-| RS SELL execution report / fill | Records/stages the canonical SELL fill; a terminal SELL causes complete order-fill-history reconciliation and mixed accounting | **No direct reevaluation.** The terminal event completes accounting/reconciliation, not a new RS decision. |
-| User-data event that explicitly requests reevaluation | The user-data handler calls `tradingEngine.evaluateLatest({ symbol })` | **Yes, if the event result sets `reevaluate: true`.** The RS-owned order-status path inspected here does not set it. |
+| LPR BUY execution report / fill | Validates registered LPR ownership and applies the canonical BUY fill to the recovery Position and BUY execution VWAP | **No direct reevaluation.** The LPR order handler does not set the user-data `reevaluate` flag. |
+| LPR SELL execution report / fill | Records/stages the canonical SELL fill; a terminal SELL causes complete order-fill-history reconciliation and mixed accounting | **No direct reevaluation.** The terminal event completes accounting/reconciliation, not a new LPR decision. |
+| User-data event that explicitly requests reevaluation | The user-data handler calls `tradingEngine.evaluateLatest({ symbol })` | **Yes, if the event result sets `reevaluate: true`.** The LPR-owned order-status path inspected here does not set it. |
 | Deferred strategy evaluation | User-data finalization resumes symbols already in the deferred-evaluation set when readiness returns | **Conditionally.** Only previously deferred symbols are resumed. |
-| Fresh market-book event | Stores the fresh book; if the symbol is already deferred and not paused, calls the latest-transition evaluator | **Conditionally.** A book update alone does not evaluate every RS market. |
-| Trailing-BUY replacement completion | After cancellation/reconciliation and readiness checks, the engine calls the latest-transition evaluator again | **Yes**, unless stopping/readiness gates prevent it. The preflight-only pass itself skips RS. |
-| Preflight-only evaluation | Validates a Conservative replacement candidate | **No.** `createLatestTransitionEvaluator` skips RS for `preflightOnly`. |
-| Shutdown-recovery-only evaluation | Runs the Conservative shutdown-recovery path | **No.** `createLatestTransitionEvaluator` skips RS for `shutdownRecoveryOnly`. |
-| Timer / periodic poll | No RS-specific recurring timer is wired into the inspected dispatch path | **No.** The fresh-price waiter has a timeout for waiting on data; it is not an RS polling loop. |
+| Fresh market-book event | Stores the fresh book; if the symbol is already deferred and not paused, calls the latest-transition evaluator | **Conditionally.** A book update alone does not evaluate every LPR market. |
+| Trailing-BUY replacement completion | After cancellation/reconciliation and readiness checks, the engine calls the latest-transition evaluator again | **Yes**, unless stopping/readiness gates prevent it. The preflight-only pass itself skips LPR. |
+| Preflight-only evaluation | Validates a Conservative replacement candidate | **No.** `createLatestTransitionEvaluator` skips LPR for `preflightOnly`. |
+| Shutdown-recovery-only evaluation | Runs the Conservative shutdown-recovery path | **No.** `createLatestTransitionEvaluator` skips LPR for `shutdownRecoveryOnly`. |
+| Timer / periodic poll | No LPR-specific recurring timer is wired into the inspected dispatch path | **No.** The fresh-price waiter has a timeout for waiting on data; it is not an LPR polling loop. |
 
 ### 3.2 Normal market-price entry
 
@@ -93,7 +93,7 @@ flowchart TD
     C -- "Yes" --> D["Store price + market event identity"]
     D --> E{"shutdownBuyGate active?"}
     E -- "Yes" --> F["evaluateLatestTransition(shutdownRecoveryOnly=true)"]
-    F --> G["RS dispatch skipped"]
+    F --> G["LPR dispatch skipped"]
     E -- "No" --> H{"Trading unavailable or market paused?"}
     H -- "Yes" --> I["Shared evaluator applies readiness/deferred gates"]
     H -- "No" --> J{"CG-owned active BUY eligible for trailing replacement?"}
@@ -101,12 +101,12 @@ flowchart TD
     K --> L["Latest evaluator after successful replacement"]
     J -- "No" --> M["Latest evaluator"]
     I --> M
-    L --> N["Conservative then RS dispatch"]
+    L --> N["Conservative then LPR dispatch"]
     M --> N
-    N --> O["RS runtime evaluator"]
+    N --> O["LPR runtime evaluator"]
 ```
 
-The trailing-BUY path is not a separate RS engine. The shared market-price dispatcher checks canonical OrderRegistry ownership and invokes this CG-specific path only for a Coin Grabber-owned BUY. An RS-owned BUY bypasses CG pair configuration and trailing repricing, then proceeds to the latest-transition evaluator for RS dispatch. If a CG replacement runs, it returns to the latest-transition evaluator after cancellation/reconciliation; its `preflightOnly` validation pass does not dispatch RS.
+The trailing-BUY path is not a separate LPR engine. The shared market-price dispatcher checks canonical OrderRegistry ownership and invokes this CG-specific path only for a Coin Grabber-owned BUY. An LPR-owned BUY bypasses CG pair configuration and trailing repricing, then proceeds to the latest-transition evaluator for LPR dispatch. If a CG replacement runs, it returns to the latest-transition evaluator after cancellation/reconciliation; its `preflightOnly` validation pass does not dispatch LPR.
 
 ### 3.3 User-data entry and the important non-trigger
 
@@ -115,85 +115,85 @@ flowchart TD
     A["Broker executionReport"] --> B["Serialized user-data event handler"]
     B --> C["Shared Trading Engine: processUserDataEvent"]
     C --> D["Resolve OrderRegistry ownership"]
-    D --> E{"RS-owned order?"}
+    D --> E{"LPR-owned order?"}
     E -- "No" --> F["Other strategy / generic order workflow"]
-    E -- "Yes: BUY" --> G["Apply canonical BUY fill to shared Portfolio + RS execution VWAP"]
+    E -- "Yes: BUY" --> G["Apply canonical BUY fill to shared Portfolio + LPR execution VWAP"]
     E -- "Yes: SELL" --> H["Stage canonical SELL fill"]
     H --> I{"Terminal SELL status?"}
     I -- "No" --> J["Keep same SELL lifecycle; await authoritative update"]
     I -- "Yes" --> K["Fetch/reconcile complete canonical terminal fill history"]
     K --> L["Commit mixed recovery + legacy accounting boundary"]
-    G --> M["Return from RS order-status handler"]
+    G --> M["Return from LPR order-status handler"]
     J --> M
     L --> M
     M --> N["User-data finalization"]
     N --> O{"Event requested reevaluate?"}
     O -- "Yes" --> P["evaluateLatest(symbol)"]
-    O -- "No" --> Q["No direct RS evaluation"]
-    P --> R["Latest evaluator may dispatch RS"]
+    O -- "No" --> Q["No direct LPR evaluation"]
+    P --> R["Latest evaluator may dispatch LPR"]
     Q --> S{"Symbol already deferred?"}
     S -- "Yes" --> T["resumeDeferredStrategyEvaluations()"]
     S -- "No" --> U["Wait for next fresh market price"]
     T --> R
 ```
 
-**Do not draw an RS BUY-fill or SELL-fill arrow directly into a new BUY/SELL decision.** The inspected RS order-status handler returns the order/accounting result without `reevaluate: true`. The user-data handler may still resume an already-deferred symbol, but that is conditional and is not the same as every RS fill triggering a fresh decision.
+**Do not draw an LPR BUY-fill or SELL-fill arrow directly into a new BUY/SELL decision.** The inspected LPR order-status handler returns the order/accounting result without `reevaluate: true`. The user-data handler may still resume an already-deferred symbol, but that is conditional and is not the same as every LPR fill triggering a fresh decision.
 
 Sources: [create-market-price-transition-handler.js](../../src/use-cases/create-market-price-transition-handler.js), [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js), [create-user-data-event-transition.js](../../src/use-cases/create-user-data-event-transition.js), [create-user-data-event-handler.js](../../src/bootstrap/user-data/create-user-data-event-handler.js), [order-event-workflow.js](../../src/use-cases/order-event-workflow.js).
 
 ## 4. Shared Trading Engine dispatch
 
-The latest-transition evaluator runs the Conservative evaluator first, then RS:
+The latest-transition evaluator runs the Conservative evaluator first, then LPR:
 
 ```mermaid
 flowchart TD
     A["evaluateLatestTransition(options)"] --> B["Run Conservative latest-transition evaluator"]
     B --> C{"Conservative result ok?"}
-    C -- "No" --> X["Return failure; RS is not called"]
+    C -- "No" --> X["Return failure; LPR is not called"]
     C -- "Yes" --> D{"preflightOnly or shutdownRecoveryOnly?"}
-    D -- "Yes" --> Y["Return Conservative result; RS is skipped"]
-    D -- "No" --> E{"RS runtime dispatch configured?"}
+    D -- "Yes" --> Y["Return Conservative result; LPR is skipped"]
+    D -- "No" --> E{"LPR runtime dispatch configured?"}
     E -- "No" --> Z["Return Conservative result"]
-    E -- "Yes" --> F["Call evaluateRecoverySellerTransition"]
-    F --> G{"RS result ok?"}
-    G -- "No" --> W["Return RS failure"]
-    G -- "Yes" --> H{"RS result skipped?"}
+    E -- "Yes" --> F["Call evaluateLegacyPositionReducerTransition"]
+    F --> G{"LPR result ok?"}
+    G -- "No" --> W["Return LPR failure"]
+    G -- "Yes" --> H{"LPR result skipped?"}
     H -- "Yes" --> Z
-    H -- "No; Conservative was skipped" --> I["Return RS result"]
+    H -- "No; Conservative was skipped" --> I["Return LPR result"]
     H -- "No; both evaluated" --> J["Return combined result"]
 ```
 
-A Conservative **skip** can still be an `ok` result, so an RS-only market can reach RS dispatch. A Conservative **failure** prevents RS dispatch for that evaluation. RS is not invoked by preflight-only or shutdown-recovery-only evaluation.
+A Conservative **skip** can still be an `ok` result, so an LPR-only market can reach LPR dispatch. A Conservative **failure** prevents LPR dispatch for that evaluation. LPR is not invoked by preflight-only or shutdown-recovery-only evaluation.
 
-The dispatch supplies the current engine state, market readiness predicates, account snapshot, canonical RS market metadata, account-wide action authorizer and RS order submitter. A missing account-wide authorizer is a fail-closed condition and attempts to latch durable STOP.
+The dispatch supplies the current engine state, market readiness predicates, account snapshot, canonical LPR market metadata, account-wide action authorizer and LPR order submitter. A missing account-wide authorizer is a fail-closed condition and attempts to latch durable STOP.
 
-Sources: [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js), [create-recovery-seller-runtime-dispatch.js](../../src/bootstrap/create-recovery-seller-runtime-dispatch.js).
+Sources: [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js), [create-legacy-position-reducer-runtime-dispatch.js](../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js).
 
 ## 5. Runtime input and snapshot schema
 
 The runtime evaluator first requires:
 
 - a fresh price in `state.prices` for the requested symbol;
-- an eligible configured entry in `recoverySellerPairs`;
+- an eligible configured entry in `legacyPositionReducerPairs`;
 - canonical market metadata for the same symbol.
 
 A missing/stale price or missing pair is a structured skip. Missing canonical metadata is an error.
 
-The runtime snapshot is assembled from the shared account and RS accounting workflow:
+The runtime snapshot is assembled from the shared account and LPR accounting workflow:
 
 | Field | Meaning / source |
 |---|---|
-| `cycleState` | Canonical RS cycle identity and lifecycle status, including `cycleId`, `positionId`, status and the sole SELL identity when submitted |
+| `cycleState` | Canonical LPR cycle identity and lifecycle status, including `cycleId`, `positionId`, status and the sole SELL identity when submitted |
 | `recoveryPosition` | Actual Portfolio Position snapshot: `positionId`, base `quantity`, quote `spent`; absent before the first BUY fill |
 | `planInput` | Recovery quantity/cost basis, configured legacy slice, remaining legacy quantity, verified unreserved Spot legacy quantity, legacy average cost and optional third-asset fee quote value |
 | `cumulativeNetSellProceeds` | Currently `"0"` in the snapshot; the cycle permits one SELL and SELL proceeds are staged until terminal reconciliation |
-| `pendingBuyCommitment` | Quote commitment of active RS BUY orders in the cycle |
-| `activeOrders` | Active orders for this RS market resolved through the shared OrderRegistry and ownership |
-| `stopState` | Durable RS STOP snapshot |
-| `strategyStopped` | Current implementation combines process stopping and durable RS STOP into this flag |
+| `pendingBuyCommitment` | Quote commitment of active LPR BUY orders in the cycle |
+| `activeOrders` | Active orders for this LPR market resolved through the shared OrderRegistry and ownership |
+| `stopState` | Durable LPR STOP snapshot |
+| `strategyStopped` | Current implementation combines process stopping and durable LPR STOP into this flag |
 | `marketPaused` | Market pause state from in-memory, durable and operator pause sets |
 | `reconciliationComplete` | Requires no blocking open order, fresh price, and no account reconciliation, safety-halt or accounting-failure flag |
-| `lastBuyPrice` | Completed RS BUY execution VWAP for the current cycle |
+| `lastBuyPrice` | Completed LPR BUY execution VWAP for the current cycle |
 
 The plan-input fields are deliberately not equivalent to wallet balances:
 
@@ -207,14 +207,14 @@ The plan-input fields are deliberately not equivalent to wallet balances:
 ```ts
 type LifecycleOutcome = "SUBMIT" | "WAIT" | "BLOCK" | "RECONCILE";
 
-type RecoverySellerOwnership = {
-  strategyId: "RECOVERY_SELLER";
+type LegacyPositionReducerOwnership = {
+  strategyId: "legacy-position-reducer";
   purpose: "RECOVERY_BUY" | "RECOVERY_SELL";
   positionId: string;
   cycleId: string;
 };
 
-type RecoverySellerCycleState = {
+type LegacyPositionReducerCycleState = {
   cycleId: string;
   positionId: string;
   status:
@@ -232,13 +232,13 @@ type RecoverySellerCycleState = {
   profitabilityEligible: boolean | null;
 };
 
-type RecoverySellerPositionSnapshot = {
+type LegacyPositionReducerPositionSnapshot = {
   positionId: string;
   quantity: string;
   spent: string;
 };
 
-type RecoverySellerPlanInput = {
+type LegacyPositionReducerPlanInput = {
   recoveryQuantity: string;
   configuredLegacyQuantity: string;
   legacyRemainingQuantity: string;
@@ -248,10 +248,10 @@ type RecoverySellerPlanInput = {
   thirdAssetFeeQuoteValue?: string;
 };
 
-type RecoverySellerRuntimeSnapshot = {
-  cycleState: RecoverySellerCycleState;
-  recoveryPosition?: RecoverySellerPositionSnapshot;
-  planInput: RecoverySellerPlanInput;
+type LegacyPositionReducerRuntimeSnapshot = {
+  cycleState: LegacyPositionReducerCycleState;
+  recoveryPosition?: LegacyPositionReducerPositionSnapshot;
+  planInput: LegacyPositionReducerPlanInput;
   cumulativeNetSellProceeds: string;
   pendingBuyCommitment: string;
   activeOrders: Array<{
@@ -263,7 +263,7 @@ type RecoverySellerRuntimeSnapshot = {
     originalQuantity: object;
     executedQuantity: object;
     limitPrice: object;
-    ownership?: RecoverySellerOwnership;
+    ownership?: LegacyPositionReducerOwnership;
   }>;
   stopState: { status: "CLEAR" | "STOPPED"; decision?: object | null };
   strategyStopped: boolean;
@@ -279,11 +279,11 @@ Lifecycle decisions and order actions are separate concepts:
 - `WAIT` requires the known `clientOrderId` and `brokerOrderId`.
 - `RECONCILE` preserves the original `clientOrderId`; the broker ID is included when known.
 - A submitted action carries side-specific purpose plus `strategyId`, `positionId` and `cycleId`. BUY uses `RECOVERY_BUY`; SELL uses `RECOVERY_SELL`.
-- The shared OrderRegistry stores ownership; a symbol or side alone is not sufficient to attribute an order to RS.
+- The shared OrderRegistry stores ownership; a symbol or side alone is not sufficient to attribute an order to LPR.
 
 Sources: [create-runtime-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js), [create-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js), [order-callbacks.js](../../src/use-cases/strategies/recovery-seller/order-callbacks.js), [cycle-state.js](../../src/domain/strategies/recovery-seller/cycle-state.js).
 
-## 6. RS decision policy: SELL first, then BUY when appropriate
+## 6. LPR decision policy: SELL first, then BUY when appropriate
 
 ```mermaid
 flowchart TD
@@ -296,7 +296,7 @@ flowchart TD
     F -- "No" --> H
     F -- "Yes" --> G["Build one owned SELL action; round execution price up to tick"]
     G --> I["Authorize shared account commitments"]
-    I --> J["Submit through RS engine-owned submitter"]
+    I --> J["Submit through LPR engine-owned submitter"]
     H --> K{"Existing order / cycle / STOP / readiness blocks?"}
     K -- "Yes" --> L["Return WAIT / RECONCILE / BLOCK"]
     K -- "No" --> M["Build next BUY tranche"]
@@ -311,7 +311,7 @@ flowchart TD
 
 The current evaluator considers SELL only when all these conditions hold:
 
-- no active RS order exists for the market;
+- no active LPR order exists for the market;
 - the cycle is `ACCUMULATING`;
 - the current implementation's STOP state is clear;
 - the process is not stopping;
@@ -369,20 +369,20 @@ Sources: [create-transition-evaluator.js](../../src/use-cases/strategies/recover
 
 ## 7. Shared account authorization and order submission
 
-RS does not reserve quote/base funds independently. Before a new action reaches the broker, the RS authorizer uses the shared account allocator and current ownership/Portfolio state.
+LPR does not reserve quote/base funds independently. Before a new action reaches the broker, the LPR authorizer uses the shared account allocator and current ownership/Portfolio state.
 
 ```mermaid
 sequenceDiagram
-    participant Policy as RS policy
-    participant Auth as RS action authorizer
+    participant Policy as LPR policy
+    participant Auth as LPR action authorizer
     participant Alloc as Shared quote/base allocator
-    participant Submit as RS order submitter
+    participant Submit as LPR order submitter
     participant Store as Operational State Store
     participant Registry as Shared OrderRegistry
     participant Broker
 
     Policy->>Auth: one BUY or SELL action + snapshot
-    Auth->>Alloc: account balances, Portfolio, active orders, RS commitments
+    Auth->>Alloc: account balances, Portfolio, active orders, LPR commitments
     Alloc-->>Auth: exactly one executable action or deferred/blocked result
     alt exactly one executable action, no deferred action
         Auth-->>Submit: authorized lifecycle decision + action
@@ -391,7 +391,7 @@ sequenceDiagram
         alt SELL
             Submit->>Registry: durably reserve the cycle's sole SELL after intent
         end
-        Submit->>Registry: register pending order with RS ownership
+        Submit->>Registry: register pending order with LPR ownership
         Submit->>Broker: submit through shared broker port
         alt acknowledged
             Broker-->>Submit: canonical acknowledged order
@@ -402,7 +402,7 @@ sequenceDiagram
     else exactly one deferred action
         Auth-->>Policy: deferred / skipped; no broker call
     else allocation error or ambiguous result
-        Auth->>Store: latch durable RS STOP
+        Auth->>Store: latch durable LPR STOP
         Auth-->>Policy: no submission
     end
 ```
@@ -417,7 +417,7 @@ The submitter validates:
 
 SELL has an additional ordering invariant: durable submission intent is recorded **before** the sole-SELL cycle reservation; the reservation must be durably acknowledged before the pending order is registered and broker I/O proceeds. Unknown/deferred SELL submission and SELL submission failure latch STOP. The shared submission gate still enforces trading readiness, account blockers, open-order ownership, market pause, market-book/post-only constraints and the other shared safety rules.
 
-A generic account-scoped safety blocker continues to block every order side. The RS-specific STOP contract below must not be implemented by weakening that generic account blocker.
+A generic account-scoped safety blocker continues to block every order side. The LPR-specific STOP contract below must not be implemented by weakening that generic account blocker.
 
 Sources: [create-action-authorizer.js](../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js), [strategy-order-commitments.js](../../src/use-cases/strategy-order-commitments.js), [create-order-submitter.js](../../src/use-cases/strategies/recovery-seller/create-order-submitter.js), [create-submission-gate.js](../../src/use-cases/create-submission-gate.js).
 
@@ -430,34 +430,34 @@ sequenceDiagram
     participant Registry as OrderRegistry
     participant Fill as Canonical fill recorder
     participant History as Broker fill history
-    participant RS as RS accounting workflow
+    participant LPR as LPR accounting workflow
     participant Store as Operational State Store
 
     Stream->>Engine: executionReport / canonical fill
-    Engine->>Registry: resolve order + RS ownership
+    Engine->>Registry: resolve order + LPR ownership
     Engine->>Fill: deduplicate and stage canonical fill
-    alt RS BUY fill
-        Engine->>RS: applyBuyFill(fill)
-        RS->>RS: apply to shared Portfolio + update BUY execution VWAP
-    else RS SELL fill
-        Note over Engine,RS: Streamed SELL fills are staged; mixed accounting waits for terminal reconciliation.
+    alt LPR BUY fill
+        Engine->>LPR: applyBuyFill(fill)
+        LPR->>LPR: apply to shared Portfolio + update BUY execution VWAP
+    else LPR SELL fill
+        Note over Engine,LPR: Streamed SELL fills are staged; mixed accounting waits for terminal reconciliation.
     end
     Stream->>Engine: terminal SELL order update
     Engine->>History: fetch complete canonical fill history for original broker order
     History-->>Engine: canonical fill set
-    Engine->>RS: reconcileTerminalMixedSell(order, canonicalFills)
-    RS->>RS: validate identity, allocations, commissions and profitability
-    RS->>RS: atomically prepare recovery + legacy accounting projections
-    RS->>Store: append durable mixed-SELL reconciled fact
-    Store-->>RS: durable acknowledgement
-    RS->>RS: publish Portfolio/legacy/registry/cycle state and release reservation
-    RS-->>Engine: reconciled accounting result
+    Engine->>LPR: reconcileTerminalMixedSell(order, canonicalFills)
+    LPR->>LPR: validate identity, allocations, commissions and profitability
+    LPR->>LPR: atomically prepare recovery + legacy accounting projections
+    LPR->>Store: append durable mixed-SELL reconciled fact
+    Store-->>LPR: durable acknowledgement
+    LPR->>LPR: publish Portfolio/legacy/registry/cycle state and release reservation
+    LPR-->>Engine: reconciled accounting result
     Engine->>Registry: mark terminal order reconciliation complete
 ```
 
 Safety boundaries:
 
-- A BUY fill must match the registered RS-owned BUY order, market, broker identity, Position and cycle. The fill is applied to the shared Portfolio and contributes to the cycle's completed BUY VWAP.
+- A BUY fill must match the registered LPR-owned BUY order, market, broker identity, Position and cycle. The fill is applied to the shared Portfolio and contributes to the cycle's completed BUY VWAP.
 - SELL stream fills are staged in the canonical fill recorder. They are not treated as final mixed recovery/legacy accounting one fill at a time.
 - A terminal SELL requires the complete canonical fill history. The workflow allocates actual fills and commissions between recovery and legacy inventory, prepares both projections, persists the durable reconciliation fact, then publishes the state and releases the sole-SELL reservation.
 - Missing history, mismatched identity, failed accounting commit or missing durable acknowledgement fails closed; the order-event workflow pauses and attempts to latch durable STOP.
@@ -482,7 +482,7 @@ stateDiagram-v2
     UNRESOLVED --> [*]: blocked pending approved recovery policy
 ```
 
-The domain state factory also defines `RECONCILIATION_REQUIRED` and `reconcileRecoverySellerCycleSell`; the latter preserves terminal status, reconciliation state and profitability eligibility in the canonical cycle-state shape. The current application workflow reconstructs an active UNKNOWN order as `SELL_SUBMITTED` while returning a `RECONCILE` decision; it does not publish the domain's `RECONCILIATION_REQUIRED` state for that path. Its terminal outcome projection also stores `sellOrderClientId`, `sellOrderBrokerOrderId`, `appliedFillIds` and `eligible` instead of canonical `sellOrderIdentity`, `terminalOrderStatus`, `terminalReconciled` and `profitabilityEligible` fields. The BUY policy validates the canonical cycle state, so this application/domain projection mismatch needs an application-level regression and correction.
+The domain state factory also defines `RECONCILIATION_REQUIRED` and `reconcileLegacyPositionReducerCycleSell`; the latter preserves terminal status, reconciliation state and profitability eligibility in the canonical cycle-state shape. The current application workflow reconstructs an active UNKNOWN order as `SELL_SUBMITTED` while returning a `RECONCILE` decision; it does not publish the domain's `RECONCILIATION_REQUIRED` state for that path. Its terminal outcome projection also stores `sellOrderClientId`, `sellOrderBrokerOrderId`, `appliedFillIds` and `eligible` instead of canonical `sellOrderIdentity`, `terminalOrderStatus`, `terminalReconciled` and `profitabilityEligible` fields. The BUY policy validates the canonical cycle state, so this application/domain projection mismatch needs an application-level regression and correction.
 
 The state diagram is per-cycle: `CLOSED` ends that cycle. A later recovery cycle is a new instance with a distinct `cycleId`; it is not a transition back to `ACCUMULATING` inside the closed cycle.
 
@@ -510,11 +510,13 @@ The order-event workflow latches STOP when terminal mixed-SELL reconciliation is
 
 Tracked in [#1842](https://github.com/45s/coinzilla/issues/1842). Do not treat the intended state diagram above as proof that the current application path enforces it.
 
+Persisted STOP identity is canonical: new blocker facts use producer `LEGACY_POSITION_REDUCER_STOP_WORKFLOW` and reason `LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION`. The restore/resolution compatibility boundary also recognizes historical `RECOVERY_SELLER_STOP_WORKFLOW` facts and explicitly untagged historical facts carrying `RECOVERY_SELLER_UNEXPECTED_CONDITION`. An explicit `USER_DATA_EVENT_HANDLER` producer always takes precedence, even when its reason collides with the historical Recovery Seller reason; no new LPR STOP write may emit the historical producer/reason pair.
+
 ## 10. STOP: approved contract versus current implementation
 
-The owner-approved decision is recorded in the 2026-11-24 discussion on [RS issue #1780](https://github.com/45s/coinzilla/issues/1780). The contract is an **investment-spend gate**, not a blanket ban on recovering already-owned inventory. The owner-approved issue decision governs this exception; the canonical domain specification must remain synchronized with it:
+The owner-approved decision is recorded in the 2026-11-24 discussion on [LPR issue #1780](https://github.com/45s/coinzilla/issues/1780). The contract is an **investment-spend gate**, not a blanket ban on recovering already-owned inventory. The owner-approved issue decision governs this exception; the canonical domain specification must remain synchronized with it:
 
-- STOP blocks additional RS BUY spending.
+- STOP blocks additional LPR BUY spending.
 - Existing-order WAIT/RECONCILE and confirmed-fill accounting continue.
 - An otherwise-valid **first** recovery SELL may proceed only if the cycle has not used its sole SELL lifecycle and every independent safety, custody, ownership, exchange-filter and profitability gate passes.
 - STOP does not authorize a second, continuation, replacement or retry SELL.
@@ -523,10 +525,10 @@ The owner-approved decision is recorded in the 2026-11-24 discussion on [RS issu
 
 ```mermaid
 flowchart TD
-    A["Unexpected / unsupported RS condition"] --> B["Persist first durable STOP evidence"]
+    A["Unexpected / unsupported LPR condition"] --> B["Persist first durable STOP evidence"]
     B --> C["STOP remains sticky"]
     C --> D{"Requested operation"}
-    D -- "New RS BUY / additional quote spend" --> E["BLOCK"]
+    D -- "New LPR BUY / additional quote spend" --> E["BLOCK"]
     D -- "Existing owned order" --> F["WAIT / RECONCILE; preserve identity and facts"]
     D -- "First recovery SELL" --> G{"Sole SELL unused and all independent SELL gates pass?"}
     G -- "No" --> E
@@ -540,13 +542,13 @@ flowchart TD
 
 The inspected implementation still behaves more restrictively than that approved contract:
 
-1. `getRecoverySellerRuntimeSnapshot` maps durable STOPPED state into `strategyStopped`.
-2. `createRecoverySellerTransitionEvaluator.canEvaluateSell` requires STOP to be clear and `strategyStopped === false`; the SELL transition also returns early when STOP is active. This prevents an otherwise-valid first recovery SELL.
-3. `createRecoverySellerStopWorkflow` persists RS STOP as an account-scoped safety blocker and activates the shared account admission blocker. The shared submission gate correctly treats a generic account-scoped blocker as a block on every order side, so the RS STOP currently blocks SELL as well as BUY.
+1. `getLegacyPositionReducerRuntimeSnapshot` maps durable STOPPED state into `strategyStopped`.
+2. `createLegacyPositionReducerTransitionEvaluator.canEvaluateSell` requires STOP to be clear and `strategyStopped === false`; the SELL transition also returns early when STOP is active. This prevents an otherwise-valid first recovery SELL.
+3. `createLegacyPositionReducerStopWorkflow` persists LPR STOP as an account-scoped safety blocker and activates the shared account admission blocker. The shared submission gate correctly treats a generic account-scoped blocker as a block on every order side, so the LPR STOP currently blocks SELL as well as BUY.
 4. The stop workflow has an evidence-backed internal `resolve` operation, but the operator facade exposes read-only STOP status; the authorized administrator command is not wired through that facade.
 5. The scenario matrix still needs application-level proof that existing UNKNOWN orders continue to reconcile while STOP is active.
 
-Do **not** weaken the generic account-scoped safety blocker to implement the RS exception. RS STOP needs a separate strategy-purpose-aware admission path; unrelated account blockers must continue to block all order sides and all strategies.
+Do **not** weaken the generic account-scoped safety blocker to implement the LPR exception. LPR STOP needs a separate strategy-purpose-aware admission path; unrelated account blockers must continue to block all order sides and all strategies.
 
 Tracked in [#1843](https://github.com/45s/coinzilla/issues/1843).
 
@@ -557,10 +559,10 @@ Sources: [create-runtime-evaluator.js](../../src/use-cases/strategies/recovery-s
 | Responsibility | Source |
 |---|---|
 | Process startup, durable STOP restore, runtime composition, legacy initialization | [start-harvester.js](../../src/bootstrap/start-harvester.js) |
-| RS dispatch factory | [create-recovery-seller-runtime-dispatch.js](../../src/bootstrap/create-recovery-seller-runtime-dispatch.js) |
+| LPR dispatch factory | [create-legacy-position-reducer-runtime-dispatch.js](../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js) |
 | Fresh-price acceptance and normal market trigger | [create-market-price-transition-handler.js](../../src/use-cases/create-market-price-transition-handler.js) |
 | Serialized market-book, deferred-evaluation and public engine entry points | [conservative-trading-engine.js](../../src/use-cases/conservative-trading-engine.js) |
-| Conservative-first / RS-second shared dispatch | [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js) |
+| Conservative-first / LPR-second shared dispatch | [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js) |
 | Fresh price, pair config, metadata and runtime readiness snapshot | [create-runtime-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js) |
 | SELL-first / BUY-fallback composition | [create-transition-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js) |
 | BUY policy | [evaluate-buy-decision.js](../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js) |
@@ -570,12 +572,12 @@ Sources: [create-runtime-evaluator.js](../../src/use-cases/strategies/recovery-s
 | Shared account quote/base authorization | [create-action-authorizer.js](../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js) |
 | Durable submission intent, sole-SELL reservation and broker submission | [create-order-submitter.js](../../src/use-cases/strategies/recovery-seller/create-order-submitter.js) |
 | Ownership callbacks and pending-order registration | [order-callbacks.js](../../src/use-cases/strategies/recovery-seller/order-callbacks.js) |
-| Terminal order fill-history reconciliation and RS STOP on reconciliation failure | [order-event-workflow.js](../../src/use-cases/order-event-workflow.js) |
-| Shared RS Portfolio/legacy/cycle accounting | [create-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js) |
+| Terminal order fill-history reconciliation and LPR STOP on reconciliation failure | [order-event-workflow.js](../../src/use-cases/order-event-workflow.js) |
+| Shared LPR Portfolio/legacy/cycle accounting | [create-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js) |
 | Durable STOP restore/latch and internal resolver | [create-stop-workflow.js](../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js), [resolve-stop.js](../../src/use-cases/strategies/recovery-seller/resolve-stop.js) |
 | Final shared order admission gate | [create-submission-gate.js](../../src/use-cases/create-submission-gate.js) |
-| Global RS enabled flag | [rs-recovery-seller.js](../../config/strategies/rs-recovery-seller.js) |
-| Per-market RS route map | [rs-recovery-seller.js](../../rs-recovery-seller.js) |
+| Global LPR enabled flag | [legacy-position-reducer.js](../../config/strategies/legacy-position-reducer.js) |
+| Per-market LPR route map | [legacy-position-reducer.js](../../legacy-position-reducer.js) |
 
 ## 12. Current implementation gaps and deferred boundaries
 
@@ -583,13 +585,23 @@ Sources: [create-runtime-evaluator.js](../../src/use-cases/strategies/recovery-s
 
 - [#1842](https://github.com/45s/coinzilla/issues/1842) — require terminal `FILLED` status and a canonical terminal-cycle projection before closure; latch STOP for a FILLED under-target SELL.
 - [#1843](https://github.com/45s/coinzilla/issues/1843) — implement the owner-approved investment-only STOP contract, preserve existing-order reconciliation and expose authorized administrator resolution.
-- [#1780](https://github.com/45s/coinzilla/issues/1780) remains the separate from-scratch RS scenario-coverage initiative. Do not treat existing unit/workflow tests or unmerged scenario mappings as complete scenario evidence.
+- [#1780](https://github.com/45s/coinzilla/issues/1780) remains the separate from-scratch LPR scenario-coverage initiative. Do not treat existing unit/workflow tests or unmerged scenario mappings as complete scenario evidence.
 
 ### Deferred boundaries
 
-- Process restart/replay of RS cycle state and accounting.
+- Process restart/replay of LPR cycle state and accounting.
 - An authoritative execution-time quote valuation source for third-asset commissions.
 - Full end-to-end scenario coverage for every RS-001…RS-010 boundary.
 - Any TESTNET or LIVE exchange session, broker write, order submission or exchange-state mutation.
 
-For the dated source-audit evidence, exact baseline, inspected tests, findings and verification boundary, see the [Recovery Seller runtime audit report](../audits/reports/2026-11-25_17-15-00_recovery-seller-runtime-audit.md).
+For the dated source-audit evidence, exact baseline, inspected tests, findings and verification boundary, see the [Legacy Position Reducer runtime audit report](../audits/reports/2026-11-25_17-15-00_recovery-seller-runtime-audit.md).
+
+## Persisted STOP identity compatibility
+
+New Legacy Position Reducer STOP blockers are persisted with producer `LEGACY_POSITION_REDUCER_STOP_WORKFLOW` and reason `LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION`. Startup and operational-state projection recognize that exact pair. Historical Recovery Seller STOP facts remain readable only with the historical producer/reason pair (or the pre-producer legacy record form); a user-data event handler cannot append either reserved STOP reason. This keeps LPR STOP strategy-scoped without allowing a same-reason account blocker to be misclassified.
+
+The safety-blocker write use case rejects both the canonical and historical LPR STOP reason codes when supplied by `USER_DATA_EVENT_HANDLER`; this is enforced before append, not merely by the file-store schema validator. Historical untagged Recovery Seller STOP records remain replay-only compatibility input.
+
+Historical `RECOVERY_SELLER_STOP_WORKFLOW` facts are replay-only: the STOP write use case rejects the historical producer even when paired with its historical reason. Compatibility tests seed such facts directly into the store to exercise the read/projector boundary; all new workflow writes use the canonical LPR producer and reason.
+
+The append-only Operational State Store rejects both producer-tagged and untagged historical Recovery Seller STOP facts on new appends, while record verification and projection continue to read those historical facts for restart compatibility. Historical fixtures are seeded as pre-existing ledger records, never through the current write use case.

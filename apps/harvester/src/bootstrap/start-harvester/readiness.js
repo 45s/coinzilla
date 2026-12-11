@@ -1,5 +1,6 @@
 import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
 import { MARKET_DATA_MAX_AGE_MS } from "../../domain/market/is-market-data-fresh.js"
+import { isLegacyPositionReducerStrategyId } from "../../domain/strategies/strategy-ids.js"
 import { connectBroker } from "../broker/connect-broker.js"
 import { createHarvesterUserDataState, getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
 
@@ -164,11 +165,12 @@ function createHarvesterMarketReadinessInputs({ startup, resources, account, acc
 function createHarvesterReadinessConfiguration({ startup } = {}) {
   const enabledMarkets = startup.enabledSymbols ?? Object.keys(startup.pairs ?? {})
   const executionRoutes = Array.isArray(startup.executionRoutes) ? startup.executionRoutes : []
-  const hasOnlyRecoverySellerRoutes = executionRoutes.length > 0 &&
-    executionRoutes.every((route) => route.strategyId === "RS_recoverySeller")
-  const marketSnapshotRequired = !hasOnlyRecoverySellerRoutes
+  const hasOnlyLegacyPositionReducerRoutes = executionRoutes.length > 0 &&
+    executionRoutes.every((route) => isLegacyPositionReducerStrategyId(route.strategyId))
+  const marketSnapshotRequired = !hasOnlyLegacyPositionReducerRoutes
   const conservativeMarkets = marketSnapshotRequired
-    ? enabledMarkets.filter((symbol) => startup.marketPriceStrategyIds?.[symbol] !== "RS_recoverySeller")
+    ? enabledMarkets.filter((symbol) =>
+      !isLegacyPositionReducerStrategyId(startup.marketPriceStrategyIds?.[symbol]))
     : []
   return Object.freeze({
     validated: typeof startup.configurationFingerprint === "string" &&
@@ -227,7 +229,6 @@ function createHarvesterReadinessInputs({ startup, portfolio, resources } = {}) 
   const account = accountSnapshotManager?.getReadinessSnapshot?.() ?? {}
   const safetyBlocker = getHarvesterAccountSafetyBlocker({
     userDataState: resources.userDataState,
-    recoverySellerStopWorkflow: startup.recoverySellerStopWorkflow,
   })
   const markets = createHarvesterMarketReadinessInputs({
     startup,

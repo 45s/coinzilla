@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util"
-import { runRecoverySellerDomainScenario } from "../runners/run-domain-scenario.js"
-import { runRecoverySellerApplicationScenario } from "../runners/run-application-scenario.js"
-import { recoverySellerMixedSellFillHandlers } from "../mixed-sell-fill-allocation.scenario.test.js"
+import { runLegacyPositionReducerDomainScenario } from "../runners/run-domain-scenario.js"
+import { runLegacyPositionReducerApplicationScenario } from "../runners/run-application-scenario.js"
+import { legacyPositionReducerMixedSellFillHandlers } from "../mixed-sell-fill-allocation.scenario.test.js"
 
 function createAssertion({ actual, expected }) {
   return Object.freeze({
@@ -17,13 +17,13 @@ const TRACE_SOURCES = Object.freeze({
   "stage-a-conflicting-sell-fill-with-the-same-canonical-identity": "stageMixedSellFillAllocation",
   "allocate-mixed-sell-fill": "createMixedSellFillAllocation",
   "reconcile-terminal-mixed-sell-with-complete-canonical-partial-fill-history":
-    "createRecoverySellerAccountingWorkflow.reconcileTerminalMixedSell",
+    "createLegacyPositionReducerAccountingWorkflow.reconcileTerminalMixedSell",
   "reconcile-terminal-mixed-sell-with-durable-append-failure":
-    "createRecoverySellerAccountingWorkflow.reconcileTerminalMixedSell",
+    "createLegacyPositionReducerAccountingWorkflow.reconcileTerminalMixedSell",
   "reconcile-terminal-mixed-sell-with-incomplete-canonical-fill-history":
-    "createRecoverySellerAccountingWorkflow.reconcileTerminalMixedSell",
+    "createLegacyPositionReducerAccountingWorkflow.reconcileTerminalMixedSell",
   "reconcile-terminal-mixed-sell-after-profitability-miss":
-    "createRecoverySellerAccountingWorkflow.reconcileTerminalMixedSell",
+    "createLegacyPositionReducerAccountingWorkflow.reconcileTerminalMixedSell",
 })
 
 function createTrace({ definition, actual }) {
@@ -52,11 +52,11 @@ export async function executeMixedSellFillAccountingScenario({
     throw new Error("Scenario worker was cancelled")
   }
   const run = definition.layer === "DOMAIN"
-    ? runRecoverySellerDomainScenario
-    : runRecoverySellerApplicationScenario
+    ? runLegacyPositionReducerDomainScenario
+    : runLegacyPositionReducerApplicationScenario
   const execution = await run({
     scenario: definition,
-    handlers: recoverySellerMixedSellFillHandlers,
+    handlers: legacyPositionReducerMixedSellFillHandlers,
   })
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
@@ -70,7 +70,7 @@ export async function executeMixedSellFillAccountingScenario({
   })
   return Object.freeze({
     runId,
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: definition.id,
     scenarioName: definition.name,
     input,

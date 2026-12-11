@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { ensure, toResult } from "@coinzilla/utils"
-import { resolveRecoverySellerStopState } from "../../../domain/strategies/recovery-seller/stop-decision.js"
+import { resolveLegacyPositionReducerStopState } from "../../../domain/strategies/recovery-seller/stop-decision.js"
 import { recordSafetyBlockerResolved } from "../../record-safety-control-facts.js"
 import {
   hasControlCharacters,
@@ -19,7 +19,7 @@ function validateAuthenticatedOperator({ operatorIdentity, operatorId }) {
     operatorIdentity.authMethod === "OS_ACCOUNT" &&
     LOCAL_OPERATOR_ID_PATTERN.test(operatorId ?? "")
   if (!validOperator) {
-    throw new TypeError("Recovery Seller STOP resolution requires an authenticated operating-system operator identity")
+    throw new TypeError("Legacy Position Reducer STOP resolution requires an authenticated operating-system operator identity")
   }
 }
 
@@ -32,7 +32,7 @@ function validateResolutionAction({ actionId, resolutionReason, causeFixed }) {
     resolutionReason.length <= 512 &&
     !hasControlCharacters(resolutionReason)
   if (causeFixed !== true || !validActionId || !validReason) {
-    throw new TypeError("Recovery Seller STOP resolution requires cause-fixed acknowledgement, action ID, and printable reason")
+    throw new TypeError("Legacy Position Reducer STOP resolution requires cause-fixed acknowledgement, action ID, and printable reason")
   }
 }
 
@@ -41,14 +41,14 @@ function validateMarketSet({ configuredMarkets, auditedMarkets }) {
     markets.length > 0 &&
     markets.every((symbol) => typeof symbol === "string" && /^[A-Z0-9]{2,20}$/.test(symbol))
   if (!validMarkets(configuredMarkets) || !validMarkets(auditedMarkets)) {
-    throw new TypeError("Recovery Seller STOP resolution requires complete configured and audited market sets")
+    throw new TypeError("Legacy Position Reducer STOP resolution requires complete configured and audited market sets")
   }
   const configured = [...new Set(configuredMarkets)].sort()
   const audited = [...new Set(auditedMarkets)].sort()
   if (configured.length !== configuredMarkets.length ||
       audited.length !== auditedMarkets.length ||
       configured.join("|") !== audited.join("|")) {
-    throw new Error("Recovery Seller STOP resolution requires authoritative reconciliation of every configured market")
+    throw new Error("Legacy Position Reducer STOP resolution requires authoritative reconciliation of every configured market")
   }
 }
 
@@ -61,7 +61,7 @@ function validateReconciliationCompleteness(reconciliation) {
     reconciliation.unresolvedFillCount === 0 &&
     reconciliation.balanceDiscrepancyCount === 0
   if (!complete || !noUnresolvedFacts) {
-    throw new Error("Recovery Seller STOP resolution requires authoritative account reconciliation with zero unresolved facts or discrepancies")
+    throw new Error("Legacy Position Reducer STOP resolution requires authoritative account reconciliation with zero unresolved facts or discrepancies")
   }
 }
 
@@ -71,7 +71,7 @@ function validateReconciliationFreshness({ capturedAt, now }) {
   if (!Number.isFinite(capturedTime) ||
       age > MAX_RECONCILIATION_AGE_MS ||
       age < -FUTURE_RECONCILIATION_TOLERANCE_MS) {
-    throw new Error("Recovery Seller STOP resolution requires fresh authoritative account reconciliation")
+    throw new Error("Legacy Position Reducer STOP resolution requires fresh authoritative account reconciliation")
   }
 }
 
@@ -97,7 +97,7 @@ function validateReconciliationMetadata({
     reconciliation.blockerIds.length === 1 &&
     reconciliation.blockerIds[0] === blockerId
   if (!validMetadata) {
-    throw new Error("Recovery Seller STOP resolution requires authoritative account reconciliation metadata for the exact blocker and operator action")
+    throw new Error("Legacy Position Reducer STOP resolution requires authoritative account reconciliation metadata for the exact blocker and operator action")
   }
   validateMarketSet({
     configuredMarkets: reconciliation.configuredMarkets,
@@ -116,7 +116,7 @@ function validateAccountingEvidence(accounting) {
     accounting.legacyConsistent === true &&
     accounting.reservationsConsistent === true
   if (!consistent) {
-    throw new Error("Recovery Seller STOP resolution requires verified Portfolio, legacy, and reservation accounting")
+    throw new Error("Legacy Position Reducer STOP resolution requires verified Portfolio, legacy, and reservation accounting")
   }
 }
 
@@ -132,7 +132,7 @@ function validateStopResolutionEvidence({
   now,
 }) {
   if (typeof blockerId !== "string" || !/^[a-f0-9]{64}$/.test(blockerId)) {
-    throw new TypeError("Recovery Seller STOP resolution requires the exact durable blocker identity")
+    throw new TypeError("Legacy Position Reducer STOP resolution requires the exact durable blocker identity")
   }
   validateAuthenticatedOperator({
     operatorIdentity,
@@ -211,12 +211,12 @@ function createResolutionEvidence({
   }
 }
 /**
- * Validate and prepare the canonical Recovery Seller STOP resolution evidence.
+ * Validate and prepare the canonical Legacy Position Reducer STOP resolution evidence.
  *
  * @param {object} input Authenticated operator action and authoritative evidence.
  * @returns {object} The next STOP state and canonical evidence digest.
  */
-function prepareRecoverySellerStopResolution(input) {
+function prepareLegacyPositionReducerStopResolution(input) {
   validateStopResolutionEvidence({
     blockerId: input.blockerId,
     operatorIdentity: input.operatorIdentity,
@@ -228,7 +228,7 @@ function prepareRecoverySellerStopResolution(input) {
     accounting: input.accounting,
     now: input.now(),
   })
-  const nextStopState = resolveRecoverySellerStopState({
+  const nextStopState = resolveLegacyPositionReducerStopState({
     state: input.stopState,
     operatorId: input.operatorId,
     actionId: input.actionId,
@@ -254,7 +254,7 @@ function prepareRecoverySellerStopResolution(input) {
   }
 }
 
-async function persistRecoverySellerStopResolution(input) {
+async function persistLegacyPositionReducerStopResolution(input) {
   return recordSafetyBlockerResolved({
     operationalStateStore: input.operationalStateStore,
     blockerId: input.blockerId,
@@ -270,12 +270,15 @@ async function persistRecoverySellerStopResolution(input) {
 }
 
 /**
- * Persist an authenticated Recovery Seller STOP resolution.
+ * Persist an authenticated Legacy Position Reducer STOP resolution.
  *
  * @param {object} input Authenticated operator action and authoritative evidence.
  * @returns {Promise<object>} Durable resolution result.
  */
-export async function resolveRecoverySellerStop({
+// Historical source-level API compatibility; new runtime wiring uses the LPR name.
+export const resolveRecoverySellerStop = resolveLegacyPositionReducerStop
+
+export async function resolveLegacyPositionReducerStop({
   operationalStateStore,
   blockerId,
   stopState,
@@ -302,8 +305,8 @@ export async function resolveRecoverySellerStop({
       accounting,
       now,
     }
-    const prepared = prepareRecoverySellerStopResolution(input)
-    const persisted = await persistRecoverySellerStopResolution({
+    const prepared = prepareLegacyPositionReducerStopResolution(input)
+    const persisted = await persistLegacyPositionReducerStopResolution({
       ...input,
       evidenceDigest: prepared.evidenceDigest,
     })
@@ -311,7 +314,7 @@ export async function resolveRecoverySellerStop({
         persisted.data?.record?.factType !== "SAFETY_BLOCKER_RESOLVED") {
       return persisted?.ok === false
         ? persisted
-        : toResult({ error: new Error("Recovery Seller STOP resolution was not durably acknowledged") })
+        : toResult({ error: new Error("Legacy Position Reducer STOP resolution was not durably acknowledged") })
     }
     return toResult({
       data: {

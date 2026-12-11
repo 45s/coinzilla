@@ -8,10 +8,10 @@ import { recoverySellerGraphBuyPartiallyFilledScenario as scenario } from "./sce
 
 function assertScenarioPublishedForDsr({ scenarioDefinition }) {
   const recoverySellerRegistration = getScenarioRunnerStrategyRegistrations().find(
-    ({ strategyId }) => strategyId === "RS",
+    ({ strategyId }) => strategyId === "legacy-position-reducer",
   )
   assert.ok(recoverySellerRegistration,
-    "The canonical Recovery Seller strategy must be published to the DSR catalogue.")
+    "The canonical Legacy Position Reducer strategy must be published to the DSR catalogue.")
 
   const publishedScenario = recoverySellerRegistration.scenarios.find(
     ({ id }) => id === scenarioDefinition.id,
@@ -57,8 +57,8 @@ function assertPartialFillTrace({ result }) {
     "The first graph event must create the real production BUY order.")
   assert.equal(partialFillStep.event.type, "BUY_PARTIAL_FILL",
     "The second graph event must report a partial BUY execution.")
-  assert.equal(partialFillStep.event.strategyId, "RS_recoverySeller",
-    "The partial fill must target the Recovery Seller-owned BUY order.")
+  assert.equal(partialFillStep.event.strategyId, "legacy-position-reducer",
+    "The partial fill must target the Legacy Position Reducer-owned BUY order.")
   assert.equal(partialFillStep.event.quantity, "40",
     "The simulated exchange report must contain only the confirmed partial quantity.")
   assert.equal(partialFillStep.evidence.trace[0].fillQuantity, "40",
@@ -111,7 +111,7 @@ function assertPartialBuyBusinessState({ result }) {
 test("RS-RUNTIME-GRAPH-004 proves a partial BUY fill updates only confirmed production inventory and leaves the BUY open", async () => {
   assertScenarioPublishedForDsr({ scenarioDefinition: scenario })
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
   assertCompletedGraph({ result })

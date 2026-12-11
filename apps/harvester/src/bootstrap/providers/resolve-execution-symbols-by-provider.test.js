@@ -77,8 +77,8 @@ test("resolves every enabled strategy-market route to exactly one configured pro
   ], "Each execution account must receive only the markets explicitly assigned to it")
 })
 
-test("routes enabled RS markets through explicit provider assignments and deduplicates shared market subscriptions", () => {
-  const recoverySellerPairs = {
+test("routes enabled LPR markets through explicit provider assignments and deduplicates shared market subscriptions", () => {
+  const legacyPositionReducerPairs = {
     BTCUSDT: {
       enabled: true,
       tradingEnvironment: "testnet",
@@ -91,12 +91,12 @@ test("routes enabled RS markets through explicit provider assignments and dedupl
   const routes = [
     ...createRoutes(),
     {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       symbol: "BTCUSDT",
       providerInstanceId: "binance-testnet-primary",
     },
     {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       symbol: "DOGEUSDT",
       providerInstanceId: "binance-testnet-primary",
     },
@@ -108,9 +108,9 @@ test("routes enabled RS markets through explicit provider assignments and dedupl
           CG_coinGrabber: {
             pairs,
           },
-          RS_recoverySeller: {
+          "legacy-position-reducer": {
             enabled: true,
-            pairs: recoverySellerPairs,
+            pairs: legacyPositionReducerPairs,
           },
         },
         executionRouting: {
@@ -125,12 +125,12 @@ test("routes enabled RS markets through explicit provider assignments and dedupl
   assert.deepEqual([...result], [
     ["binance-testnet-primary", ["BTCUSDT", "DOGEUSDT"]],
     ["binance-live-secondary", ["ETHUSDT"]],
-  ], "A provider subscribes to each market once even when CG and RS both have explicit routes for that market")
+  ], "A provider subscribes to each market once even when CG and LPR both have explicit routes for that market")
 })
 
-test("rejects an RS route unless RS is explicitly enabled and the market is enabled", () => {
+test("rejects an LPR route unless LPR is explicitly enabled and the market is enabled", () => {
   const route = {
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     symbol: "BTCUSDT",
     providerInstanceId: "binance-testnet-primary",
   }
@@ -142,15 +142,15 @@ test("rejects an RS route unless RS is explicitly enabled and the market is enab
       providers,
     }),
     /disabled|not enabled|unsupported strategy/i,
-    "An RS route must never implicitly enable RS or adopt the CG pair configuration",
+    "An LPR route must never implicitly enable RS or adopt the CG pair configuration",
   )
 })
 
-test("infers the enabled RS-only route in legacy single-provider TESTNET mode", () => {
+test("infers the enabled LPR-only route in legacy single-provider TESTNET mode", () => {
   const result = resolveExecutionRoutesByProvider({
     appConfig: {
       strategies: {
-        RS_recoverySeller: {
+        "legacy-position-reducer": {
           enabled: true,
           pairs: {
             LINEAUSDT: {
@@ -166,10 +166,10 @@ test("infers the enabled RS-only route in legacy single-provider TESTNET mode", 
   assert.deepEqual([...result], [[
     "binance-testnet-primary",
     [{
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       symbol: "LINEAUSDT",
     }],
-  ]], "RS-only legacy mode must infer the single configured TESTNET provider without requiring explicit routing")
+  ]], "LPR-only legacy mode must infer the single configured TESTNET provider without requiring explicit routing")
 })
 
 test("rejects multi-provider configuration without an explicit execution route table", () => {
@@ -341,11 +341,11 @@ function createExpectedSameMarketCgAndRsRoutes() {
         symbol: "BTCUSDT",
       },
       {
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         symbol: "BTCUSDT",
       },
       {
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         symbol: "DOGEUSDT",
       },
     ]],
@@ -359,7 +359,7 @@ function createExpectedSameMarketCgAndRsRoutes() {
 }
 
 function createSameMarketCgAndRsRouteFixture() {
-  const recoverySellerPairs = {
+  const legacyPositionReducerPairs = {
     BTCUSDT: {
       enabled: true,
       tradingEnvironment: "testnet",
@@ -372,12 +372,12 @@ function createSameMarketCgAndRsRouteFixture() {
   const routes = [
     ...createRoutes(),
     {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       symbol: "BTCUSDT",
       providerInstanceId: "binance-testnet-primary",
     },
     {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       symbol: "DOGEUSDT",
       providerInstanceId: "binance-testnet-primary",
     },
@@ -388,9 +388,9 @@ function createSameMarketCgAndRsRouteFixture() {
         CG_coinGrabber: {
           pairs,
         },
-        RS_recoverySeller: {
+        "legacy-position-reducer": {
           enabled: true,
-          pairs: recoverySellerPairs,
+          pairs: legacyPositionReducerPairs,
         },
       },
       executionRouting: {
@@ -401,7 +401,7 @@ function createSameMarketCgAndRsRouteFixture() {
   }
 }
 
-test("preserves strategy identity for same-market CG and RS routes on one provider", () => {
+test("preserves strategy identity for same-market CG and LPR routes on one provider", () => {
   const fixture = createSameMarketCgAndRsRouteFixture()
   const result = resolveExecutionRoutesByProvider({
     appConfig: fixture.appConfig,
@@ -431,18 +431,18 @@ test("routes default LINEAUSDT Recovery Seller only to the TESTNET provider", ()
   })
   assert.deepEqual(
     [...testnetRoutes.get("binance-testnet-primary")].filter(({ strategyId }) =>
-      strategyId === StrategyId.RECOVERY_SELLER),
+      strategyId === StrategyId.LEGACY_POSITION_REDUCER),
     [
       {
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         symbol: "LINEAUSDT",
       },
       {
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         symbol: "ARBUSDT",
       },
     ],
-    "TESTNET must select all enabled TESTNET RS markets from the default app configuration.",
+    "TESTNET must select all enabled TESTNET LPR markets from the default app configuration.",
   )
 
   const liveRoutes = resolveExecutionRoutesByProvider({
@@ -451,8 +451,43 @@ test("routes default LINEAUSDT Recovery Seller only to the TESTNET provider", ()
   })
   assert.deepEqual(
     [...liveRoutes.get("binance-live-secondary")].filter(({ strategyId }) =>
-      strategyId === StrategyId.RECOVERY_SELLER),
+      strategyId === StrategyId.LEGACY_POSITION_REDUCER),
     [],
     "LIVE must never select the TESTNET-only LINEAUSDT RS market.",
   )
+})
+
+
+test("normalizes a historical Recovery Seller route to canonical LPR provider identity", () => {
+  const result = resolveExecutionRoutesByProvider({
+    appConfig: {
+      strategies: {
+        "legacy-position-reducer": {
+          enabled: true,
+          pairs: {
+            LINEAUSDT: {
+              enabled: true,
+              tradingEnvironment: "testnet",
+            },
+          },
+        },
+      },
+      executionRouting: {
+        routes: [{
+          strategyId: "RS_recoverySeller",
+          symbol: "LINEAUSDT",
+          providerInstanceId: "binance-testnet-primary",
+        }],
+      },
+    },
+    providers: [providers[0]],
+  })
+
+  assert.deepEqual([...result], [[
+    "binance-testnet-primary",
+    [{
+      strategyId: "legacy-position-reducer",
+      symbol: "LINEAUSDT",
+    }],
+  ]], "Historical strategy IDs must normalize before provider routing and must never be written back.")
 })

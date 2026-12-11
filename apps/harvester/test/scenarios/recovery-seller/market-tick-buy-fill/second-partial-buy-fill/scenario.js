@@ -18,9 +18,9 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
 
   given: {
     accountBalances: { baseFree: "1" },
-    businessSituation: "The configured ARBUSDT Recovery Seller BUY has already received a 40 ARB partial fill; the same open order receives another partial execution.",
+    businessSituation: "The configured ARBUSDT Legacy Position Reducer BUY has already received a 40 ARB partial fill; the same open order receives another partial execution.",
     configuration: {
-      strategy: "RS_recoverySeller",
+      strategy: "legacy-position-reducer",
       enabled: true,
       pairs: {
         ARBUSDT: {
@@ -51,13 +51,13 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
     },
     {
       type: "BUY_PARTIAL_FILL",
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       quantity: "40",
       price: "0.997",
     },
     {
       type: "BUY_PARTIAL_FILL",
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       quantity: "40",
       price: "0.997",
     },
@@ -72,7 +72,7 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
 
   then: {
     decision: {
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       action: "BUY",
     },
     buyOrderSubmitted: true,
@@ -88,7 +88,7 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
         "executedQuantity": "80",
         "status": "PARTIALLY_FILLED",
         "type": "LIMIT_MAKER",
-        "strategyId": "RS_recoverySeller"
+        "strategyId": "legacy-position-reducer"
       },
       {
         "side": "SELL",
@@ -97,7 +97,7 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
         "executedQuantity": "0",
         "status": "CANCELED",
         "type": "LIMIT_MAKER",
-        "strategyId": "RS_recoverySeller"
+        "strategyId": "legacy-position-reducer"
       },
       {
         "side": "SELL",
@@ -106,7 +106,7 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
         "executedQuantity": "0",
         "status": "OPEN",
         "type": "LIMIT_MAKER",
-        "strategyId": "RS_recoverySeller"
+        "strategyId": "legacy-position-reducer"
       }
     ],
     positionQuantities: ["80"],
@@ -121,7 +121,7 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
     "cancel the still-open BUY to enable SELL recalculation",
     "have more than one active recovery SELL for the Position",
     "apply either canonical BUY fill to the production Portfolio more than once",
-    "read or import the live recoverySellerPairs configuration",
+    "read or import the live legacyPositionReducerPairs configuration",
     "treat legacyPosition as exchange free balance or confirmed custody",
     "connect to a real exchange or submit a real exchange order",
   ],

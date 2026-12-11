@@ -25,7 +25,7 @@ export async function executeStopAdmissionScenario({
   })
   return Object.freeze({
     runId,
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: definition.id,
     scenarioName: definition.name,
     input,
@@ -37,20 +37,20 @@ export async function executeStopAdmissionScenario({
       Object.freeze({
         id: "stop-latch",
         kind: "production-domain-function",
-        label: "Latch the sticky Recovery Seller STOP decision",
-        source: "latchRecoverySellerStop",
+        label: "Latch the sticky Legacy Position Reducer STOP decision",
+        source: "latchLegacyPositionReducerStop",
       }),
       Object.freeze({
         id: "buy-admission",
         kind: "production-domain-function",
         label: "Evaluate BUY and reconciliation admission under STOP",
-        source: "evaluateRecoverySellerBuyDecision",
+        source: "evaluateLegacyPositionReducerBuyDecision",
       }),
       Object.freeze({
         id: "sell-admission",
         kind: "production-domain-function",
         label: "Evaluate first SELL admission without clearing STOP",
-        source: "evaluateRecoverySellerSellDecision",
+        source: "evaluateLegacyPositionReducerSellDecision",
       }),
     ]),
     diagnostics: Object.freeze([]),

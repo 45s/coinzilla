@@ -265,15 +265,15 @@ tokenSpecificationsPath }),
 })
 
 
-test("resolves Recovery Seller pair precision from the same token registry as CG", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "app-config-rs-"))
+test("resolves Legacy Position Reducer pair precision from the same token registry as CG", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "app-config-lpr-"))
   t.after(() => rm(directory, {
     recursive: true,
     force: true,
   }))
   const configPath = join(directory, "config.mjs")
   const config = createValidConfig()
-  config.strategies.RS_recoverySeller = {
+  config.strategies["legacy-position-reducer"] = {
     enabled: true,
     pairs: {
       ZROUSDT: {
@@ -316,10 +316,10 @@ test("resolves Recovery Seller pair precision from the same token registry as CG
     source: configPath,
     tokenSpecificationsPath,
   })
-  const pair = loaded.strategies.RS_recoverySeller.pairs.ZROUSDT
+  const pair = loaded.strategies["legacy-position-reducer"].pairs.ZROUSDT
 
-  assert.equal(pair.pricePrecision, 3, "RS price precision must come from the shared token registry.")
-  assert.equal(pair.quantityPrecision, 1, "RS quantity precision must come from the shared token registry.")
+  assert.equal(pair.pricePrecision, 3, "LPR price precision must come from the shared token registry.")
+  assert.equal(pair.quantityPrecision, 1, "LPR quantity precision must come from the shared token registry.")
   assert.equal(pair.legacyPosition.invested, 100, "The operator-declared original quote investment must be preserved.")
   assert.equal(pair.legacyPosition.quantity, 50, "The operator-declared original base quantity must be preserved.")
 })

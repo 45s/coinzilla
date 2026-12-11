@@ -6,6 +6,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { defaultLogger } from "@coinzilla/utils"
 import { strategyLogMarkers } from "../../application/logging/strategy-log-markers.js"
+import { normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
 import { createHarvesterRuntimeErrorBuffer } from "./create-harvester-runtime-error-buffer.js"
 import { createHarvesterLogSessionPaths } from "./create-harvester-log-session-paths.js"
 import { createConsoleRecordPresentation } from "./create-console-record-presentation.js"
@@ -87,6 +88,14 @@ function formatRejectedOrderLifecycleConsoleLine({
   ].filter(Boolean).join(" ")
 }
 
+function resolveStrategyLogMarker(strategyId) {
+  try {
+    return strategyLogMarkers[normalizeStrategyId({ strategyId })]
+  } catch {
+    return undefined
+  }
+}
+
 function formatOrderLifecycleConsoleLine({ timestamp, data } = {}) {
   const time = new Date(timestamp).toLocaleTimeString("en-GB", {
     hour: "2-digit",
@@ -94,7 +103,7 @@ function formatOrderLifecycleConsoleLine({ timestamp, data } = {}) {
     second: "2-digit",
     hour12: false,
   })
-  const strategy = strategyLogMarkers[data.strategyId]
+  const strategy = resolveStrategyLogMarker(data.strategyId)
   const status = String(
     ORDER_STATUS_PRESENTATION[data.lifecycleStatus] ?? data.lifecycleStatus ?? "INFO",
   )
@@ -676,7 +685,7 @@ function writeStandardConsoleRecord({ output, color, timestamp, level, method, s
   const levelLabel = normalizedMethod === "info" || normalizedMethod === "system"
     ? ""
     : `${normalizedMethod.toUpperCase()} `
-  const strategyMarker = strategyLogMarkers[strategyId]
+  const strategyMarker = resolveStrategyLogMarker(strategyId)
   const strategyPrefix = strategyMarker ? `${strategyMarker} ` : ""
   const summaryMessage = formatStartupConsoleMessage(summary.message)
 

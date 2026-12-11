@@ -11,8 +11,8 @@ import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-n
 const SCENARIO_RUN_STATUS_POLL_INTERVAL_MS = 20
 const SCENARIO_RUN_STATUS_POLL_ATTEMPTS = 500
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
-import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
-import { recoverySellerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
+import { getLegacyPositionReducerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
+import { legacyPositionReducerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
 import { createScenarioGraphExecutionPayload } from "../../../test/scenarios/shared/create-scenario-graph-execution-payload.js"
 
 const API_TOKEN = "test-token-with-more-than-thirty-two-characters"
@@ -67,15 +67,15 @@ async function startApiForScenarioPlatform({ platform, nodeEnvironment }) {
 }
 
 test("keeps Windows production HSR unavailable without a verified OS sandbox", async () => {
-  const scenarioDefinition = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find((scenario) => scenario.executable)
-  assert.ok(scenarioDefinition, "The canonical Recovery Seller catalogue must contain executable scenarios.")
+  const scenarioDefinition = getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: legacyPositionReducerScenarioRegistry }).find((scenario) => scenario.executable)
+  assert.ok(scenarioDefinition, "The canonical LPR catalogue must contain executable scenarios.")
 
   const { eventBus, service, serverInput } = await startApiForScenarioPlatform({
     platform: "win32",
     nodeEnvironment: "production",
   })
   try {
-    const registration = serverInput.scenarioRunnerCatalog.find((item) => item.strategyId === "RS")
+    const registration = serverInput.scenarioRunnerCatalog.find((item) => item.strategyId === "legacy-position-reducer")
     const scenario = registration.scenarios.find((item) => item.id === scenarioDefinition.id)
     assert.equal(scenario.executable, false,
       "Production Windows must not fall back to the Node guarded-simulation launcher.")
@@ -83,7 +83,7 @@ test("keeps Windows production HSR unavailable without a verified OS sandbox", a
     assert.ok(scenario.readinessReasons.some((reason) => /OS sandbox|production/i.test(reason)),
       "The unavailable reason must identify the missing production OS sandbox.")
     const blockedRun = serverInput.scenarioRunner.submit({
-      strategyId: "RS",
+      strategyId: "legacy-position-reducer",
       scenarioId: scenario.id,
       input: scenario.defaultInput,
     })
@@ -96,15 +96,15 @@ test("keeps Windows production HSR unavailable without a verified OS sandbox", a
 })
 
 test("allows the Node guarded-simulation launcher only for non-production Windows HSR", async () => {
-  const scenarioDefinition = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find((scenario) => scenario.executable)
-  assert.ok(scenarioDefinition, "The canonical Recovery Seller catalogue must contain executable scenarios.")
+  const scenarioDefinition = getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: legacyPositionReducerScenarioRegistry }).find((scenario) => scenario.executable)
+  assert.ok(scenarioDefinition, "The canonical LPR catalogue must contain executable scenarios.")
 
   const { eventBus, service, serverInput } = await startApiForScenarioPlatform({
     platform: "win32",
     nodeEnvironment: "development",
   })
   try {
-    const registration = serverInput.scenarioRunnerCatalog.find((item) => item.strategyId === "RS")
+    const registration = serverInput.scenarioRunnerCatalog.find((item) => item.strategyId === "legacy-position-reducer")
     const scenario = registration.scenarios.find((item) => item.id === scenarioDefinition.id)
     assert.equal(scenario.executable, true,
       "Development Windows may use the guarded simulation launcher for local scenario execution.")
@@ -143,14 +143,14 @@ function assertDsrReadOnlyComposition({ serverInput }) {
     }
   }
   assertSandboxReadiness(graphScenario)
-  const rsRegistration = serverInput.scenarioRunnerCatalog.find((strategy) => strategy.strategyId === "RS")
-  assert.ok(rsRegistration)
-  const runtimeScenario = rsRegistration.scenarios.find((scenario) =>
+  const lprRegistration = serverInput.scenarioRunnerCatalog.find((strategy) => strategy.strategyId === "legacy-position-reducer")
+  assert.ok(lprRegistration)
+  const runtimeScenario = lprRegistration.scenarios.find((scenario) =>
     scenario.id === "RS-RUNTIME-SELL-SUBMISSION-001")
   assertSandboxReadiness(runtimeScenario)
   if (!runtimeScenario.executable) {
     const blockedRun = serverInput.scenarioRunner.submit({
-      strategyId: "RS",
+      strategyId: "legacy-position-reducer",
       scenarioId: runtimeScenario.id,
       input: runtimeScenario.defaultInput,
     })
@@ -294,7 +294,7 @@ test("records the exact build revision on Scenario Runner records", async () => 
   })
 
   const blocked = serverInput.scenarioRunner.submit({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: "not-registered",
     input: {},
   })
@@ -349,7 +349,7 @@ test("derives the source revision from a clean Git checkout when build metadata 
     },
   })
   const blocked = serverInput.scenarioRunner.submit({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: "not-registered",
     input: {},
   })
@@ -363,21 +363,21 @@ test("derives the source revision from a clean Git checkout when build metadata 
 test("Scenario Runner host marks runtime simulation executable only with a factory-verified adapter", async () => {
   const eventBus = new EventBus()
   const adapter = createProcessScenarioAdapter({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
   })
   const host = createScenarioRunnerHost({
     eventBus,
     sourceRevision: "c".repeat(40),
     strategyRegistrations: [{
-      strategyId: "RS",
+      strategyId: "legacy-position-reducer",
       strategyKey: "RS",
-      strategyName: "Recovery Seller",
-      scenarios: getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }),
+      strategyName: "Legacy Position Reducer",
+      scenarios: getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: legacyPositionReducerScenarioRegistry }),
     }],
     adapters: [adapter],
   })
-  const registration = host.catalog.find((item) => item.strategyId === "RS")
+  const registration = host.catalog.find((item) => item.strategyId === "legacy-position-reducer")
   const runtimeScenario = registration.scenarios.find((item) =>
     item.id === "RS-RUNTIME-SELL-SUBMISSION-001")
   assert.equal(runtimeScenario.executable, true)
@@ -409,7 +409,7 @@ async function executeScenarioThroughApi({
   apiBase,
   scenario,
   definition = scenario,
-  strategyId = "RS",
+  strategyId = "legacy-position-reducer",
   input = scenario.defaultInput ?? {},
   execution,
 }) {
@@ -435,11 +435,11 @@ async function executeScenarioThroughApi({
   })
 }
 
-function assertCanonicalRecoverySellerInventory({ apiScenarios, canonicalScenarios }) {
+function assertCanonicalLegacyPositionReducerInventory({ apiScenarios, canonicalScenarios }) {
   assert.deepEqual(
     apiScenarios.map((scenario) => scenario.id).sort(),
     canonicalScenarios.map((scenario) => scenario.id).sort(),
-    "The public API must expose the complete canonical Recovery Seller scenario inventory.",
+    "The public API must expose the complete canonical Legacy Position Reducer scenario inventory.",
   )
   const executableCanonicalScenarios = canonicalScenarios.filter((scenario) => scenario.executable === true)
   const blockedCanonicalScenarios = canonicalScenarios.filter((scenario) => scenario.executable !== true)
@@ -495,13 +495,13 @@ async function loadWindowsScenarioInventory({ apiBase }) {
   assert.equal(catalogResponse.status, 200,
     "The local Harvester API must expose the scenario catalogue on Windows.")
   const catalogEnvelope = await catalogResponse.json()
-  const canonicalScenarios = getRecoverySellerRunnerCatalog({
-    scenarioDefinitions: recoverySellerScenarioRegistry,
+  const canonicalScenarios = getLegacyPositionReducerRunnerCatalog({
+    scenarioDefinitions: legacyPositionReducerScenarioRegistry,
   })
-  const apiRegistration = catalogEnvelope.data.find((strategy) => strategy.strategyId === "RS")
+  const apiRegistration = catalogEnvelope.data.find((strategy) => strategy.strategyId === "legacy-position-reducer")
   assert.ok(apiRegistration,
     "The public RS catalogue must expose its canonical strategy registration.")
-  const scenarios = assertCanonicalRecoverySellerInventory({
+  const scenarios = assertCanonicalLegacyPositionReducerInventory({
     apiScenarios: apiRegistration.scenarios,
     canonicalScenarios,
   })

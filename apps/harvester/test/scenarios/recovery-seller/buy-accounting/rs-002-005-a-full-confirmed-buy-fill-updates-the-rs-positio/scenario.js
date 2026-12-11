@@ -21,10 +21,10 @@ export const scenario = makeBuyCase({
       },
       executionQuantity: "1",
       executionVwap: "10",
-      positionStrategyId: "RS_recoverySeller",
+      positionStrategyId: "legacy-position-reducer",
     },
     rules: ["RS_BUY_CONFIRMED_FILL_ONLY"],
     invariants: ["RS_QUANTITY_CONSERVATION"],
       caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-005-a-full-confirmed-buy-fill-updates-the-rs-positio/execution.test.js",
-    caseTestTitle: "RS-002-005 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+    caseTestTitle: "RS-002-005 executes its canonical Legacy Position Reducer BUY accounting behavior through HSR",
 })

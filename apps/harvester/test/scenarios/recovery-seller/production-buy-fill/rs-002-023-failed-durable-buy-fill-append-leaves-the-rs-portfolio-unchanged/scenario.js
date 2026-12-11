@@ -10,7 +10,7 @@ export const scenario = makeScenario({
       netBase: "6993",
       actualQuoteCost: "11.494",
       persistenceFailure: true,
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       positionId: "rs-position-linea-1",
       cycleId: "rs-cycle-linea-1",
     },

@@ -116,7 +116,7 @@ function makeOrderContext({ cycleId = "rs-cycle-1", status = "OPEN", executedQua
   })
   const ownership = createOrderOwnership({
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       purpose: "RECOVERY_SELL",
       cycleId,

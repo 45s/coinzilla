@@ -1,34 +1,38 @@
 import { createHash } from "node:crypto"
 import { ensure, toResult } from "@coinzilla/utils"
 import {
-  createRecoverySellerStopDecision,
-  createRecoverySellerStopState,
-  latchRecoverySellerStop,
+  createLegacyPositionReducerStopDecision,
+  createLegacyPositionReducerStopState,
+  latchLegacyPositionReducerStop,
 } from "../../../domain/strategies/recovery-seller/stop-decision.js"
-import { recordSafetyBlockerRaised } from "../../record-safety-control-facts.js"
-import { resolveRecoverySellerStop } from "./resolve-stop.js"
+import {
+  isLegacyPositionReducerStopBlocker,
+  LEGACY_POSITION_REDUCER_STOP_PRODUCER,
+  LEGACY_POSITION_REDUCER_STOP_REASON,
+  recordSafetyBlockerRaised,
+} from "../../record-safety-control-facts.js"
+import { resolveLegacyPositionReducerStop } from "./resolve-stop.js"
 
-const RECOVERY_SELLER_STOP_REASON = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
 
 function validateOperationalStateStore({ operationalStateStore } = {}) {
   ensure.object({
     value: operationalStateStore,
     name: "operationalStateStore",
-    errMsg: "Recovery Seller STOP workflow requires Operational State Store append/read capabilities",
+    errMsg: "Legacy Position Reducer STOP workflow requires Operational State Store append/read capabilities",
   })
   ensure.function({
     value: operationalStateStore.append,
     name: "operationalStateStore.append",
-    errMsg: "Recovery Seller STOP workflow requires Operational State Store append/read capabilities",
+    errMsg: "Legacy Position Reducer STOP workflow requires Operational State Store append/read capabilities",
   })
   ensure.function({
     value: operationalStateStore.readAll,
     name: "operationalStateStore.readAll",
-    errMsg: "Recovery Seller STOP workflow requires Operational State Store append/read capabilities",
+    errMsg: "Legacy Position Reducer STOP workflow requires Operational State Store append/read capabilities",
   })
 }
 
-function resolveActiveRecoverySellerBlocker({ records } = {}) {
+function resolveActiveLegacyPositionReducerBlocker({ records } = {}) {
   ensure.array({
     value: records,
     name: "records",
@@ -39,26 +43,25 @@ function resolveActiveRecoverySellerBlocker({ records } = {}) {
     .map((record) => record.data?.blockerId))
   const activeBlockers = records.filter((record) =>
     record.factType === "SAFETY_BLOCKER_RAISED" &&
-    (record.data?.producer === "RECOVERY_SELLER_STOP_WORKFLOW" || record.data?.producer === undefined) &&
     record.data?.scope === "ACCOUNT" &&
-    record.data?.reason === RECOVERY_SELLER_STOP_REASON &&
+    isLegacyPositionReducerStopBlocker(record) &&
     !resolvedBlockerIds.has(record.data?.blockerId)
   )
   if (activeBlockers.length > 1) {
-    throw new Error("Multiple unresolved Recovery Seller STOP blockers require manual reconciliation")
+    throw new Error("Multiple unresolved Legacy Position Reducer STOP blockers require manual reconciliation")
   }
   return activeBlockers[0]
 }
 
 function createRestoredStopState({ blocker } = {}) {
   if (!blocker) {
-    return createRecoverySellerStopState()
+    return createLegacyPositionReducerStopState()
   }
-  const decision = createRecoverySellerStopDecision({
-    explanation: "A persisted Recovery Seller safety blocker requires reconciliation and operator review",
+  const decision = createLegacyPositionReducerStopDecision({
+    explanation: "A persisted Legacy Position Reducer safety blocker requires reconciliation and operator review",
   })
-  return latchRecoverySellerStop({
-    state: createRecoverySellerStopState(),
+  return latchLegacyPositionReducerStop({
+    state: createLegacyPositionReducerStopState(),
     decision,
   })
 }
@@ -70,18 +73,18 @@ function normalizeOrderIdentity({ orderIdentity } = {}) {
   ensure.object({
     value: orderIdentity,
     name: "orderIdentity",
-    errMsg: "Recovery Seller STOP evidence requires a canonical order identity",
+    errMsg: "Legacy Position Reducer STOP evidence requires a canonical order identity",
   })
   ensure.nonEmptyString({
     value: orderIdentity.clientOrderId,
     name: "orderIdentity.clientOrderId",
-    errMsg: "Recovery Seller STOP evidence requires a canonical order identity",
+    errMsg: "Legacy Position Reducer STOP evidence requires a canonical order identity",
   })
   if (orderIdentity.brokerOrderId !== undefined) {
     ensure.nonEmptyString({
       value: orderIdentity.brokerOrderId,
       name: "orderIdentity.brokerOrderId",
-      errMsg: "Recovery Seller STOP evidence requires a canonical order identity",
+      errMsg: "Legacy Position Reducer STOP evidence requires a canonical order identity",
     })
   }
   return Object.freeze({
@@ -95,14 +98,14 @@ function normalizeOrderIdentity({ orderIdentity } = {}) {
 function createStopEvidenceDigest({ explanation, orderIdentity } = {}) {
   return createHash("sha256")
     .update(JSON.stringify({
-      reason: RECOVERY_SELLER_STOP_REASON,
+      reason: LEGACY_POSITION_REDUCER_STOP_REASON,
       explanation,
       orderIdentity,
     }))
     .digest("hex")
 }
 
-async function persistRecoverySellerBlocker({
+async function persistLegacyPositionReducerBlocker({
   operationalStateStore,
   explanation,
   orderIdentity,
@@ -113,9 +116,9 @@ async function persistRecoverySellerBlocker({
   })
   return recordSafetyBlockerRaised({
     operationalStateStore,
-    producer: "RECOVERY_SELLER_STOP_WORKFLOW",
+    producer: LEGACY_POSITION_REDUCER_STOP_PRODUCER,
     scope: "ACCOUNT",
-    reason: RECOVERY_SELLER_STOP_REASON,
+    reason: LEGACY_POSITION_REDUCER_STOP_REASON,
     evidenceDigest,
   })
 }
@@ -128,9 +131,9 @@ async function persistStopLatch({
   setStopSnapshot,
   setSellAdmissionBlocked,
 } = {}) {
-  const decision = createRecoverySellerStopDecision({ explanation })
+  const decision = createLegacyPositionReducerStopDecision({ explanation })
   const normalizedIdentity = normalizeOrderIdentity({ orderIdentity })
-  const persisted = await persistRecoverySellerBlocker({
+  const persisted = await persistLegacyPositionReducerBlocker({
     operationalStateStore,
     explanation,
     orderIdentity: normalizedIdentity,
@@ -139,10 +142,10 @@ async function persistStopLatch({
     return persisted?.ok === false
       ? persisted
       : toResult({
-          error: new Error("Recovery Seller STOP blocker was not durably acknowledged"),
+          error: new Error("Legacy Position Reducer STOP blocker was not durably acknowledged"),
         })
   }
-  const stopState = latchRecoverySellerStop({
+  const stopState = latchLegacyPositionReducerStop({
     state: current.stopState,
     decision,
   })
@@ -219,9 +222,9 @@ function createStopResolver({
   return async (evidence = {}) => {
     const current = getStopSnapshot()
     if (current.stopState.status !== "STOPPED" || !current.blockerId) {
-      return toResult({ error: new Error("Recovery Seller has no persisted STOP blocker to resolve") })
+      return toResult({ error: new Error("Legacy Position Reducer has no persisted STOP blocker to resolve") })
     }
-    const result = await resolveRecoverySellerStop({
+    const result = await resolveLegacyPositionReducerStop({
       ...evidence,
       operationalStateStore,
       blockerId: current.blockerId,
@@ -242,7 +245,7 @@ function createStopResolver({
 }
 
 
-function createRecoverySellerStopWorkflowApi({
+function createLegacyPositionReducerStopWorkflowApi({
   operationalStateStore,
   getStopSnapshot,
   setStopSnapshot,
@@ -281,7 +284,7 @@ function createRecoverySellerStopWorkflowApi({
   })
 }
 
-function createRecoverySellerStopWorkflowState({ blocker }) {
+function createLegacyPositionReducerStopWorkflowState({ blocker }) {
   let snapshot = {
     stopState: createRestoredStopState({ blocker }),
     blockerId: blocker?.data?.blockerId ?? null,
@@ -313,7 +316,10 @@ function createRecoverySellerStopWorkflowState({ blocker }) {
     getRequiresControlledRestart: () => requiresControlledRestart,
   }
 }
-export async function createRecoverySellerStopWorkflow({
+// Explicit source-level compatibility boundary for historical Recovery Seller STOP callers.
+export const createRecoverySellerStopWorkflow = createLegacyPositionReducerStopWorkflow
+
+export async function createLegacyPositionReducerStopWorkflow({
   operationalStateStore,
   now = () => new Date(),
 } = {}) {
@@ -326,15 +332,15 @@ export async function createRecoverySellerStopWorkflow({
       return read?.ok === false
         ? read
         : toResult({
-          error: new Error("Recovery Seller STOP startup requires a verified Operational State Store snapshot"),
+          error: new Error("Legacy Position Reducer STOP startup requires a verified Operational State Store snapshot"),
         })
     }
-    const blocker = resolveActiveRecoverySellerBlocker({
+    const blocker = resolveActiveLegacyPositionReducerBlocker({
       records: read.data.records,
     })
-    const state = createRecoverySellerStopWorkflowState({ blocker })
+    const state = createLegacyPositionReducerStopWorkflowState({ blocker })
     return toResult({
-      data: createRecoverySellerStopWorkflowApi({
+      data: createLegacyPositionReducerStopWorkflowApi({
         operationalStateStore,
         ...state,
         now,

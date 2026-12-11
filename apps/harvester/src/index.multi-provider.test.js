@@ -149,47 +149,47 @@ function resolveMarketDataSourceProvider({
     pair.tradingEnvironment === "both" || pair.tradingEnvironment === environment)
 }
 
-function resolveConfiguredRecoverySellerRoutes(providerInstances) {
-  const configuredRecoverySellerPairs = {}
-  const recoverySellerRoutes = []
-  for (const [symbol, pair] of Object.entries(defaultAppConfig.strategies.RS_recoverySeller.pairs)) {
+function resolveConfiguredLegacyPositionReducerRoutes(providerInstances) {
+  const configuredLegacyPositionReducerPairs = {}
+  const legacyPositionReducerRoutes = []
+  for (const [symbol, pair] of Object.entries(defaultAppConfig.strategies["legacy-position-reducer"].pairs)) {
     const sourceProvider = resolveMarketDataSourceProvider({
       pair,
       providerInstances,
     })
-    configuredRecoverySellerPairs[symbol] = sourceProvider ? pair : {
+    configuredLegacyPositionReducerPairs[symbol] = sourceProvider ? pair : {
       ...pair,
       enabled: false,
     }
     if (pair.enabled && sourceProvider) {
-      recoverySellerRoutes.push({
+      legacyPositionReducerRoutes.push({
         symbol,
         providerInstanceId: sourceProvider.providerInstanceId,
       })
     }
   }
   return {
-    configuredRecoverySellerPairs,
-    recoverySellerRoutes,
+    configuredLegacyPositionReducerPairs,
+    legacyPositionReducerRoutes,
   }
 }
 
-function assertRecoverySellerProviderRouting({ started }) {
+function assertLegacyPositionReducerProviderRouting({ started }) {
   assert.equal(started[0].marketDataSymbols.includes("LINEAUSDT"), true,
-    "The TESTNET provider must receive the enabled RS-only LINEAUSDT market-data subscription.")
+    "The TESTNET provider must receive the enabled LPR-only LINEAUSDT market-data subscription.")
   assert.equal(started[1].marketDataSymbols.includes("LINEAUSDT"), false,
     "The LIVE provider must never receive the TESTNET-only LINEAUSDT market-data subscription.")
-  assert.deepEqual(started[0].executionRoutes.filter(({ strategyId }) => strategyId === "RS_recoverySeller"), [
+  assert.deepEqual(started[0].executionRoutes.filter(({ strategyId }) => strategyId === "legacy-position-reducer"), [
     {
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       symbol: "LINEAUSDT",
     },
     {
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       symbol: "ARBUSDT",
     },
   ], "The TESTNET account must receive all explicitly routed TESTNET RS execution routes.")
-  assert.deepEqual(started[1].executionRoutes.filter(({ strategyId }) => strategyId === "RS_recoverySeller"), [],
+  assert.deepEqual(started[1].executionRoutes.filter(({ strategyId }) => strategyId === "legacy-position-reducer"), [],
     "The LIVE account must not receive an RS route for TESTNET-only LINEAUSDT.")
 }
 
@@ -219,31 +219,31 @@ function createMarketDataTestConfiguration(providerInstances) {
       }
     })
   const {
-    configuredRecoverySellerPairs,
-    recoverySellerRoutes,
-  } = resolveConfiguredRecoverySellerRoutes(providerInstances)
+    configuredLegacyPositionReducerPairs,
+    legacyPositionReducerRoutes,
+  } = resolveConfiguredLegacyPositionReducerRoutes(providerInstances)
   const executionRoutes = [
     ...routes.map(({ symbol, providerInstanceId }) => ({
       strategyId: "CG_coinGrabber",
       symbol,
       providerInstanceId,
     })),
-    ...recoverySellerRoutes.map(({ symbol, providerInstanceId }) => ({
-      strategyId: "RS_recoverySeller",
+    ...legacyPositionReducerRoutes.map(({ symbol, providerInstanceId }) => ({
+      strategyId: "legacy-position-reducer",
       symbol,
       providerInstanceId,
     })),
   ]
   return {
     configuredPairs,
-    configuredRecoverySellerPairs,
-    routes: [...routes, ...recoverySellerRoutes],
+    configuredLegacyPositionReducerPairs,
+    routes: [...routes, ...legacyPositionReducerRoutes],
     executionRoutes,
   }
 }
 
 function createMainMultiProviderAppConfig(providerInstances) {
-  const { configuredPairs, configuredRecoverySellerPairs, routes, executionRoutes } = createMarketDataTestConfiguration(providerInstances)
+  const { configuredPairs, configuredLegacyPositionReducerPairs, routes, executionRoutes } = createMarketDataTestConfiguration(providerInstances)
   return {
     ...defaultAppConfig,
     operatorControl: {
@@ -258,9 +258,9 @@ function createMainMultiProviderAppConfig(providerInstances) {
         ...defaultAppConfig.strategies.CG_coinGrabber,
         pairs: configuredPairs,
       },
-      RS_recoverySeller: {
-        ...defaultAppConfig.strategies.RS_recoverySeller,
-        pairs: configuredRecoverySellerPairs,
+      "legacy-position-reducer": {
+        ...defaultAppConfig.strategies["legacy-position-reducer"],
+        pairs: configuredLegacyPositionReducerPairs,
       },
     },
     marketDataRouting: {
@@ -433,7 +433,7 @@ test("starts configured provider accounts and acquires one process lock per acco
     ], "Each runtime must expose its configured market-data source instance")
     assert.equal(fixture.started[0].marketDataSymbols.includes("DOGEUSDT"), true)
     assert.equal(fixture.started[1].marketDataSymbols.includes("LINKFDUSD"), true)
-    assertRecoverySellerProviderRouting({
+    assertLegacyPositionReducerProviderRouting({
       started: fixture.started,
     })
     assert.deepEqual(fixture.started.map(({ operatorControlEnabled }) => operatorControlEnabled), [

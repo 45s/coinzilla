@@ -1,5 +1,7 @@
 # ADR-0003: Explicit multi-provider execution and market-data routing
 
+> **2026-12-10 identity-migration amendment:** this ADR's original Recovery Seller/`RS_recoverySeller` examples are preserved as recorded on 2026-11-17. The current canonical strategy identity is Legacy Position Reducer (`legacy-position-reducer`); `RS_recoverySeller` remains a historical read-compatibility alias. This naming amendment does not change the routing decision or broker-admission constraints.
+
 > **Bitunix admission amendment (2026-11-18):** the historical Bitunix observer-only exception and illustrative read-capability description below are superseded by [ADR-0004](./ADR-0004-complete-bitunix-provider-integration.md). Bitunix is not registered as a Harvester provider until #1185 is complete; no partial observer runtime is part of the current architecture. The general provider-instance, account-isolation, execution-routing and market-data-routing decisions in this ADR remain authoritative.
 
 - **Status:** Accepted

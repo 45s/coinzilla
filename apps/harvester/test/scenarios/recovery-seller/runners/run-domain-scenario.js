@@ -1,4 +1,4 @@
-import { executeRecoverySellerScenarioSteps } from "./execute-scenario-steps.js"
+import { executeLegacyPositionReducerScenarioSteps } from "./execute-scenario-steps.js"
 
 /**
  * Run a DOMAIN scenario through real domain operations supplied as handlers.
@@ -10,14 +10,17 @@ import { executeRecoverySellerScenarioSteps } from "./execute-scenario-steps.js"
  * @param {object} input.handlers Explicit domain operation handlers.
  * @returns {Promise<object>} Scenario identity and ordered execution results.
  */
-export async function runRecoverySellerDomainScenario({ scenario, handlers } = {}) {
+// Historical scenario-runner export retained for existing domain scenario callers.
+export const runRecoverySellerDomainScenario = runLegacyPositionReducerDomainScenario
+
+export async function runLegacyPositionReducerDomainScenario({ scenario, handlers } = {}) {
   if (!scenario || typeof scenario !== "object" || Array.isArray(scenario)) {
-    throw new TypeError("Recovery Seller DOMAIN runner requires a scenario record")
+    throw new TypeError("Legacy Position Reducer DOMAIN runner requires a scenario record")
   }
   if (scenario.layer !== "DOMAIN") {
-    throw new Error("Recovery Seller DOMAIN runner cannot execute a non-DOMAIN scenario")
+    throw new Error("Legacy Position Reducer DOMAIN runner cannot execute a non-DOMAIN scenario")
   }
-  const execution = await executeRecoverySellerScenarioSteps({
+  const execution = await executeLegacyPositionReducerScenarioSteps({
     steps: scenario.when,
     handlers,
     initialContext: scenario.given,

@@ -1,21 +1,21 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { recoverySellerPairs } from "../../rs-recovery-seller.js"
+import { legacyPositionReducerPairs } from "../../legacy-position-reducer.js"
 import { loadAppConfig } from "../../src/infrastructure/config/load-app-config.js"
 import { TRADING_ENVIRONMENTS } from "../../src/domain/trading-environment.js"
-import { RS_RECOVERY_SELLER_CONFIG } from "./rs-recovery-seller.js"
+import { LEGACY_POSITION_REDUCER_CONFIG } from "./legacy-position-reducer.js"
 
-test("enables Recovery Seller in the default application configuration", () => {
+test("enables Legacy Position Reducer in the default application configuration", () => {
   assert.equal(
-    RS_RECOVERY_SELLER_CONFIG.enabled,
+    LEGACY_POSITION_REDUCER_CONFIG.enabled,
     true,
-    "The default runtime must enable the implemented Recovery Seller strategy.",
+    "The default runtime must enable the implemented Legacy Position Reducer strategy.",
   )
 })
 
-test("declares the approved LINEAUSDT Recovery Seller configuration and resolves TESTNET precision", async () => {
+test("declares the approved LINEAUSDT Legacy Position Reducer configuration and resolves TESTNET precision", async () => {
   assert.deepEqual(
-    recoverySellerPairs.LINEAUSDT,
+    legacyPositionReducerPairs.LINEAUSDT,
     {
       enabled: true,
       tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
@@ -32,16 +32,16 @@ test("declares the approved LINEAUSDT Recovery Seller configuration and resolves
       makerPercent: 0.1,
       takerPercent: 0.1,
     },
-    "LINEAUSDT must match the operator-approved Recovery Seller settings exactly.",
+    "LINEAUSDT must match the operator-approved Legacy Position Reducer settings exactly.",
   )
   assert.equal(
-    RS_RECOVERY_SELLER_CONFIG.enabled,
+    LEGACY_POSITION_REDUCER_CONFIG.enabled,
     true,
-    "The authorized LINEAUSDT TESTNET market must be active under the enabled RS strategy.",
+    "The authorized LINEAUSDT TESTNET market must be active under the enabled LPR strategy.",
   )
 
   const config = await loadAppConfig()
-  const pair = config.strategies.RS_recoverySeller.pairs.LINEAUSDT
+  const pair = config.strategies["legacy-position-reducer"].pairs.LINEAUSDT
   assert.equal(pair.pricePrecision, 6, "LINEAUSDT price precision must resolve from its TESTNET tick size.")
   assert.equal(pair.quantityPrecision, 0, "LINEAUSDT quantity precision must resolve from its TESTNET step size.")
 })

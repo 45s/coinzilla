@@ -24,9 +24,9 @@ import {
   latchRecoverySellerStop,
 } from "../../src/domain/strategies/recovery-seller/stop-decision.js"
 import { createRecoverySellerCycleState } from "../../src/domain/strategies/recovery-seller/cycle-state.js"
-import { evaluateRecoverySellerSellDecision } from "../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
 import { createRecoverySellerAccountingWorkflow } from "../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
-import { createRecoverySellerTransitionEvaluator } from "../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js"
+import { createLegacyPositionReducerTransitionEvaluator } from "../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js"
 
 const symbol = "ZROUSDT"
 const cycleId = "rs-zro-planner-cycle-001"
@@ -304,7 +304,7 @@ function assertSpecificationZroSellPlan({ snapshot, cycleState, marketMetadata, 
     "Only the additional ZRO quantity verified by the Spot snapshot beyond Portfolio custody may support the legacy slice.")
   assert.equal(snapshot.planInput.legacyAverageCost, "20",
     "Legacy average cost must remain the fixed historical basis of 0.20 USDT divided by 0.01 ZRO.")
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     pairConfig,
     marketMetadata,
     cycleState,
@@ -335,7 +335,7 @@ function createTransitionEvaluator({ snapshot, onSubmit }) {
       positionId: snapshot.cycleState.positionId,
     }),
   })
-  return createRecoverySellerTransitionEvaluator({
+  return createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => evaluatorSnapshot,
     submitOrder: async (input) => {
       onSubmit(input)
@@ -445,7 +445,7 @@ test("the pre-submit transition enforces the recovery-dominant profitability bou
   })
   const {
     orderIntent: { plan },
-  } = evaluateRecoverySellerSellDecision({
+  } = evaluateLegacyPositionReducerSellDecision({
     pairConfig,
     marketMetadata: scenario.marketMetadata,
     cycleState: scenario.cycleState,
@@ -471,7 +471,7 @@ test("the pre-submit transition enforces the legacy-dominant profitability bound
   })
   const {
     orderIntent: { plan },
-  } = evaluateRecoverySellerSellDecision({
+  } = evaluateLegacyPositionReducerSellDecision({
     pairConfig,
     marketMetadata: scenario.marketMetadata,
     cycleState: scenario.cycleState,
@@ -497,7 +497,7 @@ test("the pre-submit transition accepts exact equality when recovery, legacy and
   })
   const {
     orderIntent: { plan },
-  } = evaluateRecoverySellerSellDecision({
+  } = evaluateLegacyPositionReducerSellDecision({
     pairConfig,
     marketMetadata: scenario.marketMetadata,
     cycleState: scenario.cycleState,
@@ -526,7 +526,7 @@ test("a smaller verified Spot remainder is the only legacy quantity added to the
     spotTotalQuantity: "1.005",
     quantityStepSize: "0.001",
   })
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     pairConfig,
     marketMetadata: scenario.marketMetadata,
     cycleState: scenario.cycleState,
@@ -548,7 +548,7 @@ test("missing verified Spot custody blocks the SELL intent and produces no broke
   const scenario = await createPlannerScenario({
     spotTotalQuantity: "1",
   })
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     pairConfig,
     marketMetadata: scenario.marketMetadata,
     cycleState: scenario.cycleState,
@@ -623,7 +623,7 @@ test("actual TradingRules minimum-notional violations block the derived SELL wit
   const scenario = await createPlannerScenario({
     minimumNotional: "20.21",
   })
-  const result = evaluateRecoverySellerSellDecision({
+  const result = evaluateLegacyPositionReducerSellDecision({
     pairConfig,
     marketMetadata: scenario.marketMetadata,
     cycleState: scenario.cycleState,
@@ -664,7 +664,7 @@ test("actual TradingRules minimum-notional violations block the derived SELL wit
 test("the real accounting workflow snapshot reaches the default SELL evaluator and submits the eligible mixed SELL", async () => {
   const scenario = await createPlannerScenario()
   let submitted
-  const evaluate = createRecoverySellerTransitionEvaluator({
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => scenario.snapshot,
     submitOrder: async (input) => {
       submitted = input
@@ -713,7 +713,7 @@ test("the real accounting workflow snapshot still fails closed when verified leg
     spotTotalQuantity: "1",
   })
   let submissions = 0
-  const evaluate = createRecoverySellerTransitionEvaluator({
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => scenario.snapshot,
     submitOrder: async () => {
       submissions += 1
@@ -792,7 +792,7 @@ function createWorkflowStopSnapshot({ baseScenario }) {
 
 async function assertWorkflowGateBlocksSell({ name, snapshot, marketMetadata }) {
   let submissions = 0
-  const evaluate = createRecoverySellerTransitionEvaluator({
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => snapshot,
     submitOrder: async () => {
       submissions += 1
@@ -830,7 +830,7 @@ async function assertWorkflowGateBlocksSell({ name, snapshot, marketMetadata }) 
 async function assertWorkflowStopAllowsSell({ snapshot, marketMetadata }) {
   let submissions = 0
   let submittedSide
-  const evaluate = createRecoverySellerTransitionEvaluator({
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => snapshot,
     submitOrder: async ({ action }) => {
       submissions += 1

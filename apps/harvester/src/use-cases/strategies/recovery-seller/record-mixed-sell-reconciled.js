@@ -3,8 +3,8 @@ import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import { ensure, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import {
-  RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
-  RecoverySellerAccountingError,
+  LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
+  LegacyPositionReducerAccountingError,
 } from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 
 const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "REJECTED", "EXPIRED"])
@@ -17,12 +17,12 @@ function createFactId({ marketId, cycleId, sellOrderClientId, sellOrderBrokerOrd
     sellOrderBrokerOrderId,
   ])
   const digest = createHash("sha256").update(identity).digest("hex")
-  return `recovery-seller-mixed-sell-reconciled:${digest}`
+  return `legacy-position-reducer-mixed-sell-reconciled:${digest}`
 }
 
 function createReconciliationInputError({ message, options, cause }) {
-  return new RecoverySellerAccountingError({
-    code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+  return new LegacyPositionReducerAccountingError({
+    code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
     message,
     context: {
       marketId: options.terminalOrder?.market?.id ?? null,
@@ -39,21 +39,21 @@ function validateTerminalOrder({ terminalOrder, options }) {
       typeof terminalOrder.brokerOrderId !== "string" ||
       !terminalOrder.brokerOrderId.trim()) {
     throw createReconciliationInputError({
-      message: "Recovery Seller mixed-SELL reconciliation requires an acknowledged terminal CanonicalOrder",
+      message: "Legacy Position Reducer mixed-SELL reconciliation requires an acknowledged terminal CanonicalOrder",
       options,
     })
   }
 }
 
-function validateRecoverySellerOwnership({ ownership, options }) {
+function validateLegacyPositionReducerOwnership({ ownership, options }) {
   if (
-    ownership?.strategyId !== StrategyId.RECOVERY_SELLER ||
+    ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
     ownership.purpose !== "RECOVERY_SELL" ||
     typeof ownership.cycleId !== "string" || !ownership.cycleId.trim() ||
     typeof ownership.positionId !== "string" || !ownership.positionId.trim()
   ) {
     throw createReconciliationInputError({
-      message: "Recovery Seller mixed-SELL reconciliation requires immutable cycle and Position ownership",
+      message: "Legacy Position Reducer mixed-SELL reconciliation requires immutable cycle and Position ownership",
       options,
     })
   }
@@ -72,9 +72,9 @@ function validateCommittedAccounting({ accountingApplied, eligible, options }) {
     canonicalFills,
   })
   if (accountingApplied !== true && !(accountingApplied === false && zeroFillTerminal)) {
-    throw new RecoverySellerAccountingError({
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.ACCOUNTING_NOT_COMMITTED,
-      message: "Recovery Seller mixed-SELL reconciliation requires committed accounting or an explicitly unfilled terminal order",
+    throw new LegacyPositionReducerAccountingError({
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.ACCOUNTING_NOT_COMMITTED,
+      message: "Legacy Position Reducer mixed-SELL reconciliation requires committed accounting or an explicitly unfilled terminal order",
       context: {
         marketId: terminalOrder?.market?.id ?? null,
         cycleId: ownership?.cycleId ?? null,
@@ -84,7 +84,7 @@ function validateCommittedAccounting({ accountingApplied, eligible, options }) {
   }
   if (typeof eligible !== "boolean") {
     throw createReconciliationInputError({
-      message: "Recovery Seller mixed-SELL reconciliation requires an explicit eligibility result",
+      message: "Legacy Position Reducer mixed-SELL reconciliation requires an explicit eligibility result",
       options,
     })
   }
@@ -93,7 +93,7 @@ function validateCommittedAccounting({ accountingApplied, eligible, options }) {
 function validateCanonicalSellFills({ canonicalFills, terminalOrder, options }) {
   if (!Array.isArray(canonicalFills)) {
     throw createReconciliationInputError({
-      message: "Recovery Seller mixed-SELL reconciliation requires the canonical terminal fill set",
+      message: "Legacy Position Reducer mixed-SELL reconciliation requires the canonical terminal fill set",
       options,
     })
   }
@@ -102,7 +102,7 @@ function validateCanonicalSellFills({ canonicalFills, terminalOrder, options }) 
         !["CANCELED", "REJECTED", "EXPIRED"].includes(terminalOrder.status) ||
         options.accountingApplied !== false) {
       throw createReconciliationInputError({
-        message: "Recovery Seller empty terminal fill sets are valid only for explicitly unfilled terminal SELL orders",
+        message: "Legacy Position Reducer empty terminal fill sets are valid only for explicitly unfilled terminal SELL orders",
         options,
       })
     }
@@ -117,7 +117,7 @@ function validateCanonicalSellFills({ canonicalFills, terminalOrder, options }) 
         fill.brokerOrderId !== terminalOrder.brokerOrderId ||
         fillIds.has(fill.id)) {
       throw createReconciliationInputError({
-        message: "Recovery Seller mixed-SELL reconciliation contains missing, duplicate or foreign canonical fills",
+        message: "Legacy Position Reducer mixed-SELL reconciliation contains missing, duplicate or foreign canonical fills",
         options,
       })
     }
@@ -142,7 +142,7 @@ function validateReconciliationInput(options) {
     })
   } catch (cause) {
     throw createReconciliationInputError({
-      message: "Recovery Seller mixed-SELL reconciliation requires durable Operational State Store append",
+      message: "Legacy Position Reducer mixed-SELL reconciliation requires durable Operational State Store append",
       options,
       cause,
     })
@@ -151,7 +151,7 @@ function validateReconciliationInput(options) {
     terminalOrder,
     options,
   })
-  validateRecoverySellerOwnership({
+  validateLegacyPositionReducerOwnership({
     ownership,
     options,
   })
@@ -171,7 +171,7 @@ function validateReconciliationInput(options) {
  * both the shared Portfolio and legacy projections. A terminal order status or
  * a fill fact by itself is never sufficient to release the cycle reservation.
  */
-function createRecoverySellerMixedSellReconciledFact({
+function createLegacyPositionReducerMixedSellReconciledFact({
   terminalOrder,
   ownership,
   appliedFillIds,
@@ -187,7 +187,7 @@ function createRecoverySellerMixedSellReconciledFact({
   })
   return {
     factId,
-    factType: "RECOVERY_SELLER_MIXED_SELL_RECONCILED",
+    factType: "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
     data: {
       cycleId: ownership.cycleId,
       marketId: market.id,
@@ -206,8 +206,8 @@ function createRecoverySellerMixedSellReconciledFact({
 }
 
 function createDurableFactCommitError({ options, message, cause }) {
-  return new RecoverySellerAccountingError({
-    code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
+  return new LegacyPositionReducerAccountingError({
+    code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
     message,
     context: {
       marketId: options.terminalOrder?.market?.id ?? null,
@@ -218,7 +218,7 @@ function createDurableFactCommitError({ options, message, cause }) {
   })
 }
 
-async function appendRecoverySellerMixedSellReconciliationFact({
+async function appendLegacyPositionReducerMixedSellReconciliationFact({
   operationalStateStore,
   fact,
   options,
@@ -229,32 +229,32 @@ async function appendRecoverySellerMixedSellReconciliationFact({
   } catch (cause) {
     throw createDurableFactCommitError({
       options,
-      message: "Recovery Seller mixed-SELL reconciliation fact append failed",
+      message: "Legacy Position Reducer mixed-SELL reconciliation fact append failed",
       cause,
     })
   }
   if (result?.ok !== true || result.data?.durable !== true) {
     throw createDurableFactCommitError({
       options,
-      message: "Recovery Seller mixed-SELL reconciliation fact append was not durably confirmed",
+      message: "Legacy Position Reducer mixed-SELL reconciliation fact append was not durably confirmed",
       cause: result?.errors?.[0],
     })
   }
   return result
 }
 
-function normalizeRecoverySellerReconciliationError({ error, options }) {
-  if (error instanceof RecoverySellerAccountingError) {
+function normalizeLegacyPositionReducerReconciliationError({ error, options }) {
+  if (error instanceof LegacyPositionReducerAccountingError) {
     return error
   }
   return createDurableFactCommitError({
     options,
-    message: "Recovery Seller mixed-SELL reconciliation fact could not be recorded",
+    message: "Legacy Position Reducer mixed-SELL reconciliation fact could not be recorded",
     cause: error,
   })
 }
 
-export async function recordRecoverySellerMixedSellReconciled(options = {}) {
+export async function recordLegacyPositionReducerMixedSellReconciled(options = {}) {
   try {
     const {
       operationalStateStore,
@@ -264,21 +264,21 @@ export async function recordRecoverySellerMixedSellReconciled(options = {}) {
       eligible,
     } = options
     const appliedFillIds = validateReconciliationInput(options)
-    const fact = createRecoverySellerMixedSellReconciledFact({
+    const fact = createLegacyPositionReducerMixedSellReconciledFact({
       terminalOrder,
       ownership,
       appliedFillIds,
       accountingApplied,
       eligible,
     })
-    return await appendRecoverySellerMixedSellReconciliationFact({
+    return await appendLegacyPositionReducerMixedSellReconciliationFact({
       operationalStateStore,
       fact,
       options,
     })
   } catch (error) {
     return toResult({
-      error: normalizeRecoverySellerReconciliationError({
+      error: normalizeLegacyPositionReducerReconciliationError({
         error,
         options,
       }),

@@ -4,20 +4,21 @@ import {
   createConservativeEngineEvaluationContext,
   createConservativeEngineMarketEventContext,
   createConservativeEngineRecoverySubmissionContext,
+  createEngineLegacyPositionReducerActionAuthorizer,
   createEngineRecoverySellerActionAuthorizer,
   createLatestTransitionEvaluatorDependencies,
 } from "./create-engine-evaluation-context.js"
 
-nodeTest("does not create a Recovery Seller authorizer when no Recovery Seller markets are configured", () => {
+nodeTest("does not create a Legacy Position Reducer authorizer when no Legacy Position Reducer markets are configured", () => {
   const result = createEngineRecoverySellerActionAuthorizer({
     context: {
       state: {},
     },
     dependencies: {
-      recoverySellerPairs: {},
+      legacyPositionReducerPairs: {},
     },
   })
-  assert.equal(result, undefined, "Conservative-only composition must not create a Recovery Seller authorizer.")
+  assert.equal(result, undefined, "Conservative-only composition must not create a Legacy Position Reducer authorizer.")
 })
 
 function createEvaluatorFixture() {
@@ -55,7 +56,7 @@ function createEvaluatorFixture() {
     getPortfolio: () => ({}),
     getRecoveryLedger: () => ({}),
     strategyPolicy: () => ({ action: "NO_ACTION" }),
-    recoverySellerPairs: {},
+    legacyPositionReducerPairs: {},
     aggressivePairs: {},
   }
   return {
@@ -176,7 +177,7 @@ nodeTest("wires the fresh-price waiter and market event transition handlers", ()
 })
 
 
-nodeTest("composes Recovery Seller cancellation and trailing-BUY workflows", () => {
+nodeTest("composes Legacy Position Reducer cancellation and trailing-BUY workflows", () => {
   const { context, dependencies } = createEvaluatorFixture()
   context.dependencies = {
     ...dependencies,
@@ -194,4 +195,39 @@ nodeTest("composes Recovery Seller cancellation and trailing-BUY workflows", () 
     "The Conservative context must expose canonical trailing-BUY cancellation and fill reconciliation.")
   assert.equal(typeof context.maybeReplaceTrailingBuy, "function",
     "The Conservative context must expose the trailing-BUY replacement workflow.")
+})
+
+
+nodeTest("creates the canonical LPR authorizer and maps historical dependencies only at the compatibility boundary", () => {
+  const stopWorkflow = {
+    latch: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+  }
+  const sharedDependencies = {
+    getPortfolio: () => ({}),
+    getAccountSnapshot: () => ({}),
+    getAdditionalTrackedBaseQuantity: () => [],
+    getAdditionalTrackedQuoteCashFlow: () => [],
+  }
+  const canonical = createEngineLegacyPositionReducerActionAuthorizer({
+    context: { state: {} },
+    dependencies: {
+      ...sharedDependencies,
+      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+      legacyPositionReducerStopWorkflow: stopWorkflow,
+    },
+  })
+  const historical = createEngineRecoverySellerActionAuthorizer({
+    context: { state: {} },
+    dependencies: {
+      ...sharedDependencies,
+      recoverySellerPairs: { ADAUSDT: { enabled: true } },
+      recoverySellerStopWorkflow: stopWorkflow,
+    },
+  })
+
+  assert.equal(typeof canonical, "function", "Canonical LPR routes must create the account-wide authorizer.")
+  assert.equal(typeof historical, "function", "Historical Recovery Seller dependencies must map at the explicit compatibility boundary.")
 })

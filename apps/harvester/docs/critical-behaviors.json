@@ -71,7 +71,8 @@
         "src/domain/orders/recovery-seller-submission-ownership.js",
         "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-durable-lifecycle-publishers.js",
-        "src/use-cases/strategies/coin-grabber-conservative/submit-transition.js"
+        "src/use-cases/strategies/coin-grabber-conservative/submit-transition.js",
+        "src/use-cases/record-order-submission-outcome.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -127,17 +128,17 @@
         },
         {
           "path": "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.test.js",
-          "name": "requires complete Position and cycle identity for an RS-owned durable SELL intent",
+          "name": "requires complete Position and cycle identity for a Legacy Position Reducer-owned durable SELL intent",
           "kind": "normal"
         },
         {
           "path": "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.test.js",
-          "name": "preserves the original cause when durable Recovery Seller ownership is invalid",
+          "name": "preserves the original cause when durable Legacy Position Reducer ownership is invalid",
           "kind": "failure"
         },
         {
           "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
-          "name": "returns immutable ownership for a matching Recovery Seller submission",
+          "name": "returns immutable ownership for a matching Legacy Position Reducer submission",
           "kind": "normal"
         },
         {
@@ -147,22 +148,22 @@
         },
         {
           "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
-          "name": "rejects Recovery Seller ownership metadata for an unowned submission",
+          "name": "rejects Legacy Position Reducer ownership metadata for an unowned submission",
           "kind": "failure"
         },
         {
           "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
-          "name": "rejects ownership metadata from a strategy outside the supported CG and RS strategies",
+          "name": "rejects ownership metadata from a strategy outside the supported CG and LPR strategies",
           "kind": "failure"
         },
         {
           "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
-          "name": "rejects a CG owner using the Recovery Seller BUY purpose",
+          "name": "rejects a CG owner using the Legacy Position Reducer BUY purpose",
           "kind": "failure"
         },
         {
           "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
-          "name": "rejects an RS owner using a Conservative-only purpose",
+          "name": "rejects an LPR owner using a Conservative-only purpose",
           "kind": "failure"
         },
         {
@@ -651,7 +652,7 @@
         },
         {
           "path": "src/use-cases/create-submission-gate.test.js",
-          "name": "does not treat a Recovery Seller order as a Conservative Position reservation",
+          "name": "does not treat a Legacy Position Reducer order as a Conservative Position reservation",
           "kind": "normal"
         },
         {
@@ -716,7 +717,7 @@
         },
         {
           "path": "src/use-cases/create-submission-gate.test.js",
-          "name": "does not apply the Conservative recovery BUY gate to Recovery Seller orders",
+          "name": "does not apply the Conservative recovery BUY gate to Legacy Position Reducer orders",
           "kind": "normal"
         },
         {
@@ -891,7 +892,7 @@
         },
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-evaluation-context.test.js",
-          "name": "does not create a Recovery Seller authorizer when no Recovery Seller markets are configured",
+          "name": "does not create a Legacy Position Reducer authorizer when no Legacy Position Reducer markets are configured",
           "kind": "normal"
         },
         {
@@ -1332,7 +1333,7 @@
         },
         {
           "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-seller-facts.test.js",
-          "name": "accepts an explicit durable terminal mixed-SELL accounting boundary",
+          "name": "accepts the canonical durable terminal LPR mixed-SELL accounting boundary",
           "kind": "normal"
         },
         {
@@ -1657,7 +1658,7 @@
         },
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/strategy-safety-pause.integration.test.js",
-          "name": "continues Recovery Seller evaluation when the Conservative strategy is safety-paused",
+          "name": "continues Legacy Position Reducer evaluation when the Conservative strategy is safety-paused",
           "kind": "integration"
         },
         {
@@ -1682,7 +1683,7 @@
         },
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/strategy-safety-pause.integration.test.js",
-          "name": "accounts a late recovery SELL fill exactly once after safety pause without reopening BUYs",
+          "name": "accounts a late Legacy Position Reducer SELL fill exactly once after safety pause without reopening BUYs",
           "kind": "integration"
         },
         {
@@ -1706,7 +1707,7 @@
         "Activate the strategy safety BUY gate before any cancellation side effect.",
         "Cancel only active BUY orders owned by the current process through the existing serialized cancellation and reconciliation transition.",
         "Reconcile cancellation-racing fills exactly once; unresolved or UNKNOWN orders keep the BUY gate active and raise a durable safety blocker.",
-        "Keep Recovery Seller evaluation and only purpose-tagged RECOVERY_SELL submissions available; ordinary SELL and every BUY remain blocked.",
+        "Keep Legacy Position Reducer evaluation and only purpose-tagged RECOVERY_SELL submissions available; ordinary SELL and every BUY remain blocked.",
         "Never cancel startup-snapshot, manual, external, or prior-process orders.",
         "The RECOVERY_SELL exception applies only to this market-level strategy pause; an active ACCOUNT-scope blocker overrides it and blocks every side and purpose across all markets."
       ]
@@ -1722,7 +1723,7 @@
       "tests": [
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "closes RS BUY and SELL admission before awaiting durable STOP persistence",
+          "name": "closes LPR BUY and SELL admission before awaiting durable STOP persistence",
           "kind": "failure"
         },
         {
@@ -1742,7 +1743,7 @@
         },
         {
           "path": "src/bootstrap/start-harvester.test.js",
-          "name": "restores a persisted RS STOP and keeps a restarted runtime observation-only",
+          "name": "restores a persisted LPR STOP and keeps a restarted runtime observation-only",
           "kind": "integration"
         },
         {
@@ -1772,7 +1773,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "does not restore Recovery Seller STOP from a user-data blocker with the same reason",
+          "name": "rejects reserved LPR STOP reasons from a user-data producer",
           "kind": "failure"
         },
         {
@@ -1802,29 +1803,29 @@
         },
         {
           "path": "src/use-cases/create-submission-gate.test.js",
-          "name": "fails closed when RS STOP BUY gate is active but SELL persistence gate is unavailable",
+          "name": "fails closed when Legacy Position Reducer STOP BUY gate is active but SELL persistence gate is unavailable",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/create-submission-gate.test.js",
-          "name": "blocks RS submission while SELL persistence gate is active even if BUY gate is clear",
+          "name": "blocks Legacy Position Reducer submission while SELL persistence gate is active even if BUY gate is clear",
           "kind": "failure"
         },
         {
           "path": "src/bootstrap/start-harvester.test.js",
-          "name": "rejects a user-data ACCOUNT blocker with the RS STOP reason instead of treating it as an RS restart latch",
+          "name": "does not treat a generic user-data ACCOUNT blocker as an LPR STOP latch",
           "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
       "invariants": [
-        "An active ACCOUNT blocker prevents every strategy, symbol, side and purpose from reaching broker I/O, including shutdown Recovery Seller SELL.",
+        "An active ACCOUNT blocker prevents every strategy, symbol, side and purpose from reaching broker I/O, including shutdown Legacy Position Reducer SELL.",
         "The final admission gate reads current blocker state on every check; a runtime STOP closes admission before its durable append is awaited and remains closed on persistence failure.",
         "A restored account blocker prevents trading readiness/activation; explicit durable resolution is required before admission can reopen.",
-        "Market-scoped ownership and strategy pauses remain scoped to the affected symbol; ADR-0008's Recovery Seller SELL exception never bypasses an account blocker.",
+        "Market-scoped ownership and strategy pauses remain scoped to the affected symbol; ADR-0008's Legacy Position Reducer SELL exception never bypasses an account blocker.",
         "External open orders are never adopted or cancelled by this gate; IGNORE and BLOCK retain their ADR-0004 per-market semantics.",
-        "After user-data ACCOUNT resolution, restart remains observation-only and requires a fresh durable account PREFLIGHT snapshot plus a clean account-wide open-order PREFLIGHT audit; this verification never reopens trading or clears Recovery Seller STOP.",
-        "A USER_DATA_EVENT_HANDLER ACCOUNT blocker remains generic even when its reason equals RECOVERY_SELLER_UNEXPECTED_CONDITION; only the Recovery Seller producer or the explicitly supported legacy untagged record can use the RS STOP restart exception."
+        "After user-data ACCOUNT resolution, restart remains observation-only and requires a fresh durable account PREFLIGHT snapshot plus a clean account-wide open-order PREFLIGHT audit; this verification never reopens trading or clears Legacy Position Reducer STOP.",
+        "A USER_DATA_EVENT_HANDLER ACCOUNT blocker remains generic even when its reason equals historical RECOVERY_SELLER_UNEXPECTED_CONDITION; only the canonical LEGACY_POSITION_REDUCER_STOP_WORKFLOW plus LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION pair, the historical RECOVERY_SELLER_STOP_WORKFLOW plus RECOVERY_SELLER_UNEXPECTED_CONDITION pair, or an explicitly supported untagged historical fact can use the Legacy Position Reducer STOP restart exception."
       ]
     },
     {
@@ -1943,7 +1944,7 @@
         },
         {
           "path": "src/use-cases/resolve-user-data-account-blockers.test.js",
-          "name": "does not resolve Recovery Seller STOP when a user-data ACCOUNT blocker is present",
+          "name": "does not resolve Legacy Position Reducer STOP when a user-data ACCOUNT blocker is present",
           "kind": "failure"
         },
         {
@@ -2023,7 +2024,7 @@
         },
         {
           "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
-          "name": "projects legacy and structured Recovery Seller STOP operator actions without account-wide bypass",
+          "name": "projects legacy and structured Legacy Position Reducer STOP operator actions without account-wide bypass",
           "kind": "failure"
         },
         {
@@ -2033,22 +2034,22 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "clears RS STOP only after explicit operator evidence is durably recorded",
+          "name": "clears LPR STOP only after explicit operator evidence is durably recorded",
           "kind": "normal"
         },
         {
           "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
-          "name": "rejects structured user-data resolution when the Recovery Seller STOP reason has conflicting provenance",
+          "name": "rejects structured user-data resolution when the Legacy Position Reducer STOP reason has conflicting provenance",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/record-safety-control-facts.test.js",
-          "name": "rejects user-data resolution when its reason is reserved for Recovery Seller STOP",
+          "name": "rejects reserved LPR STOP reasons from a user-data producer before persistence",
           "kind": "failure"
         },
         {
           "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
-          "name": "keeps Recovery Seller STOP reason with user-data provenance unresolved",
+          "name": "keeps Legacy Position Reducer STOP reason with user-data provenance unresolved",
           "kind": "failure"
         },
         {
@@ -2102,12 +2103,12 @@
       "invariants": [
         "Persist producer provenance for user-data blockers; do not resolve legacy or unknown-origin ACCOUNT blockers.",
         "Resolve only the exact active user-data ACCOUNT blocker set after an authoritative audit of every configured market, all orders/fills/balances and consistent accounting with zero discrepancies.",
-        "Commit resolution facts durably and verify projection/readback; remain BLOCKED until controlled restart and fresh authoritative account snapshot. Never reset Recovery Seller STOP through this path.",
+        "Commit resolution facts durably and verify projection/readback; remain BLOCKED until controlled restart and fresh authoritative account snapshot. Never reset Legacy Position Reducer STOP through this path.",
         "Authenticate the operator against the executing OS account and persist operator ID, authentication method, action ID, reason, exact target blocker set, and evidence digest in every OPERATOR_ACTION fact.",
         "Allow retries only for the exact same operator/action/reason/blocker-set/evidence tuple; resume partial multi-blocker appends and verify exact per-blocker durable readback.",
         "User-data ACCOUNT blockers cannot be resolved by generic reconciliation or legacy operator-action facts; the verified projector enforces structured operator metadata against the original raised producer.",
-        "Recovery Seller STOP uses its dedicated producer and resolver; legacy untagged facts retain that resolver by the reserved reason, while an explicit USER_DATA_EVENT_HANDLER producer always takes precedence over a colliding reason.",
-        "Classify Recovery Seller STOP only by its dedicated producer provenance; a colliding reason string from user-data events must remain under the user-data account-resolution contract."
+        "Legacy Position Reducer STOP uses its dedicated producer and resolver; legacy untagged facts retain that resolver by the reserved reason, while an explicit USER_DATA_EVENT_HANDLER producer always takes precedence over a colliding reason.",
+        "Classify Legacy Position Reducer STOP by its canonical producer/reason pair or the narrowly supported historical producer/untagged compatibility cases; a colliding reason string from user-data events must remain under the user-data account-resolution contract."
       ]
     },
     {
@@ -2489,8 +2490,8 @@
       ]
     },
     {
-      "id": "RECOVERY_SELLER_STOP_RESOLUTION",
-      "title": "Authenticated Recovery Seller STOP resolution and no-auto-resume boundary",
+      "id": "LEGACY_POSITION_REDUCER_STOP_RESOLUTION",
+      "title": "Authenticated Legacy Position Reducer STOP resolution and no-auto-resume boundary",
       "sourceModules": [
         "src/use-cases/strategies/recovery-seller/create-stop-workflow.js",
         "src/use-cases/strategies/recovery-seller/resolve-stop.js",
@@ -2505,76 +2506,106 @@
       "tests": [
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "clears RS STOP only after explicit operator evidence is durably recorded",
+          "name": "persists an LPR investment STOP before exposing the stopped state",
           "kind": "integration"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "keeps RS BUY and SELL admission blocked after durable STOP resolution",
+          "name": "restores historical Recovery Seller STOP facts only through the compatibility boundary",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
+          "name": "restores explicitly untagged historical Recovery Seller STOP facts only at the compatibility boundary",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
+          "name": "clears LPR STOP only after explicit operator evidence is durably recorded",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
+          "name": "keeps LPR BUY and SELL admission blocked after durable STOP resolution",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "rejects forged OS-account identity when resolving Recovery Seller STOP",
+          "name": "rejects forged OS-account identity when resolving Legacy Position Reducer STOP",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "rejects non-authoritative reconciliation evidence for Recovery Seller STOP resolution",
+          "name": "rejects non-authoritative reconciliation evidence for Legacy Position Reducer STOP resolution",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "rejects stale reconciliation evidence before resolving Recovery Seller STOP",
+          "name": "rejects stale reconciliation evidence before resolving Legacy Position Reducer STOP",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "rejects incomplete configured-market reconciliation before resolving Recovery Seller STOP",
+          "name": "rejects incomplete configured-market reconciliation before resolving Legacy Position Reducer STOP",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "rejects inconsistent accounting before resolving Recovery Seller STOP",
+          "name": "rejects inconsistent accounting before resolving Legacy Position Reducer STOP",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "requires cause-fixed acknowledgement before resolving Recovery Seller STOP",
+          "name": "requires cause-fixed acknowledgement before resolving Legacy Position Reducer STOP",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/record-safety-control-facts.test.js",
-          "name": "requires authenticated structured operator action to resolve Recovery Seller STOP",
+          "name": "requires authenticated structured operator action to resolve historical Recovery Seller STOP facts",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/record-safety-control-facts.test.js",
+          "name": "requires authenticated operator action for canonical Legacy Position Reducer STOP facts",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/record-safety-control-facts.test.js",
+          "name": "rejects historical STOP writes and mismatched canonical producer/reason pairs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/record-safety-control-facts.test.js",
+          "name": "rejects reserved LPR STOP reasons from a user-data producer before persistence",
+          "kind": "failure"
         },
         {
           "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
-          "name": "projects legacy and structured Recovery Seller STOP operator actions without account-wide bypass",
+          "name": "projects legacy and structured Legacy Position Reducer STOP operator actions without account-wide bypass",
           "kind": "integration"
         },
         {
-          "path": "src/application/operator/recovery-seller-stop-command.test.js",
-          "name": "authenticates the local OS account before attempting RS STOP resolution",
+          "path": "src/application/operator/legacy-position-reducer-stop-command.test.js",
+          "name": "authenticates the local OS account before attempting Legacy Position Reducer STOP resolution",
           "kind": "normal"
         },
         {
-          "path": "src/application/operator/recovery-seller-stop-command.test.js",
+          "path": "src/application/operator/legacy-position-reducer-stop-command.test.js",
           "name": "reports durable STOP resolution while keeping readiness blocked and not resuming",
           "kind": "normal"
         },
         {
-          "path": "src/application/operator/recovery-seller-stop-command.test.js",
+          "path": "src/application/operator/legacy-position-reducer-stop-command.test.js",
           "name": "rejects a mismatched OS account before reading evidence or creating the store",
           "kind": "failure"
         },
         {
-          "path": "src/application/operator/recovery-seller-stop-command.test.js",
+          "path": "src/application/operator/legacy-position-reducer-stop-command.test.js",
           "name": "rejects stale blocker identity without invoking the resolver",
           "kind": "failure"
         },
         {
-          "path": "src/application/operator/recovery-seller-stop-command.test.js",
+          "path": "src/application/operator/legacy-position-reducer-stop-command.test.js",
           "name": "requires explicit cause-fixed confirmation and rejects unknown authentication flags",
           "kind": "failure"
         },
@@ -2595,44 +2626,49 @@
         },
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.test.js",
-          "name": "latches Recovery Seller submission failures with canonical order identity",
+          "name": "latches Legacy Position Reducer submission failures with canonical order identity",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.test.js",
-          "name": "fails closed when Recovery Seller failure cannot reach the durable STOP workflow",
+          "name": "fails closed when Legacy Position Reducer failure cannot reach the durable STOP workflow",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.test.js",
-          "name": "returns the Conservative result unchanged when the market has no Recovery Seller route",
+          "name": "returns the Conservative result unchanged when the market has no Legacy Position Reducer route",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.test.js",
-          "name": "combines a successful Recovery Seller result for its explicitly owned market",
+          "name": "combines a successful Legacy Position Reducer result for its explicitly owned market",
           "kind": "normal"
         },
         {
           "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
-          "name": "Recovery Seller transition errors preserve stable codes and safe diagnostic context",
+          "name": "Legacy Position Reducer transition errors preserve stable codes and safe diagnostic context",
           "kind": "normal"
         },
         {
           "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
-          "name": "Recovery Seller STOP acknowledgement errors expose their stable failure identity",
+          "name": "Legacy Position Reducer STOP acknowledgement errors expose their stable failure identity",
           "kind": "normal"
         },
         {
           "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
-          "name": "Recovery Seller transition errors reject unregistered failure codes",
+          "name": "Legacy Position Reducer transition errors reject unregistered failure codes",
+          "kind": "failure"
+        },
+        {
+          "path": "src/infrastructure/operational-state/operational-state-record-validation.test.js",
+          "name": "rejects historical Recovery Seller STOP facts on append while preserving read-only replay validation",
           "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
       "limitation": "Offline resolution requires a trusted local OS-account principal and operator-reviewed authoritative account reconciliation. It records the exact action durably but does not clear in-process gates or resume execution; controlled restart with fresh reconciliation and PREFLIGHT remains a separate acceptance gate. The Telegram operator facade remains read-only.",
       "invariants": [
-        "Only a WeakSet-authenticated OS-account principal may resolve an RS STOP; copied identity fields are rejected.",
+        "Only a WeakSet-authenticated OS-account principal may resolve a Legacy Position Reducer STOP; copied identity fields are rejected.",
         "Resolution is durably recorded with operator/action/evidence metadata and the exact single blocker identity.",
         "Reconciliation must be fresh, authoritative, account-wide, cover every configured market, and contain zero unresolved orders/fills or balance discrepancies.",
         "Successful resolution keeps BUY and SELL admission closed in the current process; no order submission, runtime reset, restart, or auto-resume occurs.",
@@ -2640,8 +2676,8 @@
       ]
     },
     {
-      "id": "RECOVERY_SELLER_OFFLINE_BUY_REPLAY",
-      "title": "Offline Recovery Seller BUY replay and account reconciliation",
+      "id": "LEGACY_POSITION_REDUCER_OFFLINE_BUY_REPLAY",
+      "title": "Offline Legacy Position Reducer BUY replay and account reconciliation",
       "sourceModules": [
         "src/infrastructure/journal/project-harvester-journal-recovery.js",
         "src/use-cases/restore-harvester-journal-state.js",
@@ -2651,22 +2687,22 @@
       "tests": [
         {
           "path": "src/use-cases/audit-recovered-account-state.test.js",
-          "name": "replays terminal Recovery Seller BUY fills and includes their inventory in offline account audit",
+          "name": "replays terminal Legacy Position Reducer BUY fills and includes their inventory in offline account audit",
           "kind": "integration"
         },
         {
           "path": "src/use-cases/audit-recovered-account-state.test.js",
-          "name": "keeps Recovery Seller SELL fill replay deferred without mixed-sell allocation evidence",
+          "name": "keeps Legacy Position Reducer SELL fill replay deferred without mixed-sell allocation evidence",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/audit-recovered-account-state.test.js",
-          "name": "keeps an unresolved Recovery Seller BUY order deferred until canonical reconciliation",
+          "name": "keeps an unresolved Legacy Position Reducer BUY order deferred until canonical reconciliation",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/audit-recovered-account-state.test.js",
-          "name": "defers a FILLED Recovery Seller BUY when Journal fill evidence is incomplete",
+          "name": "defers a FILLED Legacy Position Reducer BUY when Journal fill evidence is incomplete",
           "kind": "failure"
         },
         {
@@ -2706,13 +2742,13 @@
         }
       ],
       "invariants": [
-        "Only acknowledged, terminal, fully owned RS BUY orders with exact order/fill identity and cumulative quantity are replayed offline.",
+        "Only acknowledged, terminal, fully owned LPR BUY orders with exact order/fill identity and cumulative quantity are replayed offline.",
         "Replay reconstructs Portfolio base quantity and quote cash flow; third-asset commission deltas require a captured baseline.",
-        "Active/UNKNOWN BUYs and incomplete or contradictory Journal evidence fail closed. RS SELL replay remains deferred without durable mixed-sell allocation evidence.",
-        "Offline replay is accounting-only; it never resolves RS STOP, authorizes controlled restart, or enables runtime restoration."
+        "Active/UNKNOWN BUYs and incomplete or contradictory Journal evidence fail closed. LPR SELL replay remains deferred without durable mixed-sell allocation evidence.",
+        "Offline replay is accounting-only; it never resolves LPR STOP, authorizes controlled restart, or enables runtime restoration."
       ],
       "runtimeStatus": "offline-only",
-      "limitation": "Offline Journal/account reconciliation only; active or UNKNOWN orders require canonical reconciliation, RS SELL allocation is deferred, and this path cannot resolve STOP or authorize controlled restart."
+      "limitation": "Offline Journal/account reconciliation only; active or UNKNOWN orders require canonical reconciliation, LPR SELL allocation is deferred, and this path cannot resolve STOP or authorize controlled restart."
     },
     {
       "id": "AGGRESSIVE_PER_BUY_SELL_PLANNING",
@@ -3287,7 +3323,7 @@
         },
         {
           "path": "src/use-cases/create-latest-transition-evaluator.test.js",
-          "name": "rejects GC execution routes that overlap Conservative or Recovery Seller",
+          "name": "rejects GC execution routes that overlap Conservative or Legacy Position Reducer",
           "kind": "failure"
         },
         {
@@ -3577,7 +3613,7 @@
         }
       ],
       "invariants": [
-        "Grid runtime state is an immutable value stored in an account-local Map, isolated from CG and RS state.",
+        "Grid runtime state is an immutable value stored in an account-local Map, isolated from CG and LPR state.",
         "One fixed grid anchor may be captured only once at the start of an empty GRID cycle after complete reservation reconciliation.",
         "New BUY reservations require complete state, a captured anchor, GRID mode, an unoccupied level and positive exact quote commitment; quote reservation totals are derived with decimal arithmetic.",
         "Broker acknowledgement and BUY fill identity use canonical brokerOrderId only. clientOrderId is not accepted as ownership identity; a fill arriving before the acknowledgement may bind the canonical brokerOrderId.",
@@ -3586,7 +3622,7 @@
         "RECOVERY mode is sticky. A new GRID cycle and anchor are allowed only after authoritative recovery completion with no active lots or BUY reservations.",
         "BUY fill replay is idempotent only when the reservation, canonical brokerOrderId, lot identity and remaining quote commitment facts match; unseen fills after terminal release fail closed.",
         "The Portfolio workflow reads and transitions GC grid state through an account-local Map, serializing every transition on the same account updateQueue as Portfolio accounting.",
-        "An enabled GC pair is dispatched through an independent latest-transition evaluator before CG or RS evaluation; a symbol cannot overlap GC with CG or RS routes.",
+        "An enabled GC pair is dispatched through an independent latest-transition evaluator before CG or LPR evaluation; a symbol cannot overlap GC with CG or LPR routes.",
         "The GC evaluator receives only GC-owned active orders, the account-local grid state and per-BUY inventory basis ledger, plus supported exchange market rules.",
         "The GC evaluator reuses account readiness, pause, unowned-open-order, fresh-price and shutdown-recovery gates. Eligible grid BUY plans are submitted only after all planned levels are atomically reserved; reservationId is the explicit clientOrderId and accepted acknowledgements record canonical brokerOrderId. Any other strategy blocker suppresses submission.",
         "Engine composition rejects non-empty GC pair routes until the explicit runtime acceptance flag is true; canonical GC enabled config and runtime acceptance constant remain false.",
@@ -3805,8 +3841,8 @@
       ]
     },
     {
-      "id": "RECOVERY_SELLER_ORDER_SUBMISSION_OWNERSHIP",
-      "title": "Recovery Seller order callbacks preserve canonical strategy, Position and cycle ownership",
+      "id": "LEGACY_POSITION_REDUCER_ORDER_SUBMISSION_OWNERSHIP",
+      "title": "Legacy Position Reducer order callbacks preserve canonical strategy, Position and cycle ownership",
       "sourceModules": [
         "src/domain/orders/order-registry.js",
         "src/domain/orders/order-ownership.js",
@@ -3818,7 +3854,7 @@
       "tests": [
         {
           "path": "src/use-cases/strategies/recovery-seller/order-callbacks.test.js",
-          "name": "registers pending RS order ownership and preserves it through broker acknowledgement",
+          "name": "registers pending LPR order ownership and preserves it through broker acknowledgement",
           "kind": "normal"
         },
         {
@@ -3828,7 +3864,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/order-callbacks.test.js",
-          "name": "removes a rejected pending RS order and its ownership without retaining a false active order",
+          "name": "removes a rejected pending LPR order and its ownership without retaining a false active order",
           "kind": "normal"
         },
         {
@@ -3838,29 +3874,32 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/order-callbacks.test.js",
-          "name": "rejects pending RS orders without complete strategy and cycle ownership",
+          "name": "rejects pending LPR orders without complete strategy and cycle ownership",
           "kind": "failure"
         },
         {
           "path": "test/scenarios/recovery-seller/runtime/rs-runtime-sell-submission-001-production-recovery-seller-runtime-submits-one/execution.test.js",
-          "name": "RS-RUNTIME-SELL-SUBMISSION-001 executes its canonical production Recovery Seller runtime behavior through HSR",
+          "name": "RS-RUNTIME-SELL-SUBMISSION-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR",
           "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
       "invariants": [
-        "Register pending RS orders with immutable strategy, Position, purpose and cycle ownership before submission.",
+        "Register pending LPR orders with immutable strategy, Position, purpose and cycle ownership before submission.",
         "Broker acknowledgement adds canonical broker identity without changing the original client identity or ownership.",
         "UNKNOWN submission outcomes retain the order and ownership until authoritative reconciliation; they must not be treated as rejection or resubmitted.",
         "Definitive rejection and registered deferral remove pending order and ownership together; unregistered deferral must not mutate registry state."
       ]
     },
     {
-      "id": "RECOVERY_SELLER_ACCOUNTING_AND_RECONCILIATION",
-      "title": "Recovery Seller BUY accounting, terminal mixed-SELL reconciliation and shared account serialization",
+      "id": "LEGACY_POSITION_REDUCER_ACCOUNTING_AND_RECONCILIATION",
+      "title": "Legacy Position Reducer BUY accounting, terminal mixed-SELL reconciliation and shared account serialization",
       "sourceModules": [
         "src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
-        "src/use-cases/strategies/recovery-seller/record-mixed-sell-reconciled.js"
+        "src/use-cases/strategies/recovery-seller/record-mixed-sell-reconciled.js",
+        "src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js",
+        "src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js",
+        "src/domain/strategies/recovery-seller/legacy-accounting-state.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -3876,12 +3915,12 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "reserves one durable RS SELL per cycle before shared order registration",
+          "name": "reserves one durable LPR SELL per cycle before shared order registration",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "commits reconciled RS projections and releases the shared SELL reservation atomically",
+          "name": "commits reconciled LPR projections and releases the shared SELL reservation atomically",
           "kind": "normal"
         },
         {
@@ -3896,12 +3935,12 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "treats a repeated terminal RS accounting event as an exact no-op",
+          "name": "treats a repeated terminal LPR accounting event as an exact no-op",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "applies RS BUY fills to the registered Position exactly once and rejects mismatched order identity",
+          "name": "applies LPR BUY fills to the registered Position exactly once and rejects mismatched order identity",
           "kind": "failure"
         },
         {
@@ -3911,37 +3950,37 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "persists a BUY execution fact before publishing RS Portfolio accounting",
+          "name": "persists a BUY execution fact before publishing LPR Portfolio accounting",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "does not publish RS BUY accounting when the durable execution-fill append fails",
+          "name": "does not publish LPR BUY accounting when the durable execution-fill append fails",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "commits a zero-fill REJECTED Recovery Seller SELL as reconciled UNRESOLVED",
+          "name": "commits a zero-fill REJECTED Legacy Position Reducer SELL as reconciled UNRESOLVED",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "accounts concurrent CG and RS fills on the same market without cross-attribution",
+          "name": "accounts concurrent CG and LPR fills on the same market without cross-attribution",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "accounts concurrent CG and RS fills on different markets within one account",
+          "name": "accounts concurrent CG and LPR fills on different markets within one account",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "Conservative and RS accounting workflows can share one serialized account Portfolio",
+          "name": "Conservative and LPR accounting workflows can share one serialized account Portfolio",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/record-mixed-sell-reconciled.test.js",
-          "name": "persists a durable reconciliation boundary for the exact terminal RS SELL and fill set",
+          "name": "persists a durable reconciliation boundary for the exact terminal LPR SELL and fill set",
           "kind": "normal"
         },
         {
@@ -3957,25 +3996,31 @@
       ],
       "runtimeStatus": "active",
       "invariants": [
-        "Recovery Seller BUY fills are applied only to the registered RS Position and are idempotent by canonical fill identity.",
+        "Legacy Position Reducer BUY fills are applied only to the registered LPR Position and are idempotent by canonical fill identity.",
         "BUY execution facts are durably committed before Portfolio accounting is published.",
         "A terminal mixed SELL reconciliation commits canonical fill allocation, Portfolio/legacy projections, cycle state and reservation release atomically.",
         "Only actual canonical fills change accounting; zero-fill terminal transitions must not claim fill accounting was applied.",
-        "CG and RS workflows serialize through one account Portfolio without cross-attribution or duplicate application."
+        "CG and LPR workflows serialize through one account Portfolio without cross-attribution or duplicate application."
       ]
     },
     {
-      "id": "RECOVERY_SELLER_RUNTIME_EVALUATION",
-      "title": "Recovery Seller runtime snapshot, transition evaluation and single-cycle order decisions",
+      "id": "LEGACY_POSITION_REDUCER_RUNTIME_EVALUATION",
+      "title": "Legacy Position Reducer runtime snapshot, transition evaluation and single-cycle order decisions",
       "sourceModules": [
         "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js",
-        "src/use-cases/strategies/recovery-seller/create-transition-evaluator.js"
+        "src/use-cases/strategies/recovery-seller/create-transition-evaluator.js",
+        "src/domain/strategies/recovery-seller/calculate-profitability.js",
+        "src/domain/strategies/recovery-seller/calculate-sell-plan.js",
+        "src/domain/strategies/recovery-seller/evaluate-sell-decision.js",
+        "src/domain/strategies/recovery-seller/lifecycle-decision.js",
+        "src/domain/strategies/recovery-seller/lifecycle-state.js",
+        "src/domain/strategies/recovery-seller/stop-decision.js"
       ],
       "integrationRequired": true,
       "tests": [
         {
           "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
-          "name": "logs the production Recovery Seller snapshot before policy evaluation",
+          "name": "logs the production Legacy Position Reducer snapshot before policy evaluation",
           "kind": "normal"
         },
         {
@@ -4000,7 +4045,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
-          "name": "skips symbols without an enabled Recovery Seller pair",
+          "name": "skips symbols without an enabled Legacy Position Reducer pair",
           "kind": "failure"
         },
         {
@@ -4010,7 +4055,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
-          "name": "keeps RS SELL admission closed while STOP persistence is pending",
+          "name": "keeps LPR SELL admission closed while STOP persistence is pending",
           "kind": "failure"
         },
         {
@@ -4030,7 +4075,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-transition-evaluator.test.js",
-          "name": "allows an eligible first SELL while the RS STOP blocks new BUY spending",
+          "name": "allows an eligible first SELL while the LPR STOP blocks new BUY spending",
           "kind": "failure"
         },
         {
@@ -4045,21 +4090,21 @@
         },
         {
           "path": "test/scenarios/recovery-seller/runtime/rs-runtime-sell-dispatch-001-production-recovery-seller-runtime-evaluator-s/execution.test.js",
-          "name": "RS-RUNTIME-SELL-DISPATCH-001 executes its canonical production Recovery Seller runtime behavior through HSR",
+          "name": "RS-RUNTIME-SELL-DISPATCH-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR",
           "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
       "invariants": [
         "Runtime evaluation consumes canonical market, account, STOP and order state; it does not reconstruct or infer strategy ownership.",
-        "RS BUY and SELL decisions remain separate domain policies and use the same canonical single-cycle reservation contract.",
+        "LPR BUY and SELL decisions remain separate domain policies and use the same canonical single-cycle reservation contract.",
         "A filled recovery BUY can create only one reserved mixed SELL; duplicate transition attempts must not create a second SELL.",
         "Missing/stale prices, paused or unreconciled state, active orders and unverified STOP persistence fail closed."
       ]
     },
     {
-      "id": "RS_SINGLE_ACTIVE_SELL_RECALCULATION",
-      "title": "Recovery Seller keeps one active SELL and recalculates coverage after each confirmed BUY fill",
+      "id": "LEGACY_POSITION_REDUCER_SINGLE_ACTIVE_SELL_RECALCULATION",
+      "title": "Legacy Position Reducer keeps one active SELL and recalculates coverage after each confirmed BUY fill",
       "sourceModules": [
         "src/bootstrap/start-harvester.js",
         "src/bootstrap/user-data/create-user-data-event-handler.js",
@@ -4115,7 +4160,7 @@
           "kind": "integration"
         },
         {
-          "path": "src/bootstrap/create-recovery-seller-runtime-dispatch.test.js",
+          "path": "src/bootstrap/create-legacy-position-reducer-runtime-dispatch.test.js",
           "name": "retains market runtime dependencies for the post-fill SELL-plan preview",
           "kind": "normal"
         },
@@ -4176,12 +4221,12 @@
         },
         {
           "path": "test/scenarios/recovery-seller/market-tick-buy-fill/second-partial-fill/execution.test.js",
-          "name": "RS-RUNTIME-GRAPH-005 proves rs buy receives a second partial fill through the production Harvester runtime",
+          "name": "RS-RUNTIME-GRAPH-005 proves LPR BUY receives a second partial fill through the production Harvester runtime",
           "kind": "integration"
         },
         {
           "path": "test/scenarios/recovery-seller/market-tick-buy-fill/completed-after-partial-fills/execution.test.js",
-          "name": "RS-RUNTIME-GRAPH-006 proves rs buy completes after multiple partial fills through the production Harvester runtime",
+          "name": "RS-RUNTIME-GRAPH-006 proves LPR BUY completes after multiple partial fills through the production Harvester runtime",
           "kind": "integration"
         },
         {
@@ -4196,7 +4241,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-order-event-workflow.test.js",
-          "name": "returns an explicit non-terminal result for an owned Recovery Seller BUY order",
+          "name": "returns an explicit non-terminal result for an owned Legacy Position Reducer BUY order",
           "kind": "normal"
         },
         {
@@ -4206,12 +4251,12 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.test.js",
-          "name": "fails closed when more than one active SELL belongs to the same Recovery Seller Position",
+          "name": "fails closed when more than one active SELL belongs to the same Legacy Position Reducer Position",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.test.js",
-          "name": "classifies terminal Recovery Seller order states explicitly",
+          "name": "classifies terminal Legacy Position Reducer order states explicitly",
           "kind": "normal"
         },
         {
@@ -4246,17 +4291,17 @@
         },
         {
           "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
-          "name": "Recovery Seller transition errors preserve stable codes and safe diagnostic context",
+          "name": "Legacy Position Reducer transition errors preserve stable codes and safe diagnostic context",
           "kind": "normal"
         },
         {
           "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
-          "name": "Recovery Seller STOP acknowledgement errors expose their stable failure identity",
+          "name": "Legacy Position Reducer STOP acknowledgement errors expose their stable failure identity",
           "kind": "normal"
         },
         {
           "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
-          "name": "Recovery Seller transition errors reject unregistered failure codes",
+          "name": "Legacy Position Reducer transition errors reject unregistered failure codes",
           "kind": "failure"
         },
         {
@@ -4331,20 +4376,67 @@
         },
         {
           "path": "test/scenarios/recovery-seller/market-tick-buy-fill/canceled-after-partial-fill/execution.test.js",
-          "name": "RS-RUNTIME-GRAPH-007 proves rs buy is canceled after a partial fill through the production Harvester runtime",
+          "name": "RS-RUNTIME-GRAPH-007 proves LPR BUY is canceled after a partial fill through the production Harvester runtime",
           "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
       "invariants": [
-        "A Recovery Seller Position has at most one active recovery SELL; another active SELL cannot be submitted while its predecessor is unresolved.",
+        "A Legacy Position Reducer Position has at most one active recovery SELL; another active SELL cannot be submitted while its predecessor is unresolved.",
         "Every confirmed BUY fill recalculates required SELL coverage from canonical net inventory, actual fees, broker filters, reservations and profitability gates without canceling the still-open BUY.",
         "When the required SELL quantity changes, cancel and authoritatively reconcile the current SELL, including racing fills and commissions, before submitting the replacement.",
         "Unknown cancellation or submission outcomes preserve the original order identity and reservation and fail closed.",
-        "When a refreshed SELL target has no eligible replacement, durably latch Recovery Seller STOP and retain the existing active SELL and original BUY; never cancel coverage.",
+        "When a refreshed SELL target has no eligible replacement, durably latch Legacy Position Reducer STOP and retain the existing active SELL and original BUY; never cancel coverage.",
         "A failed durable SELL-intent persistence attempt before order registration must latch the run-local account STOP without registering an active UNKNOWN order or invoking the broker.",
         "SELL-plan preview uses a valid hypothetical ACCUMULATING cycle with prior SELL identity and terminal fields cleared, without mutating persisted cycle state or reservation.",
         "Post-fill SELL-plan preview merges event and last-runtime price maps so an empty event state cannot erase the latest fresh market price."
+      ]
+    },
+    {
+      "id": "LEGACY_POSITION_REDUCER_MIXED_SELL_ACCOUNTING",
+      "title": "Legacy Position Reducer mixed SELL allocation, reconciliation and atomic accounting projections",
+      "sourceModules": [
+        "src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.js"
+      ],
+      "integrationRequired": true,
+      "tests": [
+        {
+          "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.test.js",
+          "name": "commits a fully reconciled mixed SELL to recovery and legacy projections together",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.test.js",
+          "name": "commits every partial canonical Fill only after the complete terminal order reconciles",
+          "kind": "integration"
+        },
+        {
+          "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.test.js",
+          "name": "treats a repeated complete mixed SELL accounting commit as an exact no-op",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.test.js",
+          "name": "rejects a partial projection replay instead of silently repairing split accounting history",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
+          "name": "commits reconciled LPR projections and releases the shared SELL reservation atomically",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/recovery-seller/buy-sell-buy/production-simple-cycle/execution.test.js",
+          "name": "RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation",
+          "kind": "integration"
+        }
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "Reconcile terminal mixed SELL accounting from canonical Fill history and the registered allocation plan.",
+        "Commit recovery and legacy accounting projections atomically only after durable reconciliation succeeds.",
+        "A duplicate terminal mixed SELL replay is an exact no-op; split projection history fails closed.",
+        "Debit only the configured legacy slice and preserve the remaining legacy quantity after the recovery cycle closes."
       ]
     }
   ],
@@ -4361,7 +4453,7 @@
       "branches": 83.22,
       "functions": 96
     },
-    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Recovery Seller STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Recovery Seller BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: aggressive-strategy.js 95.05/89.61/100; aggressive-inventory-basis.js 90.76/71.11/96.97; aggressive-sell-plan.js 100/100/100; resolve-aggressive-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors. The eight new Recovery Seller modules introduced by PR #2105 are baselined from exact implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); their measured module values and policy floors are recorded individually in moduleCoverage because they do not exist in the develop baseline."
+    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Legacy Position Reducer STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Legacy Position Reducer BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: aggressive-strategy.js 95.05/89.61/100; aggressive-inventory-basis.js 90.76/71.11/96.97; aggressive-sell-plan.js 100/100/100; resolve-aggressive-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors. The eight modules now owned by Legacy Position Reducer (introduced under the historical Recovery Seller name by PR #2105) are baselined from exact implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); their measured module values and policy floors are recorded individually in moduleCoverage because they do not exist in the develop baseline."
   },
   "moduleCoverage": [
     {
@@ -5329,6 +5421,36 @@
       }
     },
     {
+      "path": "src/domain/strategies/recovery-seller/calculate-profitability.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/calculate-sell-plan.js",
+      "baseline": {
+        "lines": 99.04,
+        "branches": 94.23,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
       "path": "src/domain/strategies/recovery-seller/cycle-state.js",
       "baseline": {
         "lines": 93.21,
@@ -5369,6 +5491,96 @@
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
+      "path": "src/domain/strategies/recovery-seller/evaluate-sell-decision.js",
+      "baseline": {
+        "lines": 97.46,
+        "branches": 92.41,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/lifecycle-decision.js",
+      "baseline": {
+        "lines": 89.6,
+        "branches": 86.27,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 85,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/lifecycle-state.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.js",
+      "baseline": {
+        "lines": 82.77,
+        "branches": 75,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "e80d999f315c7027b19faa40d226206844492fba",
+      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage workflow run 48600254680, Harvester job 149344472508. The source blob is unchanged at the current PR head."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js",
+      "baseline": {
+        "lines": 97.71,
+        "branches": 92.86,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js",
+      "baseline": {
+        "lines": 87.3,
+        "branches": 80.77,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 80,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
       "path": "src/domain/strategies/recovery-seller/recovery-seller-accounting-error.js",
       "baseline": {
         "lines": 100,
@@ -5404,6 +5616,21 @@
         "lines": 100,
         "branches": 81.82,
         "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/stop-decision.js",
+      "baseline": {
+        "lines": 98.09,
+        "branches": 95.08,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
@@ -5992,6 +6219,21 @@
         "branches": 90.53,
         "functions": 100
       }
+    },
+    {
+      "path": "src/use-cases/record-order-submission-outcome.js",
+      "baseline": {
+        "lines": 91.81,
+        "branches": 78.79,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
       "path": "src/use-cases/record-safety-control-facts.js",
@@ -6880,6 +7122,21 @@
         "branches": 92.45,
         "functions": 100
       }
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/legacy-accounting-state.js",
+      "baseline": {
+        "lines": 92.43,
+        "branches": 72.22,
+        "functions": 93.33
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 70,
+        "functions": 90
+      },
+      "baselineRevision": "e80d999f315c7027b19faa40d226206844492fba",
+      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage run 48600254680, Harvester job 149344472508; module was not present in the existing measured module inventory."
     }
   ],
   "runtimeScope": {
@@ -6891,7 +7148,7 @@
     "recoverySellerStrategyEnabled": true,
     "recoverySellerConfiguredPairCount": 1,
     "notes": [
-      "The current default configuration enables Recovery Seller with LINEAUSDT routed to TESTNET.",
+      "The current default configuration enables Legacy Position Reducer with LINEAUSDT routed to TESTNET.",
       "Conservative remains enabled independently; Conservative restart restoration remains disabled.",
       "The contract includes 41 critical modules shared with safety/recovery runtime responsibilities; coverage is measured and gated independently from strategy activation.",
       "Process-restart restoration remains disabled; the operational-state crash matrix is offline evidence only."

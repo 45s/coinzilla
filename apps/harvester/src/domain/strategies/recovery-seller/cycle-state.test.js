@@ -1,16 +1,16 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  createRecoverySellerCycleState,
-  markRecoverySellerCycleSellUnknown,
-  recordRecoverySellerCycleSellSubmission,
-  reconcileRecoverySellerCycleSell,
-  startNextRecoverySellerCycle,
+  createLegacyPositionReducerCycleState,
+  markLegacyPositionReducerCycleSellUnknown,
+  recordLegacyPositionReducerCycleSellSubmission,
+  reconcileLegacyPositionReducerCycleSell,
+  startNextLegacyPositionReducerCycle,
 } from "./cycle-state.js"
 
 function submittedCycle() {
-  return recordRecoverySellerCycleSellSubmission({
-    state: createRecoverySellerCycleState({
+  return recordLegacyPositionReducerCycleSellSubmission({
+    state: createLegacyPositionReducerCycleState({
       cycleId: "rs-cycle-1",
       positionId: "rs-position-1",
     }),
@@ -21,7 +21,7 @@ function submittedCycle() {
 }
 
 test("creates an immutable accumulating cycle before its single SELL is submitted", () => {
-  const state = createRecoverySellerCycleState({
+  const state = createLegacyPositionReducerCycleState({
     cycleId: "rs-cycle-1",
     positionId: "rs-position-1",
   })
@@ -47,7 +47,7 @@ test("allows only one active SELL and permits a replacement after terminal recon
   assert.deepEqual(state.sellOrderIdentity, {
     clientOrderId: "rs-sell-1",
   }, "The cycle must retain the original client order identity.")
-  const canceled = reconcileRecoverySellerCycleSell({
+  const canceled = reconcileLegacyPositionReducerCycleSell({
     state,
     orderIdentity: { clientOrderId: "rs-sell-1" },
     terminalOrderStatus: "CANCELED",
@@ -55,7 +55,7 @@ test("allows only one active SELL and permits a replacement after terminal recon
     profitabilityEligible: true,
     replacementAuthorized: true,
   })
-  const replacement = recordRecoverySellerCycleSellSubmission({
+  const replacement = recordLegacyPositionReducerCycleSellSubmission({
     state: canceled,
     orderIdentity: { clientOrderId: "rs-sell-2" },
   })
@@ -69,7 +69,7 @@ test("allows only one active SELL and permits a replacement after terminal recon
 
 test("retains the original SELL identity when submission acknowledgement is unknown", () => {
   const submitted = submittedCycle()
-  const unresolved = markRecoverySellerCycleSellUnknown({
+  const unresolved = markLegacyPositionReducerCycleSellUnknown({
     state: submitted,
   })
 
@@ -82,7 +82,7 @@ test("retains the original SELL identity when submission acknowledgement is unkn
 })
 
 test("closes a cycle only after a fully reconciled FILLED SELL passes all applicable profitability gates", () => {
-  const state = reconcileRecoverySellerCycleSell({
+  const state = reconcileLegacyPositionReducerCycleSell({
     state: submittedCycle(),
     orderIdentity: {
       clientOrderId: "rs-sell-1",
@@ -102,7 +102,7 @@ test("closes a cycle only after a fully reconciled FILLED SELL passes all applic
 
 test("releases the active SELL slot only for an explicitly authorized profitable replacement", () => {
   for (const terminalOrderStatus of ["CANCELED", "REJECTED", "EXPIRED"]) {
-    const state = reconcileRecoverySellerCycleSell({
+    const state = reconcileLegacyPositionReducerCycleSell({
       state: submittedCycle(),
       orderIdentity: {
         clientOrderId: "rs-sell-1",
@@ -123,7 +123,7 @@ test("releases the active SELL slot only for an explicitly authorized profitable
 })
 
 test("keeps an unexpected canceled SELL unresolved without replacement authorization", () => {
-  const state = reconcileRecoverySellerCycleSell({
+  const state = reconcileLegacyPositionReducerCycleSell({
     state: submittedCycle(),
     orderIdentity: { clientOrderId: "rs-sell-1" },
     terminalOrderStatus: "CANCELED",
@@ -137,7 +137,7 @@ test("keeps an unexpected canceled SELL unresolved without replacement authoriza
 })
 
 test("keeps a FILLED SELL unresolved when profitability fails", () => {
-  const state = reconcileRecoverySellerCycleSell({
+  const state = reconcileLegacyPositionReducerCycleSell({
     state: submittedCycle(),
     orderIdentity: { clientOrderId: "rs-sell-1" },
     terminalOrderStatus: "FILLED",
@@ -149,7 +149,7 @@ test("keeps a FILLED SELL unresolved when profitability fails", () => {
 })
 
 test("keeps a FILLED SELL unresolved when any applicable profitability gate fails", () => {
-  const state = reconcileRecoverySellerCycleSell({
+  const state = reconcileLegacyPositionReducerCycleSell({
     state: submittedCycle(),
     orderIdentity: {
       clientOrderId: "rs-sell-1",
@@ -166,7 +166,7 @@ test("keeps a FILLED SELL unresolved when any applicable profitability gate fail
 })
 
 test("retains the cycle in reconciliation when terminal fill history is incomplete", () => {
-  const state = reconcileRecoverySellerCycleSell({
+  const state = reconcileLegacyPositionReducerCycleSell({
     state: submittedCycle(),
     orderIdentity: {
       clientOrderId: "rs-sell-1",
@@ -183,7 +183,7 @@ test("retains the cycle in reconciliation when terminal fill history is incomple
 })
 
 test("starts a new recovery cycle only from a closed, profitable and reconciled prior cycle", () => {
-  const closed = reconcileRecoverySellerCycleSell({
+  const closed = reconcileLegacyPositionReducerCycleSell({
     state: submittedCycle(),
     orderIdentity: {
       clientOrderId: "rs-sell-1",
@@ -192,7 +192,7 @@ test("starts a new recovery cycle only from a closed, profitable and reconciled 
     reconciliationComplete: true,
     profitabilityEligible: true,
   })
-  const next = startNextRecoverySellerCycle({
+  const next = startNextLegacyPositionReducerCycle({
     previousState: closed,
     nextCycleId: "rs-cycle-2",
   })
@@ -203,7 +203,7 @@ test("starts a new recovery cycle only from a closed, profitable and reconciled 
     "A new cycle must have a distinct stable identity.")
   assert.equal(next.status, "ACCUMULATING",
     "A new BUY accumulation cycle may start only after the previous cycle closed successfully.")
-  const canceled = reconcileRecoverySellerCycleSell({
+  const canceled = reconcileLegacyPositionReducerCycleSell({
     state: submittedCycle(),
     orderIdentity: { clientOrderId: "rs-sell-1" },
     terminalOrderStatus: "CANCELED",
@@ -218,7 +218,7 @@ test("starts a new recovery cycle only from a closed, profitable and reconciled 
 
 test("rejects mismatched order identity and incomplete terminal evidence", () => {
   assert.throws(
-    () => reconcileRecoverySellerCycleSell({
+    () => reconcileLegacyPositionReducerCycleSell({
       state: submittedCycle(),
       orderIdentity: {
         clientOrderId: "another-order",
@@ -230,7 +230,7 @@ test("rejects mismatched order identity and incomplete terminal evidence", () =>
     /does not match the cycle SELL identity/,
     "A different order must never close the cycle.")
   assert.throws(
-    () => reconcileRecoverySellerCycleSell({
+    () => reconcileLegacyPositionReducerCycleSell({
       state: submittedCycle(),
       orderIdentity: {
         clientOrderId: "rs-sell-1",
@@ -246,7 +246,7 @@ test("rejects mismatched order identity and incomplete terminal evidence", () =>
 
 test("requires a stable Position identity for every recovery cycle", () => {
   assert.throws(
-    () => createRecoverySellerCycleState({
+    () => createLegacyPositionReducerCycleState({
       cycleId: "rs-cycle-missing-position",
       positionId: "",
     }),
@@ -257,7 +257,7 @@ test("requires a stable Position identity for every recovery cycle", () => {
 
 
 test("allows an explicitly preallocated new Position identity for a later recovery cycle", () => {
-  const closed = reconcileRecoverySellerCycleSell({
+  const closed = reconcileLegacyPositionReducerCycleSell({
     state: submittedCycle(),
     orderIdentity: {
       clientOrderId: "rs-sell-1",
@@ -266,7 +266,7 @@ test("allows an explicitly preallocated new Position identity for a later recove
     reconciliationComplete: true,
     profitabilityEligible: true,
   })
-  const next = startNextRecoverySellerCycle({
+  const next = startNextLegacyPositionReducerCycle({
     previousState: closed,
     nextCycleId: "rs-cycle-2",
     nextPositionId: "rs-position-2",

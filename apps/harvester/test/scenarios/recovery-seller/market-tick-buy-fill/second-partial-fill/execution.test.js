@@ -4,7 +4,7 @@ import { subtractDecimal } from "@coinzilla/utils"
 import { executeWithHsrAndAssertBuyLifecycleGraph } from "../assert-buy-lifecycle-graph.js"
 import { recoverySellerGraphBuyLifecycle005Scenario as scenario } from "./scenario.js"
 
-test("RS-RUNTIME-GRAPH-005 proves rs buy receives a second partial fill through the production Harvester runtime", async () => {
+test("RS-RUNTIME-GRAPH-005 proves LPR BUY receives a second partial fill through the production Harvester runtime", async () => {
   const { finalBusinessState, finalBuyOrder } = await executeWithHsrAndAssertBuyLifecycleGraph({
     scenario,
     expectedEvents:

@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Market, Money, Quantity } from "@coinzilla/entities"
 import { OrderRegistry } from "./order-registry.js"
+import { StrategyId } from "../strategies/strategy-ids.js"
 
 const baseAsset = new Asset({ id: "doge",
 code: "DOGE" })
@@ -929,7 +930,7 @@ function createCanceledRSSellRegistry() {
   }
 }
 
-test("retains RS ownership through pending registration, acknowledgement, fills, cancellation and replay", () => {
+test("normalizes historical LPR ownership to LPR through registration, fills, cancellation and replay", () => {
   const buy = createFilledRSBuyRegistry()
   assert.deepEqual(buy.acknowledgedRegistry.getOwnership({ brokerOrderId: "rs-broker-buy" }).positionId, "rs-position-1")
   assert.equal(buy.partialRegistry.getOwnership({ clientOrderId: buy.clientOrderId }).cycleId, "rs-cycle-1")
@@ -938,6 +939,7 @@ test("retains RS ownership through pending registration, acknowledgement, fills,
     clientOrderId: buy.clientOrderId,
     brokerOrderId: "rs-broker-buy",
     ...buy.ownership,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
   const sell = createCanceledRSSellRegistry()
@@ -948,6 +950,7 @@ test("retains RS ownership through pending registration, acknowledgement, fills,
     clientOrderId: sell.clientOrderId,
     brokerOrderId: "rs-broker-sell",
     ...sell.ownership,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
   const replayed = new OrderRegistry({

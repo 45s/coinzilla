@@ -33,14 +33,14 @@ function createBookTicker({ symbol, price, priceIncrement, timestamp }) {
   }
 }
 
-export function evaluateRecoverySellerProductionGraphGuard({
+export function evaluateLegacyPositionReducerProductionGraphGuard({
   guard,
   input,
   context,
 }) {
   const scenarioContext = context?.scenarioContext
   const orders = scenarioContext
-    ? projectRecoverySellerGraphOrders({ scenarioContext })
+    ? projectLegacyPositionReducerGraphOrders({ scenarioContext })
     : []
   const buyOrder = findScenarioOrder({
     scenarioContext,
@@ -77,7 +77,7 @@ function getGraphExecutionState(scenarioContext) {
   if (!executionState) {
     executionState = {
       userDataEventStates: [],
-      pendingRecoverySellerSellFillIds: [],
+      pendingLegacyPositionReducerSellFillIds: [],
     }
     graphExecutionStateByScenarioContext.set(scenarioContext, executionState)
   }
@@ -108,12 +108,12 @@ const RECOVERY_SELLER_TRACE_FIELDS = Object.freeze([
   "decision",
 ])
 
-function isRecoverySellerTraceRecord(record) {
-  return record?.message?.includes("Harvester Recovery Seller evaluation") ||
-    record?.message === "Harvester Recovery Seller runtime snapshot"
+function isLegacyPositionReducerTraceRecord(record) {
+  return record?.message?.includes("Harvester Legacy Position Reducer evaluation") ||
+    record?.message === "Harvester Legacy Position Reducer runtime snapshot"
 }
 
-function createRecoverySellerEvaluationTraceEntry({ record }) {
+function createLegacyPositionReducerEvaluationTraceEntry({ record }) {
   const entry = { message: record.message }
   for (const field of RECOVERY_SELLER_TRACE_FIELDS) {
     entry[field] = record[field] ?? null
@@ -121,14 +121,14 @@ function createRecoverySellerEvaluationTraceEntry({ record }) {
   return entry
 }
 
-function summarizeRecoverySellerEvaluationTrace({ scenarioContext }) {
+function summarizeLegacyPositionReducerEvaluationTrace({ scenarioContext }) {
   return scenarioContext.loggerRecords
-    .filter(({ record }) => isRecoverySellerTraceRecord(record))
-    .map(createRecoverySellerEvaluationTraceEntry)
+    .filter(({ record }) => isLegacyPositionReducerTraceRecord(record))
+    .map(createLegacyPositionReducerEvaluationTraceEntry)
 }
-function summarizeRecoverySellerRuntimeState({ harvester, scenarioContext }) {
+function summarizeLegacyPositionReducerRuntimeState({ harvester, scenarioContext }) {
   const recoveryBuySubmissions = scenarioContext.submissions.filter((submission) =>
-    submission.strategyId === "RS_recoverySeller" && submission.side === "BUY")
+    submission.strategyId === "legacy-position-reducer" && submission.side === "BUY")
   return {
     recoveryBuyOwnership: recoveryBuySubmissions.map((submission) => {
       const clientOrderId = submission.acknowledgedOrder?.clientOrderId ??
@@ -269,7 +269,7 @@ async function submitInitialBuy({ harvester, scenarioContext }) {
   })
   if (!buyOrder) {
     throw new Error(
-      `Production startHarvester() did not submit the expected Recovery Seller BUY. ${JSON.stringify(createRuntimeFailureDiagnostics({
+      `Production startHarvester() did not submit the expected Legacy Position Reducer BUY. ${JSON.stringify(createRuntimeFailureDiagnostics({
         scenarioContext,
         marketResult,
       }))}`,
@@ -451,8 +451,8 @@ function appendScenarioFillHistory({
 function createMissingGraphOrderError({ event, harvester, scenarioContext, side }) {
   const strategy = event.strategyId ?? "any"
   const submissions = summarizeScenarioOrderSubmissions({ scenarioContext })
-  const evaluationTrace = summarizeRecoverySellerEvaluationTrace({ scenarioContext })
-  const runtimeState = summarizeRecoverySellerRuntimeState({
+  const evaluationTrace = summarizeLegacyPositionReducerEvaluationTrace({ scenarioContext })
+  const runtimeState = summarizeLegacyPositionReducerRuntimeState({
     harvester,
     scenarioContext,
   })
@@ -462,7 +462,7 @@ function createMissingGraphOrderError({ event, harvester, scenarioContext, side 
   return new Error(
     `Production graph ${event.type} requires an open ${side} order for strategy "${strategy}". ` +
     `Observed submissions: ${JSON.stringify(submissions)}. ` +
-    `Recovery Seller evaluation trace: ${JSON.stringify(evaluationTrace)}. ` +
+    `Legacy Position Reducer evaluation trace: ${JSON.stringify(evaluationTrace)}. ` +
     `Production runtime state: ${JSON.stringify(runtimeState)}. ` +
     `Production runtime errors: ${JSON.stringify(runtimeErrors)}`,
   )
@@ -512,7 +512,7 @@ function assertGraphFillPipelineReady({ event, userDataStateAfter, scenarioConte
   if (pipelineReady) {
     return
   }
-  const evaluationTrace = summarizeRecoverySellerEvaluationTrace({ scenarioContext })
+  const evaluationTrace = summarizeLegacyPositionReducerEvaluationTrace({ scenarioContext })
   const runtimeErrors = scenarioContext.loggerRecords
     .filter((entry) => ["error", "warn"].includes(entry.level))
     .map(createRuntimeLogDiagnostic)
@@ -553,9 +553,9 @@ function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, p
       })}`,
     )
   }
-  const recoverySellerSell = fill.side === "SELL" &&
-    event.strategyId === "RS_recoverySeller"
-  if (!recoverySellerSell) {
+  const legacyPositionReducerSell = fill.side === "SELL" &&
+    event.strategyId === "legacy-position-reducer"
+  if (!legacyPositionReducerSell) {
     return
   }
   if (executedOrder.status === "PARTIALLY_FILLED") {
@@ -563,26 +563,26 @@ function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, p
       processedEvent.terminalFillHistoryReconciled !== true &&
       !fillAppliedToPortfolio
     if (waitingForTerminalState) {
-      getGraphExecutionState(scenarioContext).pendingRecoverySellerSellFillIds.push(fill.id)
+      getGraphExecutionState(scenarioContext).pendingLegacyPositionReducerSellFillIds.push(fill.id)
       return
     }
     throw new Error(
-      `Production graph ${event.type} Recovery Seller partial SELL was not safely staged for terminal reconciliation: ${JSON.stringify({
+      `Production graph ${event.type} Legacy Position Reducer partial SELL was not safely staged for terminal reconciliation: ${JSON.stringify({
         processedEvent,
         portfolioAppliedFillIds: portfolio.appliedFillIds,
       })}`,
     )
   }
   const executionState = getGraphExecutionState(scenarioContext)
-  const pendingSellFillIds = executionState.pendingRecoverySellerSellFillIds
-  const allRecoverySellerSellFillsApplied = [...pendingSellFillIds, fill.id]
+  const pendingSellFillIds = executionState.pendingLegacyPositionReducerSellFillIds
+  const allLegacyPositionReducerSellFillsApplied = [...pendingSellFillIds, fill.id]
     .every((fillId) => portfolio.appliedFillIds.includes(fillId))
   const terminalSellReconciled = executedOrder.status === "FILLED" &&
     processedEvent.terminalFillHistoryReconciled === true &&
-    allRecoverySellerSellFillsApplied
+    allLegacyPositionReducerSellFillsApplied
   if (!terminalSellReconciled) {
     throw new Error(
-      `Production graph ${event.type} Recovery Seller terminal SELL was not canonically reconciled: ${JSON.stringify({
+      `Production graph ${event.type} Legacy Position Reducer terminal SELL was not canonically reconciled: ${JSON.stringify({
         processedEvent,
         orderStrategyId: order.strategyId,
         orderOwnership,
@@ -591,7 +591,7 @@ function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, p
       })}`,
     )
   }
-  executionState.pendingRecoverySellerSellFillIds = []
+  executionState.pendingLegacyPositionReducerSellFillIds = []
 }
 
 function assertGraphFillUserDataState({
@@ -822,7 +822,7 @@ async function submitRecoverySell({ scenarioContext }) {
   })
   if (!sellOrder) {
     throw new Error(
-      `Production startHarvester() did not submit the expected Recovery Seller SELL. ${JSON.stringify(createRuntimeFailureDiagnostics({
+      `Production startHarvester() did not submit the expected Legacy Position Reducer SELL. ${JSON.stringify(createRuntimeFailureDiagnostics({
         scenarioContext,
         marketResult,
       }))}`,
@@ -1114,7 +1114,7 @@ function createScenarioTrace({ harvester, scenarioContext, buyOrder, buyFill, bu
   ])
 }
 
-function createRecoverySellerScenarioResult({
+function createLegacyPositionReducerScenarioResult({
   definition,
   runId,
   harvester,
@@ -1152,7 +1152,7 @@ function createRecoverySellerScenarioResult({
   })
   return Object.freeze({
     runId,
-    strategyId: "RS",
+    strategyId: "LPR",
     scenarioId: definition.id,
     scenarioName: definition.name,
     input: scenarioContext.input,
@@ -1166,7 +1166,7 @@ function createRecoverySellerScenarioResult({
   })
 }
 
-export async function executeRecoverySellerHarvesterScenario({
+export async function executeLegacyPositionReducerHarvesterScenario({
   definition,
   runId,
   context,
@@ -1174,7 +1174,7 @@ export async function executeRecoverySellerHarvesterScenario({
 }) {
   const { harvester, scenarioContext } = context
   if (!harvester || !scenarioContext) {
-    throw new TypeError("Production Recovery Seller scenarios require the started Harvester runtime and simulation ports.")
+    throw new TypeError("Production Legacy Position Reducer scenarios require the started Harvester runtime and simulation ports.")
   }
   setScenarioOrderOwnershipReader({
     harvester,
@@ -1199,7 +1199,7 @@ export async function executeRecoverySellerHarvesterScenario({
   const evidence = collectSellEvidence({
     scenarioContext,
   })
-  return createRecoverySellerScenarioResult({
+  return createLegacyPositionReducerScenarioResult({
     definition,
     runId,
     harvester,
@@ -1224,10 +1224,10 @@ async function processGraphMarketTick({ event, harvester, scenarioContext }) {
   })
   const price = String(event.price ?? scenarioContext.input.marketPrice ?? "")
   if (!price) {
-    throw new TypeError("Recovery Seller MARKET_TICK events require a price.")
+    throw new TypeError("Legacy Position Reducer MARKET_TICK events require a price.")
   }
   if (typeof scenarioContext.advanceClock !== "function") {
-    throw new TypeError("Recovery Seller graph market ticks require the shared runtime clock.")
+    throw new TypeError("Legacy Position Reducer graph market ticks require the shared runtime clock.")
   }
   scenarioContext.advanceClock(GRAPH_MARKET_TICK_INTERVAL_MS)
   const timestamp = scenarioContext.now()
@@ -1240,7 +1240,7 @@ async function processGraphMarketTick({ event, harvester, scenarioContext }) {
   }))
   if (bookResult?.ok !== true || bookResult.data?.skipped === true) {
     throw new Error(
-      `Recovery Seller graph MARKET_TICK requires an accepted fresh book ticker: ${bookResult?.data?.reason ?? "BOOK_TICKER_NOT_ACCEPTED"}.`,
+      `Legacy Position Reducer graph MARKET_TICK requires an accepted fresh book ticker: ${bookResult?.data?.reason ?? "BOOK_TICKER_NOT_ACCEPTED"}.`,
     )
   }
   const marketResult = await scenarioContext.emitPrice(scenarioContext.market.symbol, {
@@ -1254,13 +1254,16 @@ async function processGraphMarketTick({ event, harvester, scenarioContext }) {
   })
 }
 
-export async function applyRecoverySellerProductionGraphEvent({
+// Historical HSR adapter export retained while consumers migrate to the LPR name.
+export const applyRecoverySellerProductionGraphEvent = applyLegacyPositionReducerProductionGraphEvent
+
+export async function applyLegacyPositionReducerProductionGraphEvent({
   event,
   context,
 }) {
   const { harvester, scenarioContext } = context
   if (!harvester || !scenarioContext) {
-    throw new TypeError("Recovery Seller graph events require the started production Harvester runtime.")
+    throw new TypeError("Legacy Position Reducer graph events require the started production Harvester runtime.")
   }
   setScenarioOrderOwnershipReader({
     harvester,
@@ -1290,7 +1293,7 @@ export async function applyRecoverySellerProductionGraphEvent({
   }
 
   if (event.type !== "MARKET_TICK") {
-    throw new TypeError(`Unsupported Recovery Seller production graph event "${event.type}".`)
+    throw new TypeError(`Unsupported Legacy Position Reducer production graph event "${event.type}".`)
   }
   return processGraphMarketTick({
     event,
@@ -1303,7 +1306,7 @@ export async function applyRecoverySellerProductionGraphEvent({
  * Capture serializable facts from the run-local production broker after the
  * selected event has passed through Harvester. No expected values are added.
  */
-function projectRecoverySellerGraphOrders({ scenarioContext }) {
+function projectLegacyPositionReducerGraphOrders({ scenarioContext }) {
   return scenarioContext.submissions.map((submission) => {
     if (submission.acknowledgedOrder !== undefined) {
       return Object.freeze({
@@ -1326,7 +1329,7 @@ function projectRecoverySellerGraphOrders({ scenarioContext }) {
   })
 }
 
-function projectRecoverySellerGraphOrderIdentities({ scenarioContext }) {
+function projectLegacyPositionReducerGraphOrderIdentities({ scenarioContext }) {
   return scenarioContext.submissions
     .filter((submission) => submission.acknowledgedOrder !== undefined)
     .map((submission) => Object.freeze({
@@ -1345,7 +1348,7 @@ function findLatestScenarioOrder({ orders, side, strategyId }) {
     .at(-1)
 }
 
-function selectRecoverySellerGraphOrders({ orders, definition }) {
+function selectLegacyPositionReducerGraphOrders({ orders, definition }) {
   const hasConcurrentStrategies = (definition?.given?.concurrentStrategies?.length ?? 0) > 1
   return {
     buyOrder: findLatestScenarioOrder({
@@ -1356,12 +1359,12 @@ function selectRecoverySellerGraphOrders({ orders, definition }) {
     recoveryBuyOrder: findLatestScenarioOrder({
       orders,
       side: "BUY",
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     }),
     sellOrder: findLatestScenarioOrder({
       orders,
       side: "SELL",
-      strategyId: hasConcurrentStrategies ? StrategyId.RECOVERY_SELLER : undefined,
+      strategyId: hasConcurrentStrategies ? StrategyId.LEGACY_POSITION_REDUCER : undefined,
     }),
   }
 }
@@ -1377,8 +1380,8 @@ function isScenarioOrderSubmitted({ order }) {
   return order !== undefined && order.status !== "REJECTED"
 }
 
-// Track the Recovery Seller BUY setup separately from the concurrent Conservative BUY.
-function createRecoverySellerGraphPortfolioEvidence({ harvester, scenarioContext }) {
+// Track the Legacy Position Reducer BUY setup separately from the concurrent Conservative BUY.
+function createLegacyPositionReducerGraphPortfolioEvidence({ harvester, scenarioContext }) {
   const portfolio = harvester?.portfolio
   if (!portfolio ||
       !Array.isArray(portfolio.positions) ||
@@ -1450,8 +1453,8 @@ function appendPortfolioAccountingAssertions({ assertions, portfolioEvidence }) 
   }
 }
 
-function createRecoverySellerGraphBusinessState({ orders, definition, portfolioEvidence, scenarioContext }) {
-  const { buyOrder, recoveryBuyOrder, sellOrder } = selectRecoverySellerGraphOrders({
+function createLegacyPositionReducerGraphBusinessState({ orders, definition, portfolioEvidence, scenarioContext }) {
+  const { buyOrder, recoveryBuyOrder, sellOrder } = selectLegacyPositionReducerGraphOrders({
     orders,
     definition,
   })
@@ -1478,10 +1481,10 @@ function createRecoverySellerGraphBusinessState({ orders, definition, portfolioE
     rejectedRecoveryBuySubmissionCount: countRejectedScenarioOrders({
       orders,
       side: "BUY",
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     }),
     orders,
-    orderIdentities: Object.freeze(projectRecoverySellerGraphOrderIdentities({ scenarioContext })),
+    orderIdentities: Object.freeze(projectLegacyPositionReducerGraphOrderIdentities({ scenarioContext })),
     positions: portfolioEvidence.positions,
     positionQuantities: portfolioEvidence.positions.map((position) => position.quantity.amount),
     positionSpentAmounts: portfolioEvidence.positions.map((position) => position.spent.amount),
@@ -1492,7 +1495,7 @@ function createRecoverySellerGraphBusinessState({ orders, definition, portfolioE
   })
 }
 
-function createRecoverySellerGraphAssertions({
+function createLegacyPositionReducerGraphAssertions({
   definition,
   targetNode,
   transition,
@@ -1578,7 +1581,7 @@ function createGraphEventEvidence({ event, scenarioContext, result }) {
   })
 }
 
-function createRecoverySellerGraphTrace({ event, scenarioContext, result }) {
+function createLegacyPositionReducerGraphTrace({ event, scenarioContext, result }) {
   const trace = []
   if (event.type === "MARKET_TICK") {
     trace.push(Object.freeze({
@@ -1594,7 +1597,7 @@ function createRecoverySellerGraphTrace({ event, scenarioContext, result }) {
   return Object.freeze(trace)
 }
 
-export function captureRecoverySellerProductionGraphEvidence({
+export function captureLegacyPositionReducerProductionGraphEvidence({
   definition,
   transition,
   event,
@@ -1605,14 +1608,14 @@ export function captureRecoverySellerProductionGraphEvidence({
 }) {
   const { harvester, scenarioContext } = context
   if (!harvester || !scenarioContext) {
-    throw new TypeError("Recovery Seller graph evidence requires the production Harvester and runtime context.")
+    throw new TypeError("Legacy Position Reducer graph evidence requires the production Harvester and runtime context.")
   }
-  const orders = projectRecoverySellerGraphOrders({ scenarioContext })
-  const portfolioEvidence = createRecoverySellerGraphPortfolioEvidence({
+  const orders = projectLegacyPositionReducerGraphOrders({ scenarioContext })
+  const portfolioEvidence = createLegacyPositionReducerGraphPortfolioEvidence({
     harvester,
     scenarioContext,
   })
-  const businessState = createRecoverySellerGraphBusinessState({
+  const businessState = createLegacyPositionReducerGraphBusinessState({
     orders,
     definition,
     portfolioEvidence,
@@ -1621,7 +1624,7 @@ export function captureRecoverySellerProductionGraphEvidence({
   const activeGraph = graph ?? definition.graph
   const targetNode = activeGraph.nodes.find((node) => node.id === toNodeId)
   const blockedBrokerOperations = scenarioContext.getBlockedBrokerOperations()
-  const assertions = createRecoverySellerGraphAssertions({
+  const assertions = createLegacyPositionReducerGraphAssertions({
     definition,
     targetNode,
     transition,
@@ -1637,7 +1640,7 @@ export function captureRecoverySellerProductionGraphEvidence({
     orders: Object.freeze(orders),
     businessState,
     assertions,
-    trace: createRecoverySellerGraphTrace({
+    trace: createLegacyPositionReducerGraphTrace({
       event,
       scenarioContext,
       result,
@@ -1652,3 +1655,8 @@ export function captureRecoverySellerProductionGraphEvidence({
     ),
   })
 }
+
+// Historical HSR adapter exports retained while consumers migrate to LPR.
+export const captureRecoverySellerProductionGraphEvidence = captureLegacyPositionReducerProductionGraphEvidence
+export const evaluateRecoverySellerProductionGraphGuard = evaluateLegacyPositionReducerProductionGraphGuard
+export const executeRecoverySellerHarvesterScenario = executeLegacyPositionReducerHarvesterScenario

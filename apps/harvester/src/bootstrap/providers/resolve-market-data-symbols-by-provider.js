@@ -1,4 +1,5 @@
 import { ReadonlyMap } from "./readonly-map.js"
+import { StrategyId } from "../../domain/strategies/strategy-ids.js"
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -95,7 +96,7 @@ function groupSymbolsByProvider({ providers, routeBySymbol }) {
 function getEnabledStrategyPairs(appConfig) {
   const strategies = [
     ["CG_coinGrabber", appConfig?.strategies?.CG_coinGrabber, (strategy) => strategy.enabled !== false],
-    ["RS_recoverySeller", appConfig?.strategies?.RS_recoverySeller, (strategy) => strategy.enabled === true],
+    [StrategyId.LEGACY_POSITION_REDUCER, appConfig?.strategies?.[StrategyId.LEGACY_POSITION_REDUCER], (strategy) => strategy.enabled === true],
   ]
   const pairsByStrategy = []
   for (const [strategyId, strategy, isEnabled] of strategies) {

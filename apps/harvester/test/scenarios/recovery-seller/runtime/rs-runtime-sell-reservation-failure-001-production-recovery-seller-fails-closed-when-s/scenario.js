@@ -4,7 +4,7 @@ import { RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS } from "../../scena
 export const scenario = defineScenario({
     id: "RS-RUNTIME-SELL-RESERVATION-FAILURE-001",
     family: "RS-RUNTIME",
-    name: "Production Recovery Seller fails closed when sole-SELL reservation callback fails",
+    name: "Production Legacy Position Reducer fails closed when sole-SELL reservation callback fails",
     priority: "P0",
     authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
     layer: "APPLICATION",

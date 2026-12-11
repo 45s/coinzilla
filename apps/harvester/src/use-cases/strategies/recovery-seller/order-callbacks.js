@@ -2,65 +2,65 @@ import { CanonicalOrder } from "@coinzilla/entities"
 import { ensure } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 
-function getRecoverySellerPurposeForSide({ side } = {}) {
+function getLegacyPositionReducerPurposeForSide({ side } = {}) {
   if (side === "BUY") {return "RECOVERY_BUY"}
   if (side === "SELL") {return "RECOVERY_SELL"}
   return undefined
 }
 
-function validateRecoverySellerExecutionOwnership({ order, ownership } = {}) {
+function validateLegacyPositionReducerExecutionOwnership({ order, ownership } = {}) {
   ensure.object({
     value: ownership,
     name: "ownership",
-    errMsg: "Recovery Seller submission requires matching RS strategy, Position, purpose and cycle ownership",
+    errMsg: "Legacy Position Reducer submission requires matching LPR strategy, Position, purpose and cycle ownership",
   })
   if (!(order instanceof CanonicalOrder) || order.status !== "PENDING") {
-    throw new TypeError("Recovery Seller pending submission requires a PENDING CanonicalOrder")
+    throw new TypeError("Legacy Position Reducer pending submission requires a PENDING CanonicalOrder")
   }
-  const expectedPurpose = getRecoverySellerPurposeForSide({ side: order.side })
-  if (ownership.strategyId !== StrategyId.RECOVERY_SELLER ||
+  const expectedPurpose = getLegacyPositionReducerPurposeForSide({ side: order.side })
+  if (ownership.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
       ownership.purpose !== expectedPurpose) {
-    throw new Error("Recovery Seller submission requires matching RS strategy, Position, purpose and cycle ownership")
+    throw new Error("Legacy Position Reducer submission requires matching LPR strategy, Position, purpose and cycle ownership")
   }
   ensure.nonEmptyString({
     value: ownership.positionId,
     name: "ownership.positionId",
-    errMsg: "Recovery Seller submission requires matching RS strategy, Position, purpose and cycle ownership",
+    errMsg: "Legacy Position Reducer submission requires matching LPR strategy, Position, purpose and cycle ownership",
   })
   ensure.nonEmptyString({
     value: ownership.cycleId,
     name: "ownership.cycleId",
-    errMsg: "Recovery Seller submission requires matching RS strategy, Position, purpose and cycle ownership",
+    errMsg: "Legacy Position Reducer submission requires matching LPR strategy, Position, purpose and cycle ownership",
   })
   return ownership
 }
 
-function resolveRegisteredRecoverySellerOrderOwnership({ registry, order } = {}) {
+function resolveRegisteredLegacyPositionReducerOrderOwnership({ registry, order } = {}) {
   const registeredOrder = registry.getOrder({ clientOrderId: order.clientOrderId })
   const ownership = registry.getOwnership({ clientOrderId: order.clientOrderId })
-  const expectedPurpose = getRecoverySellerPurposeForSide({ side: registeredOrder?.side })
+  const expectedPurpose = getLegacyPositionReducerPurposeForSide({ side: registeredOrder?.side })
   if (!registeredOrder ||
       !ownership ||
-      ownership.strategyId !== StrategyId.RECOVERY_SELLER ||
+      ownership.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
       ownership.purpose !== expectedPurpose) {
-    throw new Error("Recovery Seller execution callback requires a registered RS-owned order")
+    throw new Error("Legacy Position Reducer execution callback requires a registered LPR-owned order")
   }
   ensure.nonEmptyString({
     value: ownership.positionId,
     name: "ownership.positionId",
-    errMsg: "Recovery Seller execution callback requires a registered RS-owned order",
+    errMsg: "Legacy Position Reducer execution callback requires a registered LPR-owned order",
   })
   ensure.nonEmptyString({
     value: ownership.cycleId,
     name: "ownership.cycleId",
-    errMsg: "Recovery Seller execution callback requires a registered RS-owned order",
+    errMsg: "Legacy Position Reducer execution callback requires a registered LPR-owned order",
   })
   return ownership
 }
 
-export function createRecoverySellerPendingOrderCallback({ state } = {}) {
+export function createLegacyPositionReducerPendingOrderCallback({ state } = {}) {
   return ({ order, ownership } = {}) => {
-    validateRecoverySellerExecutionOwnership({
+    validateLegacyPositionReducerExecutionOwnership({
       order,
       ownership,
     })
@@ -73,9 +73,9 @@ export function createRecoverySellerPendingOrderCallback({ state } = {}) {
   }
 }
 
-export function createRecoverySellerAcknowledgedOrderCallback({ state } = {}) {
+export function createLegacyPositionReducerAcknowledgedOrderCallback({ state } = {}) {
   return ({ order } = {}) => {
-    const ownership = resolveRegisteredRecoverySellerOrderOwnership({
+    const ownership = resolveRegisteredLegacyPositionReducerOrderOwnership({
       registry: state.orderRegistry,
       order,
     })
@@ -88,16 +88,16 @@ export function createRecoverySellerAcknowledgedOrderCallback({ state } = {}) {
   }
 }
 
-export function createRecoverySellerSubmissionFailureCallback({ state } = {}) {
+export function createLegacyPositionReducerSubmissionFailureCallback({ state } = {}) {
   return ({ order, outcome } = {}) => {
-    const ownership = resolveRegisteredRecoverySellerOrderOwnership({
+    const ownership = resolveRegisteredLegacyPositionReducerOrderOwnership({
       registry: state.orderRegistry,
       order,
     })
     if (outcome === "REJECTED") {
       const result = state.orderRegistry.removePending({ clientOrderId: order.clientOrderId })
       if (!result.removed) {
-        throw new Error("Recovery Seller rejected submission was not a removable pending order")
+        throw new Error("Legacy Position Reducer rejected submission was not a removable pending order")
       }
       state.orderRegistry = result.registry
       return Object.freeze({
@@ -107,7 +107,7 @@ export function createRecoverySellerSubmissionFailureCallback({ state } = {}) {
     }
     const result = state.orderRegistry.markUnknown({ clientOrderId: order.clientOrderId })
     if (!result.ok) {
-      throw result.errors[0] ?? new Error("Unable to retain uncertain Recovery Seller submission as UNKNOWN")
+      throw result.errors[0] ?? new Error("Unable to retain uncertain Legacy Position Reducer submission as UNKNOWN")
     }
     state.orderRegistry = result.data.registry
     return Object.freeze({
@@ -117,30 +117,30 @@ export function createRecoverySellerSubmissionFailureCallback({ state } = {}) {
   }
 }
 
-export function createRecoverySellerSubmissionDeferredCallback({ state } = {}) {
+export function createLegacyPositionReducerSubmissionDeferredCallback({ state } = {}) {
   return ({ order, registered } = {}) => {
     if (!registered) {
       return Object.freeze({ removed: false })
     }
-    resolveRegisteredRecoverySellerOrderOwnership({
+    resolveRegisteredLegacyPositionReducerOrderOwnership({
       registry: state.orderRegistry,
       order,
     })
     const result = state.orderRegistry.removePending({ clientOrderId: order.clientOrderId })
     if (!result.removed) {
-      throw new Error("Recovery Seller deferral did not resolve a registered pending order")
+      throw new Error("Legacy Position Reducer deferral did not resolve a registered pending order")
     }
     state.orderRegistry = result.registry
     return result
   }
 }
 
-export function createRecoverySellerExecutionCallbacks({ state } = {}) {
+export function createLegacyPositionReducerExecutionCallbacks({ state } = {}) {
   return Object.freeze({
-    onPendingOrder: createRecoverySellerPendingOrderCallback({ state }),
-    onAcknowledgedOrder: createRecoverySellerAcknowledgedOrderCallback({ state }),
-    onSubmissionFailure: createRecoverySellerSubmissionFailureCallback({ state }),
-    onSubmissionDeferred: createRecoverySellerSubmissionDeferredCallback({ state }),
+    onPendingOrder: createLegacyPositionReducerPendingOrderCallback({ state }),
+    onAcknowledgedOrder: createLegacyPositionReducerAcknowledgedOrderCallback({ state }),
+    onSubmissionFailure: createLegacyPositionReducerSubmissionFailureCallback({ state }),
+    onSubmissionDeferred: createLegacyPositionReducerSubmissionDeferredCallback({ state }),
   })
 }
 

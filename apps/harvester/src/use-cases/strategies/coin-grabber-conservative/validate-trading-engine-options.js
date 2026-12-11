@@ -91,10 +91,10 @@ function validateOptionalCallbacks({
   }
 }
 
-function validateRecoverySellerEvaluator({ evaluateRecoverySellerTransition } = {}) {
-  if (evaluateRecoverySellerTransition !== undefined &&
-      typeof evaluateRecoverySellerTransition !== "function") {
-    throw new TypeError("evaluateRecoverySellerTransition must be a function when provided")
+function validateLegacyPositionReducerEvaluator({ evaluateLegacyPositionReducerTransition } = {}) {
+  if (evaluateLegacyPositionReducerTransition !== undefined &&
+      typeof evaluateLegacyPositionReducerTransition !== "function") {
+    throw new TypeError("evaluateLegacyPositionReducerTransition must be a function when provided")
   }
 }
 
@@ -131,7 +131,7 @@ export function validateConservativeTradingEngineOptions({
   onOperationalStateCancellationOutcome,
   onOperationalStateStrategyMarketPaused,
   hasUnownedOpenOrdersForSymbol,
-  evaluateRecoverySellerTransition,
+  evaluateLegacyPositionReducerTransition,
   initialState,
 } = {}) {
   validateStrategyPolicy({ strategyPolicy })
@@ -161,6 +161,6 @@ export function validateConservativeTradingEngineOptions({
     onOperationalStateStrategyMarketPaused,
     hasUnownedOpenOrdersForSymbol,
   })
-  validateRecoverySellerEvaluator({ evaluateRecoverySellerTransition })
+  validateLegacyPositionReducerEvaluator({ evaluateLegacyPositionReducerTransition })
   validateInitialState({ initialState })
 }

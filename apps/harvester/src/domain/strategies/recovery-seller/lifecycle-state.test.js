@@ -1,23 +1,23 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  createRecoverySellerCycleState,
-  recordRecoverySellerCycleSellSubmission,
+  createLegacyPositionReducerCycleState,
+  recordLegacyPositionReducerCycleSellSubmission,
 } from "./cycle-state.js"
-import { createRecoverySellerLifecycleDecision } from "./lifecycle-decision.js"
+import { createLegacyPositionReducerLifecycleDecision } from "./lifecycle-decision.js"
 import {
-  applyRecoverySellerStopGate,
-  createRecoverySellerStopState,
+  applyLegacyPositionReducerStopGate,
+  createLegacyPositionReducerStopState,
 } from "./stop-decision.js"
 import {
-  reconcileRecoverySellerCycleSellWithStop,
-  recordRecoverySellerCycleSellUnknown,
-  startNextRecoverySellerCycleWithStop,
+  reconcileLegacyPositionReducerCycleSellWithStop,
+  recordLegacyPositionReducerCycleSellUnknown,
+  startNextLegacyPositionReducerCycleWithStop,
 } from "./lifecycle-state.js"
 
 function submittedCycle() {
-  return recordRecoverySellerCycleSellSubmission({
-    state: createRecoverySellerCycleState({
+  return recordLegacyPositionReducerCycleSellSubmission({
+    state: createLegacyPositionReducerCycleState({
       cycleId: "rs-cycle-1",
       positionId: "rs-position-1",
     }),
@@ -28,8 +28,8 @@ function submittedCycle() {
 }
 
 test("latches global STOP and preserves the original SELL identity for an unknown submission", () => {
-  const result = recordRecoverySellerCycleSellUnknown({
-    stopState: createRecoverySellerStopState(),
+  const result = recordLegacyPositionReducerCycleSellUnknown({
+    stopState: createLegacyPositionReducerStopState(),
     cycleState: submittedCycle(),
     explanation: "SELL submission acknowledgement is unknown",
   })
@@ -46,12 +46,12 @@ test("latches global STOP and preserves the original SELL identity for an unknow
 })
 
 test("preserves the first STOP evidence when an unknown SELL is observed again", () => {
-  const first = recordRecoverySellerCycleSellUnknown({
-    stopState: createRecoverySellerStopState(),
+  const first = recordLegacyPositionReducerCycleSellUnknown({
+    stopState: createLegacyPositionReducerStopState(),
     cycleState: submittedCycle(),
     explanation: "First unknown SELL acknowledgement",
   })
-  const second = recordRecoverySellerCycleSellUnknown({
+  const second = recordLegacyPositionReducerCycleSellUnknown({
     stopState: first.stopState,
     cycleState: first.cycleState,
     explanation: "Later repeated unknown SELL observation",
@@ -66,12 +66,12 @@ test("preserves the first STOP evidence when an unknown SELL is observed again",
 })
 
 test("continues terminal fill reconciliation while STOP remains active", () => {
-  const stopped = recordRecoverySellerCycleSellUnknown({
-    stopState: createRecoverySellerStopState(),
+  const stopped = recordLegacyPositionReducerCycleSellUnknown({
+    stopState: createLegacyPositionReducerStopState(),
     cycleState: submittedCycle(),
     explanation: "SELL submission acknowledgement is unknown",
   })
-  const reconciled = reconcileRecoverySellerCycleSellWithStop({
+  const reconciled = reconcileLegacyPositionReducerCycleSellWithStop({
     stopState: stopped.stopState,
     cycleState: stopped.cycleState,
     orderIdentity: {
@@ -90,12 +90,12 @@ test("continues terminal fill reconciliation while STOP remains active", () => {
 })
 
 test("does not clear STOP when creating a new cycle after a successful prior cycle", () => {
-  const stopped = recordRecoverySellerCycleSellUnknown({
-    stopState: createRecoverySellerStopState(),
+  const stopped = recordLegacyPositionReducerCycleSellUnknown({
+    stopState: createLegacyPositionReducerStopState(),
     cycleState: submittedCycle(),
     explanation: "SELL submission acknowledgement is unknown",
   })
-  const reconciled = reconcileRecoverySellerCycleSellWithStop({
+  const reconciled = reconcileLegacyPositionReducerCycleSellWithStop({
     stopState: stopped.stopState,
     cycleState: stopped.cycleState,
     orderIdentity: {
@@ -105,17 +105,17 @@ test("does not clear STOP when creating a new cycle after a successful prior cyc
     reconciliationComplete: true,
     profitabilityEligible: true,
   })
-  const next = startNextRecoverySellerCycleWithStop({
+  const next = startNextLegacyPositionReducerCycleWithStop({
     stopState: reconciled.stopState,
     previousState: reconciled.cycleState,
     nextCycleId: "rs-cycle-2",
   })
-  const submit = createRecoverySellerLifecycleDecision({
+  const submit = createLegacyPositionReducerLifecycleDecision({
     outcome: "SUBMIT",
     reasonCode: "TEST_SUBMIT",
     explanation: "A candidate order in the next cycle",
   })
-  const gated = applyRecoverySellerStopGate({
+  const gated = applyLegacyPositionReducerStopGate({
     stopState: next.stopState,
     decision: submit,
   })

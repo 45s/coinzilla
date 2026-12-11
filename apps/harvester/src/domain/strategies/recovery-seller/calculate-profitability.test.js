@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { calculateRecoverySellerProfitability } from "./calculate-profitability.js"
+import { calculateLegacyPositionReducerProfitability } from "./calculate-profitability.js"
 
 const validInput = {
   recoveryCostBasis: "10",
@@ -12,7 +12,7 @@ const validInput = {
 }
 
 test("rejects a mixed SELL when recovery profit would subsidize a legacy loss", () => {
-  const result = calculateRecoverySellerProfitability(validInput)
+  const result = calculateLegacyPositionReducerProfitability(validInput)
 
   assert.equal(result.recovery.netProfit, "0.15",
     "The recovery allocation must retain its independently calculated net profit.")
@@ -39,7 +39,7 @@ test("rejects a mixed SELL when recovery profit would subsidize a legacy loss", 
 })
 
 test("rejects a mixed SELL when legacy profit would subsidize a recovery loss", () => {
-  const result = calculateRecoverySellerProfitability({
+  const result = calculateLegacyPositionReducerProfitability({
     ...validInput,
     recoveryNetQuoteProceeds: "9.995",
     legacyNetQuoteProceeds: "0.3",
@@ -62,7 +62,7 @@ test("rejects a mixed SELL when legacy profit would subsidize a recovery loss", 
 })
 
 test("accepts a mixed SELL only when recovery, legacy and combined gates all pass", () => {
-  const result = calculateRecoverySellerProfitability({
+  const result = calculateLegacyPositionReducerProfitability({
     ...validInput,
     legacyNetQuoteProceeds: "0.21",
   })
@@ -80,7 +80,7 @@ test("accepts a mixed SELL only when recovery, legacy and combined gates all pas
 })
 
 test("accepts a break-even legacy allocation when recovery and combined gates pass", () => {
-  const result = calculateRecoverySellerProfitability({
+  const result = calculateLegacyPositionReducerProfitability({
     ...validInput,
     legacyNetQuoteProceeds: "0.2",
   })
@@ -94,7 +94,7 @@ test("accepts a break-even legacy allocation when recovery and combined gates pa
 })
 
 test("combined cycle gate rejects proceeds below minProfit", () => {
-  const result = calculateRecoverySellerProfitability({
+  const result = calculateLegacyPositionReducerProfitability({
     ...validInput,
     recoveryNetQuoteProceeds: "10.019",
     legacyNetQuoteProceeds: "0.19",
@@ -115,13 +115,13 @@ test("combined cycle gate rejects proceeds below minProfit", () => {
 })
 
 test("recovery-only cycles require recovery and combined gates without a legacy gate", () => {
-  const profitable = calculateRecoverySellerProfitability({
+  const profitable = calculateLegacyPositionReducerProfitability({
     ...validInput,
     recoveryNetQuoteProceeds: "10.01",
     legacyBaseDebit: "0",
     legacyNetQuoteProceeds: "0",
   })
-  const unprofitable = calculateRecoverySellerProfitability({
+  const unprofitable = calculateLegacyPositionReducerProfitability({
     ...validInput,
     recoveryNetQuoteProceeds: "10.009",
     legacyBaseDebit: "0",
@@ -144,7 +144,7 @@ test("recovery-only cycles require recovery and combined gates without a legacy 
 
 test("rejects legacy proceeds when no legacy base quantity was debited", () => {
   assert.throws(
-    () => calculateRecoverySellerProfitability({
+    () => calculateLegacyPositionReducerProfitability({
       ...validInput,
       legacyBaseDebit: "0",
       legacyNetQuoteProceeds: "0.01",
@@ -156,7 +156,7 @@ test("rejects legacy proceeds when no legacy base quantity was debited", () => {
 
 test("rejects missing legacy cost basis when legacy inventory is debited", () => {
   assert.throws(
-    () => calculateRecoverySellerProfitability({
+    () => calculateLegacyPositionReducerProfitability({
       ...validInput,
       legacyAverageCost: "0",
     }),
@@ -167,7 +167,7 @@ test("rejects missing legacy cost basis when legacy inventory is debited", () =>
 
 test("rejects negative proceeds and invalid recovery cost inputs", () => {
   assert.throws(
-    () => calculateRecoverySellerProfitability({
+    () => calculateLegacyPositionReducerProfitability({
       ...validInput,
       legacyNetQuoteProceeds: "-0.01",
     }),
@@ -175,7 +175,7 @@ test("rejects negative proceeds and invalid recovery cost inputs", () => {
     "Negative allocated proceeds must not be accepted as a valid profitability input.",
   )
   assert.throws(
-    () => calculateRecoverySellerProfitability({
+    () => calculateLegacyPositionReducerProfitability({
       ...validInput,
       recoveryCostBasis: "0",
     }),

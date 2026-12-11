@@ -2,18 +2,22 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { isAuthenticatedLocalOperatorIdentity } from "../../infrastructure/security/local-operator-identity.js"
 import {
+  parseLegacyPositionReducerStopArguments,
+  runLegacyPositionReducerStopCommand,
+} from "../../../scripts/legacy-position-reducer-stop.js"
+import {
   parseRecoverySellerStopArguments,
   runRecoverySellerStopCommand,
 } from "../../../scripts/recovery-seller-stop.js"
 
 const blockerId = "b".repeat(64)
-const actionId = "rs-stop-action-001"
+const actionId = "lpr-stop-action-001"
 const resolutionReason = "Cause fixed and authoritative reconciliation completed"
 
 function createArguments({ causeFixed = true } = {}) {
   const args = [
     "--context",
-    "recovery-seller-stop-evidence.json",
+    "legacy-position-reducer-stop-evidence.json",
     "--operator-id",
     "operator-45s",
     "--action-id",
@@ -29,7 +33,7 @@ function createArguments({ causeFixed = true } = {}) {
 
 function createContext() {
   return {
-    runtimeSessionId: "rs-stop-cli-test-session",
+    runtimeSessionId: "lpr-stop-cli-test-session",
     blockerId,
     reconciliation: {
       source: "AUTHORITATIVE_ACCOUNT_RECONCILIATION",
@@ -38,7 +42,7 @@ function createContext() {
       allConfiguredMarketsAudited: true,
       configuredMarkets: ["BTCUSDT"],
       auditedMarkets: ["BTCUSDT"],
-      reconciliationId: "rs-stop-cli-audit",
+      reconciliationId: "lpr-stop-cli-audit",
       capturedAt: new Date().toISOString(),
       ordersReconciled: true,
       fillsReconciled: true,
@@ -140,12 +144,13 @@ function createHarness({ activeBlockerId = blockerId } = {}) {
     }),
   }
 }
-test("authenticates the local OS account before attempting RS STOP resolution", async () => {
+test("authenticates the local OS account before attempting Legacy Position Reducer STOP resolution", async () => {
   const harness = createHarness()
   const output = []
   const errors = []
-  const exitCode = await runRecoverySellerStopCommand({
+  const exitCode = await runLegacyPositionReducerStopCommand({
     args: createArguments(),
+    printIdentity: () => {},
     getUserInfo: () => ({ username: "operator-45s" }),
     readContext: async () => JSON.stringify(createContext()),
     createStore: harness.createStore,
@@ -165,8 +170,9 @@ test("authenticates the local OS account before attempting RS STOP resolution", 
 test("reports durable STOP resolution while keeping readiness blocked and not resuming", async () => {
   const harness = createHarness()
   const output = []
-  const exitCode = await runRecoverySellerStopCommand({
+  const exitCode = await runLegacyPositionReducerStopCommand({
     args: createArguments(),
+    printIdentity: () => {},
     getUserInfo: () => ({ username: "operator-45s" }),
     readContext: async () => JSON.stringify(createContext()),
     createStore: harness.createStore,
@@ -191,8 +197,9 @@ test("reports durable STOP resolution while keeping readiness blocked and not re
 test("rejects a mismatched OS account before reading evidence or creating the store", async () => {
   const harness = createHarness()
   let readContextCalls = 0
-  const exitCode = await runRecoverySellerStopCommand({
+  const exitCode = await runLegacyPositionReducerStopCommand({
     args: createArguments(),
+    printIdentity: () => {},
     getUserInfo: () => ({ username: "different-user" }),
     readContext: async () => {
       readContextCalls += 1
@@ -212,8 +219,9 @@ test("rejects a mismatched OS account before reading evidence or creating the st
 
 test("rejects stale blocker identity without invoking the resolver", async () => {
   const harness = createHarness({ activeBlockerId: "d".repeat(64) })
-  const exitCode = await runRecoverySellerStopCommand({
+  const exitCode = await runLegacyPositionReducerStopCommand({
     args: createArguments(),
+    printIdentity: () => {},
     getUserInfo: () => ({ username: "operator-45s" }),
     readContext: async () => JSON.stringify(createContext()),
     createStore: harness.createStore,
@@ -227,9 +235,68 @@ test("rejects stale blocker identity without invoking the resolver", async () =>
 })
 
 test("requires explicit cause-fixed confirmation and rejects unknown authentication flags", async () => {
-  assert.throws(() => parseRecoverySellerStopArguments(createArguments({ causeFixed: false })), /cause-fixed/)
+  assert.throws(() => parseLegacyPositionReducerStopArguments(createArguments({ causeFixed: false })), /cause-fixed/)
   assert.throws(
-    () => parseRecoverySellerStopArguments([...createArguments(), "--operator-auth-method", "OS_ACCOUNT"]),
+    () => parseLegacyPositionReducerStopArguments([...createArguments(), "--operator-auth-method", "OS_ACCOUNT"]),
     /Unknown argument/,
+  )
+})
+
+
+test("prints source identity before parsing and keeps --version side-effect-free", async () => {
+  const calls = []
+  const identityOutput = []
+  const errors = []
+  const exitCode = await runLegacyPositionReducerStopCommand({
+    args: ["--version"],
+    printIdentity: ({ packageRoot: resolvedPackageRoot, repositoryRoot: resolvedRepositoryRoot, scriptName, stdout }) => {
+      calls.push("identity")
+      assert.ok(resolvedPackageRoot)
+      assert.ok(resolvedRepositoryRoot)
+      assert.equal(scriptName, "legacy-position-reducer:stop")
+      stdout.write("identity\\n")
+    },
+    identityStdout: {
+      write: (value) => identityOutput.push(value),
+    },
+    getUserInfo: () => {
+      calls.push("authentication")
+      throw new Error("Authentication must not run for --version")
+    },
+    readContext: async () => {
+      calls.push("evidence")
+      throw new Error("Evidence must not be read for --version")
+    },
+    createStore: async () => {
+      calls.push("store")
+      throw new Error("Store must not be created for --version")
+    },
+    createWorkflow: async () => {
+      calls.push("workflow")
+      throw new Error("Workflow must not be created for --version")
+    },
+    writeOutput: () => calls.push("output"),
+    writeError: (value) => errors.push(value),
+  })
+
+  assert.equal(exitCode, 0)
+  assert.deepEqual(calls, ["identity"])
+  assert.deepEqual(identityOutput, ["identity\\n"])
+  assert.deepEqual(errors, [])
+  assert.equal(parseLegacyPositionReducerStopArguments(["--version"]).version, true)
+  assert.throws(
+    () => parseLegacyPositionReducerStopArguments(["--version", "--help"]),
+    /must be used alone/,
+  )
+})
+
+test("keeps historical Recovery Seller CLI exports as explicit aliases", () => {
+  assert.equal(
+    parseRecoverySellerStopArguments,
+    parseLegacyPositionReducerStopArguments,
+  )
+  assert.equal(
+    runRecoverySellerStopCommand,
+    runLegacyPositionReducerStopCommand,
   )
 })

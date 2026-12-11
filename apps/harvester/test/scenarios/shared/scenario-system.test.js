@@ -101,8 +101,8 @@ test("loads a stable scenario inventory covering all Conservative behavior categ
   assert.equal(restartScenario.relatedExistingTests.length, 3, "Offline restart tests must prove the disabled-restoration boundary and cancellation/fill race.")
   const startupHistoryScenario = scenarios.find((scenario) => scenario.id === "CON-PERSIST-003")
   assert.equal(startupHistoryScenario.coverageStatus, "TEST-MAPPED", "Prior-session startup gates must have executable evidence.")
-  assert.equal(startupHistoryScenario.relatedExistingTests.length, 8, "Prior-session restart policy, RS STOP scope, and account safety boundaries must have executable mappings.")
-  assert.match(startupHistoryScenario.coverageReason, /RS STOP stays strategy-scoped/i, "The durable RS STOP boundary must remain strategy-scoped.")
+  assert.equal(startupHistoryScenario.relatedExistingTests.length, 9, "Prior-session restart policy, LPR STOP scope, and account safety boundaries must have executable mappings.")
+  assert.match(startupHistoryScenario.coverageReason, /LPR STOP stays strategy-scoped/i, "The durable LPR STOP boundary must remain strategy-scoped.")
 
   const configScenario = scenarios.find((scenario) => scenario.id === "CON-CONFIG-001")
   const sellScenario = scenarios.find((scenario) => scenario.id === "CON-SELL-001")

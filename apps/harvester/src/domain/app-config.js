@@ -321,10 +321,10 @@ function validateProviderInstanceConfig({
 
 
 
-function validateRecoverySellerPairIdentity({ symbol, pair, pairPath }) {
+function validateLegacyPositionReducerPairIdentity({ symbol, pair, pairPath }) {
   if (!symbol.trim()) {
     fail({
-      path: "strategies.RS_recoverySeller.pairs",
+      path: "strategies.legacy-position-reducer.pairs",
       expectation: "non-empty pair symbols",
     })
   }
@@ -355,7 +355,7 @@ function validateRecoverySellerPairIdentity({ symbol, pair, pairPath }) {
   }
 }
 
-function validateRecoverySellerPairTradingSettings({ pair, pairPath }) {
+function validateLegacyPositionReducerPairTradingSettings({ pair, pairPath }) {
   requireNumber({
     value: pair.orderQuantity,
     path: `${pairPath}.orderQuantity`,
@@ -427,7 +427,7 @@ function validateRecoverySellerLegacyPosition({ pair, pairPath }) {
   }
 }
 
-function validateRecoverySellerPairPrecision({ pair, pairPath }) {
+function validateLegacyPositionReducerPairPrecision({ pair, pairPath }) {
   requirePrecision({
     value: pair.pricePrecision,
     path: `${pairPath}.pricePrecision`,
@@ -438,15 +438,15 @@ function validateRecoverySellerPairPrecision({ pair, pairPath }) {
   })
 }
 
-/** Validate one explicitly authorized Recovery Seller market. */
-function validateRecoverySellerPair({ symbol, pair }) {
-  const pairPath = `strategies.RS_recoverySeller.pairs.${symbol}`
-  validateRecoverySellerPairIdentity({
+/** Validate one explicitly authorized Legacy Position Reducer market. */
+function validateLegacyPositionReducerPair({ symbol, pair }) {
+  const pairPath = `strategies.legacy-position-reducer.pairs.${symbol}`
+  validateLegacyPositionReducerPairIdentity({
     symbol,
     pair,
     pairPath,
   })
-  validateRecoverySellerPairTradingSettings({
+  validateLegacyPositionReducerPairTradingSettings({
     pair,
     pairPath,
   })
@@ -454,18 +454,18 @@ function validateRecoverySellerPair({ symbol, pair }) {
     pair,
     pairPath,
   })
-  validateRecoverySellerPairPrecision({
+  validateLegacyPositionReducerPairPrecision({
     pair,
     pairPath,
   })
 }
 
-function validateRecoverySellerConfig(config) {
-  const strategy = config.strategies.RS_recoverySeller
+function validateLegacyPositionReducerConfig(config) {
+  const strategy = config.strategies[StrategyId.LEGACY_POSITION_REDUCER]
   if (strategy === undefined) {
     return
   }
-  const path = "strategies.RS_recoverySeller"
+  const path = `strategies.${StrategyId.LEGACY_POSITION_REDUCER}`
   requireRecord({
     value: strategy,
     path,
@@ -490,11 +490,11 @@ function validateRecoverySellerConfig(config) {
   if (strategy.enabled && pairs.length === 0) {
     fail({
       path: `${path}.pairs`,
-      expectation: "at least one explicitly authorized market when RS is enabled",
+      expectation: "at least one explicitly authorized market when LPR is enabled",
     })
   }
   for (const [symbol, pair] of pairs) {
-    validateRecoverySellerPair({
+    validateLegacyPositionReducerPair({
       symbol,
       pair,
     })
@@ -502,7 +502,7 @@ function validateRecoverySellerConfig(config) {
   if (strategy.enabled && !pairs.some(([, pair]) => pair.enabled)) {
     fail({
       path: `${path}.pairs`,
-      expectation: "at least one enabled Recovery Seller market",
+      expectation: "at least one enabled Legacy Position Reducer market",
     })
   }
 }
@@ -638,7 +638,7 @@ path: "root" })
   validateExecutionRouting(config)
   requireRecord({ value: config.strategies,
 path: "strategies" })
-  validateRecoverySellerConfig(config)
+  validateLegacyPositionReducerConfig(config)
   validateAggressiveStrategyConfig(config)
   if (config.runtime !== undefined) {fail({ path: "runtime",
 expectation: "must not be present; exchange mode is selected by TRADING_MODE" })}

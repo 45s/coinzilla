@@ -9,10 +9,10 @@ import { recoverySellerGraphBuyPartiallyFilledAgainScenario as scenario } from "
 
 function assertScenarioPublishedForDsr({ scenarioDefinition }) {
   const registration = getScenarioRunnerStrategyRegistrations().find(
-    ({ strategyId }) => strategyId === "RS",
+    ({ strategyId }) => strategyId === "legacy-position-reducer",
   )
   assert.ok(registration,
-    "The Recovery Seller strategy registration must be available to the DSR catalogue.")
+    "The Legacy Position Reducer strategy registration must be available to the DSR catalogue.")
   const publishedScenario = registration.scenarios.find(
     ({ id }) => id === scenarioDefinition.id,
   )
@@ -172,7 +172,7 @@ test("RS-RUNTIME-GRAPH-009 proves a second partial BUY fill recalculates the sin
     scenarioDefinition: scenario,
   })
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
   assertCompletedGraph({ result })

@@ -39,8 +39,8 @@ function createContext({ orderRegistry, reconcileTerminalMixedSell } = {}) {
           data: [],
         }),
       },
-      recoverySellerWorkflow: { reconcileTerminalMixedSellFromCanonicalOrder: reconcileTerminalMixedSell },
-      recoverySellerStopWorkflow: {
+      legacyPositionReducerWorkflow: { reconcileTerminalMixedSellFromCanonicalOrder: reconcileTerminalMixedSell },
+      legacyPositionReducerStopWorkflow: {
         latch: async () => ({
           ok: true,
           data: { durable: true },
@@ -66,7 +66,7 @@ function createContext({ orderRegistry, reconcileTerminalMixedSell } = {}) {
   }
 }
 
-test("wires terminal RS SELL reconciliation to the mixed ownership accounting workflow", async () => {
+test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ownership accounting workflow", async () => {
   const terminalOrder = new CanonicalOrder({
     clientOrderId: "rs-terminal-sell-1",
     brokerOrderId: "broker-rs-terminal-sell-1",

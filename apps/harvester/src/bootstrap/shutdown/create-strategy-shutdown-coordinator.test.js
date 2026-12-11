@@ -54,7 +54,7 @@ test("activates every strategy gate synchronously before starting safety work", 
 
 test("waits for all strategy participants concurrently", async () => {
   const conservative = deferred()
-  const recoverySeller = deferred()
+  const legacyPositionReducer = deferred()
   const started = []
   const coordinator = createStrategyShutdownCoordinator({
     participants: [
@@ -72,7 +72,7 @@ test("waits for all strategy participants concurrently", async () => {
         beginShutdown() {},
         waitUntilSafe: () => {
           started.push("RECOVERY_SELLER")
-          return recoverySeller.promise
+          return legacyPositionReducer.promise
         },
         isSafeToShutdown: () => true,
       },
@@ -87,7 +87,7 @@ test("waits for all strategy participants concurrently", async () => {
     "The coordinator must start all strategy safety checks without serially waiting for one.",
   )
   conservative.resolve({ ok: true })
-  recoverySeller.resolve({ ok: true })
+  legacyPositionReducer.resolve({ ok: true })
   assert.equal(
     (await waiting).ok,
     true,

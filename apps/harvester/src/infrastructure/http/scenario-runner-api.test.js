@@ -5,8 +5,8 @@ import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
-import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
-import { recoverySellerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
+import { getLegacyPositionReducerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
+import { legacyPositionReducerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
 
 const TRUSTED_RESULT_WORKER_PATH = fileURLToPath(new URL(
@@ -80,24 +80,24 @@ function createRunnerFake() {
   }
 }
 
-function createRecoverySellerTestRegistration({ scenarios }) {
+function createLegacyPositionReducerTestRegistration({ scenarios }) {
   return {
-    strategyId: "RS",
-    strategyKey: "RS",
-    strategyName: "Recovery Seller",
+    strategyId: "legacy-position-reducer",
+    strategyKey: "LPR",
+    strategyName: "Legacy Position Reducer",
     scenarios,
   }
 }
 
-function createRecoverySellerScenarioRunnerHost() {
+function createLegacyPositionReducerScenarioRunnerHost() {
   const adapter = createProcessScenarioAdapter({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
   })
   return createScenarioRunnerHost({
     adapters: [adapter],
-    strategyRegistrations: [createRecoverySellerTestRegistration({
-      scenarios: getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }),
+    strategyRegistrations: [createLegacyPositionReducerTestRegistration({
+      scenarios: getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: legacyPositionReducerScenarioRegistry }),
     })],
   })
 }
@@ -111,7 +111,7 @@ test("generic Scenario Runner host requires explicit strategy composition", () =
   assert.throws(
     () => createScenarioRunnerHost({ scenarioCatalog: [] }),
     /requires canonical strategyRegistrations/,
-    "The generic host must not infer Recovery Seller or any other strategy from a legacy catalogue argument.",
+    "The generic host must not infer Legacy Position Reducer or any other strategy from a legacy catalogue argument.",
   )
 })
 
@@ -119,21 +119,21 @@ test("generic Scenario Runner host projects both supplied canonical strategy reg
   const host = createScenarioRunnerHost({
     strategyRegistrations: [
       {
-        strategyId: "RS",
-        strategyKey: "RS",
-        strategyName: "Recovery Seller",
-        scenarios: getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }),
+        strategyId: "legacy-position-reducer",
+        strategyKey: "LPR",
+        strategyName: "Legacy Position Reducer",
+        scenarios: getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: legacyPositionReducerScenarioRegistry }),
       },
       getCgConservativeScenarioRegistration(),
     ],
   })
   assert.deepEqual(
     host.catalog.map((strategy) => strategy.strategyId),
-    ["RS", "CG-conservative"],
+    ["legacy-position-reducer", "CG-conservative"],
   )
   assert.deepEqual(
     host.catalog.map((strategy) => strategy.strategyKey),
-    ["RS", "CG_CONSERVATIVE"],
+    ["LPR", "CG_CONSERVATIVE"],
     "The public DSR catalogue must expose stable strategy keys separately from opaque routing identifiers.",
   )
   assert.ok(host.catalog[0].scenarios.some((scenario) => scenario.id === "RS-005-016"))
@@ -174,7 +174,7 @@ test("Scenario Runner API accepts, queries and cancels a run", async () => {
   const runner = createRunnerFake()
   let response = responseRecorder()
   const body = JSON.stringify({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: "RS-004-011",
     input: {},
   })
@@ -256,7 +256,7 @@ test("Scenario Runner API preserves explicit capacity errors", async () => {
       method: "POST",
       url: "/api/v1/scenario-runner/runs",
       body: JSON.stringify({
-        strategyId: "RS",
+        strategyId: "legacy-position-reducer",
         scenarioId: "scenario",
       }),
     }),
@@ -272,8 +272,8 @@ test("Scenario Runner API preserves explicit capacity errors", async () => {
 })
 
 test("host exposes canonical scenarios only when a factory-verified strategy adapter is registered", async () => {
-  const host = createRecoverySellerScenarioRunnerHost()
-  const scenario = host.catalog.find((strategy) => strategy.strategyId === "RS")
+  const host = createLegacyPositionReducerScenarioRunnerHost()
+  const scenario = host.catalog.find((strategy) => strategy.strategyId === "legacy-position-reducer")
     .scenarios.find((item) => item.executable === true)
 
   assert.ok(scenario, "The canonical catalogue must contain a source-approved executable scenario.")
@@ -299,7 +299,7 @@ test("host blocks live and unverified adapters even when a scenario is source-ap
     input: {},
   }]
   const adapterBase = {
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     execute: async () => ({ output: {} }),
     cancel: async () => true,
   }
@@ -322,7 +322,7 @@ test("host blocks live and unverified adapters even when a scenario is source-ap
   for (const adapter of unsafeAdapters) {
     const host = createScenarioRunnerHost({
       adapters: [adapter],
-      strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: scenarioCatalog })],
+      strategyRegistrations: [createLegacyPositionReducerTestRegistration({ scenarios: scenarioCatalog })],
     })
     const [scenario] = host.catalog[0].scenarios
     assert.equal(scenario.executable, false,
@@ -332,7 +332,7 @@ test("host blocks live and unverified adapters even when a scenario is source-ap
       assert.ok(scenario.readinessReasons.some((reason) => reason.includes("trusted process-adapter factory")))
     }
     assert.equal(host.runner.submit({
-      strategyId: "RS",
+      strategyId: "legacy-position-reducer",
       scenarioId: scenario.id,
       input: {},
     }).status, "Blocked")
@@ -341,8 +341,8 @@ test("host blocks live and unverified adapters even when a scenario is source-ap
 
 test("host validates executable scenario input before the adapter receives it", async () => {
   const host = createScenarioRunnerHost({
-    adapters: [createTrustedScenarioAdapter({ strategyId: "RS" })],
-    strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: [{
+    adapters: [createTrustedScenarioAdapter({ strategyId: "legacy-position-reducer" })],
+    strategyRegistrations: [createLegacyPositionReducerTestRegistration({ scenarios: [{
       id: "RS-SIM-INPUT",
       name: "Validated simulation input",
       layer: "application",
@@ -372,7 +372,7 @@ test("host validates executable scenario input before the adapter receives it", 
       method: "POST",
       url: "/api/v1/scenario-runner/runs",
       body: JSON.stringify({
-        strategyId: "RS",
+        strategyId: "legacy-position-reducer",
         scenarioId: "RS-SIM-INPUT",
         input: {
           minProfit: "-1",
@@ -393,11 +393,11 @@ test("host validates executable scenario input before the adapter receives it", 
 test("host blocks source-approved scenarios with invalid input schemas", () => {
   const host = createScenarioRunnerHost({
     adapters: [{
-      strategyId: "RS",
+      strategyId: "legacy-position-reducer",
       execute: async () => ({ output: "must not execute" }),
       cancel: async () => true,
     }],
-    strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: [{
+    strategyRegistrations: [createLegacyPositionReducerTestRegistration({ scenarios: [{
       id: "RS-SIM-BAD-SCHEMA",
       name: "Invalid schema",
       layer: "application",
@@ -426,7 +426,7 @@ test("host blocks source-approved scenarios with invalid input schemas", () => {
 
 test("host blocks an executable source mapping when its strategy adapter is absent", () => {
   const host = createScenarioRunnerHost({
-    strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: [{
+    strategyRegistrations: [createLegacyPositionReducerTestRegistration({ scenarios: [{
       id: "RS-SIM-002",
       name: "Adapter missing",
       layer: "application",
@@ -442,7 +442,7 @@ test("host blocks an executable source mapping when its strategy adapter is abse
     "A source mapping cannot be advertised executable without a registered adapter.")
   assert.equal(scenario.executionStatus, "BLOCKED")
   const run = host.runner.submit({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: scenario.id,
     input: {},
   })
@@ -450,8 +450,8 @@ test("host blocks an executable source mapping when its strategy adapter is abse
 })
 
 test("host exposes the canonical profitability domain scenario through DSR", async () => {
-  const host = createRecoverySellerScenarioRunnerHost()
-  const scenario = host.catalog.find((strategy) => strategy.strategyId === "RS")
+  const host = createLegacyPositionReducerScenarioRunnerHost()
+  const scenario = host.catalog.find((strategy) => strategy.strategyId === "legacy-position-reducer")
     .scenarios.find((item) => item.id === "RS-004-011")
   assert.equal(scenario.executable, true,
     "The canonical profitability scenario must be launchable through the public DSR contract.")
@@ -460,7 +460,7 @@ test("host exposes the canonical profitability domain scenario through DSR", asy
   assert.equal(scenario.executionStatus, "EXECUTABLE",
     "The production profitability function must be registered as the scenario executor.")
   const accepted = host.runner.submit({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: scenario.id,
     input: scenario.defaultInput,
   })
@@ -472,7 +472,7 @@ test("host exposes the canonical profitability domain scenario through DSR", asy
   assert.equal(completed.output.passed, true,
     "The production profitability result must match the independent scenario oracle.")
 })
-test("host discovers strategy registrations without an RS-specific catalog branch", async () => {
+test("host discovers strategy registrations without an LPR-specific catalog branch", async () => {
   const scenario = {
     id: "GRID-SIM-001",
     name: "Grid simulation",
@@ -500,7 +500,7 @@ test("host discovers strategy registrations without an RS-specific catalog branc
   })
 
   assert.deepEqual(host.catalog.map((strategy) => strategy.strategyId), ["GRID"],
-    "the host catalog must be derived from strategy registrations, not hardcoded to Recovery Seller")
+    "the host catalog must be derived from strategy registrations, not hardcoded to Legacy Position Reducer")
   const [registeredStrategy] = host.catalog
   assert.equal(registeredStrategy.strategyName, "Grid Strategy")
   assert.equal(registeredStrategy.scenarios[0].executable, true)
@@ -637,7 +637,7 @@ test("Scenario Runner API rejects untrusted browser origins before accepting a r
       method: "POST",
       url: "/api/v1/scenario-runner/runs",
       body: JSON.stringify({
-        strategyId: "RS",
+        strategyId: "legacy-position-reducer",
         scenarioId: "RS-004-011",
         input: {},
       }),
@@ -694,7 +694,7 @@ test("Scenario Runner API sanitizes unexpected internal failures as server error
       method: "POST",
       url: "/api/v1/scenario-runner/runs",
       body: JSON.stringify({
-        strategyId: "RS",
+        strategyId: "legacy-position-reducer",
         scenarioId: "scenario",
         input: {},
       }),
@@ -722,7 +722,7 @@ test("Scenario Runner API sanitizes unexpected internal failures as server error
 })
 
 test("Scenario Runner API identifies malformed runner submissions as client errors", async () => {
-  const host = createRecoverySellerScenarioRunnerHost()
+  const host = createLegacyPositionReducerScenarioRunnerHost()
   const response = responseRecorder()
 
   await handleScenarioRunnerRequest({

@@ -1,14 +1,14 @@
-import { getRecoverySellerRunnerCatalog } from "../recovery-seller/runner-adapter.js"
-import { recoverySellerScenarioRegistry } from "../recovery-seller/registry/index.js"
+import { getLegacyPositionReducerRunnerCatalog } from "../recovery-seller/runner-adapter.js"
+import { legacyPositionReducerScenarioRegistry } from "../recovery-seller/registry/index.js"
 import { getCgConservativeScenarioRegistration } from "../conservative/registry/dsr-catalog.js"
 
 const STRATEGY_REGISTRATIONS = Object.freeze([
   Object.freeze({
-    strategyId: "RS",
-    strategyKey: "RS",
-    strategyName: "Recovery Seller",
-    getScenarios: () => getRecoverySellerRunnerCatalog({
-      scenarioDefinitions: recoverySellerScenarioRegistry,
+    strategyId: "legacy-position-reducer",
+    strategyKey: "LPR",
+    strategyName: "Legacy Position Reducer",
+    getScenarios: () => getLegacyPositionReducerRunnerCatalog({
+      scenarioDefinitions: legacyPositionReducerScenarioRegistry,
     }),
   }),
   Object.freeze({

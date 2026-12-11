@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Market, Money, Quantity } from "@coinzilla/entities"
 import { OrderRegistry } from "./order-registry.js"
+import { StrategyId } from "../strategies/strategy-ids.js"
 
 const baseAsset = new Asset({
   id: "asset:ZRO",
@@ -47,31 +48,31 @@ function makeOrder({
   })
 }
 
-const recoverySellerOwnership = Object.freeze({
+const legacyPositionReducerOwnership = Object.freeze({
   strategyId: "RS_recoverySeller",
   positionId: "position:rs:zrousdt",
   purpose: "LEGACY_RECOVERY_SELL",
   cycleId: "rs-cycle-0001",
 })
 
-test("retains immutable strategy and Position ownership when a pending order is registered", () => {
+test("normalizes historical Legacy Position Reducer ownership to immutable LPR identity when a pending order is registered", () => {
   const pendingOrder = makeOrder()
   const registered = OrderRegistry.empty().registerPending({
     order: pendingOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   })
 
   const ownership = registered.registry.getOwnership({
     clientOrderId: pendingOrder.clientOrderId,
   })
 
-  assert.equal(registered.applied, true, "A new RS order must be registered before broker submission.")
+  assert.equal(registered.applied, true, "A new LPR order must be registered before broker submission.")
   assert.deepEqual(ownership, {
     clientOrderId: pendingOrder.clientOrderId,
-    strategyId: recoverySellerOwnership.strategyId,
-    positionId: recoverySellerOwnership.positionId,
-    purpose: recoverySellerOwnership.purpose,
-    cycleId: recoverySellerOwnership.cycleId,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: legacyPositionReducerOwnership.positionId,
+    purpose: legacyPositionReducerOwnership.purpose,
+    cycleId: legacyPositionReducerOwnership.cycleId,
   }, "The order registry must retain the exact originating strategy, Position, purpose and cycle identity.")
   assert.equal(Object.isFrozen(ownership), true, "Order ownership metadata must be immutable after registration.")
   assert.equal(Object.isFrozen(registered.registry.value.ownerships[0]), true, "Serialized ownership metadata must not expose a mutable registry record.")
@@ -83,7 +84,7 @@ test("attaches the exchange broker order identity to the original immutable owne
   })
   const registered = OrderRegistry.empty().registerPending({
     order: pendingOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   }).registry
   const acknowledgedOrder = makeOrder({
     clientOrderId: pendingOrder.clientOrderId,
@@ -101,8 +102,8 @@ test("attaches the exchange broker order identity to the original immutable owne
   assert.equal(attached.applied, true, "The first broker acknowledgement must attach its exchange identity to the registered order.")
   assert.equal(ownership.clientOrderId, pendingOrder.clientOrderId, "Broker lookup must resolve to Harvester's original client order identity.")
   assert.equal(ownership.brokerOrderId, "broker-rs-ack", "The immutable ownership record must retain the exchange-assigned broker order identity.")
-  assert.equal(ownership.strategyId, recoverySellerOwnership.strategyId, "Acknowledgement must not change the strategy that owns the order.")
-  assert.equal(ownership.positionId, recoverySellerOwnership.positionId, "Acknowledgement must not change the Position attributed to the order.")
+  assert.equal(ownership.strategyId, StrategyId.LEGACY_POSITION_REDUCER, "Acknowledgement must not change the strategy that owns the order.")
+  assert.equal(ownership.positionId, legacyPositionReducerOwnership.positionId, "Acknowledgement must not change the Position attributed to the order.")
 })
 
 test("preserves order ownership when Binance reports a different client ID for a known broker order", () => {
@@ -111,7 +112,7 @@ test("preserves order ownership when Binance reports a different client ID for a
   })
   const registered = OrderRegistry.empty().registerPending({
     order: pendingOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   }).registry
   const acknowledgedOrder = makeOrder({
     clientOrderId: pendingOrder.clientOrderId,
@@ -137,7 +138,7 @@ test("preserves order ownership when Binance reports a different client ID for a
   assert.equal(updated.applied, true, "A broker-ID-matched exchange update must advance the original Harvester-owned order.")
   assert.equal(ownership.clientOrderId, pendingOrder.clientOrderId, "The registry must preserve the original Harvester client ID rather than adopting Binance's replacement ID.")
   assert.equal(ownership.brokerOrderId, "broker-rs-identity", "The known broker order identity must remain linked to its original owner.")
-  assert.equal(ownership.strategyId, recoverySellerOwnership.strategyId, "An exchange client-ID change must never transfer strategy ownership.")
+  assert.equal(ownership.strategyId, StrategyId.LEGACY_POSITION_REDUCER, "An exchange client-ID change must never transfer strategy ownership.")
   assert.equal(updated.registry.getOrder({ clientOrderId: pendingOrder.clientOrderId }).executedQuantity.amount, "4", "The partial execution must update only the matched canonical order.")
 })
 
@@ -160,13 +161,13 @@ test("rejects conflicting ownership when a client order identity is reused", () 
   })
   const registered = OrderRegistry.empty().registerPending({
     order: pendingOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   }).registry
 
   assert.throws(() => registered.registerPending({
     order: pendingOrder,
     ownership: {
-      ...recoverySellerOwnership,
+      ...legacyPositionReducerOwnership,
       strategyId: "CG_coinGrabber",
       positionId: "position:cg:zrousdt",
     },
@@ -179,7 +180,7 @@ test("preserves strategy ownership through ambiguous submission and cancellation
   })
   const registered = OrderRegistry.empty().registerPending({
     order: pendingOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   }).registry
   const submissionUnknown = registered.markUnknown({
     clientOrderId: pendingOrder.clientOrderId,
@@ -202,8 +203,8 @@ test("preserves strategy ownership through ambiguous submission and cancellation
   assert.equal(submissionUnknown.ok, true, "A lost placement acknowledgement must retain the pending order as UNKNOWN.")
   assert.equal(acknowledged.applied, true, "A later matching broker report must resolve the submission without replacing its owner.")
   assert.equal(cancellationUnknown.ok, true, "An ambiguous cancellation must retain the exchange order as UNKNOWN.")
-  assert.equal(ownership.strategyId, recoverySellerOwnership.strategyId, "Neither submission nor cancellation ambiguity may change the strategy owner.")
-  assert.equal(ownership.positionId, recoverySellerOwnership.positionId, "Both ambiguous lifecycle transitions must preserve the originating Position.")
+  assert.equal(ownership.strategyId, StrategyId.LEGACY_POSITION_REDUCER, "Neither submission nor cancellation ambiguity may change the strategy owner.")
+  assert.equal(ownership.positionId, legacyPositionReducerOwnership.positionId, "Both ambiguous lifecycle transitions must preserve the originating Position.")
   assert.equal(ownership.brokerOrderId, "broker-rs-unknown-lifecycle", "The exchange identity must remain attached throughout an ambiguous cancellation.")
 })
 
@@ -213,7 +214,7 @@ test("removes ownership together with a pending order that is safely deferred be
   })
   const registered = OrderRegistry.empty().registerPending({
     order: pendingOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   }).registry
 
   const removed = registered.removePending({
@@ -223,7 +224,7 @@ test("removes ownership together with a pending order that is safely deferred be
   assert.equal(removed.removed, true, "A local PENDING order may be removed only when broker submission has not occurred.")
   assert.equal(removed.registry.getOrder({ clientOrderId: pendingOrder.clientOrderId }), undefined, "The deferred order must no longer reserve an order identity.")
   assert.equal(removed.registry.getOwnership({ clientOrderId: pendingOrder.clientOrderId }), undefined, "Ownership metadata for a removed PENDING order must not become orphaned.")
-  assert.equal(registered.getOwnership({ clientOrderId: pendingOrder.clientOrderId }).strategyId, recoverySellerOwnership.strategyId, "Removing the next immutable registry snapshot must not mutate the prior ownership snapshot.")
+  assert.equal(registered.getOwnership({ clientOrderId: pendingOrder.clientOrderId }).strategyId, StrategyId.LEGACY_POSITION_REDUCER, "Removing the next immutable registry snapshot must not mutate the prior ownership snapshot.")
 })
 
 test("rejects malformed and orphaned order ownership metadata", () => {
@@ -265,12 +266,12 @@ test("rejects lookups whose client and broker identities refer to different orde
   })
   const firstRegistered = OrderRegistry.empty().registerPending({
     order: firstOrder,
-    ownership: recoverySellerOwnership,
+    ownership: legacyPositionReducerOwnership,
   })
   const secondRegistered = firstRegistered.registry.registerPending({
     order: secondOrder,
     ownership: {
-      ...recoverySellerOwnership,
+      ...legacyPositionReducerOwnership,
       positionId: "position:rs:second",
     },
   })

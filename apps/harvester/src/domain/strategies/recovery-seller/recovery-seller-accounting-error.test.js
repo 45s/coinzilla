@@ -2,15 +2,16 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { SystemCustomError } from "@coinzilla/utils"
 import {
+  LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
-  RecoverySellerAccountingError,
+  LegacyPositionReducerAccountingError,
 } from "./recovery-seller-accounting-error.js"
 
 test("exposes a stable component-owned code, safe context and original cause", () => {
   const cause = new Error("storage append failed")
-  const error = new RecoverySellerAccountingError({
-    code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
-    message: "Recovery Seller mixed-SELL reconciliation could not be durably committed",
+  const error = new LegacyPositionReducerAccountingError({
+    code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
+    message: "Legacy Position Reducer mixed-SELL reconciliation could not be durably committed",
     context: {
       marketId: "binance:BTCUSDT",
       cycleId: "rs-cycle-1",
@@ -19,16 +20,16 @@ test("exposes a stable component-owned code, safe context and original cause", (
     cause,
   })
 
-  assert.ok(error instanceof SystemCustomError, "Recovery Seller accounting failures must use the shared structured-error base.")
-  assert.equal(error.name, "RecoverySellerAccountingError", "The error name must identify its owning component.")
+  assert.ok(error instanceof SystemCustomError, "Legacy Position Reducer accounting failures must use the shared structured-error base.")
+  assert.equal(error.name, "LegacyPositionReducerAccountingError", "The error name must identify its owning component.")
   assert.equal(error.code, "RS_MIXED_SELL_DURABLE_FACT_COMMIT_FAILED", "The stable code must distinguish durable commit failure.")
   assert.equal(error.context.cycleId, "rs-cycle-1", "The safe context must identify the affected cycle.")
   assert.equal(error.cause, cause, "The original storage failure must remain available as the native cause.")
 })
 
-test("rejects unknown Recovery Seller accounting error codes", () => {
+test("rejects unknown Legacy Position Reducer accounting error codes", () => {
   assert.throws(
-    () => new RecoverySellerAccountingError({
+    () => new LegacyPositionReducerAccountingError({
       code: "UNOWNED_ERROR_CODE",
       message: "invalid error code",
     }),
@@ -37,18 +38,25 @@ test("rejects unknown Recovery Seller accounting error codes", () => {
   )
 })
 
+test("exports the historical Recovery Seller error-code API as an explicit canonical alias", () => {
+  assert.equal(
+    RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
+    LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
+  )
+})
+
 test("registers stable ownership and reservation failure codes", () => {
   const cases = [
-    [RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING, "RS_MIXED_SELL_OWNERSHIP_MISSING"],
-    [RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_MISSING, "RS_MIXED_SELL_RECONCILIATION_MISSING"],
-    [RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_CONFLICT, "RS_MIXED_SELL_RESERVATION_CONFLICT"],
-    [RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING, "RS_MIXED_SELL_RESERVATION_MISSING"],
+    [LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING, "RS_MIXED_SELL_OWNERSHIP_MISSING"],
+    [LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_MISSING, "RS_MIXED_SELL_RECONCILIATION_MISSING"],
+    [LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_CONFLICT, "RS_MIXED_SELL_RESERVATION_CONFLICT"],
+    [LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING, "RS_MIXED_SELL_RESERVATION_MISSING"],
   ]
 
   for (const [code, expected] of cases) {
-    const error = new RecoverySellerAccountingError({
+    const error = new LegacyPositionReducerAccountingError({
       code,
-      message: "Recovery Seller ownership or reservation boundary failed",
+      message: "Legacy Position Reducer ownership or reservation boundary failed",
     })
     assert.equal(error.code, expected, `The accounting code ${expected} must be registered and constructible.`)
   }

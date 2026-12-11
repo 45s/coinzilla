@@ -284,7 +284,7 @@ function createRecoverySellerBuyRecords({
 } = {}) {
   const ownership = {
     purpose: "RECOVERY_BUY",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-1",
     cycleId: "rs-cycle-1",
   }
@@ -337,7 +337,7 @@ function createRecoverySellerBuyRecords({
 function createRecoverySellerSellRecords() {
   const ownership = {
     purpose: "RECOVERY_SELL",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-1",
     cycleId: "rs-cycle-1",
   }
@@ -716,14 +716,14 @@ asset: market.baseAsset }),
   status: "OPEN",
 })
 
-test("replays terminal Recovery Seller BUY fills and includes their inventory in offline account audit", () => {
+test("replays terminal Legacy Position Reducer BUY fills and includes their inventory in offline account audit", () => {
   const { projection, restored } = restoreState({ recoverySellerBuy: true })
   const recoverySellerPosition = restored.portfolio.getPosition({
     marketId: market.id,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
   assert.equal(recoverySellerPosition.totalBaseQuantity.amount, "0.1")
-  const buyExecution = restored.recoverySellerBuyExecutionByCycle.get("rs-cycle-1")
+  const buyExecution = restored.legacyPositionReducerBuyExecutionByCycle.get("rs-cycle-1")
   assert.equal(buyExecution.quantity, "0.1")
   assert.equal(buyExecution.quoteQuantity, "10")
   assert.equal(buyExecution.fillIds.size, 2)
@@ -744,7 +744,7 @@ test("replays terminal Recovery Seller BUY fills and includes their inventory in
   assert.equal(result.data.recoverySellerPositionsChecked, 1)
 })
 
-test("keeps Recovery Seller SELL fill replay deferred without mixed-sell allocation evidence", () => {
+test("keeps Legacy Position Reducer SELL fill replay deferred without mixed-sell allocation evidence", () => {
   const projection = recoveryProjection({ recoverySellerSell: true })
   assert.equal(projection.ok, true, projection.errors?.map(({ message }) => message).join("; "))
   const restored = restoreHarvesterJournalState({
@@ -753,10 +753,10 @@ test("keeps Recovery Seller SELL fill replay deferred without mixed-sell allocat
   })
 
   assert.equal(restored.ok, false)
-  assert.match(restored.errors?.[0]?.message ?? "", /Recovery Seller Journal replay is deferred/)
+  assert.match(restored.errors?.[0]?.message ?? "", /Legacy Position Reducer Journal replay is deferred/)
 })
 
-test("keeps an unresolved Recovery Seller BUY order deferred until canonical reconciliation", () => {
+test("keeps an unresolved Legacy Position Reducer BUY order deferred until canonical reconciliation", () => {
   const projection = recoveryProjection({
     recoverySellerBuy: true,
     recoverySellerBuyStatus: "NEW",
@@ -769,10 +769,10 @@ test("keeps an unresolved Recovery Seller BUY order deferred until canonical rec
   })
 
   assert.equal(restored.ok, false)
-  assert.match(restored.errors?.[0]?.message ?? "", /Recovery Seller Journal replay is deferred/)
+  assert.match(restored.errors?.[0]?.message ?? "", /Legacy Position Reducer Journal replay is deferred/)
 })
 
-test("defers a FILLED Recovery Seller BUY when Journal fill evidence is incomplete", () => {
+test("defers a FILLED Legacy Position Reducer BUY when Journal fill evidence is incomplete", () => {
   const projection = recoveryProjection({
     recoverySellerBuy: true,
     recoverySellerBuyStatus: "FILLED",
@@ -784,7 +784,7 @@ test("defers a FILLED Recovery Seller BUY when Journal fill evidence is incomple
     marketMetadata: new Map([["BTCUSDT", market]]),
   })
   assert.equal(restored.ok, false)
-  assert.match(restored.errors?.[0]?.message ?? "", /Recovery Seller Journal replay is deferred/)
+  assert.match(restored.errors?.[0]?.message ?? "", /Legacy Position Reducer Journal replay is deferred/)
 })
 
 test("reports the target market blocked status when a canonical target market is supplied", () => {

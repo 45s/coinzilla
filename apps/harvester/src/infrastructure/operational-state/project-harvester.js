@@ -1,9 +1,18 @@
 import { toResult } from "@coinzilla/utils"
+import { StrategyId, normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
 import {
-  RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
-  RecoverySellerAccountingError,
+  LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
+  LegacyPositionReducerAccountingError,
 } from "../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 import { projectHarvesterJournalRecovery } from "../journal/project-harvester-journal-recovery.js"
+
+function isLegacyPositionReducerStrategyId(strategyId) {
+  try {
+    return normalizeStrategyId({ strategyId }) === StrategyId.LEGACY_POSITION_REDUCER
+  } catch {
+    return false
+  }
+}
 
 const EVENT = Object.freeze({
   STARTED: "harvester.started",
@@ -101,7 +110,13 @@ function mapFill({ data }) {
 
 function assertIntentMatches({ intent, data, fields, context }) {
   for (const field of fields) {
-    if (intent[field] !== data[field]) {
+    const expected = field === "strategyId" && intent[field] !== undefined
+      ? normalizeStrategyId({ strategyId: intent[field] })
+      : intent[field]
+    const actual = field === "strategyId" && data[field] !== undefined
+      ? normalizeStrategyId({ strategyId: data[field] })
+      : data[field]
+    if (expected !== actual) {
       throw new Error(`${context  } conflicts with its original durable order intent: ${  field}`)
     }
   }
@@ -301,9 +316,9 @@ function mapExecutionFillFact({ data, orderIntents }) {
       context: "Execution fill",
     })
   }
-  const ownership = intent?.strategyId === "RS_recoverySeller"
+  const ownership = isLegacyPositionReducerStrategyId(intent?.strategyId)
     ? {
-        strategyId: intent.strategyId,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         positionId: intent.positionId,
         cycleId: intent.cycleId,
         purpose: intent.purpose,
@@ -400,6 +415,7 @@ const TRADING_FACT_TYPES = new Set([
   "EXECUTION_FILL_APPLIED",
   "RECOVERY_CYCLE_COMPLETED",
   "RECOVERY_CYCLE_NOT_COMPLETED",
+  "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
   "RECOVERY_SELLER_MIXED_SELL_RECONCILED",
 ])
 
@@ -414,10 +430,10 @@ function createOperationalProjectionState() {
     marketHistoryCoverageBySymbol: new Map(),
     orderIntents: new Map(),
     cancellationIntents: new Map(),
-    recoverySellerOrdersByCycle: new Map(),
-    recoverySellerFillsByCycle: new Map(),
-    reconciledRecoverySellerSellOrderClientIds: new Set(),
-    recoverySellerMixedSellReconciliations: [],
+    legacyPositionReducerOrdersByCycle: new Map(),
+    legacyPositionReducerFillsByCycle: new Map(),
+    reconciledLegacyPositionReducerSellOrderClientIds: new Set(),
+    legacyPositionReducerMixedSellReconciliations: [],
     cycleFillIdsByMarket: new Map(),
     orderSubmissionOutcomes: [],
     orderCancellationOutcomes: [],
@@ -549,7 +565,7 @@ function hasStructuredOperatorActionMetadata(data) {
 }
 
 
-function validateStructuredRecoverySellerStopResolution({
+function validateStructuredLegacyPositionReducerStopResolution({
         raisedBlocker,
         resolution,
       }) {
@@ -571,53 +587,81 @@ function validateStructuredRecoverySellerStopResolution({
     resolution.actionBlockerIds.length === 1 &&
     resolution.actionBlockerIds[0] === raisedBlocker.blockerId
   if (!validOperator || !validAction || !validReason || !validBlockerSet) {
-    throw new Error("Recovery Seller STOP resolution requires structured authenticated OS-account action metadata")
+    throw new Error("Legacy Position Reducer STOP resolution requires structured authenticated OS-account action metadata")
   }
 }
 
-function validateLegacyRecoverySellerStopResolution(resolution) {
+function validateLegacyPositionReducerStopResolution(resolution) {
   const validLegacyActor = typeof resolution.resolvedBy === "string" &&
     /^operator:[A-Za-z0-9][A-Za-z0-9._@-]{2,127}:[A-Za-z0-9][A-Za-z0-9._:@-]{7,127}$/.test(resolution.resolvedBy)
   if (!validLegacyActor) {
-    throw new Error("Legacy Recovery Seller STOP resolution requires its dedicated operator-action identity")
+    throw new Error("Legacy Position Reducer STOP resolution requires its dedicated operator-action identity")
+  }
+}
+
+function classifyLegacyPositionReducerStopBlocker({ raisedBlocker }) {
+  if (raisedBlocker.reason === "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION") {
+    return raisedBlocker.producer === "LEGACY_POSITION_REDUCER_STOP_WORKFLOW"
+      ? "CANONICAL"
+      : "AMBIGUOUS"
+  }
+  if (raisedBlocker.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION") {
+    return raisedBlocker.producer === "RECOVERY_SELLER_STOP_WORKFLOW" ||
+      raisedBlocker.producer === undefined
+      ? "HISTORICAL"
+      : "AMBIGUOUS"
+  }
+  return "OTHER"
+}
+
+function validateLegacyPositionReducerStopResolutionOwnership({
+  raisedBlocker,
+  resolution,
+  blockerKind,
+}) {
+  if (resolution.resolution !== "OPERATOR_ACTION") {
+    throw new Error("Legacy Position Reducer STOP must remain exclusively owned by its operator-action resolver")
+  }
+  const hasOperatorMetadata = hasStructuredOperatorActionMetadata(resolution)
+  if (blockerKind === "CANONICAL" && !hasOperatorMetadata) {
+    throw new Error("Canonical Legacy Position Reducer STOP resolution requires structured OS-account action metadata")
+  }
+  if (hasOperatorMetadata) {
+    validateStructuredLegacyPositionReducerStopResolution({
+      raisedBlocker,
+      resolution,
+    })
+  } else {
+    validateLegacyPositionReducerStopResolution(resolution)
   }
 }
 
 function validateSafetyBlockerResolutionOwnership({ raisedBlocker, resolution }) {
-  const isRecoverySellerStopReason = raisedBlocker.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION"
-  const isRecoverySellerStop = isRecoverySellerStopReason &&
-    (raisedBlocker.producer === "RECOVERY_SELLER_STOP_WORKFLOW" ||
-      raisedBlocker.producer === undefined)
-  const hasOperatorMetadata = hasStructuredOperatorActionMetadata(resolution)
-  if (isRecoverySellerStopReason && !isRecoverySellerStop) {
-    throw new Error("Recovery Seller STOP reason has ambiguous producer provenance and must remain blocking")
+  const blockerKind = classifyLegacyPositionReducerStopBlocker({ raisedBlocker })
+  if (blockerKind === "AMBIGUOUS") {
+    throw new Error("Legacy Position Reducer STOP reason has ambiguous producer provenance and must remain blocking")
   }
-  if (isRecoverySellerStop) {
-    if (resolution.resolution !== "OPERATOR_ACTION") {
-      throw new Error("Recovery Seller STOP must remain exclusively owned by its operator-action resolver")
-    }
-    if (hasOperatorMetadata) {
-      validateStructuredRecoverySellerStopResolution({
-        raisedBlocker,
-        resolution,
-      })
-    } else {
-      validateLegacyRecoverySellerStopResolution(resolution)
-    }
+  if (blockerKind !== "OTHER") {
+    validateLegacyPositionReducerStopResolutionOwnership({
+      raisedBlocker,
+      resolution,
+      blockerKind,
+    })
     return
   }
   if (raisedBlocker.scope === "ACCOUNT") {
     if (raisedBlocker.producer !== "USER_DATA_EVENT_HANDLER" ||
         resolution.resolution !== "OPERATOR_ACTION" ||
-        !hasOperatorMetadata) {
+        !hasStructuredOperatorActionMetadata(resolution)) {
       throw new Error("Account-wide user-data blockers require structured operator-action resolution metadata")
     }
     return
   }
   if (resolution.resolution === "OPERATOR_ACTION") {
-    throw new Error("Operator-action resolution is restricted to account-wide user-data blockers and Recovery Seller STOP")
+    throw new Error("Operator-action resolution is restricted to account-wide user-data blockers and Legacy Position Reducer STOP")
   }
 }
+
 function handleSafetyBlockerResolvedFact({ record, state }) {
   requireKnownOperationalSession({
     record,
@@ -677,19 +721,22 @@ function handleStrategyMarketResumedFact({ record, state }) {
   state.strategyPauses.delete(record.data.symbol)
 }
 
-function projectRecoverySellerSubmissionIntent({
+function projectLegacyPositionReducerSubmissionIntent({
       record,
       state,
     }) {
-  const intent = record.data
+  const intent = Object.freeze({
+    ...record.data,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  })
   const expectedPurpose = intent.side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
   if (!intent.clientOrderId || !intent.cycleId || !intent.positionId ||
       intent.purpose !== expectedPurpose ||
       state.orderIntents.has(intent.clientOrderId)) {
-    throw new Error("Recovery Seller durable order intent has missing, contradictory or reused ownership")
+    throw new Error("Legacy Position Reducer durable order intent has missing, contradictory or reused ownership")
   }
   state.orderIntents.set(intent.clientOrderId, intent)
-  const orders = state.recoverySellerOrdersByCycle.get(intent.cycleId) ?? []
+  const orders = state.legacyPositionReducerOrdersByCycle.get(intent.cycleId) ?? []
   orders.push(Object.freeze({
     clientOrderId: intent.clientOrderId,
     marketId: intent.marketId,
@@ -701,12 +748,12 @@ function projectRecoverySellerSubmissionIntent({
     sequence: record.sequence,
     status: "SUBMISSION_OUTCOME_PENDING",
   }))
-  state.recoverySellerOrdersByCycle.set(intent.cycleId, orders)
+  state.legacyPositionReducerOrdersByCycle.set(intent.cycleId, orders)
 }
 
-function updateRecoverySellerOrderFromFact({ record, state, fields, context, patch }) {
+function updateLegacyPositionReducerOrderFromFact({ record, state, fields, context, patch }) {
   const intent = state.orderIntents.get(record.data.clientOrderId)
-  if (intent?.strategyId !== "RS_recoverySeller") {
+  if (!isLegacyPositionReducerStrategyId(intent?.strategyId)) {
     return
   }
   assertIntentMatches({
@@ -715,8 +762,8 @@ function updateRecoverySellerOrderFromFact({ record, state, fields, context, pat
     fields,
     context,
   })
-  const orders = state.recoverySellerOrdersByCycle.get(intent.cycleId) ?? []
-  state.recoverySellerOrdersByCycle.set(intent.cycleId, orders.map((order) =>
+  const orders = state.legacyPositionReducerOrdersByCycle.get(intent.cycleId) ?? []
+  state.legacyPositionReducerOrdersByCycle.set(intent.cycleId, orders.map((order) =>
     order.clientOrderId === intent.clientOrderId
       ? Object.freeze({
           ...order,
@@ -726,14 +773,14 @@ function updateRecoverySellerOrderFromFact({ record, state, fields, context, pat
   ))
 }
 
-function projectRecoverySellerExecutionFill({
+function projectLegacyPositionReducerExecutionFill({
     record,
     state,
     intent,
   }) {
-  if (intent?.strategyId !== "RS_recoverySeller") {
-    if (record.data.strategyId === "RS_recoverySeller") {
-      throw new Error("Recovery Seller execution fill has no preceding durable owned order intent")
+  if (!isLegacyPositionReducerStrategyId(intent?.strategyId)) {
+    if (isLegacyPositionReducerStrategyId(record.data.strategyId)) {
+      throw new Error("Legacy Position Reducer execution fill has no preceding durable owned order intent")
     }
     return
   }
@@ -741,18 +788,18 @@ function projectRecoverySellerExecutionFill({
     intent,
     data: record.data,
     fields: ["marketId", "symbol", "side"],
-    context: "Recovery Seller execution fill",
+    context: "Legacy Position Reducer execution fill",
   })
-  const orders = state.recoverySellerOrdersByCycle.get(intent.cycleId) ?? []
+  const orders = state.legacyPositionReducerOrdersByCycle.get(intent.cycleId) ?? []
   const ownedOrder = orders.find((order) => order.clientOrderId === intent.clientOrderId)
   if (!record.data.brokerOrderId ||
       ownedOrder?.submissionOutcome !== "ACKNOWLEDGED" ||
       ownedOrder.brokerOrderId !== record.data.brokerOrderId) {
-    throw new Error("Recovery Seller execution fill has no matching acknowledged broker order ownership")
+    throw new Error("Legacy Position Reducer execution fill has no matching acknowledged broker order ownership")
   }
-  const fills = state.recoverySellerFillsByCycle.get(intent.cycleId) ?? []
+  const fills = state.legacyPositionReducerFillsByCycle.get(intent.cycleId) ?? []
   if (fills.some((fill) => fill.fillId === record.data.fillId)) {
-    throw new Error("Recovery Seller cycle contains a duplicate canonical fill identity")
+    throw new Error("Legacy Position Reducer cycle contains a duplicate canonical fill identity")
   }
   fills.push(Object.freeze({
     ...record.data,
@@ -763,7 +810,7 @@ function projectRecoverySellerExecutionFill({
     cycleId: intent.cycleId,
     purpose: intent.purpose,
   }))
-  state.recoverySellerFillsByCycle.set(intent.cycleId, fills)
+  state.legacyPositionReducerFillsByCycle.set(intent.cycleId, fills)
 }
 
 function projectConservativeRecoveryFillBoundary({
@@ -778,8 +825,8 @@ function projectConservativeRecoveryFillBoundary({
   state.cycleFillIdsByMarket.set(record.data.marketId, appliedFillIds)
 }
 
-function hasMatchingRecoverySellerReconciledIntent({ data, intent }) {
-  return intent?.strategyId === "RS_recoverySeller" &&
+function hasMatchingLegacyPositionReducerReconciledIntent({ data, intent }) {
+  return isLegacyPositionReducerStrategyId(intent?.strategyId) &&
     intent.purpose === "RECOVERY_SELL" &&
     intent.cycleId === data.cycleId &&
     intent.marketId === data.marketId &&
@@ -789,54 +836,54 @@ function hasMatchingRecoverySellerReconciledIntent({ data, intent }) {
     intent.quoteAssetId === data.quoteAssetId
 }
 
-function hasMatchingRecoverySellerReconciledOrder({ data, ownedOrder }) {
+function hasMatchingLegacyPositionReducerReconciledOrder({ data, ownedOrder }) {
   return ownedOrder?.brokerOrderId === data.sellOrderBrokerOrderId &&
     ownedOrder.submissionOutcome === "ACKNOWLEDGED" &&
     (ownedOrder.status === data.terminalStatus || ownedOrder.status === "OPEN")
 }
 
-function hasUncommittedRecoverySellerReconciliation({ data, state }) {
+function hasUncommittedLegacyPositionReducerReconciliation({ data, state }) {
   const zeroFillTerminal = data.accountingApplied === false &&
     data.terminalStatus !== "FILLED" &&
     ["CANCELED", "REJECTED", "EXPIRED"].includes(data.terminalStatus)
-  return !state.reconciledRecoverySellerSellOrderClientIds.has(data.sellOrderClientId) &&
+  return !state.reconciledLegacyPositionReducerSellOrderClientIds.has(data.sellOrderClientId) &&
     (data.accountingApplied === true || zeroFillTerminal) &&
     typeof data.eligible === "boolean"
 }
 
-function hasMatchingRecoverySellerReconciledSellIdentity({
+function hasMatchingLegacyPositionReducerReconciledSellIdentity({
   data,
   intent,
   ownedOrder,
   state,
 }) {
-  return hasMatchingRecoverySellerReconciledIntent({
+  return hasMatchingLegacyPositionReducerReconciledIntent({
     data,
     intent,
   }) &&
-    hasMatchingRecoverySellerReconciledOrder({
+    hasMatchingLegacyPositionReducerReconciledOrder({
       data,
       ownedOrder,
     }) &&
-    hasUncommittedRecoverySellerReconciliation({
+    hasUncommittedLegacyPositionReducerReconciliation({
       data,
       state,
     })
 }
 
-function assertRecoverySellerReconciledSellOrder({ data, state }) {
+function assertLegacyPositionReducerReconciledSellOrder({ data, state }) {
   const intent = state.orderIntents.get(data.sellOrderClientId)
-  const orders = state.recoverySellerOrdersByCycle.get(data.cycleId) ?? []
+  const orders = state.legacyPositionReducerOrdersByCycle.get(data.cycleId) ?? []
   const ownedOrder = orders.find((order) => order.clientOrderId === data.sellOrderClientId)
-  if (!hasMatchingRecoverySellerReconciledSellIdentity({
+  if (!hasMatchingLegacyPositionReducerReconciledSellIdentity({
     data,
     intent,
     ownedOrder,
     state,
   })) {
-    throw new RecoverySellerAccountingError({
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
-      message: "Recovery Seller mixed-SELL reconciliation does not match one acknowledged terminal owned SELL order",
+    throw new LegacyPositionReducerAccountingError({
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      message: "Legacy Position Reducer mixed-SELL reconciliation does not match one acknowledged terminal owned SELL order",
       context: {
         marketId: data.marketId,
         cycleId: data.cycleId,
@@ -847,8 +894,8 @@ function assertRecoverySellerReconciledSellOrder({ data, state }) {
   return { ownedOrder }
 }
 
-function assertRecoverySellerReconciledFillSet({ data, state }) {
-  const expectedFillIds = (state.recoverySellerFillsByCycle.get(data.cycleId) ?? [])
+function assertLegacyPositionReducerReconciledFillSet({ data, state }) {
+  const expectedFillIds = (state.legacyPositionReducerFillsByCycle.get(data.cycleId) ?? [])
     .filter((fill) =>
       fill.clientOrderId === data.sellOrderClientId && fill.side === "SELL"
     )
@@ -863,9 +910,9 @@ function assertRecoverySellerReconciledFillSet({ data, state }) {
   if (!zeroFillTerminal &&
       (expectedFillIds.length === 0 ||
        JSON.stringify(expectedFillIds) !== JSON.stringify(appliedFillIds))) {
-    throw new RecoverySellerAccountingError({
-      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
-      message: "Recovery Seller mixed-SELL reconciliation does not match the exact canonical SELL fill set",
+    throw new LegacyPositionReducerAccountingError({
+      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      message: "Legacy Position Reducer mixed-SELL reconciliation does not match the exact canonical SELL fill set",
       context: {
         marketId: data.marketId,
         cycleId: data.cycleId,
@@ -875,21 +922,21 @@ function assertRecoverySellerReconciledFillSet({ data, state }) {
   }
 }
 
-function projectRecoverySellerMixedSellReconciledFact({
+function projectLegacyPositionReducerMixedSellReconciledFact({
   record,
   state,
 }) {
   const { data } = record
-  const { ownedOrder } = assertRecoverySellerReconciledSellOrder({
+  const { ownedOrder } = assertLegacyPositionReducerReconciledSellOrder({
     data,
     state,
   })
-  assertRecoverySellerReconciledFillSet({
+  assertLegacyPositionReducerReconciledFillSet({
     data,
     state,
   })
-  const orders = state.recoverySellerOrdersByCycle.get(data.cycleId) ?? []
-  state.recoverySellerOrdersByCycle.set(data.cycleId, orders.map((order) =>
+  const orders = state.legacyPositionReducerOrdersByCycle.get(data.cycleId) ?? []
+  state.legacyPositionReducerOrdersByCycle.set(data.cycleId, orders.map((order) =>
     order.clientOrderId === data.sellOrderClientId
       ? Object.freeze({
           ...order,
@@ -899,8 +946,8 @@ function projectRecoverySellerMixedSellReconciledFact({
         })
       : order
   ))
-  state.reconciledRecoverySellerSellOrderClientIds.add(data.sellOrderClientId)
-  state.recoverySellerMixedSellReconciliations.push(Object.freeze({
+  state.reconciledLegacyPositionReducerSellOrderClientIds.add(data.sellOrderClientId)
+  state.legacyPositionReducerMixedSellReconciliations.push(Object.freeze({
     factId: record.factId,
     sequence: record.sequence,
     ...data,
@@ -933,11 +980,11 @@ function projectSubmissionOutcomeFact({
       record,
       state,
     }) {
-  updateRecoverySellerOrderFromFact({
+  updateLegacyPositionReducerOrderFromFact({
     record,
     state,
     fields: ["marketId", "symbol", "side", "purpose", "strategyId", "positionId", "cycleId"],
-    context: "Recovery Seller durable submission outcome",
+    context: "Legacy Position Reducer durable submission outcome",
     patch: (currentRecord) => ({
       brokerOrderId: currentRecord.data.brokerOrderId ?? null,
       submissionOutcome: currentRecord.data.outcome,
@@ -956,11 +1003,11 @@ function projectCancellationOutcomeFact({
       record,
       state,
     }) {
-  updateRecoverySellerOrderFromFact({
+  updateLegacyPositionReducerOrderFromFact({
     record,
     state,
     fields: ["marketId", "symbol", "side"],
-    context: "Recovery Seller durable cancellation outcome",
+    context: "Legacy Position Reducer durable cancellation outcome",
     patch: (currentRecord) => ({
       status: currentRecord.data.status,
       cancellationOutcome: currentRecord.data.outcome,
@@ -981,12 +1028,12 @@ function projectExecutionFillFact({
   const intent = record.data.clientOrderId == null
     ? undefined
     : state.orderIntents.get(record.data.clientOrderId)
-  projectRecoverySellerExecutionFill({
+  projectLegacyPositionReducerExecutionFill({
     record,
     state,
     intent,
   })
-  if (intent?.strategyId !== "RS_recoverySeller") {
+  if (!isLegacyPositionReducerStrategyId(intent?.strategyId)) {
     projectConservativeRecoveryFillBoundary({
       record,
       state,
@@ -1004,8 +1051,8 @@ function handleTradingOperationalFact({ record, state }) {
     throw new Error(`Unsupported Operational State Store projection type: ${record.factType}`)
   }
   if (record.factType === "ORDER_SUBMISSION_INTENT" &&
-      record.data.strategyId === "RS_recoverySeller") {
-    projectRecoverySellerSubmissionIntent({
+      isLegacyPositionReducerStrategyId(record.data.strategyId)) {
+    projectLegacyPositionReducerSubmissionIntent({
       record,
       state,
     })
@@ -1037,8 +1084,11 @@ function handleTradingOperationalFact({ record, state }) {
       state,
     })
   }
-  if (record.factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED") {
-    projectRecoverySellerMixedSellReconciledFact({
+  if (
+    record.factType === "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED" ||
+    record.factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED"
+  ) {
+    projectLegacyPositionReducerMixedSellReconciledFact({
       record,
       state,
     })
@@ -1170,13 +1220,13 @@ function emitLatestSessionState({ session, latestSession, state, emit }) {
   }
 }
 
-function isRecoverySellerOperationalRecord({ record, state }) {
+function isLegacyPositionReducerOperationalRecord({ record, state }) {
   const clientOrderId = record.data.clientOrderId ?? record.data.sellOrderClientId
   const intent = clientOrderId == null
     ? undefined
     : state.orderIntents.get(clientOrderId)
-  return record.data.strategyId === "RS_recoverySeller" ||
-    intent?.strategyId === "RS_recoverySeller"
+  return isLegacyPositionReducerStrategyId(record.data.strategyId) ||
+    isLegacyPositionReducerStrategyId(intent?.strategyId)
 }
 
 function createSessionSyntheticRecords({ session, latestSession, state }) {
@@ -1202,7 +1252,7 @@ function createSessionSyntheticRecords({ session, latestSession, state }) {
     emit,
   })
   for (const record of remaining) {
-    if (isRecoverySellerOperationalRecord({
+    if (isLegacyPositionReducerOperationalRecord({
       record,
       state,
     })) {
@@ -1326,11 +1376,11 @@ factId: fact.factId }),
   return Object.freeze(mappedEvaluations)
 }
 
-function createRecoverySellerLifecycleProjection({ state }) {
-  const ordersByCycle = [...state.recoverySellerOrdersByCycle].map(([cycleId, orders]) => {
+function createLegacyPositionReducerLifecycleProjection({ state }) {
+  const ordersByCycle = [...state.legacyPositionReducerOrdersByCycle].map(([cycleId, orders]) => {
     const projectedOrders = orders.map((order) => Object.freeze({
       ...order,
-      reconciled: state.reconciledRecoverySellerSellOrderClientIds.has(order.clientOrderId),
+      reconciled: state.reconciledLegacyPositionReducerSellOrderClientIds.has(order.clientOrderId),
     }))
     const reservedSellOrders = projectedOrders.filter((order) =>
       order.side === "SELL" && !order.reconciled
@@ -1341,7 +1391,7 @@ function createRecoverySellerLifecycleProjection({ state }) {
       reservedSellOrders: Object.freeze(reservedSellOrders),
     })
   })
-  const appliedFillsByCycle = [...state.recoverySellerFillsByCycle].map(([cycleId, fills]) =>
+  const appliedFillsByCycle = [...state.legacyPositionReducerFillsByCycle].map(([cycleId, fills]) =>
     Object.freeze({
       cycleId,
       fills: Object.freeze(fills),
@@ -1353,7 +1403,7 @@ function createRecoverySellerLifecycleProjection({ state }) {
     requiresExchangeReconciliation: true,
     ordersByCycle: Object.freeze(ordersByCycle),
     appliedFillsByCycle: Object.freeze(appliedFillsByCycle),
-    reconciledSellOrders: Object.freeze(state.recoverySellerMixedSellReconciliations),
+    reconciledSellOrders: Object.freeze(state.legacyPositionReducerMixedSellReconciliations),
   })
 }
 
@@ -1385,7 +1435,7 @@ function createOperationalProjectionResult({ projected, state }) {
       recoveryCycleEvaluations,
       orderSubmissionOutcomes: Object.freeze(state.orderSubmissionOutcomes),
       orderCancellationOutcomes: Object.freeze(state.orderCancellationOutcomes),
-      recoverySellerLifecycle: createRecoverySellerLifecycleProjection({ state }),
+      legacyPositionReducerLifecycle: createLegacyPositionReducerLifecycleProjection({ state }),
       source: "DURABLE_FACTS",
       candidateOnly: true,
       restorationEnabled: false,

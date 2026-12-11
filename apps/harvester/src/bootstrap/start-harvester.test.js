@@ -12,7 +12,7 @@ import { recordSafetyBlockerRaised, recordSafetyBlockerResolved } from "../use-c
 import { authenticateLocalOperator } from "../infrastructure/security/local-operator-identity.js"
 import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
 
-const { Balance, CanonicalOrder, Fill, Money, Quantity, TradingRules, multiplyDecimal, waitForTestSignal, appConfig, createMarketMetadata, createOpenOrderSnapshot, createBinanceCapabilities, createBroker, createRecoverySellerStopWorkflow, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, makeVolatilityReadyBroker, createTwoMarketStartupConfig, binanceEnv, startHarvesterForTest, createFill } = shared
+const { Balance, CanonicalOrder, Fill, Money, Quantity, TradingRules, multiplyDecimal, waitForTestSignal, appConfig, createMarketMetadata, createOpenOrderSnapshot, createBinanceCapabilities, createBroker, createLegacyPositionReducerStopWorkflow, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, makeVolatilityReadyBroker, createTwoMarketStartupConfig, binanceEnv, startHarvesterForTest, createFill } = shared
 const { mkdtemp, rm, os, path, createFileOperationalStateStore } = shared
 const test = (...args) => nodeTest(`[start-harvester.test.js] ${args[0]}`, ...args.slice(1))
 
@@ -96,7 +96,7 @@ async function createRsOnlyOperationalStateStore() {
     runtimeSessionId: "rs-only-startup-session",
   })
   const initialized = await store.initialize()
-  assert.equal(initialized.ok, true, "RS-only startup requires an initialized durable operational-state store")
+  assert.equal(initialized.ok, true, "LPR-only startup requires an initialized durable operational-state store")
   return {
     directory,
     store,
@@ -159,14 +159,14 @@ function assertFreshCurrentSessionTrading({ result, calls, startupLogs, initialP
   ), "Startup must report that prior process history remains external while current-session trading is enabled.")
 }
 
-function createRsOnlyStartupConfig({
+function createLegacyPositionReducerStartupConfig({
   enableVolatilityProtection = false,
   processRecoveryEnabled = true,
   sellQuantity = 10,
   makerPercent = 0.1,
   takerPercent = 0.1,
 } = {}) {
-  const recoverySellerPair = {
+  const legacyPositionReducerPair = {
     enabled: true,
     tradingEnvironment: "testnet",
     enableVolatilityProtection,
@@ -186,7 +186,7 @@ function createRsOnlyStartupConfig({
   }
   return {
     ...appConfig,
-    // Keep the application recovery master switch ON so RS remains enabled.
+    // Keep the application recovery master switch ON so LPR remains enabled.
     // This fixture option controls only CG process/session recovery.
     components: { recovery: { enabled: true } },
     strategies: {
@@ -198,29 +198,29 @@ function createRsOnlyStartupConfig({
           recovery: { enabled: processRecoveryEnabled },
         },
       },
-      RS_recoverySeller: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
-          LINEAUSDT: recoverySellerPair,
+          LINEAUSDT: legacyPositionReducerPair,
         },
       },
     },
   }
 }
 
-test("composes the default market-price error handler with resolved RS ownership", async () => {
+test("composes the default market-price error handler with resolved LPR ownership", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   const errorRecords = []
-  const failure = new Error("RS market price processing failed")
+  const failure = new Error("LPR market price processing failed")
   try {
     const startup = await createHarvesterStartupContext({
       options: {
-        loadConfig: async () => createRsOnlyStartupConfig(),
+        loadConfig: async () => createLegacyPositionReducerStartupConfig(),
         env: binanceEnv,
         operationalStateStore: store,
         executionSymbols: ["LINEAUSDT"],
         executionRoutes: [{
-          strategyId: StrategyId.RECOVERY_SELLER,
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
           symbol: "LINEAUSDT",
         }],
         eventPublisher: shared.testEventPublisher,
@@ -238,11 +238,11 @@ test("composes the default market-price error handler with resolved RS ownership
 
     assert.deepEqual(errorRecords, [{
       message: "Market price processing failed",
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       symbol: "LINEAUSDT",
       error: undefined,
       errors: [failure],
-    }], "Bootstrap must pass resolved RS ownership into the default shared market-price error handler.")
+    }], "Bootstrap must pass resolved LPR ownership into the default shared market-price error handler.")
   } finally {
     await rm(directory, {
       recursive: true,
@@ -262,13 +262,13 @@ test("reports broker connection failure before rethrowing the original startup e
   try {
     await assert.rejects(
       startHarvesterForTest({
-        loadConfig: async () => createRsOnlyStartupConfig(),
+        loadConfig: async () => createLegacyPositionReducerStartupConfig(),
         env: binanceEnv,
         brokerAdapterFactory: () => broker,
         operationalStateStore: store,
         executionSymbols: ["LINEAUSDT"],
         executionRoutes: [{
-          strategyId: "RS_recoverySeller",
+          strategyId: "legacy-position-reducer",
           symbol: "LINEAUSDT",
         }],
         marketDataSymbols: ["LINEAUSDT"],
@@ -297,7 +297,7 @@ force: true })
 })
 
 
-test("retains CG and RS execution routes and subscriptions when process recovery is disabled", async () => {
+test("retains CG and LPR execution routes and subscriptions when process recovery is disabled", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   const calls = []
   const broker = createRsOnlyStartupBroker({
@@ -305,7 +305,7 @@ test("retains CG and RS execution routes and subscriptions when process recovery
     includeBitcoin: true,
   })
   try {
-    const combinedConfig = createRsOnlyStartupConfig({ processRecoveryEnabled: false })
+    const combinedConfig = createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false })
     combinedConfig.strategies.CG_coinGrabber = {
       ...combinedConfig.strategies.CG_coinGrabber,
       pairs: {
@@ -327,7 +327,7 @@ test("retains CG and RS execution routes and subscriptions when process recovery
           symbol: "BTCUSDT",
         },
         {
-          strategyId: StrategyId.RECOVERY_SELLER,
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
           symbol: "LINEAUSDT",
         },
       ],
@@ -342,14 +342,14 @@ test("retains CG and RS execution routes and subscriptions when process recovery
         symbol: "BTCUSDT",
       },
       {
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         symbol: "LINEAUSDT",
       },
     ], "The resolved provider runtime must retain both strategy-owned execution routes.")
     assert.ok(calls.includes("subscribe:BTCUSDT"),
-      "The CG market-data subscription must remain active when RS is enabled.")
+      "The CG market-data subscription must remain active when LPR is enabled.")
     assert.ok(calls.includes("subscribe:LINEAUSDT"),
-      "The RS market-data subscription must be added without replacing the CG subscription.")
+      "The LPR market-data subscription must be added without replacing the CG subscription.")
     await result.stop()
   } finally {
     await rm(directory, {
@@ -361,7 +361,7 @@ test("retains CG and RS execution routes and subscriptions when process recovery
 
 test("starts a fresh current-process trading session when process recovery is disabled despite prior process history", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-fresh-session-recovery-disabled-"))
-  const config = createRsOnlyStartupConfig({ processRecoveryEnabled: false })
+  const config = createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false })
   await shared.createPriorProcessHistory({
     directory,
     runtimeSessionId: "prior-rs-only-session",
@@ -385,11 +385,11 @@ test("starts a fresh current-process trading session when process recovery is di
       operationalStateStore: restartStore,
       executionSymbols: ["LINEAUSDT"],
       executionRoutes: [{
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
-      evaluateRecoverySellerTransition: async () => ({
+      evaluateLegacyPositionReducerTransition: async () => ({
         ok: true,
         data: { skipped: true },
       }),
@@ -416,7 +416,7 @@ test("starts a fresh current-process trading session when process recovery is di
 
 test("starts Conservative startup composition without OSS when the recovery master switch is OFF", async () => {
   const config = {
-    ...createRsOnlyStartupConfig(),
+    ...createLegacyPositionReducerStartupConfig(),
     components: {
       recovery: {
         enabled: false,
@@ -434,7 +434,7 @@ test("starts Conservative startup composition without OSS when the recovery mast
           symbol: "BTCUSDT",
         },
         {
-          strategyId: StrategyId.RECOVERY_SELLER,
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
           symbol: "LINEAUSDT",
         },
       ],
@@ -444,8 +444,8 @@ test("starts Conservative startup composition without OSS when the recovery mast
 
   assert.equal(startup.operationalStateStore, undefined,
     "Recovery OFF must not construct or inject the Operational State Store.")
-  assert.deepEqual(Object.keys(startup.recoverySellerPairs), [],
-    "Statically configured RS pairs must not reach startup composition.")
+  assert.deepEqual(Object.keys(startup.legacyPositionReducerPairs), [],
+    "Statically configured LPR pairs must not reach startup composition.")
   assert.deepEqual(startup.executionRoutes, [{
     strategyId: StrategyId.COIN_GRABBER,
     symbol: "BTCUSDT",
@@ -454,14 +454,14 @@ test("starts Conservative startup composition without OSS when the recovery mast
     "Only Conservative execution symbols may remain after recovery routes are removed.")
 })
 
-test("fails RS startup explicitly when its durable Operational State Store is missing", async () => {
+test("fails LPR startup explicitly when its durable Operational State Store is missing", async () => {
   await assert.rejects(
     () => startHarvesterForTest({
-      loadConfig: async () => createRsOnlyStartupConfig({ processRecoveryEnabled: false }),
+      loadConfig: async () => createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false }),
       env: binanceEnv,
       executionSymbols: ["LINEAUSDT"],
       executionRoutes: [{
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
@@ -469,15 +469,15 @@ test("fails RS startup explicitly when its durable Operational State Store is mi
     }),
     (error) => {
       assert.equal(error.code, "RECOVERY_SELLER_OPERATIONAL_STATE_STORE_REQUIRED",
-        "Missing RS STOP storage must have a stable startup error code.")
+        "Missing LPR STOP storage must have a stable startup error code.")
       assert.match(error.message, /verified durable Operational State Store/,
-        "The startup error must explain the exact missing RS dependency.")
+        "The startup error must explain the exact missing LPR dependency.")
       return true
     },
   )
 })
 
-test("fails RS startup explicitly when its Operational State Store is invalid", async () => {
+test("fails LPR startup explicitly when its Operational State Store is invalid", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   const invalidStore = {
     append: store.append.bind(store),
@@ -493,12 +493,12 @@ test("fails RS startup explicitly when its Operational State Store is invalid", 
   try {
     await assert.rejects(
       () => startHarvesterForTest({
-        loadConfig: async () => createRsOnlyStartupConfig({ processRecoveryEnabled: false }),
+        loadConfig: async () => createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false }),
         env: binanceEnv,
         operationalStateStore: invalidStore,
         executionSymbols: ["LINEAUSDT"],
         executionRoutes: [{
-          strategyId: StrategyId.RECOVERY_SELLER,
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
           symbol: "LINEAUSDT",
         }],
         marketDataSymbols: ["LINEAUSDT"],
@@ -506,9 +506,9 @@ test("fails RS startup explicitly when its Operational State Store is invalid", 
       }),
       (error) => {
         assert.equal(error.code, "DURABLE_FACTS_VERIFICATION_FAILED",
-          "An invalid RS store must preserve the durable verification error code.")
+          "An invalid LPR store must preserve the durable verification error code.")
         assert.match(error.message, /unverified ADR-0001 Operational State Store/,
-          "An invalid RS store must fail before broker-capable startup.")
+          "An invalid LPR store must fail before broker-capable startup.")
         return true
       },
     )
@@ -520,23 +520,23 @@ test("fails RS startup explicitly when its Operational State Store is invalid", 
   }
 })
 
-test("starts an RS-only provider account without a Conservative execution route", async () => {
+test("starts an LPR-only provider account without a Conservative execution route", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   const calls = []
   const broker = createRsOnlyStartupBroker({ calls })
   try {
     const result = await startHarvesterForTest({
-      loadConfig: async () => createRsOnlyStartupConfig({ processRecoveryEnabled: false }),
+      loadConfig: async () => createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false }),
       env: binanceEnv,
       brokerAdapterFactory: () => broker,
       operationalStateStore: store,
       executionSymbols: ["LINEAUSDT"],
       executionRoutes: [{
-        strategyId: "RS_recoverySeller",
+        strategyId: "legacy-position-reducer",
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
-      evaluateRecoverySellerTransition: async () => ({
+      evaluateLegacyPositionReducerTransition: async () => ({
         ok: true,
         data: {
           skipped: true,
@@ -548,13 +548,13 @@ test("starts an RS-only provider account without a Conservative execution route"
       },
     })
 
-    assert.equal(result.tradingEnabled, true, "The RS-only account must enable its routed strategy execution.")
+    assert.equal(result.tradingEnabled, true, "The LPR-only account must enable its routed strategy execution.")
     assert.deepEqual(result.executionRoutes, [{
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       symbol: "LINEAUSDT",
-    }], "The account must retain RS ownership without inventing a Conservative route.")
-    assert.ok(calls.includes("subscribe:LINEAUSDT"), "The RS-only market must receive its market-data subscription.")
-    assert.equal(result.getVolatilityProtectionState({ symbol: "LINEAUSDT" }), undefined, "An RS-only market with volatility disabled must not allocate protection state.")
+    }], "The account must retain LPR ownership without inventing a Conservative route.")
+    assert.ok(calls.includes("subscribe:LINEAUSDT"), "The LPR-only market must receive its market-data subscription.")
+    assert.equal(result.getVolatilityProtectionState({ symbol: "LINEAUSDT" }), undefined, "An LPR-only market with volatility disabled must not allocate protection state.")
     await result.stop()
   } finally {
     await rm(directory, {
@@ -571,18 +571,18 @@ test("keeps startup incomplete and the user-data gate closed until deferred mark
   let result
   try {
     result = await startHarvesterForTest({
-      loadConfig: async () => createRsOnlyStartupConfig({ processRecoveryEnabled: false }),
+      loadConfig: async () => createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false }),
       env: binanceEnv,
       brokerAdapterFactory: () => broker,
       operationalStateStore: store,
       executionSymbols: ["LINEAUSDT"],
       executionRoutes: [{
-        strategyId: "RS_recoverySeller",
+        strategyId: "legacy-position-reducer",
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
       deferMarketDataStart: true,
-      evaluateRecoverySellerTransition: async () => ({
+      evaluateLegacyPositionReducerTransition: async () => ({
         ok: true,
         data: {
             skipped: true,
@@ -604,7 +604,7 @@ force: true })
   }
 })
 
-test("starts market-owned volatility history for an RS-only market when market config enables it", async () => {
+test("starts market-owned volatility history for an LPR-only market when market config enables it", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   const calls = []
   const broker = createRsOnlyStartupBroker({ calls })
@@ -626,17 +626,17 @@ test("starts market-owned volatility history for an RS-only market when market c
   }
   try {
     const result = await startHarvesterForTest({
-      loadConfig: async () => createRsOnlyStartupConfig({ enableVolatilityProtection: true }),
+      loadConfig: async () => createLegacyPositionReducerStartupConfig({ enableVolatilityProtection: true }),
       env: binanceEnv,
       brokerAdapterFactory: () => broker,
       operationalStateStore: store,
       executionSymbols: ["LINEAUSDT"],
       executionRoutes: [{
-        strategyId: "RS_recoverySeller",
+        strategyId: "legacy-position-reducer",
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
-      evaluateRecoverySellerTransition: async () => ({
+      evaluateLegacyPositionReducerTransition: async () => ({
         ok: true,
         data: { skipped: true },
       }),
@@ -647,7 +647,7 @@ test("starts market-owned volatility history for an RS-only market when market c
     })
 
     assert.ok(calls.includes("candle-subscribe:LINEAUSDT"), "Volatility candle subscription must follow market config, not CG ownership.")
-    assert.ok(calls.includes("candle-history:LINEAUSDT"), "Volatility history warm-up must run for an RS-only market with protection enabled.")
+    assert.ok(calls.includes("candle-history:LINEAUSDT"), "Volatility history warm-up must run for an LPR-only market with protection enabled.")
     assert.equal(result.getVolatilityProtectionState({ symbol: "LINEAUSDT" })?.mode, "PROTECTED", "Enabled market volatility state must initialize independently of CG strategy ownership.")
     await result.stop()
   } finally {
@@ -2352,7 +2352,7 @@ async function createPersistedAccountStopForRestart({
   store,
   processRecoveryEnabled = true,
 } = {}) {
-  const config = createRsOnlyStartupConfig({ processRecoveryEnabled })
+  const config = createLegacyPositionReducerStartupConfig({ processRecoveryEnabled })
   const baseline = await recordConfigurationBaseline({
     operationalStateStore: store,
     appConfig: config,
@@ -2367,14 +2367,14 @@ async function createPersistedAccountStopForRestart({
   })
   assert.equal(processStarted.ok, true, processStarted.errors?.[0]?.message)
 
-  const workflowResult = await createRecoverySellerStopWorkflow({
+  const workflowResult = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore: store,
   })
-  assert.equal(workflowResult.ok, true, "The startup fixture must create a Recovery Seller STOP workflow.")
+  assert.equal(workflowResult.ok, true, "The startup fixture must create a Legacy Position Reducer STOP workflow.")
   const latched = await workflowResult.data.latch({
-    explanation: "Integration test: restore an unresolved RS investment STOP before startup",
+    explanation: "Integration test: restore an unresolved LPR investment STOP before startup",
   })
-  assert.equal(latched.ok, true, "The integration fixture must durably persist the RS STOP.")
+  assert.equal(latched.ok, true, "The integration fixture must durably persist the LPR STOP.")
 
   const stopped = await recordProcessStopped({
     operationalStateStore: store,
@@ -2389,14 +2389,14 @@ async function createPersistedAccountStopForRestart({
   })
   const restartRead = await restartStore.readAll()
   assert.equal(restartRead.ok, true, "The simulated restart must verify the same ledger under a new process session.")
-  const restoredWorkflow = await createRecoverySellerStopWorkflow({
+  const restoredWorkflow = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore: restartStore,
   })
   assert.equal(restoredWorkflow.ok, true, restoredWorkflow.errors?.[0]?.message)
   assert.equal(restoredWorkflow.data.isBuyAdmissionBlocked(), true,
-    "A fresh process-session workflow must restore the durable RS investment BUY gate.")
+    "A fresh process-session workflow must restore the durable LPR investment BUY gate.")
   assert.equal(restoredWorkflow.data.isSellAdmissionBlocked(), false,
-    "A restored durable RS STOP must leave the first recovery SELL gate independently available.")
+    "A restored durable LPR STOP must leave the first recovery SELL gate independently available.")
   return restartStore
 }
 async function seedAccountBlocker({ store, config = appConfig, includeProcessHistory = false } = {}) {
@@ -2474,19 +2474,19 @@ test("rejects an unprojectable account-blocker ledger before broker connection f
       errorPattern: /Safety-blocker fact is outside an active process session/i,
     },
     {
-      name: "Recovery Seller enabled",
-      config: createRsOnlyStartupConfig(),
+      name: "Legacy Position Reducer enabled",
+      config: createLegacyPositionReducerStartupConfig(),
       createBroker: (calls) => createRsOnlyStartupBroker({ calls }),
       startupOptions: {
         executionSymbols: ["LINEAUSDT"],
         executionRoutes: [
           {
-            strategyId: "RS_recoverySeller",
+            strategyId: "legacy-position-reducer",
             symbol: "LINEAUSDT",
           },
         ],
         marketDataSymbols: ["LINEAUSDT"],
-        evaluateRecoverySellerTransition: async () => ({
+        evaluateLegacyPositionReducerTransition: async () => ({
           ok: true,
           data: { skipped: true },
         }),
@@ -2539,32 +2539,32 @@ test("rejects a durable unresolved account blocker in Conservative-only mode whe
   })
 })
 
-async function startHarvesterWithUserDataBlockerReasonCollision({
+async function startHarvesterWithGenericUserDataAccountBlocker({
   directory,
   store,
   broker,
 }) {
   await seedAccountBlockerRestartSession({
     store,
-    config: createRsOnlyStartupConfig(),
-    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    config: createLegacyPositionReducerStartupConfig(),
+    reason: "USER_DATA_ACCOUNT_BLOCKER",
   })
   const restartStore = createFileOperationalStateStore({
     directory,
-    runtimeSessionId: "user-data-rs-stop-reason-collision",
+    runtimeSessionId: "user-data-lpr-generic-account-blocker",
   })
   return startHarvesterForTest({
-    loadConfig: async () => createRsOnlyStartupConfig(),
+    loadConfig: async () => createLegacyPositionReducerStartupConfig(),
     env: binanceEnv,
     brokerAdapterFactory: () => broker,
     operationalStateStore: restartStore,
     executionSymbols: ["LINEAUSDT"],
     executionRoutes: [{
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       symbol: "LINEAUSDT",
     }],
     marketDataSymbols: ["LINEAUSDT"],
-    evaluateRecoverySellerTransition: async () => ({
+    evaluateLegacyPositionReducerTransition: async () => ({
       ok: true,
       data: { skipped: true },
     }),
@@ -2575,21 +2575,21 @@ async function startHarvesterWithUserDataBlockerReasonCollision({
   })
 }
 
-test("rejects a user-data ACCOUNT blocker with the RS STOP reason instead of treating it as an RS restart latch", async () => {
+test("does not treat a generic user-data ACCOUNT blocker as an LPR STOP latch", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   const calls = []
   const broker = createRsOnlyStartupBroker({ calls })
   let startedRuntime
   try {
     await assert.rejects(async () => {
-      startedRuntime = await startHarvesterWithUserDataBlockerReasonCollision({
+      startedRuntime = await startHarvesterWithGenericUserDataAccountBlocker({
         directory,
         store,
         broker,
       })
     }, /Automatic Harvester trading-state restoration remains disabled/)
     assert.equal(calls.length, 0,
-      "A user-data ACCOUNT blocker with the reserved RS reason must fail before broker startup.")
+      "A user-data ACCOUNT blocker with the reserved LPR reason must fail before broker startup.")
   } finally {
     if (startedRuntime) {
       await startedRuntime.stop()
@@ -2606,7 +2606,7 @@ test("allows only an observation-only restart after account resolution and verif
   const calls = []
   const broker = createRsOnlyStartupBroker({ calls })
   try {
-    const config = createRsOnlyStartupConfig()
+    const config = createLegacyPositionReducerStartupConfig()
     const { restartStore, blockerId } = await createResolvedAccountBlockerRestartStore({
       directory,
       store,
@@ -2619,11 +2619,11 @@ test("allows only an observation-only restart after account resolution and verif
       operationalStateStore: restartStore,
       executionSymbols: ["LINEAUSDT"],
       executionRoutes: [{
-        strategyId: "RS_recoverySeller",
+        strategyId: "legacy-position-reducer",
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
-      evaluateRecoverySellerTransition: async () => ({
+      evaluateLegacyPositionReducerTransition: async () => ({
         ok: true,
         data: { skipped: true },
       }),
@@ -2663,14 +2663,14 @@ test("allows only an observation-only restart after account resolution and verif
   }
 })
 
-async function startHarvesterAfterPersistedRecoverySellerStop({
+async function startHarvesterAfterPersistedLegacyPositionReducerStop({
   directory,
   store,
   broker,
   onStrategyEvaluation,
   processRecoveryEnabled = true,
 }) {
-  const config = createRsOnlyStartupConfig({ processRecoveryEnabled })
+  const config = createLegacyPositionReducerStartupConfig({ processRecoveryEnabled })
   const restartStore = await createPersistedAccountStopForRestart({
     directory,
     store,
@@ -2684,12 +2684,12 @@ async function startHarvesterAfterPersistedRecoverySellerStop({
     executionSymbols: ["LINEAUSDT"],
     executionRoutes: [
       {
-        strategyId: "RS_recoverySeller",
+        strategyId: "legacy-position-reducer",
         symbol: "LINEAUSDT",
       },
     ],
     marketDataSymbols: ["LINEAUSDT"],
-    evaluateRecoverySellerTransition: onStrategyEvaluation,
+    evaluateLegacyPositionReducerTransition: onStrategyEvaluation,
     logger: {
       info() {},
       error() {},
@@ -2701,13 +2701,13 @@ async function startHarvesterAfterPersistedRecoverySellerStop({
   }
 }
 
-test("restores a persisted RS STOP and keeps a restarted runtime observation-only", async () => {
+test("restores a persisted LPR STOP and keeps a restarted runtime observation-only", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   const calls = []
   const broker = createRsOnlyStartupBroker({ calls })
   let strategyEvaluationCount = 0
   try {
-    const { restartStore, result } = await startHarvesterAfterPersistedRecoverySellerStop({
+    const { restartStore, result } = await startHarvesterAfterPersistedLegacyPositionReducerStop({
       directory,
       store,
       broker,
@@ -2720,17 +2720,17 @@ test("restores a persisted RS STOP and keeps a restarted runtime observation-onl
       },
     })
     assert.equal(result.tradingEnabled, false,
-      "A clean restart with a durable RS STOP must remain observation-only until controlled restart acceptance.")
+      "A clean restart with a durable LPR STOP must remain observation-only until controlled restart acceptance.")
     assert.equal(result.executionEnabled, false,
-      "A persisted RS STOP must not implicitly resume any execution route after process restart.")
-    const restoredWorkflow = await createRecoverySellerStopWorkflow({
+      "A persisted LPR STOP must not implicitly resume any execution route after process restart.")
+    const restoredWorkflow = await createLegacyPositionReducerStopWorkflow({
       operationalStateStore: restartStore,
     })
     assert.equal(restoredWorkflow.ok, true, restoredWorkflow.errors?.[0]?.message)
     assert.equal(restoredWorkflow.data.getStopState().status, "STOPPED",
-      "Restart must not implicitly clear the durable RS STOP.")
+      "Restart must not implicitly clear the durable LPR STOP.")
     assert.equal(restoredWorkflow.data.isBuyAdmissionBlocked(), true,
-      "Restart must preserve the RS investment BUY gate.")
+      "Restart must preserve the LPR investment BUY gate.")
     assert.equal(restoredWorkflow.data.isSellAdmissionBlocked(), false,
       "The durable STOP semantics remain investment-only; startup's separate observation-only gate prevents implicit resume.")
     await result.processMarketPrice({
@@ -2754,12 +2754,12 @@ test("restores a persisted RS STOP and keeps a restarted runtime observation-onl
   }
 })
 
-test("keeps persisted RS STOP strategy-scoped when CG process recovery is disabled", async () => {
+test("keeps persisted LPR STOP strategy-scoped when CG process recovery is disabled", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   const calls = []
   const broker = createRsOnlyStartupBroker({ calls })
   try {
-    const { restartStore, result } = await startHarvesterAfterPersistedRecoverySellerStop({
+    const { restartStore, result } = await startHarvesterAfterPersistedLegacyPositionReducerStop({
       directory,
       store,
       broker,
@@ -2773,19 +2773,19 @@ test("keeps persisted RS STOP strategy-scoped when CG process recovery is disabl
     assert.equal(result.tradingEnabled, true,
       "Disabling CG process recovery must not globally disable a fresh current-process runtime.")
     assert.equal(result.executionEnabled, true,
-      "A persisted RS STOP must not remove unrelated current-process execution routes.")
-    const restoredWorkflow = await createRecoverySellerStopWorkflow({
+      "A persisted LPR STOP must not remove unrelated current-process execution routes.")
+    const restoredWorkflow = await createLegacyPositionReducerStopWorkflow({
       operationalStateStore: restartStore,
     })
     assert.equal(restoredWorkflow.ok, true, restoredWorkflow.errors?.[0]?.message)
     assert.equal(restoredWorkflow.data.getStopState().status, "STOPPED",
-      "The durable RS STOP must still be restored from its required store.")
+      "The durable LPR STOP must still be restored from its required store.")
     assert.equal(restoredWorkflow.data.isBuyAdmissionBlocked(), true,
-      "The RS investment BUY gate must remain active even though unrelated current-session trading is enabled.")
+      "The LPR investment BUY gate must remain active even though unrelated current-session trading is enabled.")
     assert.equal(restoredWorkflow.data.isSellAdmissionBlocked(), false,
-      "The RS STOP remains investment-only and must not block recovery SELL admission.")
+      "The LPR STOP remains investment-only and must not block recovery SELL admission.")
     assert.equal(calls.some((call) => typeof call === "object" && call.side), false,
-      "A STOPPED RS strategy must not submit a new order during startup.")
+      "A STOPPED LPR strategy must not submit a new order during startup.")
     await result.stop()
   } finally {
     await rm(directory, {
@@ -2950,7 +2950,7 @@ function createRsExecutionFillOrder({ market, clientOrderId, brokerOrderId, prov
   })
   const ownership = createOrderOwnership({
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-linea-1",
       purpose: "RECOVERY_BUY",
       cycleId: "rs-cycle-linea-1",
@@ -3001,12 +3001,12 @@ function createRsExecutionFill({ market, providerIdentity, clientOrderId, broker
 async function createRsExecutionFillStartup({ store, configOverrides = {} }) {
   return createHarvesterStartupContext({
     options: {
-      loadConfig: async () => createRsOnlyStartupConfig(configOverrides),
+      loadConfig: async () => createLegacyPositionReducerStartupConfig(configOverrides),
       env: binanceEnv,
       operationalStateStore: store,
       executionSymbols: ["LINEAUSDT"],
       executionRoutes: [{
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         symbol: "LINEAUSDT",
       }],
       eventPublisher: shared.testEventPublisher,
@@ -3043,16 +3043,16 @@ async function createRsExecutionFillFixture({ store, configOverrides = {} }) {
     purpose: "RECOVERY_BUY",
     ownership: order.ownership,
   })
-  assert.equal(submissionIntent.ok, true,(submissionIntent.errors?.[0]?.message ?? "RS production-composition fixture: submissionIntent.ok must satisfy the expected durable-fill and ownership invariant."))
+  assert.equal(submissionIntent.ok, true,(submissionIntent.errors?.[0]?.message ?? "LPR production-composition fixture: submissionIntent.ok must satisfy the expected durable-fill and ownership invariant."))
   const submissionOutcome = await startup.onOperationalStateSubmissionOutcome({
     order: order.acknowledgedOrder,
     outcome: "ACKNOWLEDGED",
     purpose: "RECOVERY_BUY",
     ownership: order.ownership,
   })
-  assert.equal(submissionOutcome.ok, true, submissionOutcome.errors?.[0]?.message ?? "RS broker acknowledgement must be durably recorded before its execution fill.")
+  assert.equal(submissionOutcome.ok, true, submissionOutcome.errors?.[0]?.message ?? "LPR broker acknowledgement must be durably recorded before its execution fill.")
 
-  const callbacks = context.recoverySellerWorkflow.getExecutionCallbacks()
+  const callbacks = context.legacyPositionReducerWorkflow.getExecutionCallbacks()
   callbacks.onPendingOrder({
     order: order.pendingOrder,
     ownership: order.ownership,
@@ -3112,7 +3112,7 @@ function assertExactRsSubmissionIntentFact({ fact, market, providerIdentity, own
     strategyId: ownership.strategyId,
     positionId: ownership.positionId,
     cycleId: ownership.cycleId,
-  }, "RS production-composition fixture: fact.data must satisfy the expected durable-fill and ownership invariant.")
+  }, "LPR production-composition fixture: fact.data must satisfy the expected durable-fill and ownership invariant.")
 }
 
 function assertExactRsExecutionFillFact({
@@ -3147,22 +3147,22 @@ function assertExactRsExecutionFillFact({
       assetCode: "LINEA",
       quoteValue: null,
     }],
-  }, "RS production-composition fixture: fact.data must satisfy the expected durable-fill and ownership invariant.")
+  }, "LPR production-composition fixture: fact.data must satisfy the expected durable-fill and ownership invariant.")
 }
 
-function assertProjectedRecoverySellerFill({ records, fixture }) {
+function assertProjectedLegacyPositionReducerFill({ records, fixture }) {
   const projected = projectHarvesterOperationalState({ records })
-  assert.equal(projected.ok, true, projected.errors?.[0]?.message ?? "Restarted durable facts must produce a valid Recovery Seller candidate projection.")
-  const projectedCycle = projected.data.recoverySellerLifecycle.appliedFillsByCycle.find(({ cycleId }) =>
+  assert.equal(projected.ok, true, projected.errors?.[0]?.message ?? "Restarted durable facts must produce a valid Legacy Position Reducer candidate projection.")
+  const projectedCycle = projected.data.legacyPositionReducerLifecycle.appliedFillsByCycle.find(({ cycleId }) =>
     cycleId === fixture.ownership.cycleId
   )
-  assert.ok(projectedCycle, "Restarted durable facts must restore the RS cycle that owns the BUY fill.")
+  assert.ok(projectedCycle, "Restarted durable facts must restore the LPR cycle that owns the BUY fill.")
   const [projectedFill] = projectedCycle.fills
-  assert.equal(projectedCycle.fills.length, 1, "Restarted durable facts must restore exactly one RS BUY fill.")
+  assert.equal(projectedCycle.fills.length, 1, "Restarted durable facts must restore exactly one LPR BUY fill.")
   assert.equal(projectedFill.fillId, fixture.fill.id, "Restarted durable facts must restore the exact canonical fill identity.")
-  assert.equal(projectedFill.strategyId, StrategyId.RECOVERY_SELLER, "Restarted durable facts must preserve RS strategy ownership.")
-  assert.equal(projectedFill.positionId, fixture.ownership.positionId, "Restarted durable facts must preserve RS Position ownership.")
-  assert.equal(projectedFill.cycleId, fixture.ownership.cycleId, "Restarted durable facts must preserve RS cycle ownership.")
+  assert.equal(projectedFill.strategyId, StrategyId.LEGACY_POSITION_REDUCER, "Restarted durable facts must preserve LPR strategy ownership.")
+  assert.equal(projectedFill.positionId, fixture.ownership.positionId, "Restarted durable facts must preserve LPR Position ownership.")
+  assert.equal(projectedFill.cycleId, fixture.ownership.cycleId, "Restarted durable facts must preserve LPR cycle ownership.")
   assert.equal(projectedFill.purpose, "RECOVERY_BUY", "Restarted durable facts must preserve the BUY purpose.")
   assert.equal(projectedFill.quantity, "7000", "Restarted durable facts must preserve the gross executed quantity.")
   assert.deepEqual(projectedFill.commissions, [{
@@ -3173,34 +3173,34 @@ function assertProjectedRecoverySellerFill({ records, fixture }) {
   }], "Restarted durable facts must preserve the exact LINEA commission.")
 }
 
-test("persists RS BUY fills through production bootstrap and restores exact facts after restart and replay", async () => {
+test("persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   try {
     const fixture = await createRsExecutionFillFixture({ store })
-    const workflow = fixture.context.recoverySellerWorkflow
+    const workflow = fixture.context.legacyPositionReducerWorkflow
     const first = await workflow.applyBuyFill({ fill: fixture.fill })
-    assert.equal(first.ok, true,(first.errors?.[0]?.message ?? "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: first.ok must satisfy the expected durable-fill and ownership invariant."))
-    assert.equal(first.data.applied, true, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: first.data.applied must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(first.ok, true,(first.errors?.[0]?.message ?? "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: first.ok must satisfy the expected durable-fill and ownership invariant."))
+    assert.equal(first.data.applied, true, "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: first.data.applied must satisfy the expected durable-fill and ownership invariant.")
     assert.equal(
       workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }).baseQuantity.amount,
-      "6993", "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }).baseQuantity.amoun must satisfy the expected durable-fill and ownership invariant.")
+      "6993", "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }).baseQuantity.amoun must satisfy the expected durable-fill and ownership invariant.")
 
     const duplicate = await workflow.applyBuyFill({ fill: fixture.fill })
-    assert.equal(duplicate.ok, true,(duplicate.errors?.[0]?.message ?? "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: duplicate.ok must satisfy the expected durable-fill and ownership invariant."))
-    assert.equal(duplicate.data.applied, false, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: duplicate.data.applied must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(duplicate.ok, true,(duplicate.errors?.[0]?.message ?? "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: duplicate.ok must satisfy the expected durable-fill and ownership invariant."))
+    assert.equal(duplicate.data.applied, false, "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: duplicate.data.applied must satisfy the expected durable-fill and ownership invariant.")
 
     const restartedStore = createFileOperationalStateStore({
       directory,
       runtimeSessionId: store.runtimeSessionId,
     })
     const verification = await restartedStore.verify()
-    assert.equal(verification.ok, true,(verification.errors?.[0]?.message ?? "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: verification.ok must satisfy the expected durable-fill and ownership invariant."))
+    assert.equal(verification.ok, true,(verification.errors?.[0]?.message ?? "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: verification.ok must satisfy the expected durable-fill and ownership invariant."))
     const readback = await restartedStore.readAll()
-    assert.equal(readback.ok, true,(readback.errors?.[0]?.message ?? "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: readback.ok must satisfy the expected durable-fill and ownership invariant."))
+    assert.equal(readback.ok, true,(readback.errors?.[0]?.message ?? "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: readback.ok must satisfy the expected durable-fill and ownership invariant."))
     const intentFacts = readback.data.records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT")
     const fillFacts = readback.data.records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
-    assert.equal(intentFacts.length, 1, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: intentFacts.length must satisfy the expected durable-fill and ownership invariant.")
-    assert.equal(fillFacts.length, 1, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: fillFacts.length must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(intentFacts.length, 1, "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: intentFacts.length must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(fillFacts.length, 1, "persists LPR BUY fills through production bootstrap and restores exact facts after restart and replay: fillFacts.length must satisfy the expected durable-fill and ownership invariant.")
     assertExactRsSubmissionIntentFact({
       fact: intentFacts[0],
       ...fixture,
@@ -3210,7 +3210,7 @@ test("persists RS BUY fills through production bootstrap and restores exact fact
       ...fixture,
     })
 
-    assertProjectedRecoverySellerFill({
+    assertProjectedLegacyPositionReducerFill({
       records: readback.data.records,
       fixture,
     })
@@ -3222,7 +3222,7 @@ test("persists RS BUY fills through production bootstrap and restores exact fact
   }
 })
 
-test("keeps CG and RS Positions independent on the same market through production composition", async () => {
+test("keeps CG and LPR Positions independent on the same market through production composition", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   try {
     const fixture = await createRsExecutionFillFixture({ store })
@@ -3235,7 +3235,7 @@ test("keeps CG and RS Positions independent on the same market through productio
       purpose: "CONSERVATIVE_BUY",
       ownership: cgOrder.ownership,
     })
-    assert.equal(cgIntent.ok, true,(cgIntent.errors?.[0]?.message ?? "keeps CG and RS Positions independent on the same market through production composition: cgIntent.ok must satisfy the expected durable-fill and ownership invariant."))
+    assert.equal(cgIntent.ok, true,(cgIntent.errors?.[0]?.message ?? "keeps CG and LPR Positions independent on the same market through production composition: cgIntent.ok must satisfy the expected durable-fill and ownership invariant."))
     const cgFill = createCgExecutionFill({
       market: fixture.market,
       providerIdentity: fixture.providerIdentity,
@@ -3243,32 +3243,32 @@ test("keeps CG and RS Positions independent on the same market through productio
     })
 
     const cgResult = await fixture.context.portfolioWorkflow.updateTradingAccounting({ fill: cgFill })
-    const rsResult = await fixture.context.recoverySellerWorkflow.applyBuyFill({ fill: fixture.fill })
-    assert.equal(cgResult.ok, true,(cgResult.errors?.[0]?.message ?? "keeps CG and RS Positions independent on the same market through production composition: cgResult.ok must satisfy the expected durable-fill and ownership invariant."))
-    assert.equal(rsResult.ok, true,(rsResult.errors?.[0]?.message ?? "keeps CG and RS Positions independent on the same market through production composition: rsResult.ok must satisfy the expected durable-fill and ownership invariant."))
+    const lprResult = await fixture.context.legacyPositionReducerWorkflow.applyBuyFill({ fill: fixture.fill })
+    assert.equal(cgResult.ok, true,(cgResult.errors?.[0]?.message ?? "keeps CG and LPR Positions independent on the same market through production composition: cgResult.ok must satisfy the expected durable-fill and ownership invariant."))
+    assert.equal(lprResult.ok, true,(lprResult.errors?.[0]?.message ?? "keeps CG and LPR Positions independent on the same market through production composition: lprResult.ok must satisfy the expected durable-fill and ownership invariant."))
 
     const portfolio = fixture.context.portfolioWorkflow.getPortfolio()
-    assert.equal(portfolio, fixture.context.recoverySellerWorkflow.getPortfolio(), "keeps CG and RS Positions independent on the same market through production composition: portfolio must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(portfolio, fixture.context.legacyPositionReducerWorkflow.getPortfolio(), "keeps CG and LPR Positions independent on the same market through production composition: portfolio must satisfy the expected durable-fill and ownership invariant.")
     const cgPosition = portfolio.getPosition({
       marketId: fixture.market.id,
       strategyId: StrategyId.COIN_GRABBER,
     })
     const rsPosition = portfolio.getPosition({ positionId: fixture.ownership.positionId })
-    assert.equal(cgPosition.strategyId, StrategyId.COIN_GRABBER, "keeps CG and RS Positions independent on the same market through production composition: cgPosition.strategyId must satisfy the expected durable-fill and ownership invariant.")
-    assert.equal(rsPosition.strategyId, StrategyId.RECOVERY_SELLER, "keeps CG and RS Positions independent on the same market through production composition: rsPosition.strategyId must satisfy the expected durable-fill and ownership invariant.")
-    assert.equal(cgPosition.positionId, cgOrder.ownership.positionId, "keeps CG and RS Positions independent on the same market through production composition: cgPosition.positionId must satisfy the expected durable-fill and ownership invariant.")
-    assert.notEqual(cgPosition.positionId, rsPosition.positionId, "keeps CG and RS Positions independent on the same market through production composition: cgPosition.positionId must satisfy the expected durable-fill and ownership invariant.")
-    assert.equal(cgPosition.baseQuantity.amount, "100", "keeps CG and RS Positions independent on the same market through production composition: CG must retain exactly its independently owned 100 LINEA units.")
-    assert.equal(rsPosition.baseQuantity.amount, "6993", "keeps CG and RS Positions independent on the same market through production composition: RS must retain its independently owned 6,993 net LINEA units after commission.")
+    assert.equal(cgPosition.strategyId, StrategyId.COIN_GRABBER, "keeps CG and LPR Positions independent on the same market through production composition: cgPosition.strategyId must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(rsPosition.strategyId, StrategyId.LEGACY_POSITION_REDUCER, "keeps CG and LPR Positions independent on the same market through production composition: rsPosition.strategyId must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(cgPosition.positionId, cgOrder.ownership.positionId, "keeps CG and LPR Positions independent on the same market through production composition: cgPosition.positionId must satisfy the expected durable-fill and ownership invariant.")
+    assert.notEqual(cgPosition.positionId, rsPosition.positionId, "keeps CG and LPR Positions independent on the same market through production composition: cgPosition.positionId must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(cgPosition.baseQuantity.amount, "100", "keeps CG and LPR Positions independent on the same market through production composition: CG must retain exactly its independently owned 100 LINEA units.")
+    assert.equal(rsPosition.baseQuantity.amount, "6993", "keeps CG and LPR Positions independent on the same market through production composition: LPR must retain its independently owned 6,993 net LINEA units after commission.")
 
     const readback = await store.readAll()
     const intents = readback.data.records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT")
     const fills = readback.data.records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
     assert.deepEqual(intents.map(({ data }) => data.strategyId).sort(), [
       StrategyId.COIN_GRABBER,
-      StrategyId.RECOVERY_SELLER,
-    ].sort(), "keeps CG and RS Positions independent on the same market through production composition: intents.map(({ data }) => data.strategyId).sort() must satisfy the expected durable-fill and ownership invariant.")
-    assert.equal(fills.length, 2, "keeps CG and RS Positions independent on the same market through production composition: fills.length must satisfy the expected durable-fill and ownership invariant.")
+      StrategyId.LEGACY_POSITION_REDUCER,
+    ].sort(), "keeps CG and LPR Positions independent on the same market through production composition: intents.map(({ data }) => data.strategyId).sort() must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(fills.length, 2, "keeps CG and LPR Positions independent on the same market through production composition: fills.length must satisfy the expected durable-fill and ownership invariant.")
   } finally {
     await rm(directory, {
       recursive: true,
@@ -3277,20 +3277,20 @@ test("keeps CG and RS Positions independent on the same market through productio
   }
 })
 
-test("does not advance RS Portfolio when production durable execution-fill persistence fails", async () => {
+test("does not advance LPR Portfolio when production durable execution-fill persistence fails", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   try {
     const failingStore = createExecutionFillFailingStore({ store })
     const fixture = await createRsExecutionFillFixture({ store: failingStore })
-    const workflow = fixture.context.recoverySellerWorkflow
+    const workflow = fixture.context.legacyPositionReducerWorkflow
     const initialPortfolio = workflow.getPortfolio()
     const result = await workflow.applyBuyFill({ fill: fixture.fill })
-    assert.equal(result.ok, false, "does not advance RS Portfolio when production durable execution-fill persistence fails: result.ok must satisfy the expected durable-fill and ownership invariant.")
-    assert.match(result.errors[0].message, /execution fill fsync failed/, "does not advance RS Portfolio when production durable execution-fill persistence fails: result.errors[0].message must satisfy the expected durable-fill and ownership invariant.")
-    assert.equal(workflow.getPortfolio(), initialPortfolio, "does not advance RS Portfolio when production durable execution-fill persistence fails: workflow.getPortfolio() must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(result.ok, false, "does not advance LPR Portfolio when production durable execution-fill persistence fails: result.ok must satisfy the expected durable-fill and ownership invariant.")
+    assert.match(result.errors[0].message, /execution fill fsync failed/, "does not advance LPR Portfolio when production durable execution-fill persistence fails: result.errors[0].message must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(workflow.getPortfolio(), initialPortfolio, "does not advance LPR Portfolio when production durable execution-fill persistence fails: workflow.getPortfolio() must satisfy the expected durable-fill and ownership invariant.")
     assert.equal(
       workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }),
-      undefined, "does not advance RS Portfolio when production durable execution-fill persistence fails: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }) must satisfy the expected durable-fill and ownership invariant.")
+      undefined, "does not advance LPR Portfolio when production durable execution-fill persistence fails: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }) must satisfy the expected durable-fill and ownership invariant.")
   } finally {
     await rm(directory, {
       recursive: true,
@@ -3311,13 +3311,13 @@ async function initializeProductionLineaRsLegacyPosition({ workflow, market } = 
       accounting: createLegacyPositionAccounting(),
     }],
   })
-  assert.equal(result.ok, true, result.errors?.[0]?.message ?? "The production RS legacy Position must be initialized.")
+  assert.equal(result.ok, true, result.errors?.[0]?.message ?? "The production LPR legacy Position must be initialized.")
 }
 
 async function initializeProductionLineaRsBuy({ fixture } = {}) {
   const { startup, context, market } = fixture
-  const workflow = context.recoverySellerWorkflow
-  context.recoverySellerMarketMetadata.set(market.symbol, {
+  const workflow = context.legacyPositionReducerWorkflow
+  context.legacyPositionReducerMarketMetadata.set(market.symbol, {
     ...createMarketMetadata(market.symbol),
     orderType: "LIMIT_MAKER",
   })
@@ -3359,7 +3359,7 @@ async function initializeProductionLineaRsBuy({ fixture } = {}) {
   const fill = await workflow.applyBuyFill({
     fill: fixture.fill,
   })
-  assert.equal(fill.ok, true, fill.errors?.[0]?.message ?? "The RS BUY fill must be attributed after durable persistence.")
+  assert.equal(fill.ok, true, fill.errors?.[0]?.message ?? "The LPR BUY fill must be attributed after durable persistence.")
   startup.accountSnapshotManagerRef.current = {
     getAccountSnapshot: () => ({
       balances: [new shared.Balance({
@@ -3458,7 +3458,7 @@ async function persistProductionLineaRsSellSubmission({
   assert.equal(outcome.ok, true, outcome.errors?.[0]?.message ?? "The simulated broker acknowledgement must be durably recorded.")
 }
 
-function createProductionLineaRsSubmitter({ fixture, submittedActions } = {}) {
+function createProductionLineaLprSubmitter({ fixture, submittedActions } = {}) {
   return async ({ action } = {}) => {
     submittedActions.push(action)
     const orders = createProductionLineaRsSellOrders({
@@ -3484,7 +3484,7 @@ async function prepareProductionLineaRsEvaluation({ fixture, price } = {}) {
     fixture,
   })
   const submittedActions = []
-  const result = await fixture.startup.evaluateRecoverySellerTransition({
+  const result = await fixture.startup.evaluateLegacyPositionReducerTransition({
     symbol: fixture.market.symbol,
     state: {
       prices: new Map([[fixture.market.symbol, {
@@ -3498,13 +3498,13 @@ async function prepareProductionLineaRsEvaluation({ fixture, price } = {}) {
     isMarketPriceFresh: () => true,
     isStopping: () => false,
     hasBlockingOpenOrdersForSymbol: () => false,
-    authorizeRecoverySellerAction: async () => ({
+    authorizeLegacyPositionReducerAction: async () => ({
       ok: true,
       data: {
         allowed: true,
       },
     }),
-    submitRecoverySellerOrder: createProductionLineaRsSubmitter({
+    submitLegacyPositionReducerOrder: createProductionLineaLprSubmitter({
       fixture,
       submittedActions,
     }),
@@ -3515,7 +3515,7 @@ async function prepareProductionLineaRsEvaluation({ fixture, price } = {}) {
   }
 }
 
-test("production RS runtime dispatch submits and durably acknowledges a profitable LINEA SELL after its BUY fill", async () => {
+test("production LPR runtime dispatch submits and durably acknowledges a profitable LINEA SELL after its BUY fill", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   try {
     const fixture = await createRsExecutionFillFixture({
@@ -3531,11 +3531,11 @@ test("production RS runtime dispatch submits and durably acknowledges a profitab
       price: "0.25",
     })
     assert.equal(evaluated.result.ok, true, evaluated.result.errors?.[0]?.message ?? "A fresh profitable LINEA price must evaluate successfully.")
-    assert.equal(evaluated.result.data.submitted, true, `An eligible RS SELL must reach the production runtime submission boundary: ${JSON.stringify(evaluated.result.data)}`)
+    assert.equal(evaluated.result.data.submitted, true, `An eligible LPR SELL must reach the production runtime submission boundary: ${JSON.stringify(evaluated.result.data)}`)
     assert.equal(evaluated.submittedActions.length, 1, "One eligible evaluation must create one SELL action.")
     const [action] = evaluated.submittedActions
     assert.equal(action.side, "SELL")
-    assert.equal(action.strategyId, StrategyId.RECOVERY_SELLER)
+    assert.equal(action.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
     assert.equal(action.positionId, fixture.ownership.positionId)
     assert.equal(action.cycleId, fixture.ownership.cycleId)
 
@@ -3555,7 +3555,7 @@ test("production RS runtime dispatch submits and durably acknowledges a profitab
   }
 })
 
-test("production RS runtime dispatch does not create a SELL intent below LINEA profitability eligibility", async () => {
+test("production LPR runtime dispatch does not create a SELL intent below LINEA profitability eligibility", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   try {
     const fixture = await createRsExecutionFillFixture({
@@ -3584,7 +3584,7 @@ test("production RS runtime dispatch does not create a SELL intent below LINEA p
 })
 
 
-test("production RS quantity eligibility blocks an unrepresentable mixed LINEA SELL without an intent", async () => {
+test("production LPR quantity eligibility blocks an unrepresentable mixed LINEA SELL without an intent", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   try {
     const fixture = await createRsExecutionFillFixture({ store })
@@ -3682,7 +3682,7 @@ test("exposes account-local GC grid state operations through the Harvester portf
     assert.equal(aggressiveAccounting.ok, false,
       "Invalid GC accounting input must be rejected by the real Portfolio workflow.")
     assert.equal(fixture.context.getAggressiveInventoryBasisLedger({ marketId }), undefined,
-      "The GC basis reader must not attribute the fixture's Recovery Seller fill to GC.")
+      "The GC basis reader must not attribute the fixture's Legacy Position Reducer fill to GC.")
     const buyTerminal = await fixture.context.reconcileAggressiveGridBuyOrderTerminal({})
     assert.equal(buyTerminal.ok, false,
       "GC BUY terminal reconciliation must reject missing canonical order and fill evidence.")

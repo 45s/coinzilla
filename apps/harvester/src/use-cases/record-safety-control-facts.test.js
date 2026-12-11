@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
@@ -10,6 +11,67 @@ import {
   recordSafetyBlockerResolved,
   recordStrategyMarketControl,
 } from "./record-safety-control-facts.js"
+
+function createHistoricalStopStore({
+  producer,
+  reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+  evidenceDigest = "a".repeat(64),
+} = {}) {
+  const blockerId = createHash("sha256")
+    .update(["ACCOUNT", "", reason, evidenceDigest].join("\0"))
+    .digest("hex")
+  const raisedRecord = {
+    factId: `safety-blocker-raised:${blockerId}`,
+    factType: "SAFETY_BLOCKER_RAISED",
+    data: {
+      blockerId,
+      ...(producer ? { producer } : {}),
+      scope: "ACCOUNT",
+      symbol: null,
+      reason,
+      evidenceDigest,
+    },
+  }
+  const records = [raisedRecord]
+  const operationalStateStore = {
+    readAll: async () => ({
+      ok: true,
+      data: {
+        records: [...records],
+      },
+    }),
+    append: async (fact) => {
+      const existing = records.find((record) => record.factId === fact.factId)
+      if (existing) {
+        return {
+          ok: true,
+          data: {
+            durable: true,
+            duplicate: true,
+            record: existing,
+          },
+        }
+      }
+      const record = {
+        ...fact,
+        data: structuredClone(fact.data),
+      }
+      records.push(record)
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          record,
+        },
+      }
+    },
+  }
+  return {
+    blockerId,
+    operationalStateStore,
+  }
+}
+
 
 const createStore = async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-safety-recorders-"))
@@ -153,40 +215,25 @@ test("refuses to resolve an absent safety blocker or accept an implicit restart 
   assert.equal(implicit.ok, false, "A process restart must never be accepted as a blocker-resolution action.")
 })
 
-test("rejects user-data resolution when its reason is reserved for Recovery Seller STOP", async (t) => {
+test("rejects reserved LPR STOP reasons from a user-data producer before persistence", async (t) => {
   const operationalStateStore = await createStore(t)
-  const raised = await recordSafetyBlockerRaised({
-    operationalStateStore,
-    producer: "USER_DATA_EVENT_HANDLER",
-    scope: "ACCOUNT",
-    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
-    evidenceDigest: "a".repeat(64),
-  })
-  assert.equal(raised.ok, true, "The test must persist the ambiguous producer/reason combination")
-  const { blockerId } = raised.data.record.data
-  const operatorId = "operator-7"
-  const actionId = "reason-collision-001"
-  const operatorIdentity = authenticateLocalOperator({
-    operatorId,
-    getUserInfo: () => ({ username: operatorId }),
-  })
-  const resolved = await recordSafetyBlockerResolved({
-    operationalStateStore,
-    blockerId,
-    resolvedBy: `operator:${operatorId}:${actionId}`,
-    resolution: "OPERATOR_ACTION",
-    evidenceDigest: "b".repeat(64),
-    operatorIdentity,
-    operatorId,
-    actionId,
-    resolutionReason: "Reviewed user-data evidence and confirmed the cause is fixed.",
-    actionBlockerIds: [blockerId],
-  })
-
-  assert.equal(resolved.ok, false, "Ambiguous producer/reason combinations must not be resolved")
-  assert.match(resolved.errors[0].message, /ambiguous producer provenance/)
+  for (const reason of [
+    "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
+    "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+  ]) {
+    const raised = await recordSafetyBlockerRaised({
+      operationalStateStore,
+      producer: "USER_DATA_EVENT_HANDLER",
+      scope: "ACCOUNT",
+      reason,
+      evidenceDigest: "a".repeat(64),
+    })
+    assert.equal(raised.ok, false, "A user-data producer must not persist a reserved LPR STOP reason.")
+    assert.match(raised.errors[0].message, /ambiguous producer provenance/i)
+  }
   const read = await operationalStateStore.readAll()
-  assert.equal(read.data.records.filter((entry) => entry.factType === "SAFETY_BLOCKER_RESOLVED").length, 0)
+  assert.equal(read.data.records.some((record) => record.factType === "SAFETY_BLOCKER_RAISED"), false,
+    "Reserved STOP reasons must never enter the durable fact stream under user-data provenance.")
 })
 
 test("does not initialize a missing Operational State Store for safety controls", async (t) => {
@@ -250,6 +297,87 @@ test("persists authenticated operator metadata and accepts an exact action repla
   assert.equal(duplicate.data.duplicate, true, "An exact operator action replay must be idempotent")
 })
 
+test("requires authenticated operator action for canonical Legacy Position Reducer STOP facts", async (t) => {
+  const operationalStateStore = await createStore(t)
+  const raised = await recordSafetyBlockerRaised({
+    operationalStateStore,
+    producer: "LEGACY_POSITION_REDUCER_STOP_WORKFLOW",
+    scope: "ACCOUNT",
+    reason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
+    evidenceDigest: "9".repeat(64),
+  })
+  assert.equal(raised.ok, true, raised.errors?.[0]?.message)
+  const { blockerId } = raised.data.record.data
+  const unstructured = await recordSafetyBlockerResolved({
+    operationalStateStore,
+    blockerId,
+    resolvedBy: "operator:legacy-unstructured-action",
+    resolution: "OPERATOR_ACTION",
+    evidenceDigest: "8".repeat(64),
+  })
+  assert.equal(unstructured.ok, false)
+
+  const operatorId = "operator-45s"
+  const actionId = "lpr-stop-action-001"
+  const operatorIdentity = authenticateLocalOperator({
+    operatorId,
+    getUserInfo: () => ({ username: operatorId }),
+  })
+  const structured = await recordSafetyBlockerResolved({
+    operationalStateStore,
+    blockerId,
+    resolvedBy: `operator:${operatorId}:${actionId}`,
+    resolution: "OPERATOR_ACTION",
+    evidenceDigest: "7".repeat(64),
+    operatorIdentity,
+    operatorId,
+    actionId,
+    resolutionReason: "Cause fixed and authoritative reconciliation completed",
+    actionBlockerIds: [blockerId],
+  })
+
+  assert.equal(structured.ok, true, structured.errors?.[0]?.message)
+  assert.equal(structured.data.record.data.operatorId, operatorId)
+  assert.equal(structured.data.record.data.actionId, actionId)
+})
+
+test("rejects historical STOP writes and mismatched canonical producer/reason pairs", async (t) => {
+  const operationalStateStore = await createStore(t)
+  const canonicalProducerWithHistoricalReason = await recordSafetyBlockerRaised({
+    operationalStateStore,
+    producer: "LEGACY_POSITION_REDUCER_STOP_WORKFLOW",
+    scope: "ACCOUNT",
+    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    evidenceDigest: "c".repeat(64),
+  })
+  const historicalProducerWithCanonicalReason = await recordSafetyBlockerRaised({
+    operationalStateStore,
+    producer: "RECOVERY_SELLER_STOP_WORKFLOW",
+    scope: "ACCOUNT",
+    reason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
+    evidenceDigest: "d".repeat(64),
+  })
+  const historicalProducerWithHistoricalReason = await recordSafetyBlockerRaised({
+    operationalStateStore,
+    producer: "RECOVERY_SELLER_STOP_WORKFLOW",
+    scope: "ACCOUNT",
+    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    evidenceDigest: "e".repeat(64),
+  })
+
+  assert.equal(canonicalProducerWithHistoricalReason.ok, false)
+  assert.equal(historicalProducerWithCanonicalReason.ok, false)
+  assert.match(historicalProducerWithCanonicalReason.errors[0].message, /read-only/i)
+  assert.equal(historicalProducerWithHistoricalReason.ok, false,
+    "Historical producer/reason pairs must remain replay-only.")
+  const read = await operationalStateStore.readAll()
+  assert.equal(
+    read.data.records.filter((entry) => entry.factType === "SAFETY_BLOCKER_RAISED").length,
+    0,
+    "Mismatched and historical producer/reason pairs must never enter the new-write stream.",
+  )
+})
+
 test("requires structured operator action before resolving user-data ACCOUNT blockers", async (t) => {
   const operationalStateStore = await createStore(t)
   const raised = await recordSafetyBlockerRaised({
@@ -284,17 +412,10 @@ test("requires structured operator action before resolving user-data ACCOUNT blo
   assert.equal(read.data.records.filter((entry) => entry.factType === "SAFETY_BLOCKER_RESOLVED").length, 0)
 })
 
-test("requires authenticated structured operator action to resolve Recovery Seller STOP", async (t) => {
-  const operationalStateStore = await createStore(t)
-  const raised = await recordSafetyBlockerRaised({
-    operationalStateStore,
+test("requires authenticated structured operator action to resolve historical Recovery Seller STOP facts", async () => {
+  const { blockerId, operationalStateStore } = createHistoricalStopStore({
     producer: "RECOVERY_SELLER_STOP_WORKFLOW",
-    scope: "ACCOUNT",
-    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
-    evidenceDigest: "a".repeat(64),
   })
-  assert.equal(raised.ok, true)
-  const { blockerId } = raised.data.record.data
   const operatorId = "operator-45s"
   const actionId = "rs-stop-action-001"
   const resolutionReason = "Cause fixed and authoritative reconciliation completed"

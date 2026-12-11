@@ -2,23 +2,23 @@ import { compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import {
   RECOVERY_SELLER_TRANSITION_ERROR_CODES,
-  RecoverySellerStopAcknowledgementError,
-  RecoverySellerTransitionError,
+  LegacyPositionReducerStopAcknowledgementError,
+  LegacyPositionReducerTransitionError,
 } from "../../../domain/strategies/recovery-seller/recovery-seller-transition-error.js"
 import { failureResult, withFailure } from "../../recovery-failure.js"
 import {
-  deferRecoverySellerBuyReconciliation,
-  isTerminalRecoverySellerOrderStatus,
-  validateSingleActiveRecoverySellerSell,
+  deferLegacyPositionReducerBuyReconciliation,
+  isTerminalLegacyPositionReducerOrderStatus,
+  validateSingleActiveLegacyPositionReducerSell,
 } from "./create-unknown-sell-reconciliation-workflow.js"
 
 /**
- * Recovery Seller BUY-fill to SELL-repricing workflow.
+ * Legacy Position Reducer BUY-fill to SELL-repricing workflow.
  * The module owns account refresh, target comparison, durable STOP handling,
  * exact SELL cancellation, and deferred re-evaluation for a confirmed BUY fill.
  */
 
-async function cancelActiveRecoverySellerSell({ dependencies, order, symbol } = {}) {
+async function cancelActiveLegacyPositionReducerSell({ dependencies, order, symbol } = {}) {
   const ownership = dependencies.state.registry.getOwnership({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
@@ -27,7 +27,7 @@ async function cancelActiveRecoverySellerSell({ dependencies, order, symbol } = 
   const cancellation = await dependencies.cancelAndReconcileRecoverySells({
     symbol,
     marketId: order.market.id,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: ownership?.positionId,
     cycleId: ownership?.cycleId,
   })
@@ -52,7 +52,7 @@ async function cancelActiveRecoverySellerSell({ dependencies, order, symbol } = 
       },
     })
   }
-  const refreshFailure = await refreshRecoverySellerAccountAfterSellReconciliation({
+  const refreshFailure = await refreshLegacyPositionReducerAccountAfterSellReconciliation({
     dependencies,
     symbol,
   })
@@ -63,10 +63,10 @@ async function cancelActiveRecoverySellerSell({ dependencies, order, symbol } = 
   return undefined
 }
 
-function createRecoverySellerPostCancellationRefreshFailure({ symbol, cause } = {}) {
+function createLegacyPositionReducerPostCancellationRefreshFailure({ symbol, cause } = {}) {
   return failureResult({
-    error: new RecoverySellerTransitionError({
-      message: "Recovery Seller account custody refresh failed after canonical SELL cancellation reconciliation",
+    error: new LegacyPositionReducerTransitionError({
+      message: "Legacy Position Reducer account custody refresh failed after canonical SELL cancellation reconciliation",
       code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_RECONCILIATION_ACCOUNT_REFRESH_FAILED,
       symbol,
       stage: "RS_SELL_RECONCILIATION_ACCOUNT_REFRESH",
@@ -78,11 +78,11 @@ function createRecoverySellerPostCancellationRefreshFailure({ symbol, cause } = 
   })
 }
 
-async function refreshRecoverySellerAccountAfterSellReconciliation({ dependencies, symbol } = {}) {
+async function refreshLegacyPositionReducerAccountAfterSellReconciliation({ dependencies, symbol } = {}) {
   if (typeof dependencies.refreshAccountSnapshot !== "function") {
-    return createRecoverySellerPostCancellationRefreshFailure({
+    return createLegacyPositionReducerPostCancellationRefreshFailure({
       symbol,
-      cause: new TypeError("Recovery Seller post-cancellation account refresh is unavailable"),
+      cause: new TypeError("Legacy Position Reducer post-cancellation account refresh is unavailable"),
     })
   }
   try {
@@ -94,14 +94,14 @@ async function refreshRecoverySellerAccountAfterSellReconciliation({ dependencie
     }
     return undefined
   } catch (cause) {
-    return createRecoverySellerPostCancellationRefreshFailure({
+    return createLegacyPositionReducerPostCancellationRefreshFailure({
       symbol,
       cause,
     })
   }
 }
 
-function scheduleRecoverySellerSellRecalculation({
+function scheduleLegacyPositionReducerSellRecalculation({
   order,
   accountSnapshotRefreshed = false,
 } = {}) {
@@ -115,7 +115,7 @@ function scheduleRecoverySellerSellRecalculation({
   })
 }
 
-function deferRecoverySellerBuyFillDuringShutdown({
+function deferLegacyPositionReducerBuyFillDuringShutdown({
   state,
   symbol,
   order,
@@ -125,7 +125,7 @@ function deferRecoverySellerBuyFillDuringShutdown({
   return toResult({
     data: {
       order,
-      recoverySellerOrder: true,
+      legacyPositionReducerOrder: true,
       waitingForFullFill: order.status === "PARTIALLY_FILLED",
       buyOrderFullyFilled: order.status === "FILLED",
       ...(terminalPartialFill ? { buyOrderTerminal: true } : {}),
@@ -137,7 +137,7 @@ function deferRecoverySellerBuyFillDuringShutdown({
 
 function createTerminalPartialBuyStopFailure({ symbol, stage, cause, code, message }) {
   return failureResult({
-    error: new RecoverySellerTransitionError({
+    error: new LegacyPositionReducerTransitionError({
       message,
       code,
       symbol,
@@ -150,9 +150,9 @@ function createTerminalPartialBuyStopFailure({ symbol, stage, cause, code, messa
   })
 }
 
-async function requestDurableRecoverySellerStop({ dependencies, order, transitionError }) {
+async function requestDurableLegacyPositionReducerStop({ dependencies, order, transitionError }) {
   try {
-    return await dependencies.latchRecoverySellerStop({
+    return await dependencies.latchLegacyPositionReducerStop({
       order,
       reason: "BUY_TERMINAL_PARTIAL_FILL",
       error: transitionError,
@@ -165,7 +165,7 @@ async function requestDurableRecoverySellerStop({ dependencies, order, transitio
   }
 }
 
-async function recordRecoverySellerPartialBuyTerminalSafety({
+async function recordLegacyPositionReducerPartialBuyTerminalSafety({
   dependencies,
   state,
   order,
@@ -176,23 +176,23 @@ async function recordRecoverySellerPartialBuyTerminalSafety({
     state.shutdownRecoveryReplanSymbols.add(symbol)
     return undefined
   }
-  const transitionError = new RecoverySellerTransitionError({
-    message: "Recovery Seller BUY ended before full fill; stop new BUY admission while preserving confirmed inventory",
+  const transitionError = new LegacyPositionReducerTransitionError({
+    message: "Legacy Position Reducer BUY ended before full fill; stop new BUY admission while preserving confirmed inventory",
     code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.BUY_TERMINAL_PARTIAL_FILL,
     symbol,
     stage: "RS_PARTIALLY_FILLED_BUY_TERMINAL",
   })
   const stage = "RS_PARTIALLY_FILLED_BUY_TERMINAL_STOP"
-  if (typeof dependencies.latchRecoverySellerStop !== "function") {
+  if (typeof dependencies.latchLegacyPositionReducerStop !== "function") {
     return createTerminalPartialBuyStopFailure({
       symbol,
       stage,
       cause: transitionError,
       code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.STOP_WORKFLOW_UNAVAILABLE,
-      message: "Terminal partial Recovery Seller BUY requires the durable STOP workflow",
+      message: "Terminal partial Legacy Position Reducer BUY requires the durable STOP workflow",
     })
   }
-  const stopResult = await requestDurableRecoverySellerStop({
+  const stopResult = await requestDurableLegacyPositionReducerStop({
     dependencies,
     order,
     transitionError,
@@ -203,7 +203,7 @@ async function recordRecoverySellerPartialBuyTerminalSafety({
       stage,
       cause: stopResult?.errors?.[0] ?? transitionError,
       code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.STOP_ACKNOWLEDGEMENT_NOT_DURABLE,
-      message: "Terminal partial Recovery Seller BUY STOP was not durably acknowledged",
+      message: "Terminal partial Legacy Position Reducer BUY STOP was not durably acknowledged",
     })
   }
   return undefined
@@ -213,13 +213,13 @@ async function recordRecoverySellerPartialBuyTerminalSafety({
  * Latch the buy-admission STOP and re-evaluate SELL coverage when a partially filled BUY terminates.
  *
  * @param {object} options
- * @param {object} options.dependencies - Runtime state, durable Recovery Seller STOP and repricing ports.
+ * @param {object} options.dependencies - Runtime state, durable Legacy Position Reducer STOP and repricing ports.
  * @param {object} options.order - Terminal partially filled BUY order.
  * @param {string} options.symbol - Affected market symbol.
  * @param {boolean} [options.recoveryMode] - Whether reconciliation is running in recovery mode.
  * @returns {Promise<object|null>} A transition result when the terminal partial BUY is handled; otherwise null.
  */
-export async function handlePartiallyFilledRecoverySellerBuyTerminal({
+export async function handlePartiallyFilledLegacyPositionReducerBuyTerminal({
   dependencies,
   order,
   symbol,
@@ -236,14 +236,14 @@ export async function handlePartiallyFilledRecoverySellerBuyTerminal({
   }
   const { state, isStopping } = dependencies
   if (recoveryMode === true) {
-    return deferRecoverySellerBuyReconciliation({
+    return deferLegacyPositionReducerBuyReconciliation({
       state,
       order,
       symbol,
     })
   }
   const shutdown = isStopping?.() === true
-  const stopFailure = await recordRecoverySellerPartialBuyTerminalSafety({
+  const stopFailure = await recordLegacyPositionReducerPartialBuyTerminalSafety({
     dependencies,
     state,
     order,
@@ -253,7 +253,7 @@ export async function handlePartiallyFilledRecoverySellerBuyTerminal({
   if (stopFailure) {
     return stopFailure
   }
-  return handleRecoverySellerBuyFill({
+  return handleLegacyPositionReducerBuyFill({
     dependencies,
     order,
     symbol,
@@ -261,28 +261,28 @@ export async function handlePartiallyFilledRecoverySellerBuyTerminal({
   })
 }
 
-function hasEligibleRecoverySellerSellDecision({ sellDecision, orderIntent }) {
+function hasEligibleLegacyPositionReducerSellDecision({ sellDecision, orderIntent }) {
   return sellDecision?.decision?.outcome === "SUBMIT" && Boolean(orderIntent)
 }
 
-function getRecoverySellerSellQuantity({ activeSell }) {
+function getLegacyPositionReducerSellQuantity({ activeSell }) {
   return activeSell?.originalQuantity?.amount ?? activeSell?.quantity?.amount
 }
 
-function getRecoverySellerSellPrice({ activeSell }) {
+function getLegacyPositionReducerSellPrice({ activeSell }) {
   return activeSell?.limitPrice?.amount ?? activeSell?.price?.amount
 }
 
-function isRecoverySellerSellTargetUnchanged({ activeSell, sellDecision } = {}) {
+function isLegacyPositionReducerSellTargetUnchanged({ activeSell, sellDecision } = {}) {
   const orderIntent = sellDecision?.orderIntent
-  if (!hasEligibleRecoverySellerSellDecision({
+  if (!hasEligibleLegacyPositionReducerSellDecision({
     sellDecision,
     orderIntent,
   })) {
     return false
   }
-  const quantity = getRecoverySellerSellQuantity({ activeSell })
-  const price = getRecoverySellerSellPrice({ activeSell })
+  const quantity = getLegacyPositionReducerSellQuantity({ activeSell })
+  const price = getLegacyPositionReducerSellPrice({ activeSell })
   if (quantity === undefined || price === undefined ||
       orderIntent.quantity === undefined || orderIntent.price === undefined) {
     return false
@@ -302,7 +302,7 @@ function isRecoverySellerSellTargetUnchanged({ activeSell, sellDecision } = {}) 
     activeSell.type === orderIntent.type
 }
 
-function createRecoverySellerStopFailureResult({ error } = {}) {
+function createLegacyPositionReducerStopFailureResult({ error } = {}) {
   return {
     result: failureResult({
       error,
@@ -313,10 +313,10 @@ function createRecoverySellerStopFailureResult({ error } = {}) {
   }
 }
 
-function createRecoverySellerStopWorkflowUnavailableResult({ symbol } = {}) {
-  return createRecoverySellerStopFailureResult({
-    error: new RecoverySellerTransitionError({
-      message: "Ineligible Recovery Seller SELL target requires the durable STOP workflow",
+function createLegacyPositionReducerStopWorkflowUnavailableResult({ symbol } = {}) {
+  return createLegacyPositionReducerStopFailureResult({
+    error: new LegacyPositionReducerTransitionError({
+      message: "Ineligible Legacy Position Reducer SELL target requires the durable STOP workflow",
       code: "HARVESTER_RS_STOP_WORKFLOW_UNAVAILABLE",
       symbol,
       stage: "RS_SELL_TARGET_STOP",
@@ -324,46 +324,46 @@ function createRecoverySellerStopWorkflowUnavailableResult({ symbol } = {}) {
   })
 }
 
-function createRecoverySellerStopAcknowledgementFailureResult({ stopResult, cause, symbol } = {}) {
-  return createRecoverySellerStopFailureResult({
-    error: stopResult?.errors?.[0] ?? new RecoverySellerStopAcknowledgementError({
+function createLegacyPositionReducerStopAcknowledgementFailureResult({ stopResult, cause, symbol } = {}) {
+  return createLegacyPositionReducerStopFailureResult({
+    error: stopResult?.errors?.[0] ?? new LegacyPositionReducerStopAcknowledgementError({
       symbol,
       cause,
     }),
   })
 }
 
-function createIneligibleRecoverySellerSellTargetError({ symbol } = {}) {
-  return new RecoverySellerTransitionError({
-    message: "Recovery Seller refreshed target has no eligible replacement SELL plan",
+function createIneligibleLegacyPositionReducerSellTargetError({ symbol } = {}) {
+  return new LegacyPositionReducerTransitionError({
+    message: "Legacy Position Reducer refreshed target has no eligible replacement SELL plan",
     code: "HARVESTER_RS_SELL_TARGET_INELIGIBLE",
     symbol,
     stage: "RS_SELL_TARGET_PREVIEW",
   })
 }
 
-async function deferIneligibleRecoverySellerSellTarget({
+async function deferIneligibleLegacyPositionReducerSellTarget({
   dependencies,
   activeSell,
   order,
 } = {}) {
   const symbol = order?.market?.symbol
-  const error = createIneligibleRecoverySellerSellTargetError({ symbol })
-  if (typeof dependencies.latchRecoverySellerStop !== "function") {
-    return createRecoverySellerStopWorkflowUnavailableResult({ symbol })
+  const error = createIneligibleLegacyPositionReducerSellTargetError({ symbol })
+  if (typeof dependencies.latchLegacyPositionReducerStop !== "function") {
+    return createLegacyPositionReducerStopWorkflowUnavailableResult({ symbol })
   }
   let stopResult
   try {
-    stopResult = await dependencies.latchRecoverySellerStop({
+    stopResult = await dependencies.latchLegacyPositionReducerStop({
       order: activeSell,
       reason: "SELL_TARGET_NOT_ELIGIBLE",
       error,
     })
   } catch (stopError) {
-    return createRecoverySellerStopFailureResult({ error: stopError })
+    return createLegacyPositionReducerStopFailureResult({ error: stopError })
   }
   if (stopResult?.ok !== true || stopResult.data?.durable !== true) {
-    return createRecoverySellerStopAcknowledgementFailureResult({
+    return createLegacyPositionReducerStopAcknowledgementFailureResult({
       stopResult,
       cause: error,
       symbol,
@@ -373,7 +373,7 @@ async function deferIneligibleRecoverySellerSellTarget({
     result: toResult({
       data: {
         order,
-        recoverySellerOrder: true,
+        legacyPositionReducerOrder: true,
         recoverySellReplanPending: true,
         replacementDeferred: true,
         waitingForFullFill: order.status !== "FILLED",
@@ -385,9 +385,17 @@ async function deferIneligibleRecoverySellerSellTarget({
   }
 }
 
-function createRecoverySellerSellPlanPreviewFailure({ symbol, message, code, cause, retryable }) {
+function normalizeLegacyPositionReducerDependencies(dependencies = {}) {
+  return {
+    ...dependencies,
+    getLegacyPositionReducerSellPlan: dependencies.getLegacyPositionReducerSellPlan,
+    latchLegacyPositionReducerStop: dependencies.latchLegacyPositionReducerStop,
+  }
+}
+
+function createLegacyPositionReducerSellPlanPreviewFailure({ symbol, message, code, cause, retryable }) {
   return failureResult({
-    error: new RecoverySellerTransitionError({
+    error: new LegacyPositionReducerTransitionError({
       message,
       code,
       symbol,
@@ -400,12 +408,12 @@ function createRecoverySellerSellPlanPreviewFailure({ symbol, message, code, cau
   })
 }
 
-async function getRecoverySellerSellPlanForPreview({ dependencies, state, symbol } = {}) {
+async function getLegacyPositionReducerSellPlanForPreview({ dependencies, state, symbol } = {}) {
   if (typeof dependencies.refreshAccountSnapshot !== "function" ||
-      typeof dependencies.getRecoverySellerSellPlan !== "function") {
-    return createRecoverySellerSellPlanPreviewFailure({
+      typeof dependencies.getLegacyPositionReducerSellPlan !== "function") {
+    return createLegacyPositionReducerSellPlanPreviewFailure({
       symbol,
-      message: "Recovery Seller SELL-target preview requires account refresh and runtime planning",
+      message: "Legacy Position Reducer SELL-target preview requires account refresh and runtime planning",
       code: "HARVESTER_RS_SELL_TARGET_PREVIEW_UNAVAILABLE",
       retryable: false,
     })
@@ -417,23 +425,23 @@ async function getRecoverySellerSellPlanForPreview({ dependencies, state, symbol
     if (refreshResult?.ok === false) {
       return refreshResult
     }
-    const sellPlanResult = await dependencies.getRecoverySellerSellPlan({
+    const sellPlanResult = await dependencies.getLegacyPositionReducerSellPlan({
       state,
       symbol,
     })
     if (sellPlanResult?.ok === true) {
       return sellPlanResult
     }
-    return sellPlanResult ?? createRecoverySellerSellPlanPreviewFailure({
+    return sellPlanResult ?? createLegacyPositionReducerSellPlanPreviewFailure({
       symbol,
-      message: "Recovery Seller sell-target preview failed",
+      message: "Legacy Position Reducer sell-target preview failed",
       code: "HARVESTER_RS_SELL_TARGET_PREVIEW_FAILED",
       retryable: true,
     })
   } catch (cause) {
-    return createRecoverySellerSellPlanPreviewFailure({
+    return createLegacyPositionReducerSellPlanPreviewFailure({
       symbol,
-      message: "Recovery Seller sell-target preview threw before a replacement decision was produced",
+      message: "Legacy Position Reducer sell-target preview threw before a replacement decision was produced",
       code: "HARVESTER_RS_SELL_TARGET_PREVIEW_FAILED",
       cause,
       retryable: true,
@@ -441,14 +449,14 @@ async function getRecoverySellerSellPlanForPreview({ dependencies, state, symbol
   }
 }
 
-async function getRecoverySellerSellTargetPreview({
+async function getLegacyPositionReducerSellTargetPreview({
   dependencies,
   activeSell,
   order,
   state,
   symbol,
 } = {}) {
-  const sellPlanResult = await getRecoverySellerSellPlanForPreview({
+  const sellPlanResult = await getLegacyPositionReducerSellPlanForPreview({
     dependencies,
     state,
     symbol,
@@ -457,11 +465,11 @@ async function getRecoverySellerSellTargetPreview({
     return { result: sellPlanResult }
   }
   const sellDecision = sellPlanResult.data?.sellDecision
-  if (!hasEligibleRecoverySellerSellDecision({
+  if (!hasEligibleLegacyPositionReducerSellDecision({
     sellDecision,
     orderIntent: sellDecision?.orderIntent,
   })) {
-    return deferIneligibleRecoverySellerSellTarget({
+    return deferIneligibleLegacyPositionReducerSellTarget({
       dependencies,
       activeSell,
       order,
@@ -469,7 +477,7 @@ async function getRecoverySellerSellTargetPreview({
   }
   return {
     accountSnapshotRefreshed: true,
-    unchanged: isRecoverySellerSellTargetUnchanged({
+    unchanged: isLegacyPositionReducerSellTargetUnchanged({
       activeSell,
       sellDecision,
     }),
@@ -477,14 +485,14 @@ async function getRecoverySellerSellTargetPreview({
   }
 }
 
-async function reconcileActiveRecoverySellerSellForBuyFill({
+async function reconcileActiveLegacyPositionReducerSellForBuyFill({
   dependencies,
   activeSell,
   order,
   state,
   symbol,
 } = {}) {
-  const preview = await getRecoverySellerSellTargetPreview({
+  const preview = await getLegacyPositionReducerSellTargetPreview({
     dependencies,
     activeSell,
     order,
@@ -499,7 +507,7 @@ async function reconcileActiveRecoverySellerSellForBuyFill({
       result: toResult({
         data: {
           order,
-          recoverySellerOrder: true,
+          legacyPositionReducerOrder: true,
           recoverySellUnchanged: true,
           accountSnapshotRefreshed: preview.accountSnapshotRefreshed,
           reevaluate: false,
@@ -508,7 +516,7 @@ async function reconcileActiveRecoverySellerSellForBuyFill({
       }),
     }
   }
-  const cancellation = await cancelActiveRecoverySellerSell({
+  const cancellation = await cancelActiveLegacyPositionReducerSell({
     dependencies,
     order,
     symbol,
@@ -530,7 +538,7 @@ async function reconcileActiveRecoverySellerSellForBuyFill({
  * @param {boolean} [options.allowTerminalPartialFill] - Permit terminal partial BUY states after durable STOP handling.
  * @returns {Promise<object|null>} A transition result when the BUY fill changes or defers SELL evaluation; otherwise null.
  */
-function classifyRecoverySellerBuyFill({ order, allowTerminalPartialFill }) {
+function classifyLegacyPositionReducerBuyFill({ order, allowTerminalPartialFill }) {
   const terminalStatuses = ["CANCELED", "EXPIRED", "REJECTED"]
   const acceptedStatuses = allowTerminalPartialFill
     ? ["PARTIALLY_FILLED", "FILLED", ...terminalStatuses]
@@ -546,7 +554,7 @@ function classifyRecoverySellerBuyFill({ order, allowTerminalPartialFill }) {
   }
 }
 
-async function reconcileExistingRecoverySellerSellForBuyFill({
+async function reconcileExistingLegacyPositionReducerSellForBuyFill({
   dependencies,
   activeSells,
   order,
@@ -558,7 +566,7 @@ async function reconcileExistingRecoverySellerSellForBuyFill({
       accountSnapshotRefreshed: false,
     }
   }
-  const activeSellTransition = await reconcileActiveRecoverySellerSellForBuyFill({
+  const activeSellTransition = await reconcileActiveLegacyPositionReducerSellForBuyFill({
     dependencies,
     activeSell: activeSells[0],
     order,
@@ -575,14 +583,14 @@ async function reconcileExistingRecoverySellerSellForBuyFill({
   }
 }
 
-function createRecoverySellerBuyFillResult({ order, accountSnapshotRefreshed, terminalPartialFill }) {
+function createLegacyPositionReducerBuyFillResult({ order, accountSnapshotRefreshed, terminalPartialFill }) {
   return toResult({
     data: {
-      ...scheduleRecoverySellerSellRecalculation({
+      ...scheduleLegacyPositionReducerSellRecalculation({
         order,
         accountSnapshotRefreshed,
       }).data,
-      recoverySellerOrder: true,
+      legacyPositionReducerOrder: true,
       waitingForFullFill: order.status === "PARTIALLY_FILLED",
       buyOrderFullyFilled: order.status === "FILLED",
       ...(terminalPartialFill ? { buyOrderTerminal: true } : {}),
@@ -590,13 +598,14 @@ function createRecoverySellerBuyFillResult({ order, accountSnapshotRefreshed, te
   })
 }
 
-export async function handleRecoverySellerBuyFill({
+export async function handleLegacyPositionReducerBuyFill({
   dependencies,
   order,
   symbol,
   allowTerminalPartialFill = false,
 } = {}) {
-  const classification = classifyRecoverySellerBuyFill({
+  const normalizedDependencies = normalizeLegacyPositionReducerDependencies(dependencies)
+  const classification = classifyLegacyPositionReducerBuyFill({
     order,
     allowTerminalPartialFill,
   })
@@ -604,25 +613,25 @@ export async function handleRecoverySellerBuyFill({
     return null
   }
   const { terminalPartialFill } = classification
-  const { state, isStopping } = dependencies
+  const { state, isStopping } = normalizedDependencies
   if (isStopping?.() === true) {
-    return deferRecoverySellerBuyFillDuringShutdown({
+    return deferLegacyPositionReducerBuyFillDuringShutdown({
       state,
       symbol,
       order,
       terminalPartialFill,
     })
   }
-  const activeSellCheck = await validateSingleActiveRecoverySellerSell({
-    dependencies,
+  const activeSellCheck = await validateSingleActiveLegacyPositionReducerSell({
+    dependencies: normalizedDependencies,
     order,
     symbol,
   })
   if (activeSellCheck.result) {
     return activeSellCheck.result
   }
-  const activeSellTransition = await reconcileExistingRecoverySellerSellForBuyFill({
-    dependencies,
+  const activeSellTransition = await reconcileExistingLegacyPositionReducerSellForBuyFill({
+    dependencies: normalizedDependencies,
     activeSells: activeSellCheck.activeSells,
     order,
     state,
@@ -632,7 +641,7 @@ export async function handleRecoverySellerBuyFill({
     return activeSellTransition.result
   }
   const { accountSnapshotRefreshed } = activeSellTransition
-  return createRecoverySellerBuyFillResult({
+  return createLegacyPositionReducerBuyFillResult({
     order,
     accountSnapshotRefreshed,
     terminalPartialFill,
@@ -640,7 +649,7 @@ export async function handleRecoverySellerBuyFill({
 }
 
 /**
- * Complete a deferred Recovery Seller SELL recalculation after the active SELL reaches terminal state.
+ * Complete a deferred Legacy Position Reducer SELL recalculation after the active SELL reaches terminal state.
  *
  * @param {object} options
  * @param {object} options.dependencies - Runtime state and deferred-evaluation ports.
@@ -648,21 +657,21 @@ export async function handleRecoverySellerBuyFill({
  * @param {string} options.symbol - Affected market symbol.
  * @returns {object|null} A transition result when a deferred replan is completed; otherwise null.
  */
-export function completeDeferredRecoverySellerSellRecalculation({ dependencies, order, symbol } = {}) {
+export function completeDeferredLegacyPositionReducerSellRecalculation({ dependencies, order, symbol } = {}) {
   const { state } = dependencies
   if (order.side !== "SELL" || !state.replacementIntents.has(symbol)) {
     return null
   }
-  if (!isTerminalRecoverySellerOrderStatus(order.status) ||
+  if (!isTerminalLegacyPositionReducerOrderStatus(order.status) ||
       !state.reconciledTerminalOrderClientIds.has(order.clientOrderId)) {
     return null
   }
   state.replacementIntents.delete(symbol)
-  return scheduleRecoverySellerSellRecalculation({ order })
+  return scheduleLegacyPositionReducerSellRecalculation({ order })
 }
 
 /**
- * Handle Recovery Seller BUY order status transitions and their associated SELL-repricing decisions.
+ * Handle Legacy Position Reducer BUY order status transitions and their associated SELL-repricing decisions.
  *
  * @param {object} options
  * @param {object} options.dependencies - Runtime state and lifecycle ports.
@@ -671,14 +680,14 @@ export function completeDeferredRecoverySellerSellRecalculation({ dependencies, 
  * @param {boolean} [options.recoveryMode] - Whether the event is being reconciled during recovery.
  * @returns {Promise<object|null>} A transition result when handled; otherwise null.
  */
-export async function handleRecoverySellerBuyOrderStatus({
+export async function handleLegacyPositionReducerBuyOrderStatus({
   dependencies,
   order,
   symbol,
   recoveryMode,
 } = {}) {
   const { state } = dependencies
-  const terminalBuyResult = await handlePartiallyFilledRecoverySellerBuyTerminal({
+  const terminalBuyResult = await handlePartiallyFilledLegacyPositionReducerBuyTerminal({
     dependencies,
     order,
     symbol,
@@ -690,16 +699,31 @@ export async function handleRecoverySellerBuyOrderStatus({
   if (recoveryMode === true &&
       order.side === "BUY" &&
       ["PARTIALLY_FILLED", "FILLED"].includes(order.status)) {
-    return deferRecoverySellerBuyReconciliation({
+    return deferLegacyPositionReducerBuyReconciliation({
       state,
       order,
       symbol,
     })
   }
-  return handleRecoverySellerBuyFill({
+  return handleLegacyPositionReducerBuyFill({
     dependencies,
     order,
     symbol,
   })
 }
 
+
+// Explicit compatibility boundary for historical Recovery Seller callers.
+export async function handleRecoverySellerBuyFill(options = {}) {
+  const { dependencies = {}, ...input } = options
+  return handleLegacyPositionReducerBuyFill({
+    ...input,
+    dependencies: {
+      ...dependencies,
+      getLegacyPositionReducerSellPlan:
+        dependencies.getLegacyPositionReducerSellPlan ?? dependencies.getRecoverySellerSellPlan,
+      latchLegacyPositionReducerStop:
+        dependencies.latchLegacyPositionReducerStop ?? dependencies.latchRecoverySellerStop,
+    },
+  })
+}

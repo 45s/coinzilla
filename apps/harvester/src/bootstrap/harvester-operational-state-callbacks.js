@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto"
 
-function createRecoverySellerMixedSellReconciledCallback({ store,
-  recordRecoverySellerMixedSellReconciled } = {}) {
+function createLegacyPositionReducerMixedSellReconciledCallback({ store,
+  recordLegacyPositionReducerMixedSellReconciled } = {}) {
   return store
     ? ({ terminalOrder, ownership, canonicalFills, accountingApplied, eligible }) =>
-      recordRecoverySellerMixedSellReconciled({
+      recordLegacyPositionReducerMixedSellReconciled({
         operationalStateStore: store,
         terminalOrder,
         ownership,
@@ -154,9 +154,9 @@ export function createOperationalStateCallbacks(dependencies = {}) {
   return {
     onOperationalStateExecutionFill: createExecutionFillCallback({ store,
       recordExecutionFill: dependencies.recordExecutionFill }),
-    onOperationalStateRecoverySellerMixedSellReconciled: createRecoverySellerMixedSellReconciledCallback({
+    onOperationalStateLegacyPositionReducerMixedSellReconciled: createLegacyPositionReducerMixedSellReconciledCallback({
       store,
-      recordRecoverySellerMixedSellReconciled: dependencies.recordRecoverySellerMixedSellReconciled,
+      recordLegacyPositionReducerMixedSellReconciled: dependencies.recordLegacyPositionReducerMixedSellReconciled,
     }),
     onOperationalStateRecoveryCycleCompleted: createRecoveryCycleCompletedCallback({ store,
       recordRecoveryCycleCompleted: dependencies.recordRecoveryCycleCompleted }),

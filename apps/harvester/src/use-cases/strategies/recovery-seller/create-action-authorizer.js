@@ -2,36 +2,36 @@ import { addDecimal, compareDecimal, subtractDecimal, toResult } from "@coinzill
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { allocateStrategyOrderCommitments } from "../../strategy-order-commitments.js"
 
-async function latchAllocationFailure({ recoverySellerStopWorkflow, symbol, error } = {}) {
+async function latchAllocationFailure({ legacyPositionReducerStopWorkflow, symbol, error } = {}) {
   let latched
   try {
-    latched = await recoverySellerStopWorkflow.latch({
-      explanation: `Recovery Seller account-wide order commitment allocation failed for ${symbol}: ${error.message}`,
+    latched = await legacyPositionReducerStopWorkflow.latch({
+      explanation: `Legacy Position Reducer account-wide order commitment allocation failed for ${symbol}: ${error.message}`,
     })
   } catch (latchError) {
     return toResult({
       error: new AggregateError(
         [error, latchError],
-        "Recovery Seller allocation failed and durable STOP could not be latched",
+        "Legacy Position Reducer allocation failed and durable STOP could not be latched",
       ),
     })
   }
   if (latched?.ok !== true || latched.data?.durable !== true) {
     return toResult({
       error: new AggregateError(
-        [error, ...(latched?.errors ?? [new Error("Durable Recovery Seller STOP acknowledgement is missing")])],
-        "Recovery Seller allocation failed and durable STOP could not be confirmed",
+        [error, ...(latched?.errors ?? [new Error("Durable Legacy Position Reducer STOP acknowledgement is missing")])],
+        "Legacy Position Reducer allocation failed and durable STOP could not be confirmed",
       ),
     })
   }
   return toResult({ error })
 }
 
-function getRecoverySellerActiveOrders({ state, marketId } = {}) {
+function getLegacyPositionReducerActiveOrders({ state, marketId } = {}) {
   const registry = state?.registry
   if (typeof registry?.getActiveOrders !== "function" ||
       typeof registry?.getOwnership !== "function") {
-    throw new TypeError("Recovery Seller allocation requires the shared live OrderRegistry")
+    throw new TypeError("Legacy Position Reducer allocation requires the shared live OrderRegistry")
   }
   return registry.getActiveOrders().filter((order) => {
     if (order.market.id !== marketId) {
@@ -41,20 +41,20 @@ function getRecoverySellerActiveOrders({ state, marketId } = {}) {
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
     })
-    return ownership?.strategyId === StrategyId.RECOVERY_SELLER
+    return ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER
   })
 }
 
-function createRecoverySellerAllocationInput({ dependencies, action, snapshot, input } = {}) {
-  const { state, recoverySellerPairs } = dependencies
+function createLegacyPositionReducerAllocationInput({ dependencies, action, snapshot, input } = {}) {
+  const { state, legacyPositionReducerPairs } = dependencies
   const { symbol, marketMetadata: metadata } = input ?? {}
-  const pairConfig = recoverySellerPairs[symbol]
+  const pairConfig = legacyPositionReducerPairs[symbol]
   if (!pairConfig || !metadata?.market?.id) {
-    throw new TypeError("Recovery Seller allocation requires the configured pair and canonical market metadata")
+    throw new TypeError("Legacy Position Reducer allocation requires the configured pair and canonical market metadata")
   }
   const planInput = snapshot?.planInput
   if (!planInput) {
-    throw new TypeError("Recovery Seller allocation requires a canonical lifecycle plan snapshot")
+    throw new TypeError("Legacy Position Reducer allocation requires a canonical lifecycle plan snapshot")
   }
   const activeBaseQuantity = addDecimal({
     left: planInput.recoveryQuantity,
@@ -76,11 +76,11 @@ function createRecoverySellerAllocationInput({ dependencies, action, snapshot, i
       getAdditionalTrackedBaseQuantity: dependencies.getAdditionalTrackedBaseQuantity,
       getAdditionalTrackedQuoteCashFlow: dependencies.getAdditionalTrackedQuoteCashFlow,
     },
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     symbol,
     metadata,
     portfolio: dependencies.getPortfolio(),
-    activeOrders: getRecoverySellerActiveOrders({
+    activeOrders: getLegacyPositionReducerActiveOrders({
       state,
       marketId: metadata.market.id,
     }),
@@ -92,13 +92,13 @@ function createRecoverySellerAllocationInput({ dependencies, action, snapshot, i
   }
 }
 
-function isExactExecutableRecoverySellerAction({ decision, action } = {}) {
+function isExactExecutableLegacyPositionReducerAction({ decision, action } = {}) {
   return decision?.executableActions?.length === 1 &&
     decision.executableActions[0] === action &&
     decision.deferredActions?.length === 0
 }
 
-function getDeferredRecoverySellerReason({ decision } = {}) {
+function getDeferredLegacyPositionReducerReason({ decision } = {}) {
   if (decision?.executableActions?.length !== 0 ||
       decision.deferredActions?.length !== 1) {
     return undefined
@@ -106,15 +106,15 @@ function getDeferredRecoverySellerReason({ decision } = {}) {
   return decision.deferredActions[0].reason
 }
 
-function resolveRecoverySellerAllocation({ allocation, action } = {}) {
+function resolveLegacyPositionReducerAllocation({ allocation, action } = {}) {
   if (allocation?.ok !== true) {
     return {
       error: allocation?.errors?.[0] ??
-        new Error("Recovery Seller account-wide commitment allocation returned no result"),
+        new Error("Legacy Position Reducer account-wide commitment allocation returned no result"),
     }
   }
   const decision = allocation.data?.allocation
-  if (isExactExecutableRecoverySellerAction({
+  if (isExactExecutableLegacyPositionReducerAction({
     decision,
     action,
   })) {
@@ -122,7 +122,7 @@ function resolveRecoverySellerAllocation({ allocation, action } = {}) {
       allowed: true,
     }
   }
-  const deferredReason = getDeferredRecoverySellerReason({ decision })
+  const deferredReason = getDeferredLegacyPositionReducerReason({ decision })
   if (deferredReason) {
     return {
       allowed: false,
@@ -131,27 +131,27 @@ function resolveRecoverySellerAllocation({ allocation, action } = {}) {
     }
   }
   return {
-    error: new Error("Recovery Seller order allocation did not produce one exact executable action"),
+    error: new Error("Legacy Position Reducer order allocation did not produce one exact executable action"),
   }
 }
 
-async function authorizeRecoverySellerAction({ dependencies, action, snapshot, input } = {}) {
+async function authorizeLegacyPositionReducerAction({ dependencies, action, snapshot, input } = {}) {
   const symbol = input?.symbol
   try {
-    const allocationInput = createRecoverySellerAllocationInput({
+    const allocationInput = createLegacyPositionReducerAllocationInput({
       dependencies,
       action,
       snapshot,
       input,
     })
     const allocation = allocateStrategyOrderCommitments(allocationInput)
-    const resolved = resolveRecoverySellerAllocation({
+    const resolved = resolveLegacyPositionReducerAllocation({
     allocation,
     action,
   })
     if (resolved.error) {
       return latchAllocationFailure({
-        recoverySellerStopWorkflow: dependencies.recoverySellerStopWorkflow,
+        legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
         symbol,
         error: resolved.error,
       })
@@ -161,17 +161,17 @@ async function authorizeRecoverySellerAction({ dependencies, action, snapshot, i
     })
   } catch (error) {
     return latchAllocationFailure({
-      recoverySellerStopWorkflow: dependencies.recoverySellerStopWorkflow,
+      legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
       symbol: typeof symbol === "string" ? symbol : "UNKNOWN",
       error,
     })
   }
 }
 
-export function createRecoverySellerActionAuthorizer(dependencies = {}) {
+export function createLegacyPositionReducerActionAuthorizer(dependencies = {}) {
   const {
-    recoverySellerPairs,
-    recoverySellerStopWorkflow,
+    legacyPositionReducerPairs,
+    legacyPositionReducerStopWorkflow,
     getPortfolio,
     getAccountSnapshot,
     getAdditionalTrackedBaseQuantity,
@@ -186,17 +186,25 @@ export function createRecoverySellerActionAuthorizer(dependencies = {}) {
     allocateOrderCommitments,
   })) {
     if (typeof callback !== "function") {
-      throw new TypeError(`${name} must be a function for Recovery Seller account-wide allocation`)
+      throw new TypeError(`${name} must be a function for Legacy Position Reducer account-wide allocation`)
     }
   }
-  if (typeof recoverySellerStopWorkflow?.latch !== "function") {
-    throw new TypeError("Recovery Seller allocation requires the durable STOP workflow")
+  if (typeof legacyPositionReducerStopWorkflow?.latch !== "function") {
+    throw new TypeError("Legacy Position Reducer allocation requires the durable STOP workflow")
   }
-  if (!recoverySellerPairs || typeof recoverySellerPairs !== "object" || Array.isArray(recoverySellerPairs)) {
-    throw new TypeError("recoverySellerPairs must be an object")
+  if (!legacyPositionReducerPairs || typeof legacyPositionReducerPairs !== "object" || Array.isArray(legacyPositionReducerPairs)) {
+    throw new TypeError("legacyPositionReducerPairs must be an object")
   }
-  return (input = {}) => authorizeRecoverySellerAction({
+  return (input = {}) => authorizeLegacyPositionReducerAction({
     dependencies,
     ...input,
+  })
+}
+// Canonical LPR adapter maps renamed dependencies onto the stable allocation implementation.
+export function createRecoverySellerActionAuthorizer(dependencies = {}) {
+  return createLegacyPositionReducerActionAuthorizer({
+    ...dependencies,
+    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs,
+    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
   })
 }

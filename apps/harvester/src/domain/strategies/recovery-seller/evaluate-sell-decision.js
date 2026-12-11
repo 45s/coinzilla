@@ -6,13 +6,13 @@ import {
   percentageToRate,
   roundDecimalToIncrement,
 } from "@coinzilla/utils"
-import { calculateRecoverySellerSellPlan } from "./calculate-sell-plan.js"
-import { assertRecoverySellerCycleState } from "./cycle-state.js"
-import { createRecoverySellerLifecycleDecision } from "./lifecycle-decision.js"
+import { calculateLegacyPositionReducerSellPlan } from "./calculate-sell-plan.js"
+import { assertLegacyPositionReducerCycleState } from "./cycle-state.js"
+import { createLegacyPositionReducerLifecycleDecision } from "./lifecycle-decision.js"
 import {
-  assertRecoverySellerStopState,
-  createRecoverySellerStopDecision,
-  latchRecoverySellerStop,
+  assertLegacyPositionReducerStopState,
+  createLegacyPositionReducerStopDecision,
+  latchLegacyPositionReducerStop,
 } from "./stop-decision.js"
 
 const REQUIRED_FILTERS = Object.freeze([
@@ -26,7 +26,7 @@ function readFilterAmount({ constraints, type, required = false }) {
   const rule = constraints.get(type)
   if (!rule || rule.status !== "SUPPORTED") {
     if (required) {
-      throw new Error(`Required Recovery Seller exchange filter is unavailable: ${type}`)
+      throw new Error(`Required Legacy Position Reducer exchange filter is unavailable: ${type}`)
     }
     return undefined
   }
@@ -39,7 +39,7 @@ function readFilterAmount({ constraints, type, required = false }) {
     left: amount,
     right: "0",
   }) <= 0) {
-    throw new RangeError(`Recovery Seller exchange filter must be positive: ${type}`)
+    throw new RangeError(`Legacy Position Reducer exchange filter must be positive: ${type}`)
   }
   return amount
 }
@@ -162,15 +162,15 @@ function findFilterViolation({ plan, filters }) {
 
 function getFailureExplanation({ error, operation }) {
   return error instanceof Error && error.message
-    ? `Recovery Seller ${operation} failed: ${error.message}`
-    : `Recovery Seller ${operation} failed with an unsupported condition`
+    ? `Legacy Position Reducer ${operation} failed: ${error.message}`
+    : `Legacy Position Reducer ${operation} failed with an unsupported condition`
 }
 
 function createStoppedResult({ stopState, explanation }) {
-  const stopDecision = createRecoverySellerStopDecision({
+  const stopDecision = createLegacyPositionReducerStopDecision({
     explanation,
   })
-  const nextStopState = latchRecoverySellerStop({
+  const nextStopState = latchLegacyPositionReducerStop({
     state: stopState,
     decision: stopDecision,
   })
@@ -182,7 +182,7 @@ function createStoppedResult({ stopState, explanation }) {
 
 function validateSellPolicyContext({ pairConfig, marketMetadata, cycleState }) {
   if (!pairConfig || typeof pairConfig !== "object" || Array.isArray(pairConfig)) {
-    throw new TypeError("Recovery Seller SELL policy requires pairConfig")
+    throw new TypeError("Legacy Position Reducer SELL policy requires pairConfig")
   }
   for (const field of ["minProfit", "makerPercent", "takerPercent"]) {
     if (typeof pairConfig[field] !== "number" || !Number.isFinite(pairConfig[field])) {
@@ -193,15 +193,15 @@ function validateSellPolicyContext({ pairConfig, marketMetadata, cycleState }) {
       !Array.isArray(marketMetadata.supportedOrderTypes) ||
       !Array.isArray(marketMetadata.tradingRules?.constraints) ||
       marketMetadata.tradingRules.market?.id !== marketMetadata.market.id) {
-    throw new TypeError("Recovery Seller SELL policy requires matching market metadata and TradingRules")
+    throw new TypeError("Legacy Position Reducer SELL policy requires matching market metadata and TradingRules")
   }
-  assertRecoverySellerCycleState({
+  assertLegacyPositionReducerCycleState({
     state: cycleState,
   })
 }
 
 function createSellPlan({ planInput, filters, feePolicy, minProfit }) {
-  const plan = calculateRecoverySellerSellPlan({
+  const plan = calculateLegacyPositionReducerSellPlan({
     ...planInput,
     minProfit,
     quoteFeeRate: feePolicy.feeRate,
@@ -231,7 +231,7 @@ function createContextFailure({ stopState, error, operation }) {
 function createCycleNotReadyResult({ stopState }) {
   return createStoppedResult({
     stopState,
-    explanation: "Recovery Seller cannot submit a second SELL or trade from a non-accumulating cycle",
+    explanation: "Legacy Position Reducer cannot submit a second SELL or trade from a non-accumulating cycle",
   })
 }
 
@@ -269,7 +269,7 @@ function resolveSellPolicyContext({ pairConfig, marketMetadata, cycleState, stop
   if (!marketMetadata.supportedOrderTypes.includes(feePolicy.orderType)) {
     return createStoppedResult({
       stopState,
-      explanation: `Exchange does not support required Recovery Seller ${feePolicy.orderType} SELL orders`,
+      explanation: `Exchange does not support required Legacy Position Reducer ${feePolicy.orderType} SELL orders`,
     })
   }
   try {
@@ -312,7 +312,7 @@ function createSellPlanResult({ stopState, planInput, filters, feePolicy, minPro
   if (filterViolation) {
     return createStoppedResult({
       stopState,
-      explanation: `Recovery Seller SELL violates exchange ${filterViolation}; no quantity or price adjustment is permitted`,
+      explanation: `Legacy Position Reducer SELL violates exchange ${filterViolation}; no quantity or price adjustment is permitted`,
     })
   }
   return Object.freeze({
@@ -336,26 +336,26 @@ function createSellOrderIntent({ plan, feePolicy }) {
 }
 
 /**
- * Evaluate one pre-submission RS mixed SELL using the owner-approved
+ * Evaluate one pre-submission LPR mixed SELL using the owner-approved
  * Conservative order-type/fee policy and fail-closed exchange-filter behavior.
  * This pure policy never submits, retries, adjusts or splits an exchange order.
  *
  * @param {object} input
  * @param {object} input.pairConfig Existing per-pair makerPercent/takerPercent.
  * @param {object} input.marketMetadata Canonical Market, TradingRules and supported order types.
- * @param {object} input.cycleState Current RS cycle state.
- * @param {object} input.stopState Global sticky RS STOP state.
+ * @param {object} input.cycleState Current LPR cycle state.
+ * @param {object} input.stopState Global sticky LPR STOP state.
  * @param {object} input.planInput Explicit mixed-SELL accounting and fee-valuation inputs.
  * @returns {object} Immutable STOP-gated decision and, only when eligible, one SELL intent.
  */
-export function evaluateRecoverySellerSellDecision({
+export function evaluateLegacyPositionReducerSellDecision({
   pairConfig,
   marketMetadata,
   cycleState,
   stopState,
   planInput,
 } = {}) {
-  assertRecoverySellerStopState({
+  assertLegacyPositionReducerStopState({
     state: stopState,
   })
   const context = resolveSellPolicyContext({
@@ -377,7 +377,7 @@ export function evaluateRecoverySellerSellDecision({
   if (result.decision) {
     return result
   }
-  const decision = createRecoverySellerLifecycleDecision({
+  const decision = createLegacyPositionReducerLifecycleDecision({
     outcome: "SUBMIT",
     reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
     explanation: "The single mixed SELL passes all profitability and supported exchange-filter requirements",

@@ -2322,3 +2322,80 @@ minProfit: "0.01",
   assert.equal(restored.data.durablePausedMarkets.has("BTCUSDT"), true)
   assert.equal(restored.data.recoveryCycleEvaluations.length, 1)
 })
+
+
+test("reads historical Recovery Seller submission facts as canonical LPR ownership", () => {
+  const historicalOwnership = {
+    strategyId: "RS_recoverySeller",
+    positionId: "historical-position:BTCUSDT",
+    purpose: "RECOVERY_BUY",
+    cycleId: "historical-cycle-001",
+  }
+  const result = projectHarvesterJournalRecovery({
+    records: [
+      submissionRequested(historicalOwnership),
+      submitted(historicalOwnership),
+    ],
+  })
+
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
+  assert.equal(result.data.orders[0].strategyId, StrategyId.LEGACY_POSITION_REDUCER,
+    "Historical durable order facts must project with canonical LPR identity.")
+  assert.equal(result.data.orders[0].positionId, historicalOwnership.positionId,
+    "Historical Position attribution must remain unchanged.")
+  assert.equal(result.data.orders[0].cycleId, historicalOwnership.cycleId,
+    "Historical recovery-cycle attribution must remain unchanged.")
+})
+
+
+test("restores historical RS-owned journal orders with canonical LPR registry ownership", () => {
+  const projected = projectHarvesterJournalRecovery({
+    records: [
+      submissionRequested({
+        purpose: "RECOVERY_BUY",
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        positionId: "historical-position:BTCUSDT",
+        cycleId: "historical-cycle-001",
+      }),
+      submitted({
+        purpose: "RECOVERY_BUY",
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        positionId: "historical-position:BTCUSDT",
+        cycleId: "historical-cycle-001",
+        status: "FILLED",
+        executedQuantity: "1",
+      }),
+      fill({
+        purpose: "RECOVERY_BUY",
+        strategyId: "RS_recoverySeller",
+        positionId: "historical-position:BTCUSDT",
+        cycleId: "historical-cycle-001",
+        quantity: "1",
+        quoteQuantity: "100",
+      }),
+    ],
+  })
+  assert.equal(projected.ok, true, projected.errors?.map(({ message }) => message).join("; "))
+
+  const historicalProjection = {
+    ok: true,
+    data: {
+      ...projected.data,
+      orders: projected.data.orders.map((order) => ({
+        ...order,
+        strategyId: "RS_recoverySeller",
+      })),
+    },
+  }
+  const restored = restoreHarvesterJournalState({
+    projection: historicalProjection,
+    marketMetadata: new Map([[canonicalMarket.symbol, canonicalMarket]]),
+  })
+
+  assert.equal(restored.ok, true, restored.errors?.map(({ message }) => message).join("; "))
+  assert.equal(
+    restored.data.orderRegistry.getOwnership({ clientOrderId: "h-BTCUSDT-1" }).strategyId,
+    StrategyId.LEGACY_POSITION_REDUCER,
+    "Historical persisted order ownership must be registered under the canonical LPR identity.",
+  )
+})

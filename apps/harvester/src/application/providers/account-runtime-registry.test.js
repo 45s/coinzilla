@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createAccountRuntimeRegistry, linkSharedAccountOrderRegistry } from "./account-runtime-registry.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
-import { createRecoverySellerAccountingWorkflow } from "../../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../domain/orders/order-registry.js"
 
@@ -33,14 +33,14 @@ test("creates independent in-memory trading state for each provider account", ()
   assert.notEqual(first.state.aggressiveGridStates, second.state.aggressiveGridStates, "GC grid runtime state must remain account-local.")
   assert.equal(first.state.aggressiveGridStates instanceof Map, true, "GC grid runtime state must be an account-local Map.")
   assert.equal(first.state.aggressiveInventoryBasisLedgers instanceof Map, true, "GC inventory basis ledgers must be an account-local Map.")
-  assert.notEqual(first.state.recoverySellerBuyExecutionByCycle, second.state.recoverySellerBuyExecutionByCycle, "RS BUY execution accumulators must remain account-local.")
-  assert.equal(first.state.recoverySellerBuyExecutionByCycle instanceof Map, true, "RS BUY execution state must be an account-local Map.")
-  assert.equal(first.state.recoverySellerSellReservations instanceof Map, true, "RS SELL reservations must be an account-local Map.")
-  assert.equal(first.state.recoverySellerCycleStates instanceof Map, true, "RS cycle state must be account-local.")
-  assert.equal(first.state.recoverySellerCycleOutcomes instanceof Map, true, "RS cycle outcomes must be account-local.")
-  assert.notEqual(first.state.recoverySellerCycleStates, second.state.recoverySellerCycleStates)
-  assert.notEqual(first.state.recoverySellerCycleOutcomes, second.state.recoverySellerCycleOutcomes)
-  assert.notEqual(first.state.recoverySellerSellReservations, second.state.recoverySellerSellReservations, "RS SELL reservations must not be shared across accounts.")
+  assert.notEqual(first.state.legacyPositionReducerBuyExecutionByCycle, second.state.legacyPositionReducerBuyExecutionByCycle, "LPR BUY execution accumulators must remain account-local.")
+  assert.equal(first.state.legacyPositionReducerBuyExecutionByCycle instanceof Map, true, "LPR BUY execution state must be an account-local Map.")
+  assert.equal(first.state.legacyPositionReducerSellReservations instanceof Map, true, "LPR SELL reservations must be an account-local Map.")
+  assert.equal(first.state.legacyPositionReducerCycleStates instanceof Map, true, "RS cycle state must be account-local.")
+  assert.equal(first.state.legacyPositionReducerCycleOutcomes instanceof Map, true, "RS cycle outcomes must be account-local.")
+  assert.notEqual(first.state.legacyPositionReducerCycleStates, second.state.legacyPositionReducerCycleStates)
+  assert.notEqual(first.state.legacyPositionReducerCycleOutcomes, second.state.legacyPositionReducerCycleOutcomes)
+  assert.notEqual(first.state.legacyPositionReducerSellReservations, second.state.legacyPositionReducerSellReservations, "LPR SELL reservations must not be shared across accounts.")
   assert.notEqual(first.state.journalFills, second.state.journalFills, "Applied-fill identities must remain account-local.")
   assert.notEqual(first.state.pausedMarkets, second.state.pausedMarkets, "A pause in one account must not pause another account.")
   assert.notEqual(first.marketMetadata, second.marketMetadata, "Market metadata state must not be shared across account contexts.")
@@ -119,20 +119,20 @@ function assertSharedMapProperty({ state, property, value } = {}) {
   }, /must be a Map/)
 }
 
-function assertSharedPortfolioProperty({ state, conservative, recoverySeller } = {}) {
+function assertSharedPortfolioProperty({ state, conservative, legacyPositionReducer } = {}) {
   const nextPortfolio = new Portfolio()
   state.portfolio = nextPortfolio
   assert.equal(conservative.getPortfolio(), nextPortfolio)
-  assert.equal(recoverySeller.getPortfolio(), nextPortfolio)
+  assert.equal(legacyPositionReducer.getPortfolio(), nextPortfolio)
   assert.throws(() => {
     state.portfolio = {}
   }, /must be a Portfolio/)
 }
 
-function assertSharedOrderRegistryProperty({ state, recoverySeller } = {}) {
+function assertSharedOrderRegistryProperty({ state, legacyPositionReducer } = {}) {
   const nextOrderRegistry = OrderRegistry.empty()
   state.orderRegistry = nextOrderRegistry
-  assert.equal(recoverySeller.getOrderRegistry(), nextOrderRegistry)
+  assert.equal(legacyPositionReducer.getOrderRegistry(), nextOrderRegistry)
   assert.throws(() => {
     state.orderRegistry = {}
   }, /must be an OrderRegistry/)
@@ -159,11 +159,11 @@ test("shares one account Portfolio, OrderRegistry, and serialized queue across C
   const accountRuntime = createAccountRuntimeRegistry({ providers }).get("binance-testnet-one")
   const { state } = accountRuntime
   const conservative = createPortfolioWorkflow({ sharedState: state })
-  const recoverySeller = createRecoverySellerAccountingWorkflow({ sharedState: state })
+  const legacyPositionReducer = createLegacyPositionReducerAccountingWorkflow({ sharedState: state })
 
   assert.equal(conservative.getPortfolio(), state.portfolio)
-  assert.equal(recoverySeller.getPortfolio(), state.portfolio)
-  assert.equal(recoverySeller.getOrderRegistry(), state.orderRegistry)
+  assert.equal(legacyPositionReducer.getPortfolio(), state.portfolio)
+  assert.equal(legacyPositionReducer.getOrderRegistry(), state.orderRegistry)
   assert.equal(state.legacyPositions instanceof Map, true)
   assertSharedMapProperty({
     state,
@@ -173,7 +173,7 @@ test("shares one account Portfolio, OrderRegistry, and serialized queue across C
   assertSharedPortfolioProperty({
     state,
     conservative,
-    recoverySeller,
+    legacyPositionReducer,
   })
   assertSharedMapProperty({
     state,
@@ -182,12 +182,12 @@ test("shares one account Portfolio, OrderRegistry, and serialized queue across C
   })
   assertSharedMapProperty({
     state,
-    property: "recoverySellerBuyExecutionByCycle",
+    property: "legacyPositionReducerBuyExecutionByCycle",
     value: new Map(),
   })
   assertSharedOrderRegistryProperty({
     state,
-    recoverySeller,
+    legacyPositionReducer,
   })
   const queuedTransition = Promise.resolve()
   state.updateQueue = queuedTransition

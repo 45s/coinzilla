@@ -114,29 +114,29 @@ async function verifyProcessStore({ store, directory } = {}) {
   )
 }
 
-function hasEnabledRecoverySellerMarket({ recoverySellerConfig } = {}) {
-  return recoverySellerConfig?.enabled === true &&
-    Object.values(recoverySellerConfig.pairs ?? {}).some((pairConfig) => pairConfig?.enabled === true)
+function hasEnabledLegacyPositionReducerMarket({ legacyPositionReducerConfig } = {}) {
+  return legacyPositionReducerConfig?.enabled === true &&
+    Object.values(legacyPositionReducerConfig.pairs ?? {}).some((pairConfig) => pairConfig?.enabled === true)
 }
 
 function requiresOperationalStateStore({ appConfig } = {}) {
   // The application-wide recovery switch owns every recovery capability,
-  // including RS durable STOP facts. Do not let the strategy's static
-  // enabled flag bypass the operator-selected master OFF state.
+  // including Legacy Position Reducer durable STOP facts. Do not let the strategy's
+  // static enabled flag bypass the operator-selected master OFF state.
   if (appConfig?.components?.recovery?.enabled === false) {
     return false
   }
   const processRecoveryEnabled =
     appConfig?.strategies?.[StrategyId.COIN_GRABBER]?.settings?.recovery?.enabled === true
-  const recoverySellerEnabled = hasEnabledRecoverySellerMarket({
-    recoverySellerConfig: appConfig?.strategies?.[StrategyId.RECOVERY_SELLER],
+  const legacyPositionReducerEnabled = hasEnabledLegacyPositionReducerMarket({
+    legacyPositionReducerConfig: appConfig?.strategies?.[StrategyId.LEGACY_POSITION_REDUCER],
   })
-  return processRecoveryEnabled || recoverySellerEnabled
+  return processRecoveryEnabled || legacyPositionReducerEnabled
 }
 
 /**
  * Prepare and verify the process-owned ADR-0001 store when CG process recovery
- * is enabled or an enabled Recovery Seller market requires durable STOP facts.
+ * is enabled or an enabled Legacy Position Reducer market requires durable STOP facts.
  *
  * Telegram-only operator control does not create or require this store.
  * Startup initializes only a missing or empty ledger directory, verifies an

@@ -1,9 +1,9 @@
 const STRATEGY_BINDINGS = Object.freeze([
   Object.freeze({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     execute: async (input = {}) => {
-      const { executeRecoverySellerRunnerScenario } = await import("../recovery-seller/runner-adapter.js")
-      return executeRecoverySellerRunnerScenario(input)
+      const { executeLegacyPositionReducerRunnerScenario } = await import("../recovery-seller/runner-adapter.js")
+      return executeLegacyPositionReducerRunnerScenario(input)
     },
   }),
   Object.freeze({

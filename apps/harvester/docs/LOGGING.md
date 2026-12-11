@@ -257,7 +257,7 @@ correlation IDs, duration, or failure prose.
 
 Consecutive duplicate suppression remains enabled. Its fingerprint includes
 the normalized phase/status pair alongside the existing log level and method,
-so different phases or statuses are always visible. A bootstrap composition regression creates the startup context with an explicit RS route, invokes its default market-price reporter, and verifies the emitted RS strategy ID and unchanged error payload without starting a broker or trading engine.
+so different phases or statuses are always visible. A bootstrap composition regression creates the startup context with an explicit LPR route, invokes its default market-price reporter, and verifies the emitted LPR strategy ID and unchanged error payload without starting a broker or trading engine.
 
 Strategy identity is part of the console duplicate-suppression fingerprint.
 Identical messages from different strategies therefore remain separate
@@ -266,7 +266,7 @@ records. Structured DEBUG/TRACE files retain the strategy ID as a field.
 ## Order lifecycle terminal records
 
 Order lifecycle events use a compact terminal formatter with consistent
-columns across Coin Grabber and Recovery Seller. Keep the strategy marker and
+columns across Coin Grabber and Legacy Position Reducer. Keep the strategy marker and
 label separated by one space; avoid oversized column gaps and explanatory
 client-ID labels:
 
@@ -274,16 +274,16 @@ client-ID labels:
 TIME STRATEGY STATUS ORDER SYMBOL SIDE QUANTITY @ PRICE CLIENT ID
 19:14:52 🪙 CG SUBMITTED #pending ADAUSDT BUY 50.00 @ 0.15260 h-325e71ba16494aeb875e6e-3
 19:14:52 🪙 CG ACCEPTED #1341114 ADAUSDT BUY 50.00 @ 0.15260
-19:14:53 🔴 RS PARTIAL FILL #1341115 ADAUSDT SELL 49.90 @ 0.15410 | Executed: 20 | Remaining: 29.90
+19:14:53 🔴 LPR PARTIAL FILL #1341115 ADAUSDT SELL 49.90 @ 0.15410 | Executed: 20 | Remaining: 29.90
 \`\`\`
 
 Order events are reconciled against the registered broker order ID when available, with client order ID as the fallback. Strategy identity is derived only from immutable OrderRegistry ownership:
-🪙 CG for CG_coinGrabber and 🔴 RS for RS_recoverySeller. It never changes with
-order status. Unowned diagnostics have no strategy marker. Supporting the RS
-label does not enable RS runtime execution.
+🪙 CG for CG_coinGrabber and 🔴 LPR for legacy-position-reducer. It never changes with
+order status. Unowned diagnostics have no strategy marker. Supporting the LPR
+label does not enable LPR runtime execution.
 
 Lifecycle status is plain text and never replaces the strategy identity.
-Only strategy-owned records carry 🪙 CG or 🔴 RS; unowned system/application
+Only strategy-owned records carry 🪙 CG or 🔴 LPR; unowned system/application
 records have no icon. Keep the field order compact and separate every field
 with a single space: time, strategy, status, broker order ID (or `#pending`),
 symbol, side, quantity, price, and pending client ID when needed. Do not pad

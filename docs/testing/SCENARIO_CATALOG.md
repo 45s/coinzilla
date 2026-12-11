@@ -256,7 +256,9 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 
 ---
 
-## Harvester — Recovery Seller (RS)
+## Harvester — Legacy Position Reducer (RS)
+
+> The `RS` prefix is retained only for historical scenario IDs and tracking references. The canonical runtime strategy ID is `legacy-position-reducer`.
 
 - [RS-001 — Legacy basis versus Spot custody](#rs-001--legacy-basis-is-not-proof-of-current-spot-custody)
 - [RS-002 — Recovery BUY accounting](#rs-002--recovery-buy-accounting-uses-confirmed-net-fills-and-actual-commissions)
@@ -271,7 +273,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 
 ### Scenario Runner application-level integration scenarios (#1836)
 
-These APPLICATION-layer cases exercise the production Recovery Seller runtime/use-case path with deterministic simulated broker and run-local operational-state ports. They are tracked separately from the domain scenario matrix above.
+These APPLICATION-layer cases exercise the production Legacy Position Reducer runtime/use-case path with deterministic simulated broker and run-local operational-state ports. They are tracked separately from the domain scenario matrix above.
 
 | Scenario ID | Claim | HSR catalogue readiness | Domain coverage |
 | --- | --- | --- | --- |
@@ -342,7 +344,7 @@ This map is deliberately incomplete. It gives the reader a starting point across
 | --- | --- | --- | --- |
 | Harvester — shared account/order/portfolio | Account-wide commitments, canonical fill identity, exchange filters | TEST-MAPPED | [Harvester domain test inventory](../../apps/harvester/docs/domain/DOMAIN_TEST_INVENTORY.md) |
 | Harvester — Conservative (CG) | Initial BUY, no-new-BUY until cycle completion, pre-existing BUY lifecycle, partial fills, residual/dust completion, ADA production BUY-to-SELL completion and simulated-fact projection | TEST-MAPPED | [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) |
-| Harvester — Recovery Seller (RS) | Legacy authorization/custody, BUY accounting, mixed SELL, profitability, one-SELL lifecycle, STOP, concurrency | PARTIAL — RS-003/004/005/006/007 have limited new scenario evidence; RS-001/002/008 MISSING; RS-009 BLOCKED; RS-010 UNSUPPORTED/BLOCKED | [RS scenario issue #1780](https://github.com/45s/coinzilla/issues/1780) and [RS domain specification](../../apps/harvester/docs/domain/recovery-seller-domain-specification.md) |
+| Harvester — Legacy Position Reducer (RS) | Legacy authorization/custody, BUY accounting, mixed SELL, profitability, one-SELL lifecycle, STOP, concurrency | PARTIAL — RS-003/004/005/006/007 have limited new scenario evidence; RS-001/002/008 MISSING; RS-009 BLOCKED; RS-010 UNSUPPORTED/BLOCKED | [RS scenario issue #1780](https://github.com/45s/coinzilla/issues/1780) and [RS domain specification](../../apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md) |
 | Brokers | Canonical request/response contracts, unknown mutation outcomes, provider capability boundaries | SPECIFIED / mapping incomplete | [Broker API contract](../../packages/brokers/BROKER_API.md) |
 | Entities | Exact financial values, canonical market/order/fill identity, immutable domain contracts | SPECIFIED / mapping incomplete | [Entities roadmap](../../packages/entities/ROADMAP.md) |
 | Database | CRUD conformance, transaction rollback, persistence across connections, locking | SPECIFIED / mapping incomplete | [Database CRUD decision](../../packages/db/docs/decisions/0001-provider-neutral-record-crud-api.md) |
@@ -565,7 +567,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 - PENDING, UNKNOWN, OPEN, and PARTIALLY_FILLED recovery SELL states do not release BUY admission.
 - A successful SELL acknowledgement, terminal SELL acknowledgement alone, or realized proceeds reaching the cost basis does not release BUY admission.
 - Only fully reconciled cycle completion, retained inventory allocation, and Position/RecoveryLedger basis reset permit the next BUY.
-- Recovery SELL remains eligible while the BUY gate is closed; Recovery Seller orders are not incorrectly subjected to the Conservative CG gate.
+- Recovery SELL remains eligible while the BUY gate is closed; Legacy Position Reducer orders are not incorrectly subjected to the Conservative CG gate.
 
 **Must not happen:**
 
@@ -583,7 +585,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 - SELL proceeds equal to or exceed BUY cost before completion.
 - Residual sell-through and exact dust classification.
 - Position/RecoveryLedger reset and next-BUY admission after completion.
-- Recovery Seller strategy remains outside the CG-specific BUY gate.
+- Legacy Position Reducer strategy remains outside the CG-specific BUY gate.
 
 **Implementation:**
 
@@ -607,7 +609,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `blocks a Conservative BUY after SELL proceeds recover cost but before cycle completion resets the Position`
   - `allows a Conservative BUY only after recovery basis and cycle totals have been reset`
   - `blocks a Conservative BUY while an owned recovery SELL remains active after accounting totals reset`
-  - `does not apply the Conservative recovery BUY gate to Recovery Seller orders`
+  - `does not apply the Conservative recovery BUY gate to Legacy Position Reducer orders`
   - `blocks a Conservative BUY while RecoveryLedger buyCost remains non-zero after Position reset`
   - `fails closed when Conservative recovery admission dependencies are unavailable`
   - `fails closed when Conservative recovery admission accounting contains an invalid decimal`
@@ -780,7 +782,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 ---
 
-## Harvester — Recovery Seller (RS)
+## Harvester — Legacy Position Reducer (RS)
 
 - [RS-001 — Legacy basis versus Spot custody](#rs-001--legacy-basis-is-not-proof-of-current-spot-custody)
 - [RS-002 — Recovery BUY accounting](#rs-002--recovery-buy-accounting-uses-confirmed-net-fills-and-actual-commissions)
@@ -842,7 +844,7 @@ This map is deliberately incomplete. It gives the reader a starting point across
 | --- | --- | --- | --- |
 | Harvester — shared account/order/portfolio | Account-wide commitments, canonical fill identity, exchange filters | TEST-MAPPED | [Harvester domain test inventory](../../apps/harvester/docs/domain/DOMAIN_TEST_INVENTORY.md) |
 | Harvester — Conservative (CG) | Initial BUY, recovery SELL, next-BUY gating, partial fills, residual/dust completion | TEST-MAPPED | [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) |
-| Harvester — Recovery Seller (RS) | Legacy authorization/custody, BUY accounting, mixed SELL, profitability, one-SELL lifecycle, STOP, concurrency | PARTIAL — RS-001/002 have registered evidence with explicit blockers; RS-003/004/005/006/007 remain partial; RS-008 PARTIAL (RS-008-017-A/B/C/D/E and RS-008-018-A/B/C/D/E/F TEST-MAPPED; runtime BUY serialization and runtime SELL rejection against seeded reservations mapped; concurrent newly-created SELL/base intents and cross-asset atomicity remain missing); RS-009 SPECIFIED with implementation evidence MISSING; RS-010 UNSUPPORTED/BLOCKED | [RS scenario issue #1780](https://github.com/45s/coinzilla/issues/1780), [RS playbook](../../apps/harvester/docs/domain/recovery-seller-scenario-testing.md) and [RS domain specification](../../apps/harvester/docs/domain/recovery-seller-domain-specification.md) |
+| Harvester — Legacy Position Reducer (RS) | Legacy authorization/custody, BUY accounting, mixed SELL, profitability, one-SELL lifecycle, STOP, concurrency | PARTIAL — RS-001/002 have registered evidence with explicit blockers; RS-003/004/005/006/007 remain partial; RS-008 PARTIAL (RS-008-017-A/B/C/D/E and RS-008-018-A/B/C/D/E/F TEST-MAPPED; runtime BUY serialization and runtime SELL rejection against seeded reservations mapped; concurrent newly-created SELL/base intents and cross-asset atomicity remain missing); RS-009 SPECIFIED with implementation evidence MISSING; RS-010 UNSUPPORTED/BLOCKED | [RS scenario issue #1780](https://github.com/45s/coinzilla/issues/1780), [RS playbook](../../apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md) and [RS domain specification](../../apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md) |
 | Brokers | Canonical request/response contracts, unknown mutation outcomes, provider capability boundaries | SPECIFIED / mapping incomplete | [Broker API contract](../../packages/brokers/BROKER_API.md) |
 | Entities | Exact financial values, canonical market/order/fill identity, immutable domain contracts | SPECIFIED / mapping incomplete | [Entities roadmap](../../packages/entities/ROADMAP.md) |
 | Database | CRUD conformance, transaction rollback, persistence across connections, locking | SPECIFIED / mapping incomplete | [Database CRUD decision](../../packages/db/docs/decisions/0001-provider-neutral-record-crud-api.md) |
@@ -1184,9 +1186,9 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 ---
 
-## Harvester — Recovery Seller (RS)
+## Harvester — Legacy Position Reducer (RS)
 
-The [Recovery Seller Domain Specification](../../apps/harvester/docs/domain/recovery-seller-domain-specification.md) is the behavior authority; [issue #1780](https://github.com/45s/coinzilla/issues/1780) owns the RS-specific scenario matrix and evidence. The detailed AI-agent implementation contract is the [RS Scenario Testing Playbook](../../apps/harvester/docs/domain/recovery-seller-scenario-testing.md). The shared, strategy-neutral authoring method is [DOMAIN_SCENARIO_TESTING.md](./DOMAIN_SCENARIO_TESTING.md), tracked separately by [#1779](https://github.com/45s/coinzilla/issues/1779).
+The [Legacy Position Reducer Domain Specification](../../apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md) is the behavior authority; [issue #1780](https://github.com/45s/coinzilla/issues/1780) owns the RS-specific scenario matrix and evidence. The detailed AI-agent implementation contract is the [RS Scenario Testing Playbook](../../apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md). The shared, strategy-neutral authoring method is [DOMAIN_SCENARIO_TESTING.md](./DOMAIN_SCENARIO_TESTING.md), tracked separately by [#1779](https://github.com/45s/coinzilla/issues/1779).
 
 **Coverage rule:** this initiative starts at zero. Existing RS unit, workflow, runtime, and operator tests are ordinary regression evidence only; they do not earn scenario-matrix credit. A scenario is not COVERED merely because a related helper test exists or because a test file name sounds relevant. Domain scenarios must prove a coherent business outcome through real domain components. Application-boundary claims require application-level scenarios.
 
@@ -1215,7 +1217,7 @@ Example record shape:
 id: RS-003
 priority: P0
 authority:
-  - recovery-seller-domain-specification.md: sellQuantity is additive
+  - legacy-position-reducer-domain-specification.md: sellQuantity is additive
 layer: DOMAIN
 given:
   recovery:
@@ -1736,7 +1738,7 @@ The package entries below make the repository-wide scope visible, but their exac
 
 - [Engineering standards — testing requirements](../../ENGINEERING_STANDARDS.md)
 - [Shared Domain Scenario Testing methodology — issue #1779](https://github.com/45s/coinzilla/issues/1779)
-- [Recovery Seller from-scratch scenario matrix — issue #1780](https://github.com/45s/coinzilla/issues/1780)
+- [Legacy Position Reducer from-scratch scenario matrix — issue #1780](https://github.com/45s/coinzilla/issues/1780)
 - [Harvester domain test inventory](../../apps/harvester/docs/domain/DOMAIN_TEST_INVENTORY.md)
 - [Harvester reliability acceptance and critical behavior inventory — issue #1639](https://github.com/45s/coinzilla/issues/1639)
 
@@ -1744,11 +1746,11 @@ The package entries below make the repository-wide scope visible, but their exac
 
 **Given:** multiple configured markets, complete account/open-order PREFLIGHT capture, and external orders governed by ADR-0004 (`IGNORE` continues per-market; `BLOCK` blocks only its market).
 
-**When:** a durable `SAFETY_BLOCKER_RAISED` with `scope: ACCOUNT` is restored at startup or latched during runtime, then Conservative BUY/SELL, Recovery Seller BUY/SELL, and shutdown Recovery Seller SELL reach the shared submission boundary.
+**When:** a durable `SAFETY_BLOCKER_RAISED` with `scope: ACCOUNT` is restored at startup or latched during runtime, then Conservative BUY/SELL, Legacy Position Reducer BUY/SELL, and shutdown Legacy Position Reducer SELL reach the shared submission boundary.
 
 **Then:** startup does not mark trading READY or activate market-data strategy evaluation while the account blocker is active; the final gate rejects every side/purpose across every market with `ACCOUNT_SAFETY_BLOCKER_ACTIVE`; a pending or failed STOP persistence remains fail-closed; admission reopens only after explicit durable resolution with independent evidence and operator identity. No external order is adopted, cancelled, or mutated.
 
-**Scope controls:** market-scoped blockers affect only their symbol. ADR-0008's Recovery Seller SELL exception applies only to its market-level strategy pause and is subordinate to any account-scoped blocker. An audit `readiness: BLOCKED` classification is not itself a global stop.
+**Scope controls:** market-scoped blockers affect only their symbol. ADR-0008's Legacy Position Reducer SELL exception applies only to its market-level strategy pause and is subordinate to any account-scoped blocker. An audit `readiness: BLOCKED` classification is not itself a global stop.
 
 **Coverage:** `create-recovery-seller-stop-workflow.test.js`, `create-submission-gate.test.js`, `subscribe-to-user-data.test.js`, and `start-harvester.test.js` (including `rejects an unprojectable account-blocker ledger before broker connection for every recovery configuration` and `rejects a durable unresolved account blocker in Conservative-only mode when CG recovery is disabled`), plus `trading-engine.test.js` (`rechecks a newly raised account blocker after durable intent and before broker submission`) and `create-submission-gate.test.js` (`market-scoped strategy safety pause blocks only its symbol and preserves the recovery SELL exception`).
 
@@ -1760,7 +1762,7 @@ The package entries below make the repository-wide scope visible, but their exac
 
 **Then:** the workflow audits every configured market against the shared account/order evidence, durably records one structured resolution fact per eligible user-data ACCOUNT blocker, verifies exact action metadata and projected-state readback, and reports success only after durable confirmation. The first restart is observation-only and must record/verify a fresh durable account PREFLIGHT snapshot plus a clean account-wide open-order PREFLIGHT audit in the same runtime session. Readiness remains BLOCKED; this verification does not enable execution or reopen strategy admission, and separate ADR-0001 restart acceptance remains required.
 
-**Failure and ownership controls:** reject an unclean stop, mismatched session/configuration baseline, missing market evidence, incomplete or contradictory account/order/fill/balance/accounting evidence, unverified producer provenance, forged OS identity, conflicting action-ID reuse, partial/non-durable append, and failed readback. Exact retries may resume a partially committed action only with the same operator, action ID, reason, blocker set, and evidence. Recovery Seller STOP remains exclusively owned by its dedicated resolver; legacy untagged Recovery Seller facts retain compatibility, while an explicit user-data producer with the reserved Recovery Seller reason remains blocking. The workflow never clears Recovery Seller STOP, resets runtime state, reopens admission, calls an exchange, or mutates orders/balances.
+**Failure and ownership controls:** reject an unclean stop, mismatched session/configuration baseline, missing market evidence, incomplete or contradictory account/order/fill/balance/accounting evidence, unverified producer provenance, forged OS identity, conflicting action-ID reuse, partial/non-durable append, and failed readback. Exact retries may resume a partially committed action only with the same operator, action ID, reason, blocker set, and evidence. Legacy Position Reducer STOP remains exclusively owned by its dedicated resolver; legacy untagged Legacy Position Reducer facts retain compatibility, while an explicit user-data producer with the reserved Legacy Position Reducer reason remains blocking. The workflow never clears Legacy Position Reducer STOP, resets runtime state, reopens admission, calls an exchange, or mutates orders/balances.
 
 **Coverage:** `resolve-offline-user-data-account-blockers.test.js` (including `authenticates the operator against the current OS account before reading evidence`, `durably resolves after clean stop and leaves readiness blocked for restart`, `fails closed for incomplete or contradictory market audit evidence`, `retries a partially appended multi-blocker action and accepts exact duplicate replay`, and `requires the production offline market audit adapter to be injected`); `resolve-user-data-account-blockers.test.js`; `reconcile-terminal-order-fills.test.js` (including terminal REST/stream identity, duplicate, quantity-parity, and reconciliation-acknowledgement failure cases); `record-safety-control-facts.test.js`; `project-harvester-operational-state.test.js`; `create-recovery-seller-stop-workflow.test.js`; `start-harvester.test.js` (`allows only an observation-only restart after account resolution and verifies a fresh durable PREFLIGHT snapshot pair`); and `subscribe-to-user-data.test.js` (`post-resolution restart accepts only a fresh durable account and clean open-order PREFLIGHT pair`, `post-resolution restart accepts a reconciled owned open-orders PREFLIGHT audit`, `post-resolution restart remains blocked when the account PREFLIGHT snapshot is stale`, `post-resolution restart remains blocked when PREFLIGHT finds an unowned external order`). Tracking and remaining operational acceptance: [issue #1828](https://github.com/45s/coinzilla/issues/1828), [PR #1886](https://github.com/45s/coinzilla/pull/1886).
 
@@ -1812,7 +1814,7 @@ The executable definitions are maintained in `apps/harvester/test/scenarios/cons
 
 The package-owned Conservative scenario inventory, including scenario counts, mappings, status, and implementation-specific runner/report details, is maintained in the [Harvester domain test inventory](../../apps/harvester/docs/domain/DOMAIN_TEST_INVENTORY.md) and [Conservative domain scenario guide](../../apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SCENARIO_TESTS.md). This repository catalog remains the cross-workspace behavior index; consult those owning documents for current Harvester scenario evidence rather than duplicating package-level inventory here.
 
-### Recovery Seller — RS-002-006-B update (2026-11-25)
+### Legacy Position Reducer — RS-002-006-B update (2026-11-25)
 
 The RS scenario registry now maps RS-002-006-B to an application authorizer/account-allocation regression: a registered RS partial BUY with 6 remaining at price 10 retains a 60-quote commitment; a new 10-quote BUY defers when free quote is 65. The test is not yet run on the current head. RS-002-006 / RS-002 remain PARTIAL; no scenario is VERIFIED. Full order-event lifecycle proof remains outstanding.
 
@@ -1822,15 +1824,15 @@ Additional RS-002-020-B mapping: an application authorizer test asserts 20 exist
 
 The opt-in integration test `apps/harvester/src/infrastructure/scenario-runner/linux-sandbox-e2e.test.js` and manual workflow `.github/workflows/harvester-scenario-sandbox-e2e.yml` provide adversarial OS-boundary evidence for the application-level RS simulation adapter. The test checks namespace separation, secret non-forwarding, read-only source mounts, network denial, child-process denial, and the actual cgroup memory/swap/CPU/pids controls. It is not domain RS-001…RS-010 evidence and does not promote any scenario to VERIFIED. Run only on a trusted self-hosted Linux runner with delegated cgroup v2 controllers; acceptance remains pending until the workflow succeeds.
 
-### Harvester Recovery Seller scenarios
+### Harvester Legacy Position Reducer scenarios
 
-The Recovery Seller scenario matrix, application/domain boundary, executable mappings and detailed evidence are owned by the [Harvester RS scenario playbook](../../apps/harvester/docs/domain/recovery-seller-scenario-testing.md) and [tracking issue #1780](https://github.com/45s/coinzilla/issues/1780). This repository-wide catalog indexes the owning domain; keep RS subcases and verification evidence in those canonical sources rather than duplicating them here.
+The Legacy Position Reducer scenario matrix, application/domain boundary, executable mappings and detailed evidence are owned by the [Harvester RS scenario playbook](../../apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md) and [tracking issue #1780](https://github.com/45s/coinzilla/issues/1780). This repository-wide catalog indexes the owning domain; keep RS subcases and verification evidence in those canonical sources rather than duplicating them here.
 
 ## Historical ADA min-profit / dust regression (2026-11-17)
 
 The DSR-executable `CON-SELL-001` case `ada-historical-min-profit-dust` replays the archived ADA recovery SELL using the exact recorded order and economics: broker order `738736`, SELL `99.8 ADA @ 0.1531`, net proceeds `15.26410062 USDT`, realized profit `0.04910062 USDT` against `minProfit = 0.05 USDT`, and residual `0.1 ADA`. It asserts that production completion remains ineligible and records no completion fact because profit is short by `0.00089938 USDT`, while the production evaluator classifies the residual as valid `MIN_NOTIONAL` dust. The `ada-real-recovery-profit` case remains the separate profitable success control. This simulation uses production domain/application functions and run-local simulated persistence; it does not perform exchange operations.
 
-## Recovery Seller BUY order lifecycle graphs — #2103
+## Legacy Position Reducer BUY order lifecycle graphs — #2103
 
 - `RS-RUNTIME-GRAPH-005`: second partial BUY fill; 70 ARB executed, 30 ARB remains open, 69.79 USDT actual quote cost.
 - `RS-RUNTIME-GRAPH-006`: full BUY completion after incremental fills of 40, 30 and 30 ARB; 100 ARB / 99.70 USDT.

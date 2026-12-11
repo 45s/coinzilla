@@ -1,6 +1,6 @@
 import { ensure, SystemCustomError } from "@coinzilla/utils"
 
-/** Stable machine-readable failure codes for Recovery Seller order transitions. */
+/** Stable machine-readable failure codes for Legacy Position Reducer order transitions. */
 export const RECOVERY_SELLER_TRANSITION_ERROR_CODES = Object.freeze({
   BUY_TERMINAL_PARTIAL_FILL: "HARVESTER_RS_BUY_TERMINAL_PARTIAL_FILL",
   MULTIPLE_ACTIVE_SELLS: "HARVESTER_RS_MULTIPLE_ACTIVE_SELLS",
@@ -24,15 +24,15 @@ export const RECOVERY_SELLER_TRANSITION_ERROR_CODES = Object.freeze({
 const ALLOWED_CODES = Object.values(RECOVERY_SELLER_TRANSITION_ERROR_CODES)
 
 /**
- * Typed failure for Recovery Seller ownership, transition and durable-acknowledgement boundaries.
+ * Typed failure for Legacy Position Reducer ownership, transition and durable-acknowledgement boundaries.
  *
  * @extends {SystemCustomError}
  */
-export class RecoverySellerTransitionError extends SystemCustomError {
+export class LegacyPositionReducerTransitionError extends SystemCustomError {
   /**
    * @param {object} options
    * @param {string} options.message - Safe, actionable failure description.
-   * @param {string} options.code - Registered Recovery Seller transition code.
+   * @param {string} options.code - Registered Legacy Position Reducer transition code.
    * @param {string} [options.symbol] - Public affected market symbol.
    * @param {string} [options.stage] - Stable lifecycle stage.
    * @param {string} [options.operation] - Failing application operation.
@@ -75,16 +75,16 @@ export class RecoverySellerTransitionError extends SystemCustomError {
       ...(cause === undefined ? {} : { cause }),
       retryable,
     })
-    this.name = "RecoverySellerTransitionError"
+    this.name = "LegacyPositionReducerTransitionError"
   }
 }
 
 /**
- * Failure raised when the durable Recovery Seller STOP acknowledgement is absent.
+ * Failure raised when the durable Legacy Position Reducer STOP acknowledgement is absent.
  *
- * @extends {RecoverySellerTransitionError}
+ * @extends {LegacyPositionReducerTransitionError}
  */
-export class RecoverySellerStopAcknowledgementError extends RecoverySellerTransitionError {
+export class LegacyPositionReducerStopAcknowledgementError extends LegacyPositionReducerTransitionError {
   /**
    * @param {object} options
    * @param {string} [options.symbol] - Public affected market symbol.
@@ -93,14 +93,14 @@ export class RecoverySellerStopAcknowledgementError extends RecoverySellerTransi
   constructor({ symbol, cause } = {}) {
     const marketSymbol = typeof symbol === "string" && symbol.trim() ? symbol : "unknown"
     super({
-      message: `Recovery Seller STOP was not durably acknowledged for ${marketSymbol}`,
+      message: `Legacy Position Reducer STOP was not durably acknowledged for ${marketSymbol}`,
       code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.STOP_ACKNOWLEDGEMENT_NOT_DURABLE,
       symbol: marketSymbol,
       stage: "RS_SELL_TARGET_STOP",
-      operation: "latchRecoverySellerStop",
+      operation: "latchLegacyPositionReducerStop",
       cause,
       retryable: false,
     })
-    this.name = "RecoverySellerStopAcknowledgementError"
+    this.name = "LegacyPositionReducerStopAcknowledgementError"
   }
 }

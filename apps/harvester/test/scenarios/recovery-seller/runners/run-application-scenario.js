@@ -1,4 +1,4 @@
-import { executeRecoverySellerScenarioSteps } from "./execute-scenario-steps.js"
+import { executeLegacyPositionReducerScenarioSteps } from "./execute-scenario-steps.js"
 
 /**
  * Run an APPLICATION scenario through explicitly supplied application operations.
@@ -10,14 +10,14 @@ import { executeRecoverySellerScenarioSteps } from "./execute-scenario-steps.js"
  * @param {object} input.handlers Explicit application operation handlers.
  * @returns {Promise<object>} Scenario identity and ordered application results.
  */
-export async function runRecoverySellerApplicationScenario({ scenario, handlers } = {}) {
+export async function runLegacyPositionReducerApplicationScenario({ scenario, handlers } = {}) {
   if (!scenario || typeof scenario !== "object" || Array.isArray(scenario)) {
-    throw new TypeError("Recovery Seller APPLICATION runner requires a scenario record")
+    throw new TypeError("Legacy Position Reducer APPLICATION runner requires a scenario record")
   }
   if (scenario.layer !== "APPLICATION") {
-    throw new Error("Recovery Seller APPLICATION runner cannot execute a non-APPLICATION scenario")
+    throw new Error("Legacy Position Reducer APPLICATION runner cannot execute a non-APPLICATION scenario")
   }
-  const execution = await executeRecoverySellerScenarioSteps({
+  const execution = await executeLegacyPositionReducerScenarioSteps({
     steps: scenario.when,
     handlers,
     initialContext: scenario.given,
@@ -39,3 +39,6 @@ export async function runRecoverySellerApplicationScenario({ scenario, handlers 
     context: execution.context,
   })
 }
+
+// Explicit source-level compatibility boundary for historical Recovery Seller scenario callers.
+export const runRecoverySellerApplicationScenario = runLegacyPositionReducerApplicationScenario

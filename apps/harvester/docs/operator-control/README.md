@@ -45,7 +45,7 @@ The Angular Dashboard's Operator workspace is a second, local-only transport ove
 
 **Security boundary:** the Dashboard operator endpoints are unauthenticated only under the user's explicitly approved single-user local-development exception. The listener must bind strictly to `127.0.0.1`, validate the local Dashboard Origin, and must not be exposed through a LAN interface, reverse proxy, container port mapping, or remote host. This is not a production security boundary. Dashboard confirmation is an interaction safeguard, not authentication. Do not deploy or expose these endpoints remotely without a separately reviewed authentication and authorization design.
 
-The Dashboard can request market pause/resume and global BUY pause/resume only. Pause state remains process-lifetime only. Resume removes only the corresponding operator BUY gate; Recovery Seller STOP and all other safety blockers remain authoritative and cannot be cleared by this transport.
+The Dashboard can request market pause/resume and global BUY pause/resume only. Pause state remains process-lifetime only. Resume removes only the corresponding operator BUY gate; Legacy Position Reducer STOP and all other safety blockers remain authoritative and cannot be cleared by this transport.
 
 ## Separate capability: outbound Telegram notifications
 

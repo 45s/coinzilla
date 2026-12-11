@@ -13,8 +13,10 @@ export {
 } from "./harvester-candle-history-service.js"
 
 export {
-  assertRecoverySellerRuntimeAcceptance,
-  assertRecoverySellerEvaluatorConfigured,
+  assertLegacyPositionReducerRuntimeAcceptance,
+  // Explicit compatibility export for historical Recovery Seller callers.
+  assertLegacyPositionReducerRuntimeAcceptance as assertRecoverySellerRuntimeAcceptance,
+  assertLegacyPositionReducerEvaluatorConfigured,
   getHarvesterAccountSafetyBlocker,
   createHarvesterTradingEngine,
 } from "./harvester-trading-engine-composition.js"
@@ -24,3 +26,4 @@ export {
 } from "./harvester-operational-state-callbacks.js"
 
 export { createHarvesterStop } from "./create-harvester-stop.js"
+

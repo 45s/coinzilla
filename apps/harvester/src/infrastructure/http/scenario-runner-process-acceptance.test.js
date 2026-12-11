@@ -4,12 +4,12 @@ import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
-import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
-import { recoverySellerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
+import { getLegacyPositionReducerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
+import { legacyPositionReducerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
 import { createScenarioGraphExecutionPayload } from "../../../test/scenarios/shared/create-scenario-graph-execution-payload.js"
 
-function assertRecoverySellerRuntimeScenarioResult({ result }) {
+function assertLegacyPositionReducerRuntimeScenarioResult({ result }) {
   assert.equal(result.status, "Completed", JSON.stringify(result))
   assert.equal(result.output.source, "production-harvester-runtime")
   assert.equal(result.output.scenarioId, "RS-RUNTIME-SELL-SUBMISSION-001")
@@ -29,14 +29,14 @@ function assertRecoverySellerRuntimeScenarioResult({ result }) {
   assert.ok(result.output.trace.some((step) => step.source === "HarvesterUserDataEventHandler"))
 }
 
-function assertRecoverySellerRuntimeReplayBlocked({ host, runId }) {
+function assertLegacyPositionReducerRuntimeReplayBlocked({ host, runId }) {
   const blockedReplay = host.runner.replay(runId)
   assert.equal(blockedReplay.status, "Blocked",
     "Matching source revision alone must not enable exact replay.")
   assert.match(blockedReplay.diagnostics[0], /verified build artifact provenance/)
 }
 
-function assertRecoverySellerRuntimeStatusEvents({ updates, runId }) {
+function assertLegacyPositionReducerRuntimeStatusEvents({ updates, runId }) {
   const statuses = updates
     .filter((event) => event.data.runId === runId)
     .map((event) => event.data.status)
@@ -45,7 +45,7 @@ function assertRecoverySellerRuntimeStatusEvents({ updates, runId }) {
 }
 
 test("host executes the registered production RS runtime scenario in a child process with simulation-only ports", async () => {
-  const registeredScenario = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find((item) =>
+  const registeredScenario = getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: legacyPositionReducerScenarioRegistry }).find((item) =>
     item.id === "RS-RUNTIME-SELL-SUBMISSION-001")
   const scenario = {
     ...registeredScenario,
@@ -55,10 +55,10 @@ test("host executes the registered production RS runtime scenario in a child pro
     readinessReasons: [],
   }
   Object.defineProperty(scenario, "canonicalDefinition", {
-    value: recoverySellerScenarioRegistry.find(({ id }) => id === scenario.id),
+    value: legacyPositionReducerScenarioRegistry.find(({ id }) => id === scenario.id),
   })
   const adapter = createProcessScenarioAdapter({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
   })
   const updates = []
@@ -69,9 +69,9 @@ test("host executes the registered production RS runtime scenario in a child pro
   const host = createScenarioRunnerHost({
     adapters: [adapter],
     strategyRegistrations: [{
-      strategyId: "RS",
-      strategyKey: "RS",
-      strategyName: "Recovery Seller",
+      strategyId: "legacy-position-reducer",
+      strategyKey: "LPR",
+      strategyName: "Legacy Position Reducer",
       scenarios: [scenario],
     }],
     eventBus: {
@@ -83,18 +83,18 @@ test("host executes the registered production RS runtime scenario in a child pro
     assert.equal(host.catalog[0].scenarios[0].executable, true,
       JSON.stringify(host.catalog[0].scenarios[0]))
     const accepted = host.runner.submit({
-      strategyId: "RS",
+      strategyId: "legacy-position-reducer",
       scenarioId: scenario.id,
       input: scenario.input,
     })
     const result = await host.runner.waitForRun(accepted.runId)
 
-    assertRecoverySellerRuntimeScenarioResult({ result })
-    assertRecoverySellerRuntimeReplayBlocked({
+    assertLegacyPositionReducerRuntimeScenarioResult({ result })
+    assertLegacyPositionReducerRuntimeReplayBlocked({
       host,
       runId: accepted.runId,
     })
-    assertRecoverySellerRuntimeStatusEvents({
+    assertLegacyPositionReducerRuntimeStatusEvents({
       updates,
       runId: accepted.runId,
     })
@@ -226,7 +226,7 @@ async function requestDsrApi({ host, method, url, body }) {
   return response
 }
 
-async function getRecoverySellerApiRegistration({ host, registration, scenarioCount }) {
+async function getLegacyPositionReducerApiRegistration({ host, registration, scenarioCount }) {
   const response = await requestDsrApi({
     host,
     method: "GET",
@@ -236,13 +236,18 @@ async function getRecoverySellerApiRegistration({ host, registration, scenarioCo
   const apiRegistration = JSON.parse(response.body).data.find((item) =>
     item.strategyId === registration.strategyId)
   assert.ok(apiRegistration,
-    "The public DSR API must publish the canonical Recovery Seller registration.")
+    `The public DSR API must publish the canonical Legacy Position Reducer registration. ` +
+    `Host catalog: ${JSON.stringify(host.catalog.map(({ strategyId, strategyKey }) => ({
+      strategyId,
+      strategyKey,
+    })))}; ` +
+    `API response: ${response.body}`)
   assert.equal(apiRegistration.scenarios.length, scenarioCount,
-    "The public DSR API must expose the complete canonical Recovery Seller inventory.")
+    "The public DSR API must expose the complete canonical Legacy Position Reducer inventory.")
   return apiRegistration
 }
 
-function createRecoverySellerDsrExecutionCases({
+function createLegacyPositionReducerDsrExecutionCases({
       scenario,
       definition,
     }) {
@@ -269,7 +274,7 @@ function createRecoverySellerDsrExecutionCases({
   }))
 }
 
-async function executeRecoverySellerDsrScenario({ host, registration, scenario, executionCase }) {
+async function executeLegacyPositionReducerDsrScenario({ host, registration, scenario, executionCase }) {
   const definition = registration.scenarios.find((candidate) => candidate.id === scenario.id)
   assert.ok(definition, `Scenario ${scenario.id} must resolve to its canonical definition.`)
   assert.equal(scenario.executionStatus, "EXECUTABLE")
@@ -317,16 +322,16 @@ async function executeRecoverySellerDsrScenario({ host, registration, scenario, 
   assert.equal(detailData.output.passed, true)
 }
 
-async function executeRecoverySellerDsrInventory({ host, registration, scenarios }) {
+async function executeLegacyPositionReducerDsrInventory({ host, registration, scenarios }) {
   let completedRunCount = 0
   for (const scenario of scenarios) {
     const definition = registration.scenarios.find((candidate) => candidate.id === scenario.id)
-    const executionCases = createRecoverySellerDsrExecutionCases({
+    const executionCases = createLegacyPositionReducerDsrExecutionCases({
       scenario,
       definition,
     })
     for (const executionCase of executionCases) {
-      await executeRecoverySellerDsrScenario({
+      await executeLegacyPositionReducerDsrScenario({
         host,
         registration,
         scenario,
@@ -338,7 +343,7 @@ async function executeRecoverySellerDsrInventory({ host, registration, scenarios
   return completedRunCount
 }
 
-async function assertRecoverySellerDsrHistory({ host, expectedRunCount }) {
+async function assertLegacyPositionReducerDsrHistory({ host, expectedRunCount }) {
   const response = await requestDsrApi({
     host,
     method: "GET",
@@ -351,7 +356,7 @@ async function assertRecoverySellerDsrHistory({ host, expectedRunCount }) {
     run.status === "Completed" && run.output?.passed === true))
 }
 
-function assertEveryRecoverySellerScenarioIsExecutable({ scenarios }) {
+function assertEveryLegacyPositionReducerScenarioIsExecutable({ scenarios }) {
   const executable = scenarios.filter((scenario) => scenario.executable === true &&
     scenario.executionStatus === "EXECUTABLE")
   const partialGraph = scenarios.find((scenario) => scenario.id === "RS-RUNTIME-GRAPH-002")
@@ -365,16 +370,16 @@ function assertEveryRecoverySellerScenarioIsExecutable({ scenarios }) {
     "The partial graph readiness reason must identify its follow-up proof task.")
 }
 
-test("every executable Recovery Seller scenario is exposed and runnable through the public DSR API", async () => {
-  const scenarios = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
+test("every executable Legacy Position Reducer scenario is exposed and runnable through the public DSR API", async () => {
+  const scenarios = getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: legacyPositionReducerScenarioRegistry })
   const registration = {
-    strategyId: "RS",
-    strategyKey: "RS",
-    strategyName: "Recovery Seller",
+    strategyId: "legacy-position-reducer",
+    strategyKey: "LPR",
+    strategyName: "Legacy Position Reducer",
     scenarios,
   }
   const adapter = createProcessScenarioAdapter({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
   })
   assert.equal(adapter.simulationBoundaryVerified, true)
@@ -384,7 +389,7 @@ test("every executable Recovery Seller scenario is exposed and runnable through 
     strategyRegistrations: [registration],
   })
   try {
-    const apiRegistration = await getRecoverySellerApiRegistration({
+    const apiRegistration = await getLegacyPositionReducerApiRegistration({
       host,
       registration,
       scenarioCount: scenarios.length,
@@ -392,16 +397,16 @@ test("every executable Recovery Seller scenario is exposed and runnable through 
     const executableScenarios = apiRegistration.scenarios.filter((scenario) =>
       scenario.executable === true)
     assert.ok(executableScenarios.length > 0)
-    const completedRunCount = await executeRecoverySellerDsrInventory({
+    const completedRunCount = await executeLegacyPositionReducerDsrInventory({
       host,
       registration,
       scenarios: executableScenarios,
     })
-    await assertRecoverySellerDsrHistory({
+    await assertLegacyPositionReducerDsrHistory({
       host,
       expectedRunCount: completedRunCount,
     })
-    assertEveryRecoverySellerScenarioIsExecutable({
+    assertEveryLegacyPositionReducerScenarioIsExecutable({
       scenarios: apiRegistration.scenarios,
     })
   } finally {

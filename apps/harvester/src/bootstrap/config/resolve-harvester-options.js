@@ -2,7 +2,7 @@ import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import { mapConfigValidatedData } from "../../application/events/lifecycle-event-dtos.js"
 import { resolveRuntimeConfig, selectPairsForTradingMode } from "../../domain/app-config.js"
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 import {
   createEffectiveHarvesterConfigurationFingerprint,
@@ -31,10 +31,14 @@ function validateExecutionRoute({ route } = {}) {
       !route.symbol.trim()) {
     throw new TypeError("executionRoutes must contain strategyId and non-empty symbol values")
   }
-  if (![StrategyId.COIN_GRABBER, StrategyId.RECOVERY_SELLER].includes(route.strategyId)) {
+  const strategyId = normalizeStrategyId({ strategyId: route.strategyId })
+  if (![StrategyId.COIN_GRABBER, StrategyId.LEGACY_POSITION_REDUCER].includes(strategyId)) {
     throw new TypeError(`Unsupported execution strategy route: ${route.strategyId}`)
   }
-  return route
+  return {
+    ...route,
+    strategyId,
+  }
 }
 
 function validateExecutionSymbolList({ executionSymbols, routeSymbols } = {}) {
@@ -57,7 +61,7 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
   if (executionRoutes === undefined) {
     return {
       conservativeExecutionSymbols: executionSymbols,
-      recoverySellerExecutionSymbols: undefined,
+      legacyPositionReducerExecutionSymbols: undefined,
       executionSymbols,
       executionRoutes: undefined,
     }
@@ -67,31 +71,33 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
   }
   const symbolsByStrategy = new Map([
     [StrategyId.COIN_GRABBER, []],
-    [StrategyId.RECOVERY_SELLER, []],
+    [StrategyId.LEGACY_POSITION_REDUCER, []],
   ])
+  const normalizedRoutes = []
   const seenByStrategy = new Map([
     [StrategyId.COIN_GRABBER, new Set()],
-    [StrategyId.RECOVERY_SELLER, new Set()],
+    [StrategyId.LEGACY_POSITION_REDUCER, new Set()],
   ])
   for (const input of executionRoutes) {
     const route = validateExecutionRoute({ route: input })
+    normalizedRoutes.push(route)
     const symbols = symbolsByStrategy.get(route.strategyId)
     const seen = seenByStrategy.get(route.strategyId)
     if (seen.has(route.symbol)) {
-      const strategyName = route.strategyId === StrategyId.COIN_GRABBER ? "CG" : "RS"
+      const strategyName = route.strategyId === StrategyId.COIN_GRABBER ? "CG" : "LPR"
       throw new TypeError(`Execution routes contain a duplicate ${strategyName} market: ${route.symbol}`)
     }
     seen.add(route.symbol)
     symbols.push(route.symbol)
   }
   const conservativeExecutionSymbols = symbolsByStrategy.get(StrategyId.COIN_GRABBER)
-  const recoverySellerExecutionSymbols = symbolsByStrategy.get(StrategyId.RECOVERY_SELLER)
-  if (conservativeExecutionSymbols.length === 0 && recoverySellerExecutionSymbols.length === 0) {
+  const legacyPositionReducerExecutionSymbols = symbolsByStrategy.get(StrategyId.LEGACY_POSITION_REDUCER)
+  if (conservativeExecutionSymbols.length === 0 && legacyPositionReducerExecutionSymbols.length === 0) {
     throw new Error("This provider account has no enabled strategy execution routes")
   }
   const routeSymbols = [...new Set([
     ...conservativeExecutionSymbols,
-    ...recoverySellerExecutionSymbols,
+    ...legacyPositionReducerExecutionSymbols,
   ])]
   validateExecutionSymbolList({
     executionSymbols,
@@ -99,34 +105,34 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
   })
   return {
     conservativeExecutionSymbols,
-    recoverySellerExecutionSymbols,
+    legacyPositionReducerExecutionSymbols,
     executionSymbols: routeSymbols,
-    executionRoutes,
+    executionRoutes: normalizedRoutes,
   }
 }
 
-function resolveRecoverySellerPairs({ strategyConfig, tradingMode, executionSymbols } = {}) {
+function resolveLegacyPositionReducerPairs({ strategyConfig, tradingMode, executionSymbols } = {}) {
   if (executionSymbols === undefined || executionSymbols.length === 0) {
     return {}
   }
   if (strategyConfig?.enabled !== true) {
-    throw new Error("RS_recoverySeller strategy must be explicitly enabled before it can receive execution routes")
+    throw new Error("legacy-position-reducer strategy must be explicitly enabled before it can receive execution routes")
   }
   if (!strategyConfig.pairs || typeof strategyConfig.pairs !== "object" || Array.isArray(strategyConfig.pairs)) {
-    throw new TypeError("RS_recoverySeller.pairs must be an object")
+    throw new TypeError("Legacy Position Reducer.pairs must be an object")
   }
   const selectedPairs = {}
   for (const symbol of executionSymbols) {
     const pair = strategyConfig.pairs[symbol]
     if (!pair || pair.enabled !== true) {
-      throw new Error(`RS execution route references market ${symbol}, which is not explicitly enabled`)
+      throw new Error(`LPR execution route references market ${symbol}, which is not explicitly enabled`)
     }
     if (![TRADING_ENVIRONMENTS.TESTNET, TRADING_ENVIRONMENTS.LIVE, TRADING_ENVIRONMENTS.BOTH].includes(pair.tradingEnvironment)) {
-      throw new Error(`RS market ${symbol} has an unsupported tradingEnvironment`)
+      throw new Error(`LPR market ${symbol} has an unsupported tradingEnvironment`)
     }
     if (pair.tradingEnvironment !== TRADING_ENVIRONMENTS.BOTH &&
         pair.tradingEnvironment !== tradingMode) {
-      throw new Error(`RS market ${symbol} is not enabled for TRADING_MODE=${tradingMode}`)
+      throw new Error(`LPR market ${symbol} is not enabled for TRADING_MODE=${tradingMode}`)
     }
     selectedPairs[symbol] = Object.fromEntries(
       Object.entries(pair).filter(([key]) => key !== "tradingEnvironment"),
@@ -181,40 +187,40 @@ function resolveEffectivePairs({ strategyConfig, tradingMode, executionSymbols }
   return pairs
 }
 
-function hasMarketVolatilityConfigurationConflict({ conservativePair, recoverySellerPair } = {}) {
+function hasMarketVolatilityConfigurationConflict({ conservativePair, legacyPositionReducerPair } = {}) {
   return conservativePair?.enabled === true &&
-    recoverySellerPair?.enabled === true &&
+    legacyPositionReducerPair?.enabled === true &&
     typeof conservativePair.enableVolatilityProtection === "boolean" &&
-    typeof recoverySellerPair.enableVolatilityProtection === "boolean" &&
-    conservativePair.enableVolatilityProtection !== recoverySellerPair.enableVolatilityProtection
+    typeof legacyPositionReducerPair.enableVolatilityProtection === "boolean" &&
+    conservativePair.enableVolatilityProtection !== legacyPositionReducerPair.enableVolatilityProtection
 }
 
 function assertConsistentMarketVolatilityConfiguration({
   strategyConfig,
-  recoverySellerStrategyConfig,
+  legacyPositionReducerStrategyConfig,
 } = {}) {
   const conservativePairs = strategyConfig?.pairs ?? {}
-  const recoverySellerPairs = recoverySellerStrategyConfig?.pairs ?? {}
+  const legacyPositionReducerPairs = legacyPositionReducerStrategyConfig?.pairs ?? {}
   for (const [symbol, conservativePair] of Object.entries(conservativePairs)) {
     if (hasMarketVolatilityConfigurationConflict({
       conservativePair,
-      recoverySellerPair: recoverySellerPairs[symbol],
+      legacyPositionReducerPair: legacyPositionReducerPairs[symbol],
     })) {
-      throw new TypeError(`Market ${symbol} has conflicting volatility protection settings for CG and RS`)
+      throw new TypeError(`Market ${symbol} has conflicting volatility protection settings for CG and LPR`)
     }
   }
 }
 
 function resolveConservativeRuntimePairs({
   strategyConfig,
-  recoverySellerStrategyConfig,
+  legacyPositionReducerStrategyConfig,
   tradingMode,
   executionSymbols,
   executionRoutes,
 } = {}) {
   assertConsistentMarketVolatilityConfiguration({
     strategyConfig,
-    recoverySellerStrategyConfig,
+    legacyPositionReducerStrategyConfig,
   })
   const routes = resolveExecutionRouteSymbols({
     executionRoutes,
@@ -225,22 +231,22 @@ function resolveConservativeRuntimePairs({
     tradingMode,
     executionSymbols: routes.conservativeExecutionSymbols,
   })
-  const recoverySellerPairs = resolveRecoverySellerPairs({
-    strategyConfig: recoverySellerStrategyConfig,
+  const legacyPositionReducerPairs = resolveLegacyPositionReducerPairs({
+    strategyConfig: legacyPositionReducerStrategyConfig,
     tradingMode,
-    executionSymbols: routes.recoverySellerExecutionSymbols,
+    executionSymbols: routes.legacyPositionReducerExecutionSymbols,
   })
   const marketPairs = {
     ...conservativePairs,
   }
-  for (const [symbol, pair] of Object.entries(recoverySellerPairs)) {
+  for (const [symbol, pair] of Object.entries(legacyPositionReducerPairs)) {
     if (!Object.hasOwn(marketPairs, symbol)) {
       marketPairs[symbol] = pair
     }
   }
   return {
     conservativePairs,
-    recoverySellerPairs,
+    legacyPositionReducerPairs,
     marketPairs,
     executionSymbols: routes.executionSymbols ?? Object.keys(marketPairs),
     executionRoutes: routes.executionRoutes,
@@ -251,8 +257,8 @@ function createEffectiveAppConfig({
   configuredAppConfig,
   strategyConfig,
   conservativePairs,
-  recoverySellerStrategyConfig,
-  recoverySellerPairs,
+  legacyPositionReducerStrategyConfig,
+  legacyPositionReducerPairs,
 }) {
   const strategies = {
     ...configuredAppConfig.strategies,
@@ -261,11 +267,11 @@ function createEffectiveAppConfig({
       pairs: conservativePairs,
     },
   }
-  if (recoverySellerStrategyConfig) {
-    strategies.RS_recoverySeller = {
-      ...recoverySellerStrategyConfig,
-      enabled: Object.keys(recoverySellerPairs).length > 0,
-      pairs: recoverySellerPairs,
+  if (legacyPositionReducerStrategyConfig) {
+    strategies[StrategyId.LEGACY_POSITION_REDUCER] = {
+      ...legacyPositionReducerStrategyConfig,
+      enabled: Object.keys(legacyPositionReducerPairs).length > 0,
+      pairs: legacyPositionReducerPairs,
     }
   }
   return {
@@ -355,30 +361,30 @@ function createResolvedHarvesterRuntime({
     environment: env.NODE_ENV,
   })
   const recoveryComponentEnabled = configuredAppConfig.components?.recovery?.enabled !== false
-  const configuredRecoverySellerStrategy = configuredAppConfig.strategies?.RS_recoverySeller
+  const configuredLegacyPositionReducerStrategy = configuredAppConfig.strategies?.[StrategyId.LEGACY_POSITION_REDUCER]
   // Recovery is an application-wide master switch. A statically enabled RS
   // config or an externally supplied RS route must never reactivate it.
-  let recoverySellerStrategyConfig = configuredRecoverySellerStrategy
-  if (!recoveryComponentEnabled && configuredRecoverySellerStrategy) {
-    recoverySellerStrategyConfig = {
-      ...configuredRecoverySellerStrategy,
+  let legacyPositionReducerStrategyConfig = configuredLegacyPositionReducerStrategy
+  if (!recoveryComponentEnabled && configuredLegacyPositionReducerStrategy) {
+    legacyPositionReducerStrategyConfig = {
+      ...configuredLegacyPositionReducerStrategy,
       enabled: false,
       pairs: {},
     }
   }
   const effectiveExecutionRoutes = executionRoutes === undefined || recoveryComponentEnabled
     ? executionRoutes
-    : executionRoutes.filter((route) => route?.strategyId !== StrategyId.RECOVERY_SELLER)
+    : executionRoutes.filter((route) => route?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER)
   let effectiveExecutionSymbols = executionSymbols
   if (!recoveryComponentEnabled && executionRoutes !== undefined) {
     effectiveExecutionSymbols = effectiveExecutionRoutes.map((route) => route.symbol)
   }
-  if (recoverySellerStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined) {
-    throw new Error("Enabled RS markets require explicit strategy/market execution routes")
+  if (legacyPositionReducerStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined) {
+    throw new Error("Enabled LPR markets require explicit strategy/market execution routes")
   }
   const resolvedPairs = resolveConservativeRuntimePairs({
     strategyConfig,
-    recoverySellerStrategyConfig,
+    legacyPositionReducerStrategyConfig,
     tradingMode: runtime.tradingMode,
     executionSymbols: effectiveExecutionSymbols,
     executionRoutes: effectiveExecutionRoutes,
@@ -387,8 +393,8 @@ function createResolvedHarvesterRuntime({
     configuredAppConfig,
     strategyConfig,
     conservativePairs: resolvedPairs.conservativePairs,
-    recoverySellerStrategyConfig,
-    recoverySellerPairs: resolvedPairs.recoverySellerPairs,
+    legacyPositionReducerStrategyConfig,
+    legacyPositionReducerPairs: resolvedPairs.legacyPositionReducerPairs,
   })
   const evidence = createConfigurationEvidence({
     appConfig,
@@ -404,18 +410,18 @@ function createResolvedHarvesterRuntime({
   }
 }
 
-function resolveMarketPriceStrategyIds({ marketPairs, conservativePairs, recoverySellerPairs } = {}) {
+function resolveMarketPriceStrategyIds({ marketPairs, conservativePairs, legacyPositionReducerPairs } = {}) {
   const strategyIdsBySymbol = {}
   for (const symbol of Object.keys(marketPairs ?? {})) {
     const isConservativeOwner = Object.hasOwn(conservativePairs ?? {}, symbol)
-    const isRecoverySellerOwner = Object.hasOwn(recoverySellerPairs ?? {}, symbol)
-    if (isConservativeOwner === isRecoverySellerOwner) {
+    const isLegacyPositionReducerOwner = Object.hasOwn(legacyPositionReducerPairs ?? {}, symbol)
+    if (isConservativeOwner === isLegacyPositionReducerOwner) {
       strategyIdsBySymbol[symbol] = null
       continue
     }
     strategyIdsBySymbol[symbol] = isConservativeOwner
       ? StrategyId.COIN_GRABBER
-      : StrategyId.RECOVERY_SELLER
+      : StrategyId.LEGACY_POSITION_REDUCER
   }
   return Object.freeze(strategyIdsBySymbol)
 }
@@ -432,7 +438,7 @@ function createResolvedHarvesterOptions({ resolved, eventPublisher, logger, exec
     settings: resolved.strategyConfig.settings,
     pairs: Object.freeze(resolved.resolvedPairs.marketPairs),
     conservativePairs: Object.freeze(resolved.resolvedPairs.conservativePairs),
-    recoverySellerPairs: Object.freeze(resolved.resolvedPairs.recoverySellerPairs),
+    legacyPositionReducerPairs: Object.freeze(resolved.resolvedPairs.legacyPositionReducerPairs),
     enabledSymbols: Object.freeze(resolved.evidence.enabledSymbols),
     marketSymbols: Object.freeze(Object.keys(resolved.resolvedPairs.marketPairs)),
     executionSymbols: Object.freeze(resolved.resolvedPairs.executionSymbols),
@@ -445,7 +451,7 @@ function createResolvedHarvesterOptions({ resolved, eventPublisher, logger, exec
     marketPriceStrategyIds: resolveMarketPriceStrategyIds({
       marketPairs: resolved.resolvedPairs.marketPairs,
       conservativePairs: resolved.resolvedPairs.conservativePairs,
-      recoverySellerPairs: resolved.resolvedPairs.recoverySellerPairs,
+      legacyPositionReducerPairs: resolved.resolvedPairs.legacyPositionReducerPairs,
     }),
   })
 }

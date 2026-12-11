@@ -16,10 +16,10 @@ import { OrderRegistry } from "../../../src/domain/orders/order-registry.js"
 import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
 import { createMixedSellFillAllocation } from "../../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
 import {
-  recoverySellerScenarioRegistry,
-  recoverySellerMixedSellPlanningScenarios,
+  legacyPositionReducerScenarioRegistry,
+  legacyPositionReducerMixedSellPlanningScenarios,
 } from "./registry/index.js"
-import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
+import { runLegacyPositionReducerDomainScenario } from "./runners/run-domain-scenario.js"
 import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
 import { createOrderOwnership } from "../../../src/domain/orders/order-ownership.js"
 import {
@@ -30,7 +30,7 @@ import {
   createMixedSellFillReconciliation,
   stageMixedSellFillAllocation,
 } from "../../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
-import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 
 const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
   resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
@@ -194,12 +194,12 @@ export function evaluateMixedSellFillAllocation({ input }) {
 }
 
 test("RS-003-008: one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation", async () => {
-  const scenario = recoverySellerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-008")
+  const scenario = legacyPositionReducerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-008")
   assert.ok(scenario,
     "RS-003-008 must exist as a declarative exact recovery/legacy allocation scenario.")
-  assert.ok(recoverySellerScenarioRegistry.includes(scenario),
+  assert.ok(legacyPositionReducerScenarioRegistry.includes(scenario),
     "The shared RS registry must include RS-003-008.")
-  const result = await runRecoverySellerDomainScenario({
+  const result = await runLegacyPositionReducerDomainScenario({
     scenario,
     handlers: {
       "allocate-mixed-sell-fill": ({ input }) => evaluateMixedSellFillAllocation({ input }),
@@ -455,7 +455,7 @@ function createMultiFillScenarioReconciliation({
 
 function createMultiFillScenarioWorkflow({ initialPortfolio, openOrderRegistry, market, failDurableCommit }) {
   let durableCommitCount = 0
-  const workflow = createRecoverySellerAccountingWorkflow({
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio,
     initialOrderRegistry: openOrderRegistry,
     initialLegacyPositions: [{
@@ -466,7 +466,7 @@ function createMultiFillScenarioWorkflow({ initialPortfolio, openOrderRegistry, 
       }),
       accounting: createLegacyPositionAccounting(),
     }],
-    onOperationalStateRecoverySellerMixedSellReconciled: async () => {
+    onOperationalStateLegacyPositionReducerMixedSellReconciled: async () => {
       durableCommitCount += 1
       if (failDurableCommit) {
         return {
@@ -1011,7 +1011,7 @@ export function executeConflictingCanonicalSellFillStaging() {
   }
 }
 
-export const recoverySellerMixedSellFillHandlers = Object.freeze({
+export const legacyPositionReducerMixedSellFillHandlers = Object.freeze({
   "reconcile-terminal-mixed-sell-with-complete-canonical-partial-fill-history":
     executeCompleteCanonicalPartialFillHistory,
   "reconcile-terminal-mixed-sell-with-durable-append-failure":
@@ -1025,3 +1025,4 @@ export const recoverySellerMixedSellFillHandlers = Object.freeze({
   "stage-a-conflicting-sell-fill-with-the-same-canonical-identity":
     executeConflictingCanonicalSellFillStaging,
 })
+

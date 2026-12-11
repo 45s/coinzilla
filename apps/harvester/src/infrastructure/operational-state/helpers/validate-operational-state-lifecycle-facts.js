@@ -174,12 +174,29 @@ export function validateSafetyBlockerRaisedFact({ factType, canonicalData, factI
     throw new TypeError("Safety-blocker fact contains unsupported fields")
   }
   if (canonicalData.producer !== undefined &&
-      !["USER_DATA_EVENT_HANDLER", "RECOVERY_SELLER_STOP_WORKFLOW"].includes(canonicalData.producer)) {
+      ![
+        "USER_DATA_EVENT_HANDLER",
+        "LEGACY_POSITION_REDUCER_STOP_WORKFLOW",
+        "RECOVERY_SELLER_STOP_WORKFLOW",
+      ].includes(canonicalData.producer)) {
     throw new TypeError("Safety-blocker producer must identify a supported producer")
+  }
+  if (canonicalData.producer === "LEGACY_POSITION_REDUCER_STOP_WORKFLOW" &&
+      canonicalData.reason !== "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION") {
+    throw new TypeError("Legacy Position Reducer STOP producer may emit only its canonical blocker reason")
   }
   if (canonicalData.producer === "RECOVERY_SELLER_STOP_WORKFLOW" &&
       canonicalData.reason !== "RECOVERY_SELLER_UNEXPECTED_CONDITION") {
-    throw new TypeError("Recovery Seller STOP producer may emit only its dedicated blocker reason")
+    throw new TypeError("Historical Recovery Seller STOP producer may emit only its historical blocker reason")
+  }
+  if (canonicalData.reason === "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION" &&
+      canonicalData.producer !== "LEGACY_POSITION_REDUCER_STOP_WORKFLOW") {
+    throw new TypeError("Canonical Legacy Position Reducer STOP reason requires its canonical producer")
+  }
+  if (canonicalData.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION" &&
+      canonicalData.producer !== "RECOVERY_SELLER_STOP_WORKFLOW" &&
+      canonicalData.producer !== undefined) {
+    throw new TypeError("Historical Recovery Seller STOP reason has ambiguous producer provenance")
   }
   validateSafetyBlockerScope({ canonicalData })
   const reason = requireNonEmptyString({ value: canonicalData.reason,

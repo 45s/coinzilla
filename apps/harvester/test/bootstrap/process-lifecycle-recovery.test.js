@@ -1,8 +1,15 @@
+import { createHash } from "node:crypto"
+import { appendFile, readFile } from "node:fs/promises"
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import * as shared from "./start-harvester-test-support.js"
+import {
+  canonicalStringifyOperationalStateValue,
+  digestOperationalStateRecord,
+} from "../../src/infrastructure/operational-state/operational-state-canonical.js"
+import { createManifestCheckpoint } from "../../src/infrastructure/operational-state/record-validation.js"
 
-const { mkdtemp, rm, os, path, prepareHarvesterStartupState, resolveHarvesterOptions, createRecoverySellerStopWorkflow, createFileOperationalStateStore, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, testEventPublisher, appConfig, createBroker, binanceEnv, startHarvesterForTest, createPriorProcessHistory } = shared
+const { mkdtemp, rm, os, path, prepareHarvesterStartupState, resolveHarvesterOptions, createFileOperationalStateStore, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, testEventPublisher, appConfig, createBroker, binanceEnv, startHarvesterForTest, createPriorProcessHistory } = shared
 const test = (...args) => nodeTest(`[process-lifecycle-recovery.test.js] ${args[0]}`, ...args.slice(1))
 
 function configureNoReplayHistoryBroker(broker) {
@@ -30,10 +37,87 @@ function configureNoReplayHistoryBroker(broker) {
   return historicalReads
 }
 
-async function seedRecoverySellerStopStore({ directory } = {}) {
+function createHistoricalLegacyPositionReducerStopRecord({
+  priorRecord,
+  previousManifestDigest,
+  runtimeSessionId,
+  evidenceDigest,
+}) {
+  const reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
+  const blockerId = createHash("sha256")
+    .update(["ACCOUNT", "", reason, evidenceDigest].join("\0"))
+    .digest("hex")
+  const recordBody = {
+    formatVersion: 1,
+    schemaVersion: 1,
+    sequence: (BigInt(priorRecord.sequence) + 1n).toString(),
+    factId: `safety-blocker-raised:${blockerId}`,
+    factType: "SAFETY_BLOCKER_RAISED",
+    runtimeSessionId,
+    recordedAt: new Date(Date.parse(priorRecord.recordedAt) + 1).toISOString(),
+    previousDigest: priorRecord.digest,
+    data: {
+      blockerId,
+      producer: "RECOVERY_SELLER_STOP_WORKFLOW",
+      scope: "ACCOUNT",
+      symbol: null,
+      reason,
+      evidenceDigest,
+    },
+  }
+  const record = {
+    ...recordBody,
+    digest: digestOperationalStateRecord(recordBody),
+  }
+  const checkpoint = createManifestCheckpoint({
+    schemaVersion: 1,
+    record,
+    previousManifestDigest,
+  })
+  return {
+    blockerId,
+    record,
+    checkpoint,
+  }
+}
+
+async function appendHistoricalLegacyPositionReducerStopFact({
+  directory,
+  previousStore,
+  evidenceDigest,
+}) {
+  const priorState = await previousStore.readAll()
+  assert.equal(priorState.ok, true, priorState.errors?.[0]?.message)
+  const manifest = await readFile(path.join(directory, "manifest.jsonl"), "utf8")
+  const priorManifest = manifest.trim().split("\n").map((line) => JSON.parse(line))
+  const { blockerId, record, checkpoint } = createHistoricalLegacyPositionReducerStopRecord({
+    priorRecord: priorState.data.records.at(-1),
+    previousManifestDigest: priorManifest.at(-1).digest,
+    runtimeSessionId: previousStore.runtimeSessionId,
+    evidenceDigest,
+  })
+  await appendFile(
+    path.join(directory, "facts.jsonl"),
+    `${canonicalStringifyOperationalStateValue(record)}\n`,
+    "utf8",
+  )
+  await appendFile(
+    path.join(directory, "manifest.jsonl"),
+    `${canonicalStringifyOperationalStateValue(checkpoint)}\n`,
+    "utf8",
+  )
+  const verified = await previousStore.verify()
+  assert.equal(verified.ok, true, verified.errors?.[0]?.message)
+  return {
+    blockerId,
+    record,
+  }
+}
+
+async function seedHistoricalLegacyPositionReducerStopStore({ directory } = {}) {
   const previousStore = createFileOperationalStateStore({
     directory,
-    runtimeSessionId: "rs-stop-bootstrap-previous-session",
+    runtimeSessionId: "historical-rs-stop-bootstrap-previous-session",
   })
   const initialized = await previousStore.initialize()
   assert.equal(initialized.ok, true, initialized.errors?.[0]?.message)
@@ -50,30 +134,33 @@ async function seedRecoverySellerStopStore({ directory } = {}) {
     tradingEnabled: true,
   })
   assert.equal(previousProcess.ok, true, previousProcess.errors?.[0]?.message)
-  const workflow = await createRecoverySellerStopWorkflow({
-    operationalStateStore: previousStore,
+  const evidenceDigest = createHash("sha256")
+    .update("Persisted historical Recovery Seller STOP test blocker")
+    .digest("hex")
+  const blocker = await appendHistoricalLegacyPositionReducerStopFact({
+    directory,
+    previousStore,
+    evidenceDigest,
   })
-  assert.equal(workflow.ok, true, workflow.errors?.[0]?.message)
-  const blocker = await workflow.data.latch({
-    explanation: "Persisted RS test blocker",
-    orderIdentity: {
-      clientOrderId: "h-btcusdt-rs-stop-test",
-    },
-  })
-  assert.equal(blocker.ok, true, blocker.errors?.[0]?.message)
   const stopped = await recordProcessStopped({
     operationalStateStore: previousStore,
     reason: "NORMAL",
     clean: true,
   })
   assert.equal(stopped.ok, true, stopped.errors?.[0]?.message)
-  return blocker
+  return {
+    ok: true,
+    data: {
+      record: blocker.record,
+    },
+  }
 }
 
-function createObservedRecoverySellerStore({ directory } = {}) {
+
+function createObservedLegacyPositionReducerStore({ directory } = {}) {
   const store = createFileOperationalStateStore({
     directory,
-    runtimeSessionId: "rs-stop-bootstrap-current-session",
+    runtimeSessionId: "historical-rs-stop-bootstrap-current-session",
   })
   const calls = []
   const operationalStateStore = {
@@ -94,7 +181,7 @@ function createObservedRecoverySellerStore({ directory } = {}) {
   }
 }
 
-async function createRecoverySellerStartupConfig() {
+async function createLegacyPositionReducerStartupConfig() {
   const baseResolved = await resolveHarvesterOptions({
     appConfig,
     env: binanceEnv,
@@ -109,7 +196,7 @@ async function createRecoverySellerStartupConfig() {
   })
   return Object.freeze({
     ...baseResolved,
-    recoverySellerPairs: {
+    legacyPositionReducerPairs: {
       BTCUSDT: {
         enabled: true,
         investment: 100,
@@ -198,29 +285,29 @@ test("verifies an injected Operational State Store before connecting to the brok
 })
 
 test("restores the durable RS STOP latch before writing PROCESS_STARTED", async (t) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-rs-stop-bootstrap-"))
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-historical-rs-stop-bootstrap-"))
   t.after(() => rm(directory, {
     recursive: true,
     force: true,
   }))
-  const blocker = await seedRecoverySellerStopStore({ directory })
-  const { calls, operationalStateStore } = createObservedRecoverySellerStore({ directory })
-  const resolved = await createRecoverySellerStartupConfig()
+  const blocker = await seedHistoricalLegacyPositionReducerStopStore({ directory })
+  const { calls, operationalStateStore } = createObservedLegacyPositionReducerStore({ directory })
+  const resolved = await createLegacyPositionReducerStartupConfig()
   const startup = await prepareHarvesterStartupState({
     dependencies: {
       env: binanceEnv,
-      runtimeSessionId: "rs-stop-bootstrap-current-session",
+      runtimeSessionId: "historical-rs-stop-bootstrap-current-session",
       suppliedOperationalStateStore: operationalStateStore,
       logger: {},
     },
     resolved,
   })
 
-  assert.equal(startup.recoverySellerStopWorkflow.getStopState().status, "STOPPED", "restores the durable RS STOP latch before writing PROCESS_STARTED: expected startup.recoverySellerStopWorkflow.getStopState().status to equal \"STOPPED\".")
-  assert.equal(startup.recoverySellerStopWorkflow.getBlockerId(), blocker.data.record.data.blockerId, "restores the durable RS STOP latch before writing PROCESS_STARTED: expected startup.recoverySellerStopWorkflow.getBlockerId() to equal blocker.data.record.data.blockerId.")
+  assert.equal(startup.legacyPositionReducerStopWorkflow.getStopState().status, "STOPPED", "restores the durable RS STOP latch before writing PROCESS_STARTED: expected startup.legacyPositionReducerStopWorkflow.getStopState().status to equal \"STOPPED\".")
+  assert.equal(startup.legacyPositionReducerStopWorkflow.getBlockerId(), blocker.data.record.data.blockerId, "restores the durable RS STOP latch before writing PROCESS_STARTED: expected startup.legacyPositionReducerStopWorkflow.getBlockerId() to equal blocker.data.record.data.blockerId.")
   assert.equal(startup.startupOptions.tradingEnabled, true, "A prior-process RS STOP must remain strategy-scoped and must not globally disable a fresh current-process session.")
-  assert.equal(startup.recoverySellerStopWorkflow.isBuyAdmissionBlocked(), true, "The persisted RS STOP must continue blocking investment BUY admission.")
-  assert.equal(startup.recoverySellerStopWorkflow.isSellAdmissionBlocked(), false, "The persisted RS STOP must continue allowing recovery SELL admission.")
+  assert.equal(startup.legacyPositionReducerStopWorkflow.isBuyAdmissionBlocked(), true, "The persisted RS STOP must continue blocking investment BUY admission.")
+  assert.equal(startup.legacyPositionReducerStopWorkflow.isSellAdmissionBlocked(), false, "The persisted RS STOP must continue allowing recovery SELL admission.")
   const processStartIndex = calls.indexOf("PROCESS_STARTED")
   const lastReadIndex = calls.lastIndexOf("READ_ALL")
   assert.ok(processStartIndex >= 0, "The current process boundary must be persisted.")

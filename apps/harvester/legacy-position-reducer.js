@@ -1,6 +1,6 @@
 import { TRADING_ENVIRONMENTS } from "./src/domain/trading-environment.js";
 
-const commonRecoverySellerFields = {
+const commonLegacyPositionReducerFields = {
   enabled: true,
   tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
   enableVolatilityProtection: false,
@@ -10,14 +10,14 @@ const commonRecoverySellerFields = {
 };
 
 /**
- * Operator-authorized Recovery Seller markets.
+ * Operator-authorized Legacy Position Reducer markets.
  *
  * Configured entries declare a historical legacy basis and permitted sell
  * quantity; they do not prove current Spot custody or available inventory.
  */
-export const recoverySellerPairs = {
+export const legacyPositionReducerPairs = {
   LINEAUSDT: {
-    ...commonRecoverySellerFields,
+    ...commonLegacyPositionReducerFields,
     legacyPosition: {
       invested: 400,
       quantity: 25000,
@@ -28,7 +28,7 @@ export const recoverySellerPairs = {
     priceStepPercent: 0.5,
   },
   ARBUSDT: {
-    ...commonRecoverySellerFields,
+    ...commonLegacyPositionReducerFields,
     legacyPosition: {
       invested: 231,
       quantity: 400,

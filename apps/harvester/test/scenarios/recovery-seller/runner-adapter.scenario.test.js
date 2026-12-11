@@ -1,26 +1,26 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  executeRecoverySellerRunnerScenario,
-  getRecoverySellerRunnerCatalog,
+  executeLegacyPositionReducerRunnerScenario,
+  getLegacyPositionReducerRunnerCatalog,
 } from "./runner-adapter.js"
-import { executeRecoverySellerRuntimeScenario } from "./runtime-scenario.js"
-import { recoverySellerScenarioRegistry } from "./registry/index.js"
+import { executeLegacyPositionReducerRuntimeScenario } from "./runtime-scenario.js"
+import { legacyPositionReducerScenarioRegistry } from "./registry/index.js"
 import { createScenarioExecutorRegistry, executeScenario } from "../shared/execution-contract.js"
-import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
+import { LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 import { validateScenarioInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
 
 test("RS profitability domain scenario executes its production function through the shared DSR contract", async () => {
-  const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === "RS-004-011")
+  const definition = legacyPositionReducerScenarioRegistry.find((scenario) => scenario.id === "RS-004-011")
   const execution = await executeScenario({
     definition,
-    executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
+    executorRegistry: LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS,
     runId: "run-rs-1",
     input: definition.input,
-    context: { strategyId: "RS" },
+    context: { strategyId: "legacy-position-reducer" },
   })
   const result = execution.output
-  const catalogEntry = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find(({ id }) => id === definition.id)
+  const catalogEntry = getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: legacyPositionReducerScenarioRegistry }).find(({ id }) => id === definition.id)
   assert.equal(catalogEntry.executable, true)
   assert.equal(catalogEntry.executionStatus, "EXECUTABLE")
   assert.deepEqual(result.output, definition.then)
@@ -32,7 +32,7 @@ test("RS profitability domain scenario executes its production function through 
 
 test("RS scenario adapter blocks unsupported scenario IDs", async () => {
   await assert.rejects(
-    executeRecoverySellerRunnerScenario({
+    executeLegacyPositionReducerRunnerScenario({
       runId: "run-rs-2",
       scenarioId: "RS-999-999",
     }),
@@ -41,7 +41,7 @@ test("RS scenario adapter blocks unsupported scenario IDs", async () => {
 })
 
 test("RS profitability domain scenario is ready for DSR execution without claiming full lifecycle coverage", () => {
-  const scenario = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find((item) => item.id === "RS-004-011")
+  const scenario = getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: legacyPositionReducerScenarioRegistry }).find((item) => item.id === "RS-004-011")
   assert.ok(scenario, "the canonical helper scenario must remain present in the catalog")
   assert.equal(scenario.status, "TEST-MAPPED", "the public catalogue preserves canonical coverage status")
   assert.equal(scenario.executionStatus, "EXECUTABLE")
@@ -50,7 +50,7 @@ test("RS profitability domain scenario is ready for DSR execution without claimi
 })
 
 test("RS helper input schema rejects malformed decimal strings and unknown fields", () => {
-  const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === "RS-004-011")
+  const definition = legacyPositionReducerScenarioRegistry.find((scenario) => scenario.id === "RS-004-011")
   const invalidDecimal = validateScenarioInput({
     schema: definition.inputSchema,
     input: {
@@ -74,7 +74,7 @@ test("RS helper input schema rejects malformed decimal strings and unknown field
 
 
 test("RS DSR adapter executes the canonical runtime definition through the shared executor contract", async () => {
-  const result = await executeRecoverySellerRunnerScenario({
+  const result = await executeLegacyPositionReducerRunnerScenario({
     runId: "run-rs-dsr-runtime-1",
     scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
     input: { marketPrice: "12.3" },
@@ -92,7 +92,7 @@ test("RS DSR adapter executes the canonical runtime definition through the share
 })
 
 test("internal RS runtime fixture exercises the production SELL dispatch with a deterministic simulation broker", async () => {
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-1",
     input: {
       marketPrice: "12.3",
@@ -110,13 +110,13 @@ test("internal RS runtime fixture exercises the production SELL dispatch with a 
     "The production dispatch must confirm the simulated SELL submission.")
   assert.equal(result.output.submittedOrders.length, 1)
   assert.equal(result.output.reservedSellCycle.clientOrderId, result.output.submittedOrders[0].clientOrderId)
-  assert.ok(result.trace.some((step) => step.source === "createRecoverySellerRuntimeDispatch"))
+  assert.ok(result.trace.some((step) => step.source === "createLegacyPositionReducerRuntimeDispatch"))
   assert.ok(result.trace.some((step) => step.kind === "simulated-broker"))
   assert.ok(result.trace.some((step) => step.kind === "assertion"))
 })
 
 test("production RS runtime resolves caller-supplied symbol, configuration and market rules", async () => {
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-custom-config",
     scenarioId: "RS-RUNTIME-SELL-CUSTOM-CONFIG-001",
   })
@@ -125,7 +125,7 @@ test("production RS runtime resolves caller-supplied symbol, configuration and m
   assert.equal(result.passed, true, JSON.stringify(result.assertions))
   assert.equal(result.output.action.quantity, "46")
   const runtimeStep = result.trace.find((step) =>
-    step.source === "createRecoverySellerRuntimeDispatch")
+    step.source === "createLegacyPositionReducerRuntimeDispatch")
   assert.equal(runtimeStep.inputs.symbol, "ADAUSDT")
   assert.deepEqual(runtimeStep.inputs.marketMetadata.tradingRules, [
     {
@@ -153,7 +153,7 @@ test("production RS runtime resolves caller-supplied symbol, configuration and m
 
 test("production RS runtime rejects inconsistent symbol/asset configuration before dispatch", async () => {
   await assert.rejects(
-    executeRecoverySellerRuntimeScenario({
+    executeLegacyPositionReducerRuntimeScenario({
       runId: "run-rs-runtime-invalid-market",
       input: {
         symbol: "ADAUSDT",
@@ -165,7 +165,7 @@ test("production RS runtime rejects inconsistent symbol/asset configuration befo
 })
 
 test("production RS submitter records a rejected SELL and invokes the STOP workflow", async () => {
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-rejected",
     scenarioId: "RS-RUNTIME-SELL-REJECTION-001",
     input: {
@@ -182,7 +182,7 @@ test("production RS submitter records a rejected SELL and invokes the STOP workf
 })
 
 test("production RS accounting durably stops after a profitable partial CANCELED SELL", async () => {
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-partial-cancel",
     scenarioId: "RS-RUNTIME-SELL-PARTIAL-CANCEL-001",
     input: {
@@ -207,7 +207,7 @@ test("production RS accounting durably stops after a profitable partial CANCELED
 })
 
 test("production RS accounting durably stops after a fully FILLED SELL misses the profitability target", async () => {
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-filled-under-target",
     scenarioId: "RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001",
     input: {
@@ -223,7 +223,7 @@ test("production RS accounting durably stops after a fully FILLED SELL misses th
   assert.equal(result.output.terminalSell.profitabilityEligible, false,
     "The realized quote proceeds after the canonical commission must miss the approved target.")
   assert.equal(result.output.terminalSell.cycleState.status, "UNRESOLVED",
-    "An under-target FILLED SELL must not close the Recovery Seller cycle.")
+    "An under-target FILLED SELL must not close the Legacy Position Reducer cycle.")
   assert.equal(result.output.terminalSell.cycleState.terminalReconciled, true,
     "The full canonical fill and terminal order facts must reconcile before STOP is accepted.")
   assert.equal(result.output.terminalSell.cycleState.profitabilityEligible, false,
@@ -245,7 +245,7 @@ test("production RS accounting durably stops after a fully FILLED SELL misses th
 })
 
 test("production RS STOP blocks new BUY spending while allowing an eligible first recovery SELL", async () => {
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-stop-buy-block-sell-allowed",
     scenarioId: "RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001",
     input: {
@@ -269,7 +269,7 @@ test("production RS STOP blocks new BUY spending while allowing an eligible firs
 })
 
 test("production RS runtime fails closed when terminal reconciliation persistence fails", async () => {
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-terminal-reconciliation-persistence-failure",
     scenarioId: "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001",
     input: {
@@ -302,7 +302,7 @@ test("production RS runtime fails closed when terminal reconciliation persistenc
 })
 
 test("production RS runtime fails closed when account STOP persistence fails after an under-target FILLED SELL", async () => {
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-filled-stop-persistence-failure",
     scenarioId: "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001",
     input: {
@@ -344,10 +344,10 @@ test("production RS runtime fails closed when account STOP persistence fails aft
 })
 
 test("production RS runner catalogue is a projection of the canonical scenario registry", () => {
-  const catalog = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
+  const catalog = getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: legacyPositionReducerScenarioRegistry })
   assert.deepEqual(
     catalog.map((scenario) => scenario.id),
-    recoverySellerScenarioRegistry.map((scenario) => scenario.id),
+    legacyPositionReducerScenarioRegistry.map((scenario) => scenario.id),
     "The DSR catalogue must expose the canonical RS definitions in canonical order without inventing or omitting scenario IDs.",
   )
   const helperScenario = catalog.find((scenario) => scenario.id === "RS-004-011")
@@ -364,7 +364,7 @@ test("production RS runner catalogue is a projection of the canonical scenario r
 })
 
 test("production RS runtime fails closed before broker submission when SELL intent persistence fails", async () => {
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-sell-intent-persistence-failure",
     scenarioId: "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001",
     input: {
@@ -391,7 +391,7 @@ test("production RS runtime fails closed before broker submission when SELL inte
 
 
 test("production RS runtime fails closed when broker acknowledgement outcome persistence fails", async () => {
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-sell-outcome-persistence-failure",
     scenarioId: "RS-RUNTIME-SELL-OUTCOME-PERSISTENCE-FAILURE-001",
     input: {
@@ -420,7 +420,7 @@ test("production RS runtime fails closed when broker acknowledgement outcome per
 
 
 test("production RS runtime keeps account admission blocked when both outcome and STOP persistence fail", async () => {
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-sell-outcome-and-stop-persistence-failure",
     scenarioId: "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
     input: {
@@ -449,7 +449,7 @@ test("production RS runtime keeps account admission blocked when both outcome an
 
 
 test("production RS runtime persists UNKNOWN and blocks BUY admission after broker placement throws", async () => {
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-sell-broker-exception",
     scenarioId: "RS-RUNTIME-SELL-BROKER-EXCEPTION-001",
     input: {
@@ -479,7 +479,7 @@ test("production RS runtime persists UNKNOWN and blocks BUY admission after brok
 
 
 test("production RS runtime fails closed when sole-SELL reservation callback fails", async () => {
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-sell-reservation-failure",
     scenarioId: "RS-RUNTIME-SELL-RESERVATION-FAILURE-001",
     input: {
@@ -505,32 +505,32 @@ test("production RS runtime fails closed when sole-SELL reservation callback fai
 })
 
 
-test("Recovery Seller DSR projection blocks executable declarations without registered executor bindings", () => {
-  const registration = getRecoverySellerRunnerCatalog({
-    scenarioDefinitions: recoverySellerScenarioRegistry,
+test("Legacy Position Reducer DSR projection blocks executable declarations without registered executor bindings", () => {
+  const registration = getLegacyPositionReducerRunnerCatalog({
+    scenarioDefinitions: legacyPositionReducerScenarioRegistry,
     executorRegistry: createScenarioExecutorRegistry(),
   })
-  const executableDeclarations = recoverySellerScenarioRegistry.filter((scenario) => scenario.executable === true)
+  const executableDeclarations = legacyPositionReducerScenarioRegistry.filter((scenario) => scenario.executable === true)
   assert.ok(executableDeclarations.length > 0,
-    "The regression must exercise at least one canonical Recovery Seller executable declaration.")
+    "The regression must exercise at least one canonical Legacy Position Reducer executable declaration.")
   for (const definition of executableDeclarations) {
     const projected = registration.find((scenario) => scenario.id === definition.id)
     assert.equal(projected.executable, false,
-      `Recovery Seller scenario ${definition.id} must not be advertised as executable when its declared executor is unresolved.`)
+      `Legacy Position Reducer scenario ${definition.id} must not be advertised as executable when its declared executor is unresolved.`)
     assert.equal(projected.executionStatus, "BLOCKED",
-      `Recovery Seller scenario ${definition.id} must fail closed in the public DSR catalogue when its executor is missing.`)
+      `Legacy Position Reducer scenario ${definition.id} must fail closed in the public DSR catalogue when its executor is missing.`)
     assert.ok(projected.readinessReasons.some((reason) => reason.includes("executor")),
-      `Recovery Seller scenario ${definition.id} must explain that its executor binding is unavailable.`)
+      `Legacy Position Reducer scenario ${definition.id} must explain that its executor binding is unavailable.`)
   }
 })
 
 
 test("production RS runtime projects actual business facts for its canonical Then state", async () => {
-  const scenario = recoverySellerScenarioRegistry.find(({ id }) =>
+  const scenario = legacyPositionReducerScenarioRegistry.find(({ id }) =>
     id === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001")
   assert.ok(scenario, "the broker-exception runtime scenario must remain registered")
 
-  const result = await executeRecoverySellerRuntimeScenario({
+  const result = await executeLegacyPositionReducerRuntimeScenario({
     runId: "run-rs-runtime-business-state-projection",
     scenarioId: scenario.id,
   })

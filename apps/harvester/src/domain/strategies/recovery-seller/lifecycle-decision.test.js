@@ -1,19 +1,19 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  applyRecoverySellerLifecycleTransition,
-  createRecoverySellerLifecycleDecision,
-  createRecoverySellerStopAndReconcileDecision,
+  applyLegacyPositionReducerLifecycleTransition,
+  createLegacyPositionReducerLifecycleDecision,
+  createLegacyPositionReducerStopAndReconcileDecision,
 } from "./lifecycle-decision.js"
 import {
-  createRecoverySellerStopDecision,
-  createRecoverySellerStopState,
-  latchRecoverySellerStop,
+  createLegacyPositionReducerStopDecision,
+  createLegacyPositionReducerStopState,
+  latchLegacyPositionReducerStop,
   RECOVERY_SELLER_STOP_REASON_CODE,
 } from "./stop-decision.js"
 
 function makeDecision({ outcome, reasonCode = `TEST_${outcome}`, orderIdentity } = {}) {
-  return createRecoverySellerLifecycleDecision({
+  return createLegacyPositionReducerLifecycleDecision({
     outcome,
     reasonCode,
     explanation: `Test lifecycle decision for ${outcome}`,
@@ -53,7 +53,7 @@ test("creates distinct immutable SUBMIT, WAIT, BLOCK and RECONCILE decisions", (
 
 test("rejects unsupported outcomes, missing reason codes and incomplete order identities", () => {
   assert.throws(
-    () => createRecoverySellerLifecycleDecision({
+    () => createLegacyPositionReducerLifecycleDecision({
       outcome: "CANCEL",
       reasonCode: "UNAPPROVED_CANCEL",
       explanation: "Cancellation is not an approved lifecycle outcome",
@@ -62,7 +62,7 @@ test("rejects unsupported outcomes, missing reason codes and incomplete order id
     "An unsupported action must not be represented as a lifecycle outcome.",
   )
   assert.throws(
-    () => createRecoverySellerLifecycleDecision({
+    () => createLegacyPositionReducerLifecycleDecision({
       outcome: "SUBMIT",
       reasonCode: " ",
       explanation: "Missing reason code",
@@ -71,7 +71,7 @@ test("rejects unsupported outcomes, missing reason codes and incomplete order id
     "Every lifecycle outcome must expose a stable non-empty reason code.",
   )
   assert.throws(
-    () => createRecoverySellerLifecycleDecision({
+    () => createLegacyPositionReducerLifecycleDecision({
       outcome: "WAIT",
       reasonCode: "WAIT_EXISTING",
       explanation: "The broker identity is missing",
@@ -81,7 +81,7 @@ test("rejects unsupported outcomes, missing reason codes and incomplete order id
     "WAIT must identify an acknowledged active order rather than an unknown submission.",
   )
   assert.throws(
-    () => createRecoverySellerLifecycleDecision({
+    () => createLegacyPositionReducerLifecycleDecision({
       outcome: "RECONCILE",
       reasonCode: "RECONCILE_UNKNOWN",
       explanation: "The client identity is missing",
@@ -125,8 +125,8 @@ test("allows only the documented transitions within one recovery cycle", () => {
       } } : {}),
       ...(nextOutcome === "RECONCILE" ? { orderIdentity: { clientOrderId: "h-order" } } : {}),
     })
-    const result = applyRecoverySellerLifecycleTransition({
-      stopState: createRecoverySellerStopState(),
+    const result = applyLegacyPositionReducerLifecycleTransition({
+      stopState: createLegacyPositionReducerStopState(),
       previousDecision,
       nextDecision,
     })
@@ -138,14 +138,14 @@ test("allows only the documented transitions within one recovery cycle", () => {
 
 test("allows a new order lifecycle but never a direct duplicate SUBMIT within one order lifecycle", () => {
   const initialSubmit = makeDecision({ outcome: "SUBMIT" })
-  const initialResult = applyRecoverySellerLifecycleTransition({
-    stopState: createRecoverySellerStopState(),
+  const initialResult = applyLegacyPositionReducerLifecycleTransition({
+    stopState: createLegacyPositionReducerStopState(),
     nextDecision: initialSubmit,
   })
   const previousSubmit = makeDecision({ outcome: "SUBMIT" })
   const repeatedSubmit = makeDecision({ outcome: "SUBMIT" })
-  const repeatedResult = applyRecoverySellerLifecycleTransition({
-    stopState: createRecoverySellerStopState(),
+  const repeatedResult = applyLegacyPositionReducerLifecycleTransition({
+    stopState: createLegacyPositionReducerStopState(),
     previousDecision: previousSubmit,
     nextDecision: repeatedSubmit,
   })
@@ -165,8 +165,8 @@ test("turns an unsupported transition back to SUBMIT into sticky global STOP", (
     },
   })
   const nextDecision = makeDecision({ outcome: "SUBMIT" })
-  const result = applyRecoverySellerLifecycleTransition({
-    stopState: createRecoverySellerStopState(),
+  const result = applyLegacyPositionReducerLifecycleTransition({
+    stopState: createLegacyPositionReducerStopState(),
     previousDecision,
     nextDecision,
   })
@@ -177,11 +177,11 @@ test("turns an unsupported transition back to SUBMIT into sticky global STOP", (
 })
 
 test("keeps a latched STOP active while permitting only WAIT or RECONCILE transitions", () => {
-  const stopDecision = createRecoverySellerStopDecision({
+  const stopDecision = createLegacyPositionReducerStopDecision({
     explanation: "The exchange returned an unmodeled order status",
   })
-  const stoppedState = latchRecoverySellerStop({
-    state: createRecoverySellerStopState(),
+  const stoppedState = latchLegacyPositionReducerStop({
+    state: createLegacyPositionReducerStopState(),
     decision: stopDecision,
   })
   const waitDecision = makeDecision({
@@ -196,17 +196,17 @@ test("keeps a latched STOP active while permitting only WAIT or RECONCILE transi
     orderIdentity: { clientOrderId: "h-unknown-submit" },
   })
   const submitDecision = makeDecision({ outcome: "SUBMIT" })
-  const waitResult = applyRecoverySellerLifecycleTransition({
+  const waitResult = applyLegacyPositionReducerLifecycleTransition({
     stopState: stoppedState,
     previousDecision: makeDecision({ outcome: "BLOCK" }),
     nextDecision: waitDecision,
   })
-  const reconcileResult = applyRecoverySellerLifecycleTransition({
+  const reconcileResult = applyLegacyPositionReducerLifecycleTransition({
     stopState: stoppedState,
     previousDecision: makeDecision({ outcome: "BLOCK" }),
     nextDecision: reconcileDecision,
   })
-  const submitResult = applyRecoverySellerLifecycleTransition({
+  const submitResult = applyLegacyPositionReducerLifecycleTransition({
     stopState: stoppedState,
     previousDecision: makeDecision({ outcome: "BLOCK" }),
     nextDecision: submitDecision,
@@ -220,8 +220,8 @@ test("keeps a latched STOP active while permitting only WAIT or RECONCILE transi
 
 
 test("latches global STOP while preserving RECONCILE for an unknown existing submission", () => {
-  const result = createRecoverySellerStopAndReconcileDecision({
-    stopState: createRecoverySellerStopState(),
+  const result = createLegacyPositionReducerStopAndReconcileDecision({
+    stopState: createLegacyPositionReducerStopState(),
     orderIdentity: {
       clientOrderId: "h-unknown-submit",
     },
@@ -245,8 +245,8 @@ test("latches global STOP while preserving RECONCILE for an unknown existing sub
 
 test("rejects a STOP-and-reconcile transition without an existing order identity", () => {
   assert.throws(
-    () => createRecoverySellerStopAndReconcileDecision({
-      stopState: createRecoverySellerStopState(),
+    () => createLegacyPositionReducerStopAndReconcileDecision({
+      stopState: createLegacyPositionReducerStopState(),
       orderIdentity: {},
       explanation: "Unknown submission outcome",
     }),
@@ -263,11 +263,11 @@ test("allows sequential BUY tranches in one recovery cycle as distinct reconcile
   const secondTranche = makeDecision({
     outcome: "SUBMIT",
   })
-  const firstOrderLifecycle = applyRecoverySellerLifecycleTransition({
-    stopState: createRecoverySellerStopState(),
+  const firstOrderLifecycle = applyLegacyPositionReducerLifecycleTransition({
+    stopState: createLegacyPositionReducerStopState(),
     nextDecision: firstTranche,
   })
-  const nextOrderLifecycle = applyRecoverySellerLifecycleTransition({
+  const nextOrderLifecycle = applyLegacyPositionReducerLifecycleTransition({
     stopState: firstOrderLifecycle.stopState,
     nextDecision: secondTranche,
   })

@@ -2,7 +2,7 @@ import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import * as shared from "./start-harvester-test-support.js"
 import { runRecoverySellerApplicationScenario } from "../scenarios/recovery-seller/runners/run-application-scenario.js"
-import { recoverySellerSharedMarketVolatilityScenario } from "../scenarios/recovery-seller/shared-market-volatility/configuration-conflict/scenario.js"
+import { legacyPositionReducerSharedMarketVolatilityScenario } from "../scenarios/recovery-seller/shared-market-volatility/configuration-conflict/scenario.js"
 import { createSubmissionGate } from "../../src/use-cases/create-submission-gate.js"
 import { resolveHarvesterOptions } from "../../src/bootstrap/config/resolve-harvester-options.js"
 
@@ -389,13 +389,13 @@ async function resolveConflictingSharedMarketVolatilityConfig({ input }) {
           },
         },
       },
-      RS_recoverySeller: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
           [input.marketSymbol]: {
             enabled: true,
             tradingEnvironment: "testnet",
-            enableVolatilityProtection: input.rsProtectionEnabled,
+            enableVolatilityProtection: input.lprProtectionEnabled ?? false,
             legacyPosition: {
               invested: 10,
               quantity: 1,
@@ -421,23 +421,23 @@ async function resolveConflictingSharedMarketVolatilityConfig({ input }) {
         symbol: input.marketSymbol,
       },
       {
-        strategyId: "RS_recoverySeller",
+        strategyId: "legacy-position-reducer",
         symbol: input.marketSymbol,
       },
     ],
   })
 }
 
-test("rejects conflicting CG/RS volatility settings for the same enabled market", async () => {
+test("rejects conflicting CG/LPR volatility settings for the same enabled market", async () => {
   await assert.rejects(
     runRecoverySellerApplicationScenario({
-      scenario: recoverySellerSharedMarketVolatilityScenario,
+      scenario: legacyPositionReducerSharedMarketVolatilityScenario,
       handlers: {
         "resolve-shared-market-volatility-config": resolveConflictingSharedMarketVolatilityConfig,
       },
     }),
-    /Market BTCUSDT has conflicting volatility protection settings for CG and RS/,
-    "The registered RS-008-017-B scenario must reject conflicting explicit CG/RS market policy through the production configuration resolver.",
+    /Market BTCUSDT has conflicting volatility protection settings for CG and LPR/,
+    "The registered RS-008-017-B scenario must reject conflicting explicit CG/LPR market policy through the production configuration resolver.",
   )
 })
 
@@ -527,7 +527,7 @@ test("RS-008-017-C: disabled volatility protection skips only volatility work an
     order: createSubmissionGateOrder({ side: "BUY" }),
     purpose: "RECOVERY_BUY",
   })
-  assert.deepEqual(eligible, { allowed: true }, "Disabled volatility protection must not block an otherwise-eligible RS BUY.")
+  assert.deepEqual(eligible, { allowed: true }, "Disabled volatility protection must not block an otherwise-eligible LPR BUY.")
   assert.deepEqual(volatilityCalls, [], "A disabled market protection setting must not read market volatility data.")
 
   const pausedGate = createVolatilityProtectedSubmissionGate({
@@ -551,7 +551,7 @@ function createRsOnlyVolatilityConfig() {
     ...appConfig,
     strategies: {
       ...appConfig.strategies,
-      RS_recoverySeller: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
           ETHUSDT: {
@@ -579,23 +579,23 @@ function createRsOnlyVolatilityConfig() {
   }
 }
 
-test("RS-008-017-A: RS-only market receives the shared market-owned volatility submission gate", async () => {
+test("RS-008-017-A: LPR-only market receives the shared market-owned volatility submission gate", async () => {
   const resolved = await resolveHarvesterOptions({
     appConfig: createRsOnlyVolatilityConfig(),
     env: binanceEnv,
     executionSymbols: ["ETHUSDT"],
     executionRoutes: [{
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       symbol: "ETHUSDT",
     }],
   })
-  assert.deepEqual(resolved.conservativePairs, {}, "An RS-only route must not synthesize a CG execution market.")
-  assert.deepEqual(Object.keys(resolved.recoverySellerPairs), ["ETHUSDT"], "The RS market must remain in the enabled RS route map.")
-  assert.equal(resolved.recoverySellerPairs.ETHUSDT.enableVolatilityProtection, true, "The RS-only market must retain its explicit market protection setting.")
+  assert.deepEqual(resolved.conservativePairs, {}, "An LPR-only route must not synthesize a CG execution market.")
+  assert.deepEqual(Object.keys(resolved.legacyPositionReducerPairs), ["ETHUSDT"], "The LPR market must remain in the enabled LPR route map.")
+  assert.equal(resolved.legacyPositionReducerPairs.ETHUSDT.enableVolatilityProtection, true, "The LPR-only market must retain its explicit market protection setting.")
 
   const gate = createVolatilityProtectedSubmissionGate({
     marketSymbol: "ETHUSDT",
-    protectionEnabled: resolved.recoverySellerPairs.ETHUSDT.enableVolatilityProtection,
+    protectionEnabled: resolved.legacyPositionReducerPairs.ETHUSDT.enableVolatilityProtection,
   })
   const decision = gate({
     order: createSubmissionGateOrder({
@@ -612,5 +612,5 @@ test("RS-008-017-A: RS-only market receives the shared market-owned volatility s
       protectionMode: "PROTECTED",
       volatilityRatio: "2",
     },
-  }, "The real shared submission gate must block an RS-only BUY while market-owned protection is active.")
+  }, "The real shared submission gate must block an LPR-only BUY while market-owned protection is active.")
 })
