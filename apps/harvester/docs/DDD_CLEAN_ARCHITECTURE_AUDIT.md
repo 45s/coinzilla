@@ -1178,3 +1178,8 @@ The Conservative volatility-ownership regression fixture now constructs its engi
 ## 2026-12-11 Conservative shutdown ownership move
 
 The Conservative shutdown participant and its direct regression suite now live under `src/strategies/coin-grabber/conservative/bootstrap/`. Its strategy identity dependency is imported from the shared domain contract, the Conservative public index exposes the participant, and the shared Harvester shutdown composition consumes only that public entrypoint. Shutdown sequencing, recovery checks, Journal durability barriers, cancellation behavior and fail-closed safety blockers are unchanged.
+
+
+## 2026-12-11 architecture fitness formatting correction
+
+The strategy ownership fitness test was reformatted to satisfy strict ESLint; its assertions and target architecture requirements are unchanged.

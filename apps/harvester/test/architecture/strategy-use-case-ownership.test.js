@@ -7,9 +7,18 @@ import { fileURLToPath } from "node:url"
 const harvesterRoot = fileURLToPath(new URL("../../", import.meta.url))
 const sourceRoot = path.join(harvesterRoot, "src")
 const strategyContexts = [
-  { name: "coin-grabber-aggressive", root: path.join(sourceRoot, "strategies/coin-grabber/aggressive") },
-  { name: "coin-grabber-conservative", root: path.join(sourceRoot, "strategies/coin-grabber/conservative") },
-  { name: "legacy-position-reducer", root: path.join(sourceRoot, "strategies/legacy-position-reducer") },
+  {
+    name: "coin-grabber-aggressive",
+    root: path.join(sourceRoot, "strategies/coin-grabber/aggressive"),
+  },
+  {
+    name: "coin-grabber-conservative",
+    root: path.join(sourceRoot, "strategies/coin-grabber/conservative"),
+  },
+  {
+    name: "legacy-position-reducer",
+    root: path.join(sourceRoot, "strategies/legacy-position-reducer"),
+  },
 ]
 
 async function listDirectoryNames(directory) {
@@ -17,7 +26,9 @@ async function listDirectoryNames(directory) {
     const entries = await readdir(directory, { withFileTypes: true })
     return entries.map((entry) => entry.name).sort()
   } catch (error) {
-    if (error?.code === "ENOENT") return null
+    if (error?.code === "ENOENT") {
+      return null
+    }
     throw error
   }
 }
@@ -42,7 +53,9 @@ test("all three strategies own their relevant DDD layers under canonical bounded
   for (const strategy of strategyContexts) {
     for (const layer of ["domain", "use-cases", "bootstrap"]) {
       const entries = await listDirectoryNames(path.join(strategy.root, layer))
-      if (entries === null || entries.length === 0) missingLayers.push(`${strategy.name}/${layer}`)
+      if (entries === null || entries.length === 0) {
+        missingLayers.push(`${strategy.name}/${layer}`)
+      }
     }
     try {
       await access(path.join(strategy.root, "index.js"))
@@ -67,7 +80,9 @@ test("every production module in a strategy use-case folder has a colocated dire
       continue
     }
     for (const entry of entries) {
-      if (!entry.endsWith(".js") || entry.endsWith(".test.js")) continue
+      if (!entry.endsWith(".js") || entry.endsWith(".test.js")) {
+        continue
+      }
       try {
         await access(path.join(directory, entry.replace(/\.js$/, ".test.js")))
       } catch {
@@ -92,7 +107,9 @@ test("strategy-owned filenames rely on their bounded-context folder for strategy
   for (const strategy of strategyContexts) {
     const directory = path.join(strategy.root, "use-cases")
     const entries = await listDirectoryNames(directory)
-    if (entries === null) continue
+    if (entries === null) {
+      continue
+    }
     for (const entry of entries) {
       if (redundantNameByStrategy.get(strategy.name).test(entry)) {
         redundantNames.push(path.relative(harvesterRoot, path.join(directory, entry)).replaceAll("\\", "/"))
