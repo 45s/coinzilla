@@ -297,7 +297,11 @@
           "path": "test/replays/doge-zro-conservative-replay.test.js",
           "name": "accounts distinct partial BUY fills when their cumulative order reports arrive out of order",
           "kind": "integration"
-        }
+        },
+        "src/shared/bootstrap/create-harvester-order-event-adapters.test.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.test.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-order-event-adapter.test.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.test.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -1524,7 +1528,9 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.test.js",
           "name": "fails closed when recovery-cycle replay has no canonical ledger and Position",
           "kind": "failure"
-        }
+        },
+        "src/shared/bootstrap/create-harvester-journal-replay-adapters.test.js",
+        "src/shared/bootstrap/create-harvester-strategy-fact-validators.test.js"
       ],
       "runtimeStatus": "offline-only",
       "limitation": "The durable-fact store and crash matrix are verified offline; default runtime restoration and Journal replay remain disabled pending the separate #654 acceptance gates. This inventory does not authorize or claim runtime state restoration.",
@@ -3387,7 +3393,9 @@
           "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.test.js",
           "name": "exposes Aggressive grid BUY and SELL terminal-reconciliation operations",
           "kind": "normal"
-        }
+        },
+        "src/strategies/coin-grabber/aggressive/domain/submission-ownership.test.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.test.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -4177,7 +4185,9 @@
           "path": "src/strategies/legacy-position-reducer/infrastructure/project-journal-recovery-ownership.test.js",
           "name": "retains Recovery Seller ownership in projected Journal orders and fills",
           "kind": "normal"
-        }
+        },
+        "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.test.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -4528,7 +4538,8 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.test.js",
           "name": "rejects conflicting canonical and historical evaluators",
           "kind": "failure"
-        }
+        },
+        "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.test.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -4821,7 +4832,9 @@
           "path": "test/scenarios/recovery-seller/market-tick-buy-fill/canceled-after-partial-fill/execution.test.js",
           "name": "RS-RUNTIME-GRAPH-007 proves LPR BUY is canceled after a partial fill through the production Harvester runtime",
           "kind": "integration"
-        }
+        },
+        "src/strategies/legacy-position-reducer/use-cases/unknown-sell-reconciliation-policy.test.js",
+        "src/strategies/legacy-position-reducer/use-cases/validate-recovery-sell-cancellation-scope.test.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
