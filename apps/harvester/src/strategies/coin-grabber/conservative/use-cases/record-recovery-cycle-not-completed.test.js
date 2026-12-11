@@ -2,8 +2,16 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { recordRecoveryCycleNotCompleted } from "./record-recovery-cycle-not-completed.js"
 
-test("requires a durable operational-state append port before recording non-completion", async () => {
-  const result = await recordRecoveryCycleNotCompleted({})
+test("rejects incomplete recovery-cycle evidence before writing a durable non-completion fact", async () => {
+  let appendCalls = 0
+  const result = await recordRecoveryCycleNotCompleted({
+    operationalStateStore: {
+      append: async () => {
+        appendCalls += 1
+        return { ok: true, data: { durable: true } }
+      },
+    },
+  })
   assert.equal(result.ok, false)
-  assert.match(result.errors?.[0]?.message ?? "", /Operational State Store append capability/)
+  assert.equal(appendCalls, 0, "Incomplete non-completion evidence must fail before a durable write.")
 })
