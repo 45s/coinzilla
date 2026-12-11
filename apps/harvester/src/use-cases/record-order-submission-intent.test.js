@@ -95,6 +95,25 @@ test("records the canonical immutable order intent and requires a durable append
   }, "The fact must preserve canonical market/order identities, exact decimal strings, and strategy purpose.")
 })
 
+test("fails closed for strategy-owned intents when the composed ownership validator is absent", async (t) => {
+  const operationalStateStore = await createStore(t)
+  const result = await recordOrderSubmissionIntent({
+    operationalStateStore,
+    order,
+    purpose: "RECOVERY_BUY",
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position-no-validator",
+      purpose: "RECOVERY_BUY",
+      cycleId: "lpr-cycle-no-validator",
+    },
+  })
+
+  assert.equal(result.ok, false)
+  const records = await operationalStateStore.readAll()
+  assert.equal(records.data.records.some((record) => record.factType === "ORDER_SUBMISSION_INTENT"), false)
+})
+
 test("rejects a successful-shaped append that does not confirm durable commitment", async () => {
   const result = await recordIntent({
     operationalStateStore: { append: async () => ({ ok: true,
