@@ -5,7 +5,9 @@ import { validateAggressiveSubmissionOwnership } from "./submission-ownership.js
 
 test("validates GRID_SELL ownership against the originating inventory lot", () => {
   const ownership = validateAggressiveSubmissionOwnership({
-    order: { side: "SELL" },
+    order: {
+      side: "SELL",
+    },
     purpose: "GRID_SELL",
     ownership: {
       strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
@@ -24,7 +26,9 @@ test("validates GRID_SELL ownership against the originating inventory lot", () =
 
 test("rejects LPR cycle ownership from Aggressive grid submissions", () => {
   assert.throws(() => validateAggressiveSubmissionOwnership({
-    order: { side: "BUY" },
+    order: {
+      side: "BUY",
+    },
     purpose: "GRID_BUY",
     ownership: {
       strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
