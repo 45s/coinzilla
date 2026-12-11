@@ -3,7 +3,6 @@ import assert from "node:assert/strict"
 import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import {
   captureAggressiveGridAnchor,
-  createAggressiveGridRuntimeState,
   reconcileAggressiveGridRuntimeState,
   reserveAggressiveGridBuy,
 } from "../../../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
