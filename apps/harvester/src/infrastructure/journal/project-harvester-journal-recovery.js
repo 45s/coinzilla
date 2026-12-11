@@ -139,15 +139,21 @@ function requireJournalOrderOwnership({ data, validateStrategySubmissionOwnershi
         ...(data.brokerOrderId === undefined ? {} : { brokerOrderId: data.brokerOrderId }),
       }
     : undefined
-  const normalized = purpose === null && ownership === undefined
-    ? undefined
-    : typeof validateStrategySubmissionOwnership === "function"
-      ? validateStrategySubmissionOwnership({
-          order: { side: data.side, clientOrderId: data.clientOrderId, brokerOrderId: data.brokerOrderId },
-          purpose,
-          ownership,
-        })
-      : (() => { throw new TypeError("Journal order and fill ownership requires an injected strategy validator") })()
+  let normalized
+  if (purpose !== null || ownership !== undefined) {
+    if (typeof validateStrategySubmissionOwnership !== "function") {
+      throw new TypeError("Journal order and fill ownership requires an injected strategy validator")
+    }
+    normalized = validateStrategySubmissionOwnership({
+      order: {
+        side: data.side,
+        clientOrderId: data.clientOrderId,
+        brokerOrderId: data.brokerOrderId,
+      },
+      purpose,
+      ownership,
+    })
+  }
   return {
     purpose,
     ...(normalized ?? {}),
@@ -172,13 +178,20 @@ field: "symbol" })
   if (!ORDER_SIDES.has(data.side)) {throw new TypeError("order side must be BUY or SELL")}
   const type = requireString({ value: data.type,
 field: "type" })
-  const price = requireDecimal({ value: data.price,
-field: "price",
-positive: true })
-  const quantity = requireDecimal({ value: data.quantity,
-field: "quantity",
-positive: true })
-  const ownership = requireJournalOrderOwnership({ data, validateStrategySubmissionOwnership })
+  const price = requireDecimal({
+    value: data.price,
+    field: "price",
+    positive: true,
+  })
+  const quantity = requireDecimal({
+    value: data.quantity,
+    field: "quantity",
+    positive: true,
+  })
+  const ownership = requireJournalOrderOwnership({
+    data,
+    validateStrategySubmissionOwnership,
+  })
   return {
     clientOrderId,
     ...providerIdentity,
@@ -291,7 +304,10 @@ function requireFillCommissions({ data }) {
 }
 
 function requireFill({ data, validateStrategySubmissionOwnership }) {
-  const identity = requireFillIdentity({ data, validateStrategySubmissionOwnership })
+  const identity = requireFillIdentity({
+    data,
+    validateStrategySubmissionOwnership,
+  })
   const symbol = requireString({
     value: data.symbol,
     field: "symbol",
@@ -377,6 +393,7 @@ const SAFETY_BLOCKER_EVENTS = new Set([
 
 function createProjectionState({ validateStrategySubmissionOwnership } = {}) {
   return {
+    validateStrategySubmissionOwnership,
     ordersByClientId: new Map(),
     clientIdByBrokerId: new Map(),
     fillsById: new Map(),
@@ -724,7 +741,10 @@ state })
 }
 
 function handleSubmissionRequestedEvent({ data, sequence, state }) {
-  const intent = requireOrderIntent({ data, validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership })
+  const intent = requireOrderIntent({
+    data,
+    validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership,
+  })
   if (data.status !== "PENDING") {
     throw new Error("Submission intent must record PENDING status")
   }
@@ -765,8 +785,10 @@ function handleSubmittedEvent({ data, name, state }) {
     clientOrderId: intent.clientOrderId,
     eventName: name,
   })
-  assertSameIntent({ current: order,
-next: intent })
+  assertSameIntent({
+    current: order,
+    next: intent,
+  })
   const brokerOrderId = requireString({ value: data.brokerOrderId,
 field: "brokerOrderId" })
   const status = requireString({ value: data.status,
@@ -792,11 +814,18 @@ field: "status" })
 function handleSubmissionFailedEvent({ data, name, state }) {
   const clientOrderId = requireString({ value: data.clientOrderId,
 field: "clientOrderId" })
-  const order = requireProjectedOrder({ state,
-clientOrderId,
-eventName: name })
+  const order = requireProjectedOrder({
+    state,
+    clientOrderId,
+    eventName: name,
+  })
   const intent = requireOrderIntent({
-    data: { ...data, price: order.price, quantity: order.quantity, type: order.type },
+    data: {
+      ...data,
+      price: order.price,
+      quantity: order.quantity,
+      type: order.type,
+    },
     validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership,
   })
   assertSameIntent({ current: order,
@@ -1076,12 +1105,20 @@ sequence })
 }
 
 function handleFillAppliedEvent({ data, sequence, state }) {
-  const fill = requireFill({ data, validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership })
-  const order = resolveFillOrder({ fill,
-state })
-  const fingerprint = fillFingerprint({ fill })
-  if (!assertUniqueAppliedFill({ fill,
-fingerprint,
+  const fill = requireFill({
+    data,
+    validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership,
+  })
+  const order = resolveFillOrder({
+    fill,
+    state,
+  })
+  const fingerprint = fillFingerprint({
+    fill,
+  })
+  if (!assertUniqueAppliedFill({
+    fill,
+    fingerprint,
 state })) {
     return
   }
