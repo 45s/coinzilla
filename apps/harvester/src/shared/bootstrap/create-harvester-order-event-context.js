@@ -15,6 +15,7 @@ export function createHarvesterOrderEventContext({ context, createOwnedOrderMana
     reconcileAggressiveGridBuyOrderTerminal: dependencies.reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal: dependencies.reconcileAggressiveGridSellOrderTerminal,
     updateLegacyPositionReducerAccounting: dependencies.updateLegacyPositionReducerAccounting,
+    handleStrategyOrderStatus: dependencies.handleStrategyOrderStatus,
     recordBuyExecutionFill: context.recordBuyExecutionFill,
     recordSellExecutionFill: context.recordSellExecutionFill,
     pause: context.pause,
