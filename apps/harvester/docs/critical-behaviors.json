@@ -67,19 +67,19 @@
       "id": "ORDER_SUBMISSION_UNKNOWN",
       "title": "Order submission intent, acknowledgement and unknown outcomes",
       "sourceModules": [
-        "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.js",
-        "src/shared/bootstrap/create-harvester-trading-engine.js",
         "src/infrastructure/brokers/binance-broker-adapter.js",
         "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.js",
-        "src/strategies/coin-grabber/conservative/use-cases/submit-transition.js",
-        "src/use-cases/record-order-submission-outcome.js",
-        "src/shared/domain/orders/strategy-submission-ownership.js",
-        "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
-        "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
-        "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
         "src/shared/application/create-submission-gate.js",
-        "src/shared/application/create-submission-gate.js"
+        "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
+        "src/shared/bootstrap/create-harvester-trading-engine.js",
+        "src/shared/domain/orders/strategy-submission-ownership.js",
+        "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-durable-lifecycle-publishers.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.js",
+        "src/strategies/coin-grabber/conservative/use-cases/submit-transition.js",
+        "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
+        "src/use-cases/record-order-submission-intent.js",
+        "src/use-cases/record-order-submission-outcome.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -269,8 +269,12 @@
       "id": "ORDER_IDENTITY_TRANSITIONS",
       "title": "Broker/client order identity and canonical order-state transitions",
       "sourceModules": [
-        "src/domain/orders/order-registry.js",
         "src/domain/orders/order-ownership.js",
+        "src/domain/orders/order-registry.js",
+        "src/shared/bootstrap/create-harvester-order-event-adapters.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-order-event-adapter.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.js",
         "src/use-cases/create-user-data-event-transition.js"
       ],
       "tests": [
@@ -466,14 +470,15 @@
       "id": "EXACT_FINANCIAL_ACCOUNTING",
       "title": "Exact Portfolio/recovery accounting and actual commission treatment",
       "sourceModules": [
-        "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.js",
-        "src/strategies/coin-grabber/conservative/domain/recovery-ledger.js",
-        "src/domain/portfolio/portfolio.js",
         "src/domain/fills/validate-fill-commissions.js",
+        "src/domain/portfolio/portfolio.js",
         "src/domain/portfolio/position-accounting.js",
         "src/shared/application/create-recovery-sell-cancellation-workflow.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-trailing-buy-cancellation-workflow.js",
-        "src/strategies/coin-grabber/conservative/domain/sell-fee-rate.js"
+        "src/shared/domain/initial-buy-price.js",
+        "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.js",
+        "src/strategies/coin-grabber/conservative/domain/recovery-ledger.js",
+        "src/strategies/coin-grabber/conservative/domain/sell-fee-rate.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-trailing-buy-cancellation-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -3267,14 +3272,15 @@
         "src/domain/orders/order-ownership.js",
         "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js",
         "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.js",
-        "src/use-cases/execute-strategy-decision.js",
-        "src/use-cases/order-event-workflow.js",
-        "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.js",
-        "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.js",
+        "src/strategies/coin-grabber/aggressive/domain/submission-ownership.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-fill-accounting-workflow.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-state-workflow.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-order-state.js",
-        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.js"
+        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.js",
+        "src/use-cases/execute-strategy-decision.js",
+        "src/use-cases/order-event-workflow.js"
       ],
       "tests": [
         {
@@ -4881,16 +4887,15 @@
       "title": "Shared strategy-neutral evaluation and composition use only public strategy contracts",
       "sourceModules": [
         "src/shared/application/get-strategy-evaluation-gate.js",
+        "src/shared/bootstrap/create-harvester-portfolio-context.js",
+        "src/shared/bootstrap/create-harvester-trading-engine.js",
         "src/shared/bootstrap/create-latest-transition-evaluator.js",
         "src/shared/bootstrap/create-strategy-portfolio-capabilities-factory.js",
-        "src/shared/application/get-strategy-evaluation-gate.js",
-        "src/strategies/coin-grabber/aggressive/index.js",
-        "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.js",
-        "src/shared/bootstrap/create-harvester-portfolio-context.js",
         "src/shared/bootstrap/start-harvester-runtime-contexts.js",
+        "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.js",
+        "src/strategies/coin-grabber/aggressive/index.js",
         "src/strategies/coin-grabber/conservative/index.js",
-        "src/strategies/legacy-position-reducer/index.js",
-        "src/shared/bootstrap/create-harvester-trading-engine.js"
+        "src/strategies/legacy-position-reducer/index.js"
       ],
       "integrationRequired": false,
       "tests": [
