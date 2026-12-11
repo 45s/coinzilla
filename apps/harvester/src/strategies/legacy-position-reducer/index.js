@@ -29,7 +29,6 @@ export { validateLegacyPositionReducerMixedSellReconciledFact } from "./infrastr
 export { createLegacyPositionReducerSubmissionPolicy } from "./use-cases/create-submission-policy.js"
 export {
   latchLegacyPositionReducerSubmissionFailure,
-  latchRecoverySellerSubmissionFailure,
 } from "./use-cases/latch-submission-failure.js"
 export { resolveLegacyPositionReducerTransitionEvaluator } from "./use-cases/resolve-transition-evaluator.js"
 export { handleUnreconciledLegacyPositionReducerSell } from "./use-cases/create-unknown-sell-reconciliation-workflow.js"
