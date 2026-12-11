@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { createAccountRuntimeRegistry, linkSharedAccountOrderRegistry } from "./account-runtime-registry.js"
-import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
+import { createConservativePortfolioWorkflow } from "../../../test-support/conservative-portfolio-workflow.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "../../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../domain/orders/order-registry.js"
@@ -156,7 +156,10 @@ test("keeps engine registry replacements visible to every account workflow", () 
 test("shares one account Portfolio, OrderRegistry, and serialized queue across CG and RS workflows", () => {
   const accountRuntime = createAccountRuntimeRegistry({ providers }).get("binance-testnet-one")
   const { state } = accountRuntime
-  const conservative = createPortfolioWorkflow({ sharedState: state })
+  const conservative = createConservativePortfolioWorkflow({
+    sharedState: state,
+    evaluateStrategy: () => ({ action: "NO_ACTION" }),
+  })
   const legacyPositionReducer = createLegacyPositionReducerAccountingWorkflow({ sharedState: state })
 
   assert.equal(conservative.getPortfolio(), state.portfolio)
