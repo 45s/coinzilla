@@ -14,3 +14,4 @@ export {
   reconcileAggressiveGridRuntimeState,
   reserveAggressiveGridBuy,
 } from "./domain/aggressive-grid-runtime-state.js"
+export { validateAggressiveSubmissionOwnership } from "./domain/submission-ownership.js"
