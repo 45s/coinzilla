@@ -59,7 +59,8 @@
     "src/strategies/coin-grabber/aggressive/",
     "src/strategies/coin-grabber/conservative/",
     "src/strategies/legacy-position-reducer/",
-    "src/shared/domain/orders/strategy-submission-ownership.js"
+    "src/shared/domain/orders/strategy-submission-ownership.js",
+    "src/shared/domain/"
   ],
   "behaviors": [
     {
@@ -77,9 +78,8 @@
         "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
         "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
-        "src/use-cases/recovery-seller-submission-ownership.js",
-        "src/domain/orders/recovery-seller-submission-ownership.js",
-        "src/use-cases/create-submission-gate.js"
+        "src/use-cases/create-submission-gate.js",
+        "src/shared/application/create-submission-gate.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -6493,7 +6493,7 @@
       }
     },
     {
-      "path": "src/use-cases/conservative-trading-engine.js",
+      "path": "src/shared/bootstrap/create-harvester-trading-engine.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -7052,7 +7052,7 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-order-event-context.js",
+      "path": "src/shared/bootstrap/create-harvester-order-event-context.js",
       "baseline": {
         "lines": 95.77,
         "branches": 60.87,
@@ -7443,21 +7443,6 @@
       },
       "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
-    },
-    {
-      "path": "src/shared/bootstrap/create-harvester-trading-engine.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 83.33
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 80
-      },
-      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
-      "baselineSource": "Measured exact-head PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; 100% statement/branch and 83.33% function coverage for the composition facade, with floors per the five-point measured-baseline policy."
     },
     {
       "path": "src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js",
