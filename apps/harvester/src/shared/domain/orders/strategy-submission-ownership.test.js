@@ -9,12 +9,18 @@ test("dispatches normalized ownership to the strategy-owned validator without em
     validatorsByStrategyId: {
       [StrategyId.LEGACY_POSITION_REDUCER]: (input) => {
         received = input
-        return Object.freeze({ strategyId: input.strategyId, purpose: input.purpose })
+        return Object.freeze({
+          strategyId: input.strategyId,
+          purpose: input.purpose,
+        })
       },
     },
   })
   const result = validate({
-    order: { side: "SELL", clientOrderId: "client-1" },
+    order: {
+      side: "SELL",
+      clientOrderId: "client-1",
+    },
     purpose: "RECOVERY_SELL",
     ownership: {
       strategyId: "RS_recoverySeller",
@@ -24,14 +30,20 @@ test("dispatches normalized ownership to the strategy-owned validator without em
       clientOrderId: "client-1",
     },
   })
-  assert.deepEqual(result, { strategyId: StrategyId.LEGACY_POSITION_REDUCER, purpose: "RECOVERY_SELL" })
+  assert.deepEqual(result, {
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    purpose: "RECOVERY_SELL",
+  })
   assert.equal(received.ownership.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
   assert.equal(Object.isFrozen(received.ownership), true)
 })
 
 test("keeps unowned submissions free of strategy ownership", () => {
   const validate = createStrategySubmissionOwnershipValidator({ validatorsByStrategyId: {} })
-  assert.equal(validate({ order: { side: "BUY" }, purpose: null }), undefined)
+  assert.equal(validate({
+    order: { side: "BUY" },
+    purpose: null,
+  }), undefined)
   assert.throws(() => validate({
     order: { side: "BUY" },
     purpose: null,
