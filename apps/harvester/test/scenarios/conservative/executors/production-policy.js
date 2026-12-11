@@ -11,7 +11,7 @@ import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { RecoveryLedger } from "../../../../src/strategies/coin-grabber/conservative/domain/recovery-ledger.js"
 import { evaluateConservativeStrategy } from "../../../../src/strategies/coin-grabber/conservative/domain/strategy.js"
 import { evaluateTrailingBuyRepricing } from "../../../../src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js"
-import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
+import { createSubmissionGate } from "../../../../src/shared/application/create-submission-gate.js"
 
 const BASE_ASSET = new Asset({
   id: "scenario:DOGE",

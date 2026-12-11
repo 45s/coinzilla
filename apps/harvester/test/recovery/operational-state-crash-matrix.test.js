@@ -18,10 +18,10 @@ import { recordOrderSubmissionOutcome } from "../../src/use-cases/record-order-s
 import { recordExecutionFill } from "../../src/use-cases/record-execution-fill.js"
 import { recordOrderCancellationIntent } from "../../src/use-cases/record-order-cancellation-intent.js"
 import { recordOrderCancellationOutcome } from "../../src/use-cases/record-order-cancellation-outcome.js"
-import { recordRecoveryCycleCompleted } from "../../src/use-cases/record-recovery-cycle-completed.js"
-import { recordRecoveryCycleNotCompleted } from "../../src/use-cases/record-recovery-cycle-not-completed.js"
+import { recordRecoveryCycleCompleted } from "../../src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js"
+import { recordRecoveryCycleNotCompleted } from "../../src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js"
 import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../src/use-cases/record-safety-control-facts.js"
-import { restoreHarvesterOperationalState } from "../../src/use-cases/restore-harvester-operational-state.js"
+import { restoreHarvesterOperationalState } from "../../src/shared/application/restore-harvester-operational-state.js"
 
 const baseAsset = new Asset({ id: "asset:BTC",
 code: "BTC" })

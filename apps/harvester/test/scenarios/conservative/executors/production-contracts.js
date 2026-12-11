@@ -20,13 +20,13 @@ import { createMarketPriceTransitionHandler } from "../../../../src/use-cases/cr
 import { classifySubmissionFailure } from "../../../../src/use-cases/submission-failure-handling.js"
 import { createHarvesterReadinessReport } from "../../../../src/application/operator/create-harvester-readiness-report.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
-import { restoreHarvesterOperationalState } from "../../../../src/use-cases/restore-harvester-operational-state.js"
+import { restoreHarvesterOperationalState } from "../../../../src/shared/application/restore-harvester-operational-state.js"
 import { makeReconcileTerminalOrderFills } from "../../../../src/use-cases/reconcile-terminal-order-fills.js"
 import { evaluateConservativeStrategy } from "../../../../src/strategies/coin-grabber/conservative/domain/strategy.js"
 import { executeAdaFullRecoveryCycleScenario } from "./ada-full-cycle.js"
 import { recordOrderSubmissionIntent } from "../../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../../src/use-cases/record-order-submission-outcome.js"
-import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
+import { createSubmissionGate } from "../../../../src/shared/application/create-submission-gate.js"
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
 
 const BASE = new Asset({ id: "scenario:BASE",
