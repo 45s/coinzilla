@@ -1,6 +1,5 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
-import { validateStrategySubmissionOwnership } from "../domain/orders/recovery-seller-submission-ownership.js"
 
 const SUPPORTED_PURPOSES = new Set([null, "CONSERVATIVE_BUY", "CONSERVATIVE_SELL", "RECOVERY_BUY", "RECOVERY_SELL"])
 
@@ -33,7 +32,7 @@ function validateSubmissionOrderFields({ order }) {
   }
 }
 
-function validateSubmissionIntent({ operationalStateStore, order, purpose, ownership }) {
+function validateSubmissionIntent({ operationalStateStore, order, purpose, ownership, validateStrategySubmissionOwnership }) {
   if (typeof operationalStateStore?.append !== "function") {
     throw new TypeError("recordOrderSubmissionIntent requires a Operational State Store append capability")
   }
@@ -46,11 +45,13 @@ function validateSubmissionIntent({ operationalStateStore, order, purpose, owner
   if (!SUPPORTED_PURPOSES.has(purpose)) {
     throw new TypeError("Order-submission intent purpose must be null or a supported CG/RS strategy purpose")
   }
-  const normalizedOwnership = validateStrategySubmissionOwnership({
-    order,
-    purpose,
-    ownership,
-  })
+  if (typeof validateStrategySubmissionOwnership !== "function" &&
+      (purpose !== null || ownership !== undefined)) {
+    throw new TypeError("Strategy-owned order submission requires the composed strategy ownership validator")
+  }
+  const normalizedOwnership = typeof validateStrategySubmissionOwnership === "function"
+    ? validateStrategySubmissionOwnership({ order, purpose, ownership })
+    : undefined
   const { market } = order
   for (const field of ["providerInstanceId", "providerType", "accountId"]) {
     if (typeof order[field] !== "string" || !order[field].trim()) {
@@ -75,16 +76,18 @@ function validateSubmissionIntent({ operationalStateStore, order, purpose, owner
  * @param {object} options.operationalStateStore - Initialized ADR-0001 Operational State Store append capability.
  * @param {CanonicalOrder} options.order - Validated PENDING canonical order.
  * @param {string|null} options.purpose - Explicit application strategy purpose.
- * @param {object} [options.ownership] - Exact originating strategy and Position ownership; RS also requires a cycle.
+ * @param {object} [options.ownership] - Exact originating strategy and Position ownership; LPR also requires a cycle.
+ * @param {Function} [options.validateStrategySubmissionOwnership] - Composed strategy-neutral ownership validation capability.
  * @returns {Promise<object>} Durable append result; success requires durable === true.
  */
 export async function recordOrderSubmissionIntent(options = {}) {
   try {
-    const { operationalStateStore, order, purpose = null, ownership } = options
+    const { operationalStateStore, order, purpose = null, ownership, validateStrategySubmissionOwnership } = options
     const { market, clientOrderId, price, quantity, ownership: normalizedOwnership } = validateSubmissionIntent({
       ...options,
       purpose,
       ownership,
+      validateStrategySubmissionOwnership,
     })
     const result = await operationalStateStore.append({
       factId: `order-submission-intent:${clientOrderId}`,
