@@ -315,7 +315,10 @@ function validateResolutionRequest({
   }
 }
 
-async function readVerifiedOperationalProjection(operationalStateStore, projectOperationalState) {
+async function readVerifiedOperationalProjection({
+  operationalStateStore,
+  projectOperationalState,
+}) {
   if (typeof projectOperationalState !== "function") {
     throw new TypeError("Offline account resolution requires an injected Operational State projection port")
   }
@@ -381,6 +384,39 @@ async function resolveAuditedAccountBlockers({
  * Run the existing production account/order/fill audit for every configured
  * market against one shared account snapshot and order evidence bundle.
  */
+async function prepareOfflineAccountResolutionTargets({
+  context,
+  operationalStateStore,
+  operatorId,
+  actionId,
+  resolutionReason,
+  projectOperationalState,
+}) {
+  const state = await readVerifiedOperationalProjection({
+    operationalStateStore,
+    projectOperationalState,
+  })
+  const configuredMarkets = validateStoppedSession({
+    records: state.records,
+    runtimeSessionId: context.runtimeSessionId,
+  })
+  validateEvidenceContext({
+    context,
+    configuredMarkets,
+  })
+  const targets = getAccountResolutionTargetBlockers({
+    records: state.records,
+    projection: state.projection,
+    operatorId,
+    actionId,
+    resolutionReason,
+  })
+  return {
+    configuredMarkets,
+    targets,
+  }
+}
+
 async function runResolutionWorkflow(options) {
   const {
     context,
@@ -403,24 +439,13 @@ async function runResolutionWorkflow(options) {
     resolutionReason,
     causeFixed,
   })
-  const state = await readVerifiedOperationalProjection(
-    operationalStateStore,
-    projectOperationalState,
-  )
-  const configuredMarkets = validateStoppedSession({
-    records: state.records,
-    runtimeSessionId: context.runtimeSessionId,
-  })
-  validateEvidenceContext({
+  const { configuredMarkets, targets } = await prepareOfflineAccountResolutionTargets({
     context,
-    configuredMarkets,
-  })
-  const targets = getAccountResolutionTargetBlockers({
-    records: state.records,
-    projection: state.projection,
+    operationalStateStore,
     operatorId,
     actionId,
     resolutionReason,
+    projectOperationalState,
   })
   const { blockers } = targets
   const marketAudits = await auditAllConfiguredMarkets({

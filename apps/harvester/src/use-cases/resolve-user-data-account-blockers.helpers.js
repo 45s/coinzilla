@@ -167,7 +167,10 @@ export function validateAccountResolutionAudit({
   }
 }
 
-export async function readVerifiedAccountResolutionProjection(store, projectOperationalState) {
+export async function readVerifiedAccountResolutionProjection({
+  store,
+  projectOperationalState,
+}) {
   if (typeof projectOperationalState !== "function") {
     throw new TypeError("Account-blocker resolution requires an injected Operational State projection port")
   }

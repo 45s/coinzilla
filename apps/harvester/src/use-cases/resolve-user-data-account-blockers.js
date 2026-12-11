@@ -10,10 +10,10 @@ import {
 import { recordSafetyBlockerResolved } from "./record-safety-control-facts.js"
 
 async function collectAccountResolutionAudit(options) {
-  const initial = await readVerifiedAccountResolutionProjection(
-    options.operationalStateStore,
-    options.projectOperationalState,
-  )
+  const initial = await readVerifiedAccountResolutionProjection({
+    store: options.operationalStateStore,
+    projectOperationalState: options.projectOperationalState,
+  })
   const targets = getAccountResolutionTargetBlockers({
     records: initial.records,
     projection: initial.projection,
@@ -100,10 +100,10 @@ async function verifyAccountResolutionReadback({
   evidenceDigest,
   projectOperationalState,
 }) {
-  const readback = await readVerifiedAccountResolutionProjection(
-    operationalStateStore,
+  const readback = await readVerifiedAccountResolutionProjection({
+    store: operationalStateStore,
     projectOperationalState,
-  )
+  })
   const remaining = getActiveAccountResolutionBlockers(readback.projection)
   if (remaining.length > 0) {
     return toResult({ error: new Error("Durable readback still contains unresolved ACCOUNT safety blockers") })
