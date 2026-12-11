@@ -14,7 +14,7 @@ const layerRoots = {
   application: "apps/harvester/src/application",
   useCases: "apps/harvester/src/use-cases",
   infrastructure: "apps/harvester/src/infrastructure",
-  bootstrap: "apps/harvester/src/bootstrap",
+  bootstrap: "apps/harvester/src",
 }
 const forbiddenDependencies = {
   domain: ["application", "useCases", "infrastructure", "bootstrap"],

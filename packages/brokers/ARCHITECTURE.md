@@ -73,6 +73,12 @@ More precisely:
 
 Do not introduce a layer solely to satisfy this diagram. A responsibility can remain in a cohesive module where it is until there is a concrete extraction boundary.
 
+## Automated dependency-direction and provider-contract fitness
+
+The package architecture guard `src/architecture-boundaries.test.js` enforces the Domain/Application/Infrastructure/Bootstrap direction within Brokers and rejects protocol imports across provider adapters. The provider capability contract is independently exercised by `src/broker/broker-capability-matrix.test.js` for Binance Spot, Bitunix Spot and Bitunix Futures.
+
+The matrix validates the shared Entities-owned three-state capability vocabulary, evidence requirements, method declarations against each public adapter, provider/product/environment metadata, and explicit mutation prerequisites. It is offline and declaration-focused: it does not connect, send requests, or claim runtime readiness. Provider-specific behavioral conformance tests remain the source for adapter operation semantics.
+
 ## Proposed source layout
 
 This is the desired direction, not a mandate to create empty directories or move every existing file immediately.

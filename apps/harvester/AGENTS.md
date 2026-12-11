@@ -98,6 +98,8 @@ Before broker acknowledgement, use the opaque clientOrderId only as a submission
 
 Follow the authoritative [Harvester architecture](./docs/architecture.md) for use-case factories, ports, adapters, bootstrap composition, and dependency direction. Reuse existing entity and broker contracts; do not introduce parallel domain models or adapter-specific details into strategy/domain code.
 
+- Dependency direction is enforced by `test/architecture/layer-dependency-direction.test.js`: Domain depends only on Domain; Application/use-cases may depend on Domain and Application contracts but not Infrastructure or Bootstrap; Infrastructure may depend inward but not on Bootstrap; Bootstrap and the `src/index.js` entrypoint are composition roots. Pass OS identity verification, Operational State projection, broker I/O, and other concrete effects through injected ports. Do not add allowlist exceptions; fix the owning boundary or update the documented layer model and fitness test together.
+
 ## Logging
 
 Follow the [Shared Utilities Policy](../../docs/engineering/SHARED_UTILITIES_POLICY.md) for logger selection, structured diagnostics, and console restrictions. Harvester bootstrap defaults to `defaultLogger` from `@coinzilla/utils`.

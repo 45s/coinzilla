@@ -1,3 +1,43 @@
+## DDD-06 dependency direction and broker adapter contract fitness — 2026-12-11 (PR #2119)
+
+The remaining DDD-06 acceptance from issue #2106 is the enforceable internal layer-direction guard and the broker adapter capability contract matrix. This increment adds both.
+
+### Harvester dependency-direction enforcement
+
+The test-first source scan found six forbidden direct dependencies from Application/use-case modules into Infrastructure:
+
+- `src/use-cases/record-safety-control-facts.js` imported the OS-local operator identity adapter.
+- `src/use-cases/resolve-offline-user-data-account-blockers.js` imported both the Operational State projector and OS-local operator identity adapter.
+- `src/use-cases/resolve-user-data-account-blockers.helpers.js` imported both adapters.
+- `src/use-cases/strategies/recovery-seller/resolve-stop.js` imported the OS-local operator identity adapter.
+
+The implementation removes these inward-boundary violations without weakening authentication or recovery safety:
+
+- Pure operator ID validation and control-character policy now live in the Application-owned `local-operator-identity-policy.js`; the Infrastructure adapter continues to own OS account authentication and authenticated-identity membership.
+- Account-blocker and Recovery Seller STOP use cases receive the authenticated-identity verifier as an injected port. Missing verifier functions fail closed.
+- Offline and account-wide blocker resolution receive the Operational State projector as an injected port from the CLI/composition root. Missing projection functions fail closed.
+- Direct workflow tests and the startup restart fixture inject the real Infrastructure verifier/projector, preserving the production trust boundary in tests.
+
+The shared `scripts/ddd-layer-boundaries.js` evaluator builds deterministic violations from statically resolved module edges. Harvester's `test/architecture/layer-dependency-direction.test.js` scans production modules under `src`, including `src/index.js` as a Bootstrap composition root. Enforced rules are Domain → Domain; Application/use-cases → Domain/Application; Infrastructure → Domain/Application/Infrastructure; Bootstrap → all layers. There is no exception allowlist. Unit fixtures cover both rejected outward dependencies and valid inward dependencies.
+
+### Broker adapter capability matrix
+
+`packages/brokers/src/broker/broker-capability-matrix.test.js` instantiates all supported public providers offline (Binance Spot, Bitunix Spot, Bitunix Futures) and verifies:
+
+- canonical `SUPPORTED`, `UNSUPPORTED`, and `UNKNOWN` semantics, including omitted capabilities remaining `UNKNOWN`;
+- evidence requirements (method and guarantee for supported declarations; reason for unsupported/unknown declarations);
+- declared supported methods exist on the public adapter, with the user-data session lifecycle handle treated as a session contract rather than a direct RPC method;
+- provider/product identity, selected environment and supported modes;
+- explicit prerequisites for order-placement and cancellation mutations.
+
+The matrix is a declaration/contract fitness test, not a claim that a provider is connected, authorized, or live-ready. It creates no network connection and performs no exchange request. Existing provider-specific contract and behavior tests remain in place.
+
+### Scope and safety
+
+No trading policy, accounting formula, decimal arithmetic, order identity, idempotency, durable barrier, STOP behavior, UNKNOWN handling, or runtime configuration is intentionally changed. No LIVE or TESTNET exchange writes are performed. No Dashboard source is changed; DSR remains strategy-neutral. The final PR head and its GitHub Actions results are the verification source; do not close issue #2106 until this PR is merged by the owner.
+
+---
+
 ## Portfolio strategy-capability boundary — 2026-12-11 (PR #2117 merged)
 
 Merged PR #2117 continues issue #2106 by removing strategy-specific Portfolio behavior from the shared account workflow. On the PR branch, `src/use-cases/create-portfolio-workflow.js` is 188 lines and contains the shared account workflow; Conservative accounting/recovery capabilities are composed from the Conservative strategy folder, while Aggressive grid state, fill accounting, terminal-order replay state and terminal reconciliation are separated into Aggressive-owned modules.
