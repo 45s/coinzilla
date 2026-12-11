@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto"
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { RecoveryLedger } from "../strategies/coin-grabber/conservative/domain/recovery-ledger.js"
-import { Position } from "../domain/portfolio/position.js"
-import { assertTerminalRecoverySellOrder } from "../domain/orders/assert-terminal-recovery-sell-order.js"
+import { RecoveryLedger } from "../domain/recovery-ledger.js"
+import { Position } from "../../../../domain/portfolio/position.js"
+import { assertTerminalRecoverySellOrder } from "../../../../domain/orders/assert-terminal-recovery-sell-order.js"
 
 const CONTINUE_REASONS = new Set([
   "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH",
