@@ -136,7 +136,7 @@ test("domain rejects broker packages and exchange SDK imports, including subpath
         'import { Broker } from "@coinzilla/brokers"',
         'import { Spot } from "@binance/connector/spot"',
         'import ccxt from "ccxt"',
-      ].join("\\n"),
+      ].join("\n"),
     }],
     layerRoots,
     forbiddenDependencies,
