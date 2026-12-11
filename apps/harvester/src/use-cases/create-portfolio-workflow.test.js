@@ -82,102 +82,6 @@ nodeTest("keeps the shared Portfolio workflow strategy-neutral until capabilitie
   }
 })
 
-nodeTest("validates shared Portfolio state and initial projections", () => {
-  const evaluateStrategy = () => ({ action: "NO_ACTION" })
-  const portfolio = new Portfolio()
-  const recoveryLedgers = new Map()
-  const sharedState = {
-    portfolio,
-    recoveryLedgers,
-    updateQueue: Promise.resolve(),
-  }
-
-  assert.throws(
-    () => createPortfolioWorkflow({ evaluateStrategy, sharedState: null }),
-    /sharedState must be an account workflow state object/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({ evaluateStrategy, sharedState: {} }),
-    /sharedState.portfolio must be a Portfolio/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({
-      evaluateStrategy,
-      sharedState: { portfolio },
-    }),
-    /sharedState.recoveryLedgers must be a Map/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({
-      evaluateStrategy,
-      sharedState: { portfolio, recoveryLedgers },
-    }),
-    /sharedState.updateQueue must be a Promise-like queue/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({
-      evaluateStrategy,
-      sharedState,
-      initialPortfolio: new Portfolio(),
-    }),
-    /initialPortfolio must match sharedState.portfolio/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({
-      evaluateStrategy,
-      sharedState,
-      initialRecoveryLedgers: new Map(),
-    }),
-    /initialRecoveryLedgers must match sharedState.recoveryLedgers/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({ evaluateStrategy, initialPortfolio: {} }),
-    /initialPortfolio must be a Portfolio/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({ evaluateStrategy, initialRecoveryLedgers: [] }),
-    /initialRecoveryLedgers must be a Map/,
-  )
-})
-
-nodeTest("validates Portfolio capability and durable callback contracts", () => {
-  const evaluateStrategy = () => ({ action: "NO_ACTION" })
-
-  assert.throws(
-    () => createPortfolioWorkflow({ evaluateStrategy, createPortfolioCapabilities: {} }),
-    /createPortfolioCapabilities must be a function/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({ evaluateStrategy, onOperationalStateExecutionFill: {} }),
-    /onOperationalStateExecutionFill must be a function/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({ evaluateStrategy, onOperationalStateRecoveryCycleCompleted: {} }),
-    /onOperationalStateRecoveryCycleCompleted must be a function/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({
-      evaluateStrategy,
-      createPortfolioCapabilities: () => null,
-    }),
-    /createPortfolioCapabilities must return a capability object/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({
-      evaluateStrategy,
-      createPortfolioCapabilities: () => [],
-    }),
-    /createPortfolioCapabilities must return a capability object/,
-  )
-  assert.throws(
-    () => createPortfolioWorkflow({
-      evaluateStrategy,
-      createPortfolioCapabilities: () => () => undefined,
-    }),
-    /createPortfolioCapabilities must return a capability object/,
-  )
-})
-
 nodeTest("rejects contradictory third-asset identities at the shared commission collection port", () => {
   let collectThirdAssetCommissions
   createPortfolioWorkflow({
@@ -211,7 +115,8 @@ nodeTest("rejects contradictory third-asset identities at the shared commission 
   const result = collectThirdAssetCommissions({ fill })
 
   assert.equal(result.ok, false)
-  assert.match(result.errors[0].message, /contradictory asset codes/)
+  const [error] = result.errors
+  assert.match(error.message, /contradictory asset codes/)
 })
 
 const createFilledSellOrder = ({
@@ -1889,27 +1794,39 @@ nodeTest("validates shared Portfolio state and initial snapshots before composit
   })
 
   assert.throws(
-    () => createPortfolioWorkflow({ evaluateStrategy, sharedState: null }),
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      sharedState: null,
+    }),
     /sharedState must be an account workflow state object/,
   )
   assert.throws(
     () => createPortfolioWorkflow({
       evaluateStrategy,
-      sharedState: { ...createSharedState(), portfolio: {} },
+      sharedState: {
+        ...createSharedState(),
+        portfolio: {},
+      },
     }),
     /sharedState.portfolio must be a Portfolio/,
   )
   assert.throws(
     () => createPortfolioWorkflow({
       evaluateStrategy,
-      sharedState: { ...createSharedState(), recoveryLedgers: [] },
+      sharedState: {
+        ...createSharedState(),
+        recoveryLedgers: [],
+      },
     }),
     /sharedState.recoveryLedgers must be a Map/,
   )
   assert.throws(
     () => createPortfolioWorkflow({
       evaluateStrategy,
-      sharedState: { ...createSharedState(), updateQueue: {} },
+      sharedState: {
+        ...createSharedState(),
+        updateQueue: {},
+      },
     }),
     /sharedState.updateQueue must be a Promise-like queue/,
   )
@@ -1932,11 +1849,17 @@ nodeTest("validates shared Portfolio state and initial snapshots before composit
     /initialRecoveryLedgers must match sharedState.recoveryLedgers/,
   )
   assert.throws(
-    () => createPortfolioWorkflow({ evaluateStrategy, initialPortfolio: {} }),
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      initialPortfolio: {},
+    }),
     /initialPortfolio must be a Portfolio/,
   )
   assert.throws(
-    () => createPortfolioWorkflow({ evaluateStrategy, initialRecoveryLedgers: {} }),
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      initialRecoveryLedgers: {},
+    }),
     /initialRecoveryLedgers must be a Map/,
   )
 })
@@ -1945,21 +1868,44 @@ nodeTest("validates optional Portfolio workflow callbacks and capability composi
   const evaluateStrategy = () => ({ action: "NO_ACTION" })
 
   assert.throws(
-    () => createPortfolioWorkflow({ evaluateStrategy, createPortfolioCapabilities: true }),
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      createPortfolioCapabilities: true,
+    }),
     /createPortfolioCapabilities must be a function/,
   )
   assert.throws(
-    () => createPortfolioWorkflow({ evaluateStrategy, onOperationalStateExecutionFill: true }),
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      onOperationalStateExecutionFill: true,
+    }),
     /onOperationalStateExecutionFill must be a function/,
   )
   assert.throws(
-    () => createPortfolioWorkflow({ evaluateStrategy, onOperationalStateRecoveryCycleCompleted: true }),
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      onOperationalStateRecoveryCycleCompleted: true,
+    }),
     /onOperationalStateRecoveryCycleCompleted must be a function/,
   )
   assert.throws(
     () => createPortfolioWorkflow({
       evaluateStrategy,
       createPortfolioCapabilities: () => null,
+    }),
+    /createPortfolioCapabilities must return a capability object/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      createPortfolioCapabilities: () => [],
+    }),
+    /createPortfolioCapabilities must return a capability object/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      createPortfolioCapabilities: () => () => undefined,
     }),
     /createPortfolioCapabilities must return a capability object/,
   )
@@ -1980,16 +1926,27 @@ nodeTest("warns when third-asset commission baseline persistence returns an unsu
   const warnings = []
   const workflow = createWorkflow({
     logger: { warning: (entry) => warnings.push(entry) },
-    onCommissionAsset: async () => ({ ok: false, errors: [] }),
+    onCommissionAsset: async () => ({
+      ok: false,
+      errors: [],
+    }),
   })
   const fill = createFill({
     tradeId: "third-asset-baseline-unsuccessful-result",
     quantity: "0.01",
     quoteQuantity: "650",
-    commissions: [new Commission({
-      amount: new Money({ amount: "0.001", asset: feeAsset }),
-      quoteValue: new Money({ amount: "0.1", asset: market.quoteAsset }),
-    })],
+    commissions: [
+      new Commission({
+        amount: new Money({
+          amount: "0.001",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.1",
+          asset: market.quoteAsset,
+        }),
+      }),
+    ],
   })
 
   const result = await workflow.updateTradingAccounting({ fill })
