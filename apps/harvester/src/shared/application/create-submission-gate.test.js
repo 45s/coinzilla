@@ -163,6 +163,23 @@ test("fails closed instead of applying another strategy's submission policy", ()
   assert.equal(result.reason, "STRATEGY_SUBMISSION_POLICY_UNAVAILABLE")
 })
 
+test("keeps the shutdown gate active for untagged SELL submissions", () => {
+  const dependencies = createDependencies()
+  dependencies.state.shutdownBuyGate = true
+  const gate = createSubmissionGate(dependencies)
+
+  const result = gate({
+    order: {
+      side: "SELL",
+      market: { symbol: "ADAUSDT" },
+    },
+    purpose: null,
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "CONSERVATIVE_SHUTDOWN_RECOVERY_SELL_ONLY")
+})
+
 test("blocks every BUY at the final submission gate after shutdown", () => {
   const gate = createSubmissionGate(createDependencies())
   const result = gate({
