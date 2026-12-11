@@ -1,10 +1,8 @@
-import { Fill } from "@coinzilla/entities"
-import { toResult } from "@coinzilla/utils"
+import { compareDecimal, toResult } from "@coinzilla/utils"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { makeProcessMarketPrice } from "./process-market-price.js"
 
-
-function enqueueAccountingTransition({ state, transition }) {
+function enqueuePortfolioTransition({ state, transition }) {
   const task = state.updateQueue.then(transition)
   state.updateQueue = task.then(() => undefined, () => undefined)
   return task
@@ -164,7 +162,7 @@ export const createPortfolioWorkflow = (input = {}) => {
   const state = createPortfolioWorkflowState(input)
   const portfolioCapabilities = input.createPortfolioCapabilities?.({
     state,
-    enqueueTransition: (transition) => enqueueAccountingTransition({
+    enqueueTransition: (transition) => enqueuePortfolioTransition({
       state,
       transition,
     }),

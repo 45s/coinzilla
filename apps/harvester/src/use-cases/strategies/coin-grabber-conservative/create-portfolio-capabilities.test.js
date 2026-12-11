@@ -27,7 +27,10 @@ test("composes Conservative evaluation, accounting, and recovery-cycle capabilit
 
 test("passes the account recovery ledger to the Conservative evaluator", () => {
   const ledger = {
-    market: { id: "ADAUSDT", symbol: "ADAUSDT" },
+    market: {
+      id: "ADAUSDT",
+      symbol: "ADAUSDT",
+    },
     buyCost: "20",
     netSellProceeds: "5",
     outstandingRecoveryAmount: "15",

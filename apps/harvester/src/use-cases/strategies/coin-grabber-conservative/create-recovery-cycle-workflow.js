@@ -1,4 +1,4 @@
-import { compareDecimal, maxDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
+import { compareDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { assertTerminalRecoverySellOrder } from "../../../domain/orders/assert-terminal-recovery-sell-order.js"
 import { evaluateRecoveryCompletion } from "../../../domain/strategies/conservative/recovery-completion.js"
@@ -337,7 +337,7 @@ async function runCompleteRecoveryCycle(input = {}) {
  * @param {Function} options.evaluateStrategy Strategy evaluator used by market-price processing.
  * @param {object} options.logger Structured logger used for workflow diagnostics.
  * @param {Portfolio} [options.initialPortfolio] Initial immutable portfolio.
- * @param {Map<string, RecoveryLedger>} [options.initialRecoveryLedgers] Initial market recovery ledgers.
+ * @param {Map<string, object>} [options.initialRecoveryLedgers] Initial market recovery ledgers.
  * @param {Function} [options.createPortfolioCapabilities] Bootstrap-composed strategy capability factory.
  * @returns {object} Shared Portfolio operations combined with injected strategy capabilities.
  */
