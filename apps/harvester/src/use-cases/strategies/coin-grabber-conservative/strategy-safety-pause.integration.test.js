@@ -16,7 +16,7 @@ import { RecoveryLedger } from "../../../domain/strategies/conservative/recovery
 import { conservativeStrategyPolicy } from "../../../domain/strategies/conservative/strategy-policy.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { makeConservativeTradingEngine } from "./trading-engine.js"
-import { createLatestTransitionEvaluator } from "../../create-latest-transition-evaluator.js"
+import { createLatestTransitionEvaluator } from "../../../shared/bootstrap/create-latest-transition-evaluator.js"
 import { createSubmissionGate } from "../../create-submission-gate.js"
 import { createHarnessBroker } from "../../../../test-support/conservative-trading-engine-harness.js"
 import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
@@ -251,6 +251,7 @@ function createSafetyPauseEngine({
     state,
   }) {
   return makeConservativeTradingEngine({
+    createLatestTransitionEvaluator,
     broker: brokerState.broker,
     appConfig: createSafetyPauseAppConfig(options.externalOrdersPolicy),
     strategyPolicy: createSafetyPauseStrategyPolicy(options),

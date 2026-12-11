@@ -6,6 +6,7 @@ import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { RecoveryLedger } from "../../../domain/strategies/conservative/recovery-ledger.js"
 import { conservativeStrategyPolicy } from "../../../domain/strategies/conservative/strategy-policy.js"
 import { makeConservativeTradingEngine } from "./trading-engine.js"
+import { createLatestTransitionEvaluator } from "../../../shared/bootstrap/create-latest-transition-evaluator.js"
 import { createHarnessBroker } from "../../../../test-support/conservative-trading-engine-harness.js"
 
 // This integration fixture uses an in-memory fake broker and never connects to an exchange.
@@ -155,6 +156,7 @@ function createEngineDependencies({
   recoveryLedger = RecoveryLedger.empty({ market }),
 }) {
   const dependencies = {
+    createLatestTransitionEvaluator,
     broker,
     strategyPolicy,
     appConfig,

@@ -1188,3 +1188,8 @@ The strategy ownership fitness test was reformatted to satisfy strict ESLint; it
 ## 2026-12-11 critical-behavior ownership remap
 
 Critical-behavior source and test mappings now follow the Conservative shutdown participant into its strategy bootstrap, preserving its measured coverage baseline. The shared strategy-composition behavior now owns both Harvester Portfolio composition contexts and maps the runtime-context regression test. Newly introduced critical coverage floors remain pending measured CI coverage; no thresholds were fabricated.
+
+
+## 2026-12-11 Conservative integration fixture completion
+
+The strategy safety-pause and submission-durability integration harnesses now inject the shared public transition evaluator required by the Conservative engine contract. Their existing failure-path assertions, reservation semantics, and durable-intent/outcome barriers are unchanged.
