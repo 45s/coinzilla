@@ -53,7 +53,7 @@ Focused CG evidence files include `state-predicates.test.js`, `initial-buy-price
 
 - [Strategy evaluator](../../src/strategies/coin-grabber/conservative/domain/strategy.js)
 - [Order helpers](../../src/strategies/coin-grabber/conservative/domain/state-predicates.js)
-- [Initial BUY pricing](../../src/strategies/coin-grabber/conservative/domain/initial-buy-price.js)
+- [Initial BUY pricing](../../src/shared/domain/initial-buy-price.js)
 - [SELL fee reserve](../../src/strategies/coin-grabber/conservative/domain/sell-fee-rate.js)
 - [SELL planner](../../src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js)
 - [Trailing BUY policy](../../src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js)
