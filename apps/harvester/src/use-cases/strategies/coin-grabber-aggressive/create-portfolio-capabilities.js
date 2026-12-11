@@ -960,8 +960,17 @@ export function createPortfolioCapabilities({
       }),
     getAggressiveInventoryBasisLedger: ({ marketId } = {}) =>
       getAggressiveInventoryBasisLedgers({ state }).get(marketId),
-    ...createAggressiveGridStateOperations({ state, enqueueTransition }),
-    reconcileAggressiveGridBuyOrderTerminal: createAggressiveGridBuyTerminalOperation({ state, enqueueTransition }),
-    reconcileAggressiveGridSellOrderTerminal: createAggressiveGridSellTerminalOperation({ state, enqueueTransition }),
+    ...createAggressiveGridStateOperations({
+      state,
+      enqueueTransition,
+    }),
+    reconcileAggressiveGridBuyOrderTerminal: createAggressiveGridBuyTerminalOperation({
+      state,
+      enqueueTransition,
+    }),
+    reconcileAggressiveGridSellOrderTerminal: createAggressiveGridSellTerminalOperation({
+      state,
+      enqueueTransition,
+    }),
   }
 }

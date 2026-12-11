@@ -1,5 +1,5 @@
 import { Fill } from "@coinzilla/entities"
-import { addDecimal, compareDecimal, maxDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
+import { compareDecimal, maxDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
@@ -925,7 +925,10 @@ export const createPortfolioWorkflow = (input = {}) => {
   const state = createPortfolioWorkflowState(input)
   const portfolioCapabilities = input.createPortfolioCapabilities?.({
     state,
-    enqueueTransition: (transition) => enqueueAccountingTransition({ state, transition }),
+    enqueueTransition: (transition) => enqueueAccountingTransition({
+      state,
+      transition,
+    }),
     collectThirdAssetCommissions,
     captureThirdAssetCommissionBaselines,
     logger: input.logger,
