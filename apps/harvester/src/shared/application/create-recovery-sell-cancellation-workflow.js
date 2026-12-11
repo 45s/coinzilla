@@ -791,21 +791,69 @@ function applyCanonicalRecoverySellOrder({ context, order, canonicalOrder, symbo
   })
 }
 
+async function reconcileUnknownRecoverySellOrder({ context, order, symbol } = {}) {
+  const lookup = await fetchCanonicalRecoverySellOrder({
+    context,
+    order,
+    symbol,
+  })
+  if (lookup?.ok !== true) {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+      error: lookup?.errors?.[0] ??
+        new RecoverySellCancellationError({
+        message: "Canonical Recovery SELL lookup did not return an authoritative result",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_UNAVAILABLE,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+        operation: "getCanonicalOrder",
+      }),
+    })
+  }
+  const canonicalOrder = lookup.data
+  if (!isMatchingCanonicalRecoverySellOrder({
+    canonicalOrder,
+    order,
+  })) {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+      error: lookup.errors?.[0] ??
+        new RecoverySellCancellationError({
+        message: "Broker did not return the identity-matching canonical Legacy Position Reducer SELL state",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_IDENTITY_MISMATCH,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+        operation: "getCanonicalOrder",
+      }),
+    })
+  }
+  return applyCanonicalRecoverySellOrder({
+    context,
+    order,
+    canonicalOrder,
+    symbol,
+  })
+}
+
 async function resolveRecoverySellOrderBeforeCancellation({
   context,
   order,
   symbol,
   strategyId,
-  resolveUnknownRecoverySellOrder,
+  allowUnknownOrderReconciliation,
 } = {}) {
   if (order.status !== "UNKNOWN") {
     return toResult({ data: { order } })
   }
-  if (typeof resolveUnknownRecoverySellOrder === "function") {
-    const resolution = await resolveUnknownRecoverySellOrder({ context, order, symbol, strategyId })
-    if (resolution !== undefined && resolution !== null) {
-      return resolution
-    }
+  if (typeof allowUnknownOrderReconciliation === "function" &&
+      allowUnknownOrderReconciliation({ strategyId, order }) === true) {
+    return reconcileUnknownRecoverySellOrder({ context, order, symbol })
   }
   return rejectUnknownRecoverySellOrder({
     context,
@@ -822,7 +870,7 @@ async function resolveRecoverySellOrderBeforeCancellation({
   })
 }
 
-async function processRecoverySellCancellation({ context, order, symbol, strategyId, resolveUnknownRecoverySellOrder }) {
+async function processRecoverySellCancellation({ context, order, symbol, strategyId, allowUnknownOrderReconciliation }) {
   const resolution = await resolveRecoverySellOrderBeforeCancellation({
     context,
     order,
