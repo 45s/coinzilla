@@ -200,7 +200,7 @@ end
 - [Harvester broker port](../../src/application/ports/broker.port.js)
 - [Binance broker adapter](../../src/infrastructure/brokers/binance-broker-adapter.js)
 - [Bootstrap composition and subscriptions](../../src/bootstrap/start-harvester.js)
-- [Conservative Trading Engine](../../src/strategies/coin-grabber/conservative/use-cases/trading-engine.js)
+- [Conservative Trading Engine](../../src/shared/bootstrap/create-harvester-trading-engine.js)
 - [Market-price use case](../../src/use-cases/process-market-price.js)
 - [Trading accounting use case](../../src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js)
 - [Volatility protection state machine](../../src/domain/market/volatility-protection-state.js)
