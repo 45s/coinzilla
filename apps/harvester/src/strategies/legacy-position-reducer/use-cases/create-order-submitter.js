@@ -1,7 +1,7 @@
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
-  RECOVERY_SELLER_TRANSITION_ERROR_CODES,
+  LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
   LegacyPositionReducerTransitionError,
 } from "../domain/legacy-position-reducer-transition-error.js"
 import { makeExecuteStrategyDecision } from "../../../use-cases/execute-strategy-decision.js"
@@ -20,7 +20,7 @@ function validateLegacyPositionReducerAction({ action } = {}) {
   if (action.strategyId !== undefined && action.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
     throw new LegacyPositionReducerTransitionError({
       message: "Legacy Position Reducer cannot submit an order owned by another strategy",
-      code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_OWNERSHIP_INVALID,
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_OWNERSHIP_INVALID,
       symbol: action.symbol,
       stage: "RS_SELL_SUBMISSION_OWNERSHIP",
       operation: "validateLegacyPositionReducerAction",
@@ -43,7 +43,7 @@ function createUnresolvedSubmissionCallback({ onUnresolvedSubmission } = {}) {
       throw result?.errors?.[0] ??
         new LegacyPositionReducerTransitionError({
           message: "Legacy Position Reducer unresolved submission STOP was not durably acknowledged",
-          code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_STOP_ACK_NOT_DURABLE,
+          code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_STOP_ACK_NOT_DURABLE,
           symbol: input.symbol ?? input.order?.market?.symbol,
           stage: "RS_SELL_SUBMISSION_UNRESOLVED_STOP",
           operation: "onUnresolvedSubmission",
@@ -62,7 +62,7 @@ function createDurableSubmissionIntentCallbacks({ onDurableSubmissionIntent } = 
         throw result?.errors?.[0] ??
           new LegacyPositionReducerTransitionError({
             message: "Legacy Position Reducer SELL intent was not durably acknowledged before cycle reservation",
-            code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_INTENT_NOT_DURABLE,
+            code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_INTENT_NOT_DURABLE,
             symbol: input.symbol ?? input.order?.market?.symbol,
             stage: "RS_SELL_SUBMISSION_INTENT",
             operation: "onDurableSubmissionIntent",
@@ -97,7 +97,7 @@ function assertDurableLegacyPositionReducerSellReservation({ reserved, input }) 
   throw reserved?.errors?.[0] ??
     new LegacyPositionReducerTransitionError({
       message: "Legacy Position Reducer sole-SELL cycle reservation was not durably acknowledged",
-      code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_RESERVATION_NOT_DURABLE,
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_RESERVATION_NOT_DURABLE,
       symbol: input.symbol ?? input.order?.market?.symbol,
       stage: "RS_SELL_CYCLE_RESERVATION",
       operation: "onSellReserved",
@@ -320,7 +320,7 @@ function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved 
       if (action?.side === "SELL" && typeof onSellReserved !== "function") {
         throw new LegacyPositionReducerTransitionError({
           message: "Legacy Position Reducer SELL requires a durable single-cycle reservation callback",
-          code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_RESERVATION_ALLOCATOR_UNAVAILABLE,
+          code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_RESERVATION_ALLOCATOR_UNAVAILABLE,
           symbol: marketMetadata?.symbol,
           stage: "RS_SELL_CYCLE_RESERVATION",
           operation: "onSellReserved",
