@@ -116,7 +116,7 @@ test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ow
       }
     },
   })
-  createConservativeEngineOrderEventContext({
+  createHarvesterOrderEventContext({
     context,
     createOwnedOrderManagementHandlers,
   })
