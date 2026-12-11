@@ -526,6 +526,16 @@
           "path": "test/replays/ada-conservative-recovery-replay.test.js",
           "name": "replays ADA below-target accounting from a late fill on one pre-existing BUY and preserves fail-closed shutdown",
           "kind": "integration"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.test.js",
+          "name": "rejects incomplete recovery-cycle evidence before writing a durable completion fact",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.test.js",
+          "name": "rejects incomplete recovery-cycle evidence before writing a durable non-completion fact",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1488,6 +1498,26 @@
         {
           "path": "src/application/events/lifecycle-event-dtos.test.js",
           "name": "rejects malformed recovery dust evidence at the lifecycle DTO boundary",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.test.js",
+          "name": "rejects incomplete recovery-cycle evidence before writing a durable completion fact",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.test.js",
+          "name": "rejects incomplete recovery-cycle evidence before writing a durable non-completion fact",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.test.js",
+          "name": "restores trailing-buy eligibility only when a cycle completed after the last BUY",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.test.js",
+          "name": "fails closed when recovery-cycle replay has no canonical ledger and Position",
           "kind": "failure"
         }
       ],
@@ -3967,6 +3997,16 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-state.test.js",
           "name": "keeps shared account order registry identity live across state replacement",
           "kind": "integration"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-protection-context.test.js",
+          "name": "composes volatility and operator controls into the Conservative runtime context",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-protection-context.test.js",
+          "name": "rejects a missing runtime context rather than composing partial protection controls",
+          "kind": "failure"
         }
       ],
       "invariants": [
@@ -4472,6 +4512,16 @@
           "path": "test/scenarios/recovery-seller/runtime/rs-runtime-sell-dispatch-001-production-recovery-seller-runtime-evaluator-s/execution.test.js",
           "name": "RS-RUNTIME-SELL-DISPATCH-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR",
           "kind": "integration"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.test.js",
+          "name": "prefers the canonical evaluator and accepts the historical evaluator at the compatibility boundary",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.test.js",
+          "name": "rejects conflicting canonical and historical evaluators",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
