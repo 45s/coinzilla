@@ -7,7 +7,7 @@ import {
   roundDecimalToIncrement,
   subtractDecimal,
 } from "@coinzilla/utils"
-import { calculateInitialBuyPrice } from "../../coin-grabber/conservative/domain/initial-buy-price.js"
+import { calculateInitialBuyPrice } from "../../../shared/domain/initial-buy-price.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { assertLegacyPositionReducerCycleState } from "./cycle-state.js"
 import {
