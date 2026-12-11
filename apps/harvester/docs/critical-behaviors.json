@@ -78,7 +78,7 @@
         "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
         "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
-        "src/use-cases/create-submission-gate.js",
+        "src/shared/application/create-submission-gate.js",
         "src/shared/application/create-submission-gate.js"
       ],
       "integrationRequired": true,

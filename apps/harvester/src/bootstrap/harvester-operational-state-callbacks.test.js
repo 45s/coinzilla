@@ -59,18 +59,27 @@ test("forwards the composed strategy ownership validator to durable submission o
     purpose,
     positionId: ownership.positionId,
     cycleId: ownership.cycleId,
+    clientOrderId: order.clientOrderId,
   })
   const callbacks = createOperationalStateCallbacks({
     operationalStateStore: {},
     recordOrderSubmissionOutcome: async (input) => {
       recorded.push(input)
-      return { ok: true, data: { durable: true } }
+      return {
+        ok: true,
+        data: {
+          durable: true,
+        },
+      }
     },
     validateStrategySubmissionOwnership,
   })
 
   await callbacks.onOperationalStateSubmissionOutcome({
-    order: { side: "SELL", clientOrderId: "lpr-sell-1" },
+    order: {
+      side: "SELL",
+      clientOrderId: "lpr-sell-1",
+    },
     outcome: "UNKNOWN",
     purpose: "RECOVERY_SELL",
     ownership: {
