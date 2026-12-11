@@ -105,21 +105,21 @@ test("strategy-owned filenames rely on their bounded-context folder for strategy
 })
 
 
-test("shared Portfolio workflow delegates strategy capabilities without owning Aggressive implementation", async () => {
+test("shared Portfolio workflow delegates strategy capabilities without owning strategy implementation", async () => {
   const source = await readFile(
     path.join(useCasesRoot, "create-portfolio-workflow.js"),
     "utf8",
   )
 
   assert.equal(
-    source.includes("strategies/coin-grabber-aggressive/"),
+    /strategies\/coin-grabber-(?:aggressive|conservative)\//.test(source),
     false,
     "The shared account Portfolio workflow must not import a strategy-private module.",
   )
   assert.doesNotMatch(
     source,
-    /Aggressive/,
-    "Aggressive grid and inventory behavior must be implemented by its strategy-owned capability.",
+    /Aggressive|Conservative/,
+    "Strategy-specific accounting, recovery, grid and inventory behavior must be implemented by strategy-owned capabilities.",
   )
   assert.match(
     source,

@@ -13,6 +13,7 @@ import {
 import { captureAggressiveGridAnchor, reconcileAggressiveGridRuntimeState, reserveAggressiveGridBuy } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { createPortfolioWorkflow } from "./create-portfolio-workflow.js"
 import { createPortfolioCapabilities as createAggressivePortfolioCapabilities } from "./strategies/coin-grabber-aggressive/create-portfolio-capabilities.js"
+import { createPortfolioCapabilities as createConservativePortfolioCapabilities } from "./strategies/coin-grabber-conservative/create-portfolio-capabilities.js"
 
 const createMarket = () => {
   const baseAsset = new Asset({ id: "asset:BTC",
@@ -46,22 +47,13 @@ asset: market.quoteAsset }),
   commissionStatus: "COMPLETE",
 })
 
-const createWorkflow = ({ sharedState } = {}) => createPortfolioWorkflow({
-  sharedState,
+const createWorkflow = (options = {}) => createPortfolioWorkflow({
   evaluateStrategy: () => ({ action: "NO_ACTION" }),
   logger: {},
-  createPortfolioCapabilities: ({
-    state,
-    enqueueTransition,
-    collectThirdAssetCommissions,
-    captureThirdAssetCommissionBaselines,
-    logger,
-  }) => createAggressivePortfolioCapabilities({
-    state,
-    enqueueTransition,
-    collectThirdAssetCommissions,
-    captureThirdAssetCommissionBaselines,
-    logger,
+  ...options,
+  createPortfolioCapabilities: (capabilityOptions) => ({
+    ...createConservativePortfolioCapabilities(capabilityOptions),
+    ...createAggressivePortfolioCapabilities(capabilityOptions),
   }),
 })
 
@@ -94,7 +86,7 @@ const test = (...args) => {
 
 test("captures the third-asset baseline before applying the fill to Portfolio and RecoveryLedger", async () => {
   const baselineCalls = []
-  const workflow = createPortfolioWorkflow({
+  const workflow = createWorkflow({
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: {},
     onCommissionAsset: async (asset) => {
@@ -220,7 +212,7 @@ function createLiveThirdAssetSellFillTwo() {
 
 test("keeps live third-asset BUY and SELL multi-fill accounting in parity", async () => {
   const baselineCalls = []
-  const workflow = createPortfolioWorkflow({
+  const workflow = createWorkflow({
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: {},
     onCommissionAsset: async (asset) => {
@@ -265,7 +257,7 @@ test("does not persist a commission baseline or mutate live accounting for contr
   const contradictoryFeeAsset = new Asset({ id: feeAsset.id,
 code: "BNB2" })
   const baselineCalls = []
-  const workflow = createPortfolioWorkflow({
+  const workflow = createWorkflow({
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: {},
     onCommissionAsset: async (asset) => {
@@ -305,7 +297,7 @@ asset: market.quoteAsset }),
 
 test("accounts a valid fill when optional third-asset baseline persistence fails and warns that audit will fail closed", async () => {
   const warnings = []
-  const workflow = createPortfolioWorkflow({
+  const workflow = createWorkflow({
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: { warning: (entry) => warnings.push(entry) },
     onCommissionAsset: async () => {
@@ -436,7 +428,7 @@ strategyId: StrategyId.COIN_GRABBER }).ledger
     appliedFillIds: baseLedger.appliedFillIds,
     appliedFillFingerprints: baseLedger.appliedFillFingerprints,
   })
-  const workflow = createPortfolioWorkflow({
+  const workflow = createWorkflow({
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: {},
     initialPortfolio,
@@ -467,7 +459,7 @@ strategyId: StrategyId.COIN_GRABBER }).ledger
 
 test("logs Portfolio Stats for each applied BUY or SELL fill that changes inventory quantity", async () => {
   const infoLogs = []
-  const workflow = createPortfolioWorkflow({
+  const workflow = createWorkflow({
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: { info: (entry) => { infoLogs.push(entry) } },
   })
@@ -549,7 +541,7 @@ strategyId: StrategyId.COIN_GRABBER }).portfolio
 strategyId: StrategyId.COIN_GRABBER }).ledger
     .applyFill({ fill: sellFill,
 strategyId: StrategyId.COIN_GRABBER }).ledger
-  const workflow = createPortfolioWorkflow({
+  const workflow = createWorkflow({
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: { info: (entry) => { infoLogs.push(entry) } },
     initialPortfolio,
@@ -604,7 +596,7 @@ strategyId: StrategyId.COIN_GRABBER }).ledger
     brokerOrderId: "broker-sell-not-completed",
   })
   const calls = []
-  const workflow = createPortfolioWorkflow({
+  const workflow = createWorkflow({
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: {},
     initialPortfolio,
@@ -655,7 +647,7 @@ strategyId: StrategyId.COIN_GRABBER }).portfolio
 strategyId: StrategyId.COIN_GRABBER }).ledger
     .applyFill({ fill: sellFill,
 strategyId: StrategyId.COIN_GRABBER }).ledger
-  const workflow = createPortfolioWorkflow({
+  const workflow = createWorkflow({
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: {},
     initialPortfolio,
@@ -706,7 +698,7 @@ strategyId: StrategyId.COIN_GRABBER }).ledger
     brokerOrderId: "broker-sell-completed",
   })
   let durableInput
-  const workflow = createPortfolioWorkflow({
+  const workflow = createWorkflow({
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: {},
     initialPortfolio,
@@ -755,7 +747,7 @@ strategyId: StrategyId.COIN_GRABBER }).portfolio
 strategyId: StrategyId.COIN_GRABBER }).ledger
     .applyFill({ fill: sellFill,
 strategyId: StrategyId.COIN_GRABBER }).ledger
-  const workflow = createPortfolioWorkflow({
+  const workflow = createWorkflow({
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: {},
     initialPortfolio,
@@ -817,7 +809,7 @@ function createSerializedRecoveryCompletionFixture() {
   const durableFillStarted = new Promise((resolve) => { markDurableFillStarted = resolve })
   const durableFillGate = new Promise((resolve) => { releaseDurableFill = resolve })
   const completionCalls = []
-  const workflow = createPortfolioWorkflow({
+  const workflow = createWorkflow({
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: {},
     initialPortfolio,

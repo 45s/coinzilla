@@ -301,7 +301,10 @@
       "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.test.js",
       "src/use-cases/reconcile-owned-order-fills.test.js",
       "src/domain/orders/recovery-sell-cancellation-error.test.js",
-      "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js"
+      "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
+      "src/use-cases/strategies/coin-grabber-conservative/create-portfolio-capabilities.test.js",
+      "src/use-cases/strategies/coin-grabber-conservative/create-trading-accounting-workflow.test.js",
+      "src/use-cases/strategies/coin-grabber-conservative/create-recovery-cycle-workflow.test.js"
     ]
   },
   "scripts": {
