@@ -1168,3 +1168,8 @@ The Harvester shutdown lifecycle now obtains both strategy shutdown participants
 ## 2026-12-11 strategy ownership fitness test alignment
 
 The strategy ownership fitness tests now inspect the issue #2106 target directories (`strategies/coin-grabber/{aggressive,conservative}` and `strategies/legacy-position-reducer`) rather than the superseded `use-cases/strategies` layout. They require each strategy's relevant domain, use-case and bootstrap layers, directly colocated use-case tests, and a public index. The tests intentionally remain failing until Conservative and Legacy Position Reducer implementations are actually moved; no compatibility allowance or coverage weakening was introduced.
+
+
+## 2026-12-11 volatility-ownership fixture correction
+
+The Conservative volatility-ownership regression fixture now constructs its engine through the public Conservative strategy entrypoint and injects the shared transition evaluator required by the engine contract. Its assertion that Coin Grabber ignores Legacy Position Reducer-only markets remains unchanged.
