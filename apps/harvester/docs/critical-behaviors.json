@@ -1813,7 +1813,7 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/strategy-safety-pause.integration.test.js",
-          "name": "allows only purpose-tagged RECOVERY_SELL through the strategy safety BUY gate",
+          "name": "allows only purpose-tagged LPR RECOVERY_SELL through the strategy safety BUY gate",
           "kind": "failure"
         },
         {

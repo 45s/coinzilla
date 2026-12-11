@@ -1236,3 +1236,6 @@ The strategy-owned adapter registry and fact-validator registry are both strict-
 
 
 Adapter regression coverage includes fail-closed paths: failed Conservative accounting cannot advance fill identity or clear recovery state, and Aggressive SELL accounting cannot proceed without the originating-lot allocation capability.
+
+
+The Conservative safety-pause integration suite retains explicit regression coverage for durable safety-blocker callback composition and non-recursive UNKNOWN BUY cancellation, alongside the LPR recovery-SELL admission boundary.

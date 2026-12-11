@@ -827,3 +827,56 @@ test("allows only purpose-tagged LPR RECOVERY_SELL through the strategy safety B
   assert.equal(ordinarySell.ok, false)
   assert.equal(recoveryBuy.ok, false)
 })
+
+
+test("passes the durable safety blocker callback through Harvester engine composition", async () => {
+  const buyOrder = makeOrder({
+    side: "BUY",
+    clientOrderId: "strategy-pause-composed-blocker",
+    brokerOrderId: "broker-strategy-pause-composed-blocker",
+  })
+  const raisedBlockers = []
+  const harness = await createUnknownOwnedBuyHarness({
+    buyOrder,
+    raisedBlockers,
+  })
+  await triggerStrategySafetyPause(harness)
+  assert.equal(raisedBlockers.length, 1, "The durable safety blocker callback must reach the composed Harvester engine.")
+  assert.equal(raisedBlockers[0].symbol, "DOGEUSDT", "The composed callback must retain the affected market identity.")
+})
+
+test("does not recursively retry a BUY cancellation when its failure raises the strategy safety pause", async () => {
+  const buyOrder = makeOrder({
+    side: "BUY",
+    clientOrderId: "strategy-pause-recursive-cancel",
+    brokerOrderId: "broker-strategy-pause-recursive-cancel",
+  })
+  const raisedBlockers = []
+  const harness = await createUnknownOwnedBuyHarness({
+    buyOrder,
+    raisedBlockers,
+  })
+
+  const result = await harness.engine.cancelOwnedBuyOrdersForShutdown({
+    symbol: "DOGEUSDT",
+    reason: "PROCESS_SHUTDOWN",
+  })
+
+  assert.equal(result.ok, false, "The original unconfirmed cancellation must remain a failure.")
+  assert.deepEqual(
+    harness.cancellationIds,
+    [buyOrder.brokerOrderId],
+    "A cancellation failure that raises a safety pause must not issue a recursive broker cancellation.",
+  )
+  assert.equal(
+    harness.engine.getOrders()[0].status,
+    "UNKNOWN",
+    "The original unresolved broker outcome must remain explicitly UNKNOWN.",
+  )
+  const snapshot = await getMarketSnapshot(harness.engine)
+  assert.equal(
+    snapshot.safetyPauseCancellation.status,
+    "INCOMPLETE",
+    "The strategy safety pause must remain incomplete while the owned BUY is UNKNOWN.",
+  )
+})
