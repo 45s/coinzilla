@@ -49,6 +49,8 @@ function createError(...parameters) {
  * @param {number} [options.schemaVersion=1] - Operational State Store record schema version.
  * @param {() => Date|string} [options.now] - Injectable canonical timestamp source.
  * @param {object} [options.fileSystem] - Injectable Node fs/promises-compatible adapter.
+ * @param {Function} [options.validateStrategySubmissionOwnership] - Composed strategy ownership validator.
+ * @param {object} [options.strategyFactValidators] - Strategy-owned durable fact validators.
  * @returns {Readonly<object>} Operational State Store records application port.
  */
 function createOperationalStateStoreContext({
@@ -57,6 +59,8 @@ function createOperationalStateStoreContext({
   schemaVersion = DEFAULT_SCHEMA_VERSION,
   now = () => new Date(),
   fileSystem = nodeFileSystem,
+  validateStrategySubmissionOwnership,
+  strategyFactValidators,
 }) {
   const resolvedDirectory = requireNonEmptyString({ value: directory,
 field: "directory" })
@@ -83,6 +87,8 @@ field: "directory" })
     schemaVersion,
     now,
     fileSystem,
+    validateStrategySubmissionOwnership,
+    strategyFactValidators,
     absoluteDirectory,
     logPath: path.join(absoluteDirectory, FACTS_FILE_NAME),
     manifestPath: path.join(absoluteDirectory, MANIFEST_FILE_NAME),
@@ -703,6 +709,8 @@ writeState })
     const input = validateFactInput({
       fact,
       runtimeSessionId: store.runtimeSessionId,
+      validateStrategySubmissionOwnership: store.validateStrategySubmissionOwnership,
+      strategyFactValidators: store.strategyFactValidators,
     })
     const duplicate = findDuplicateOperationalStateAppend({ state,
 input })
