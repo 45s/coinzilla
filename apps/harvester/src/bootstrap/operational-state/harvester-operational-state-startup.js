@@ -363,7 +363,7 @@ export function createHarvesterOperationalStateCallbacks({ operationalStateStore
     recordRecoveryCycleNotCompleted,
     recordLegacyPositionReducerMixedSellReconciled,
     recordOrderSubmissionIntent,
-    validateStrategySubmissionOwnership: createHarvesterStrategySubmissionOwnershipValidator(),
+    validateStrategySubmissionOwnership,
     recordOrderSubmissionOutcome,
     recordOrderCancellationIntent,
     recordStrategyMarketControl,
