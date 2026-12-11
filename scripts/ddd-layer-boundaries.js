@@ -50,7 +50,10 @@ export function findDddLayerDependencyViolations({
     if (!sourceLayer || forbiddenSpecifiers.length === 0) {
       continue
     }
-    for (const { specifier } of extractModuleImports({\n      file,\n      source: module.source,\n    })) {
+    for (const { specifier } of extractModuleImports({
+      file,
+      source: module.source,
+    })) {
       const forbiddenSpecifier = forbiddenSpecifiers.find((candidate) =>
         specifier === candidate || specifier.startsWith(`${candidate}/`),
       )
