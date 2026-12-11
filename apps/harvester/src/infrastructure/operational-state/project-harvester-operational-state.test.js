@@ -1,6 +1,14 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { projectHarvesterOperationalState } from "./project-harvester.js"
+import { createLegacyPositionReducerAccountingError } from "../../strategies/legacy-position-reducer/index.js"
+
+function projectHarvesterOperationalStateWithCapabilities(options = {}) {
+  return projectHarvesterOperationalState({
+    ...options,
+    createLegacyPositionReducerAccountingError,
+  })
+}
 
 const sessionId = "process-session-1"
 const fingerprint = "f".repeat(64)
@@ -85,7 +93,7 @@ const orderFacts = () => [
 ]
 
 test("projects verified durable order facts into a candidate recovery projection without opening readiness", () => {
-  const result = projectHarvesterOperationalState({
+  const result = projectHarvesterOperationalStateWithCapabilities({
     records: [record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"), baseline(), started(), ...preflightFacts(), ...orderFacts()],
   })
 
@@ -115,7 +123,7 @@ test("does not replay process-lifetime operator pauses into a Operational State 
     markets: ["BTCUSDT", "ETHUSDT"],
     tradingEnabled: true,
   }, `process-started:${  sessionId}`)
-  const result = projectHarvesterOperationalState({
+  const result = projectHarvesterOperationalStateWithCapabilities({
     records: [
       record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"),
       multiMarketBaseline,
@@ -159,7 +167,7 @@ test("retains only unresolved pause and safety-blocker controls in the candidate
     reason: "UNOWNED_EXECUTION",
     evidenceDigest: blockerDigest,
   }
-  const result = projectHarvesterOperationalState({
+  const result = projectHarvesterOperationalStateWithCapabilities({
     records: [
       record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"),
       baseline(),
@@ -185,7 +193,7 @@ reason: "RECONCILED" }, "strategy-market-resumed:session:2"),
 })
 
 test("retains an unresolved account-scoped blocker as global evidence", () => {
-  const result = projectHarvesterOperationalState({
+  const result = projectHarvesterOperationalStateWithCapabilities({
     records: [
       record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"),
       baseline(),
@@ -230,7 +238,7 @@ test("requires structured operator action for user-data ACCOUNT blocker resoluti
     },
   ]
   for (const resolution of resolutions) {
-    const result = projectHarvesterOperationalState({
+    const result = projectHarvesterOperationalStateWithCapabilities({
       records: [
         record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"),
         baseline(),
@@ -272,10 +280,10 @@ test("projects canonical Legacy Position Reducer STOP only with structured OS-ac
     record(5, "SAFETY_BLOCKER_RAISED", raisedBlocker, `safety-blocker-raised:${blockerId}`),
     record(6, "SAFETY_BLOCKER_RESOLVED", resolution, `safety-blocker-resolved:${blockerId}`),
   ]
-  const structured = projectHarvesterOperationalState({
+  const structured = projectHarvesterOperationalStateWithCapabilities({
     records: recordsFor(structuredResolution),
   })
-  const legacyUnstructured = projectHarvesterOperationalState({
+  const legacyUnstructured = projectHarvesterOperationalStateWithCapabilities({
     records: recordsFor({
       blockerId,
       resolvedBy: "operator:operator-7:lpr-stop-action-001",
@@ -321,9 +329,9 @@ test("projects legacy and structured Legacy Position Reducer STOP operator actio
     record(5, "SAFETY_BLOCKER_RAISED", raisedBlocker, `safety-blocker-raised:${blockerId}`),
     record(6, "SAFETY_BLOCKER_RESOLVED", resolution, `safety-blocker-resolved:${blockerId}`),
   ]
-  const legacy = projectHarvesterOperationalState({ records: recordsFor(legacyResolution) })
-  const structured = projectHarvesterOperationalState({ records: recordsFor(structuredResolution) })
-  const invalidStructured = projectHarvesterOperationalState({ records: recordsFor({
+  const legacy = projectHarvesterOperationalStateWithCapabilities({ records: recordsFor(legacyResolution) })
+  const structured = projectHarvesterOperationalStateWithCapabilities({ records: recordsFor(structuredResolution) })
+  const invalidStructured = projectHarvesterOperationalStateWithCapabilities({ records: recordsFor({
     ...structuredResolution,
     operatorAuthMethod: "TELEGRAM",
   }) })
@@ -339,7 +347,7 @@ test("projects legacy and structured Legacy Position Reducer STOP operator actio
       }
       : entry
   )
-  const legacyUnattributed = projectHarvesterOperationalState({ records: legacyUnattributedRecords })
+  const legacyUnattributed = projectHarvesterOperationalStateWithCapabilities({ records: legacyUnattributedRecords })
 
   assert.equal(legacy.ok, true, legacy.errors?.map(({ message }) => message).join("; "))
   assert.deepEqual(legacy.data.stickySafetyBlockers, [])
@@ -370,7 +378,7 @@ test("rejects structured user-data resolution when the Legacy Position Reducer S
     resolutionReason: "Reviewed the user-data blocker evidence and confirmed its cause is fixed.",
     actionBlockerIds: [blockerId],
   }
-  const result = projectHarvesterOperationalState({
+  const result = projectHarvesterOperationalStateWithCapabilities({
     records: [
       record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"),
       baseline(),
@@ -393,7 +401,7 @@ test("keeps Legacy Position Reducer STOP reason with user-data provenance unreso
     reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
     evidenceDigest: blockerDigest,
   }
-  const result = projectHarvesterOperationalState({
+  const result = projectHarvesterOperationalStateWithCapabilities({
     records: [
       record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"),
       baseline(),
@@ -413,11 +421,11 @@ test("keeps Legacy Position Reducer STOP reason with user-data provenance unreso
 })
 
 test("fails closed for missing configuration baseline, orphan facts, or resolution without a raised blocker", () => {
-  const noBaseline = projectHarvesterOperationalState({ records: [started()] })
-  const orphan = projectHarvesterOperationalState({
+  const noBaseline = projectHarvesterOperationalStateWithCapabilities({ records: [started()] })
+  const orphan = projectHarvesterOperationalStateWithCapabilities({
     records: [record(1, "ORDER_SUBMISSION_INTENT", { clientOrderId: "orphan" })],
   })
-  const unresolved = projectHarvesterOperationalState({
+  const unresolved = projectHarvesterOperationalStateWithCapabilities({
     records: [
       record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"),
       baseline(),
@@ -439,7 +447,7 @@ test("fails closed for missing configuration baseline, orphan facts, or resoluti
 
 test("projects cancellation outcomes in a later process session against the original durable order intent", () => {
   const nextSession = "process-session-2"
-  const result = projectHarvesterOperationalState({
+  const result = projectHarvesterOperationalStateWithCapabilities({
     records: [
       record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"),
       baseline(),
@@ -583,7 +591,7 @@ function createCompletedRecoveryCycleProjectionRecords() {
 }
 test("projects a durable completed recovery cycle only after its full SELL execution fact", () => {
   const { records, cycle } = createCompletedRecoveryCycleProjectionRecords()
-  const result = projectHarvesterOperationalState({ records })
+  const result = projectHarvesterOperationalStateWithCapabilities({ records })
 
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   assert.equal(result.data.recoveryCycles.length, 1, "The durable completion fact must be projected only after the fully filled SELL.")
@@ -597,7 +605,7 @@ test("projects a durable completed recovery cycle only after its full SELL execu
 
 
 test("rejects market-history coverage facts that narrow a previously verified window", () => {
-  const result = projectHarvesterOperationalState({
+  const result = projectHarvesterOperationalStateWithCapabilities({
     records: [
       record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"),
       baseline(),
@@ -648,7 +656,7 @@ function createRecoveryCycleNotCompletedFact() {
 
 test("projects an explicit durable NOT_COMPLETED outcome for a fully filled recovery SELL", () => {
   const { records } = createCompletedRecoveryCycleProjectionRecords()
-  const result = projectHarvesterOperationalState({
+  const result = projectHarvesterOperationalStateWithCapabilities({
     records: [...records.slice(0, -1), createRecoveryCycleNotCompletedFact()],
   })
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
@@ -670,7 +678,7 @@ test("rejects a completed-cycle fact that names a different terminal SELL order"
       sellOrderBrokerOrderId: "another-broker-order",
     },
   }
-  const result = projectHarvesterOperationalState({
+  const result = projectHarvesterOperationalStateWithCapabilities({
     records: [...records.slice(0, -1), mismatchedCycle],
   })
   assert.equal(result.ok, false, "A cycle cannot be committed against a different fully filled SELL order.")
@@ -893,7 +901,7 @@ function createMixedStrategyRecoveryProjectionRecords() {
 }
 
 test("projects LPR order ownership, fills and fail-closed SELL reservations across restart candidates", () => {
-  const result = projectHarvesterOperationalState({ records: createHistoricalLprLifecycleRecords() })
+  const result = projectHarvesterOperationalStateWithCapabilities({ records: createHistoricalLprLifecycleRecords() })
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   const lifecycle = result.data.legacyPositionReducerLifecycle
   assert.equal(lifecycle.candidateOnly, true, "The LPR lifecycle projection must remain a non-executable candidate.")
@@ -920,12 +928,12 @@ test("projects LPR order ownership, fills and fail-closed SELL reservations acro
 })
 
 test("fails closed when an execution fill has no durable owned submission intent", () => {
-  const result = projectHarvesterOperationalState({ records: createHistoricalLprOrphanFillRecords() })
+  const result = projectHarvesterOperationalStateWithCapabilities({ records: createHistoricalLprOrphanFillRecords() })
   assert.equal(result.ok, false, "A fill without a preceding durable owned order intent must fail closed.")
 })
 
 test("keeps LPR BUY fills out of the Conservative recovery-cycle fill boundary for the same market", () => {
-  const result = projectHarvesterOperationalState({ records: createMixedStrategyRecoveryProjectionRecords() })
+  const result = projectHarvesterOperationalStateWithCapabilities({ records: createMixedStrategyRecoveryProjectionRecords() })
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   assert.equal(result.data.recoveryCycles.length, 1)
   assert.deepEqual(result.data.recoveryCycles[0].appliedFillIds, ["binance:BTCUSDT:recovery-trade-1"])
