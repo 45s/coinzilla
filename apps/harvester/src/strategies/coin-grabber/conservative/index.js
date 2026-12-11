@@ -13,3 +13,4 @@ export {
   createConservativeTrailingBuySymbols,
 } from "./use-cases/restore-journal-state.js"
 export { validateConservativeSubmissionOwnership } from "./domain/submission-ownership.js"
+export { createConservativeSubmissionPolicy } from "./use-cases/create-submission-policy.js"
