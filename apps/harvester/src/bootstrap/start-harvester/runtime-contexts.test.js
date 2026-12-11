@@ -26,3 +26,41 @@ nodeTest("evaluates market price and book freshness against the injected startup
   }), false, "A stale book ticker must be rejected.")
 })
 
+import { Portfolio } from "../../domain/portfolio/portfolio.js"
+import { createHarvesterPortfolioWorkflow } from "./runtime-contexts.js"
+
+nodeTest("composes strategy-owned capabilities for the trading-engine Portfolio workflow", () => {
+  const sharedState = {
+    portfolio: new Portfolio(),
+    recoveryLedgers: new Map(),
+    updateQueue: Promise.resolve(),
+  }
+  const portfolioWorkflow = createHarvesterPortfolioWorkflow({
+    startup: {
+      evaluateStrategy: () => ({ action: "NO_ACTION" }),
+      logger: {},
+    },
+    portfolio: {
+      accountRuntime: { state: sharedState },
+    },
+  })
+
+  assert.equal(portfolioWorkflow.getPortfolio(), sharedState.portfolio)
+  for (const capability of [
+    "getRecoveryLedger",
+    "updateTradingAccounting",
+    "completeRecoveryCycle",
+    "updateAggressiveTradingAccounting",
+    "getAggressiveInventoryBasisLedger",
+    "getAggressiveGridState",
+    "transitionAggressiveGridState",
+    "reconcileAggressiveGridBuyOrderTerminal",
+    "reconcileAggressiveGridSellOrderTerminal",
+  ]) {
+    assert.equal(
+      typeof portfolioWorkflow[capability],
+      "function",
+      `The trading-engine Portfolio workflow must compose ${capability}.`,
+    )
+  }
+})
