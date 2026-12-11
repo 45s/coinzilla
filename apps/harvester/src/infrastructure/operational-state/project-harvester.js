@@ -1,9 +1,5 @@
 import { toResult } from "@coinzilla/utils"
 import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
-import {
-  LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
-  LegacyPositionReducerAccountingError,
-} from "../../strategies/legacy-position-reducer/domain/recovery-seller-accounting-error.js"
 import { projectHarvesterJournalRecovery } from "../journal/project-harvester-journal-recovery.js"
 
 function isLegacyPositionReducerStrategyId(strategyId) {
@@ -419,8 +415,9 @@ const TRADING_FACT_TYPES = new Set([
   "RECOVERY_SELLER_MIXED_SELL_RECONCILED",
 ])
 
-function createOperationalProjectionState() {
+function createOperationalProjectionState({ createLegacyPositionReducerAccountingError } = {}) {
   return {
+    createLegacyPositionReducerAccountingError,
     configurationBaselines: new Map(),
     sessions: new Map(),
     seenFactIds: new Set(),
@@ -871,6 +868,22 @@ function hasMatchingLegacyPositionReducerReconciledSellIdentity({
     })
 }
 
+function makeLegacyPositionReducerAccountingError({
+  state,
+  reason,
+  message,
+  context,
+} = {}) {
+  if (typeof state.createLegacyPositionReducerAccountingError !== "function") {
+    throw new TypeError("Legacy Position Reducer projection requires its public accounting-error factory")
+  }
+  return state.createLegacyPositionReducerAccountingError({
+    reason,
+    message,
+    context,
+  })
+}
+
 function assertLegacyPositionReducerReconciledSellOrder({ data, state }) {
   const intent = state.orderIntents.get(data.sellOrderClientId)
   const orders = state.legacyPositionReducerOrdersByCycle.get(data.cycleId) ?? []
@@ -881,8 +894,9 @@ function assertLegacyPositionReducerReconciledSellOrder({ data, state }) {
     ownedOrder,
     state,
   })) {
-    throw new LegacyPositionReducerAccountingError({
-      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+    throw makeLegacyPositionReducerAccountingError({
+      state,
+      reason: "RECONCILIATION_INVALID",
       message: "Legacy Position Reducer mixed-SELL reconciliation does not match one acknowledged terminal owned SELL order",
       context: {
         marketId: data.marketId,
@@ -910,8 +924,9 @@ function assertLegacyPositionReducerReconciledFillSet({ data, state }) {
   if (!zeroFillTerminal &&
       (expectedFillIds.length === 0 ||
        JSON.stringify(expectedFillIds) !== JSON.stringify(appliedFillIds))) {
-    throw new LegacyPositionReducerAccountingError({
-      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+    throw makeLegacyPositionReducerAccountingError({
+      state,
+      reason: "RECONCILIATION_INVALID",
       message: "Legacy Position Reducer mixed-SELL reconciliation does not match the exact canonical SELL fill set",
       context: {
         marketId: data.marketId,
@@ -1462,12 +1477,12 @@ function createOperationalProjectionResult({ projected, state }) {
  * @param {object[]} options.records Verified, globally ordered Operational State Store record records.
  * @returns {object} Candidate recovery projection.
  */
-export function projectHarvesterOperationalState({ records } = {}) {
+export function projectHarvesterOperationalState({ records, createLegacyPositionReducerAccountingError } = {}) {
   try {
     if (!Array.isArray(records)) {
       throw new TypeError("Operational State Store projection requires a verified records array")
     }
-    const state = createOperationalProjectionState()
+    const state = createOperationalProjectionState({ createLegacyPositionReducerAccountingError })
     for (const [index, rawRecord] of records.entries()) {
       processOperationalStateRecord({ rawRecord,
 index,
