@@ -1,4 +1,4 @@
-import { isLegacyPositionReducerStrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId } from "../../../shared/domain/strategy-ids.js"
 
 function defer({ symbol, reason, details = {} } = {}) {
   return {
