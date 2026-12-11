@@ -573,6 +573,80 @@ function restoreOrderState({ data, marketMetadata, durablePausedMarkets, pausedM
   return state
 }
 
+function assertStrategyReplayAdapters(strategyReplayAdapters) {
+  if (!strategyReplayAdapters ||
+      typeof strategyReplayAdapters.assertLegacyPositionReducerJournalReplayDeferred !== "function" ||
+      typeof strategyReplayAdapters.replayFill !== "function" ||
+      typeof strategyReplayAdapters.replayRecoveryCycle !== "function" ||
+      typeof strategyReplayAdapters.createLegacyPositionReducerOrderOwnership !== "function" ||
+      typeof strategyReplayAdapters.createTrailingBuySymbols !== "function") {
+    throw new TypeError("Journal restoration requires complete strategy-owned replay adapters")
+  }
+}
+
+function createRestoredJournalState({
+  projection,
+  marketMetadata,
+  strategyReplayAdapters,
+}) {
+  const validated = validateProjectionData({
+    projection,
+    marketMetadata,
+    strategyReplayAdapters,
+  })
+  const { data, stickySafetyBlockers, recoveryCycleEvaluations } = validated
+  const events = createPortfolioEvents({ data })
+  const replayState = replayPortfolioEvents({
+    events,
+    marketMetadata,
+    strategyReplayAdapters,
+  })
+  const { durablePausedMarkets, pausedMarkets } = createPausedMarketState({
+    data,
+    stickySafetyBlockers,
+    recoveryCycleEvaluations,
+    marketMetadata,
+  })
+  const orderState = restoreOrderState({
+    data,
+    marketMetadata,
+    durablePausedMarkets,
+    pausedMarkets,
+    strategyReplayAdapters,
+  })
+  const trailingBuySymbols = strategyReplayAdapters.createTrailingBuySymbols({
+    completedCycleSequenceBySymbol: replayState.completedCycleSequenceBySymbol,
+    trailingBuySequenceBySymbol: replayState.trailingBuySequenceBySymbol,
+  })
+  const orderRegistry = new OrderRegistry({
+    orders: orderState.restoredOrders,
+    ownerships: orderState.restoredOwnerships,
+  })
+  return Object.freeze({
+    portfolio: replayState.portfolio,
+    recoveryLedgers: replayState.recoveryLedgers,
+    legacyPositionReducerBuyExecutionByCycle: replayState.legacyPositionReducerBuyExecutionByCycle,
+    orderRegistry,
+    journalFills: Object.freeze([...data.fills]),
+    stickySafetyBlockers: Object.freeze([...stickySafetyBlockers]),
+    recoveryCycleEvaluations: Object.freeze([...recoveryCycleEvaluations]),
+    accountSnapshots: Object.freeze([...(data.accountSnapshots ?? [])]),
+    openOrderSnapshots: Object.freeze([...(data.openOrderSnapshots ?? [])]),
+    sessions: Object.freeze([...(data.sessions ?? [])]),
+    marketHistoryCoverage: Object.freeze([...(data.marketHistoryCoverage ?? [])]),
+    pausedMarkets,
+    durablePausedMarkets,
+    recoveryManagedPausedMarkets: orderState.recoveryManagedPausedMarkets,
+    recoveryManagedCancellationClientOrderIds: orderState.recoveryManagedCancellationClientOrderIds,
+    unrequestedTerminalOrderClientIds: orderState.unrequestedTerminalOrderClientIds,
+    replacementIntents: orderState.replacementIntents,
+    trailingBuyRepriceIntents: orderState.trailingBuyRepriceIntents,
+    completedOrderClientIds: replayState.completedOrderClientIds,
+    trailingBuySymbols,
+    requiresExchangeReconciliation: data.requiresExchangeReconciliation === true,
+  })
+}
+
 /**
  * Rehydrate immutable domain values from a validated recovery projection.
  * This function is offline and performs no broker calls or exchange mutations.
@@ -585,70 +659,12 @@ export function restoreHarvesterJournalState({
   strategyReplayAdapters,
 } = {}) {
   try {
-    if (!strategyReplayAdapters ||
-        typeof strategyReplayAdapters.assertLegacyPositionReducerJournalReplayDeferred !== "function" ||
-        typeof strategyReplayAdapters.replayFill !== "function" ||
-        typeof strategyReplayAdapters.replayRecoveryCycle !== "function" ||
-        typeof strategyReplayAdapters.createLegacyPositionReducerOrderOwnership !== "function" ||
-        typeof strategyReplayAdapters.createTrailingBuySymbols !== "function") {
-      throw new TypeError("Journal restoration requires complete strategy-owned replay adapters")
-    }
-    const validated = validateProjectionData({
-      projection,
-      marketMetadata,
-      strategyReplayAdapters,
-    })
-    const { data, stickySafetyBlockers, recoveryCycleEvaluations } = validated
-    const events = createPortfolioEvents({ data })
-    const replayState = replayPortfolioEvents({
-      events,
-      marketMetadata,
-      strategyReplayAdapters,
-    })
-    const { durablePausedMarkets, pausedMarkets } = createPausedMarketState({
-      data,
-      stickySafetyBlockers,
-      recoveryCycleEvaluations,
-      marketMetadata,
-    })
-    const orderState = restoreOrderState({
-      data,
-      marketMetadata,
-      durablePausedMarkets,
-      pausedMarkets,
-      strategyReplayAdapters,
-    })
-    const trailingBuySymbols = strategyReplayAdapters.createTrailingBuySymbols({
-      completedCycleSequenceBySymbol: replayState.completedCycleSequenceBySymbol,
-      trailingBuySequenceBySymbol: replayState.trailingBuySequenceBySymbol,
-    })
-    const orderRegistry = new OrderRegistry({
-      orders: orderState.restoredOrders,
-      ownerships: orderState.restoredOwnerships,
-    })
+    assertStrategyReplayAdapters(strategyReplayAdapters)
     return toResult({
-      data: Object.freeze({
-        portfolio: replayState.portfolio,
-        recoveryLedgers: replayState.recoveryLedgers,
-        legacyPositionReducerBuyExecutionByCycle: replayState.legacyPositionReducerBuyExecutionByCycle,
-        orderRegistry,
-        journalFills: Object.freeze([...data.fills]),
-        stickySafetyBlockers: Object.freeze([...stickySafetyBlockers]),
-        recoveryCycleEvaluations: Object.freeze([...recoveryCycleEvaluations]),
-        accountSnapshots: Object.freeze([...(data.accountSnapshots ?? [])]),
-        openOrderSnapshots: Object.freeze([...(data.openOrderSnapshots ?? [])]),
-        sessions: Object.freeze([...(data.sessions ?? [])]),
-        marketHistoryCoverage: Object.freeze([...(data.marketHistoryCoverage ?? [])]),
-        pausedMarkets,
-        durablePausedMarkets,
-        recoveryManagedPausedMarkets: orderState.recoveryManagedPausedMarkets,
-        recoveryManagedCancellationClientOrderIds: orderState.recoveryManagedCancellationClientOrderIds,
-        unrequestedTerminalOrderClientIds: orderState.unrequestedTerminalOrderClientIds,
-        replacementIntents: orderState.replacementIntents,
-        trailingBuyRepriceIntents: orderState.trailingBuyRepriceIntents,
-        completedOrderClientIds: replayState.completedOrderClientIds,
-        trailingBuySymbols,
-        requiresExchangeReconciliation: data.requiresExchangeReconciliation === true,
+      data: createRestoredJournalState({
+        projection,
+        marketMetadata,
+        strategyReplayAdapters,
       }),
     })
   } catch (error) {
