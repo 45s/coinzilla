@@ -1230,3 +1230,6 @@ An order-event adapter that has no terminal reconciliation policy returns a neut
 
 
 Strict function-length and object-layout rules are preserved in the strategy order-event adapters by extracting terminal reconciliation and fill application helpers; the shared workflow likewise delegates adapter invocation through a bounded helper.
+
+
+The strategy-owned adapter registry and fact-validator registry are both strict-lint compliant; all strategy-specific selection remains in shared bootstrap composition, not in shared application policy.

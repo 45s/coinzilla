@@ -29,18 +29,29 @@ test("allocates Aggressive SELL fills from the originating inventory lot", async
   const ownership = {
     inventoryLotId: "buy-fill-1",
   }
-  await adapter.applyExecutionFill({ fill, order, ownership })
+  await adapter.applyExecutionFill({
+    fill,
+    order,
+    ownership,
+  })
   assert.deepEqual(accounted.allocations, [{ inventoryLotId: "buy-fill-1" }], "Aggressive SELL accounting must consume allocations from the exact originating BUY-fill lot.")
 })
 
 test("reconciles Aggressive terminal grid orders and fails closed when reconciliation is unavailable", async () => {
   const reconciled = []
   const paused = []
-  const state = { reconciledTerminalOrderClientIds: new Set() }
+  const state = {
+    reconciledTerminalOrderClientIds: new Set(),
+  }
   const adapter = createAggressiveOrderEventAdapter({
     reconcileAggressiveGridBuyOrderTerminal: async (input) => {
       reconciled.push(input)
-      return { ok: true, data: { applied: true } }
+      return {
+        ok: true,
+        data: {
+          applied: true,
+        },
+      }
     },
   })
   const order = {
@@ -52,7 +63,9 @@ test("reconciles Aggressive terminal grid orders and fails closed when reconcili
     state,
     pause: async (input) => paused.push(input),
     order,
-    ownership: { purpose: "GRID_BUY" },
+    ownership: {
+      purpose: "GRID_BUY",
+    },
     canonicalFills: [],
   })
   assert.equal(result.ok, true, "Aggressive terminal BUY reconciliation must return the strategy-owned accounting result.")
