@@ -3,6 +3,8 @@ import nodeTest from "node:test"
 
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createSubmissionGate } from "./create-submission-gate.js"
+import { createConservativeSubmissionPolicy } from "../strategies/coin-grabber/conservative/index.js"
+import { createLegacyPositionReducerSubmissionPolicy } from "../strategies/legacy-position-reducer/index.js"
 
 const test = (...args) => {
   const [name, ...testArgs] = args
@@ -11,6 +13,10 @@ const test = (...args) => {
 
 function createDependencies({ recoverySubmissionAllowed = false } = {}) {
   return {
+    strategySubmissionPolicies: {
+      [StrategyId.COIN_GRABBER]: createConservativeSubmissionPolicy(),
+      [StrategyId.LEGACY_POSITION_REDUCER]: createLegacyPositionReducerSubmissionPolicy(),
+    },
     state: {
       shutdownBuyGate: true,
       paused: new Set(),
