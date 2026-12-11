@@ -1143,3 +1143,8 @@ The account Portfolio composition is also moving into `src/shared/bootstrap/crea
 ## 2026-12-11 strategy-move regression follow-up
 
 Exact-head Windows Scenario Runner and Harvester startup regressions exposed one remaining production import of the moved Aggressive shutdown participant under the former shared bootstrap path. The consumer now resolves that capability through the Aggressive strategy public entrypoint. This is an ownership/import correction only; shutdown participant behavior, ordering, blockers, and cleanup semantics are unchanged. The same CI run also exposed a stale Conservative fixture that now receives the shared public transition evaluator through its test composition; no trading policy was changed.
+
+
+## 2026-12-11 public evaluator export correction
+
+The Windows production-flow scenario runner then exposed an ESM named-export mismatch: shared composition requested the Conservative implementation's private symbol name from its public index, while the index intentionally exposes the normalized `createLatestTransitionEvaluator` contract. Shared composition now imports that public symbol under its local Conservative alias. This preserves the strategy public API and changes no decision policy or trading behavior.
