@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import * as shared from "./start-harvester-test-support.js"
 import { runRecoverySellerApplicationScenario } from "../scenarios/recovery-seller/runners/run-application-scenario.js"
 import { legacyPositionReducerSharedMarketVolatilityScenario } from "../scenarios/recovery-seller/shared-market-volatility/configuration-conflict/scenario.js"
-import { createSubmissionGate } from "../../src/use-cases/create-submission-gate.js"
+import { createSubmissionGate } from "../../src/shared/application/create-submission-gate.js"
 import { resolveHarvesterOptions } from "../../src/bootstrap/config/resolve-harvester-options.js"
 
 const { appConfig, createBroker, makeVolatilityReadyBroker, binanceEnv, startHarvesterForTest, createTwoMarketStartupConfig } = shared

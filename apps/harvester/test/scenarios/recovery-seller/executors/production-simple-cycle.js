@@ -14,7 +14,7 @@ import { addDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzil
 import { createSubmissionGate } from "../../../../src/shared/application/create-submission-gate.js"
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
 import { createLegacyPositionReducerActionAuthorizer } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js"
-import { isPostOnlyOrderCrossing } from "../../../../src/use-cases/conservative-trading-engine.js"
+import { isPostOnlyOrderCrossing } from "../../../../src/strategies/coin-grabber/conservative/index.js"
 import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
 import tokenSpecification from "../../../../token-specification.json" with { type: "json" }
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"

@@ -11,7 +11,7 @@ import {
 import { toResult } from "@coinzilla/utils"
 import { AccountSnapshot } from "../src/domain/account/account-snapshot.js"
 import { projectHarvesterJournalRecovery } from "../src/infrastructure/journal/project-harvester-journal-recovery-with-deferrals.js"
-import { restoreHarvesterJournalState } from "../src/use-cases/restore-harvester-journal-state.js"
+import { restoreHarvesterJournalState } from "../src/shared/application/restore-harvester-journal-state.js"
 
 function requireObject({ value, field }) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
