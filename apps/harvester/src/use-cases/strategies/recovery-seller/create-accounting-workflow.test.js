@@ -20,7 +20,7 @@ import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
 } from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "./create-accounting-workflow.js"
-import { createPortfolioWorkflow } from "../../create-portfolio-workflow.js"
+import { createConservativePortfolioWorkflow } from "../../../../test-support/conservative-portfolio-workflow.js"
 
 const baseAsset = new Asset({
   id: "binance:ZRO",
@@ -1509,7 +1509,7 @@ function createSharedAccountWorkflowFixture() {
     legacyPositionReducerBuyExecutionByCycle: new Map(),
     updateQueue: Promise.resolve(),
   }
-  const conservative = createPortfolioWorkflow({
+  const conservative = createConservativePortfolioWorkflow({
     sharedState,
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: {},
@@ -1835,7 +1835,7 @@ async function assertConcurrentStrategyAccounting({ recoveryMarket, conservative
     legacyPositionReducerBuyExecutionByCycle: new Map(),
     updateQueue: Promise.resolve(),
   }
-  const conservative = createPortfolioWorkflow({
+  const conservative = createConservativePortfolioWorkflow({
     sharedState,
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: {},

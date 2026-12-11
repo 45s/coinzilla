@@ -24,7 +24,10 @@ function evaluateStrategyWithPortfolioState({ state, evaluateStrategy, logger, i
     }),
     recoveryLedger: createRecoveryLedgerLogSummary({ recoveryLedger }),
   })
-  const decision = evaluateStrategy(input)
+  const decision = evaluateStrategy({
+    ...input,
+    recoveryLedger,
+  })
   logger.debug?.({
     message: "Strategy evaluation result",
     symbol: input.marketPrice?.symbol,
