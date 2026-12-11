@@ -49,7 +49,7 @@ The LPR bounded context is named `legacy-position-reducer` in source, public API
 
 ---
 
-# Harvester Architecture
+## Harvester Architecture
 
 > **Audit companion:** See [DDD and Clean Architecture Audit](./DDD_CLEAN_ARCHITECTURE_AUDIT.md) for the source-based assessment, scorecard, current architectural risks, and sequenced follow-up roadmap. The audit is pinned to the source revision stated in that report; it is not a live status feed. The roadmap remains authoritative for delivery priority and implementation status.
 >
