@@ -51,23 +51,19 @@ export function createAggressiveGridStateWorkflow({ state, enqueueTransition } =
       transition,
     })
     return enqueueTransition(() => {
-        const gridStates = getAggressiveGridStates({
-          state,
-        })
-        const currentState = gridStates.get(marketId) ??
-          createAggressiveGridRuntimeState({
-            gridDepth,
-          })
-        if (currentState.gridDepth !== gridDepth) {
-          throw new Error("Aggressive grid state gridDepth cannot change during an active account market state")
-        }
-        const nextState = transition(currentState)
-        if (!nextState || typeof nextState !== "object" ||
-          !Object.isFrozen(nextState) || nextState.gridDepth !== gridDepth) {
-          throw new TypeError("Aggressive grid state transition must return an immutable state with matching gridDepth")
-        }
-        gridStates.set(marketId, nextState)
-        return nextState
+      const gridStates = getAggressiveGridStates({ state })
+      const currentState = gridStates.get(marketId) ??
+        createAggressiveGridRuntimeState({ gridDepth })
+      if (currentState.gridDepth !== gridDepth) {
+        throw new Error("Aggressive grid state gridDepth cannot change during an active account market state")
+      }
+      const nextState = transition(currentState)
+      if (!nextState || typeof nextState !== "object" ||
+        !Object.isFrozen(nextState) || nextState.gridDepth !== gridDepth) {
+        throw new TypeError("Aggressive grid state transition must return an immutable state with matching gridDepth")
+      }
+      gridStates.set(marketId, nextState)
+      return nextState
     })
   }
   const getAggressiveGridState = ({ marketId } = {}) => {

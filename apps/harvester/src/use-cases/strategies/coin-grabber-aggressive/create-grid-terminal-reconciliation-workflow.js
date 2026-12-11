@@ -6,7 +6,6 @@ import {
   createAggressiveSellAllocationFingerprint,
 } from "../../../domain/strategies/aggressive/aggressive-inventory-basis.js"
 import { resolveAggressiveSellFillAllocations } from "../../../domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js"
-import { createFillFingerprint } from "../../../domain/fills/fill-fingerprint.js"
 import {
   closeAggressiveGridActiveLot,
   createAggressiveGridRuntimeState,
@@ -16,63 +15,10 @@ import {
 } from "../../../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { createPositionLogSummary } from "../../../application/logging/trading-state-log-summary.js"
 import { getAggressiveInventoryBasisLedgers, getAggressiveGridStates } from "./create-grid-state-workflow.js"
-
-const aggressiveGridTerminalOrdersBySharedState = new WeakMap()
-
-function getAggressiveGridTerminalOrders({ state } = {}) {
-  if (state.aggressiveGridTerminalOrders instanceof Map) {
-    return state.aggressiveGridTerminalOrders
-  }
-  let orders = aggressiveGridTerminalOrdersBySharedState.get(state)
-  if (!orders) {
-    orders = new Map()
-    aggressiveGridTerminalOrdersBySharedState.set(state, orders)
-  }
-  return orders
-}
-
-function createAggressiveGridTerminalOrderFingerprint({ order, canonicalFills } = {}) {
-  const fillFingerprints = canonicalFills
-    .map((fill) => createFillFingerprint({ fill }))
-    .sort()
-  return JSON.stringify({
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: order.brokerOrderId,
-    marketId: order.market.id,
-    side: order.side,
-    status: order.status,
-    executedQuantity: order.executedQuantity.amount,
-    fillFingerprints,
-  })
-}
-
-function resolveAggressiveGridTerminalOrderReplay({
-  state,
-  order,
-  canonicalFills,
-} = {}) {
-  const terminalOrders = getAggressiveGridTerminalOrders({ state })
-  const fingerprint = createAggressiveGridTerminalOrderFingerprint({
-    order,
-    canonicalFills,
-  })
-  const existing = terminalOrders.get(order.clientOrderId)
-  if (existing) {
-    if (existing.fingerprint !== fingerprint) {
-      throw new Error("GC grid terminal order replay conflicts with previously reconciled fill history")
-    }
-    return {
-      terminalOrders,
-      fingerprint,
-      existing,
-    }
-  }
-  return {
-    terminalOrders,
-    fingerprint,
-    existing: undefined,
-  }
-}
+import {
+  getAggressiveGridTerminalOrders,
+  resolveAggressiveGridTerminalOrderReplay,
+} from "./create-grid-terminal-order-state.js"
 
 function hasValidAggressiveGridBuyTerminalOrder({
   order,
@@ -471,48 +417,46 @@ function reconcileAggressiveGridSellTerminalState({
 
 function createAggressiveGridBuyTerminalOperation({ state, enqueueTransition } = {}) {
   return ({ order, ownership, canonicalFills } = {}) => enqueueTransition(() => {
-      try {
-        const gridState = reconcileAggressiveGridBuyTerminalState({
-          state,
-          order,
-          ownership,
-          canonicalFills,
-        })
-        return toResult({
-          data: {
-            reconciled: true,
-            reservedQuote: gridState.reservedQuote,
-            occupiedLevels: gridState.occupiedLevels,
-          },
-        })
-      } catch (error) {
-        return toResult({ error })
-      }
-    },
+    try {
+      const gridState = reconcileAggressiveGridBuyTerminalState({
+        state,
+        order,
+        ownership,
+        canonicalFills,
+      })
+      return toResult({
+        data: {
+          reconciled: true,
+          reservedQuote: gridState.reservedQuote,
+          occupiedLevels: gridState.occupiedLevels,
+        },
+      })
+    } catch (error) {
+      return toResult({ error })
+    }
   })
 }
 
 function createAggressiveGridSellTerminalOperation({ state, enqueueTransition } = {}) {
   return ({ order, ownership, canonicalFills } = {}) => enqueueTransition(() => {
-      try {
-        const result = reconcileAggressiveGridSellTerminalState({
-          state,
-          order,
-          ownership,
-          canonicalFills,
-        })
-        return toResult({
-          data: {
-            reconciled: true,
-            lotClosed: result.lotClosed,
-            remainingBaseQuantity: result.remainingBaseQuantity,
-            occupiedLevels: result.gridState.occupiedLevels,
-          },
-        })
-      } catch (error) {
-        return toResult({ error })
-      }
-    },
+    try {
+      const result = reconcileAggressiveGridSellTerminalState({
+        state,
+        order,
+        ownership,
+        canonicalFills,
+      })
+      return toResult({
+        data: {
+          reconciled: true,
+          lotClosed: result.lotClosed,
+          remainingBaseQuantity: result.remainingBaseQuantity,
+          occupiedLevels: result.gridState.occupiedLevels,
+        },
+      })
+    } catch (error) {
+      return toResult({ error })
+    }
   })
 }
 

@@ -307,7 +307,8 @@
       "src/use-cases/strategies/coin-grabber-conservative/create-recovery-cycle-workflow.test.js",
       "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.test.js",
       "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.test.js",
-      "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.test.js"
+      "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.test.js",
+      "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js"
     ]
   },
   "scripts": {
