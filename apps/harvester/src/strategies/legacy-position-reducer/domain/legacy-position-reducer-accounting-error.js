@@ -75,4 +75,3 @@ export function createLegacyPositionReducerAccountingError({
 }
 
 // Historical source-level API compatibility; persisted identity is normalized separately.
-export { LegacyPositionReducerAccountingError as RecoverySellerAccountingError }
