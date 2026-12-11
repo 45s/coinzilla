@@ -177,7 +177,6 @@ For per-case folders, the strategy registry must discover canonical `scenario.js
 - These modules are not independent transaction owners. All financial/accounting mutations must execute through the one shared account `updateQueue`; durable execution-fill and terminal mixed-SELL reconciliation facts must commit before the corresponding in-memory Portfolio/RecoveryLedger/reservation publication. Cycle-state/snapshot reads may refresh only the derived cycle-state cache, as in the pre-existing projection contract; they must never publish financial accounting state outside the queue.
 - Preserve canonical order/Position/cycle ownership, duplicate replay behavior, exact decimal accounting, and fail-closed unknown or incomplete reconciliation evidence. Never add a second queue or independently committing sub-workflow.
 
-
 ## Strategy-first DDD ownership — issue #2106
 
 The intended architecture is strategy-first, not merely `src/use-cases/strategies/*`. Each strategy owns its complete DDD context under `src/strategies/`:
