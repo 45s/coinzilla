@@ -8,6 +8,10 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { createRecoverySellCancellationWorkflow } from "./create-recovery-sell-cancellation-workflow.js"
+import {
+  canReconcileLegacyPositionReducerUnknownSell,
+  validateLegacyPositionReducerRecoverySellCancellationScope,
+} from "../../strategies/legacy-position-reducer/index.js"
 
 function createHarness({ order, expectedMarketId = "ADAUSDT" } = {}) {
   const calls = []
@@ -32,6 +36,8 @@ function createHarness({ order, expectedMarketId = "ADAUSDT" } = {}) {
     }),
   }
   const workflow = createRecoverySellCancellationWorkflow({
+    allowUnknownOrderReconciliation: canReconcileLegacyPositionReducerUnknownSell,
+    validateCancellationScope: validateLegacyPositionReducerRecoverySellCancellationScope,
     getOwnedActiveOrders: ({ state: queryState, marketId: requestedMarketId }) => {
       assert.equal(queryState, state)
       assert.equal(requestedMarketId, expectedMarketId)
@@ -46,7 +52,7 @@ function createHarness({ order, expectedMarketId = "ADAUSDT" } = {}) {
   }
 }
 
-nodeTest("RS recovery SELL cancellation fails closed without Position and cycle ownership", async () => {
+nodeTest("LPR recovery SELL cancellation fails closed without Position and cycle ownership", async () => {
   const order = {
     side: "SELL",
     status: "OPEN",
@@ -64,9 +70,9 @@ nodeTest("RS recovery SELL cancellation fails closed without Position and cycle 
 
   assert.equal(result.ok, false)
   assert.equal(calls.some((call) => call.type === "pause" &&
-    call.event.reason === "RS_RECOVERY_SELL_CANCELLATION_OWNERSHIP_UNAVAILABLE"), true)
+    call.event.reason === "LEGACY_POSITION_REDUCER_RECOVERY_SELL_CANCELLATION_OWNERSHIP_UNAVAILABLE"), true)
   assert.equal(calls.some((call) => call.type === "log"), false,
-    "An unscoped RS cancellation must stop before selecting or logging any SELL order.")
+    "An unscoped LPR cancellation must stop before selecting or logging any SELL order.")
 })
 
 nodeTest("recovery SELL cancellation returns zero when no owned active SELL orders exist", async () => {
