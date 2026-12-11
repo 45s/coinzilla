@@ -1,4 +1,4 @@
-import { normalizeStrategyId, StrategyId } from "../domain/strategy-ids.js"
+import { normalizeStrategyId } from "../domain/strategy-ids.js"
 import { compareDecimal } from "@coinzilla/utils"
 import {
   createVolatilityProtectionState,
@@ -235,25 +235,6 @@ function isShutdownRecoverySubmission({ dependencies, order, purpose, strategyPo
     strategyPolicy?.isRecoverySell?.({ order, purpose }) === true
 }
 
-function getShutdownSubmissionBlocker({ dependencies, order, symbol, shutdownRecoverySubmission } = {}) {
-  if (dependencies.state.shutdownBuyGate !== true) {
-    return null
-  }
-  if (order.side === "BUY") {
-    return defer({
-      symbol,
-      reason: "CONSERVATIVE_SHUTDOWN_BUY_GATE_ACTIVE",
-    })
-  }
-  if (!shutdownRecoverySubmission) {
-    return defer({
-      symbol,
-      reason: "CONSERVATIVE_SHUTDOWN_RECOVERY_SELL_ONLY",
-    })
-  }
-  return null
-}
-
 function createSubmissionContext({ dependencies, order, purpose, ownership, symbol, shutdownRecoverySubmission, strategyPolicy } = {}) {
   return {
     symbol,
@@ -331,12 +312,12 @@ export function createSubmissionGate(dependencies = {}) {
       purpose,
       strategyPolicy,
     })
-    const shutdownBlocker = getShutdownSubmissionBlocker({
+    const shutdownBlocker = strategyPolicy?.getShutdownSubmissionBlocker?.({
       dependencies,
       order,
       symbol,
       shutdownRecoverySubmission,
-    })
+    }) ?? null
     if (shutdownBlocker) {
       return shutdownBlocker
     }
