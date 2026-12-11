@@ -673,7 +673,7 @@
       "sourceModules": [
         "src/strategies/coin-grabber/conservative/domain/strategy.js",
         "src/strategies/coin-grabber/conservative/use-cases/trading-engine.js",
-        "src/use-cases/create-submission-gate.js",
+        "src/shared/application/create-submission-gate.js",
         "src/strategies/coin-grabber/conservative/domain/state-predicates.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-recovery-sell-cancellation-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-trailing-buy-cancellation-workflow.js",
@@ -708,27 +708,27 @@
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "blocks a second Conservative recovery SELL while its Position has an active order reservation",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "allows the current PENDING recovery SELL through its post-registration gate recheck",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "does not treat a Legacy Position Reducer order as a Conservative Position reservation",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "releases the Conservative recovery SELL reservation after terminal order transitions",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "blocks a Conservative-owned active SELL when its persisted Position identity is stale or absent",
           "kind": "failure"
         },
@@ -768,22 +768,22 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "blocks a Conservative BUY while the Position still has active recovery inventory",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "blocks a Conservative BUY after SELL proceeds recover cost but before cycle completion resets the Position",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "allows a Conservative BUY only after recovery basis and cycle totals have been reset",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "does not apply the Conservative recovery BUY gate to Legacy Position Reducer orders",
           "kind": "normal"
         },
@@ -828,7 +828,7 @@
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "blocks a Conservative BUY while an owned recovery SELL remains active after accounting totals reset",
           "kind": "failure"
         },
@@ -898,17 +898,17 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "blocks a Conservative BUY while RecoveryLedger buyCost remains non-zero after Position reset",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "fails closed when Conservative recovery admission dependencies are unavailable",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "fails closed when Conservative recovery admission accounting contains an invalid decimal",
           "kind": "failure"
         },
@@ -1799,12 +1799,12 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "blocks a BUY when a durable account-scoped safety blocker is active",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "an account safety blocker overrides every order path, including shutdown recovery SELL",
           "kind": "failure"
         },
@@ -1839,7 +1839,7 @@
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "market-scoped strategy safety pause blocks only its symbol and preserves the recovery SELL exception",
           "kind": "normal"
         },
@@ -1874,12 +1874,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "fails closed when Legacy Position Reducer STOP BUY gate is active but SELL persistence gate is unavailable",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-submission-gate.test.js",
+          "path": "src/shared/application/create-submission-gate.test.js",
           "name": "blocks Legacy Position Reducer submission while SELL persistence gate is active even if BUY gate is clear",
           "kind": "failure"
         },
@@ -6458,7 +6458,7 @@
       }
     },
     {
-      "path": "src/use-cases/create-submission-gate.js",
+      "path": "src/shared/application/create-submission-gate.js",
       "baseline": {
         "lines": 90.67,
         "branches": 92.22,
