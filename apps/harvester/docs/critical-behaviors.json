@@ -2660,7 +2660,7 @@
         "src/infrastructure/operational-state/project-harvester.js",
         "src/shared/bootstrap/create-harvester-order-event-context.js",
         "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
-        "src/strategies/legacy-position-reducer/domain/recovery-seller-transition-error.js",
+        "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.js",
         "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js",
         "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js"
       ],
@@ -4542,7 +4542,7 @@
         "src/strategies/legacy-position-reducer/domain/cycle-state.js",
         "src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js",
         "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-accounting-error.js",
-        "src/strategies/legacy-position-reducer/domain/recovery-seller-transition-error.js",
+        "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.js",
         "src/use-cases/create-user-data-event-transition.js",
         "src/use-cases/order-event-workflow.js",
         "src/use-cases/reconcile-owned-orders.js",
@@ -6117,7 +6117,7 @@
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
-      "path": "src/strategies/legacy-position-reducer/domain/recovery-seller-transition-error.js",
+      "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.js",
       "baseline": {
         "lines": 100,
         "branches": 81.82,
