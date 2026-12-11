@@ -1,5 +1,9 @@
 // Public API for the Legacy Position Reducer bounded context.
 export {
+  LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
+  LegacyPositionReducerAccountingError,
+} from "./domain/recovery-seller-accounting-error.js"
+export {
   createLegacyPosition,
   createLegacyPositionAccounting,
   calculateLegacySellQuantity,
