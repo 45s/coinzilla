@@ -1,6 +1,6 @@
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { createPositionId } from "../../../../domain/portfolio/position.js"
-import { validateStrategySubmissionOwnership } from "../../../../domain/orders/recovery-seller-submission-ownership.js"
+import { validateConservativeSubmissionOwnership } from "../domain/submission-ownership.js"
 import {
   classifySubmissionFailure,
   refreshFiltersAfterDefiniteBrokerRejection,
@@ -18,7 +18,7 @@ import { logOrderLifecycle } from "../../../../application/logging/order-lifecyc
 function resolvePendingOrderOwnership({ order, purpose, ownership } = {}) {
   const resolvedPurpose = ownership?.purpose ?? purpose ??
     (order.side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL")
-  return validateStrategySubmissionOwnership({
+  return validateConservativeSubmissionOwnership({
     order,
     purpose: resolvedPurpose,
     ownership: {
