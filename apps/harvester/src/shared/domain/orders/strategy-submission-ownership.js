@@ -23,7 +23,7 @@ function requireOwnership({ purpose, ownership }) {
         (typeof ownership[field] !== "string" ||
          ownership[field].trim().length === 0 ||
          ownership[field].length > IDENTIFIER_MAX_LENGTH)) {
-      throw new TypeError("Submission ownership " + field + " must be a valid identifier")
+      throw new TypeError(`Submission ownership ${field} must be a valid identifier`)
     }
   }
 }
@@ -44,15 +44,21 @@ export function createStrategySubmissionOwnershipValidator({ validatorsByStrateg
       }
       return undefined
     }
-    requireOwnership({ purpose, ownership })
-    requireOrderIdentity({ order, ownership })
+    requireOwnership({
+      purpose,
+      ownership,
+    })
+    requireOrderIdentity({
+      order,
+      ownership,
+    })
     const strategyId = normalizeStrategyId({
       strategyId: ownership.strategyId,
       errorMessage: "Submission ownership requires a supported strategy identity",
     })
     const validator = validators[strategyId]
     if (typeof validator !== "function") {
-      throw new TypeError("Submission ownership has no registered policy for strategy " + strategyId)
+      throw new TypeError(`Submission ownership has no registered policy for strategy ${strategyId}`)
     }
     return validator({
       order,
