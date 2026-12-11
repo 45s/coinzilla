@@ -218,11 +218,7 @@ export class ScenarioRunnerComponent {
   }
 
   scenarioOptionLabel(item: ScenarioCatalogEntry): string {
-    const graphScenarioMatch = /^([A-Z][A-Z0-9]*)-RUNTIME-GRAPH-(\d+)$/.exec(item.id);
-    const shortId = graphScenarioMatch
-      ? `${graphScenarioMatch[1]}${graphScenarioMatch[2].padStart(3, '0')}`
-      : item.id;
-    return `${shortId} — ${item.name}`;
+    return `${item.id} — ${item.name}`;
   }
 
   getScenarioField(value: unknown, field: string): unknown {
