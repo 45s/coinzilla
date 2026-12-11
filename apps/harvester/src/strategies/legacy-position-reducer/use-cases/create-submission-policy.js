@@ -17,13 +17,10 @@ const LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS = Object.freeze({
   RECOVERY_SELL_ONLY: "RECOVERY_SELLER_STOP_RECOVERY_SELL_ONLY",
 })
 
-// Compatibility boundary: accept historical callback names only when canonical callbacks are absent.
 function readLegacyPositionReducerStopAdmissionState(dependencies) {
   return {
-    sellAdmissionBlocked: dependencies.isLegacyPositionReducerSellAdmissionBlocked?.() ??
-      dependencies.isRecoverySellerSellAdmissionBlocked?.(),
-    buyAdmissionBlocked: dependencies.isLegacyPositionReducerBuyAdmissionBlocked?.() ??
-      dependencies.isRecoverySellerBuyAdmissionBlocked?.(),
+    sellAdmissionBlocked: dependencies.isLegacyPositionReducerSellAdmissionBlocked?.(),
+    buyAdmissionBlocked: dependencies.isLegacyPositionReducerBuyAdmissionBlocked?.(),
   }
 }
 
