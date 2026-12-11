@@ -7,7 +7,7 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { assertDecimalString, compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
+import { assertDecimalString, compareDecimal, toResult } from "@coinzilla/utils"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../domain/orders/order-registry.js"
 
@@ -306,12 +306,35 @@ function createPortfolioEvents({ data }) {
   return portfolioEvents
 }
 
-function replayFillEvent({ item, sequence, market, state, strategyReplayAdapters }) {
+function replayFillEvent({
+        item,
+        sequence,
+        market,
+        state,
+        strategyReplayAdapters,
+      }) {
   const fill = restoreFill({ data: item, market })
-  strategyReplayAdapters.replayFill({ item, fill, sequence, market, state })
+  strategyReplayAdapters.replayFill({
+    item,
+    fill,
+    sequence,
+    market,
+    state,
+  })
 }
-function replayRecoveryCycleEvent({ item, sequence, market, state, strategyReplayAdapters }) {
-  strategyReplayAdapters.replayRecoveryCycle({ item, sequence, market, state })
+function replayRecoveryCycleEvent({
+      item,
+      sequence,
+      market,
+      state,
+      strategyReplayAdapters,
+    }) {
+  strategyReplayAdapters.replayRecoveryCycle({
+    item,
+    sequence,
+    market,
+    state,
+  })
 }
 function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters }) {
   const state = {
@@ -324,8 +347,10 @@ function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters 
   }
   for (const event of events) {
     const { value: item, sequence, type } = event
-    const market = requireMarket({ marketMetadata, 
-      symbol: item.symbol })
+    const market = requireMarket({
+      marketMetadata,
+      symbol: item.symbol,
+    })
     if (type === "fill") {
       replayFillEvent({ item, sequence, market, state, strategyReplayAdapters })
       continue
@@ -519,7 +544,9 @@ function restoreOrderState({ data, marketMetadata, durablePausedMarkets, pausedM
       market,
     }))
     const ownership = strategyReplayAdapters.createLegacyPositionReducerOrderOwnership({ order })
-    if (ownership) state.restoredOwnerships.push(ownership)
+    if (ownership) {
+      state.restoredOwnerships.push(ownership)
+    }
     markRecoveryManagedCancellation({
       order,
       state,
@@ -537,7 +564,11 @@ function restoreOrderState({ data, marketMetadata, durablePausedMarkets, pausedM
  * Every non-rejected order is restored as UNKNOWN/CANCELED and still requires
  * canonical read-only exchange reconciliation before trading can resume.
  */
-export function restoreHarvesterJournalState({ projection, marketMetadata, strategyReplayAdapters } = {}) {
+export function restoreHarvesterJournalState({
+  projection,
+  marketMetadata,
+  strategyReplayAdapters,
+} = {}) {
   try {
     if (!strategyReplayAdapters ||
         typeof strategyReplayAdapters.assertLegacyPositionReducerJournalReplayDeferred !== "function" ||
@@ -547,10 +578,18 @@ export function restoreHarvesterJournalState({ projection, marketMetadata, strat
         typeof strategyReplayAdapters.createTrailingBuySymbols !== "function") {
       throw new TypeError("Journal restoration requires complete strategy-owned replay adapters")
     }
-    const validated = validateProjectionData({ projection, marketMetadata, strategyReplayAdapters })
+    const validated = validateProjectionData({
+      projection,
+      marketMetadata,
+      strategyReplayAdapters,
+    })
     const { data, stickySafetyBlockers, recoveryCycleEvaluations } = validated
     const events = createPortfolioEvents({ data })
-    const replayState = replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters })
+    const replayState = replayPortfolioEvents({
+      events,
+      marketMetadata,
+      strategyReplayAdapters,
+    })
     const { durablePausedMarkets, pausedMarkets } = createPausedMarketState({
       data,
       stickySafetyBlockers,
