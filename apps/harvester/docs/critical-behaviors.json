@@ -7349,6 +7349,66 @@
         "branches": 92.45,
         "functions": 100
       }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.js",
+      "baseline": {
+        "lines": 89.29,
+        "branches": 78.43,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "19bca62314ec88047016bb842e9d257d56e17e2a",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.js",
+      "baseline": {
+        "lines": 95.45,
+        "branches": 93.55,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90.5,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "19bca62314ec88047016bb842e9d257d56e17e2a",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "19bca62314ec88047016bb842e9d257d56e17e2a",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.js",
+      "baseline": {
+        "lines": 96.05,
+        "branches": 85.92,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 91.1,
+        "branches": 80.92,
+        "functions": 95
+      },
+      "baselineRevision": "19bca62314ec88047016bb842e9d257d56e17e2a",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037."
     }
   ],
   "runtimeScope": {
