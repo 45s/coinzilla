@@ -1138,3 +1138,8 @@ The shared engine composition now injects the Aggressive stop workflow and origi
 
 
 The account Portfolio composition is also moving into `src/shared/bootstrap/create-harvester-portfolio-context.js`. It consumes LPR accounting/runtime capabilities through the LPR public index and keeps the existing single account-wide Portfolio/serialization authority.
+
+
+## 2026-12-11 strategy-move regression follow-up
+
+Exact-head Windows Scenario Runner and Harvester startup regressions exposed one remaining production import of the moved Aggressive shutdown participant under the former shared bootstrap path. The consumer now resolves that capability through the Aggressive strategy public entrypoint. This is an ownership/import correction only; shutdown participant behavior, ordering, blockers, and cleanup semantics are unchanged. The same CI run also exposed a stale Conservative fixture that now receives the shared public transition evaluator through its test composition; no trading policy was changed.
