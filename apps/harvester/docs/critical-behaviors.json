@@ -2767,17 +2767,17 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/legacy-position-reducer/domain/recovery-seller-transition-error.test.js",
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.test.js",
           "name": "Legacy Position Reducer transition errors preserve stable codes and safe diagnostic context",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/legacy-position-reducer/domain/recovery-seller-transition-error.test.js",
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.test.js",
           "name": "Legacy Position Reducer STOP acknowledgement errors expose their stable failure identity",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/legacy-position-reducer/domain/recovery-seller-transition-error.test.js",
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.test.js",
           "name": "Legacy Position Reducer transition errors reject unregistered failure codes",
           "kind": "failure"
         },
@@ -4491,7 +4491,7 @@
         "src/shared/domain/orders/recovery-sell-cancellation-error.js",
         "src/strategies/legacy-position-reducer/domain/cycle-state.js",
         "src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js",
-        "src/strategies/legacy-position-reducer/domain/recovery-seller-accounting-error.js",
+        "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-accounting-error.js",
         "src/strategies/legacy-position-reducer/domain/recovery-seller-transition-error.js",
         "src/use-cases/create-user-data-event-transition.js",
         "src/use-cases/order-event-workflow.js",
@@ -4677,17 +4677,17 @@
           "kind": "failure"
         },
         {
-          "path": "src/strategies/legacy-position-reducer/domain/recovery-seller-transition-error.test.js",
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.test.js",
           "name": "Legacy Position Reducer transition errors preserve stable codes and safe diagnostic context",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/legacy-position-reducer/domain/recovery-seller-transition-error.test.js",
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.test.js",
           "name": "Legacy Position Reducer STOP acknowledgement errors expose their stable failure identity",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/legacy-position-reducer/domain/recovery-seller-transition-error.test.js",
+          "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.test.js",
           "name": "Legacy Position Reducer transition errors reject unregistered failure codes",
           "kind": "failure"
         },
@@ -6047,7 +6047,7 @@
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
-      "path": "src/strategies/legacy-position-reducer/domain/recovery-seller-accounting-error.js",
+      "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-accounting-error.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
