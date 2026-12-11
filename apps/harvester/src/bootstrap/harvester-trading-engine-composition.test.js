@@ -85,6 +85,19 @@ test("preserves the live account OrderRegistry accessor in the Conservative engi
   )
 })
 
+test("forwards the public LPR action-authorizer factory into the Conservative engine composition", () => {
+  const createLegacyPositionReducerActionAuthorizer = () => () => ({ ok: true })
+  const engineOptions = createHarvesterTradingEngine({
+    makeConservativeTradingEngine: (options) => options,
+    createLegacyPositionReducerActionAuthorizer,
+    recoveredState: {},
+    candleHistoryService: { getSnapshot: () => undefined },
+    userDataState: { ready: true },
+    accountSnapshotManagerRef: { current: { hasUnownedOpenOrdersForSymbol: () => false } },
+  })
+  assert.equal(engineOptions.createLegacyPositionReducerActionAuthorizer, createLegacyPositionReducerActionAuthorizer)
+})
+
 test("forwards the injected runtime clock to the Conservative engine", () => {
   const now = () => 1_800_000_000_000
   const engineOptions = createHarvesterTradingEngine({
