@@ -16,17 +16,25 @@ const layerRoots = {
   infrastructure: "apps/harvester/src/infrastructure",
   bootstrap: "apps/harvester/src",
 }
-const forbiddenBrokerPackages = [
+const forbiddenExternalPackages = [
   "@coinzilla/brokers",
   "@binance/connector",
   "binance-api-node",
   "ccxt",
   "bitunix-sdk",
+  "react",
+  "react-dom",
+  "@angular",
+  "vue",
+  "svelte",
+  "express",
+  "fastify",
+  "@nestjs",
 ]
 const forbiddenImportSpecifiers = {
-  domain: forbiddenBrokerPackages,
-  application: forbiddenBrokerPackages,
-  useCases: forbiddenBrokerPackages,
+  domain: forbiddenExternalPackages,
+  application: forbiddenExternalPackages,
+  useCases: forbiddenExternalPackages,
 }
 const forbiddenDependencies = {
   domain: ["application", "useCases", "infrastructure", "bootstrap"],
