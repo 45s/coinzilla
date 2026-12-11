@@ -1,6 +1,6 @@
 import { createLatestTransitionEvaluator as createAggressiveLatestTransitionEvaluator } from "../../strategies/coin-grabber/aggressive/index.js"
-import { createConservativeLatestTransitionEvaluator } from "../../use-cases/strategies/coin-grabber-conservative/create-latest-transition-evaluator.js"
-import { evaluateLegacyPositionReducerTransitionForMarket } from "../../use-cases/strategies/recovery-seller/evaluate-transition-for-market.js"
+import { createConservativeLatestTransitionEvaluator } from "../../strategies/coin-grabber/conservative/index.js"
+import { evaluateLegacyPositionReducerTransitionForMarket } from "../../strategies/legacy-position-reducer/index.js"
 
 export function createLatestTransitionEvaluator(dependencies = {}) {
   const evaluateAggressive = createAggressiveLatestTransitionEvaluator(dependencies)

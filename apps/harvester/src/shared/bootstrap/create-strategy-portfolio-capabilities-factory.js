@@ -1,5 +1,5 @@
 import { createPortfolioCapabilities as createAggressivePortfolioCapabilities } from "../../strategies/coin-grabber/aggressive/index.js"
-import { createPortfolioCapabilities as createConservativePortfolioCapabilities } from "../../use-cases/strategies/coin-grabber-conservative/create-portfolio-capabilities.js"
+import { createPortfolioCapabilities as createConservativePortfolioCapabilities } from "../../strategies/coin-grabber/conservative/index.js"
 
 export function createStrategyPortfolioCapabilitiesFactory({ startup } = {}) {
   return ({
