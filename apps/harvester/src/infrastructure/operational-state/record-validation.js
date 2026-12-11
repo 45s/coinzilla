@@ -12,7 +12,7 @@ import {
 } from "./helpers/operational-state-fact-schema.js"
 import { FACT_TYPES, validateFactData } from "./fact-validation.js"
 
-export function validateFactInput({ fact, runtimeSessionId }) {
+export function validateFactInput({ fact, runtimeSessionId, validateStrategySubmissionOwnership, strategyFactValidators }) {
   if (!fact || typeof fact !== "object" || Array.isArray(fact)) {
     throw new TypeError("Operational State record must be an object")
   }
@@ -46,10 +46,7 @@ runtimeSessionId: requireNonEmptyString({
 field: "runtimeSessionId",
 maxLength: MAX_RUNTIME_SESSION_ID_LENGTH,
     }),
-data: validateFactData({ factType,
-data: fact.data,
-factId,
-runtimeSessionId }),
+data: validateFactData({ factType, data: fact.data, factId, runtimeSessionId, validateStrategySubmissionOwnership, strategyFactValidators }),
   }
 }
 
@@ -138,7 +135,7 @@ function assertOperationalStateRecordSequenceIntegrity({ record, index, previous
   }
 }
 
-function assertOperationalStateRecordPayloadIntegrity({ record, index, schemaVersion }) {
+function assertOperationalStateRecordPayloadIntegrity({ record, index, schemaVersion, validateStrategySubmissionOwnership, strategyFactValidators }) {
   if (!SHA256_PATTERN.test(record.digest ?? "")) {
     throw new TypeError("Operational State record digest is malformed")
   }
@@ -156,7 +153,7 @@ runtimeSessionId: record.runtimeSessionId,
   }
 }
 
-export function validateFactRecord({ record, schemaVersion, expectedSequence, previousDigest, index }) {
+export function validateFactRecord({ record, schemaVersion, expectedSequence, previousDigest, index, validateStrategySubmissionOwnership, strategyFactValidators }) {
   assertOperationalStateRecordEnvelope({
     record,
     schemaVersion,
@@ -173,6 +170,8 @@ export function validateFactRecord({ record, schemaVersion, expectedSequence, pr
     record,
     index,
     schemaVersion,
+    validateStrategySubmissionOwnership,
+    strategyFactValidators,
   })
 }
 
