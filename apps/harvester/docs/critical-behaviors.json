@@ -3087,7 +3087,8 @@
         "src/use-cases/create-portfolio-workflow.js",
         "src/use-cases/execute-strategy-decision.js",
         "src/use-cases/order-event-workflow.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.js"
+        "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js"
       ],
       "tests": [
         {
@@ -3164,6 +3165,11 @@
           "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
           "name": "rejects a GC SELL when third-asset commission value exceeds its quote proceeds",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "name": "exposes Aggressive accounting and inventory operations from the composed Portfolio capabilities",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -3192,7 +3198,8 @@
         "src/domain/strategies/aggressive-strategy.js",
         "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.js",
         "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js"
+        "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -3609,6 +3616,16 @@
         {
           "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.test.js",
           "name": "rejects an Aggressive route that overlaps a Conservative market",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "name": "serializes immutable Aggressive grid transitions through the account queue",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "name": "isolates Aggressive grid state by account and rejects invalid transition identity",
           "kind": "failure"
         }
       ],
@@ -5506,6 +5523,21 @@
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
+      "path": "src/domain/strategies/recovery-seller/legacy-accounting-state.js",
+      "baseline": {
+        "lines": 92.43,
+        "branches": 72.22,
+        "functions": 93.33
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 70,
+        "functions": 90
+      },
+      "baselineRevision": "e80d999f315c7027b19faa40d226206844492fba",
+      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage run 48600254680, Harvester job 149344472508; module was not present in the existing measured module inventory."
+    },
+    {
       "path": "src/domain/strategies/recovery-seller/lifecycle-decision.js",
       "baseline": {
         "lines": 89.6,
@@ -6359,6 +6391,21 @@
       "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
     },
     {
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js",
+      "baseline": {
+        "lines": 93.14,
+        "branches": 83.83,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      },
+      "baselineRevision": "a9ca56d59ce8df527e74da646905640300de33b4",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48690313495, Harvester job 149663805271. The run exposed an unrelated pre-existing submit-transition.js branch-floor gap; this module's measured coverage is 93.14% lines, 83.83% branches and 100.00% functions."
+    },
+    {
       "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.js",
       "baseline": {
         "lines": 88.41,
@@ -7122,21 +7169,6 @@
         "branches": 92.45,
         "functions": 100
       }
-    },
-    {
-      "path": "src/domain/strategies/recovery-seller/legacy-accounting-state.js",
-      "baseline": {
-        "lines": 92.43,
-        "branches": 72.22,
-        "functions": 93.33
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 70,
-        "functions": 90
-      },
-      "baselineRevision": "e80d999f315c7027b19faa40d226206844492fba",
-      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage run 48600254680, Harvester job 149344472508; module was not present in the existing measured module inventory."
     }
   ],
   "runtimeScope": {

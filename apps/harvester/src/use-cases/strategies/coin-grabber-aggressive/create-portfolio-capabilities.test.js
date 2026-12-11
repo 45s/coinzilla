@@ -125,3 +125,12 @@ test("isolates Aggressive grid state by account and rejects invalid transition i
     "Grid-state transitions must reject an empty market identity.",
   )
 })
+
+nodeTest("exposes Aggressive accounting and inventory operations from the composed Portfolio capabilities", () => {
+  const { capabilities } = createCapabilities()
+
+  assert.equal(typeof capabilities.updateAggressiveTradingAccounting, "function")
+  assert.equal(typeof capabilities.getAggressiveInventoryBasisLedger, "function")
+  assert.equal(typeof capabilities.reconcileAggressiveGridBuyOrderTerminal, "function")
+  assert.equal(typeof capabilities.reconcileAggressiveGridSellOrderTerminal, "function")
+})

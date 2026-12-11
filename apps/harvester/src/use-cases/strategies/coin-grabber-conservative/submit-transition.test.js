@@ -337,3 +337,31 @@ nodeTest("preserves a post-registration submission deferral without changing the
   assert.equal(harness.state.lastAdjustmentPrices.has("ADAUSDT"), false,
     "A deferred BUY must not advance the BUY adjustment reference.")
 })
+
+nodeTest("returns a failed submission result without changing the BUY reference", async () => {
+  const harness = createHarness()
+  const error = new Error("broker rejected the executable transition")
+  const failedResult = {
+    ok: false,
+    errors: [error],
+  }
+  harness.dependencies.submit = async (input) => {
+    harness.calls.submit.push(input)
+    return failedResult
+  }
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result, failedResult, "A failed broker submission must be returned unchanged.")
+  assert.deepEqual(harness.calls.shutdownRecoveryAllowed, [undefined, false],
+    "The shutdown recovery submission gate must be restored after a failed submission.")
+  assert.equal(harness.state.lastAdjustmentPrices.has("ADAUSDT"), false,
+    "A failed BUY submission must not advance the BUY adjustment reference.")
+  assert.equal(harness.state.buyReferenceOverrides.get("ADAUSDT"), "0.48",
+    "A failed BUY submission must preserve the existing BUY reference override.")
+})
