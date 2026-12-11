@@ -37,3 +37,33 @@ test("exposes all strategy-owned Aggressive Portfolio capabilities", () => {
     assert.equal(typeof capabilities[capability], "function")
   }
 })
+
+test("rejects missing shared Portfolio application ports", () => {
+  const state = {
+    portfolio: new Portfolio(),
+    recoveryLedgers: new Map(),
+  }
+  const enqueueTransition = (transition) => Promise.resolve().then(transition)
+  const collectThirdAssetCommissions = () => new Map()
+
+  assert.throws(
+    () => createPortfolioCapabilities({ state: null }),
+    /shared account state/,
+  )
+  assert.throws(
+    () => createPortfolioCapabilities({ state }),
+    /account transition queue/,
+  )
+  assert.throws(
+    () => createPortfolioCapabilities({ state, enqueueTransition }),
+    /shared commission collector/,
+  )
+  assert.throws(
+    () => createPortfolioCapabilities({
+      state,
+      enqueueTransition,
+      collectThirdAssetCommissions,
+    }),
+    /shared commission-baseline effect/,
+  )
+})
