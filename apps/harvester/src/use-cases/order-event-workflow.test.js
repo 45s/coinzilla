@@ -14,6 +14,7 @@ import { resolveAggressiveSellFillAllocations } from "../strategies/coin-grabber
 import { handleLegacyPositionReducerOrderStatus } from "../strategies/legacy-position-reducer/index.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { makeOrderEventWorkflow } from "./order-event-workflow.js"
+import { createHarvesterOrderEventAdapters } from "../shared/bootstrap/create-harvester-order-event-adapters.js"
 
 const baseAsset = new Asset({
   id: "doge",
@@ -378,12 +379,25 @@ function makeWorkflow(options = {}) {
     activeOrders,
     registry,
   })
+  const dependencies = createWorkflowDependencies({
+    ...resolvedOptions,
+    state,
+    calls,
+  })
+  const strategyAdapters = createHarvesterOrderEventAdapters({
+    state,
+    dependencies,
+    recordBuyExecutionFill: dependencies.recordBuyExecutionFill,
+    recordSellExecutionFill: dependencies.recordSellExecutionFill,
+    latchLegacyPositionReducerStop: dependencies.latchLegacyPositionReducerStop,
+  })
   const workflow = makeOrderEventWorkflow({
-    ...createWorkflowDependencies({
-      ...resolvedOptions,
-      state,
-      calls,
-    }),
+    ...dependencies,
+    strategyOrderEventAdapters: strategyAdapters.byStrategyId,
+    defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
+    getRecoverySellPlan: dependencies.getLegacyPositionReducerSellPlan,
+    reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
+    latchStrategyStop: dependencies.latchLegacyPositionReducerStop,
     logger,
     requireProviderProvenance,
     isCurrentProcessClientOrderId,

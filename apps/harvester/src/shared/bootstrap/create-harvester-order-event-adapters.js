@@ -27,7 +27,7 @@ export function createHarvesterOrderEventAdapters({
   const legacyPositionReducer = createLegacyPositionReducerOrderEventAdapter({
     updateLegacyPositionReducerAccounting: dependencies.updateLegacyPositionReducerAccounting,
     recordSellExecutionFill,
-    reconcileLegacyPositionReducerMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder,
+    reconcileLegacyPositionReducerMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder ?? dependencies.reconcileLegacyPositionReducerMixedSell,
     latchLegacyPositionReducerStop,
   })
   return Object.freeze({

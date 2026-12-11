@@ -1218,3 +1218,6 @@ Shared order-event orchestration now resolves an injected adapter from registere
 
 
 Direct tests now cover Conservative fill identity/state cleanup, Aggressive originating-lot allocation and terminal reconciliation, LPR SELL staging and STOP-on-failure, and the shared bootstrap registry's canonical strategy mappings.
+
+
+The shared order-event unit tests now use the same public strategy-adapter registry as production bootstrap, so Conservative, Aggressive and LPR fill paths are verified through the composition contract rather than private policy branches in the shared workflow.
