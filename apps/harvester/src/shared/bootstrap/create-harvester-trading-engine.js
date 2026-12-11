@@ -51,7 +51,13 @@ function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
     allowUnknownOrderReconciliation: canReconcileLegacyPositionReducerUnknownSell,
     validateRecoverySellCancellationScope: ({ context, symbol, strategyId, positionId, cycleId }) =>
       isLegacyPositionReducerStrategyId(strategyId)
-        ? validateLegacyPositionReducerRecoverySellCancellationScope({ context, symbol, strategyId, positionId, cycleId })
+        ? validateLegacyPositionReducerRecoverySellCancellationScope({
+          context,
+          symbol,
+          strategyId,
+          positionId,
+          cycleId,
+        })
         : undefined,
     getAdditionalTrackedBaseQuantity,
     getAdditionalTrackedQuoteCashFlow,
