@@ -1,7 +1,7 @@
 import { addDecimal, assertDecimalString, compareDecimal, divideDecimal, maxDecimal, multiplyDecimal, roundDecimalToIncrement, subtractDecimal } from "@coinzilla/utils"
 import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
-import { calculateInitialBuyPrice } from "./initial-buy-price.js"
+import { calculateInitialBuyPrice } from "../../../../shared/domain/initial-buy-price.js"
 import { calculateRecoverySellPlan } from "./recovery-sell-plan.js"
 import { calculateSellFeeRate } from "./sell-fee-rate.js"
 import { hasActiveOrder, hasActivePosition, hasOutstandingRecovery, hasSellableInventory } from "./state-predicates.js"
