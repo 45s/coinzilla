@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { createHarvesterPortfolioContext } from "./create-harvester-portfolio-context.js"
+import { createHarvesterPortfolioWorkflow } from "../start-harvester/runtime-contexts.js"
 
 function createPortfolioContextFixture() {
   const accountSnapshot = { balances: [] }
@@ -26,6 +27,7 @@ function createPortfolioContextFixture() {
     context: createHarvesterPortfolioContext({ startup }),
     accountSnapshot,
     providerIdentity,
+    startup,
   }
 }
 
@@ -101,6 +103,27 @@ test("exposes strategy-owned Portfolio capabilities through the production accou
       typeof context.portfolioWorkflow[capability],
       "function",
       `The production Portfolio context must compose ${capability} from its owning strategy.`,
+    )
+  }
+})
+
+test("composes strategy-owned capabilities for the trading-engine Portfolio workflow", () => {
+  const { context, startup } = createPortfolioContextFixture()
+  const workflow = createHarvesterPortfolioWorkflow({
+    startup,
+    portfolio: context,
+  })
+
+  for (const capability of [
+    "getRecoveryLedger",
+    "updateTradingAccounting",
+    "completeRecoveryCycle",
+    "updateAggressiveTradingAccounting",
+  ]) {
+    assert.equal(
+      typeof workflow[capability],
+      "function",
+      `The trading-engine Portfolio workflow must compose ${capability}.`,
     )
   }
 })
