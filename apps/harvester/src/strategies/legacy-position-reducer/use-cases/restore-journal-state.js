@@ -11,8 +11,12 @@ function isLegacyPositionReducerStrategyId(strategyId) {
 }
 
 function isLegacyPositionReducerActivity(item) {
-  if (isLegacyPositionReducerStrategyId(item.strategyId)) return true
-  if (item.strategyId === StrategyId.COIN_GRABBER) return false
+  if (isLegacyPositionReducerStrategyId(item.strategyId)) {
+    return true
+  }
+  if (item.strategyId === StrategyId.COIN_GRABBER) {
+    return false
+  }
   return ["RECOVERY_BUY", "RECOVERY_SELL"].includes(item.purpose)
 }
 
@@ -23,11 +27,18 @@ function hasCompleteLegacyPositionReducerBuyFillEvidence({ order, fills }) {
     order.cancellationState !== "NONE" ||
     !Array.isArray(order.fillIds) ||
     order.fillIds.length === 0 ||
-    compareDecimal({ left: order.cumulativeFillQuantity, right: order.quantity }) !== 0
-  ) return false
+    compareDecimal({
+      left: order.cumulativeFillQuantity,
+      right: order.quantity,
+    }) !== 0
+  ) {
+    return false
+  }
   const fillIds = new Set(order.fillIds)
   const ownedFills = fills.filter((fill) => fillIds.has(fill.fillId))
-  if (ownedFills.length !== order.fillIds.length) return false
+  if (ownedFills.length !== order.fillIds.length) {
+    return false
+  }
   return ownedFills.every((fill) => (
     isLegacyPositionReducerStrategyId(fill.strategyId) &&
     fill.purpose === "RECOVERY_BUY" &&
@@ -90,26 +101,36 @@ export function assertLegacyPositionReducerJournalReplayDeferred({ data }) {
 
 function recordLegacyPositionReducerBuyExecution({ item, fill, state }) {
   if (typeof item.cycleId !== "string" || !item.cycleId.trim()) {
-    throw new Error("Recovered Legacy Position Reducer BUY fill has no cycle ownership: " + fill.id)
+    throw new Error(`Recovered Legacy Position Reducer BUY fill has no cycle ownership: ${fill.id}`)
   }
   const current = state.legacyPositionReducerBuyExecutionByCycle.get(item.cycleId) ?? {
     fillIds: new Set(),
     quantity: "0",
     quoteQuantity: "0",
   }
-  if (current.fillIds.has(fill.id)) return
+  if (current.fillIds.has(fill.id)) {
+    return
+  }
   const fillIds = new Set(current.fillIds)
   fillIds.add(fill.id)
   state.legacyPositionReducerBuyExecutionByCycle.set(item.cycleId, Object.freeze({
     fillIds,
-    quantity: addDecimal({ left: current.quantity, right: fill.quantity.amount }),
-    quoteQuantity: addDecimal({ left: current.quoteQuantity, right: fill.quoteQuantity.amount }),
+    quantity: addDecimal({
+      left: current.quantity,
+      right: fill.quantity.amount,
+    }),
+    quoteQuantity: addDecimal({
+      left: current.quoteQuantity,
+      right: fill.quoteQuantity.amount,
+    }),
   }))
 }
 
 export function replayLegacyPositionReducerFill({ item, fill, state }) {
   if (fill.side === "SELL") {
-    throw new Error("Legacy Position Reducer SELL fill cannot be restored without persisted mixed-sell allocation evidence")
+    throw new Error(
+      "Legacy Position Reducer SELL fill cannot be restored without persisted mixed-sell allocation evidence",
+    )
   }
   const result = state.portfolio.applyFill({
     fill,
@@ -117,11 +138,19 @@ export function replayLegacyPositionReducerFill({ item, fill, state }) {
     positionId: item.positionId,
   })
   state.portfolio = result.portfolio
-  if (result.applied) recordLegacyPositionReducerBuyExecution({ item, fill, state })
+  if (result.applied) {
+    recordLegacyPositionReducerBuyExecution({
+      item,
+      fill,
+      state,
+    })
+  }
 }
 
 export function createLegacyPositionReducerOrderOwnership({ order }) {
-  if (!isLegacyPositionReducerStrategyId(order?.strategyId)) return undefined
+  if (!isLegacyPositionReducerStrategyId(order?.strategyId)) {
+    return undefined
+  }
   return createOrderOwnership({
     ownership: {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
