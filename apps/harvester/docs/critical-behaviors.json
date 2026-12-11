@@ -4094,6 +4094,16 @@
           "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
           "name": "rejects LPR ownership without a cycle or with a mismatched side",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/domain/position-identity.test.js",
+          "name": "normalizes historical Recovery Seller Position ownership without rewriting its stable key",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/infrastructure/project-journal-recovery-ownership.test.js",
+          "name": "retains Recovery Seller ownership in projected Journal orders and fills",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
