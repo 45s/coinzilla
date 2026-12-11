@@ -256,7 +256,10 @@ function requireFillIdentity({ data, validateStrategySubmissionOwnership }) {
     providerType: data.providerType,
     accountId: data.accountId,
   } : {}
-  const ownership = requireJournalOrderOwnership({ data, validateStrategySubmissionOwnership })
+  const ownership = requireJournalOrderOwnership({
+    data,
+    validateStrategySubmissionOwnership,
+  })
   return {
     fillId,
     tradeId,
