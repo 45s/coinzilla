@@ -109,6 +109,8 @@
       "src/infrastructure/persistence/trading-session-history-observer.test.js",
       "src/use-cases/create-market-price-transition-handler.test.js",
       "src/use-cases/create-submission-gate.test.js",
+      "src/strategies/coin-grabber/conservative/use-cases/create-submission-policy.test.js",
+      "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.test.js",
       "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
       "test/audits/2026-11-22-conservative-recovery-archive.test.js",
       "test/replays/doge-zro-conservative-replay.test.js",
