@@ -11,6 +11,42 @@ import { calculateRecoveryFillAccounting } from "./recovery-fill-accounting.js"
  * compatibility mirror for the deferred Journal/restart workstream (#654);
  * Conservative strategy decisions must read Position.spent, never this mirror.
  */
+function validateRecoveryLedgerAmounts({ buyCost, netSellProceeds } = {}) {
+  for (const [field, value] of Object.entries({
+    buyCost,
+    netSellProceeds,
+  })) {
+    assertDecimalString({ value, field })
+    if (compareDecimal({ left: value, right: "0" }) < 0) {
+      throw new RangeError(`RecoveryLedger ${field} must be non-negative`)
+    }
+  }
+}
+
+function validateRecoveryLedgerFillIdentity({
+  appliedFillIds,
+  appliedFillFingerprints,
+} = {}) {
+  const validFillIds = Array.isArray(appliedFillIds) &&
+    appliedFillIds.every((id) => typeof id === "string" && id.trim()) &&
+    new Set(appliedFillIds).size === appliedFillIds.length
+  if (!validFillIds) {
+    throw new TypeError("RecoveryLedger.appliedFillIds must contain unique non-empty strings")
+  }
+
+  const validFingerprints = Array.isArray(appliedFillFingerprints) &&
+    appliedFillFingerprints.every((item) =>
+      item && typeof item.id === "string" && item.id.trim() &&
+      typeof item.fingerprint === "string" && item.fingerprint
+    ) &&
+    new Set(appliedFillFingerprints.map((item) => item.id)).size === appliedFillFingerprints.length &&
+    appliedFillFingerprints.length === appliedFillIds.length &&
+    appliedFillFingerprints.every((item) => appliedFillIds.includes(item.id))
+  if (!validFingerprints) {
+    throw new TypeError("RecoveryLedger fill IDs and fingerprints must match exactly")
+  }
+}
+
 export class RecoveryLedger {
   #market
   #buyCost
@@ -28,36 +64,11 @@ export class RecoveryLedger {
     if (!(market instanceof Market)) {
       throw new TypeError("RecoveryLedger.market must be a canonical Market")
     }
-    for (const [field, value] of Object.entries({
-      buyCost,
-      netSellProceeds,
-    })) {
-      assertDecimalString({ value,
-field })
-      if (compareDecimal({ left: value,
-right: "0" }) < 0) {
-        throw new RangeError(`RecoveryLedger ${  field  } must be non-negative`)
-      }
-    }
-    if (
-      !Array.isArray(appliedFillIds) ||
-      appliedFillIds.some((id) => typeof id !== "string" || !id.trim()) ||
-      new Set(appliedFillIds).size !== appliedFillIds.length
-    ) {
-      throw new TypeError("RecoveryLedger.appliedFillIds must contain unique non-empty strings")
-    }
-    if (
-      !Array.isArray(appliedFillFingerprints) ||
-      appliedFillFingerprints.some((item) =>
-        !item || typeof item.id !== "string" || !item.id.trim() ||
-        typeof item.fingerprint !== "string" || !item.fingerprint
-      ) ||
-      new Set(appliedFillFingerprints.map((item) => item.id)).size !== appliedFillFingerprints.length ||
-      appliedFillFingerprints.length !== appliedFillIds.length ||
-      appliedFillFingerprints.some((item) => !appliedFillIds.includes(item.id))
-    ) {
-      throw new TypeError("RecoveryLedger fill IDs and fingerprints must match exactly")
-    }
+    validateRecoveryLedgerAmounts({ buyCost, netSellProceeds })
+    validateRecoveryLedgerFillIdentity({
+      appliedFillIds,
+      appliedFillFingerprints,
+    })
 
     this.#market = market
     this.#buyCost = buyCost
