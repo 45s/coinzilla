@@ -326,7 +326,6 @@ The REST client serializes dispatch conservatively and never automatically retri
 
 The provider remains **NOT PRODUCTION READY** and must not be routed to Harvester or production execution. The remaining blockers are external protocol guarantees and verification, not a reason to fabricate support for unsupported common-model operations. See the [maintained Futures reference audit](./docs/bitunix-futures-reference-audit.md) and [issue #1805](https://github.com/45s/coinzilla/issues/1805).
 
-
 ## Automated provider capability contract matrix
 
 The offline `src/broker/broker-capability-matrix.test.js` runs against all public provider IDs:
