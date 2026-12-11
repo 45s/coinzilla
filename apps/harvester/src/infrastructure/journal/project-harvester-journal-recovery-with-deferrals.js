@@ -121,7 +121,10 @@ export function projectHarvesterJournalRecovery({ records, validateStrategySubmi
   try {
     const hasDeferrals = records.some((record) => record?.payload?.name === DEFERRED_EVENT)
     if (!hasDeferrals) {
-      return projectHarvesterJournalRecoveryCore({ records })
+      return projectHarvesterJournalRecoveryCore({
+        records,
+        validateStrategySubmissionOwnership,
+      })
     }
     validateLocalDeferralTransitions({ records })
     const deferredSubmissions = projectDeferredSubmissions({ records })
