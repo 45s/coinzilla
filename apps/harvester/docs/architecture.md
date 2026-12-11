@@ -1203,3 +1203,6 @@ The offline evidence adapter maps commission entries with their original indices
 
 
 LPR submission-gate consumers must register `createLegacyPositionReducerSubmissionPolicy()` under the canonical LPR strategy identity and provide the Position/cycle ownership for every purpose-tagged order; a missing policy must fail closed before broker placement.
+
+
+Order-event processing is a shared application orchestration boundary. Strategy-owned fill accounting and terminal-order reconciliation are supplied through public strategy adapters; the shared workflow owns only event validation, ordering, provider attribution, and result publication.

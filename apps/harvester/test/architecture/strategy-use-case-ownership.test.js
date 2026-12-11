@@ -137,3 +137,18 @@ test("shared Portfolio workflow delegates strategy capabilities without owning s
   )
   assert.match(source, /createPortfolioCapabilities/, "The shared workflow must receive strategy-specific capabilities through composition.")
 })
+
+
+test("shared order-event orchestration delegates strategy policy through public adapters", async () => {
+  const source = await readFile(path.join(sourceRoot, "use-cases/order-event-workflow.js"), "utf8")
+  assert.doesNotMatch(
+    source,
+    /\bStrategyId\b|isLegacyPositionReducerStrategyId|resolveAggressiveFillAccounting|reconcileAggressiveGrid(?:Buy|Sell)TerminalOrder|reconcileLegacyPositionReducerTerminalSell|stageLegacyPositionReducerSellExecutionFill/,
+    "The shared order-event workflow must not identify strategies or implement Conservative, Aggressive, or LPR fill/reconciliation policy.",
+  )
+  assert.match(
+    source,
+    /strategyOrderEventAdapters/,
+    "The shared workflow must dispatch through an injected strategy-neutral adapter registry.",
+  )
+})
