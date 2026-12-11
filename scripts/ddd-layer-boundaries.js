@@ -89,3 +89,103 @@ export function findDddLayerDependencyViolations({
 
   return violations.sort(compareViolations)
 }
+
+
+const getStrategyOwner = (file, sourceRoot) => {
+  const prefix = `${normalizePath(sourceRoot)}/strategies/`
+  if (!file.startsWith(prefix)) return null
+  return file.slice(prefix.length).split("/")[0] || null
+}
+
+const getStrategyLayer = (file, sourceRoot) => {
+  const owner = getStrategyOwner(file, sourceRoot)
+  if (!owner) return null
+  const prefix = `${normalizePath(sourceRoot)}/strategies/${owner}/`
+  return file.startsWith(prefix) ? file.slice(prefix.length).split("/")[0] || null : null
+}
+
+const getSharedLayer = (file, sourceRoot) => {
+  const prefix = `${normalizePath(sourceRoot)}/shared/`
+  return file.startsWith(prefix) ? file.slice(prefix.length).split("/")[0] || null : null
+}
+
+const strategyLayerDependencies = {
+  domain: ["domain"],
+  application: ["domain", "application"],
+  "use-cases": ["domain", "application", "use-cases"],
+  infrastructure: ["domain", "application", "infrastructure"],
+  bootstrap: ["domain", "application", "use-cases", "infrastructure", "bootstrap"],
+}
+
+const compareStrategyViolations = (...args) => {
+  const [left, right] = args
+  return left.file.localeCompare(right.file) ||
+    left.import.localeCompare(right.import) ||
+    left.target.localeCompare(right.target)
+}
+
+/**
+ * Enforce strategy-first module ownership and inward dependencies.
+ *
+ * Strategy modules may depend on their own modules and shared contracts only.
+ * Shared modules may not depend on strategy implementations. Composition roots
+ * may depend on a strategy's public index, never its private implementation.
+ *
+ * @param {{
+ *   modules: Array<{file: string, source: string}>,
+ *   sourceRoot?: string,
+ * }} options
+ * @returns {Array<{file: string, import: string, target: string, rule: string}>}
+ */
+export function findStrategyBoundaryViolations({
+  modules,
+  sourceRoot = "apps/harvester/src",
+}) {
+  const normalizedSourceRoot = normalizePath(sourceRoot)
+  const graph = createModuleDependencyGraph({ modules })
+  const violations = []
+
+  for (const edge of graph.edges) {
+    const sourceOwner = getStrategyOwner(edge.from, normalizedSourceRoot)
+    const targetOwner = getStrategyOwner(edge.to, normalizedSourceRoot)
+    const sourceLayer = getStrategyLayer(edge.from, normalizedSourceRoot)
+    const targetLayer = getStrategyLayer(edge.to, normalizedSourceRoot)
+    const sourceSharedLayer = getSharedLayer(edge.from, normalizedSourceRoot)
+    const targetSharedLayer = getSharedLayer(edge.to, normalizedSourceRoot)
+    let rule = null
+
+    if (sourceOwner && targetOwner && sourceOwner !== targetOwner) {
+      rule = `strategy ${sourceOwner} must not depend on strategy ${targetOwner}`
+    } else if (sourceSharedLayer && targetOwner) {
+      rule = `shared ${sourceSharedLayer} must not depend on strategy ${targetOwner}`
+    } else if (
+      sourceOwner &&
+      targetSharedLayer &&
+      !["domain", "application", "use-cases", "infrastructure", "bootstrap"].includes(targetSharedLayer)
+    ) {
+      rule = `strategy ${sourceOwner} may depend only on recognized shared DDD layers`
+    } else if (sourceOwner && targetOwner === sourceOwner &&
+      !strategyLayerDependencies[sourceLayer]?.includes(targetLayer)) {
+      rule = `strategy ${sourceOwner} ${sourceLayer} must not depend on its ${targetLayer} layer`
+    } else if (sourceSharedLayer && targetSharedLayer &&
+      !strategyLayerDependencies[sourceSharedLayer]?.includes(targetSharedLayer)) {
+      rule = `shared ${sourceSharedLayer} must not depend on shared ${targetSharedLayer}`
+    } else if (!sourceOwner && !sourceSharedLayer && targetOwner) {
+      const strategyEntry = `${normalizedSourceRoot}/strategies/${targetOwner}/index.js`
+      if (edge.to !== strategyEntry) {
+        rule = `composition outside strategies must import ${targetOwner} through its public index.js`
+      }
+    }
+
+    if (rule) {
+      violations.push({
+        file: edge.from,
+        import: edge.specifier,
+        target: edge.to,
+        rule,
+      })
+    }
+  }
+
+  return violations.sort(compareStrategyViolations)
+}
