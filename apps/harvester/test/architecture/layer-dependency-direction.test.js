@@ -16,14 +16,17 @@ const layerRoots = {
   infrastructure: "apps/harvester/src/infrastructure",
   bootstrap: "apps/harvester/src",
 }
+const forbiddenBrokerPackages = [
+  "@coinzilla/brokers",
+  "@binance/connector",
+  "binance-api-node",
+  "ccxt",
+  "bitunix-sdk",
+]
 const forbiddenImportSpecifiers = {
-  domain: [
-    "@coinzilla/brokers",
-    "@binance/connector",
-    "binance-api-node",
-    "ccxt",
-    "bitunix-sdk",
-  ],
+  domain: forbiddenBrokerPackages,
+  application: forbiddenBrokerPackages,
+  useCases: forbiddenBrokerPackages,
 }
 const forbiddenDependencies = {
   domain: ["application", "useCases", "infrastructure", "bootstrap"],
