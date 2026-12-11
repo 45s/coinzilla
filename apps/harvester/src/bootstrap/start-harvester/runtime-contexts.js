@@ -11,6 +11,10 @@ import { mapUserDataReadinessChangedData } from "../../application/events/user-d
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import { makeConservativeTradingEngine } from "../../use-cases/strategies/coin-grabber-conservative/trading-engine.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
+import {
+  assertStrategyPortfolioCapabilities,
+  createStrategyPortfolioCapabilitiesFactory,
+} from "../portfolio/create-strategy-portfolio-capabilities-factory.js"
 import { createLegacyPosition, createLegacyPositionAccounting } from "../../domain/strategies/recovery-seller/legacy-position.js"
 import { validateMarketTradingReadiness } from "../../domain/market/validate-market-trading-readiness.js"
 import { createAccountIntegritySafetyHalt } from "../../use-cases/create-account-integrity-safety-halt.js"
@@ -289,18 +293,21 @@ async function initializeHarvesterMarketMetadata({ startup, portfolio, resources
 }
 
 function createHarvesterPortfolioWorkflow({ startup, portfolio } = {}) {
-  return createPortfolioWorkflow({
+  const portfolioWorkflow = createPortfolioWorkflow({
     sharedState: portfolio.accountRuntime.state,
     evaluateStrategy: startup.evaluateStrategy,
     logger: createStrategyLogger({
       logger: startup.logger,
       strategyId: StrategyId.COIN_GRABBER,
     }),
+    createPortfolioCapabilities: createStrategyPortfolioCapabilitiesFactory({ startup }),
     onCommissionAsset: startup.onCommissionAsset,
     onOperationalStateExecutionFill: startup.onOperationalStateExecutionFill,
     onOperationalStateRecoveryCycleCompleted: startup.onOperationalStateRecoveryCycleCompleted,
     onOperationalStateRecoveryCycleNotCompleted: startup.onOperationalStateRecoveryCycleNotCompleted,
   })
+  assertStrategyPortfolioCapabilities({ portfolioWorkflow })
+  return portfolioWorkflow
 }
 
 export {

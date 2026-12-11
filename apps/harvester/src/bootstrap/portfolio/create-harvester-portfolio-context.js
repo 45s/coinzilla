@@ -2,8 +2,10 @@ import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../domain/strategies/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
-import { createPortfolioCapabilities as createAggressivePortfolioCapabilities } from "../../use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js"
-import { createPortfolioCapabilities as createConservativePortfolioCapabilities } from "../../use-cases/strategies/coin-grabber-conservative/create-portfolio-capabilities.js"
+import {
+  assertStrategyPortfolioCapabilities,
+  createStrategyPortfolioCapabilitiesFactory,
+} from "./create-strategy-portfolio-capabilities-factory.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "../../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 import { createLegacyPositionReducerRuntimeDispatch } from "../create-legacy-position-reducer-runtime-dispatch.js"
 import { createAccountRuntimeRegistry } from "../../application/providers/account-runtime-registry.js"
@@ -65,63 +67,6 @@ function attachPortfolioWorkflowApi({ context } = {}) {
   context.reconcileAggressiveGridSellOrderTerminal = (...args) =>
     context.portfolioWorkflow.reconcileAggressiveGridSellOrderTerminal(...args)
   context.completeRecoveryCycle = (...args) => context.portfolioWorkflow.completeRecoveryCycle(...args)
-}
-
-function createStrategyPortfolioCapabilitiesFactory({ startup } = {}) {
-  return ({
-    state,
-    enqueueTransition,
-    collectThirdAssetCommissions,
-    captureThirdAssetCommissionBaselines,
-    evaluateStrategy,
-    logger,
-    onOperationalStateExecutionFill,
-    onOperationalStateRecoveryCycleCompleted,
-    onOperationalStateRecoveryCycleNotCompleted,
-  }) => ({
-    ...createConservativePortfolioCapabilities({
-      state,
-      enqueueTransition,
-      collectThirdAssetCommissions,
-      captureThirdAssetCommissionBaselines,
-      evaluateStrategy,
-      logger,
-      onCommissionAsset: startup.onCommissionAsset,
-      onOperationalStateExecutionFill,
-      onOperationalStateRecoveryCycleCompleted,
-      onOperationalStateRecoveryCycleNotCompleted,
-    }),
-    ...createAggressivePortfolioCapabilities({
-      state,
-      enqueueTransition,
-      collectThirdAssetCommissions,
-      captureThirdAssetCommissionBaselines,
-      logger,
-      onCommissionAsset: startup.onCommissionAsset,
-    }),
-  })
-}
-
-function assertStrategyPortfolioCapabilities({ portfolioWorkflow } = {}) {
-  const requiredCapabilities = [
-    "getRecoveryLedger",
-    "updateTradingAccounting",
-    "completeRecoveryCycle",
-    "updateAggressiveTradingAccounting",
-    "getAggressiveInventoryBasisLedger",
-    "getAggressiveGridState",
-    "transitionAggressiveGridState",
-    "reconcileAggressiveGridBuyOrderTerminal",
-    "reconcileAggressiveGridSellOrderTerminal",
-  ]
-  const missingCapabilities = requiredCapabilities.filter(
-    (capability) => typeof portfolioWorkflow?.[capability] !== "function",
-  )
-  if (missingCapabilities.length > 0) {
-    throw new TypeError(
-      `Harvester Portfolio composition is missing strategy capabilities: ${missingCapabilities.join(", ")}`,
-    )
-  }
 }
 
 export function createHarvesterPortfolioContext({ startup } = {}) {
