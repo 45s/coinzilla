@@ -16,7 +16,6 @@ import { mapStrategyPausedData } from "../../../../application/events/lifecycle-
 import { publishLifecycleEvent } from "../../../../application/events/publish-lifecycle-event.js"
 import { validateCancellationEligibility } from "../../../../domain/orders/validate-cancellation-eligibility.js"
 import { createSubmissionGate } from "../../../../use-cases/create-submission-gate.js"
-import { createLegacyPositionReducerOrderSubmitter } from "../../../legacy-position-reducer/use-cases/create-order-submitter.js"
 import { makeExecuteStrategyDecision } from "../../../../use-cases/execute-strategy-decision.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-order-submission-lifecycle.js"
 
@@ -213,7 +212,11 @@ function createLegacyPositionReducerSubmission({ context, dependencies, latchSub
     legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
     ...input,
   })
-  context.submitLegacyPositionReducerOrder = createLegacyPositionReducerOrderSubmitter({
+  const createOrderSubmitter = dependencies.createLegacyPositionReducerOrderSubmitter
+  if (typeof createOrderSubmitter !== "function") {
+    throw new TypeError("Shared bootstrap must inject the public Legacy Position Reducer order-submitter factory")
+  }
+  context.submitLegacyPositionReducerOrder = createOrderSubmitter({
     broker: dependencies.broker,
     legacyPositionReducerAccountingWorkflow: dependencies.legacyPositionReducerWorkflow,
     onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
