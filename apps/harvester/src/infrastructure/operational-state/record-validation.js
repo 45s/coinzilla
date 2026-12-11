@@ -46,7 +46,14 @@ runtimeSessionId: requireNonEmptyString({
 field: "runtimeSessionId",
 maxLength: MAX_RUNTIME_SESSION_ID_LENGTH,
     }),
-data: validateFactData({ factType, data: fact.data, factId, runtimeSessionId, validateStrategySubmissionOwnership, strategyFactValidators }),
+data: validateFactData({
+      factType,
+      data: fact.data,
+      factId,
+      runtimeSessionId,
+      validateStrategySubmissionOwnership,
+      strategyFactValidators,
+    }),
   }
 }
 
@@ -141,9 +148,11 @@ function assertOperationalStateRecordPayloadIntegrity({ record, index, schemaVer
   }
   validateFactData({
     factType: record.factType,
-data: record.data,
-factId: record.factId,
-runtimeSessionId: record.runtimeSessionId,
+    data: record.data,
+    factId: record.factId,
+    runtimeSessionId: record.runtimeSessionId,
+    validateStrategySubmissionOwnership,
+    strategyFactValidators,
   })
   if (index === 0 && record.data.schemaVersion !== schemaVersion) {
     throw new Error("Operational State Store genesis schema version does not match the stream schema")
