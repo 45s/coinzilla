@@ -888,9 +888,15 @@ function createRuntimeStateAssertions({ harvester, buyFillResult }) {
       expected: true,
     }),
     createAssertion({
-      name: `the BUY fill is accepted by the production user-data pipeline (cause: ${buyFillResult?.result?.errors?.[0]?.message ?? "none"})`,
-      actual: buyFillResult?.ok !== false,
-      expected: true,
+      name: "the BUY fill is accepted by the production user-data pipeline",
+      actual: {
+        ok: buyFillResult?.ok !== false,
+        errors: buyFillResult?.errors?.map((error) => error.message) ?? [],
+      },
+      expected: {
+        ok: true,
+        errors: [],
+      },
     }),
     createAssertion({
       name: "the production user-data queue drained before the next market event",
