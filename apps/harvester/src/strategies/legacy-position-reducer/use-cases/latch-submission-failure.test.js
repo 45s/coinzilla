@@ -3,7 +3,7 @@ import nodeTest from "node:test"
 import {
   latchLegacyPositionReducerSubmissionFailure,
   latchRecoverySellerSubmissionFailure,
-} from "./create-engine-order-event-context.js"
+} from "./latch-submission-failure.js"
 
 nodeTest("latches Legacy Position Reducer submission failures with canonical order identity", async () => {
   const calls = []
