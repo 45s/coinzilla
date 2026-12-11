@@ -76,7 +76,10 @@
         "src/shared/domain/orders/strategy-submission-ownership.js",
         "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
         "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
-        "src/strategies/legacy-position-reducer/domain/submission-ownership.js"
+        "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
+        "src/use-cases/recovery-seller-submission-ownership.js",
+        "src/domain/orders/recovery-seller-submission-ownership.js",
+        "src/use-cases/create-submission-gate.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -704,7 +707,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-submission-policy.js",
         "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js",
         "src/strategies/coin-grabber/conservative/domain/strategy-policy.js",
-        "src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js"
+        "src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js",
+        "src/use-cases/create-market-price-transition-handler.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1399,7 +1403,10 @@
         "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.js",
         "src/shared/application/restore-harvester-journal-state.js",
         "src/shared/bootstrap/create-harvester-journal-replay-adapters.js",
-        "src/shared/bootstrap/create-harvester-strategy-fact-validators.js"
+        "src/shared/bootstrap/create-harvester-strategy-fact-validators.js",
+        "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js",
+        "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js",
+        "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1499,7 +1506,8 @@
       "sourceModules": [
         "src/domain/orders/allocate-order-commitments.js",
         "src/bootstrap/start-harvester.js",
-        "src/shared/bootstrap/create-harvester-trading-engine.js"
+        "src/shared/bootstrap/create-harvester-trading-engine.js",
+        "src/use-cases/strategy-account-balance-context.js"
       ],
       "invariants": [
         "Allocate pair actions against shared account-level free quote/base after existing commitments, applying only snapshot-relative commitment changes.",
@@ -2749,16 +2757,6 @@
           "kind": "failure"
         },
         {
-          "path": "src/shared/bootstrap/create-harvester-order-event-context.test.js",
-          "name": "latches Legacy Position Reducer submission failures with canonical order identity",
-          "kind": "normal"
-        },
-        {
-          "path": "src/shared/bootstrap/create-harvester-order-event-context.test.js",
-          "name": "fails closed when Legacy Position Reducer failure cannot reach the durable STOP workflow",
-          "kind": "failure"
-        },
-        {
           "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.test.js",
           "name": "returns the Conservative result unchanged when the market has no Legacy Position Reducer route",
           "kind": "normal"
@@ -2796,6 +2794,16 @@
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.test.js",
           "name": "LPR STOP fails closed when SELL persistence is unverified",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-workflow.test.js",
+          "name": "returns an explicit non-terminal result for an owned Legacy Position Reducer BUY order",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-workflow.test.js",
+          "name": "dispatches historical RS-owned order events through the canonical LPR lifecycle",
           "kind": "failure"
         }
       ],
@@ -3969,16 +3977,6 @@
       "integrationRequired": false,
       "runtimeStatus": "active",
       "tests": [
-        {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.test.js",
-          "name": "preserves the historical compatibility entry point as a re-export of the strategy facade",
-          "kind": "normal"
-        },
-        {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.test.js",
-          "name": "rejects invalid market-book input through the historical compatibility entry point",
-          "kind": "failure"
-        },
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.test.js",
           "name": "returns a frozen public facade backed by live strategy state projections",
