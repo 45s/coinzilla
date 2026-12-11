@@ -62,13 +62,16 @@ function createRecoveryCycleNotCompletedCallback({ store,
 }
 
 function createSubmissionIntentCallback({ store,
-  recordOrderSubmissionIntent } = {}) {
+  recordOrderSubmissionIntent,
+  validateStrategySubmissionOwnership,
+} = {}) {
   return store ? ({ order,
   purpose,
   ownership }) => recordOrderSubmissionIntent({ operationalStateStore: store,
     order,
     purpose,
-    ownership }) : undefined
+    ownership,
+    validateStrategySubmissionOwnership }) : undefined
 }
 
 function createSubmissionOutcomeCallback({ store,
@@ -163,7 +166,8 @@ export function createOperationalStateCallbacks(dependencies = {}) {
     onOperationalStateRecoveryCycleNotCompleted: createRecoveryCycleNotCompletedCallback({ store,
       recordRecoveryCycleNotCompleted: dependencies.recordRecoveryCycleNotCompleted }),
     onOperationalStateSubmissionIntent: createSubmissionIntentCallback({ store,
-      recordOrderSubmissionIntent: dependencies.recordOrderSubmissionIntent }),
+      recordOrderSubmissionIntent: dependencies.recordOrderSubmissionIntent,
+      validateStrategySubmissionOwnership: dependencies.validateStrategySubmissionOwnership }),
     onOperationalStateSubmissionOutcome: createSubmissionOutcomeCallback({ store,
       recordOrderSubmissionOutcome: dependencies.recordOrderSubmissionOutcome }),
     onOperationalStateCancellationIntent: createCancellationIntentCallback({ store,
