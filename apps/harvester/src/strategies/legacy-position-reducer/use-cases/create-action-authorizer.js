@@ -201,10 +201,3 @@ export function createLegacyPositionReducerActionAuthorizer(dependencies = {}) {
   })
 }
 // Canonical LPR adapter maps renamed dependencies onto the stable allocation implementation.
-export function createRecoverySellerActionAuthorizer(dependencies = {}) {
-  return createLegacyPositionReducerActionAuthorizer({
-    ...dependencies,
-    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs,
-    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
-  })
-}
