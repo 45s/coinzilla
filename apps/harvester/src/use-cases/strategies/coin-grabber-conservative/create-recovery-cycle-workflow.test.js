@@ -23,7 +23,10 @@ test("rejects incomplete account recovery-cycle dependencies", () => {
   )
   assert.throws(
     () => createRecoveryCycleWorkflow({
-      state: { portfolio: {}, recoveryLedgers: new Map() },
+      state: {
+        portfolio: new Portfolio(),
+        recoveryLedgers: new Map(),
+      },
       enqueueTransition: null,
     }),
     /account transition queue/,
