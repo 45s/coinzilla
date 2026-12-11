@@ -1,5 +1,6 @@
 import { isMarketDataFresh } from "../../domain/market/is-market-data-fresh.js"
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
+import { createStopWorkflow as createAggressiveStopWorkflow, resolveAggressiveSellFillAllocations } from "../../strategies/coin-grabber/aggressive/index.js"
 import { conservativeStrategyPolicy } from "../../domain/strategies/conservative/strategy-policy.js"
 import {
   GC_AGGRESSIVE_CONFIG,
@@ -230,6 +231,8 @@ function createHarvesterTradingEngineActivator({ startup,
       getLegacyPositionReducerMarketMetadata: portfolio.getLegacyPositionReducerMarketMetadata,
       updateTradingAccounting: portfolio.updateTradingAccounting,
       updateAggressiveTradingAccounting: portfolio.updateAggressiveTradingAccounting,
+      createAggressiveStopWorkflow,
+      resolveAggressiveSellFillAllocations,
       reconcileAggressiveGridBuyOrderTerminal: portfolio.reconcileAggressiveGridBuyOrderTerminal,
       reconcileAggressiveGridSellOrderTerminal: portfolio.reconcileAggressiveGridSellOrderTerminal,
       updateLegacyPositionReducerAccounting: portfolio.legacyPositionReducerWorkflow.applyBuyFill,

@@ -2545,6 +2545,16 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.test.js",
           "name": "reconciles an empty market scope only while stopping",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-operations.test.js",
+          "name": "uses the injected Aggressive public capability to compose GC stop operations",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-operations.test.js",
+          "name": "fails closed when Aggressive markets are configured without the injected stop capability",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",

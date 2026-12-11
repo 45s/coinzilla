@@ -1,5 +1,4 @@
 import { toResult } from "@coinzilla/utils"
-import { createAggressiveStopWorkflow } from "../coin-grabber-aggressive/create-stop-workflow.js"
 import { createConservativeOperatorMarketSnapshotsGetter } from "./create-operator-market-snapshots.js"
 import { createMarketEventOperations } from "./create-market-event-operations.js"
 
@@ -55,6 +54,13 @@ result })
 
 function createAggressiveStopOperations({ context } = {}) {
   const { dependencies } = context
+  const createAggressiveStopWorkflow = dependencies.createAggressiveStopWorkflow
+  if (typeof createAggressiveStopWorkflow !== "function") {
+    if (Object.keys(dependencies.aggressivePairs ?? {}).length > 0) {
+      throw new Error("Configured Aggressive markets require the shared bootstrap to inject the Aggressive stop capability")
+    }
+    return
+  }
   const workflow = createAggressiveStopWorkflow({
     aggressivePairs: dependencies.aggressivePairs ?? {},
     stoppedMarkets: context.aggressiveStoppedMarkets,
@@ -90,4 +96,4 @@ function createConservativeEngineRuntimeOperations({ context } = {}) {
   })
 }
 
-export { createConservativeEngineRuntimeOperations, createShutdownSafetyOperations }
+export { createAggressiveStopOperations, createConservativeEngineRuntimeOperations, createShutdownSafetyOperations }

@@ -60,6 +60,7 @@ export function createConservativeEngineOrderEventContext({ context, createOwned
     pairs: context.pairs,
     updateTradingAccounting: dependencies.updateTradingAccounting,
     updateAggressiveTradingAccounting: dependencies.updateAggressiveTradingAccounting,
+    resolveAggressiveSellFillAllocations: dependencies.resolveAggressiveSellFillAllocations,
     reconcileAggressiveGridBuyOrderTerminal: dependencies.reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal: dependencies.reconcileAggressiveGridSellOrderTerminal,
     updateLegacyPositionReducerAccounting: dependencies.updateLegacyPositionReducerAccounting,

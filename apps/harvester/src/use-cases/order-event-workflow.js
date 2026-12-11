@@ -1,8 +1,7 @@
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/orders/provider-provenance.js"
 import { toResult } from "@coinzilla/utils"
-import { isLegacyPositionReducerStrategyId, StrategyId } from "../domain/strategies/strategy-ids.js"
-import { resolveAggressiveSellFillAllocations } from "../domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js"
+import { isLegacyPositionReducerStrategyId, StrategyId } from "../shared/domain/strategy-ids.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import {
   mapExecutionInvalidFillData,
@@ -421,6 +420,7 @@ function createProcessExecutionFillTransition({
   eventPublisher,
   updateTradingAccounting,
   updateAggressiveTradingAccounting,
+  resolveAggressiveSellFillAllocations,
   updateLegacyPositionReducerAccounting,
   recordBuyExecutionFill,
   recordSellExecutionFill,
@@ -432,6 +432,7 @@ function createProcessExecutionFillTransition({
     eventPublisher,
     updateTradingAccounting,
     updateAggressiveTradingAccounting,
+    resolveAggressiveSellFillAllocations,
     updateLegacyPositionReducerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
@@ -508,6 +509,7 @@ export function makeOrderEventWorkflow(options = {}) {
     eventPublisher,
     updateTradingAccounting,
     updateAggressiveTradingAccounting,
+    resolveAggressiveSellFillAllocations,
     reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal,
     updateLegacyPositionReducerAccounting,
@@ -529,6 +531,7 @@ export function makeOrderEventWorkflow(options = {}) {
     eventPublisher,
     updateTradingAccounting,
     updateAggressiveTradingAccounting,
+    resolveAggressiveSellFillAllocations,
     updateLegacyPositionReducerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
@@ -821,6 +824,7 @@ function attachOrderProviderIdentity({
 
 async function resolveAggressiveFillAccounting({
   updateAggressiveTradingAccounting,
+  resolveAggressiveSellFillAllocations,
   fill,
   order,
   ownership,
@@ -837,6 +841,9 @@ async function resolveAggressiveFillAccounting({
   let allocations = []
   try {
     if (fill.side === "SELL") {
+      if (typeof resolveAggressiveSellFillAllocations !== "function") {
+        throw new Error("GC-aggressive SELL accounting requires the Aggressive strategy allocation capability")
+      }
       allocations = resolveAggressiveSellFillAllocations({
         fill,
         inventoryLotId: ownership.inventoryLotId,
@@ -875,6 +882,7 @@ async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
     state,
     updateTradingAccounting,
     updateAggressiveTradingAccounting,
+    resolveAggressiveSellFillAllocations,
     updateLegacyPositionReducerAccounting,
   } = dependencies
   const ownership = state.registry?.getOwnership?.({
@@ -906,6 +914,7 @@ async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
   if (ownership?.strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE) {
     return resolveAggressiveFillAccounting({
       updateAggressiveTradingAccounting,
+      resolveAggressiveSellFillAllocations,
       fill,
       order,
       ownership,

@@ -9,7 +9,8 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
+import { resolveAggressiveSellFillAllocations } from "../strategies/coin-grabber/aggressive/index.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { makeOrderEventWorkflow } from "./order-event-workflow.js"
 
@@ -249,6 +250,7 @@ function createWorkflowDependencies({
   isStopping,
   accountingResult,
   updateAggressiveTradingAccounting,
+  resolveAggressiveSellFillAllocations,
   reconcileAggressiveGridBuyOrderTerminal,
   reconcileAggressiveGridSellOrderTerminal,
   updateLegacyPositionReducerAccounting,
@@ -335,6 +337,7 @@ const DEFAULT_WORKFLOW_OPTIONS = Object.freeze({
   isStopping: () => false,
   activeOrders: Object.freeze([]),
   requireProviderProvenance: false,
+  resolveAggressiveSellFillAllocations,
   isCurrentProcessClientOrderId: () => false,
 })
 

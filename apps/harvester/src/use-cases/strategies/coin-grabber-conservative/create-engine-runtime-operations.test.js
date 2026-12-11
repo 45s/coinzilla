@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
-import { createShutdownSafetyOperations } from "./create-engine-runtime-operations.js"
+import { createAggressiveStopOperations, createShutdownSafetyOperations } from "./create-engine-runtime-operations.js"
 
 nodeTest("invalidates shutdown safety before reconciling owned orders", async () => {
   const calls = []
@@ -57,4 +57,50 @@ nodeTest("keeps deferred strategy evaluations closed after the shutdown BUY gate
   assert.equal(result.data.skipped, true, "Deferred BUY evaluations must remain closed during shutdown.")
   assert.equal(result.data.reason, "CONSERVATIVE_SHUTDOWN_BUY_GATE_ACTIVE")
   assert.deepEqual(calls, [], "No deferred strategy evaluation may run after the shutdown BUY gate is latched.")
+})
+
+
+nodeTest("uses the injected Aggressive public capability to compose GC stop operations", () => {
+  const workflow = {
+    stopAggressiveMarket: () => "stopped",
+    resumeAggressiveMarket: () => "resumed",
+    isAggressiveMarketStopped: () => false,
+  }
+  let receivedOptions
+  const context = {
+    dependencies: {
+      aggressivePairs: { DOGEUSDT: {} },
+      createAggressiveStopWorkflow: (options) => {
+        receivedOptions = options
+        return workflow
+      },
+      getAggressiveGridState: () => undefined,
+      getAggressiveInventoryBasisLedger: () => undefined,
+    },
+    aggressiveStoppedMarkets: new Set(),
+    getCurrentMarketMetadata: () => undefined,
+    state: { registry: { orders: [], getOwnership: () => undefined } },
+    runTransition: async () => undefined,
+    cancelOwnedBuyOrdersForShutdown: async () => undefined,
+    reconcileOwnedOrders: async () => undefined,
+    evaluateLatest: async () => undefined,
+  }
+
+  createAggressiveStopOperations({ context })
+
+  assert.equal(context.stopAggressiveMarket, workflow.stopAggressiveMarket)
+  assert.equal(context.resumeAggressiveMarket, workflow.resumeAggressiveMarket)
+  assert.equal(context.isAggressiveMarketStopped, workflow.isAggressiveMarketStopped)
+  assert.equal(receivedOptions.aggressivePairs, context.dependencies.aggressivePairs)
+})
+
+nodeTest("fails closed when Aggressive markets are configured without the injected stop capability", () => {
+  assert.throws(
+    () => createAggressiveStopOperations({
+      context: {
+        dependencies: { aggressivePairs: { DOGEUSDT: {} } },
+      },
+    }),
+    /shared bootstrap to inject the Aggressive stop capability/,
+  )
 })
