@@ -851,8 +851,6 @@ function createAggressiveGridStateOperations({ state, enqueueTransition } = {}) 
   }
 }
 
-function createRecoveryCycleOperation({
-
 function createAggressiveGridBuyTerminalOperation({ state, enqueueTransition } = {}) {
   return ({ order, ownership, canonicalFills } = {}) => enqueueAccountingTransition({
     enqueueTransition,

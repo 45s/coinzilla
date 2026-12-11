@@ -826,6 +826,7 @@ function validatePortfolioWorkflowCallbacks({
   }
 }
 
+function createRecoveryCycleOperation({
   state,
   logger,
   onOperationalStateRecoveryCycleCompleted,

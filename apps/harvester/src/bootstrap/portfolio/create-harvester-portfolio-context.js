@@ -66,6 +66,23 @@ function attachPortfolioWorkflowApi({ context } = {}) {
   context.completeRecoveryCycle = (...args) => context.portfolioWorkflow.completeRecoveryCycle(...args)
 }
 
+function createAggressivePortfolioCapabilitiesFactory({ startup } = {}) {
+  return ({
+    state,
+    enqueueTransition,
+    collectThirdAssetCommissions,
+    captureThirdAssetCommissionBaselines,
+    logger,
+  }) => createAggressivePortfolioCapabilities({
+    state,
+    enqueueTransition,
+    collectThirdAssetCommissions,
+    captureThirdAssetCommissionBaselines,
+    logger,
+    onCommissionAsset: startup.onCommissionAsset,
+  })
+}
+
 export function createHarvesterPortfolioContext({ startup } = {}) {
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
     tradingMode: startup.tradingMode,
@@ -99,20 +116,7 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
         logger: startup.logger,
         strategyId: StrategyId.COIN_GRABBER,
       }),
-      createPortfolioCapabilities: ({
-        state,
-        enqueueTransition,
-        collectThirdAssetCommissions,
-        captureThirdAssetCommissionBaselines,
-        logger,
-      }) => createAggressivePortfolioCapabilities({
-        state,
-        enqueueTransition,
-        collectThirdAssetCommissions,
-        captureThirdAssetCommissionBaselines,
-        logger,
-        onCommissionAsset: startup.onCommissionAsset,
-      }),
+      createPortfolioCapabilities: createAggressivePortfolioCapabilitiesFactory({ startup }),
       onCommissionAsset: startup.onCommissionAsset,
       onOperationalStateExecutionFill: startup.onOperationalStateExecutionFill,
       onOperationalStateRecoveryCycleCompleted: startup.onOperationalStateRecoveryCycleCompleted,
