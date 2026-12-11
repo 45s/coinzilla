@@ -363,16 +363,8 @@ export function startNextLegacyPositionReducerCycle({ previousState, nextCycleId
  * @returns {object} The validated cycle state.
  */
 
-// Historical helper name retained for existing domain consumers.
-export const createRecoverySellerCycleState = createLegacyPositionReducerCycleState
-
 export function assertLegacyPositionReducerCycleState({ state } = {}) {
   assertCycleState(state)
   return state
 }
 
-// Historical source-level API aliases retained for existing domain consumers.
-export const recordRecoverySellerCycleSellSubmission = recordLegacyPositionReducerCycleSellSubmission
-export const markRecoverySellerCycleSellUnknown = markLegacyPositionReducerCycleSellUnknown
-export const reconcileRecoverySellerCycleSell = reconcileLegacyPositionReducerCycleSell
-export const startNextRecoverySellerCycle = startNextLegacyPositionReducerCycle
