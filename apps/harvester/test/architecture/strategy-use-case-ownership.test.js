@@ -111,14 +111,14 @@ test("shared Portfolio workflow delegates strategy capabilities without owning A
     "utf8",
   )
 
-  assert.doesNotMatch(
-    source,
-    /strategies\\/coin-grabber-aggressive\\//,
+  assert.equal(
+    source.includes("strategies/coin-grabber-aggressive/"),
+    false,
     "The shared account Portfolio workflow must not import a strategy-private module.",
   )
   assert.doesNotMatch(
     source,
-    /\\b(?:get|update|reconcile|transition)Aggressive(?:Grid|Trading|Inventory)/,
+    /Aggressive/,
     "Aggressive grid and inventory behavior must be implemented by its strategy-owned capability.",
   )
   assert.match(
