@@ -16,8 +16,14 @@ function validateRecoveryLedgerAmounts({ buyCost, netSellProceeds } = {}) {
     buyCost,
     netSellProceeds,
   })) {
-    assertDecimalString({ value, field })
-    if (compareDecimal({ left: value, right: "0" }) < 0) {
+    assertDecimalString({
+      value,
+      field,
+    })
+    if (compareDecimal({
+      left: value,
+      right: "0",
+    }) < 0) {
       throw new RangeError(`RecoveryLedger ${field} must be non-negative`)
     }
   }
@@ -64,7 +70,10 @@ export class RecoveryLedger {
     if (!(market instanceof Market)) {
       throw new TypeError("RecoveryLedger.market must be a canonical Market")
     }
-    validateRecoveryLedgerAmounts({ buyCost, netSellProceeds })
+    validateRecoveryLedgerAmounts({
+      buyCost,
+      netSellProceeds,
+    })
     validateRecoveryLedgerFillIdentity({
       appliedFillIds,
       appliedFillFingerprints,
