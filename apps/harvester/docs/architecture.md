@@ -1097,3 +1097,16 @@ Executable Conservative transition submission and engine-option validation are s
 ## Strategy-specific transition evaluation
 
 The shared `create-latest-transition-evaluator.js` is now a small dispatcher. Strategy policy and execution decisions live in their bounded-context folders: `strategies/coin-grabber-conservative/create-latest-transition-evaluator.js`, `strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js`, and `strategies/recovery-seller/evaluate-transition-for-market.js`. The shared strategy evaluation gate remains in `get-strategy-evaluation-gate.js`. The Coin Grabber Conservative engine composes this dispatcher without moving Conservative dust completion or submission policy into the shared use-case layer.
+
+## Legacy Position Reducer accounting transaction boundary
+
+`src/use-cases/strategies/recovery-seller/create-accounting-workflow.js` remains the single application coordinator for Legacy Position Reducer BUY-fill attribution and terminal mixed-SELL reconciliation. It owns the account-wide serialization queue and the atomic commit boundary for Portfolio/RecoveryLedger projections, SELL reservation changes, cycle transitions, and durable execution-fill reconciliation. Do not split these state-mutating steps into independently committing workflows.
+
+Pure deterministic support calculations are strategy-local under `src/use-cases/strategies/recovery-seller/helpers/`, with directly colocated tests:
+
+- `calculate-terminal-mixed-sell-profitability.js` — commission-netted recovery/legacy proceeds and profitability evaluation.
+- `legacy-position-reducer-buy-execution-calculations.js` — canonical BUY quantity validation, execution identity compatibility, and exact VWAP.
+- `legacy-position-reducer-order-commitments.js` — SELL-plan validation, canonical fill totals, pending BUY commitment, and remaining legacy SELL reservation.
+- `stage-terminal-mixed-sell-allocations.js` — deterministic per-fill mixed-SELL allocation staging against canonical order evidence.
+
+These helpers do not perform broker I/O, persistence, event publication, or mutable state commits. The coordinator retains ordering, serialization, durable barriers, and failure atomicity. This extraction changes code ownership only; it does not redefine strategy policy, financial formulas, decimal precision, order identity, idempotency, UNKNOWN handling, STOP behavior, or reservation semantics.
