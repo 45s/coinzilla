@@ -15,8 +15,16 @@ import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { RecoveryLedger, updateTradingAccounting } from "../../strategies/coin-grabber/conservative/index.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
-const projectHarvesterJournalRecovery = (options = {}) => projectHarvesterJournalRecoveryWithoutPolicy({ validateStrategySubmissionOwnership, ...options })
-const restoreHarvesterJournalState = (options = {}) => restoreHarvesterJournalStateWithoutAdapters({ strategyReplayAdapters: createHarvesterJournalReplayAdapters(), ...options })
+const projectHarvesterJournalRecovery = (options = {}) =>
+  projectHarvesterJournalRecoveryWithoutPolicy({
+    validateStrategySubmissionOwnership,
+    ...options,
+  })
+const restoreHarvesterJournalState = (options = {}) =>
+  restoreHarvesterJournalStateWithoutAdapters({
+    strategyReplayAdapters: createHarvesterJournalReplayAdapters(),
+    ...options,
+  })
 
 const record = (...args) => {
   const [name, data, id = name] = args
