@@ -27,8 +27,7 @@ export async function latchLegacyPositionReducerSubmissionFailure({
       }
     : undefined
   return legacyPositionReducerStopWorkflow.latch({
-    explanation: "Legacy Position Reducer submission requires operator reconciliation (" +
-      (reason ?? outcome ?? "UNRESOLVED") + "): " + detail,
+    explanation: `Legacy Position Reducer submission requires operator reconciliation (${reason ?? outcome ?? "UNRESOLVED"}): ${detail}`,
     ...(orderIdentity === undefined ? {} : { orderIdentity }),
   })
 }
