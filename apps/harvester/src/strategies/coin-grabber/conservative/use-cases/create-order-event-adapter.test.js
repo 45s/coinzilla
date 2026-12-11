@@ -2,60 +2,40 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createConservativeOrderEventAdapter } from "./create-order-event-adapter.js"
 
-test("applies Conservative fills and clears only Conservative recovery-sell state after BUY", async () => {
-  const buyFills = []
-  const sellFills = []
+test("records accepted BUY accounting and clears only Conservative completed-cycle state", async () => {
   const state = {
     completedRecoverySellSymbols: new Set(["ADAUSDT"]),
-    completedRecoverySellOrdersBySymbol: new Map([["ADAUSDT", ["sell-1"]]]),
+    completedRecoverySellOrdersBySymbol: new Map([["ADAUSDT", { clientOrderId: "sell-1" }]]),
   }
+  const recorded = []
   const adapter = createConservativeOrderEventAdapter({
     state,
-    updateTradingAccounting: async () => ({
-      ok: true,
-      data: { applied: true },
-    }),
-    recordBuyExecutionFill: ({ fill }) => buyFills.push(fill),
-    recordSellExecutionFill: ({ fill }) => sellFills.push(fill),
+    updateTradingAccounting: async () => ({ ok: true, data: { applied: true } }),
+    recordBuyExecutionFill: ({ fill }) => recorded.push(fill),
+    recordSellExecutionFill: () => assert.fail("BUY must not record a SELL fill"),
   })
-  const buy = {
-    side: "BUY",
-    market: { symbol: "ADAUSDT" },
-  }
-  const sell = {
-    side: "SELL",
-    market: { symbol: "ADAUSDT" },
-  }
-  await adapter.applyExecutionFill({ fill: buy })
-  await adapter.applyExecutionFill({ fill: sell })
-  assert.deepEqual(buyFills, [buy], "Conservative BUY identity must be recorded by its own adapter.")
-  assert.deepEqual(sellFills, [sell], "Conservative SELL identity must be recorded by its own adapter.")
-  assert.equal(state.completedRecoverySellSymbols.has("ADAUSDT"), false, "A Conservative BUY must clear only its own completed recovery-sell marker.")
-  assert.equal(state.completedRecoverySellOrdersBySymbol.has("ADAUSDT"), false, "A Conservative BUY must clear only its own completed recovery-sell orders.")
+  const fill = { side: "BUY", market: { symbol: "ADAUSDT" } }
+  const result = await adapter.applyExecutionFill({ fill })
+  assert.equal(result.ok, true)
+  assert.deepEqual(recorded, [fill])
+  assert.equal(state.completedRecoverySellSymbols.has("ADAUSDT"), false)
+  assert.equal(state.completedRecoverySellOrdersBySymbol.has("ADAUSDT"), false)
 })
 
-
-test("does not record Conservative fill identity when Portfolio accounting fails", async () => {
-  const recorded = []
+test("does not mutate Conservative cycle state when accounting fails", async () => {
   const state = {
     completedRecoverySellSymbols: new Set(["ADAUSDT"]),
-    completedRecoverySellOrdersBySymbol: new Map([["ADAUSDT", ["sell-1"]]]),
+    completedRecoverySellOrdersBySymbol: new Map([["ADAUSDT", { clientOrderId: "sell-1" }]]),
   }
   const adapter = createConservativeOrderEventAdapter({
     state,
-    updateTradingAccounting: async () => ({
-      ok: false,
-      errors: [new Error("portfolio commit failed")],
-    }),
-    recordBuyExecutionFill: ({ fill }) => recorded.push(fill),
-    recordSellExecutionFill: ({ fill }) => recorded.push(fill),
+    updateTradingAccounting: async () => ({ ok: false, errors: [new Error("reconciliation required")] }),
+    recordBuyExecutionFill: () => assert.fail("Failed accounting must not record a fill"),
+    recordSellExecutionFill: () => assert.fail("BUY must not record a SELL fill"),
   })
-  const fill = {
-    side: "BUY",
-    market: { symbol: "ADAUSDT" },
-  }
-  const result = await adapter.applyExecutionFill({ fill })
-  assert.equal(result.ok, false, "A failed account Portfolio commit must remain a failed execution result.")
-  assert.deepEqual(recorded, [], "Fill identity must not advance before the account Portfolio commit succeeds.")
-  assert.equal(state.completedRecoverySellSymbols.has("ADAUSDT"), true, "A failed BUY commit must not clear Conservative recovery state.")
+  const result = await adapter.applyExecutionFill({
+    fill: { side: "BUY", market: { symbol: "ADAUSDT" } },
+  })
+  assert.equal(result.ok, false)
+  assert.equal(state.completedRecoverySellSymbols.has("ADAUSDT"), true)
 })

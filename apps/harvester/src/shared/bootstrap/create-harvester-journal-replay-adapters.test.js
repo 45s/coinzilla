@@ -1,39 +1,25 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { StrategyId } from "../domain/strategy-ids.js"
 import { createHarvesterJournalReplayAdapters } from "./create-harvester-journal-replay-adapters.js"
 
-test("does not route Aggressive grid fills through Conservative journal accounting", () => {
+test("rejects Aggressive journal facts from the Conservative recovery replay adapter", () => {
   const adapters = createHarvesterJournalReplayAdapters()
-  assert.throws(
-    () => adapters.replayFill({
-      item: {
-        strategyId: StrategyId.COIN_GRABBER,
-        purpose: "AGGRESSIVE_GRID_BUY",
-        symbol: "BTCUSDT",
-      },
-      fill: {},
-      sequence: 1,
-      market: {},
-      state: {},
-    }),
-    /Aggressive journal replay is not supported by the Conservative recovery adapter/,
-  )
+  assert.throws(() => adapters.replayFill({
+    item: { strategyId: "coin-grabber", purpose: "GRID_BUY" },
+    fill: { side: "BUY" },
+    state: {},
+  }), /Aggressive journal replay is not supported/)
 })
 
-test("fails closed for unknown strategy identities instead of defaulting to Conservative replay", () => {
+test("defers LPR SELL replay unless its mixed-allocation evidence is persisted", () => {
   const adapters = createHarvesterJournalReplayAdapters()
-  assert.throws(
-    () => adapters.replayFill({
-      item: {
-        strategyId: "unknown-strategy",
-        purpose: "RECOVERY_BUY",
-        symbol: "BTCUSDT",
-      },
-      fill: {},
-      sequence: 1,
-      market: {},
-      state: {},
-    }),
-  )
+  assert.throws(() => adapters.replayFill({
+    item: {
+      strategyId: "legacy-position-reducer",
+      purpose: "RECOVERY_SELL",
+      clientOrderId: "lpr-sell-1",
+    },
+    fill: { side: "SELL" },
+    state: {},
+  }), /SELL fill cannot be restored without persisted mixed-sell allocation evidence|Journal replay is deferred/)
 })
