@@ -7,13 +7,13 @@
     "src/bootstrap/harvester-trading-engine-composition.js",
     "src/bootstrap/providers/",
     "src/bootstrap/providers/start-provider-accounts.js",
-    "src/bootstrap/shutdown/",
+    "src/strategies/coin-grabber/aggressive/bootstrap/",
     "src/bootstrap/start-harvester.js",
     "src/bootstrap/user-data/",
     "src/domain/fills/",
-    "src/domain/orders/",
+    "src/shared/bootstrap/create-harvester-str",
     "src/domain/orders/order-ownership.js",
-    "src/domain/portfolio/",
+    "src/strategies/legacy-position-reducer/",
     "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js",
     "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.js",
     "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js",
@@ -28,13 +28,13 @@
     "src/index.js",
     "src/infrastructure/brokers/",
     "src/infrastructure/journal/project-harvester-journal-recovery.js",
-    "src/infrastructure/operational-state/",
+    "src/strategies/legacy-position-re",
     "src/infrastructure/operational-state/project-harvester.js",
     "src/infrastructure/process-lock/",
     "src/infrastructure/process/create-harvester-process-identity.js",
     "src/infrastructure/process/harvester-process-shutdown.js",
     "src/infrastructure/security/local-operator-identity.js",
-    "src/use-cases/",
+    "src/shared/application/create-recovery-sell-cancellati",
     "src/use-cases/audit-recovered-account-state.js",
     "src/use-cases/collect-owned-order-snapshots.js",
     "src/use-cases/create-conservative-shutdown-safety.js",
@@ -141,32 +141,32 @@
           "kind": "failure"
         },
         {
-          "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
+          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "returns immutable ownership for a matching Legacy Position Reducer submission",
           "kind": "normal"
         },
         {
-          "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
+          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects ownership metadata for a different submission purpose",
           "kind": "failure"
         },
         {
-          "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
+          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects Legacy Position Reducer ownership metadata for an unowned submission",
           "kind": "failure"
         },
         {
-          "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
+          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects ownership metadata from a strategy outside the supported CG and LPR strategies",
           "kind": "failure"
         },
         {
-          "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
+          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects a CG owner using the Legacy Position Reducer BUY purpose",
           "kind": "failure"
         },
         {
-          "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
+          "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects an LPR owner using a Conservative-only purpose",
           "kind": "failure"
         },
@@ -314,7 +314,7 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-trailing-buy-cancellation-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-acknowledged-fill-reconciliation-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-execution-fill-accounting.js",
-        "src/domain/orders/recovery-sell-cancellation-error.js"
+        "src/shared/domain/orders/recovery-sell-cancellation-error.js"
       ],
       "runtimeStatus": "active",
       "tests": [
@@ -1384,10 +1384,10 @@
       "sourceModules": [
         "src/application/events/lifecycle-event-dtos.js",
         "src/infrastructure/operational-state/create-file-store.js",
-        "src/use-cases/restore-harvester-operational-state.js",
+        "src/shared/application/restore-harvester-operational-state.js",
         "src/infrastructure/operational-state/project-harvester.js",
         "src/infrastructure/operational-state/helpers/operational-state-fact-schema.js",
-        "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-seller-facts.js",
+        "src/strategies/legacy-position-reducer/infrastructure/validate-mixed-sell-reconciled-fact.js",
         "src/infrastructure/operational-state/fact-validation.js",
         "src/infrastructure/operational-state/record-validation.js",
         "src/infrastructure/operational-state/resolve-directory.js",
@@ -1417,17 +1417,17 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/restore-harvester-operational-state.test.js",
+          "path": "src/shared/application/restore-harvester-operational-state.test.js",
           "name": "preserves a failed Operational State Store read result",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/restore-harvester-operational-state.test.js",
+          "path": "src/shared/application/restore-harvester-operational-state.test.js",
           "name": "converts a thrown Operational State Store read into a failure result",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/restore-harvester-operational-state.test.js",
+          "path": "src/shared/application/restore-harvester-operational-state.test.js",
           "name": "converts a thrown Operational State projection into a failure result",
           "kind": "failure"
         },
@@ -1437,12 +1437,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-seller-facts.test.js",
+          "path": "src/strategies/legacy-position-reducer/infrastructure/validate-mixed-sell-reconciled-fact.test.js",
           "name": "accepts the canonical durable terminal LPR mixed-SELL accounting boundary",
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-seller-facts.test.js",
+          "path": "src/strategies/legacy-position-reducer/infrastructure/validate-mixed-sell-reconciled-fact.test.js",
           "name": "rejects non-terminal, uncommitted, ambiguous and malformed mixed-SELL boundaries",
           "kind": "failure"
         },
@@ -2806,7 +2806,7 @@
       "title": "Offline Legacy Position Reducer BUY replay and account reconciliation",
       "sourceModules": [
         "src/infrastructure/journal/project-harvester-journal-recovery.js",
-        "src/use-cases/restore-harvester-journal-state.js",
+        "src/shared/application/restore-harvester-journal-state.js",
         "src/use-cases/audit-recovered-account-state.js"
       ],
       "integrationRequired": true,
@@ -4455,7 +4455,7 @@
       "sourceModules": [
         "src/bootstrap/start-harvester.js",
         "src/bootstrap/user-data/create-user-data-event-handler.js",
-        "src/domain/orders/recovery-sell-cancellation-error.js",
+        "src/shared/domain/orders/recovery-sell-cancellation-error.js",
         "src/strategies/legacy-position-reducer/domain/cycle-state.js",
         "src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js",
         "src/strategies/legacy-position-reducer/domain/recovery-seller-accounting-error.js",
@@ -4657,12 +4657,12 @@
           "kind": "failure"
         },
         {
-          "path": "src/domain/orders/recovery-sell-cancellation-error.test.js",
+          "path": "src/shared/domain/orders/recovery-sell-cancellation-error.test.js",
           "name": "recovery SELL cancellation errors retain stable code and order diagnostics",
           "kind": "normal"
         },
         {
-          "path": "src/domain/orders/recovery-sell-cancellation-error.test.js",
+          "path": "src/shared/domain/orders/recovery-sell-cancellation-error.test.js",
           "name": "recovery SELL cancellation errors reject unknown failure codes",
           "kind": "failure"
         },
@@ -5505,7 +5505,7 @@
       }
     },
     {
-      "path": "src/domain/orders/recovery-sell-cancellation-error.js",
+      "path": "src/shared/domain/orders/recovery-sell-cancellation-error.js",
       "baseline": {
         "lines": 100,
         "branches": 66.67,
@@ -6262,7 +6262,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-seller-facts.js",
+      "path": "src/strategies/legacy-position-reducer/infrastructure/validate-mixed-sell-reconciled-fact.js",
       "baseline": {
         "lines": 96.85,
         "branches": 90.91,
@@ -6736,7 +6736,7 @@
       }
     },
     {
-      "path": "src/use-cases/restore-harvester-journal-state.js",
+      "path": "src/shared/application/restore-harvester-journal-state.js",
       "baseline": {
         "lines": 82.33,
         "branches": 74.25,
@@ -6754,7 +6754,7 @@
       }
     },
     {
-      "path": "src/use-cases/restore-harvester-operational-state.js",
+      "path": "src/shared/application/restore-harvester-operational-state.js",
       "baseline": {
         "lines": 92.21,
         "branches": 73.68,
