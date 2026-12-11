@@ -23,6 +23,7 @@ import {
 } from "../../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js"
 import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { TRADING_ENVIRONMENTS } from "../../../src/domain/trading-environment.js"
 import {
   createLegacyPosition,
@@ -38,6 +39,8 @@ import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workf
 import { recordOrderSubmissionIntent } from "../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../src/use-cases/record-order-submission-outcome.js"
 import { legacyPositionReducerScenarioRegistry } from "./registry/index.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
 const SCENARIO_CLIENT_ORDER_ID_FNV_OFFSET_BASIS = 2_166_136_261
 const SCENARIO_CLIENT_ORDER_ID_FNV_PRIME = 16_777_619
@@ -612,10 +615,12 @@ function createRuntimeScenarioSubmitter({
     onDurableSubmissionIntent: (input) => recordOrderSubmissionIntent({
       operationalStateStore,
       ...input,
+      validateStrategySubmissionOwnership,
     }),
     onDurableSubmissionOutcome: (input) => recordOrderSubmissionOutcome({
       operationalStateStore,
       ...input,
+      validateStrategySubmissionOwnership,
     }),
     onUnresolvedSubmission: ({ order, outcome }) => stopWorkflow.latch({
       explanation: `Simulation order submission is unresolved: ${outcome}`,
