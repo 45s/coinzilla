@@ -214,8 +214,9 @@ const getCompositionDependencyRule = ({ edge, sourceOwner, sourceSharedLayer, ta
   }
   const normalizedSourceRoot = normalizePath(sourceRoot)
   const isRootComposition = edge.from === `${normalizedSourceRoot}/index.js`
+  const isRootBootstrap = edge.from.startsWith(`${normalizedSourceRoot}/bootstrap/`)
   const isSharedBootstrap = sourceSharedLayer === "bootstrap"
-  if (!isRootComposition && !isSharedBootstrap) {
+  if (!isRootComposition && !isRootBootstrap && !isSharedBootstrap) {
     return "only root composition and shared bootstrap may import strategy public entrypoints"
   }
   const strategyEntry = `${normalizedSourceRoot}/strategies/${targetOwner}/index.js`

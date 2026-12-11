@@ -26,6 +26,7 @@ import { conservativeStrategyPolicy } from "../../../domain/strategies/conservat
 import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 import { evaluateConservativeStrategy } from "../../../domain/strategies/conservative/strategy.js"
 import { updateTradingAccounting } from "./update-trading-accounting.js"
+import { createLatestTransitionEvaluator } from "../../../shared/bootstrap/create-latest-transition-evaluator.js"
 
 const baseAsset = new Asset({
   id: "doge",
@@ -450,6 +451,7 @@ function createHarnessEngineCoreOptions({ options, brokerState } = {}) {
   const effectiveEventPublisher = createHarnessEventPublisher({ eventPublisher: options.eventPublisher })
   const defaultStrategyPolicy = createHarnessStrategyPolicy({ initialPortfolio: options.initialPortfolio })
   return {
+    createLatestTransitionEvaluator,
     broker: brokerState.broker,
     logger: options.logger,
     strategyPolicy: options.strategyPolicy ?? defaultStrategyPolicy,

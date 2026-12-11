@@ -1153,3 +1153,8 @@ The Windows production-flow scenario runner then exposed an ESM named-export mis
 ## 2026-12-11 multi-market fixture boundary correction
 
 The Windows HSR inventory identified the shared-account quote-reservation executor's dependency on the Conservative multi-market test harness. That harness now composes the Conservative engine through its public strategy entrypoint and injects the shared public transition evaluator. This keeps the account-wide reservation regression on the real shared composition contract; it does not change quote allocation, Portfolio serialization, or trading policy.
+
+
+## 2026-12-11 evaluator fixture and bootstrap composition follow-up
+
+The exact-head unit and Windows Scenario Runner runs exposed a remaining Conservative test harness that constructed the engine without the shared public transition evaluator. The single-market harness now injects the shared evaluator. The architecture fitness rule permits generic bootstrap composition to import strategy public entrypoints while continuing to reject private strategy implementation imports. No trading policy or accounting behavior changed.

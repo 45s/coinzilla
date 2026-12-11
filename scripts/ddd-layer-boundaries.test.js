@@ -359,7 +359,7 @@ test("strategy domain cannot import shared infrastructure", async () => {
 })
 
 
-test("only root and shared bootstrap composition may import strategy public entrypoints", async () => {
+test("root and bootstrap composition may import strategy public entrypoints but never private modules", async () => {
   const { findStrategyBoundaryViolations } = await import("./ddd-layer-boundaries.js")
   const violations = findStrategyBoundaryViolations({
     sourceRoot: strategySourceRoot,
@@ -370,6 +370,14 @@ test("only root and shared bootstrap composition may import strategy public entr
         source: 'import "../../strategies/coin-grabber/aggressive/index.js"\n',
       },
       {
+        file: "apps/harvester/src/bootstrap/start-harvester/shutdown-lifecycle.js",
+        source: 'import "../../strategies/coin-grabber/aggressive/index.js"\n',
+      },
+      {
+        file: "apps/harvester/src/bootstrap/private-import.js",
+        source: 'import "../strategies/coin-grabber/aggressive/domain/decision.js"\n',
+      },
+      {
         file: "apps/harvester/src/use-cases/dispatch.js",
         source: 'import "../strategies/coin-grabber/aggressive/index.js"\n',
       },
@@ -377,6 +385,11 @@ test("only root and shared bootstrap composition may import strategy public entr
   })
 
   assert.deepEqual(violations, [{
+    file: "apps/harvester/src/bootstrap/private-import.js",
+    import: "../strategies/coin-grabber/aggressive/domain/decision.js",
+    target: "apps/harvester/src/strategies/coin-grabber/aggressive/domain/decision.js",
+    rule: "composition outside strategies must import coin-grabber/aggressive through its public index.js",
+  }, {
     file: "apps/harvester/src/use-cases/dispatch.js",
     import: "../strategies/coin-grabber/aggressive/index.js",
     target: "apps/harvester/src/strategies/coin-grabber/aggressive/index.js",
