@@ -20,5 +20,5 @@ export { createConservativeEngineRuntimeOperations } from "./use-cases/create-en
 export { createConservativeEngineEvaluationContext, createConservativeEngineMarketEventContext, createConservativeEngineRecoverySubmissionContext } from "./use-cases/create-engine-evaluation-context.js"
 export { createConservativeEngineProtectionContext } from "./use-cases/create-engine-protection-context.js"
 export { createOwnedOrderManagementHandlers } from "./use-cases/create-owned-order-management.js"
-export { createMarketBookTransitionHandler, isPostOnlyOrderCrossing } from "./use-cases/create-market-book.js"
+export { createMarketBook, createMarketBookTransitionHandler, isPostOnlyOrderCrossing } from "./use-cases/create-market-book.js"
 export { validateConservativeTradingEngineOptions } from "./use-cases/validate-trading-engine-options.js"
