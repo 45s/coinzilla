@@ -4,16 +4,20 @@ import { resolveLegacyPositionReducerStopState } from "../../../domain/strategie
 import { recordSafetyBlockerResolved } from "../../record-safety-control-facts.js"
 import {
   hasControlCharacters,
-  isAuthenticatedLocalOperatorIdentity,
   LOCAL_OPERATOR_ID_PATTERN,
-} from "../../../infrastructure/security/local-operator-identity.js"
+} from "../../../application/operator/local-operator-identity-policy.js"
 
 
 const MAX_RECONCILIATION_AGE_MS = 5 * 60 * 1000
 const FUTURE_RECONCILIATION_TOLERANCE_MS = 30 * 1000
 
-function validateAuthenticatedOperator({ operatorIdentity, operatorId }) {
-  const authenticated = isAuthenticatedLocalOperatorIdentity(operatorIdentity)
+function validateAuthenticatedOperator({
+  operatorIdentity,
+  operatorId,
+  isAuthenticatedLocalOperatorIdentity,
+}) {
+  const authenticated = typeof isAuthenticatedLocalOperatorIdentity === "function" &&
+    isAuthenticatedLocalOperatorIdentity(operatorIdentity)
   const validOperator = authenticated &&
     operatorIdentity.operatorId === operatorId &&
     operatorIdentity.authMethod === "OS_ACCOUNT" &&
@@ -124,6 +128,7 @@ function validateStopResolutionEvidence({
   blockerId,
   operatorIdentity,
   operatorId,
+  isAuthenticatedLocalOperatorIdentity,
   actionId,
   resolutionReason,
   causeFixed,
@@ -137,6 +142,7 @@ function validateStopResolutionEvidence({
   validateAuthenticatedOperator({
     operatorIdentity,
     operatorId,
+    isAuthenticatedLocalOperatorIdentity,
   })
   validateResolutionAction({
     actionId,
@@ -221,6 +227,7 @@ function prepareLegacyPositionReducerStopResolution(input) {
     blockerId: input.blockerId,
     operatorIdentity: input.operatorIdentity,
     operatorId: input.operatorId,
+    isAuthenticatedLocalOperatorIdentity: input.isAuthenticatedLocalOperatorIdentity,
     actionId: input.actionId,
     resolutionReason: input.resolutionReason,
     causeFixed: input.causeFixed,
@@ -266,6 +273,7 @@ async function persistLegacyPositionReducerStopResolution(input) {
     actionId: input.actionId,
     resolutionReason: input.resolutionReason,
     actionBlockerIds: [input.blockerId],
+    isAuthenticatedLocalOperatorIdentity: input.isAuthenticatedLocalOperatorIdentity,
   })
 }
 
@@ -284,6 +292,7 @@ export async function resolveLegacyPositionReducerStop({
   stopState,
   operatorIdentity,
   operatorId,
+  isAuthenticatedLocalOperatorIdentity,
   actionId,
   resolutionReason,
   causeFixed,
@@ -298,6 +307,7 @@ export async function resolveLegacyPositionReducerStop({
       stopState,
       operatorIdentity,
       operatorId,
+      isAuthenticatedLocalOperatorIdentity,
       actionId,
       resolutionReason,
       causeFixed,

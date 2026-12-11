@@ -98,6 +98,8 @@ Before broker acknowledgement, use the opaque clientOrderId only as a submission
 
 Follow the authoritative [Harvester architecture](./docs/architecture.md) for use-case factories, ports, adapters, bootstrap composition, and dependency direction. Reuse existing entity and broker contracts; do not introduce parallel domain models or adapter-specific details into strategy/domain code.
 
+- Dependency direction is enforced by `test/architecture/layer-dependency-direction.test.js`: Domain depends only on Domain; Application/use-cases may depend on Domain and Application contracts but not Infrastructure or Bootstrap; Infrastructure may depend inward but not on Bootstrap; Bootstrap and the `src/index.js` entrypoint are composition roots. Pass OS identity verification, Operational State projection, broker I/O, and other concrete effects through injected ports. Do not add allowlist exceptions; fix the owning boundary or update the documented layer model and fitness test together.
+
 ## Logging
 
 Follow the [Shared Utilities Policy](../../docs/engineering/SHARED_UTILITIES_POLICY.md) for logger selection, structured diagnostics, and console restrictions. Harvester bootstrap defaults to `defaultLogger` from `@coinzilla/utils`.
@@ -167,3 +169,10 @@ For per-case folders, the strategy registry must discover canonical `scenario.js
 - Pure deterministic allocation, profitability, validation, and commitment calculations may live under the strategy-local `helpers/` directory. Every production helper module must have a directly colocated `.test.js` file and remain free of I/O and mutable state commits.
 - Do not move Portfolio/RecoveryLedger projection commits, SELL reservation publication/release, durable execution-fill barriers, cycle closure, or rollback into independently committing workflows. Preserve the existing ordering and failure-atomicity boundary.
 - Changes to strategy policy, accounting formulas, precision, order identity, idempotency, UNKNOWN outcomes, STOP behavior, or runtime configuration are outside an architecture-only extraction and require separate evidence and authorization.
+
+## Legacy Position Reducer accounting decomposition
+
+- Keep `create-accounting-workflow.js` as the composition and account-wide serialization owner; do not let it grow back into a home for BUY accounting, terminal mixed-SELL settlement, SELL reservations, cycle-state projection, or transition snapshot implementation.
+- Keep those responsibilities in the colocated `buy-fill-accounting.js`, `terminal-mixed-sell-accounting.js`, `sell-cycle-reservations.js`, `cycle-state.js`, and `transition-snapshot.js` modules with directly colocated tests.
+- These modules are not independent transaction owners. All financial/accounting mutations must execute through the one shared account `updateQueue`; durable execution-fill and terminal mixed-SELL reconciliation facts must commit before the corresponding in-memory Portfolio/RecoveryLedger/reservation publication. Cycle-state/snapshot reads may refresh only the derived cycle-state cache, as in the pre-existing projection contract; they must never publish financial accounting state outside the queue.
+- Preserve canonical order/Position/cycle ownership, duplicate replay behavior, exact decimal accounting, and fail-closed unknown or incomplete reconciliation evidence. Never add a second queue or independently committing sub-workflow.

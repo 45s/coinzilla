@@ -325,3 +325,17 @@ Order-level TP/SL placement/modification remains unsupported because the documen
 The REST client serializes dispatch conservatively and never automatically retries. State-changing requests are one-shot and explicitly marked `stateChanging: true`. Private observations are non-authoritative and non-replayable; complete account-wide fill history, atomic snapshots, gap-free recovery and process-restart recovery remain UNKNOWN. Bitunix Futures is LIVE-only; Bitunix does not provide a Futures TESTNET. Automated tests remain offline, and LIVE mutations are not permitted as implementation tests.
 
 The provider remains **NOT PRODUCTION READY** and must not be routed to Harvester or production execution. The remaining blockers are external protocol guarantees and verification, not a reason to fabricate support for unsupported common-model operations. See the [maintained Futures reference audit](./docs/bitunix-futures-reference-audit.md) and [issue #1805](https://github.com/45s/coinzilla/issues/1805).
+
+## Automated provider capability contract matrix
+
+The offline `src/broker/broker-capability-matrix.test.js` runs against all public provider IDs:
+
+| Provider | Product | Selected environment | Supported modes |
+| --- | --- | --- | --- |
+| `binance` | Spot | TESTNET | TESTNET, LIVE |
+| `bitunix` | Spot | LIVE | LIVE |
+| `bitunix-futures` | Futures | LIVE | LIVE |
+
+For every provider, the matrix checks that each canonical capability resolves to a valid status, omitted declarations remain `UNKNOWN`, supported declarations carry method/guarantee evidence, unsupported or unknown declarations carry a reason, and declared public methods exist on the adapter. The `UserDataSession` declaration is a lifecycle-session contract rather than a direct RPC method. The matrix also checks selected environment identity and explicit conditions for supported order-placement/cancellation mutations.
+
+This is a contract-declaration regression, not a live connectivity or account-permission test. It creates adapters without connecting and performs no exchange requests. Existing provider-specific behavioral conformance tests continue to verify the actual adapter operations.

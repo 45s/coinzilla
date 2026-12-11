@@ -217,6 +217,7 @@ function createStopResolver({
   setBuyAdmissionBlocked,
   setSellAdmissionBlocked,
   setRequiresControlledRestart,
+  isAuthenticatedLocalOperatorIdentity,
   now,
 } = {}) {
   return async (evidence = {}) => {
@@ -229,6 +230,7 @@ function createStopResolver({
       operationalStateStore,
       blockerId: current.blockerId,
       stopState: current.stopState,
+      isAuthenticatedLocalOperatorIdentity,
       now,
     })
     if (result.ok) {
@@ -255,6 +257,7 @@ function createLegacyPositionReducerStopWorkflowApi({
   getBuyAdmissionBlocked,
   getSellAdmissionBlocked,
   getRequiresControlledRestart,
+  isAuthenticatedLocalOperatorIdentity,
   now,
 }) {
   return Object.freeze({
@@ -273,6 +276,7 @@ function createLegacyPositionReducerStopWorkflowApi({
       setBuyAdmissionBlocked,
       setSellAdmissionBlocked,
       setRequiresControlledRestart,
+      isAuthenticatedLocalOperatorIdentity,
       now,
     }),
     getStopState: () => getStopSnapshot().stopState,
@@ -321,6 +325,7 @@ export const createRecoverySellerStopWorkflow = createLegacyPositionReducerStopW
 
 export async function createLegacyPositionReducerStopWorkflow({
   operationalStateStore,
+  isAuthenticatedLocalOperatorIdentity,
   now = () => new Date(),
 } = {}) {
   try {
@@ -343,6 +348,7 @@ export async function createLegacyPositionReducerStopWorkflow({
       data: createLegacyPositionReducerStopWorkflowApi({
         operationalStateStore,
         ...state,
+        isAuthenticatedLocalOperatorIdentity,
         now,
       }),
     })

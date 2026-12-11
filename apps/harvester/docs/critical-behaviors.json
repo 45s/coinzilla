@@ -4040,7 +4040,12 @@
         "src/use-cases/strategies/recovery-seller/helpers/calculate-terminal-mixed-sell-profitability.js",
         "src/use-cases/strategies/recovery-seller/helpers/legacy-position-reducer-buy-execution-calculations.js",
         "src/use-cases/strategies/recovery-seller/helpers/legacy-position-reducer-order-commitments.js",
-        "src/use-cases/strategies/recovery-seller/helpers/stage-terminal-mixed-sell-allocations.js"
+        "src/use-cases/strategies/recovery-seller/helpers/stage-terminal-mixed-sell-allocations.js",
+        "src/use-cases/strategies/recovery-seller/buy-fill-accounting.js",
+        "src/use-cases/strategies/recovery-seller/cycle-state.js",
+        "src/use-cases/strategies/recovery-seller/terminal-mixed-sell-accounting.js",
+        "src/use-cases/strategies/recovery-seller/sell-cycle-reservations.js",
+        "src/use-cases/strategies/recovery-seller/transition-snapshot.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -4218,6 +4223,36 @@
           "path": "src/use-cases/strategies/recovery-seller/helpers/stage-terminal-mixed-sell-allocations.test.js",
           "name": "rejects terminal fill history that does not match the canonical executed quantity",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/buy-fill-accounting.test.js",
+          "name": "rejects non-canonical BUY fills before mutating shared accounting state",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/cycle-state.test.js",
+          "name": "preserves canonical LPR cycle identity while adding market routing context",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/terminal-mixed-sell-accounting.test.js",
+          "name": "classifies only authoritative zero-fill rejected terminal SELL evidence as rejected-unfilled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/terminal-mixed-sell-accounting.test.js",
+          "name": "authorizes zero-fill replacement only for explicitly authorized canceled or expired SELLs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/sell-cycle-reservations.test.js",
+          "name": "requires a durable submission intent before changing a cycle reservation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/transition-snapshot.test.js",
+          "name": "rejects incomplete account evidence before building a transition snapshot",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -4351,7 +4386,12 @@
         "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js",
         "src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.js",
         "src/use-cases/strategies/recovery-seller/create-transition-evaluator.js",
-        "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.js"
+        "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.js",
+        "src/use-cases/strategies/recovery-seller/buy-fill-accounting.js",
+        "src/use-cases/strategies/recovery-seller/cycle-state.js",
+        "src/use-cases/strategies/recovery-seller/terminal-mixed-sell-accounting.js",
+        "src/use-cases/strategies/recovery-seller/sell-cycle-reservations.js",
+        "src/use-cases/strategies/recovery-seller/transition-snapshot.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -7273,6 +7313,26 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
+      "path": "src/use-cases/strategies/recovery-seller/buy-fill-accounting.js",
+      "baseline": {
+        "lines": 92,
+        "branches": 96.88,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 92,
+        "branches": 96.88,
+        "functions": 100
+      },
+      "baselineRevision": "a87b932915848b576281916426aba94ce8737af3",
+      "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
+    },
+    {
       "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
       "baseline": {
         "lines": 89.05,
@@ -7285,9 +7345,9 @@
         "functions": 90
       },
       "latestObserved": {
-        "lines": 89.05,
-        "branches": 83.9,
-        "functions": 93.33
+        "lines": 92.09,
+        "branches": 81.97,
+        "functions": 93.1
       }
     },
     {
@@ -7441,6 +7501,26 @@
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
+      "path": "src/use-cases/strategies/recovery-seller/cycle-state.js",
+      "baseline": {
+        "lines": 83.5,
+        "branches": 92.5,
+        "functions": 85
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 90,
+        "functions": 85
+      },
+      "latestObserved": {
+        "lines": 83.5,
+        "branches": 92.5,
+        "functions": 85
+      },
+      "baselineRevision": "a87b932915848b576281916426aba94ce8737af3",
+      "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
+    },
+    {
       "path": "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.js",
       "baseline": {
         "lines": 100,
@@ -7588,6 +7668,66 @@
         "branches": 92.45,
         "functions": 100
       }
+    },
+    {
+      "path": "src/use-cases/strategies/recovery-seller/sell-cycle-reservations.js",
+      "baseline": {
+        "lines": 83.26,
+        "branches": 72.97,
+        "functions": 93.33
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 70,
+        "functions": 90
+      },
+      "latestObserved": {
+        "lines": 83.26,
+        "branches": 72.97,
+        "functions": 93.33
+      },
+      "baselineRevision": "a87b932915848b576281916426aba94ce8737af3",
+      "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/recovery-seller/terminal-mixed-sell-accounting.js",
+      "baseline": {
+        "lines": 83.2,
+        "branches": 79.03,
+        "functions": 93.75
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 75,
+        "functions": 90
+      },
+      "latestObserved": {
+        "lines": 83.2,
+        "branches": 79.03,
+        "functions": 93.75
+      },
+      "baselineRevision": "a87b932915848b576281916426aba94ce8737af3",
+      "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/recovery-seller/transition-snapshot.js",
+      "baseline": {
+        "lines": 92.59,
+        "branches": 88.89,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 92.59,
+        "branches": 88.89,
+        "functions": 100
+      },
+      "baselineRevision": "a87b932915848b576281916426aba94ce8737af3",
+      "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
     }
   ],
   "runtimeScope": {

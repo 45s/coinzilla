@@ -1,12 +1,10 @@
 import { toResult } from "@coinzilla/utils"
-import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
 import { resolveUserDataAccountBlockers } from "./resolve-user-data-account-blockers.js"
 import { getAccountResolutionTargetBlockers } from "./resolve-user-data-account-blockers.helpers.js"
 import {
   hasControlCharacters,
-  isAuthenticatedLocalOperatorIdentity,
   LOCAL_OPERATOR_ID_PATTERN,
-} from "../infrastructure/security/local-operator-identity.js"
+} from "../application/operator/local-operator-identity-policy.js"
 
 function sameStringSet({ left, right }) {
   return Array.isArray(left) &&
@@ -295,12 +293,14 @@ function createAccountAudit({
 function validateResolutionRequest({
   operatorId,
   operatorIdentity,
+  isAuthenticatedLocalOperatorIdentity,
   actionId,
   resolutionReason,
   causeFixed,
 }) {
   if (causeFixed !== true ||
       !LOCAL_OPERATOR_ID_PATTERN.test(operatorId ?? "") ||
+      typeof isAuthenticatedLocalOperatorIdentity !== "function" ||
       !isAuthenticatedLocalOperatorIdentity(operatorIdentity) ||
       operatorIdentity.operatorId !== operatorId ||
       operatorIdentity.authMethod !== "OS_ACCOUNT" ||
@@ -315,14 +315,20 @@ function validateResolutionRequest({
   }
 }
 
-async function readVerifiedOperationalProjection(operationalStateStore) {
+async function readVerifiedOperationalProjection({
+  operationalStateStore,
+  projectOperationalState,
+}) {
+  if (typeof projectOperationalState !== "function") {
+    throw new TypeError("Offline account resolution requires an injected Operational State projection port")
+  }
   const result = await operationalStateStore.readAll()
   if (result?.ok !== true ||
       result.data?.durableWriteSupported !== true ||
       !Array.isArray(result.data.records)) {
     throw result?.errors?.[0] ?? new Error("Offline account resolution requires a verified durable Operational State Store")
   }
-  const projection = projectHarvesterOperationalState({ records: result.data.records })
+  const projection = projectOperationalState({ records: result.data.records })
   if (projection?.ok !== true) {
     throw projection?.errors?.[0] ?? new Error("Operational State projection failed")
   }
@@ -346,6 +352,8 @@ async function resolveAuditedAccountBlockers({
   blockerIds,
   marketAudits,
   resolveBlockers,
+  projectOperationalState,
+  isAuthenticatedLocalOperatorIdentity,
 }) {
   const audit = createAccountAudit({
     blockers,
@@ -367,6 +375,8 @@ async function resolveAuditedAccountBlockers({
     resolutionReason,
     causeFixed,
     configuredMarkets,
+    projectOperationalState,
+    isAuthenticatedLocalOperatorIdentity,
   })
 }
 
@@ -374,26 +384,18 @@ async function resolveAuditedAccountBlockers({
  * Run the existing production account/order/fill audit for every configured
  * market against one shared account snapshot and order evidence bundle.
  */
-async function runResolutionWorkflow(options) {
-  const {
-    context,
+async function prepareOfflineAccountResolutionTargets({
+  context,
+  operationalStateStore,
+  operatorId,
+  actionId,
+  resolutionReason,
+  projectOperationalState,
+}) {
+  const state = await readVerifiedOperationalProjection({
     operationalStateStore,
-    operatorId,
-    operatorIdentity,
-    actionId,
-    resolutionReason,
-    causeFixed,
-    reconcileMarket,
-    resolveBlockers,
-  } = options
-  validateResolutionRequest({
-    operatorId,
-    operatorIdentity,
-    actionId,
-    resolutionReason,
-    causeFixed,
+    projectOperationalState,
   })
-  const state = await readVerifiedOperationalProjection(operationalStateStore)
   const configuredMarkets = validateStoppedSession({
     records: state.records,
     runtimeSessionId: context.runtimeSessionId,
@@ -408,6 +410,42 @@ async function runResolutionWorkflow(options) {
     operatorId,
     actionId,
     resolutionReason,
+  })
+  return {
+    configuredMarkets,
+    targets,
+  }
+}
+
+async function runResolutionWorkflow(options) {
+  const {
+    context,
+    operationalStateStore,
+    operatorId,
+    operatorIdentity,
+    actionId,
+    resolutionReason,
+    causeFixed,
+    reconcileMarket,
+    resolveBlockers,
+    projectOperationalState,
+    isAuthenticatedLocalOperatorIdentity,
+  } = options
+  validateResolutionRequest({
+    operatorId,
+    operatorIdentity,
+    isAuthenticatedLocalOperatorIdentity,
+    actionId,
+    resolutionReason,
+    causeFixed,
+  })
+  const { configuredMarkets, targets } = await prepareOfflineAccountResolutionTargets({
+    context,
+    operationalStateStore,
+    operatorId,
+    actionId,
+    resolutionReason,
+    projectOperationalState,
   })
   const { blockers } = targets
   const marketAudits = await auditAllConfiguredMarkets({
@@ -428,6 +466,8 @@ async function runResolutionWorkflow(options) {
     blockerIds: targets.blockerIds,
     marketAudits,
     resolveBlockers,
+    projectOperationalState,
+    isAuthenticatedLocalOperatorIdentity,
   })
 }
 
@@ -435,6 +475,10 @@ export async function runOfflineAccountBlockerResolution(options = {}) {
   try {
     if (typeof options.reconcileMarket !== "function") {
       throw new TypeError("Offline account resolution requires an injected offline market audit adapter")
+    }
+    if (typeof options.projectOperationalState !== "function" ||
+        typeof options.isAuthenticatedLocalOperatorIdentity !== "function") {
+      throw new TypeError("Offline account resolution requires injected projection and operator identity ports")
     }
     return await runResolutionWorkflow({
       ...options,

@@ -1,10 +1,8 @@
 import { createHash } from "node:crypto"
-import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
 import {
   hasControlCharacters,
-  isAuthenticatedLocalOperatorIdentity,
   LOCAL_OPERATOR_ID_PATTERN,
-} from "../infrastructure/security/local-operator-identity.js"
+} from "../application/operator/local-operator-identity-policy.js"
 
 const isText = (value) => typeof value === "string" && value.trim() === value && value.length > 0
 
@@ -21,16 +19,28 @@ export function canonicalizeAccountResolutionEvidence(value) {
   return value
 }
 
-function validateAccountResolutionStore({ operationalStateStore, reconcileAccount }) {
+function validateAccountResolutionStore({
+  operationalStateStore,
+  reconcileAccount,
+  projectOperationalState,
+  isAuthenticatedLocalOperatorIdentity,
+}) {
   if (typeof operationalStateStore?.readAll !== "function" ||
       typeof operationalStateStore?.append !== "function" ||
-      typeof reconcileAccount !== "function") {
-    throw new TypeError("Account-blocker resolution requires a durable store and authoritative reconciliation port")
+      typeof reconcileAccount !== "function" ||
+      typeof projectOperationalState !== "function" ||
+      typeof isAuthenticatedLocalOperatorIdentity !== "function") {
+    throw new TypeError("Account-blocker resolution requires durable store, reconciliation, projection, and operator identity ports")
   }
 }
 
-function validateAuthenticatedOperator({ operatorId, operatorIdentity }) {
-  const authenticated = isAuthenticatedLocalOperatorIdentity(operatorIdentity)
+function validateAuthenticatedOperator({
+  operatorId,
+  operatorIdentity,
+  isAuthenticatedLocalOperatorIdentity,
+}) {
+  const authenticated = typeof isAuthenticatedLocalOperatorIdentity === "function" &&
+    isAuthenticatedLocalOperatorIdentity(operatorIdentity)
   if (!LOCAL_OPERATOR_ID_PATTERN.test(operatorId ?? "") ||
       !authenticated ||
       operatorIdentity.operatorId !== operatorId ||
@@ -157,14 +167,20 @@ export function validateAccountResolutionAudit({
   }
 }
 
-export async function readVerifiedAccountResolutionProjection(store) {
+export async function readVerifiedAccountResolutionProjection({
+  store,
+  projectOperationalState,
+}) {
+  if (typeof projectOperationalState !== "function") {
+    throw new TypeError("Account-blocker resolution requires an injected Operational State projection port")
+  }
   const result = await store.readAll()
   if (result?.ok !== true ||
       result.data?.durableWriteSupported !== true ||
       !Array.isArray(result.data.records)) {
     throw result?.errors?.[0] ?? new Error("Account-blocker resolution requires a verified durable fact stream")
   }
-  const projection = projectHarvesterOperationalState({ records: result.data.records })
+  const projection = projectOperationalState({ records: result.data.records })
   if (projection?.ok !== true) {
     throw projection?.errors?.[0] ?? new Error("Operational State projection failed")
   }

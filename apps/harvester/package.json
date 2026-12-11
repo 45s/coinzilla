@@ -20,6 +20,7 @@
   "config": {
     "targetedTestFiles": [
       "test/architecture/strategy-use-case-ownership.test.js",
+      "test/architecture/layer-dependency-direction.test.js",
       "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
       "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.test.js",
       "src/use-cases/strategies/recovery-seller/create-transition-evaluator.test.js",
@@ -174,6 +175,7 @@
       "src/application/operator/create-harvester-operator.test.js",
       "src/application/operator/create-harvester-operator-events.test.js",
       "src/application/operator/constants.test.js",
+      "src/application/operator/local-operator-identity-policy.test.js",
       "src/infrastructure/operational-state/operational-state-control.test.js",
       "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
       "src/infrastructure/operational-state/operational-state-record-validation.test.js",
@@ -308,7 +310,12 @@
       "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.test.js",
       "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.test.js",
       "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.test.js",
-      "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js"
+      "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js",
+      "src/use-cases/strategies/recovery-seller/buy-fill-accounting.test.js",
+      "src/use-cases/strategies/recovery-seller/terminal-mixed-sell-accounting.test.js",
+      "src/use-cases/strategies/recovery-seller/sell-cycle-reservations.test.js",
+      "src/use-cases/strategies/recovery-seller/transition-snapshot.test.js",
+      "src/use-cases/strategies/recovery-seller/cycle-state.test.js"
     ]
   },
   "scripts": {

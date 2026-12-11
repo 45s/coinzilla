@@ -4,6 +4,34 @@
 >
 ## Active DDD refactoring — #2106
 
+### Legacy Position Reducer accounting workflow decomposition — PR #2119
+
+The LPR accounting workflow now uses responsibility-focused modules rather than a 1,713-line implementation coordinator. The public coordinator remains responsible for the one account-wide serialized queue and composes:
+
+- BUY fill attribution and its durable-fill barrier (`buy-fill-accounting.js`);
+- terminal mixed-SELL reconciliation and atomic publication (`terminal-mixed-sell-accounting.js`);
+- durable SELL-cycle reservations and reservation evidence (`sell-cycle-reservations.js`);
+- canonical cycle identity and cycle-state projections (`cycle-state.js`);
+- evidence-backed transition planning and snapshots (`transition-snapshot.js`).
+
+These modules do not create independent commit/queue boundaries. Preserve the single shared `updateQueue`, durable-before-publish ordering, duplicate terminal boundary checks, exact decimal calculations, order/Position/cycle ownership, and fail-closed unknown or incomplete reconciliation evidence. The existing `create-accounting-workflow.test.js` remains the integration contract; every extracted module has a directly colocated test.
+
+### DDD-06 dependency direction and broker contract fitness — PR #2119
+
+The DDD-06 fitness checks enforce the internal dependency direction rather than relying on naming conventions or review reminders:
+
+- Domain modules may depend only on Domain modules.
+- Application contracts and use cases may depend on Domain/Application, but not Infrastructure or Bootstrap.
+- Infrastructure may implement inward-facing contracts but may not depend on Bootstrap.
+- Bootstrap and the root `src/index.js` entrypoint compose the other layers.
+
+`scripts/ddd-layer-boundaries.js` evaluates the repository's statically resolved module graph. Harvester's `test/architecture/layer-dependency-direction.test.js` scans production JavaScript under `src`, including the process entrypoint as a composition root; deterministic fixtures prove both forbidden and permitted directions. No dependency allowlist is used.
+
+The source audit found six direct Application/use-case imports of Infrastructure. They were removed by moving pure local-operator identity input validation into `src/application/operator/local-operator-identity-policy.js`, retaining OS authentication in the Infrastructure adapter, and injecting the authenticated-identity verifier and Operational State projection into the affected use cases from their CLI/composition roots. Missing verifier/projection ports fail closed. This changes dependency ownership only; STOP authorization, durable account-blocker resolution, reconciliation, and readback semantics remain intact.
+
+The Brokers package now has an offline provider capability declaration matrix for Binance Spot, Bitunix Spot, and Bitunix Futures. It verifies canonical capability status/evidence, declared public adapter methods, provider/product/environment identity, and mutation prerequisites. It complements provider-specific behavioral conformance tests; it does not claim live connectivity or perform exchange requests.
+
+No Dashboard source is changed. DSR remains a strategy-neutral DTO/scenario runner and no strategy-specific knowledge is introduced there. See the [DDD audit](./DDD_CLEAN_ARCHITECTURE_AUDIT.md), [Harvester roadmap](../ROADMAP.md), [Brokers architecture](../../../packages/brokers/ARCHITECTURE.md), and [Broker API contract](../../../packages/brokers/BROKER_API.md).
 The first owner-approved DDD decomposition is merged in [PR #2107](https://github.com/45s/coinzilla/pull/2107) at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 strategy ownership migration is merged in [PR #2108](https://github.com/45s/coinzilla/pull/2108), merge commit `8a5bb310ad285dfdbc2b76a44de672a4f173f750` (2026-12-09); [issue #2106](https://github.com/45s/coinzilla/issues/2106) remains the umbrella for follow-up architecture debt.
 
 The initial orchestration hotspots were reduced from 5,185 to 91 lines for the Conservative engine, 1,336 to 200 lines for `start-harvester.js`, and 1,125 to 260 lines for `src/index.js`. The Conservative engine is now a composition facade; the historical parent use-case path is a compatibility re-export.

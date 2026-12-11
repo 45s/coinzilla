@@ -4,7 +4,10 @@ import { appendFile, mkdtemp, readFile, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
-import { authenticateLocalOperator } from "../../../infrastructure/security/local-operator-identity.js"
+import {
+  authenticateLocalOperator,
+  isAuthenticatedLocalOperatorIdentity,
+} from "../../../infrastructure/security/local-operator-identity.js"
 import { createLegacyPositionReducerStopDecision, createLegacyPositionReducerStopState, latchLegacyPositionReducerStop } from "../../../domain/strategies/recovery-seller/stop-decision.js"
 import {
   canonicalStringifyOperationalStateValue,
@@ -26,6 +29,7 @@ function createValidEvidence({ blockerId }) {
   return {
     operatorIdentity,
     operatorId,
+    isAuthenticatedLocalOperatorIdentity,
     actionId,
     resolutionReason,
     causeFixed: true,
