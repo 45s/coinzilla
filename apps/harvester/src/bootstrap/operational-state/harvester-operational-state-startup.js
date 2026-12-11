@@ -18,10 +18,13 @@ import {
   recordStrategyMarketControl,
 } from "../../use-cases/record-safety-control-facts.js"
 import { projectHarvesterOperationalState } from "../../infrastructure/operational-state/project-harvester.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import { createOperationalStateCallbacks } from "../harvester-runtime-setup.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
 function isLegacyPositionReducerStopRestartBlocker(blocker) {
   return blocker?.scope === "ACCOUNT" &&
@@ -88,6 +91,7 @@ async function readVerifiedOperationalStateHistory({ operationalStateStore } = {
   const existingProjection = projectHarvesterOperationalState({
     records: existingFacts.data.records,
     createLegacyPositionReducerAccountingError,
+    validateStrategySubmissionOwnership,
   })
   assertOperationalStateProjection({ existingProjection })
   return {
