@@ -1158,3 +1158,8 @@ The Windows HSR inventory identified the shared-account quote-reservation execut
 ## 2026-12-11 evaluator fixture and bootstrap composition follow-up
 
 The exact-head unit and Windows Scenario Runner runs exposed a remaining Conservative test harness that constructed the engine without the shared public transition evaluator. The single-market harness now injects the shared evaluator. The architecture fitness rule permits generic bootstrap composition to import strategy public entrypoints while continuing to reject private strategy implementation imports. No trading policy or accounting behavior changed.
+
+
+## 2026-12-11 shutdown composition public boundary
+
+The Harvester shutdown lifecycle now obtains both strategy shutdown participants from their respective public strategy entrypoints. This keeps root bootstrap as composition only and leaves each participant's shutdown/reconciliation policy owned by its strategy. Existing STOP ordering, cancellation, reconciliation, durable Journal flush, and fail-closed blockers are unchanged.
