@@ -15,8 +15,8 @@ import {
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
 import { evaluateLegacyPositionReducerBuyDecision } from "../../../src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js"
-import { createRecoverySellerCycleState } from "../../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
-import { createRecoverySellerStopState } from "../../../src/strategies/legacy-position-reducer/domain/stop-decision.js"
+import { createLegacyPositionReducerCycleState } from "../../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
+import { createLegacyPositionReducerStopState } from "../../../src/strategies/legacy-position-reducer/domain/stop-decision.js"
 import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
 import { createOrderOwnership } from "../../../src/domain/orders/order-ownership.js"
 import { OrderRegistry } from "../../../src/domain/orders/order-registry.js"
@@ -98,7 +98,7 @@ const buyPolicyMarketMetadata = {
 
 function evaluateBuyPolicyCase({ overrides }) {
   const result = evaluateLegacyPositionReducerBuyDecision({
-    stopState: createRecoverySellerStopState(),
+    stopState: createLegacyPositionReducerStopState(),
     marketPrice: {
       symbol: "ZROUSDT",
       price: "2",
@@ -110,7 +110,7 @@ function evaluateBuyPolicyCase({ overrides }) {
     },
     marketMetadata: buyPolicyMarketMetadata,
     activeOrders: [],
-    cycleState: createRecoverySellerCycleState({
+    cycleState: createLegacyPositionReducerCycleState({
       cycleId: "rs-policy-cycle",
       positionId: "rs-policy-position",
     }),
