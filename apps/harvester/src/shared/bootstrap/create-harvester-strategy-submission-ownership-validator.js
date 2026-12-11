@@ -1,0 +1,13 @@
+import { StrategyId } from "../domain/strategy-ids.js"
+import { createStrategySubmissionOwnershipValidator } from "../domain/orders/strategy-submission-ownership.js"
+import { validateConservativeSubmissionOwnership } from "../../strategies/coin-grabber/conservative/index.js"
+import { validateLegacyPositionReducerSubmissionOwnership } from "../../strategies/legacy-position-reducer/index.js"
+
+export function createHarvesterStrategySubmissionOwnershipValidator() {
+  return createStrategySubmissionOwnershipValidator({
+    validatorsByStrategyId: {
+      [StrategyId.COIN_GRABBER]: validateConservativeSubmissionOwnership,
+      [StrategyId.LEGACY_POSITION_REDUCER]: validateLegacyPositionReducerSubmissionOwnership,
+    },
+  })
+}
