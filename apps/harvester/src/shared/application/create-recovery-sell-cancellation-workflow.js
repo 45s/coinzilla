@@ -7,7 +7,7 @@
  * single orchestration sequence. It is currently composed by Conservative
  * order management and reused by Legacy Position Reducer. Follow-up #2106 should
  * extract the strategy-neutral cancellation core into shared use-cases and
- * inject the RS-specific UNKNOWN-order resolver; do not duplicate this state
+ * inject the Legacy Position Reducer-specific unknown-order resolver; do not duplicate this state
  * machine in a strategy folder.
  */
 
@@ -15,16 +15,16 @@ import { CanonicalOrder } from "@coinzilla/entities"
 import {
   RECOVERY_SELL_CANCELLATION_ERROR_CODES,
   RecoverySellCancellationError,
-} from "../../../../domain/orders/recovery-sell-cancellation-error.js"
+} from "../domain/orders/recovery-sell-cancellation-error.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { isLegacyPositionReducerStrategyId } from "../../../../shared/domain/strategy-ids.js"
-import { failureResult, withFailure } from "../../../../use-cases/recovery-failure.js"
-import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
+import { isLegacyPositionReducerStrategyId } from "../domain/strategy-ids.js"
+import { failureResult, withFailure } from "../../use-cases/recovery-failure.js"
+import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import {
   mapOrderCancellationRequestedData,
   mapRecoveryCycleCompletedData,
-} from "../../../../application/events/lifecycle-event-dtos.js"
-import { publishLifecycleEvent } from "../../../../application/events/publish-lifecycle-event.js"
+} from "../../application/events/lifecycle-event-dtos.js"
+import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 
 function recoverySellFailure({
   error,
