@@ -103,9 +103,9 @@ function projectDeferredSubmissions({ records } = {}) {
   return Object.freeze(deferredSubmissions)
 }
 
-export function projectHarvesterJournalRecovery({ records } = {}) {
+export function projectHarvesterJournalRecovery({ records, validateStrategySubmissionOwnership } = {}) {
   if (!Array.isArray(records)) {
-    return projectHarvesterJournalRecoveryCore({ records })
+    return projectHarvesterJournalRecoveryCore({ records, validateStrategySubmissionOwnership })
   }
   try {
     const hasDeferrals = records.some((record) => record?.payload?.name === DEFERRED_EVENT)
@@ -117,6 +117,7 @@ export function projectHarvesterJournalRecovery({ records } = {}) {
     const deferredClientOrderIds = new Set(deferredSubmissions.map(({ clientOrderId }) => clientOrderId))
     const projection = projectHarvesterJournalRecoveryCore({
       records: normalizeSubmissionDeferralRecords({ records }),
+      validateStrategySubmissionOwnership,
     })
     if (projection?.ok !== true) {
       return projection
