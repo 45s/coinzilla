@@ -31,3 +31,4 @@ export {
   latchLegacyPositionReducerSubmissionFailure,
   latchRecoverySellerSubmissionFailure,
 } from "./use-cases/latch-submission-failure.js"
+export { resolveLegacyPositionReducerTransitionEvaluator } from "./use-cases/resolve-transition-evaluator.js"
