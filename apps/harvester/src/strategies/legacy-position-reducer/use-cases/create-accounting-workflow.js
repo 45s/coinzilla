@@ -247,15 +247,6 @@ function createLegacyPositionReducerAccountingWorkflowApi({
     }),
   })
 }
-export function createRecoverySellerAccountingWorkflow(options = {}) {
-  return createLegacyPositionReducerAccountingWorkflow({
-    ...options,
-    onOperationalStateLegacyPositionReducerMixedSellReconciled:
-      options.onOperationalStateLegacyPositionReducerMixedSellReconciled ??
-      options.onOperationalStateRecoverySellerMixedSellReconciled,
-  })
-}
-
 /**
  * Compose the LPR accounting modules over the shared account state.
  * The account-wide queue remains the sole serialization and publication boundary.
