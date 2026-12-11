@@ -26,7 +26,10 @@ function getMarketPauseSubmissionBlocker({
   state,
 }) {
   const strategySafetyPauseRecoverySell = state.durablePausedMarkets?.has(symbol) === true &&
-    strategyPolicy?.isRecoverySell?.({ order, purpose }) === true
+    strategyPolicy?.isRecoverySell?.({
+      order,
+      purpose,
+    }) === true
   if (state.paused.has(symbol) && !shutdownRecoverySubmission && !strategySafetyPauseRecoverySell) {
     return defer({
       symbol,
@@ -117,7 +120,10 @@ function getVolatilitySnapshot({ symbol, getVolatilityData }) {
 }
 
 function getVolatilitySubmissionBlockerReason({ order, purpose, strategyPolicy, protection, volatility }) {
-  const recoverySell = strategyPolicy?.isRecoverySell?.({ order, purpose }) === true
+  const recoverySell = strategyPolicy?.isRecoverySell?.({
+      order,
+      purpose,
+    }) === true
   if (recoverySell) {
     return null
   }
@@ -232,7 +238,10 @@ function getAccountSafetySubmissionBlocker({ dependencies, symbol } = {}) {
 function isShutdownRecoverySubmission({ dependencies, order, purpose, strategyPolicy } = {}) {
   return dependencies.isShutdownRecoverySubmissionAllowed() &&
     dependencies.isStopping?.() === true &&
-    strategyPolicy?.isRecoverySell?.({ order, purpose }) === true
+    strategyPolicy?.isRecoverySell?.({
+      order,
+      purpose,
+    }) === true
 }
 
 function createSubmissionContext({ dependencies, order, purpose, ownership, symbol, shutdownRecoverySubmission, strategyPolicy } = {}) {
