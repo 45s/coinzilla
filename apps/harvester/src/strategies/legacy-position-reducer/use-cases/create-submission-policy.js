@@ -69,11 +69,36 @@ function getLegacyPositionReducerStopSubmissionBlocker({
 }
 
 
+function getLegacyPositionReducerShutdownSubmissionBlocker({
+  dependencies,
+  order,
+  symbol,
+  shutdownRecoverySubmission,
+} = {}) {
+  if (dependencies.state.shutdownBuyGate !== true) {
+    return null
+  }
+  if (order.side === "BUY") {
+    return defer({
+      symbol,
+      reason: "CONSERVATIVE_SHUTDOWN_BUY_GATE_ACTIVE",
+    })
+  }
+  if (!shutdownRecoverySubmission) {
+    return defer({
+      symbol,
+      reason: "CONSERVATIVE_SHUTDOWN_RECOVERY_SELL_ONLY",
+    })
+  }
+  return null
+}
+
 export function createLegacyPositionReducerSubmissionPolicy() {
   return Object.freeze({
     isRecoverySell({ order, purpose } = {}) {
       return order?.side === "SELL" && purpose === "RECOVERY_SELL"
     },
     getStopAdmissionBlocker: getLegacyPositionReducerStopSubmissionBlocker,
+    getShutdownSubmissionBlocker: getLegacyPositionReducerShutdownSubmissionBlocker,
   })
 }
