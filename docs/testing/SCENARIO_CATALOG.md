@@ -187,7 +187,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 
 - `apps/harvester/src/bootstrap/market/load-market-metadata.js`
 - `apps/harvester/src/use-cases/create-market-metadata-cache.js`
-- `apps/harvester/src/use-cases/conservative-trading-engine.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.js`
 - `apps/harvester/src/use-cases/create-latest-transition-evaluator.js`
 
 **Automated tests:**
@@ -590,8 +590,8 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 **Implementation:**
 
 - `apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.js`
-- `apps/harvester/src/use-cases/create-submission-gate.js`
-- `apps/harvester/src/use-cases/conservative-trading-engine.js`
+- `apps/harvester/src/shared/application/create-submission-gate.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.js`
 
 **Automated tests:**
 
@@ -762,8 +762,8 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 **Implementation:**
 
-- `apps/harvester/src/use-cases/conservative-trading-engine.js`
-- `apps/harvester/src/use-cases/create-submission-gate.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.js`
+- `apps/harvester/src/shared/application/create-submission-gate.js`
 - `apps/harvester/src/use-cases/create-user-data-event-transition.js`
 - `apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.js`
 
