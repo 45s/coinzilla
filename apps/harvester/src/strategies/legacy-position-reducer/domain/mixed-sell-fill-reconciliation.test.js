@@ -2,9 +2,9 @@ import test from "node:test"
 import { SystemCustomError } from "@coinzilla/utils"
 import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
-import { StrategyId } from "../strategy-ids.js"
-import { createOrderOwnership } from "../../orders/order-ownership.js"
-import { OrderRegistry } from "../../orders/order-registry.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { createOrderOwnership } from "../../../domain/orders/order-ownership.js"
+import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { createMixedSellFillAllocation } from "./mixed-sell-fill-allocation.js"
 import {
   MixedSellFillReconciliationError,

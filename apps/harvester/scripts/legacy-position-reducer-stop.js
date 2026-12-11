@@ -11,7 +11,7 @@ import {
 } from "../src/infrastructure/security/local-operator-identity.js"
 import { createFileOperationalStateStore } from "../src/infrastructure/operational-state/create-file-store.js"
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
-import { createLegacyPositionReducerStopWorkflow } from "../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
+import { createLegacyPositionReducerStopWorkflow } from "../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url))
 const packageRoot = path.resolve(scriptDirectory, "..")

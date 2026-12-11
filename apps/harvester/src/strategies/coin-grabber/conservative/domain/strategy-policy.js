@@ -1,4 +1,4 @@
-import { EXTERNAL_ORDERS_POLICIES } from "../../external-orders-policy.js"
+import { EXTERNAL_ORDERS_POLICIES } from "../../../../domain/external-orders-policy.js"
 import { evaluateConservativeStrategy } from "./strategy.js"
 import { evaluateTrailingBuyRepricing } from "./trailing-buy-repricing.js"
 

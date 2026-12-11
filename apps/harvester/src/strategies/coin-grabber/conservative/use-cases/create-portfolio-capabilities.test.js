@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Portfolio } from "../../../domain/portfolio/portfolio.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { createPortfolioCapabilities } from "./create-portfolio-capabilities.js"
 
 test("composes Conservative evaluation, accounting, and recovery-cycle capabilities", () => {

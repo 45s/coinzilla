@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
-import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
+import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { createDurableIntentPublisher } from "./create-durable-lifecycle-publishers.js"
 
 nodeTest("flushes a synchronously published lifecycle intent before returning durable success", async () => {

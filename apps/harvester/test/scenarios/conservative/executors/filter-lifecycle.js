@@ -6,10 +6,10 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../../../../src/domain/strategies/conservative/recovery-ledger.js"
-import { evaluateConservativeStrategy } from "../../../../src/domain/strategies/conservative/strategy.js"
+import { RecoveryLedger } from "../../../../src/strategies/coin-grabber/conservative/domain/recovery-ledger.js"
+import { evaluateConservativeStrategy } from "../../../../src/strategies/coin-grabber/conservative/domain/strategy.js"
 import { createMarketMetadataCache } from "../../../../src/use-cases/create-market-metadata-cache.js"
 import {
   classifySubmissionFailure,

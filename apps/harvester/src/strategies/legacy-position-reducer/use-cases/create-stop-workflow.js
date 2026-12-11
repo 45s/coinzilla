@@ -4,13 +4,13 @@ import {
   createLegacyPositionReducerStopDecision,
   createLegacyPositionReducerStopState,
   latchLegacyPositionReducerStop,
-} from "../../../domain/strategies/recovery-seller/stop-decision.js"
+} from "../domain/stop-decision.js"
 import {
   isLegacyPositionReducerStopBlocker,
   LEGACY_POSITION_REDUCER_STOP_PRODUCER,
   LEGACY_POSITION_REDUCER_STOP_REASON,
   recordSafetyBlockerRaised,
-} from "../../record-safety-control-facts.js"
+} from "../../../use-cases/record-safety-control-facts.js"
 import { resolveLegacyPositionReducerStop } from "./resolve-stop.js"
 
 

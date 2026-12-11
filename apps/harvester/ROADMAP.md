@@ -255,7 +255,7 @@ Implemented in PR #2104: GRAPH-005 through GRAPH-008 add a second partial BUY fi
 
 ### Coin Grabber Conservative strategy folder
 
-The DDD refactor groups Conservative strategy-specific application workflows and colocated tests under `src/use-cases/strategies/coin-grabber-conservative/`, with `trading-engine.js` as the composition facade. Tracking: [issue #2106](https://github.com/45s/coinzilla/issues/2106), [PR #2107](https://github.com/45s/coinzilla/pull/2107). The historical engine path is compatibility-only.
+The DDD refactor groups Conservative strategy-specific application workflows and colocated tests under `src/strategies/coin-grabber/conservative/use-cases/`, with `trading-engine.js` as the composition facade. Tracking: [issue #2106](https://github.com/45s/coinzilla/issues/2106), [PR #2107](https://github.com/45s/coinzilla/pull/2107). The historical engine path is compatibility-only.
 
 - [x] Extract Conservative operator market snapshot projection into the strategy folder with direct immutable-snapshot and blocker-composition tests.
 
@@ -330,7 +330,7 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 
 - [x] Keep strategy market-data pair selection and startup-failure readiness reporting inside the start-harvester service-startup boundary.
 
-- [x] #2106: group Conservative application workflows under `src/use-cases/strategies/coin-grabber-conservative/` and use responsibility-based filenames without repeating the strategy name in each basename. The parent `src/use-cases/conservative-trading-engine.js` remains the compatibility entry point. Phase 1 merged in PR #2107 at `c277c5802a23f55a323eea616c1f81110bcebb73`; Phase 2 strategy ownership merged in PR #2108 at `8a5bb310ad285dfdbc2b76a44de672a4f173f750`. Remaining Portfolio/Aggressive and LPR accounting decomposition risks are tracked in #2106.
+- [x] #2106: group Conservative application workflows under `src/strategies/coin-grabber/conservative/use-cases/` and use responsibility-based filenames without repeating the strategy name in each basename. The parent `src/use-cases/conservative-trading-engine.js` remains the compatibility entry point. Phase 1 merged in PR #2107 at `c277c5802a23f55a323eea616c1f81110bcebb73`; Phase 2 strategy ownership merged in PR #2108 at `8a5bb310ad285dfdbc2b76a44de672a4f173f750`. Remaining Portfolio/Aggressive and LPR accounting decomposition risks are tracked in #2106.
 
 - [x] #2106: reduce the shared latest-transition evaluator to a strategy dispatcher and colocate Conservative, Aggressive and Legacy Position Reducer evaluation responsibilities under their respective use-case strategy folders; isolate shared market admission gating.
 
@@ -377,7 +377,7 @@ Strict changed-file ESLint on the prior head found the new successful dust-compl
 
 - Exact head: `66f201dc9b0b24edb2630341bd527723a67e707a`; base `develop` at `cd15a582ae4bb20e8383d8030b418e8b57d7d2ed`; 81 commits ahead, 0 behind.
 - Source sizes: Conservative engine facade 91 lines (initial target 5,185); `start-harvester.js` 200 lines (initial 1,336); `src/index.js` 260 lines (initial 1,125).
-- Strategy-specific Conservative workflows and colocated tests are grouped in `src/use-cases/strategies/coin-grabber-conservative/`; filenames describe responsibilities without repeating the strategy name. The parent Conservative engine path remains a compatibility re-export.
+- Strategy-specific Conservative workflows and colocated tests are grouped in `src/strategies/coin-grabber/conservative/use-cases/`; filenames describe responsibilities without repeating the strategy name. The parent Conservative engine path remains a compatibility re-export.
 - The final CI run passed all seven required workflows: Harvester Targeted Tests, Unit Tests, Test Coverage, Repository Quality, External Documentation Links, Dependency Audit and Harvester Process Lock.
 - Targeted verification: all 272 configured Harvester regression files passed; Windows Scenario Runner integration passed.
 - Unit verification: all workspace package tests and the full Harvester suite passed. The read-only Binance TESTNET integration step was skipped by workflow configuration; no LIVE/TESTNET exchange writes were performed.

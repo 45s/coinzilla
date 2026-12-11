@@ -21,7 +21,7 @@ import {
   getLegacyPositionRecord,
   createAdditionalTrackedQuoteCashFlow,
   createAdditionalTrackedBaseQuantity,
-} from "../../../domain/strategies/recovery-seller/legacy-accounting-state.js"
+} from "../domain/legacy-accounting-state.js"
 import {
   createLegacyPositionReducerExecutionCallbacks,
 } from "./order-callbacks.js"

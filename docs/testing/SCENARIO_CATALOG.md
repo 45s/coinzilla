@@ -200,7 +200,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
   - `coalesces concurrent rejection-triggered refreshes for the same symbol`
   - `retains the last validated snapshot and reports failure when rejection-triggered refresh is unavailable`
   - `rejects a rejection-triggered filter snapshot for a different market`
-- `apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js`
   - `reuses startup exchange filters for recovery SELL evaluations regardless of elapsed time`
   - `does not fetch exchange filters before a trailing BUY replacement`
   - `definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN`
@@ -589,13 +589,13 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 **Implementation:**
 
-- `apps/harvester/src/domain/strategies/conservative/strategy.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.js`
 - `apps/harvester/src/use-cases/create-submission-gate.js`
 - `apps/harvester/src/use-cases/conservative-trading-engine.js`
 
 **Automated tests:**
 
-- [`strategy.test.js`](../../apps/harvester/src/domain/strategies/conservative/strategy.test.js)
+- [`strategy.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.test.js)
   - `plans only a recovery SELL while a filled Position remains active`
   - `blocks the next BUY while an acknowledged recovery SELL remains open`
   - `blocks the next BUY while the recovery SELL acknowledgement is pending or unknown`
@@ -613,7 +613,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `blocks a Conservative BUY while RecoveryLedger buyCost remains non-zero after Position reset`
   - `fails closed when Conservative recovery admission dependencies are unavailable`
   - `fails closed when Conservative recovery admission accounting contains an invalid decimal`
-- [`trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js)
   - `does not submit a next standing BUY while the Conservative recovery cycle remains active`
   - `a fully filled BUY keeps subsequent evaluations in recovery-only mode while its SELL remains open`
 - [`doge-zro-conservative-replay.test.js`](../../apps/harvester/test/replays/doge-zro-conservative-replay.test.js)
@@ -670,25 +670,25 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 **Implementation:**
 
-- `apps/harvester/src/domain/strategies/conservative/recovery-completion.js`
-- `apps/harvester/src/domain/strategies/conservative/recovery-sell-plan.js`
-- `apps/harvester/src/domain/strategies/conservative/recovery-ledger.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-completion.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-ledger.js`
 
 **Automated tests:**
 
-- [`recovery-completion.test.js`](../../apps/harvester/src/domain/strategies/conservative/recovery-completion.test.js)
+- [`recovery-completion.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-completion.test.js)
   - `allocates exactly keepQuantity after a profitable recovery SELL`
   - `does not allocate free coins for a partial or cancelled recovery SELL`
   - `pauses when a fully filled recovery SELL misses minProfit`
   - `defers completion while any active residual remains above keepQuantity`
   - `fails closed when exchange-constrained dust evidence contains non-positive filter values or negative evaluations`
-- [`recovery-sell-plan.test.js`](../../apps/harvester/src/domain/strategies/conservative/recovery-sell-plan.test.js)
+- [`recovery-sell-plan.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.test.js)
   - `plans a recovery SELL that retains keepQuantity and covers cost plus minProfit`
   - `continues cumulative recovery after confirmed partial SELL proceeds`
   - `reserves base quantity for the configured fee ceiling`
   - `rounds the minimum SELL price up only when the exact fee-adjusted price exceeds a tick`
 
-- [`strategy.test.js`](../../apps/harvester/src/domain/strategies/conservative/strategy.test.js)
+- [`strategy.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.test.js)
   - `continues selling residual inventory after cumulative recovery profit is already secured`
   - `does not create a duplicate residual SELL while one is active`
   - `sells the fee-reserved 1.7 DOGE quantity from the incident 2.8 DOGE residual under explicit sellable test filters`
@@ -702,7 +702,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `submits the residual SELL on reevaluation after the recovery SELL fill without completing or pausing the cycle`
   - `fails closed before completion or residual SELL submission when recovery evidence cannot be durably flushed`
   - `preserves unknown, rejected, and blocked residual SELL outcomes without completing recovery or placing a BUY`
-- [`trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js)
   - `reconciles multiple actual SELL fills before completing recovery`
   - `keeps the recovery basis open and classifies exchange-constrained residual after a profitable SELL`
   - `reconciles recovered orders without canceling or replacing any exchange order` (also reevaluates after restart reconciliation and asserts no duplicate recovery SELL)
@@ -765,11 +765,11 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 - `apps/harvester/src/use-cases/conservative-trading-engine.js`
 - `apps/harvester/src/use-cases/create-submission-gate.js`
 - `apps/harvester/src/use-cases/create-user-data-event-transition.js`
-- `apps/harvester/src/domain/strategies/conservative/strategy.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.js`
 
 **Automated tests:**
 
-- [`trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js)
   - `keeps a pre-existing BUY untouched while planning the recovery SELL for its active Position`
   - `reconciles multiple BUY fills racing shutdown cancellation and replaces only the owned recovery SELL`
   - `fails closed when shutdown recovery SELL cancellation or replacement submission is unresolved`
@@ -1081,12 +1081,12 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 **Implementation:**
 
-- `apps/harvester/src/domain/strategies/conservative/strategy.js`
-- `apps/harvester/src/domain/strategies/conservative/recovery-sell-plan.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js`
 
 **Automated tests:**
 
-- [`strategy.test.js`](../../apps/harvester/src/domain/strategies/conservative/strategy.test.js)
+- [`strategy.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.test.js)
   - `creates the initial BUY below last traded price and rounds down to tick`
   - `does not duplicate an already active BUY on repeated price events`
   - `creates a recovery SELL and the next standing BUY from actual filled inventory`
@@ -1139,24 +1139,24 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 **Implementation:**
 
-- `apps/harvester/src/domain/strategies/conservative/recovery-completion.js`
-- `apps/harvester/src/domain/strategies/conservative/recovery-sell-plan.js`
-- `apps/harvester/src/domain/strategies/conservative/recovery-ledger.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-completion.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-ledger.js`
 
 **Automated tests:**
 
-- [`recovery-completion.test.js`](../../apps/harvester/src/domain/strategies/conservative/recovery-completion.test.js)
+- [`recovery-completion.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-completion.test.js)
   - `allocates exactly keepQuantity after a profitable recovery SELL`
   - `does not allocate free coins for a partial or cancelled recovery SELL`
   - `pauses when a fully filled recovery SELL misses minProfit`
   - `defers completion while any active residual remains above keepQuantity`
   - `fails closed when exchange-constrained dust evidence contains non-positive filter values or negative evaluations`
-- [`recovery-sell-plan.test.js`](../../apps/harvester/src/domain/strategies/conservative/recovery-sell-plan.test.js)
+- [`recovery-sell-plan.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.test.js)
   - `plans a recovery SELL that retains keepQuantity and covers cost plus minProfit`
   - `continues cumulative recovery after confirmed partial SELL proceeds`
   - `reserves base quantity for the configured fee ceiling`
   - `rounds the minimum SELL price up only when the exact fee-adjusted price exceeds a tick`
-- [`strategy.test.js`](../../apps/harvester/src/domain/strategies/conservative/strategy.test.js)
+- [`strategy.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.test.js)
   - `continues selling residual inventory after cumulative recovery profit is already secured`
   - `sells the fee-reserved 1.7 DOGE quantity from the incident 2.8 DOGE residual under explicit sellable test filters`
   - `sells the fee-reserved 0.004 ZRO quantity from the incident 0.015 ZRO residual under explicit sellable test filters`
@@ -1169,7 +1169,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `submits the residual SELL on reevaluation after the recovery SELL fill without completing or pausing the cycle`
   - `fails closed before completion or residual SELL submission when recovery evidence cannot be durably flushed`
   - `preserves unknown, rejected, and blocked residual SELL outcomes without completing recovery or placing a BUY`
-- [`trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js)
   - `reconciles multiple actual SELL fills before completing recovery`
   - `keeps the recovery basis open and classifies exchange-constrained residual after a profitable SELL`
   - `reconciles recovered orders without canceling or replacing any exchange order` (restart reevaluation asserts no duplicate recovery SELL)

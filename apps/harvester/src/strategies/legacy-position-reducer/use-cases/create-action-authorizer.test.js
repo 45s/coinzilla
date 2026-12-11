@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { allocateOrderCommitments } from "../../../domain/orders/allocate-order-commitments.js"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { createLegacyPositionReducerActionAuthorizer, createRecoverySellerActionAuthorizer } from "./create-action-authorizer.js"
 
 const symbol = "ZROUSDT"

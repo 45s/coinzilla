@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Portfolio } from "../../../domain/portfolio/portfolio.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { createRecoveryCycleWorkflow } from "./create-recovery-cycle-workflow.js"
 
 test("exposes account-serialized Conservative recovery-cycle completion", () => {

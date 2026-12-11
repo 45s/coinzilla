@@ -1,9 +1,9 @@
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
-import { mapOrderCancelFailedData, mapOrderCancelledData } from "../../../application/events/lifecycle-event-dtos.js"
-import { publishLifecycleEvent } from "../../../application/events/publish-lifecycle-event.js"
-import { logOrderLifecycle } from "../../../application/logging/order-lifecycle-log.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
+import { mapOrderCancelFailedData, mapOrderCancelledData } from "../../../../application/events/lifecycle-event-dtos.js"
+import { publishLifecycleEvent } from "../../../../application/events/publish-lifecycle-event.js"
+import { logOrderLifecycle } from "../../../../application/logging/order-lifecycle-log.js"
 
 function getConservativeStrategyActiveOrders({ state, marketId, symbol } = {}) {
   return state.registry.getActiveOrders({ marketId })

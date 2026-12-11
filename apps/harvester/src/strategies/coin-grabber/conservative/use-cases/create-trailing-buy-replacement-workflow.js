@@ -1,4 +1,4 @@
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import { getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
 import { isOperatorBuyPauseActive } from "./create-operator-market-snapshots.js"

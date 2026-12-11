@@ -13,12 +13,12 @@ import {
 import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { createOrderOwnership } from "../../../domain/orders/order-ownership.js"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { assertLegacyPositionReducerCycleState } from "../../../domain/strategies/recovery-seller/cycle-state.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { assertLegacyPositionReducerCycleState } from "../domain/cycle-state.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../../../domain/strategies/recovery-seller/legacy-position.js"
+} from "../domain/legacy-position.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "./create-accounting-workflow.js"
 import { createLegacyPositionReducerRuntimeEvaluator } from "./create-runtime-evaluator.js"
 

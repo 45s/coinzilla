@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { createLegacyPositionReducerRuntimeEvaluator } from "../use-cases/strategies/recovery-seller/create-runtime-evaluator.js"
+import { createLegacyPositionReducerRuntimeEvaluator } from "../use-cases/create-runtime-evaluator.js"
 
 async function latchMissingActionAuthorizer({ legacyPositionReducerStopWorkflow } = {}) {
   const error = new Error("Legacy Position Reducer cannot submit without the shared account quote/base reservation allocator")

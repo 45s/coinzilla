@@ -25,7 +25,7 @@ This map records the actual top-level source layout at the S-1 audit baseline. I
 
 | Domain | Current source layout | Representative production entry/file |
 | --- | --- | --- |
-| Harvester | `apps/harvester/src` | `src/use-cases/execute-strategy-decision.js`; `src/domain/strategies/recovery-seller/evaluate-buy-decision.js` |
+| Harvester | `apps/harvester/src` | `src/use-cases/execute-strategy-decision.js`; `src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js` |
 | Dashboard | `apps/dashboard/src` | `src/app/app.ts`; `src/app/features/overview/overview.ts` |
 | Brokers | `packages/brokers/src` plus public facade | `src/application/user-data-session.js`; `src/infrastructure/binance/spot/user-data-client-adapter.js`; `src/index.js` |
 | DB | `packages/db/src` plus provider entrypoints | `src/application/ports/database-provider.js`; `src/infrastructure/` adapters |
@@ -111,15 +111,15 @@ The following examples were checked against the current source tree. They show t
 
 | Layer | Source example | Observed dependency direction |
 | --- | --- | --- |
-| Harvester Domain | `apps/harvester/src/domain/strategies/recovery-seller/evaluate-buy-decision.js` | Imports domain siblings and domain-neutral decimal helpers from `@coinzilla/utils`; does not import Brokers, DB, Telegram, or infrastructure adapters. |
+| Harvester Domain | `apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js` | Imports domain siblings and domain-neutral decimal helpers from `@coinzilla/utils`; does not import Brokers, DB, Telegram, or infrastructure adapters. |
 | Harvester Application | `apps/harvester/src/use-cases/execute-strategy-decision.js` | Imports canonical `@coinzilla/entities` values, `@coinzilla/utils`, and Harvester domain policies; broker operations arrive through injected options. |
 | Harvester Infrastructure | `apps/harvester/src/infrastructure/persistence/order-history-repository.js` | Imports the public `@coinzilla/db` contract and Harvester-owned domain errors/transitions; persistence-specific coordination stays in Infrastructure. |
-| Harvester strategy-local Application helper | `apps/harvester/src/use-cases/strategies/recovery-seller/helpers/stage-terminal-mixed-sell-allocations.js` | Owns deterministic LPR mixed-SELL allocation staging over canonical order/fill evidence and the owning strategy's Domain functions; the parent accounting coordinator retains state mutation, durable barriers, and account-wide serialization. |
-| Harvester LPR Application accounting coordinator | `apps/harvester/src/use-cases/strategies/recovery-seller/create-accounting-workflow.js` | Owns shared account-state validation/composition, one serialized transaction queue, and the stable public accounting API; it does not implement extracted accounting responsibilities. |
-| Harvester LPR BUY accounting | `apps/harvester/src/use-cases/strategies/recovery-seller/buy-fill-accounting.js` | Owns canonical LPR BUY ownership, exact execution aggregation, durable fill evidence and Portfolio publication within the injected account transaction. |
-| Harvester LPR terminal SELL accounting | `apps/harvester/src/use-cases/strategies/recovery-seller/terminal-mixed-sell-accounting.js` | Owns authoritative terminal mixed-SELL reconciliation, durable reconciliation evidence and paired accounting publication. |
-| Harvester LPR reservation application | `apps/harvester/src/use-cases/strategies/recovery-seller/sell-cycle-reservations.js` | Owns durable SELL reservation identity, reservation accounting and canonical reconciliation input construction. |
-| Harvester LPR cycle/snapshot application | `apps/harvester/src/use-cases/strategies/recovery-seller/cycle-state.js`; `transition-snapshot.js` | Owns cycle identity/projection and evidence-backed transition read models; shared transaction mutations remain in the coordinator. |
+| Harvester strategy-local Application helper | `apps/harvester/src/strategies/legacy-position-reducer/use-cases/helpers/stage-terminal-mixed-sell-allocations.js` | Owns deterministic LPR mixed-SELL allocation staging over canonical order/fill evidence and the owning strategy's Domain functions; the parent accounting coordinator retains state mutation, durable barriers, and account-wide serialization. |
+| Harvester LPR Application accounting coordinator | `apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js` | Owns shared account-state validation/composition, one serialized transaction queue, and the stable public accounting API; it does not implement extracted accounting responsibilities. |
+| Harvester LPR BUY accounting | `apps/harvester/src/strategies/legacy-position-reducer/use-cases/buy-fill-accounting.js` | Owns canonical LPR BUY ownership, exact execution aggregation, durable fill evidence and Portfolio publication within the injected account transaction. |
+| Harvester LPR terminal SELL accounting | `apps/harvester/src/strategies/legacy-position-reducer/use-cases/terminal-mixed-sell-accounting.js` | Owns authoritative terminal mixed-SELL reconciliation, durable reconciliation evidence and paired accounting publication. |
+| Harvester LPR reservation application | `apps/harvester/src/strategies/legacy-position-reducer/use-cases/sell-cycle-reservations.js` | Owns durable SELL reservation identity, reservation accounting and canonical reconciliation input construction. |
+| Harvester LPR cycle/snapshot application | `apps/harvester/src/strategies/legacy-position-reducer/use-cases/cycle-state.js`; `transition-snapshot.js` | Owns cycle identity/projection and evidence-backed transition read models; shared transaction mutations remain in the coordinator. |
 | Brokers Domain | `packages/brokers/src/domain/user-data-recovery-policy.js` | Owns a pure recovery-completion decision and has no imports. |
 | Brokers Application | `packages/brokers/src/application/user-data-session.js` | Imports the Domain policy and its own Application port contract; it does not import Binance protocol code. |
 | Brokers Infrastructure | `packages/brokers/src/infrastructure/binance/spot/user-data-client-adapter.js` | Imports Binance-specific protocol adapters and adapts them to the Brokers Application port. |

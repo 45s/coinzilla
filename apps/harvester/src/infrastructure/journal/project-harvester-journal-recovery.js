@@ -1,5 +1,5 @@
 import { addDecimal, assertDecimalString, compareDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId, normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { validateLegacyPositionReducerSubmissionOwnership } from "../../domain/orders/recovery-seller-submission-ownership.js"
 
 const EVENT = Object.freeze({

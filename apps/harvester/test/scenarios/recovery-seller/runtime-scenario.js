@@ -16,24 +16,24 @@ import { AccountSnapshot } from "../../../src/domain/account/account-snapshot.js
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
 import { createOrderOwnership } from "../../../src/domain/orders/order-ownership.js"
 import { OrderRegistry } from "../../../src/domain/orders/order-registry.js"
-import { createMixedSellFillAllocation } from "../../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
+import { createMixedSellFillAllocation } from "../../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js"
 import {
   createMixedSellFillReconciliation,
   stageMixedSellFillAllocation,
-} from "../../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
+} from "../../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js"
 import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
-import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
 import { TRADING_ENVIRONMENTS } from "../../../src/domain/trading-environment.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../../../src/domain/strategies/recovery-seller/legacy-position.js"
-import { createLegacyPositionReducerRuntimeDispatch } from "../../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js"
+} from "../../../src/strategies/legacy-position-reducer/domain/legacy-position.js"
+import { createLegacyPositionReducerRuntimeDispatch } from "../../../src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js"
 import { resolveHarvesterOptions } from "../../../src/bootstrap/config/resolve-harvester-options.js"
-import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
-import { createLegacyPositionReducerActionAuthorizer } from "../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js"
-import { createLegacyPositionReducerOrderSubmitter } from "../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js"
-import { createLegacyPositionReducerStopWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
+import { createLegacyPositionReducerActionAuthorizer } from "../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js"
+import { createLegacyPositionReducerOrderSubmitter } from "../../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js"
+import { createLegacyPositionReducerStopWorkflow } from "../../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
 import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workflow.js"
 import { recordOrderSubmissionIntent } from "../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../src/use-cases/record-order-submission-outcome.js"

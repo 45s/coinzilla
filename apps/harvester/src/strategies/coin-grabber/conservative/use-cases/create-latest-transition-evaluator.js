@@ -1,11 +1,11 @@
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { getPortfolioBalanceContext } from "../../strategy-account-balance-context.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { getPortfolioBalanceContext } from "../../../../use-cases/strategy-account-balance-context.js"
 import { completeDustRecoveryIfNeeded } from "./complete-dust-recovery.js"
-import { allocateEvaluationActions, logOrderAllocation } from "../../strategy-order-commitments.js"
+import { allocateEvaluationActions, logOrderAllocation } from "../../../../use-cases/strategy-order-commitments.js"
 import { handleEvaluationFailure, submitConservativeTransition } from "./submit-transition.js"
-import { publishStrategyDecision } from "../../publish-strategy-decision.js"
-import { getEvaluationGateResult } from "../../get-strategy-evaluation-gate.js"
+import { publishStrategyDecision } from "../../../../use-cases/publish-strategy-decision.js"
+import { getEvaluationGateResult } from "../../../../use-cases/get-strategy-evaluation-gate.js"
 
 function createEvaluationInputs({
   dependencies,

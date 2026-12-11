@@ -106,8 +106,8 @@ export const scenario = defineScenario({
     relatedRequirements: ["CON-SPEC-3.1", "CON-SPEC-3.2", "CON-SPEC-3.7", "CON-SPEC-8.1"],
     relatedCriticalBehaviors: ["STRATEGY_BUY_SELL_SAFETY_GATES"],
     relatedSourceFiles: [
-      "src/domain/strategies/conservative/strategy.js",
-      "src/domain/strategies/conservative/trailing-buy-repricing.js",
+      "src/strategies/coin-grabber/conservative/domain/strategy.js",
+      "src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js",
       "src/use-cases/create-submission-gate.js",
     ],
     relatedExistingTests: [

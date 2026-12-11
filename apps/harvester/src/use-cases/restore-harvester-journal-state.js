@@ -1,4 +1,4 @@
-import { StrategyId, normalizeStrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../shared/domain/strategy-ids.js"
 import {
   Asset,
   CanonicalOrder,
@@ -10,10 +10,10 @@ import {
 } from "@coinzilla/entities"
 import { addDecimal, assertDecimalString, compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
+import { RecoveryLedger } from "../strategies/coin-grabber/conservative/domain/recovery-ledger.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { createOrderOwnership } from "../domain/orders/order-ownership.js"
-import { updateTradingAccounting } from "./strategies/coin-grabber-conservative/update-trading-accounting.js"
+import { updateTradingAccounting } from "../strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js"
 
 function requireMarket({ marketMetadata, symbol }) {
   let entry

@@ -1,10 +1,10 @@
 /** LPR cycle identity and account-state cycle projection. */
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { createPositionId } from "../../../domain/portfolio/position.js"
 import {
   createLegacyPositionReducerCycleState,
   recordLegacyPositionReducerCycleSellSubmission,
-} from "../../../domain/strategies/recovery-seller/cycle-state.js"
+} from "../domain/cycle-state.js"
 
 export function createLegacyPositionReducerTransitionCycleState({
   marketId,

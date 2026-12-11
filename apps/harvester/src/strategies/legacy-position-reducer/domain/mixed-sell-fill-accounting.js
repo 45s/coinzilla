@@ -1,6 +1,6 @@
 import { Fill } from "@coinzilla/entities"
-import { Portfolio } from "../../portfolio/portfolio.js"
-import { StrategyId } from "../strategy-ids.js"
+import { Portfolio } from "../../../domain/portfolio/portfolio.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { createMixedSellFillAllocation } from "./mixed-sell-fill-allocation.js"
 import {
   applyLegacySellAllocation,
@@ -254,7 +254,7 @@ function applyAtomicProjections(input) {
  * @param {object} input.legacyAccounting Independent legacy realized-P&L projection.
  * @param {object} input.reconciliation Order-scoped staged mixed SELL allocation state.
  * @param {import("@coinzilla/entities").CanonicalOrder} input.terminalOrder Authoritative terminal order.
- * @param {import("../../orders/order-registry.js").OrderRegistry} input.orderRegistry Canonical order/ownership registry.
+ * @param {import("../../../domain/orders/order-registry.js").OrderRegistry} input.orderRegistry Canonical order/ownership registry.
  * @param {Fill[]} input.canonicalFills Complete canonical SELL fills for the order.
  * @param {object[]} input.canonicalFillAllocations Complete immutable allocation history for the order.
  * @returns {object} Immutable pair of updated accounting projections and terminal reconciliation.

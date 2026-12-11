@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { StrategyId } from "../strategy-ids.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { evaluateLegacyPositionReducerBuyDecision } from "./evaluate-buy-decision.js"
 import {
   createLegacyPositionReducerCycleState,

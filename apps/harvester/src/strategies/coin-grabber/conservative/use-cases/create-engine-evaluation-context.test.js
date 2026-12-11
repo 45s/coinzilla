@@ -213,12 +213,18 @@ nodeTest("creates the canonical LPR authorizer and maps historical dependencies 
     getAdditionalTrackedBaseQuantity: () => [],
     getAdditionalTrackedQuoteCashFlow: () => [],
   }
+  const received = []
+  const createLegacyPositionReducerActionAuthorizer = (input) => {
+    received.push(input)
+    return () => ({ ok: true })
+  }
   const canonical = createEngineLegacyPositionReducerActionAuthorizer({
     context: { state: {} },
     dependencies: {
       ...sharedDependencies,
       legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
       legacyPositionReducerStopWorkflow: stopWorkflow,
+      createLegacyPositionReducerActionAuthorizer,
     },
   })
   const historical = createEngineRecoverySellerActionAuthorizer({
@@ -227,13 +233,27 @@ nodeTest("creates the canonical LPR authorizer and maps historical dependencies 
       ...sharedDependencies,
       recoverySellerPairs: { ADAUSDT: { enabled: true } },
       recoverySellerStopWorkflow: stopWorkflow,
+      createLegacyPositionReducerActionAuthorizer,
     },
   })
 
   assert.equal(typeof canonical, "function", "Canonical LPR routes must create the account-wide authorizer.")
   assert.equal(typeof historical, "function", "Historical Recovery Seller dependencies must map at the explicit compatibility boundary.")
+  assert.equal(received[0].legacyPositionReducerPairs.ADAUSDT.enabled, true)
+  assert.equal(received[1].legacyPositionReducerPairs.ADAUSDT.enabled, true)
+  assert.equal(received[1].legacyPositionReducerStopWorkflow, stopWorkflow)
 })
 
+
+nodeTest("fails closed when configured LPR markets lack the public action-authorizer factory", () => {
+  assert.throws(
+    () => createEngineLegacyPositionReducerActionAuthorizer({
+      context: { state: {} },
+      dependencies: { legacyPositionReducerPairs: { ADAUSDT: { enabled: true } } },
+    }),
+    /Shared bootstrap must inject the public Legacy Position Reducer action-authorizer factory/,
+  )
+})
 
 nodeTest("fails closed when shared bootstrap does not inject the public strategy evaluator", () => {
   const { context } = createEvaluatorFixture()

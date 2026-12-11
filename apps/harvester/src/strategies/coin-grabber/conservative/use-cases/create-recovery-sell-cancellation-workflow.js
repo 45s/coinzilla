@@ -15,16 +15,16 @@ import { CanonicalOrder } from "@coinzilla/entities"
 import {
   RECOVERY_SELL_CANCELLATION_ERROR_CODES,
   RecoverySellCancellationError,
-} from "../../../domain/orders/recovery-sell-cancellation-error.js"
+} from "../../../../domain/orders/recovery-sell-cancellation-error.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { isLegacyPositionReducerStrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { failureResult, withFailure } from "../../recovery-failure.js"
-import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
+import { isLegacyPositionReducerStrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { failureResult, withFailure } from "../../../../use-cases/recovery-failure.js"
+import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import {
   mapOrderCancellationRequestedData,
   mapRecoveryCycleCompletedData,
-} from "../../../application/events/lifecycle-event-dtos.js"
-import { publishLifecycleEvent } from "../../../application/events/publish-lifecycle-event.js"
+} from "../../../../application/events/lifecycle-event-dtos.js"
+import { publishLifecycleEvent } from "../../../../application/events/publish-lifecycle-event.js"
 
 function recoverySellFailure({
   error,

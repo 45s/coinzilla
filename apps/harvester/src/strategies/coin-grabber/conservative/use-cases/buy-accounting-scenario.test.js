@@ -1,9 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
-import { Portfolio } from "../../../domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../../../domain/strategies/conservative/recovery-ledger.js"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
+import { RecoveryLedger } from "../domain/recovery-ledger.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { updateTradingAccounting } from "./update-trading-accounting.js"
 
 const baseAsset = new Asset({

@@ -155,21 +155,21 @@ This table describes the current develop implementation at the audit checkpoint.
 | Existing file | Responsibility and scenario boundary |
 | --- | --- |
 | apps/harvester/src/domain/app-config.js | Validates application configuration, selects pairs for the resolved trading environment and resolves runtime configuration. It does not own LPR profitability or inventory policy. |
-| apps/harvester/src/domain/strategies/recovery-seller/calculate-profitability.js | Calculates the independent recovery, legacy and combined-cycle profitability gates from supplied exact values. |
-| apps/harvester/src/domain/strategies/recovery-seller/calculate-sell-plan.js | Plans the additive recovery-plus-legacy SELL, eligible legacy slice, fee gross-up, quantity allocation and minimum price using exact decimal arithmetic. |
-| apps/harvester/src/domain/strategies/recovery-seller/cycle-state.js | Owns immutable cycle identity, one SELL identity per cycle, unknown submission state, terminal reconciliation outcome and next-cycle preconditions. |
-| apps/harvester/src/domain/strategies/recovery-seller/evaluate-buy-decision.js | Pure LPR BUY eligibility and intent planning using configured tranche quantity, cadence/reference price and market precision. |
-| apps/harvester/src/domain/strategies/recovery-seller/evaluate-sell-decision.js | Pure pre-submission SELL policy: fee/order-type selection, filter validation, planned order and fail-closed STOP outcome. It does not submit or retry. |
-| apps/harvester/src/domain/strategies/recovery-seller/legacy-accounting-state.js | Creates/reads the legacy-position map and derives additional tracked quote cash flow/base quantity from verified account and Portfolio state. |
-| apps/harvester/src/domain/strategies/recovery-seller/legacy-position.js | Creates fixed original legacy basis, caps each cycle's legacy slice at the remaining quantity and records reconciled legacy sales without rewriting original average cost. |
-| apps/harvester/src/domain/strategies/recovery-seller/legacy-spot-allocation.js | Derives verified additional Spot custody by subtracting aggregate Portfolio base quantity from authoritative Spot totals and capping by authorized legacy remainder. |
-| apps/harvester/src/domain/strategies/recovery-seller/lifecycle-decision.js | Defines pure per-order lifecycle outcomes/transitions, including WAIT/RECONCILE behavior and the one-order lifecycle rules. |
-| apps/harvester/src/domain/strategies/recovery-seller/lifecycle-state.js | Composes cycle lifecycle state with sticky STOP state for unknown sole-SELL outcomes and guarded next-cycle transitions. |
-| apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.js | Applies a fully reconciled canonical mixed SELL to both recovery Portfolio and legacy projections atomically; no input snapshot is mutated on failure. |
-| apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js | Binds one canonical Fill to registered LPR order ownership and splits gross base quantity, quote proceeds and commission facts between recovery and legacy. |
-| apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js | Stages canonical Fill allocations, detects duplicate/conflicting identities, validates terminal order/history completeness and produces reconciled allocation evidence. |
-| apps/harvester/src/domain/strategies/recovery-seller/legacy-position-reducer-accounting-error.js | Defines typed LPR accounting errors for domain/application failure boundaries. |
-| apps/harvester/src/domain/strategies/recovery-seller/stop-decision.js | Defines sticky STOP decisions/state/gating and the evidence-backed administrator resolution preconditions. STOP blocks new BUY spending, not an otherwise valid recovery SELL. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/calculate-profitability.js | Calculates the independent recovery, legacy and combined-cycle profitability gates from supplied exact values. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js | Plans the additive recovery-plus-legacy SELL, eligible legacy slice, fee gross-up, quantity allocation and minimum price using exact decimal arithmetic. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/cycle-state.js | Owns immutable cycle identity, one SELL identity per cycle, unknown submission state, terminal reconciliation outcome and next-cycle preconditions. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js | Pure LPR BUY eligibility and intent planning using configured tranche quantity, cadence/reference price and market precision. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js | Pure pre-submission SELL policy: fee/order-type selection, filter validation, planned order and fail-closed STOP outcome. It does not submit or retry. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/legacy-accounting-state.js | Creates/reads the legacy-position map and derives additional tracked quote cash flow/base quantity from verified account and Portfolio state. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/legacy-position.js | Creates fixed original legacy basis, caps each cycle's legacy slice at the remaining quantity and records reconciled legacy sales without rewriting original average cost. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/legacy-spot-allocation.js | Derives verified additional Spot custody by subtracting aggregate Portfolio base quantity from authoritative Spot totals and capping by authorized legacy remainder. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/lifecycle-decision.js | Defines pure per-order lifecycle outcomes/transitions, including WAIT/RECONCILE behavior and the one-order lifecycle rules. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/lifecycle-state.js | Composes cycle lifecycle state with sticky STOP state for unknown sole-SELL outcomes and guarded next-cycle transitions. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/mixed-sell-fill-accounting.js | Applies a fully reconciled canonical mixed SELL to both recovery Portfolio and legacy projections atomically; no input snapshot is mutated on failure. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js | Binds one canonical Fill to registered LPR order ownership and splits gross base quantity, quote proceeds and commission facts between recovery and legacy. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js | Stages canonical Fill allocations, detects duplicate/conflicting identities, validates terminal order/history completeness and produces reconciled allocation evidence. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/legacy-position-reducer-accounting-error.js | Defines typed LPR accounting errors for domain/application failure boundaries. |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/stop-decision.js | Defines sticky STOP decisions/state/gating and the evidence-backed administrator resolution preconditions. STOP blocks new BUY spending, not an otherwise valid recovery SELL. |
 | apps/harvester/src/use-cases/create-legacy-position-reducer-accounting-workflow.js | Coordinates LPR BUY accounting and terminal mixed-SELL accounting across shared Portfolio, legacy accounting, order registry and cycle snapshots. |
 | apps/harvester/src/use-cases/create-legacy-position-reducer-action-authorizer.js | Authorizes LPR actions against shared account-wide quote/base commitments, LPR budget, recovery inventory and verified unreserved legacy Spot. |
 | apps/harvester/src/use-cases/create-legacy-position-reducer-order-submitter.js | Coordinates durable submission intent, broker submission, acknowledgement and unknown/unresolved submission outcomes for LPR-owned orders. |
@@ -322,7 +322,7 @@ Historical basis/provenance and current custody are independent facts. A transfe
 
 Relevant production boundaries:
 
-- `apps/harvester/src/domain/strategies/recovery-seller/legacy-spot-allocation.js` — total Spot custody minus aggregate Portfolio base, capped by authorized legacy remainder.
+- `apps/harvester/src/strategies/legacy-position-reducer/domain/legacy-spot-allocation.js` — total Spot custody minus aggregate Portfolio base, capped by authorized legacy remainder.
 - `apps/harvester/src/use-cases/strategy-account-balance-context.js` — reads snapshot free balances and computes account-wide active BUY/SELL commitments.
 - `apps/harvester/src/domain/orders/allocate-order-commitments.js` — applies snapshot-relative Portfolio/additional-inventory/commitment deltas and enforces remaining account and pair capacity.
 - `apps/harvester/src/use-cases/create-legacy-position-reducer-action-authorizer.js` — supplies LPR-owned active orders and the recovery-plus-verified-legacy candidate to the shared allocator.
@@ -635,9 +635,9 @@ export const recoveryOnlyProfitabilityScenario = Object.freeze({
     },
   ],
   implementation: [
-    "apps/harvester/src/domain/strategies/recovery-seller/calculate-profitability.js",
-    "apps/harvester/src/domain/strategies/recovery-seller/evaluate-sell-decision.js",
-    "apps/harvester/src/domain/strategies/recovery-seller/cycle-state.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/domain/calculate-profitability.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/domain/cycle-state.js",
   ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer-profitability.scenario.test.js",
@@ -713,7 +713,7 @@ scenario:
       test: null
       evidence: null
   implementation:
-    - apps/harvester/src/domain/strategies/recovery-seller/calculate-sell-plan.js
+    - apps/harvester/src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js
   test:
     file: NOT MAPPED
     title: NOT MAPPED

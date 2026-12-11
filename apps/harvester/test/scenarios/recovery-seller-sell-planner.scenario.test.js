@@ -13,20 +13,20 @@ import {
 import { Portfolio } from "../../src/domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../src/domain/orders/order-registry.js"
 import { createOrderOwnership } from "../../src/domain/orders/order-ownership.js"
-import { StrategyId } from "../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../src/shared/domain/strategy-ids.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../../src/domain/strategies/recovery-seller/legacy-position.js"
+} from "../../src/strategies/legacy-position-reducer/domain/legacy-position.js"
 import {
   createRecoverySellerStopDecision,
   createRecoverySellerStopState,
   latchRecoverySellerStop,
-} from "../../src/domain/strategies/recovery-seller/stop-decision.js"
-import { createRecoverySellerCycleState } from "../../src/domain/strategies/recovery-seller/cycle-state.js"
-import { evaluateLegacyPositionReducerSellDecision } from "../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
-import { createRecoverySellerAccountingWorkflow } from "../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
-import { createLegacyPositionReducerTransitionEvaluator } from "../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js"
+} from "../../src/strategies/legacy-position-reducer/domain/stop-decision.js"
+import { createRecoverySellerCycleState } from "../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js"
+import { createRecoverySellerAccountingWorkflow } from "../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
+import { createLegacyPositionReducerTransitionEvaluator } from "../../src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js"
 
 const symbol = "ZROUSDT"
 const cycleId = "rs-zro-planner-cycle-001"

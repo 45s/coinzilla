@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
-import { OrderRegistry } from "../../../domain/orders/order-registry.js"
+import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
 import {
   createConservativeEngineState,
   createRecoveryManagedCancellationState,

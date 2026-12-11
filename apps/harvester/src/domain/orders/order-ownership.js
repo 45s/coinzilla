@@ -1,4 +1,4 @@
-import { normalizeStrategyId } from "../strategies/strategy-ids.js"
+import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 function validateOwnershipShape({ ownership } = {}) {
   if (!ownership || typeof ownership !== "object" || Array.isArray(ownership)) {

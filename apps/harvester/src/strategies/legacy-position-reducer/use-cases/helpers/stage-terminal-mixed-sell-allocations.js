@@ -10,9 +10,9 @@ import {
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "../../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
-import { createMixedSellFillAllocation } from "../../../../domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
-import { stageMixedSellFillAllocation } from "../../../../domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
+} from "../../domain/recovery-seller-accounting-error.js"
+import { createMixedSellFillAllocation } from "../../domain/mixed-sell-fill-allocation.js"
+import { stageMixedSellFillAllocation } from "../../domain/mixed-sell-fill-reconciliation.js"
 import { sumLegacyPositionReducerCanonicalFillQuantities } from "./legacy-position-reducer-order-commitments.js"
 
 export function createLegacyPositionReducerTerminalMixedSellFillAllocation({

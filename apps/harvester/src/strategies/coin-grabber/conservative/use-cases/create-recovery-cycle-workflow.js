@@ -1,13 +1,13 @@
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { assertTerminalRecoverySellOrder } from "../../../domain/orders/assert-terminal-recovery-sell-order.js"
-import { evaluateRecoveryCompletion } from "../../../domain/strategies/conservative/recovery-completion.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { assertTerminalRecoverySellOrder } from "../../../../domain/orders/assert-terminal-recovery-sell-order.js"
+import { evaluateRecoveryCompletion } from "../domain/recovery-completion.js"
 import {
   createPortfolioLogSummary,
   createPortfolioStatsLogSummary,
   createPositionLogSummary,
   createRecoveryLedgerLogSummary,
-} from "../../../application/logging/trading-state-log-summary.js"
+} from "../../../../application/logging/trading-state-log-summary.js"
 
 function createRecoveryCompletionInput({ position, recoveryLedger, keepQuantity, minProfit, inventoryDisposition }) {
   return {

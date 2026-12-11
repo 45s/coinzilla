@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { isLegacyPositionReducerStrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   handleUnreconciledLegacyPositionReducerSell,
   isTerminalLegacyPositionReducerOrderStatus,

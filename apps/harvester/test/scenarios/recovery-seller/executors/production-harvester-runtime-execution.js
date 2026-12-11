@@ -11,7 +11,7 @@ import {
   multiplyDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
-import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { evaluateScenarioGraphGuard } from "../../../../src/application/scenario-runner/evaluate-scenario-graph-guard.js"
 
 const GRAPH_MARKET_TICK_INTERVAL_MS = 1_000

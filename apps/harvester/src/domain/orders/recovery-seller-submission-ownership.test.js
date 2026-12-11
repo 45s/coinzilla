@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { StrategyId } from "../strategies/strategy-ids.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { validateStrategySubmissionOwnership } from "./recovery-seller-submission-ownership.js"
 
 const legacyPositionReducerOwnership = Object.freeze({

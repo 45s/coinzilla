@@ -10,7 +10,7 @@ import {
   authenticateLocalOperator,
   isAuthenticatedLocalOperatorIdentity,
 } from "../../../infrastructure/security/local-operator-identity.js"
-import { recordSafetyBlockerRaised } from "../../record-safety-control-facts.js"
+import { recordSafetyBlockerRaised } from "../../../use-cases/record-safety-control-facts.js"
 
 async function createLegacyPositionReducerStopWorkflow(options) {
   return createLegacyPositionReducerStopWorkflowUseCase({

@@ -1,8 +1,8 @@
 import { subtractDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
-import { mapRecoveryCycleNotCompletedData } from "../../../application/events/lifecycle-event-dtos.js"
-import { publishLifecycleEvent } from "../../../application/events/publish-lifecycle-event.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
+import { mapRecoveryCycleNotCompletedData } from "../../../../application/events/lifecycle-event-dtos.js"
+import { publishLifecycleEvent } from "../../../../application/events/publish-lifecycle-event.js"
 
 function observeDurableIntentPublication({ published, eventName, dataResult } = {}) {
   if (published?.pending === true ||

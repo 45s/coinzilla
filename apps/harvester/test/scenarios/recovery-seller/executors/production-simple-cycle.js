@@ -13,26 +13,26 @@ import {
 import { addDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
-import { createLegacyPositionReducerActionAuthorizer } from "../../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js"
+import { createLegacyPositionReducerActionAuthorizer } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js"
 import { isPostOnlyOrderCrossing } from "../../../../src/use-cases/conservative-trading-engine.js"
 import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
 import tokenSpecification from "../../../../token-specification.json" with { type: "json" }
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
-import { createMixedSellFillAllocation } from "../../../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
+import { createMixedSellFillAllocation } from "../../../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js"
 import {
   createMixedSellFillReconciliation,
   stageMixedSellFillAllocation,
-} from "../../../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
+} from "../../../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../../../../src/domain/strategies/recovery-seller/legacy-position.js"
-import { createLegacyPositionReducerRuntimeDispatch } from "../../../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js"
-import { evaluateLegacyPositionReducerBuyDecision } from "../../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js"
-import { createLegacyPositionReducerAccountingWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
-import { createLegacyPositionReducerOrderSubmitter } from "../../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js"
-import { createLegacyPositionReducerStopWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
+} from "../../../../src/strategies/legacy-position-reducer/domain/legacy-position.js"
+import { createLegacyPositionReducerRuntimeDispatch } from "../../../../src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js"
+import { evaluateLegacyPositionReducerBuyDecision } from "../../../../src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
+import { createLegacyPositionReducerOrderSubmitter } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js"
+import { createLegacyPositionReducerStopWorkflow } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
 import { makeOrderEventWorkflow } from "../../../../src/use-cases/order-event-workflow.js"
 
 const pairConfig = Object.freeze({

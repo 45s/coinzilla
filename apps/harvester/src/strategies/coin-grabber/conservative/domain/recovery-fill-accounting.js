@@ -4,7 +4,7 @@ import {
   compareDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
-import { validateFillCommissions } from "../../fills/validate-fill-commissions.js"
+import { validateFillCommissions } from "../../../../domain/fills/validate-fill-commissions.js"
 
 /**
  * Project one confirmed fill into Conservative's pooled quote-currency

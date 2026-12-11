@@ -1,6 +1,6 @@
 import { toResult } from "@coinzilla/utils"
-import { VOLATILITY_PROTECTION_MODES } from "../../../domain/market/volatility-protection-state.js"
-import { OperatorBuyCancellationIncompleteError } from "../../errors/operator-buy-cancellation-incomplete-error.js"
+import { VOLATILITY_PROTECTION_MODES } from "../../../../domain/market/volatility-protection-state.js"
+import { OperatorBuyCancellationIncompleteError } from "../../../../use-cases/errors/operator-buy-cancellation-incomplete-error.js"
 import { getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
 import { isOperatorBuyPauseActive } from "./create-operator-market-snapshots.js"
 

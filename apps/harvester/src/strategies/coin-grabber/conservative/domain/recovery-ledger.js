@@ -1,6 +1,6 @@
 import { addDecimal, assertDecimalString, compareDecimal, maxDecimal, subtractDecimal } from "@coinzilla/utils"
 import { Fill, Market, Money } from "@coinzilla/entities"
-import { createFillFingerprint } from "../../fills/fill-fingerprint.js"
+import { createFillFingerprint } from "../../../../domain/fills/fill-fingerprint.js"
 import { calculateRecoveryFillAccounting } from "./recovery-fill-accounting.js"
 
 /**

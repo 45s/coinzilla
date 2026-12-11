@@ -1,6 +1,7 @@
-// Transitional public contract: implementations are being re-homed into this bounded context.
-export { conservativeStrategyPolicy } from "../../../domain/strategies/conservative/strategy-policy.js"
-export { makeConservativeTradingEngine } from "../../../use-cases/strategies/coin-grabber-conservative/trading-engine.js"
-export { createConservativeLatestTransitionEvaluator as createLatestTransitionEvaluator } from "../../../use-cases/strategies/coin-grabber-conservative/create-latest-transition-evaluator.js"
-export { createPortfolioCapabilities } from "../../../use-cases/strategies/coin-grabber-conservative/create-portfolio-capabilities.js"
+// Public API for the Conservative Coin Grabber bounded context.
+export { RecoveryLedger } from "./domain/recovery-ledger.js"
+export { conservativeStrategyPolicy } from "./domain/strategy-policy.js"
+export { makeConservativeTradingEngine } from "./use-cases/trading-engine.js"
+export { createConservativeLatestTransitionEvaluator as createLatestTransitionEvaluator } from "./use-cases/create-latest-transition-evaluator.js"
+export { createPortfolioCapabilities } from "./use-cases/create-portfolio-capabilities.js"
 export { createConservativeShutdownParticipant } from "./bootstrap/create-conservative-shutdown-participant.js"

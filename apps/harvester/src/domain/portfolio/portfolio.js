@@ -2,7 +2,7 @@ import { addDecimal, compareDecimal } from "@coinzilla/utils"
 import { Fill, Market, Quantity } from "@coinzilla/entities"
 import { createFillFingerprint } from "../fills/fill-fingerprint.js"
 import { createPositionId, Position } from "./position.js"
-import { normalizeStrategyId } from "../strategies/strategy-ids.js"
+import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 function resolvePositionId({ positionId, marketId, strategyId } = {}) {
   if (positionId !== undefined) {

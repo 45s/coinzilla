@@ -8,7 +8,7 @@ import {
   authenticateLocalOperator,
   isAuthenticatedLocalOperatorIdentity,
 } from "../../../infrastructure/security/local-operator-identity.js"
-import { createLegacyPositionReducerStopDecision, createLegacyPositionReducerStopState, latchLegacyPositionReducerStop } from "../../../domain/strategies/recovery-seller/stop-decision.js"
+import { createLegacyPositionReducerStopDecision, createLegacyPositionReducerStopState, latchLegacyPositionReducerStop } from "../domain/stop-decision.js"
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,

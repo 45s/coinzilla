@@ -9,7 +9,7 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
-import { evaluateConservativeStrategy } from "../../../../src/domain/strategies/conservative/strategy.js"
+import { evaluateConservativeStrategy } from "../../../../src/strategies/coin-grabber/conservative/domain/strategy.js"
 import { createConservativePortfolioWorkflow } from "../../../../test-support/conservative-portfolio-workflow.js"
 import { recordRecoveryCycleCompleted } from "../../../../src/use-cases/record-recovery-cycle-completed.js"
 

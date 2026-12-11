@@ -87,7 +87,7 @@ The first owner-approved DDD decomposition is merged in [PR #2107](https://githu
 
 The initial orchestration hotspots were reduced from 5,185 to 91 lines for the Conservative engine, 1,336 to 200 lines for `start-harvester.js`, and 1,125 to 260 lines for `src/index.js`. The Conservative engine is now a composition facade; the historical parent use-case path is a compatibility re-export.
 
-All Coin Grabber Conservative-specific application workflows and their colocated tests live in `src/use-cases/strategies/coin-grabber-conservative/`. The folder defines the strategy identity, so filenames describe responsibilities and do not repeat `conservative-` or `create-conservative-`. The strategy folder owns runtime state, event composition, operator controls/snapshots, order submission/cancellation, terminal fill reconciliation, shutdown recovery, dust completion and transition submission. The shared evaluator dispatcher remains strategy-neutral; Conservative, Aggressive and Legacy Position Reducer evaluators live in their own strategy folders, with a shared admission gate.
+All Coin Grabber Conservative-specific application workflows and their colocated tests live in `src/strategies/coin-grabber/conservative/use-cases/`. The folder defines the strategy identity, so filenames describe responsibilities and do not repeat `conservative-` or `create-conservative-`. The strategy folder owns runtime state, event composition, operator controls/snapshots, order submission/cancellation, terminal fill reconciliation, shutdown recovery, dust completion and transition submission. The shared evaluator dispatcher remains strategy-neutral; Conservative, Aggressive and Legacy Position Reducer evaluators live in their own strategy folders, with a shared admission gate.
 
 The implementation preserves the public `makeConservativeTradingEngine()` facade, serialized transition boundary, canonical event/order/fill contracts, durable intent barriers, actual-fill-only accounting, decimal precision and fail-closed unknown outcomes. The configured 272-file Harvester regression matrix, full Harvester/workspace unit tests, Windows Scenario Runner, all 133 critical module coverage floors, strict/workspace lint, repository quality, external documentation links, dependency audit and Linux/Windows process-lock checks passed on the exact PR head. Read-only Binance TESTNET integration was skipped by CI policy; no exchange writes were performed.
 
@@ -923,7 +923,7 @@ or user-data workflows.
 Recovery completion has three application entry paths, all of which must preserve the same terminal SELL identity:
 
 1. The normal user-data execution-report path in `src/use-cases/order-event-workflow.js` forwards the reconciled canonical order after its terminal SELL fill has been applied.
-2. The cancellation/reconciliation race path in `src/use-cases/strategies/coin-grabber-conservative/trading-engine.js` forwards the broker-reconciled order when a cancellation query discovers that the SELL actually filled.
+2. The cancellation/reconciliation race path in `src/strategies/coin-grabber/conservative/use-cases/trading-engine.js` forwards the broker-reconciled order when a cancellation query discovers that the SELL actually filled.
 3. The exchange-constrained dust path forwards the terminal SELL previously retained for that market; a dust disposition alone is not proof that the sell-through completed.
 
 All three converge on `createPortfolioWorkflow.completeRecoveryCycle`. The pure `assertTerminalRecoverySellOrder` guard requires a canonical `CanonicalOrder`, SELL side, FILLED status, broker identity, exact executed/original quantity equality, and the active market identity. The workflow shares its accounting queue with durable fill updates, waits for earlier accepted fills, persists the completion/not-completed fact, and only then commits the staged Portfolio and RecoveryLedger projections. Missing or inconsistent terminal evidence fails closed; it never authorizes a reset.
@@ -1155,17 +1155,17 @@ Startup readiness performs the same account-blocker check after PREFLIGHT accoun
 
 ### Coin Grabber Conservative application boundary
 
-All Coin Grabber Conservative-specific application workflows and colocated tests live in `src/use-cases/strategies/coin-grabber-conservative/`. `trading-engine.js` composes them while preserving the public `makeConservativeTradingEngine()` facade and serialized transition boundary. Parent-level use cases remain strategy-neutral or shared across multiple strategy runtimes.
+All Coin Grabber Conservative-specific application workflows and colocated tests live in `src/strategies/coin-grabber/conservative/use-cases/`. `trading-engine.js` composes them while preserving the public `makeConservativeTradingEngine()` facade and serialized transition boundary. Parent-level use cases remain strategy-neutral or shared across multiple strategy runtimes.
 
-The Conservative operator market snapshot projection is owned by `src/use-cases/strategies/coin-grabber-conservative/create-operator-market-snapshots.js`; the engine supplies runtime dependencies and retains serialized execution.
+The Conservative operator market snapshot projection is owned by `src/strategies/coin-grabber/conservative/use-cases/create-operator-market-snapshots.js`; the engine supplies runtime dependencies and retains serialized execution.
 
-Conservative operator pause/resume and BUY admission controls are composed by `src/use-cases/strategies/coin-grabber-conservative/create-operator-control-handlers.js`; durable control facts precede in-memory gate mutations and unresolved owned BUY cancellations keep the pause active.
+Conservative operator pause/resume and BUY admission controls are composed by `src/strategies/coin-grabber/conservative/use-cases/create-operator-control-handlers.js`; durable control facts precede in-memory gate mutations and unresolved owned BUY cancellations keep the pause active.
 
-Conservative order-submission lifecycle callbacks are owned by `src/use-cases/strategies/coin-grabber-conservative/create-order-submission-lifecycle.js`; the engine composes these callbacks into the shared strategy executor rather than implementing pending, acknowledgement, deferral and failure handling inline.
+Conservative order-submission lifecycle callbacks are owned by `src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.js`; the engine composes these callbacks into the shared strategy executor rather than implementing pending, acknowledgement, deferral and failure handling inline.
 
 Owned Conservative BUY cancellation and terminal-fill reconciliation are implemented in `create-owned-buy-cancellation-workflow.js`; trailing BUY replacement decisions are implemented in `create-trailing-buy-replacement-workflow.js`. Both remain within the Coin Grabber Conservative strategy folder and preserve the serialized transition boundary.
 
-The root-level `src/use-cases/conservative-trading-engine.js` remains a compatibility re-export only. HSR/DSR scenario evidence and test imports point directly to `src/use-cases/strategies/coin-grabber-conservative/`.
+The root-level `src/use-cases/conservative-trading-engine.js` remains a compatibility re-export only. HSR/DSR scenario evidence and test imports point directly to `src/strategies/coin-grabber/conservative/use-cases/`.
 
 Conservative runtime state and execution accounting are owned by `create-engine-state.js` and `create-execution-fill-accounting.js` inside the strategy folder. The engine composes these factories instead of owning the state maps, sets and fill aggregation logic.
 
@@ -1179,9 +1179,9 @@ The cross-strategy evaluator is composed by `src/shared/bootstrap/create-latest-
 
 ## Legacy Position Reducer accounting transaction boundary
 
-`src/use-cases/strategies/recovery-seller/create-accounting-workflow.js` remains the single application coordinator for Legacy Position Reducer BUY-fill attribution and terminal mixed-SELL reconciliation. It owns the account-wide serialization queue and the atomic commit boundary for Portfolio/RecoveryLedger projections, SELL reservation changes, cycle transitions, and durable execution-fill reconciliation. Do not split these state-mutating steps into independently committing workflows.
+`src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js` remains the single application coordinator for Legacy Position Reducer BUY-fill attribution and terminal mixed-SELL reconciliation. It owns the account-wide serialization queue and the atomic commit boundary for Portfolio/RecoveryLedger projections, SELL reservation changes, cycle transitions, and durable execution-fill reconciliation. Do not split these state-mutating steps into independently committing workflows.
 
-Pure deterministic support calculations are strategy-local under `src/use-cases/strategies/recovery-seller/helpers/`, with directly colocated tests:
+Pure deterministic support calculations are strategy-local under `src/strategies/legacy-position-reducer/use-cases/helpers/`, with directly colocated tests:
 
 - `calculate-terminal-mixed-sell-profitability.js` — commission-netted recovery/legacy proceeds and profitability evaluation.
 - `legacy-position-reducer-buy-execution-calculations.js` — canonical BUY quantity validation, execution identity compatibility, and exact VWAP.

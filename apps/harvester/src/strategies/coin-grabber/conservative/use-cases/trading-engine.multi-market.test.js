@@ -1,4 +1,4 @@
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import nodeTest from "node:test"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -21,15 +21,15 @@ import {
   Quantity,
   TradingRules,
 } from "@coinzilla/entities"
-import { Portfolio } from "../../../domain/portfolio/portfolio.js"
-import { OrderRegistry } from "../../../domain/orders/order-registry.js"
-import { makeVolatilityProtectionWorkflow } from "../../volatility-protection-workflow.js"
-import { RecoveryLedger } from "../../../domain/strategies/conservative/recovery-ledger.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
+import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
+import { makeVolatilityProtectionWorkflow } from "../../../../use-cases/volatility-protection-workflow.js"
+import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import {
   conservativeStrategyPolicy,
   makeConservativeTradingEngine,
-} from "../../../strategies/coin-grabber/conservative/index.js"
-import { createLatestTransitionEvaluator } from "../../../shared/bootstrap/create-latest-transition-evaluator.js"
+} from "../index.js"
+import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js"
 
 const quoteAsset = new Asset({ id: "asset:USDT",
 code: "USDT" })

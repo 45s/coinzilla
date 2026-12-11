@@ -1,5 +1,5 @@
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { createStrategyLogger } from "../../../application/logging/create-strategy-logger.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { createStrategyLogger } from "../../../../application/logging/create-strategy-logger.js"
 import {
   createConservativeEngineBaseContext,
   createConservativeEngineCancellationContext,

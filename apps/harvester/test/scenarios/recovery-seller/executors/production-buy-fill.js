@@ -5,7 +5,7 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { createProductionBuyFillFixture } from "../production-buy-fill-fixture.js"
 
 function assertScenarioInputMatchesProductionFixture({ input, fixture }) {

@@ -67,17 +67,17 @@ export const scenario = defineScenario({
     relatedRequirements: ["CON-SPEC-4.5", "CON-SPEC-4.8"],
     relatedCriticalBehaviors: ["RECOVERY_SELL_MARKET_METADATA_FRESHNESS", "RECOVERY_SELL_ECONOMICS"],
     relatedSourceFiles: [
-      "src/domain/strategies/conservative/strategy.js",
-      "src/domain/strategies/conservative/recovery-sell-plan.js",
+      "src/strategies/coin-grabber/conservative/domain/strategy.js",
+      "src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js",
     ],
     relatedExistingTests: [
       {
-        path: "src/domain/strategies/conservative/recovery-sell-plan.test.js",
+        path: "src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.test.js",
         name: "plans a recovery SELL that retains keepQuantity and covers cost plus minProfit",
         kind: "normal",
       },
       {
-        path: "src/domain/strategies/conservative/recovery-sell-plan.test.js",
+        path: "src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.test.js",
         name: "rounds the minimum SELL price up only when the exact fee-adjusted price exceeds a tick",
         kind: "normal",
       },

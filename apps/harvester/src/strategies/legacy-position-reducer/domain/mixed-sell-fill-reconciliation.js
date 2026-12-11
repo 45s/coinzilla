@@ -1,7 +1,7 @@
 import { SystemCustomError, addDecimal, assertDecimalString, compareDecimal } from "@coinzilla/utils"
 import { CanonicalOrder } from "@coinzilla/entities"
-import { StrategyId } from "../strategy-ids.js"
-import { OrderRegistry } from "../../orders/order-registry.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 
 const NON_EMPTY = (value) => typeof value === "string" && value.trim().length > 0
 

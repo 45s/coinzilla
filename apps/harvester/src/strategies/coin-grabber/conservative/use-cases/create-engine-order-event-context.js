@@ -1,7 +1,7 @@
 import { toResult } from "@coinzilla/utils"
-import { createMarketComponentLogger } from "../../../application/logging/create-market-component-logger.js"
-import { makeOrderEventWorkflow } from "../../order-event-workflow.js"
-import { makeVolatilityProtectionWorkflow } from "../../volatility-protection-workflow.js"
+import { createMarketComponentLogger } from "../../../../application/logging/create-market-component-logger.js"
+import { makeOrderEventWorkflow } from "../../../../use-cases/order-event-workflow.js"
+import { makeVolatilityProtectionWorkflow } from "../../../../use-cases/volatility-protection-workflow.js"
 import { createConservativeOperatorControlHandlers } from "./create-operator-control-handlers.js"
 
 export async function latchLegacyPositionReducerSubmissionFailure({

@@ -1,4 +1,4 @@
-import { StrategyId, normalizeStrategyId } from "../strategies/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 const IDENTIFIER_MAX_LENGTH = 256
 const CONSERVATIVE_PURPOSES = new Set(["CONSERVATIVE_BUY", "CONSERVATIVE_SELL", "RECOVERY_SELL"])

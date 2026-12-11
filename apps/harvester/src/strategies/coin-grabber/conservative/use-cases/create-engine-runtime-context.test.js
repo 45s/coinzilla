@@ -9,7 +9,7 @@ import {
   createSerializedTransitionQueue,
 } from "./create-engine-runtime-context.js"
 import { Asset, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
 nodeTest("enables volatility protection only when market data capability is injected", () => {
   const runtime = createMarketVolatilityRuntime({

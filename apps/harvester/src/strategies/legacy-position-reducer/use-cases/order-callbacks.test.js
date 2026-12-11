@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, CanonicalOrder, Market, Money, Quantity } from "@coinzilla/entities"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { createLegacyPositionReducerExecutionCallbacks } from "./order-callbacks.js"
 

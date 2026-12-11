@@ -6,7 +6,7 @@ import {
   reconcileRecoverySellerCycleSell,
   recordRecoverySellerCycleSellSubmission,
   startNextRecoverySellerCycle,
-} from "../../src/domain/strategies/recovery-seller/cycle-state.js"
+} from "../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
 
 const initialOrderIdentity = {
   clientOrderId: "rs-lifecycle-cycle-001-sell",

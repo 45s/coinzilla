@@ -1,9 +1,9 @@
 import { toResult } from "@coinzilla/utils"
-import { StrategyId, normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
+} from "../../strategies/legacy-position-reducer/domain/recovery-seller-accounting-error.js"
 import { projectHarvesterJournalRecovery } from "../journal/project-harvester-journal-recovery.js"
 
 function isLegacyPositionReducerStrategyId(strategyId) {

@@ -1,9 +1,9 @@
-import { StrategyId } from "../strategy-ids.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import nodeTest from "node:test"
 const test = (...args) => nodeTest(`[strategy.test.js] ${  args[0]}`, ...args.slice(1))
 import assert from "node:assert/strict"
 import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
-import { Portfolio } from "../../portfolio/portfolio.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "./recovery-ledger.js"
 import { evaluateConservativeStrategy } from "./strategy.js"
 import { evaluateRecoveryCompletion } from "./recovery-completion.js"

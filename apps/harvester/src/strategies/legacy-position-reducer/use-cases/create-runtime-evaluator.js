@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { evaluateLegacyPositionReducerSellDecision } from "../../../domain/strategies/recovery-seller/evaluate-sell-decision.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
 import { createLegacyPositionReducerTransitionEvaluator } from "./create-transition-evaluator.js"
 
 function assertRuntimeDependencies({

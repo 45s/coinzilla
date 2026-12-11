@@ -123,9 +123,9 @@ Sometimes the submission acknowledgement already reports the order as FILLED. In
 - [Harvester broker port](../../src/application/ports/broker.port.js)
 - [Binance broker adapter](../../src/infrastructure/brokers/binance-broker-adapter.js)
 - [Bootstrap composition and subscriptions](../../src/bootstrap/start-harvester.js)
-- [Conservative Trading Engine](../../src/use-cases/strategies/coin-grabber-conservative/trading-engine.js)
+- [Conservative Trading Engine](../../src/strategies/coin-grabber/conservative/use-cases/trading-engine.js)
 - [Market-price use case](../../src/use-cases/process-market-price.js)
-- [Trading accounting use case](../../src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js)
+- [Trading accounting use case](../../src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js)
 - [Volatility protection state machine](../../src/domain/market/volatility-protection-state.js)
 - [Volatility protection state-machine tests](../../src/domain/market/volatility-protection-state.test.js)
 - [Harvester Broker Port and Adapter](../infrastructure/broker-port-and-adapter.md)
@@ -138,4 +138,4 @@ The generic Broker API exposes one `subscribeForUserData()` method with independ
 - Polling-backed snapshots arrive only through `onObservation` and are handled by a diagnostic-only callback. They cannot enter the canonical event queue, create fills, mutate order ownership, satisfy an authoritative account snapshot, or open trading readiness.
 - The returned subscription declares `deliveryMode` and `nativePush`. Bitunix Spot currently advertises `OBSERVE_USER_DATA: SUPPORTED` but keeps native `SUBSCRIBE_USER_DATA` and `getAccountSnapshot()` unsupported. It remains outside Harvester provider registration until issue #1185's full admission criteria are satisfied.
 
-The Coin Grabber Conservative implementation is organized under `src/use-cases/strategies/coin-grabber-conservative/`; its `trading-engine.js` facade composes the strategy-specific order, fill, cancellation, pause and shutdown workflows.
+The Coin Grabber Conservative implementation is organized under `src/strategies/coin-grabber/conservative/use-cases/`; its `trading-engine.js` facade composes the strategy-specific order, fill, cancellation, pause and shutdown workflows.

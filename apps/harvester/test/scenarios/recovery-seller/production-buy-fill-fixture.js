@@ -10,7 +10,7 @@ import {
   createHarvesterPortfolioContext,
   createHarvesterStartupContext,
 } from "../../../src/bootstrap/start-harvester.js"
-import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
 import { createOrderOwnership } from "../../../src/domain/orders/order-ownership.js"
 import { resolveBinanceProviderIdentity } from "../../../src/domain/provider-identity.js"
 import {

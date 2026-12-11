@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
-import { createFillFingerprint } from "../../fills/fill-fingerprint.js"
+import { createFillFingerprint } from "../../../domain/fills/fill-fingerprint.js"
 import * as legacyPosition from "./legacy-position.js"
 
 const baseAsset = new Asset({

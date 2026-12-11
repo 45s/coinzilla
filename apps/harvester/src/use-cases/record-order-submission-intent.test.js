@@ -5,7 +5,7 @@ import { createFileOperationalStateStore } from "../infrastructure/operational-s
 import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { recordOrderSubmissionIntent } from "./record-order-submission-intent.js"
 
 const baseAsset = new Asset({ id: "binance:DOGE",

@@ -1,8 +1,8 @@
 import { Fill } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
-import { Portfolio } from "../../../domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../../../domain/strategies/conservative/recovery-ledger.js"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
+import { RecoveryLedger } from "../domain/recovery-ledger.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
 /**
  * Apply one canonical execution atomically to shared inventory and the

@@ -1,10 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
-import { Portfolio } from "../../../domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../../../domain/strategies/conservative/recovery-ledger.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
+import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { updateTradingAccounting } from "./update-trading-accounting.js"
-import { evaluateRecoveryCompletion } from "../../../domain/strategies/conservative/recovery-completion.js"
+import { evaluateRecoveryCompletion } from "../domain/recovery-completion.js"
 
 const baseAsset = new Asset({
   id: "doge",

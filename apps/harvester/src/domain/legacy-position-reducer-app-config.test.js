@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { appConfig } from "../../config/index.js"
 import { validateAppConfig } from "./app-config.js"
-import { StrategyId } from "./strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 
 test("enables Legacy Position Reducer in the default application configuration", () => {
   assert.equal(

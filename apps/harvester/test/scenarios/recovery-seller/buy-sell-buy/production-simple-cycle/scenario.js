@@ -114,11 +114,11 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
   }],
   implementation: [
     "apps/harvester/test/scenarios/recovery-seller/executors/production-simple-cycle.js",
-    "apps/harvester/src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js",
-    "apps/harvester/src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js",
-    "apps/harvester/src/use-cases/strategies/recovery-seller/create-transition-evaluator.js",
-    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-submitter.js",
-    "apps/harvester/src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
   ],
   test: {
     file: testFile,

@@ -9,18 +9,18 @@ import {
   Quantity,
   TradingRules,
 } from "@coinzilla/entities"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { createPositionId } from "../../../domain/portfolio/position.js"
-import { Portfolio } from "../../../domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../../../domain/strategies/conservative/recovery-ledger.js"
-import { conservativeStrategyPolicy } from "../../../domain/strategies/conservative/strategy-policy.js"
-import { OrderRegistry } from "../../../domain/orders/order-registry.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { createPositionId } from "../../../../domain/portfolio/position.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
+import { RecoveryLedger } from "../domain/recovery-ledger.js"
+import { conservativeStrategyPolicy } from "../domain/strategy-policy.js"
+import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
 import { makeConservativeTradingEngine } from "./trading-engine.js"
-import { createLatestTransitionEvaluator } from "../../../shared/bootstrap/create-latest-transition-evaluator.js"
-import { createSubmissionGate } from "../../create-submission-gate.js"
-import { createHarnessBroker } from "../../../../test-support/conservative-trading-engine-harness.js"
-import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
-import { createHarvesterTradingEngine } from "../../../bootstrap/harvester-runtime-setup.js"
+import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js"
+import { createSubmissionGate } from "../../../../use-cases/create-submission-gate.js"
+import { createHarnessBroker } from "../../../../../test-support/conservative-trading-engine-harness.js"
+import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
+import { createHarvesterTradingEngine } from "../../../../bootstrap/harvester-runtime-setup.js"
 
 const test = (...[name, ...args]) => nodeTest(
   `[strategy-safety-pause.integration.test.js] ${name}`,

@@ -1,10 +1,10 @@
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   RECOVERY_SELLER_TRANSITION_ERROR_CODES,
   LegacyPositionReducerTransitionError,
-} from "../../../domain/strategies/recovery-seller/recovery-seller-transition-error.js"
-import { failureResult, withFailure } from "../../recovery-failure.js"
+} from "../domain/recovery-seller-transition-error.js"
+import { failureResult, withFailure } from "../../../use-cases/recovery-failure.js"
 
 /**
  * Legacy Position Reducer order ownership and unknown-order reconciliation.

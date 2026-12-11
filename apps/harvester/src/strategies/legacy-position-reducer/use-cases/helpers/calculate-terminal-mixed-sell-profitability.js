@@ -1,5 +1,5 @@
 import { addDecimal, subtractDecimal } from "@coinzilla/utils"
-import { calculateLegacyPositionReducerProfitability } from "../../../../domain/strategies/recovery-seller/calculate-profitability.js"
+import { calculateLegacyPositionReducerProfitability } from "../../domain/calculate-profitability.js"
 
 export function calculateTerminalMixedSellNetAllocatedQuoteProceeds({
   allocationSide,

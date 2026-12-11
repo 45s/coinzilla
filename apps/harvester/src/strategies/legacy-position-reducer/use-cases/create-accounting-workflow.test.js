@@ -2,23 +2,23 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, Balance, CanonicalOrder, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { addDecimal } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { createOrderOwnership } from "../../../domain/orders/order-ownership.js"
-import { createLegacyPositionMap } from "../../../domain/strategies/recovery-seller/legacy-accounting-state.js"
+import { createLegacyPositionMap } from "../domain/legacy-accounting-state.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../../../domain/strategies/recovery-seller/legacy-position.js"
-import { createMixedSellFillAllocation } from "../../../domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
+} from "../domain/legacy-position.js"
+import { createMixedSellFillAllocation } from "../domain/mixed-sell-fill-allocation.js"
 import {
   createMixedSellFillReconciliation,
   stageMixedSellFillAllocation,
-} from "../../../domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
+} from "../domain/mixed-sell-fill-reconciliation.js"
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
-} from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
+} from "../domain/recovery-seller-accounting-error.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "./create-accounting-workflow.js"
 import { createConservativePortfolioWorkflow } from "../../../../test-support/conservative-portfolio-workflow.js"
 

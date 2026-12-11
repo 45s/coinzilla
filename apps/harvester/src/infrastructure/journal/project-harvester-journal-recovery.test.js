@@ -10,9 +10,9 @@ import {
   mapFillAppliedData,
 } from "../../application/events/lifecycle-event-dtos.js"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../../domain/strategies/conservative/recovery-ledger.js"
-import { updateTradingAccounting } from "../../use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js"
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { RecoveryLedger } from "../../strategies/coin-grabber/conservative/domain/recovery-ledger.js"
+import { updateTradingAccounting } from "../../strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 
 const record = (...args) => {
   const [name, data, id = name] = args

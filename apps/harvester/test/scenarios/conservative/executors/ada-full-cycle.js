@@ -9,9 +9,9 @@ import {
   TradingRules,
 } from "@coinzilla/entities"
 import { compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
-import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
-import { conservativeStrategyPolicy } from "../../../../src/domain/strategies/conservative/strategy-policy.js"
-import { evaluateConservativeStrategy } from "../../../../src/domain/strategies/conservative/strategy.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
+import { conservativeStrategyPolicy } from "../../../../src/strategies/coin-grabber/conservative/domain/strategy-policy.js"
+import { evaluateConservativeStrategy } from "../../../../src/strategies/coin-grabber/conservative/domain/strategy.js"
 import { resolveBinanceProviderIdentity } from "../../../../src/domain/provider-identity.js"
 import { createAccountRuntimeRegistry } from "../../../../src/application/providers/account-runtime-registry.js"
 import { createConservativePortfolioWorkflow } from "../../../../test-support/conservative-portfolio-workflow.js"

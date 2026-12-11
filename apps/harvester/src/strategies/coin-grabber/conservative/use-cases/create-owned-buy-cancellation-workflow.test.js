@@ -7,9 +7,9 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { createPositionId } from "../../../domain/portfolio/position.js"
-import { OrderRegistry } from "../../../domain/orders/order-registry.js"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { createPositionId } from "../../../../domain/portfolio/position.js"
+import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import {
   createConservativeOrderCancellationCommand,
   createConservativeOwnedBuyCancellationWorkflow,

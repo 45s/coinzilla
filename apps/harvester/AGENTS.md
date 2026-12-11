@@ -165,7 +165,7 @@ For per-case folders, the strategy registry must discover canonical `scenario.js
 
 ## Legacy Position Reducer accounting boundary
 
-- Keep `src/use-cases/strategies/recovery-seller/create-accounting-workflow.js` as the single account-wide serialized accounting transaction coordinator.
+- Keep `src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js` as the single account-wide serialized accounting transaction coordinator.
 - Pure deterministic allocation, profitability, validation, and commitment calculations may live under the strategy-local `helpers/` directory. Every production helper module must have a directly colocated `.test.js` file and remain free of I/O and mutable state commits.
 - Do not move Portfolio/RecoveryLedger projection commits, SELL reservation publication/release, durable execution-fill barriers, cycle closure, or rollback into independently committing workflows. Preserve the existing ordering and failure-atomicity boundary.
 - Changes to strategy policy, accounting formulas, precision, order identity, idempotency, UNKNOWN outcomes, STOP behavior, or runtime configuration are outside an architecture-only extraction and require separate evidence and authorization.

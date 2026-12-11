@@ -50,8 +50,8 @@ const definition = {
       evidence: null,
     }],
     implementation: [
-      "apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.js",
-      "apps/harvester/src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
+      "apps/harvester/src/strategies/legacy-position-reducer/domain/mixed-sell-fill-accounting.js",
+      "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
     ],
     test: {
       file: testFile,

@@ -1,10 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla/entities"
-import { StrategyId } from "../strategy-ids.js"
-import { Portfolio } from "../../portfolio/portfolio.js"
-import { createOrderOwnership } from "../../orders/order-ownership.js"
-import { OrderRegistry } from "../../orders/order-registry.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { Portfolio } from "../../../domain/portfolio/portfolio.js"
+import { createOrderOwnership } from "../../../domain/orders/order-ownership.js"
+import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,

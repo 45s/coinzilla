@@ -26,7 +26,7 @@ async function executeProfitabilityScenario({
     throw new Error("Scenario worker was cancelled")
   }
   const { calculateLegacyPositionReducerProfitability } = await import(
-    "../../../../src/domain/strategies/recovery-seller/calculate-profitability.js"
+    "../../../../src/strategies/legacy-position-reducer/domain/calculate-profitability.js"
   )
   const actual = calculateLegacyPositionReducerProfitability(input)
   if (signal?.aborted) {

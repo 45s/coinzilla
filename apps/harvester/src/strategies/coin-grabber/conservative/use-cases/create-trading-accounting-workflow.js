@@ -1,14 +1,14 @@
 import { Fill } from "@coinzilla/entities"
 import { compareDecimal, maxDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { RecoveryLedger } from "../../../domain/strategies/conservative/recovery-ledger.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { updateTradingAccounting as applyTradingAccounting } from "./update-trading-accounting.js"
 import {
   createPortfolioLogSummary,
   createPortfolioStatsLogSummary,
   createPositionLogSummary,
   createRecoveryLedgerLogSummary,
-} from "../../../application/logging/trading-state-log-summary.js"
+} from "../../../../application/logging/trading-state-log-summary.js"
 
 function logExecutionReceived({ logger, fill, previousPosition, currentLedger }) {
   const commissionFacts = (fill.commissions ?? []).map(({ amount } = {}) => ({

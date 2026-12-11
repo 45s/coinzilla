@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
+import { RecoveryLedger } from "../strategies/coin-grabber/conservative/domain/recovery-ledger.js"
 import { Position } from "../domain/portfolio/position.js"
 import { assertTerminalRecoverySellOrder } from "../domain/orders/assert-terminal-recovery-sell-order.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"

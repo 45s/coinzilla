@@ -9,12 +9,12 @@ import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
 import { calculateAccountSnapshotBaselines } from "../../../src/domain/account/calculate-account-snapshot-baselines.js"
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
 import { allocateStrategyOrderCommitments } from "../../../src/use-cases/strategy-order-commitments.js"
-import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
-import { evaluateLegacyPositionReducerSellDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
-import { createLegacyPositionReducerCycleState } from "../../../src/domain/strategies/recovery-seller/cycle-state.js"
-import { createLegacyPositionReducerStopState } from "../../../src/domain/strategies/recovery-seller/stop-decision.js"
-import { calculateVerifiedLegacySpotAllocation } from "../../../src/domain/strategies/recovery-seller/legacy-spot-allocation.js"
-import { calculateLegacyPositionReducerSellPlan } from "../../../src/domain/strategies/recovery-seller/calculate-sell-plan.js"
+import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../../src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js"
+import { createLegacyPositionReducerCycleState } from "../../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
+import { createLegacyPositionReducerStopState } from "../../../src/strategies/legacy-position-reducer/domain/stop-decision.js"
+import { calculateVerifiedLegacySpotAllocation } from "../../../src/strategies/legacy-position-reducer/domain/legacy-spot-allocation.js"
+import { calculateLegacyPositionReducerSellPlan } from "../../../src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js"
 import {
   legacyPositionReducerScenarioRegistry,
   legacyPositionReducerMixedSellPlanningScenarios,

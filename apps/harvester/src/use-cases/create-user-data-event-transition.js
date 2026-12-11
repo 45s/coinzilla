@@ -23,7 +23,7 @@ import {
 } from "../application/events/lifecycle-event-dtos.js"
 import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
 import { failureResult, withFailure } from "./recovery-failure.js"
-import { handleLegacyPositionReducerOrderStatus } from "./strategies/recovery-seller/create-order-event-workflow.js"
+import { handleLegacyPositionReducerOrderStatus } from "../strategies/legacy-position-reducer/use-cases/create-order-event-workflow.js"
 
 function hasCurrentProcessOrderIdentity({
   isCurrentProcessClientOrderId,

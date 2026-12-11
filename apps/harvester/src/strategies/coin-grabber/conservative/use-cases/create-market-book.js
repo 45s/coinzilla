@@ -1,5 +1,5 @@
 import { assertDecimalString, compareDecimal, toResult } from "@coinzilla/utils"
-import { isCanonicalNonNegativeSafeInteger } from "../../../domain/time/is-canonical-non-negative-safe-integer.js"
+import { isCanonicalNonNegativeSafeInteger } from "../../../../domain/time/is-canonical-non-negative-safe-integer.js"
 
 export function createMarketBook({ bookTicker } = {}) {
   if (!bookTicker || typeof bookTicker !== "object" || Array.isArray(bookTicker)) {

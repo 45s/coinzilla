@@ -8,8 +8,8 @@ import {
   multiplyDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
-import { createFillFingerprint } from "../../fills/fill-fingerprint.js"
-import { calculatePositionSellAllocation } from "../../portfolio/position-accounting.js"
+import { createFillFingerprint } from "../../../domain/fills/fill-fingerprint.js"
+import { calculatePositionSellAllocation } from "../../../domain/portfolio/position-accounting.js"
 
 
 function assertPositiveAmount({ value, field }) {

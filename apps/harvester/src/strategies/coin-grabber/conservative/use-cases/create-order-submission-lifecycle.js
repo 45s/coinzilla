@@ -1,19 +1,19 @@
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { createPositionId } from "../../../domain/portfolio/position.js"
-import { validateStrategySubmissionOwnership } from "../../../domain/orders/recovery-seller-submission-ownership.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { createPositionId } from "../../../../domain/portfolio/position.js"
+import { validateStrategySubmissionOwnership } from "../../../../domain/orders/recovery-seller-submission-ownership.js"
 import {
   classifySubmissionFailure,
   refreshFiltersAfterDefiniteBrokerRejection,
-} from "../../submission-failure-handling.js"
-import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
+} from "../../../../use-cases/submission-failure-handling.js"
+import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import {
   mapOrderSubmissionDeferredData,
   mapOrderSubmissionFailedData,
   mapOrderSubmissionRequestedData,
   mapOrderSubmittedData,
-} from "../../../application/events/lifecycle-event-dtos.js"
-import { publishLifecycleEvent } from "../../../application/events/publish-lifecycle-event.js"
-import { logOrderLifecycle } from "../../../application/logging/order-lifecycle-log.js"
+} from "../../../../application/events/lifecycle-event-dtos.js"
+import { publishLifecycleEvent } from "../../../../application/events/publish-lifecycle-event.js"
+import { logOrderLifecycle } from "../../../../application/logging/order-lifecycle-log.js"
 
 function resolvePendingOrderOwnership({ order, purpose, ownership } = {}) {
   const resolvedPurpose = ownership?.purpose ?? purpose ??

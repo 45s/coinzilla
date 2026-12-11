@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto"
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import { ensure, toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
+} from "../domain/recovery-seller-accounting-error.js"
 
 const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "REJECTED", "EXPIRED"])
 

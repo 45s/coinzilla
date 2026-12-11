@@ -1,6 +1,6 @@
 import { addDecimal, compareDecimal, maxDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { failureResult } from "../../recovery-failure.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { failureResult } from "../../../../use-cases/recovery-failure.js"
 
 function shutdownRecoveryError({ code, message } = {}) {
   return Object.assign(new Error(message), { code })

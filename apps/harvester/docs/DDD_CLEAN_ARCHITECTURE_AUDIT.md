@@ -18,7 +18,7 @@ Do not mark this audit item or issue #2106 complete until every acceptance crite
 
 PR #2118 extracted four pure calculation helpers but left the LPR accounting coordinator at 1,713 lines. The remaining orchestration is now decomposed by responsibility while retaining one account-wide serialized transaction owner.
 
-The coordinator in `src/use-cases/strategies/recovery-seller/create-accounting-workflow.js` owns composition, shared-state validation/creation, serialized operation wrapping, and the public workflow API. Focused modules own:
+The coordinator in `src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js` owns composition, shared-state validation/creation, serialized operation wrapping, and the public workflow API. Focused modules own:
 
 - `buy-fill-accounting.js`: canonical BUY ownership, exact execution aggregation, durable fill barrier, and Portfolio publication.
 - `terminal-mixed-sell-accounting.js`: authoritative terminal-order reconciliation, duplicate-boundary validation, profitability classification, durable reconciliation fact, and atomic publication.
@@ -43,7 +43,7 @@ The test-first source scan found six forbidden direct dependencies from Applicat
 - `src/use-cases/record-safety-control-facts.js` imported the OS-local operator identity adapter.
 - `src/use-cases/resolve-offline-user-data-account-blockers.js` imported both the Operational State projector and OS-local operator identity adapter.
 - `src/use-cases/resolve-user-data-account-blockers.helpers.js` imported both adapters.
-- `src/use-cases/strategies/recovery-seller/resolve-stop.js` imported the OS-local operator identity adapter.
+- `src/strategies/legacy-position-reducer/use-cases/resolve-stop.js` imported the OS-local operator identity adapter.
 
 The implementation removes these inward-boundary violations without weakening authentication or recovery safety:
 
@@ -72,7 +72,7 @@ The shared broker contract and capability declaration matrix are complemented by
 
 ### Accounting consistency and engine transition sequencing
 
-The Recovery Seller accounting integration contract (`src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js`) verifies the shared Portfolio/RecoveryLedger transaction boundary, exact fill identity and decimals, duplicate/replay handling, concurrent application, durable-before-publish ordering, reservation release, and failure atomicity. Each extracted accounting responsibility has a directly colocated test and is registered in `critical-behaviors.json`. Conservative engine transition serialization and event ordering remain covered by `trading-engine.test.js` and `trading-engine.multi-market.test.js`; the new extraction does not add another queue or change the engine transition owner.
+The Recovery Seller accounting integration contract (`src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.test.js`) verifies the shared Portfolio/RecoveryLedger transaction boundary, exact fill identity and decimals, duplicate/replay handling, concurrent application, durable-before-publish ordering, reservation release, and failure atomicity. Each extracted accounting responsibility has a directly colocated test and is registered in `critical-behaviors.json`. Conservative engine transition serialization and event ordering remain covered by `trading-engine.test.js` and `trading-engine.multi-market.test.js`; the new extraction does not add another queue or change the engine transition owner.
 
 ### Process-local versus durable guarantees and failure-matrix review
 
@@ -98,9 +98,9 @@ PR #2117 merged into `develop` at `6847f46e1b89dc68b04812edcf00b9cdc84e937f` aft
 PR #2107 is merged at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 is tracked by #2106 and PR #2108. The source-owned strategy folders now contain the previously misplaced Aggressive and Recovery Seller application workflows and their direct tests. Filenames use responsibility-based names without repeating the strategy identifier already supplied by the bounded-context directory, as required by the repository Modularity Standard:
 
 - Aggressive stop, grid BUY submission, grid SELL submission and fill accounting are under `src/strategies/coin-grabber/aggressive/use-cases/`.
-- Conservative Portfolio/RecoveryLedger fill accounting is under `src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js`; it is strategy-owned accounting, not a strategy-neutral helper.
+- Conservative Portfolio/RecoveryLedger fill accounting is under `src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js`; it is strategy-owned accounting, not a strategy-neutral helper.
 - `src/shared/bootstrap/create-latest-transition-evaluator.js` is the shared composition entry and now dispatches Aggressive through `src/strategies/coin-grabber/aggressive/index.js`. Conservative and LPR dispatch paths are still transitional and must be migrated to their public strategy contracts.
-- Recovery Seller accounting, action authorization, order submission, runtime evaluation, durable STOP, transition evaluation, STOP resolution, mixed-SELL reconciliation fact recording and order callbacks are under `src/use-cases/strategies/recovery-seller/`.
+- Recovery Seller accounting, action authorization, order submission, runtime evaluation, durable STOP, transition evaluation, STOP resolution, mixed-SELL reconciliation fact recording and order callbacks are under `src/strategies/legacy-position-reducer/use-cases/`.
 - `src/bootstrap/create-recovery-seller-runtime-dispatch.js` remains in bootstrap: it composes the RS evaluator with account runtime dependencies and is not strategy policy.
 - Strategy-neutral `execute-strategy-decision.js`, `strategy-order-commitments.js`, order-event processing, `OrderRegistry`, and account-wide serialization remain shared because their contracts coordinate more than one strategy.
 
@@ -128,7 +128,7 @@ This phase changes module ownership/import paths and test registration only. It 
 
 Owner-approved implementation is tracked by [#2106](https://github.com/45s/coinzilla/issues/2106) and [PR #2107](https://github.com/45s/coinzilla/pull/2107), branch `refactor/harvester/ddd-workflows-2106`. The initial source review identified `conservative-trading-engine.js` (5,185 lines), `start-harvester.js` (1,336 lines), and `src/index.js` (1,125 lines) as orchestration hotspots. These counts are a discovery baseline, not an architectural quality metric.
 
-The first selected cohesive workflow is Conservative strategy safety pause. Its 573-line implementation and the shared current-process-owned active-order query now live in `src/use-cases/strategies/coin-grabber-conservative/create-strategy-safety-pause-workflow.js`; `conservative-trading-engine.js` imports the workflow and query while retaining the public engine facade and serialized transition ownership. Direct normal/failure tests live beside the workflow and are included in the Harvester targeted test inventory. The critical behavior inventory assigns the module to `STRATEGY_SAFETY_PAUSE_BUY_CANCELLATION` and maps its named regressions. The initial measured module-coverage baseline is 94.44% lines / 90.83% branches / 100.00% functions; because the module has no predecessor on `develop`, its initial measurement revision is retained in `docs/critical-behaviors.json`. See #2106 and PR #2107 for the current implementation and exact-head verification record.
+The first selected cohesive workflow is Conservative strategy safety pause. Its 573-line implementation and the shared current-process-owned active-order query now live in `src/strategies/coin-grabber/conservative/use-cases/create-strategy-safety-pause-workflow.js`; `conservative-trading-engine.js` imports the workflow and query while retaining the public engine facade and serialized transition ownership. Direct normal/failure tests live beside the workflow and are included in the Harvester targeted test inventory. The critical behavior inventory assigns the module to `STRATEGY_SAFETY_PAUSE_BUY_CANCELLATION` and maps its named regressions. The initial measured module-coverage baseline is 94.44% lines / 90.83% branches / 100.00% functions; because the module has no predecessor on `develop`, its initial measurement revision is retained in `docs/critical-behaviors.json`. See #2106 and PR #2107 for the current implementation and exact-head verification record.
 
 The extraction deliberately keeps the existing `makeConservativeTradingEngine()` facade and existing serialized transition ownership. The initial implementation passed the configured Harvester regression tests, full workspace Unit Tests, coverage, strict changed-file lint, Repository Quality, documentation-link validation and Dependency Audit on the verified source tree. The read-only Binance TESTNET integration was skipped; no exchange operations were performed. Keep exact-head status in #2106 and PR #2107. Later engine, bootstrap and process-entrypoint decomposition remains planned, not implemented.
 
@@ -155,7 +155,7 @@ This update preserves the 2026-11-03 audit as historical evidence. It corrects c
 
 The archived #1743 diagnostic exposed missing durable submission-intent facts. The source mismatch was corrected in merged [PR #1750](https://github.com/45s/coinzilla/pull/1750): the Conservative engine maps its application callback names to the executor's canonical `onDurableSubmissionIntent` / `onDurableSubmissionOutcome` contract and requires the callback pair when the Operational State Store is configured. The executor independently rejects a missing required pair. This preserves the projector's strict provider/order ownership invariant; it does not infer intent from a fill.
 
-Relevant current source: `src/use-cases/strategies/coin-grabber-conservative/trading-engine.js`, `src/use-cases/execute-strategy-decision.js`, and `src/bootstrap/harvester-runtime-setup.js`. PR #1750 reports 30 applicable exact-head checks passed; its read-only TESTNET check was skipped and no exchange operations were performed.
+Relevant current source: `src/strategies/coin-grabber/conservative/use-cases/trading-engine.js`, `src/use-cases/execute-strategy-decision.js`, and `src/bootstrap/harvester-runtime-setup.js`. PR #1750 reports 30 applicable exact-head checks passed; its read-only TESTNET check was skipped and no exchange operations were performed.
 
 ### Audit disposition
 
@@ -163,13 +163,13 @@ The meaningful current correction is documentation/status drift, not a new archi
 
 ## Recovery SELL cancellation workflow extraction — verified
 
-The second source-derived engine boundary is the 463-line Recovery SELL cancellation and terminal-fill completion workflow, extracted into `src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js`. The engine retains composition and injects its owned-active-order query; the workflow coordinates durable cancellation intent, broker cancellation outcome, authoritative order-state resolution, terminal-fill reconciliation and Recovery cycle completion. It does not own the broker adapter or financial policy.
+The second source-derived engine boundary is the 463-line Recovery SELL cancellation and terminal-fill completion workflow, extracted into `src/strategies/coin-grabber/conservative/use-cases/create-recovery-sell-cancellation-workflow.js`. The engine retains composition and injects its owned-active-order query; the workflow coordinates durable cancellation intent, broker cancellation outcome, authoritative order-state resolution, terminal-fill reconciliation and Recovery cycle completion. It does not own the broker adapter or financial policy.
 
 Direct tests cover no active SELLs, pending-acknowledgement deferral and fail-closed unknown order state. The module and tests are registered against the relevant critical behavior owners and in the targeted test inventory. Strict changed-file ESLint identified a context-composition function over the 60-line limit and six object-property formatting violations in the new test; these were corrected by extracting a focused composition helper and formatting the test. The first regression run then exposed an eager context snapshot: `reconcileTerminalOrderFills` is installed on the engine context after composition, so the extracted handler must rebuild its context adapter on each invocation. The handler now preserves that lazy binding. The module's measured coverage baseline is pending a passing regression/coverage run; do not mark this increment verified until it is registered and exact-head CI passes.
 
 ## Trailing BUY cancellation workflow extraction — in progress
 
-The third source-derived engine boundary is the 233-line trailing BUY cancellation and post-cancellation fill-reconciliation workflow, now extracted into `src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js`. It owns cancellation eligibility, durable intent, broker cancellation outcome, registry transition, fill-history retrieval, execution identity validation, accounting application, quantity reconciliation and fail-closed pause decisions. The shared owned-BUY execution identity predicate remains in the engine and is injected into the workflow; the engine builds its context adapter lazily on each call.
+The third source-derived engine boundary is the 233-line trailing BUY cancellation and post-cancellation fill-reconciliation workflow, now extracted into `src/strategies/coin-grabber/conservative/use-cases/create-trailing-buy-cancellation-workflow.js`. It owns cancellation eligibility, durable intent, broker cancellation outcome, registry transition, fill-history retrieval, execution identity validation, accounting application, quantity reconciliation and fail-closed pause decisions. The shared owned-BUY execution identity predicate remains in the engine and is injected into the workflow; the engine builds its context adapter lazily on each call.
 
 Direct tests cover cancellation ineligibility, non-durable intent and unknown broker outcome. The module and tests are registered against the relevant critical behavior owners and in the targeted test inventory. The first passing Test Coverage run measured 83.79% lines / 78.79% branches / 100.00% functions for this module. Those values and derived floors (80% / 75% / 95%) are now registered in `docs/critical-behaviors.json`; the baseline revision is recorded as the initial measured extraction head because the module has no predecessor on `develop`. The first coverage attempt encountered a transient empty Node coverage artifact; rerunning the failed coverage job succeeded. Exact-head Unit Tests verification is pending the inventory registration.
 
@@ -260,7 +260,7 @@ Rejecting unknown orders, incomplete execution facts, unsupported commission for
 
 **Severity:** High maintainability risk; not a confirmed runtime defect.
 
-The audited `src/use-cases/strategies/coin-grabber-conservative/trading-engine.js` is approximately 30 KB and coordinates multiple distinct concerns: strategy evaluation, order submission and acknowledgement, cancellation, fill reconciliation, order lifecycle transitions, trailing BUY behavior, recovery SELL replacement, deferred evaluation, pair pause, event publication, and transition serialization.
+The audited `src/strategies/coin-grabber/conservative/use-cases/trading-engine.js` is approximately 30 KB and coordinates multiple distinct concerns: strategy evaluation, order submission and acknowledgement, cancellation, fill reconciliation, order lifecycle transitions, trailing BUY behavior, recovery SELL replacement, deferred evaluation, pair pause, event publication, and transition serialization.
 
 The concern is not file length by itself. It is that many workflows and mutable lifecycle concerns change for different reasons but are coordinated in one module. This raises cognitive load and makes it harder to test a workflow without understanding unrelated engine behavior.
 
@@ -523,9 +523,9 @@ This audit does **not** recommend:
 The audit focused on the following files in the audited revision:
 
 - `apps/harvester/src/bootstrap/start-harvester.js`
-- `apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.js`
-- `apps/harvester/src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js`
-- `apps/harvester/src/domain/strategies/conservative/recovery-ledger.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-ledger.js`
 - `apps/harvester/src/domain/orders/order-registry.js`
 - `apps/harvester/src/domain/portfolio/portfolio.js`
 - `apps/harvester/src/application/ports/broker.port.js`
@@ -660,7 +660,7 @@ Direct tests cover read-only startup, successful trading startup, malformed subs
 
 ## Startup configuration/read-only policy extraction — 2026-11-08
 
-application config loading, strategy/pair validation, broker/mode resolution, TESTNET/non-production safety gates, and CONFIG_VALIDATED lifecycle publication now live in `src/bootstrap/config/resolve-harvester-options.js`. The read-only Conservative no-action decision is a separate deterministic use-case helper in `src/use-cases/strategies/coin-grabber-conservative/evaluate-read-only-conservative-strategy.js`.
+application config loading, strategy/pair validation, broker/mode resolution, TESTNET/non-production safety gates, and CONFIG_VALIDATED lifecycle publication now live in `src/bootstrap/config/resolve-harvester-options.js`. The read-only Conservative no-action decision is a separate deterministic use-case helper in `src/strategies/coin-grabber/conservative/use-cases/evaluate-read-only-conservative-strategy.js`.
 
 Direct tests cover read-only mode, all explicit TESTNET gates, invalid configuration flags, and immutable no-action evaluation. No default or production trading permission is broadened.
 
@@ -711,8 +711,8 @@ fill, recovery, or readiness semantics. Exact-head GitHub Actions on commit `900
 
 ## Fourth engine workflow extraction — immediate FILLED acknowledgement reconciliation (test-first)
 
-- Target: the existing private `reconcileFilledAcknowledgementTransition` workflow in `src/use-cases/strategies/coin-grabber-conservative/trading-engine.js`, including canonical history retrieval, identity/duplicate validation, exact cumulative quantity checks, serialized execution application and fail-closed market pause.
-- Intended owner: `src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.js`; the engine will retain only dependency composition and the existing serialized transition boundary.
+- Target: the existing private `reconcileFilledAcknowledgementTransition` workflow in `src/strategies/coin-grabber/conservative/use-cases/trading-engine.js`, including canonical history retrieval, identity/duplicate validation, exact cumulative quantity checks, serialized execution application and fail-closed market pause.
+- Intended owner: `src/strategies/coin-grabber/conservative/use-cases/create-acknowledged-fill-reconciliation-workflow.js`; the engine will retain only dependency composition and the existing serialized transition boundary.
 - The source-derived behavior contract is already covered indirectly by the engine's immediate-FILLED acknowledgement regressions. This increment adds direct workflow characterization for non-FILLED no-op, ordered multi-fill application, duplicate idempotency, conflicting duplicate rejection before any application, incomplete quantity, broker read failure and execution-application failure.
 - Test-first checkpoint: direct tests are committed before the production extraction. The expected RED result is the missing workflow module import; implementation will proceed only after the exact-head CI run confirms this expected failure and the test setup itself is valid.
 - No trading rule, broker protocol, fill ownership, accounting calculation, event ordering, or safety behavior is intended to change. No LIVE/TESTNET exchange operations are authorized.
@@ -720,14 +720,14 @@ fill, recovery, or readiness semantics. Exact-head GitHub Actions on commit `900
 
 ## Coin Grabber Conservative strategy folder — 2026-12-08
 
-Strategy-specific application workflows and their colocated tests are grouped under `src/use-cases/strategies/coin-grabber-conservative/`. The main composition facade is `trading-engine.js`. The folder owns Conservative safety pause, recovery SELL cancellation, trailing BUY cancellation, immediate FILLED acknowledgement reconciliation, shutdown safety/recovery, dust completion, submission transition and read-only evaluation. The generic `create-latest-transition-evaluator.js` remains in the parent use-case folder because it routes Conservative, Aggressive Grid and Recovery Seller. A compatibility re-export remains at the historical `src/use-cases/conservative-trading-engine.js` path; new application code imports the strategy-folder facade directly.
+Strategy-specific application workflows and their colocated tests are grouped under `src/strategies/coin-grabber/conservative/use-cases/`. The main composition facade is `trading-engine.js`. The folder owns Conservative safety pause, recovery SELL cancellation, trailing BUY cancellation, immediate FILLED acknowledgement reconciliation, shutdown safety/recovery, dust completion, submission transition and read-only evaluation. The generic `create-latest-transition-evaluator.js` remains in the parent use-case folder because it routes Conservative, Aggressive Grid and Recovery Seller. A compatibility re-export remains at the historical `src/use-cases/conservative-trading-engine.js` path; new application code imports the strategy-folder facade directly.
 
 Immediate FILLED acknowledgement reconciliation is an explicit workflow. It retrieves canonical broker fills, validates identity and duplicate consistency, verifies exact cumulative execution quantity before applying events, and delegates each execution through the injected serialized user-data transition. Incomplete history or failed application pauses the affected market and fails closed.
 
 
 ## Conservative operator market snapshot extraction — 2026-12-08
 
-Moved the read-only operator market projection (market metadata, price/book freshness, pause state, recovery-managed blockers, volatility/open-order protection, safety-pause cancellation status and immutable snapshot assembly) into `src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-market-snapshots.js`. The engine composes the snapshot getter and retains the serialized transition queue. Direct tests cover immutable snapshots, independent blocker composition and disabled-market behavior.
+Moved the read-only operator market projection (market metadata, price/book freshness, pause state, recovery-managed blockers, volatility/open-order protection, safety-pause cancellation status and immutable snapshot assembly) into `src/strategies/coin-grabber/conservative/use-cases/create-conservative-operator-market-snapshots.js`. The engine composes the snapshot getter and retains the serialized transition queue. Direct tests cover immutable snapshots, independent blocker composition and disabled-market behavior.
 
 
 ## Conservative operator control extraction — 2026-12-08
@@ -900,7 +900,7 @@ The first exact-head run on `dd6870c91d47ea99655ee258cf799a702c53f0d8` exposed i
 
 ### Strategy-folder filename correction — 2026-12-08
 
-The bounded-context directory `src/use-cases/strategies/coin-grabber-conservative/` already identifies the strategy. Removed redundant `conservative-` / `create-conservative-` prefixes from every file basename in that directory. File names now describe their responsibility (for example, `create-owned-buy-cancellation-workflow.js`, `create-engine-runtime-context.js`, `complete-dust-recovery.js`, and `trading-engine.test.js`). The redundant same-folder `conservative-trading-engine.js` re-export was removed; the established parent compatibility entry point `src/use-cases/conservative-trading-engine.js` remains and delegates to the canonical `trading-engine.js`. Updated internal imports, package targeted-test registration, critical-behavior source/test ownership, architecture documentation and test inventory references. This is a naming/path-only migration; trading behavior and public contracts are unchanged.
+The bounded-context directory `src/strategies/coin-grabber/conservative/use-cases/` already identifies the strategy. Removed redundant `conservative-` / `create-conservative-` prefixes from every file basename in that directory. File names now describe their responsibility (for example, `create-owned-buy-cancellation-workflow.js`, `create-engine-runtime-context.js`, `complete-dust-recovery.js`, and `trading-engine.test.js`). The redundant same-folder `conservative-trading-engine.js` re-export was removed; the established parent compatibility entry point `src/use-cases/conservative-trading-engine.js` remains and delegates to the canonical `trading-engine.js`. Updated internal imports, package targeted-test registration, critical-behavior source/test ownership, architecture documentation and test inventory references. This is a naming/path-only migration; trading behavior and public contracts are unchanged.
 
 
 ### Filename migration integration check — 2026-12-08
@@ -915,7 +915,7 @@ Added colocated direct tests for `complete-dust-recovery.js` and `create-shutdow
 
 ### Historical test-path preservation — 2026-12-08
 
-Corrected the documentation migration boundary: only files physically moved into `src/use-cases/strategies/coin-grabber-conservative/` use the shortened `trading-engine.test.js` basename. The separate legacy application test at `test/use-cases/conservative-trading-engine.test.js` retains its original path. Updated the critical-behavior inventory, domain test inventory, submission-deferral guide and scenario catalog accordingly; all critical-behavior source and test paths resolve against the committed tree.
+Corrected the documentation migration boundary: only files physically moved into `src/strategies/coin-grabber/conservative/use-cases/` use the shortened `trading-engine.test.js` basename. The separate legacy application test at `test/use-cases/conservative-trading-engine.test.js` retains its original path. Updated the critical-behavior inventory, domain test inventory, submission-deferral guide and scenario catalog accordingly; all critical-behavior source and test paths resolve against the committed tree.
 
 
 ### Exact-head CI corrections — 2026-12-08
@@ -1005,7 +1005,7 @@ Strict changed-file ESLint on the prior head found the new successful dust-compl
 
 - Exact head: `66f201dc9b0b24edb2630341bd527723a67e707a`; base `develop` at `cd15a582ae4bb20e8383d8030b418e8b57d7d2ed`; 81 commits ahead, 0 behind.
 - Source sizes: Conservative engine facade 91 lines (initial target 5,185); `start-harvester.js` 200 lines (initial 1,336); `src/index.js` 260 lines (initial 1,125).
-- Strategy-specific Conservative workflows and colocated tests are grouped in `src/use-cases/strategies/coin-grabber-conservative/`; filenames describe responsibilities without repeating the strategy name. The parent Conservative engine path remains a compatibility re-export.
+- Strategy-specific Conservative workflows and colocated tests are grouped in `src/strategies/coin-grabber/conservative/use-cases/`; filenames describe responsibilities without repeating the strategy name. The parent Conservative engine path remains a compatibility re-export.
 - The final CI run passed all seven required workflows: Harvester Targeted Tests, Unit Tests, Test Coverage, Repository Quality, External Documentation Links, Dependency Audit and Harvester Process Lock.
 - Targeted verification: all 272 configured Harvester regression files passed; Windows Scenario Runner integration passed.
 - Unit verification: all workspace package tests and the full Harvester suite passed. The read-only Binance TESTNET integration step was skipped by workflow configuration; no LIVE/TESTNET exchange writes were performed.
@@ -1128,7 +1128,7 @@ Replaced the temporary zero placeholders with measured line/branch/function cove
 ## 2026-12-11 — Legacy Position Reducer accounting helper extraction (#2106)
 
 - The source-verified `create-accounting-workflow.js` coordinator was 2,047 lines before this increment and is now 1,713 lines. The existing direct integration test remains the transaction-level regression suite; four strategy-local helper modules now have directly colocated tests.
-- Extracted only deterministic profitability, BUY execution validation/VWAP, order commitment calculations, and terminal mixed-SELL allocation staging. The helper modules are under `src/use-cases/strategies/recovery-seller/helpers/` and are registered under `LEGACY_POSITION_REDUCER_ACCOUNTING_AND_RECONCILIATION` in `critical-behaviors.json`.
+- Extracted only deterministic profitability, BUY execution validation/VWAP, order commitment calculations, and terminal mixed-SELL allocation staging. The helper modules are under `src/strategies/legacy-position-reducer/use-cases/helpers/` and are registered under `LEGACY_POSITION_REDUCER_ACCOUNTING_AND_RECONCILIATION` in `critical-behaviors.json`.
 - The account-wide serialization queue, staged Portfolio and RecoveryLedger projections, reservation changes, durable execution-fill barrier, and atomic commit remain owned by `create-accounting-workflow.js`. No independently committing stateful workflow was introduced.
 - No trading rule, financial formula, decimal precision, order identity, cancellation/reconciliation behavior, or runtime configuration was changed. No exchange writes were performed.
 - Remaining DDD-06 work is tracked separately: automated layer-direction enforcement and the outstanding broker adapter contract matrix. Synchronized PR #2118 head `8fb94d46f6648142634b746678a84b99a891fcdd` passed all six required workflows. Harvester coverage passed for all 173 critical modules; the four extracted helper modules measured 100/100/100, 100/100/100, 100/97.22/100 and 100/100/100 line/branch/function coverage. No LIVE/TESTNET exchange writes.

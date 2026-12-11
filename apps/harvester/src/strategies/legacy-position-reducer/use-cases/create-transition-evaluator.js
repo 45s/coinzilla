@@ -4,9 +4,9 @@ import {
   roundDecimalToIncrement,
   toResult,
 } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { evaluateLegacyPositionReducerBuyDecision } from "../../../domain/strategies/recovery-seller/evaluate-buy-decision.js"
-import { evaluateLegacyPositionReducerSellDecision } from "../../../domain/strategies/recovery-seller/evaluate-sell-decision.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { evaluateLegacyPositionReducerBuyDecision } from "../domain/evaluate-buy-decision.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
 
 function validateTransitionInput({ symbol, marketPrice, marketMetadata, pairConfig }) {
   if (typeof symbol !== "string" || !symbol.trim()) {

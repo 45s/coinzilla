@@ -1,11 +1,11 @@
 import { defaultLogger } from "@coinzilla/utils"
 import { loadAppConfig } from "../../infrastructure/config/load-app-config.js"
-import { createLegacyPositionReducerStopWorkflow } from "../../use-cases/strategies/recovery-seller/create-stop-workflow.js"
+import { createLegacyPositionReducerStopWorkflow } from "../../strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
 import { resolveHarvesterOptions } from "../config/resolve-harvester-options.js"
 import { prepareTelegramOperatorControl } from "../operator-control/prepare-telegram-operator-control.js"
 import { assertLegacyPositionReducerRuntimeAcceptance } from "../harvester-runtime-setup.js"
 import { createMarketPriceErrorHandler } from "../create-market-price-error-handler.js"
-import { conservativeStrategyPolicy } from "../../domain/strategies/conservative/strategy-policy.js"
+import { conservativeStrategyPolicy } from "../../strategies/coin-grabber/conservative/domain/strategy-policy.js"
 import {
   createCommissionAssetPublisher,
   createHarvesterOperationalStateCallbacks,

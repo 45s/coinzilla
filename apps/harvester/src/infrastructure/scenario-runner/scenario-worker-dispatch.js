@@ -1,4 +1,4 @@
-import { normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
+import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 function assertScenarioWorkerRequest(request) {
   if (!request || typeof request !== "object" || Array.isArray(request)) {

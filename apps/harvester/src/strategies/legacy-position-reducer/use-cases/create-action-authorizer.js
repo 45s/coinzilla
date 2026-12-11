@@ -1,6 +1,6 @@
 import { addDecimal, compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { allocateStrategyOrderCommitments } from "../../strategy-order-commitments.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { allocateStrategyOrderCommitments } from "../../../use-cases/strategy-order-commitments.js"
 
 async function latchAllocationFailure({ legacyPositionReducerStopWorkflow, symbol, error } = {}) {
   let latched

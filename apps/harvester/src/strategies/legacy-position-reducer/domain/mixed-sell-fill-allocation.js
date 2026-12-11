@@ -8,10 +8,10 @@ import {
   subtractDecimal,
 } from "@coinzilla/utils"
 import { Fill } from "@coinzilla/entities"
-import { isLegacyPositionReducerStrategyId } from "../strategy-ids.js"
-import { OrderRegistry } from "../../orders/order-registry.js"
-import { createFillFingerprint } from "../../fills/fill-fingerprint.js"
-import { validateFillCommissions } from "../../fills/validate-fill-commissions.js"
+import { isLegacyPositionReducerStrategyId } from "../../../shared/domain/strategy-ids.js"
+import { OrderRegistry } from "../../../domain/orders/order-registry.js"
+import { createFillFingerprint } from "../../../domain/fills/fill-fingerprint.js"
+import { validateFillCommissions } from "../../../domain/fills/validate-fill-commissions.js"
 
 function assertPositiveDecimal({ value, field }) {
   assertDecimalString({

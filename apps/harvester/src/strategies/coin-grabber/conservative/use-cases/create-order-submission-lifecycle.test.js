@@ -7,8 +7,8 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { OrderRegistry } from "../../../domain/orders/order-registry.js"
-import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
+import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
+import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-order-submission-lifecycle.js"
 
 const baseAsset = new Asset({

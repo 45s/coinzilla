@@ -10,26 +10,11 @@ const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url))
 const harvesterRoot = path.join(repositoryRoot, "apps/harvester")
 const sourceRoot = path.join(harvesterRoot, "src")
 const layerRoots = {
-  domain: [
-    "apps/harvester/src/domain",
-    "apps/harvester/src/shared/domain",
-  ],
-  application: [
-    "apps/harvester/src/application",
-    "apps/harvester/src/shared/application",
-  ],
-  useCases: [
-    "apps/harvester/src/use-cases",
-    "apps/harvester/src/shared/application/use-cases",
-  ],
-  infrastructure: [
-    "apps/harvester/src/infrastructure",
-    "apps/harvester/src/shared/infrastructure",
-  ],
-  bootstrap: [
-    "apps/harvester/src/bootstrap",
-    "apps/harvester/src/shared/bootstrap",
-  ],
+  domain: ["src/domain", "src/shared/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain"],
+  application: ["src/application", "src/shared/application", "src/strategies/coin-grabber/aggressive/application", "src/strategies/coin-grabber/conservative/application", "src/strategies/legacy-position-reducer/application"],
+  useCases: ["src/use-cases", "src/shared/use-cases", "src/strategies/coin-grabber/aggressive/use-cases", "src/strategies/coin-grabber/conservative/use-cases", "src/strategies/legacy-position-reducer/use-cases"],
+  infrastructure: ["src/infrastructure", "src/shared/infrastructure", "src/strategies/coin-grabber/aggressive/infrastructure", "src/strategies/coin-grabber/conservative/infrastructure", "src/strategies/legacy-position-reducer/infrastructure"],
+  bootstrap: ["src/bootstrap", "src/shared/bootstrap", "src/strategies/coin-grabber/aggressive/bootstrap", "src/strategies/coin-grabber/conservative/bootstrap", "src/strategies/legacy-position-reducer/bootstrap"],
 }
 const forbiddenExternalPackages = [
   "@coinzilla/brokers",

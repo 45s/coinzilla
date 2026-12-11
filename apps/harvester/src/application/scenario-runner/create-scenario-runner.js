@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { redactScenarioEvidence } from "./redact-scenario-evidence.js"
-import { isLegacyPositionReducerStrategyId, normalizeStrategyId, StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId, normalizeStrategyId, StrategyId } from "../../shared/domain/strategy-ids.js"
 import {
   SCENARIO_RUN_STATUS,
   TERMINAL_SCENARIO_RUN_STATUSES,

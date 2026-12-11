@@ -14,12 +14,12 @@ import {
 import { multiplyDecimal, toResult } from "@coinzilla/utils"
 import { AccountSnapshot } from "../../src/domain/account/account-snapshot.js"
 import { Portfolio } from "../../src/domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../../src/domain/strategies/conservative/recovery-ledger.js"
+import { RecoveryLedger } from "../../src/strategies/coin-grabber/conservative/domain/recovery-ledger.js"
 import { conservativeStrategyPolicy, makeConservativeTradingEngine } from "../../src/strategies/coin-grabber/conservative/index.js"
 import { createLatestTransitionEvaluator } from "../../src/shared/bootstrap/create-latest-transition-evaluator.js"
 import { OrderRegistry } from "../../src/domain/orders/order-registry.js"
 import { makeExecuteStrategyDecision } from "../../src/use-cases/execute-strategy-decision.js"
-import { updateTradingAccounting as applyTradingAccounting } from "../../src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js"
+import { updateTradingAccounting as applyTradingAccounting } from "../../src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js"
 import { validateCancellationEligibility } from "../../src/domain/orders/validate-cancellation-eligibility.js"
 
 async function waitForDeferred({ promise, label, timeoutMs = 10_000 }) {

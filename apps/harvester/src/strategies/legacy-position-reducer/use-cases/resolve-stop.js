@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { ensure, toResult } from "@coinzilla/utils"
-import { resolveLegacyPositionReducerStopState } from "../../../domain/strategies/recovery-seller/stop-decision.js"
-import { recordSafetyBlockerResolved } from "../../record-safety-control-facts.js"
+import { resolveLegacyPositionReducerStopState } from "../domain/stop-decision.js"
+import { recordSafetyBlockerResolved } from "../../../use-cases/record-safety-control-facts.js"
 import {
   hasControlCharacters,
   LOCAL_OPERATOR_ID_PATTERN,

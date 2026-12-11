@@ -1,13 +1,13 @@
 /** Durable LPR SELL-cycle reservations and canonical reconciliation inputs. */
 import { CanonicalOrder } from "@coinzilla/entities"
 import { addDecimal } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { validateStrategySubmissionOwnership } from "../../../domain/orders/recovery-seller-submission-ownership.js"
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
-import { createMixedSellFillReconciliation } from "../../../domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
+} from "../domain/recovery-seller-accounting-error.js"
+import { createMixedSellFillReconciliation } from "../domain/mixed-sell-fill-reconciliation.js"
 import { createLegacyPositionReducerTransitionCycleState } from "./cycle-state.js"
 import {
   calculateRemainingLegacyPositionReducerSellReservationQuantity,

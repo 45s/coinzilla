@@ -1,7 +1,7 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 import { addDecimal, compareDecimal, toResult } from "@coinzilla/utils"
-import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
-import { mapOrderCancellationRequestedData } from "../../../application/events/lifecycle-event-dtos.js"
+import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
+import { mapOrderCancellationRequestedData } from "../../../../application/events/lifecycle-event-dtos.js"
 
 function publishTrailingBuyCancellationOutcome({ context, canceledOrder }) {
   if (canceledOrder.status === "CANCELED") {

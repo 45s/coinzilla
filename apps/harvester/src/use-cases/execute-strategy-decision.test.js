@@ -2,8 +2,8 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
 import { makeExecuteStrategyDecision } from "./execute-strategy-decision.js"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { createLegacyPositionReducerAccountingWorkflow } from "./strategies/recovery-seller/create-accounting-workflow.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
 
 const baseAsset = new Asset({ id: "doge",
 code: "DOGE" })

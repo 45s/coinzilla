@@ -5,7 +5,7 @@ import {
   subtractDecimal,
 } from "@coinzilla/utils"
 import { Balance, Market } from "@coinzilla/entities"
-import { Portfolio } from "../../portfolio/portfolio.js"
+import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 
 export const LEGACY_SPOT_ALLOCATION_ERROR_CODES = Object.freeze({
   BALANCE_MISSING: "HARVESTER_LEGACY_SPOT_BALANCE_MISSING",

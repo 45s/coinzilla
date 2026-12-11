@@ -4,7 +4,7 @@ import {
   RUNTIME_SCENARIO_READINESS_REASONS,
 } from "../../scenarios/runtime-factory.js"
 
-import { StrategyId } from "../../../../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../../src/shared/domain/strategy-ids.js"
 
 const BASE_INPUT = Object.freeze({
   ...RUNTIME_FIXTURE.input,

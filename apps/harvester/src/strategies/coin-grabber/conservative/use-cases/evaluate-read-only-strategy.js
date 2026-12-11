@@ -1,4 +1,4 @@
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 /**
  * Evaluate the explicit read-only Conservative fallback when exchange trading is disabled.
  *

@@ -8,11 +8,11 @@ import {
   multiplyDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
-import { StrategyId } from "../../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "../../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
+} from "../../domain/recovery-seller-accounting-error.js"
 
 function assertLegacyPositionReducerSellPlanObject(sellPlan) {
   if (!sellPlan || typeof sellPlan !== "object" || Array.isArray(sellPlan)) {

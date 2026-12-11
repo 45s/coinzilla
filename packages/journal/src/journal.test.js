@@ -6,7 +6,7 @@ import os from "node:os"
 import path from "node:path"
 
 import { EventBus } from "@coinzilla/event-bus"
-import { Journal } from "../src/index.js"
+import { Journal } from "./index.js"
 import { JOURNAL_STORE } from "./journal-store-injection.js"
 
 async function createTestJournal() {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import {
   Asset,
   CanonicalOrder,

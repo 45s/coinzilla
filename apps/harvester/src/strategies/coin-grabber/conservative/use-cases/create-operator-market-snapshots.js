@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { VOLATILITY_PROTECTION_MODES } from "../../../domain/market/volatility-protection-state.js"
+import { VOLATILITY_PROTECTION_MODES } from "../../../../domain/market/volatility-protection-state.js"
 
 function createMarketDataBlockers({
   metadata,

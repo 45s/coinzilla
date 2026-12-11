@@ -8,10 +8,10 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { StrategyId } from "../../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { createOrderOwnership } from "../../../../domain/orders/order-ownership.js"
 import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
-import { createMixedSellFillReconciliation } from "../../../../domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
+import { createMixedSellFillReconciliation } from "../../domain/mixed-sell-fill-reconciliation.js"
 import {
   createLegacyPositionReducerTerminalMixedSellFillAllocation,
   stageLegacyPositionReducerTerminalMixedSellAllocations,

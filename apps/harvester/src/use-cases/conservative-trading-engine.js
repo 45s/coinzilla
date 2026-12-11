@@ -3,4 +3,4 @@ export {
   createMarketBook,
   isPostOnlyOrderCrossing,
   makeConservativeTradingEngine,
-} from "./strategies/coin-grabber-conservative/trading-engine.js"
+} from "../strategies/coin-grabber/conservative/use-cases/trading-engine.js"

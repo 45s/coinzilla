@@ -1,6 +1,6 @@
-import { OrderRegistry } from "../../../domain/orders/order-registry.js"
-import { createVolatilityProtectionState } from "../../../domain/market/volatility-protection-state.js"
-import { linkSharedAccountOrderRegistry } from "../../../application/providers/account-runtime-registry.js"
+import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
+import { createVolatilityProtectionState } from "../../../../domain/market/volatility-protection-state.js"
+import { linkSharedAccountOrderRegistry } from "../../../../application/providers/account-runtime-registry.js"
 
 function validateInitialEngineState({ initialState, pairs } = {}) {
   const initialRegistry = initialState.orderRegistry ?? OrderRegistry.empty()

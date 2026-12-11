@@ -1,4 +1,4 @@
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { createFileOperationalStateStore } from "../../infrastructure/operational-state/create-file-store.js"
 import { resolveOperationalStateDirectory } from "../../infrastructure/operational-state/resolve-directory.js"
 

@@ -74,7 +74,7 @@ apps/harvester/src/
       prepare-telegram-operator-control.js # runtime lifecycle composition
 ```
 
-The engine remains under `src/use-cases/strategies/coin-grabber-conservative/trading-engine.js` because it coordinates existing application workflows and serialized broker/market transitions. Domain strategy policies remain transport- and persistence-independent.
+The engine remains under `src/strategies/coin-grabber/conservative/use-cases/trading-engine.js` because it coordinates existing application workflows and serialized broker/market transitions. Domain strategy policies remain transport- and persistence-independent.
 
 Do not create `packages/operator`, `packages/operators` or `packages/commands` now. Extract a shared package only after a second real application proves that actor, authorization, request/result and idempotency semantics are genuinely shared without Harvester trading dependencies.
 
@@ -391,4 +391,4 @@ For state-changing interactions, diagnostics distinguish whether the application
 
 The exact lifecycle events, safe fields, failure interpretation and operational verification limits are documented in the [Telegram Command Center runbook](../operations/telegram-command-center.md) and [Harvester logging standard](../LOGGING.md).
 
-Conservative implementation and its strategy-specific workflows are grouped under `src/use-cases/strategies/coin-grabber-conservative/`; `trading-engine.js` is the strategy composition facade. Generic orchestration stays outside this folder.
+Conservative implementation and its strategy-specific workflows are grouped under `src/strategies/coin-grabber/conservative/use-cases/`; `trading-engine.js` is the strategy composition facade. Generic orchestration stays outside this folder.

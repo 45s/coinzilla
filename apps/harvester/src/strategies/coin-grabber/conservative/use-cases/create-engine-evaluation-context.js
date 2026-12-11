@@ -1,6 +1,6 @@
-import { allocateOrderCommitments } from "../../../domain/orders/allocate-order-commitments.js"
-import { createLegacyPositionReducerActionAuthorizer } from "../recovery-seller/create-action-authorizer.js"
-import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "../../create-market-price-transition-handler.js"
+import { allocateOrderCommitments } from "../../../../domain/orders/allocate-order-commitments.js"
+import { createLegacyPositionReducerActionAuthorizer } from "../../../legacy-position-reducer/use-cases/create-action-authorizer.js"
+import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "../../../../use-cases/create-market-price-transition-handler.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
 import { createRecoverySellCancellationWorkflow } from "./create-recovery-sell-cancellation-workflow.js"
 import { createTrailingBuyCancellationWorkflow } from "./create-trailing-buy-cancellation-workflow.js"
@@ -72,13 +72,16 @@ function createConservativeEngineRecoverySubmissionContext({ context } = {}) {
 }
 
 function createEngineLegacyPositionReducerActionAuthorizer({ context, dependencies } = {}) {
-  if (Object.keys(dependencies.legacyPositionReducerPairs ?? {}).length === 0) {
-    return undefined
+  const legacyPositionReducerPairs = dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs
+  if (Object.keys(legacyPositionReducerPairs ?? {}).length === 0) return undefined
+  const createAuthorizer = dependencies.createLegacyPositionReducerActionAuthorizer
+  if (typeof createAuthorizer !== "function") {
+    throw new TypeError("Shared bootstrap must inject the public Legacy Position Reducer action-authorizer factory")
   }
-  return createLegacyPositionReducerActionAuthorizer({
+  return createAuthorizer({
     state: context.state,
-    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs,
-    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
+    legacyPositionReducerPairs,
+    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
     getPortfolio: dependencies.getPortfolio,
     getAccountSnapshot: dependencies.getAccountSnapshot,
     getAdditionalTrackedBaseQuantity: dependencies.getAdditionalTrackedBaseQuantity,
@@ -86,7 +89,6 @@ function createEngineLegacyPositionReducerActionAuthorizer({ context, dependenci
     allocateOrderCommitments,
   })
 }
-
 function createLatestTransitionEvaluatorDependencies({
   context,
   dependencies,
