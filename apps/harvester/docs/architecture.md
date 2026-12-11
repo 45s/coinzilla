@@ -1209,3 +1209,6 @@ Order-event processing is a shared application orchestration boundary. Strategy-
 
 
 Each strategy now exposes a public order-event adapter. Conservative owns its fill accounting and recovery-sell state cleanup; Aggressive owns grid BUY/SELL inventory allocation and terminal reconciliation; LPR owns staged mixed-SELL reconciliation and durable STOP behavior. Shared orchestration consumes only these adapter contracts.
+
+
+Shared order-event orchestration now resolves an injected adapter from registered strategy ownership. Strategy-specific fill accounting, grid reconciliation, mixed-SELL staging, and STOP handling are no longer selected or implemented by the shared use-case.
