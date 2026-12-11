@@ -136,12 +136,13 @@ test("domain rejects broker packages and exchange SDK imports, including subpath
         'import { Broker } from "@coinzilla/brokers"',
         'import { Spot } from "@binance/connector/spot"',
         'import ccxt from "ccxt"',
+        'import React from "react"',
       ].join("\n"),
     }],
     layerRoots,
     forbiddenDependencies,
     forbiddenImportSpecifiers: {
-      domain: ["@coinzilla/brokers", "@binance/connector", "ccxt"],
+      domain: ["@coinzilla/brokers", "@binance/connector", "ccxt", "react"],
     },
   })
 
@@ -169,6 +170,14 @@ test("domain rejects broker packages and exchange SDK imports, including subpath
       sourceLayer: "domain",
       targetLayer: "external",
       rule: "domain must not import ccxt",
+    },
+    {
+      file: "apps/example/src/domain/policy.js",
+      import: "react",
+      target: "react",
+      sourceLayer: "domain",
+      targetLayer: "external",
+      rule: "domain must not import react",
     },
   ])
 })
