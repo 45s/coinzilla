@@ -2,10 +2,10 @@ import {
   applyLegacyPositionReducerStopGate,
   createLegacyPositionReducerStopDecision,
   latchLegacyPositionReducerStop,
-  RECOVERY_SELLER_LIFECYCLE_OUTCOMES,
+  LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES,
 } from "./stop-decision.js"
 
-const OUTCOME_VALUES = Object.freeze(Object.values(RECOVERY_SELLER_LIFECYCLE_OUTCOMES))
+const OUTCOME_VALUES = Object.freeze(Object.values(LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES))
 
 /**
  * Allowed transitions within one order lifecycle. A new order intent starts
@@ -25,8 +25,8 @@ function isNonEmptyString(value) {
 }
 
 function validateOrderIdentity({ outcome, orderIdentity }) {
-  if (outcome !== RECOVERY_SELLER_LIFECYCLE_OUTCOMES.WAIT &&
-      outcome !== RECOVERY_SELLER_LIFECYCLE_OUTCOMES.RECONCILE) {
+  if (outcome !== LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.WAIT &&
+      outcome !== LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.RECONCILE) {
     if (orderIdentity !== undefined) {
       throw new TypeError(`${outcome} must not carry an existing order identity`)
     }
@@ -38,7 +38,7 @@ function validateOrderIdentity({ outcome, orderIdentity }) {
     throw new TypeError(`${outcome} requires clientOrderId in orderIdentity`)
   }
 
-  if (outcome === RECOVERY_SELLER_LIFECYCLE_OUTCOMES.WAIT &&
+  if (outcome === LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.WAIT &&
       !isNonEmptyString(orderIdentity.brokerOrderId)) {
     throw new TypeError("WAIT requires clientOrderId and brokerOrderId")
   }
@@ -70,8 +70,8 @@ function isValidLifecycleDecision(decision) {
       outcome: decision.outcome,
       orderIdentity: decision.orderIdentity,
     })
-    return decision.outcome === RECOVERY_SELLER_LIFECYCLE_OUTCOMES.WAIT ||
-      decision.outcome === RECOVERY_SELLER_LIFECYCLE_OUTCOMES.RECONCILE
+    return decision.outcome === LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.WAIT ||
+      decision.outcome === LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.RECONCILE
       ? orderIdentity !== undefined
       : true
   } catch {
@@ -232,7 +232,7 @@ export function createLegacyPositionReducerStopAndReconcileDecision({
     decision: stopDecision,
   })
   const reconcileDecision = createLegacyPositionReducerLifecycleDecision({
-    outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.RECONCILE,
+    outcome: LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.RECONCILE,
     reasonCode: "RECONCILIATION_REQUIRED_AFTER_GLOBAL_STOP",
     explanation,
     orderIdentity,
