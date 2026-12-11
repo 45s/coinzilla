@@ -160,7 +160,7 @@ The regression tests in `apps/harvester/test/use-cases/conservative-trading-engi
 
 Implementation references:
 
-- [Conservative Trading Engine](../../src/strategies/coin-grabber/conservative/use-cases/trading-engine.js)
+- [Conservative Trading Engine](../../src/shared/bootstrap/create-harvester-trading-engine.js)
 - [Strategy decision execution](../../src/use-cases/execute-strategy-decision.js)
 - [Strategy decision execution tests](../../src/use-cases/execute-strategy-decision.test.js)
 - [Market-data subscriptions](../../src/bootstrap/subscriptions/subscribe-to-market-data.js)
