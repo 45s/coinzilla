@@ -104,7 +104,10 @@ function createTerminalOrderReconciler({
   defaultOrderEventAdapter,
 } = {}) {
   return async ({ order, canonicalFills } = {}) => {
-    const registeredOrder = resolveRegisteredOrder({ state, order })
+    const registeredOrder = resolveRegisteredOrder({
+      state,
+      order,
+    })
     const ownership = state.registry?.getOwnership?.({
       clientOrderId: registeredOrder?.clientOrderId,
       brokerOrderId: registeredOrder?.brokerOrderId,
