@@ -4883,7 +4883,7 @@
         "src/shared/application/get-strategy-evaluation-gate.js",
         "src/shared/bootstrap/create-latest-transition-evaluator.js",
         "src/shared/bootstrap/create-strategy-portfolio-capabilities-factory.js",
-        "src/use-cases/get-strategy-evaluation-gate.js",
+        "src/shared/application/get-strategy-evaluation-gate.js",
         "src/strategies/coin-grabber/aggressive/index.js",
         "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.js",
         "src/shared/bootstrap/create-harvester-portfolio-context.js",
