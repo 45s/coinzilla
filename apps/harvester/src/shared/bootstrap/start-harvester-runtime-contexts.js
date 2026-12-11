@@ -19,7 +19,7 @@ import {
   assertStrategyPortfolioCapabilities,
   createStrategyPortfolioCapabilitiesFactory,
 } from "./create-strategy-portfolio-capabilities-factory.js"
-import { createLegacyPosition, createLegacyPositionAccounting, createLegacyPositionReducerActionAuthorizer, createLegacyPositionReducerOrderSubmitter } from "../../strategies/legacy-position-reducer/index.js"
+import { createLegacyPosition, createLegacyPositionAccounting, createLegacyPositionReducerActionAuthorizer, createLegacyPositionReducerOrderSubmitter, handleLegacyPositionReducerOrderStatus } from "../../strategies/legacy-position-reducer/index.js"
 import { validateMarketTradingReadiness } from "../../domain/market/validate-market-trading-readiness.js"
 import { createAccountIntegritySafetyHalt } from "../../use-cases/create-account-integrity-safety-halt.js"
 import { createAccountSnapshotManager } from "../../bootstrap/account/create-account-snapshot-manager.js"
@@ -234,6 +234,7 @@ function createHarvesterTradingEngineOptions({ startup, portfolio, resources, fr
       createLatestTransitionEvaluator,
       createLegacyPositionReducerActionAuthorizer,
       createLegacyPositionReducerOrderSubmitter,
+      handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
       reconcileAggressiveGridBuyOrderTerminal: portfolio.reconcileAggressiveGridBuyOrderTerminal,
       reconcileAggressiveGridSellOrderTerminal: portfolio.reconcileAggressiveGridSellOrderTerminal,
       updateLegacyPositionReducerAccounting: portfolio.legacyPositionReducerWorkflow.applyBuyFill,
