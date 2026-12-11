@@ -1,6 +1,6 @@
 import { createModuleDependencyGraph } from "./module-dependency-graph.js"
 
-const normalizePath = (value) => value.replaceAll("\\\\", "/").replace(/\\/$/, "")
+const normalizePath = (value) => value.replaceAll("\\", "/").replace(/\/$/, "")
 
 /**
  * Find statically-resolvable imports that cross a forbidden DDD layer boundary.

@@ -23,7 +23,7 @@ const forbiddenDependencies = {
   infrastructure: ["bootstrap"],
 }
 
-async function collectProductionModules(directory, relativeDirectory = "") {
+async function collectProductionModules({ directory, relativeDirectory = "" }) {
   const entries = await readdir(directory, { withFileTypes: true })
   const modules = []
 
@@ -32,7 +32,10 @@ async function collectProductionModules(directory, relativeDirectory = "") {
     const absolutePath = path.join(directory, entry.name)
 
     if (entry.isDirectory()) {
-      modules.push(...await collectProductionModules(absolutePath, relativePath))
+      modules.push(...await collectProductionModules({
+        directory: absolutePath,
+        relativeDirectory: relativePath,
+      }))
     } else if (
       entry.isFile() &&
       entry.name.endsWith(".js") &&
@@ -50,7 +53,7 @@ async function collectProductionModules(directory, relativeDirectory = "") {
 }
 
 test("Harvester production dependencies follow inward DDD layer direction", async () => {
-  const modules = await collectProductionModules(sourceRoot)
+  const modules = await collectProductionModules({ directory: sourceRoot })
   const violations = findDddLayerDependencyViolations({
     modules,
     layerRoots,
@@ -65,6 +68,6 @@ test("Harvester production dependencies follow inward DDD layer direction", asyn
       "domain -> domain; application/use-cases -> domain and application ports; infrastructure -> inward contracts; bootstrap -> all layers.",
       "Resolve violations by moving the contract inward or injecting a port; do not add allowlist exceptions.",
       JSON.stringify(violations, null, 2),
-    ].join("\\n"),
+    ].join("\n"),
   )
 })
