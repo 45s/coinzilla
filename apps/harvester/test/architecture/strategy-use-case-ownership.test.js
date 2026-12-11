@@ -37,9 +37,9 @@ test("strategy-owned domain and use-case modules do not remain in generic roots"
   const legacyDomainEntries = await listDirectoryNames(path.join(sourceRoot, "domain/strategies"))
   const legacyUseCaseEntries = await listDirectoryNames(path.join(sourceRoot, "use-cases/strategies"))
   assert.deepEqual(
-    (legacyDomainEntries ?? []).filter((name) => name !== "strategy-ids.js" && name !== "strategy-ids.test.js"),
+    (legacyDomainEntries ?? []),
     [],
-    "Strategy domain implementations must be owned by src/strategies/<strategy>/domain; only shared strategy identity may remain in the generic domain root.",
+    "Strategy identity is owned by src/shared/domain; no strategy implementation or compatibility facade may remain in the generic domain root.",
   )
   assert.deepEqual(
     legacyUseCaseEntries ?? [],
