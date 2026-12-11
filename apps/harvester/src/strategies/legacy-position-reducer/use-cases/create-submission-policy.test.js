@@ -29,7 +29,7 @@ test("LPR STOP fails closed when SELL persistence is unverified", () => {
   const policy = createLegacyPositionReducerSubmissionPolicy()
   const blocker = policy.getStopAdmissionBlocker(createContext({
     side: "BUY",
-    sellBlocked: undefined,
+    sellBlocked: null,
     buyBlocked: true,
   }))
 
