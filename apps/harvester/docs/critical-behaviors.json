@@ -53,8 +53,8 @@
     "src/use-cases/resolve-recovery-seller-stop.js",
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
-    "src/use-cases/restore-harvester-journal-state.js",
-    "src/use-cases/restore-harvester-operational-state.js",
+    "src/shared/application/restore-harvester-journal-state.js",
+    "src/shared/application/restore-harvester-operational-state.js",
     "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.js",
     "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
     "src/strategies/legacy-position-reducer/use-cases/resolve-stop.js",
@@ -1379,7 +1379,7 @@
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/restore-harvester-operational-state.test.js",
+          "path": "src/shared/application/restore-harvester-operational-state.test.js",
           "name": "requires an initialized Operational State Store and projector port",
           "kind": "failure"
         },
