@@ -242,6 +242,24 @@ function createWorkflowEventOperations({ calls } = {}) {
   }
 }
 
+function createWorkflowNoopDependencies({ isStopping }) {
+  return {
+    resolveRecoveryManagedCancellation: () => false,
+    isStopping,
+    assertReconciledSellExecution: () => {},
+  }
+}
+
+function createWorkflowCompletionDependencies({ calls, completeResult }) {
+  return {
+    completeRecoveryCycle: async (input) => {
+      calls.completedCycles.push(input)
+      return completeResult
+    },
+    publishRecoveryCycleNotCompleted: () => {},
+  }
+}
+
 function createWorkflowDependencies({
   state,
   calls,
@@ -289,19 +307,13 @@ function createWorkflowDependencies({
     getLegacyPositionReducerSellPlan,
     handleStrategyOrderStatus,
     ...createWorkflowEventOperations({ calls }),
-    resolveRecoveryManagedCancellation: () => false,
+    ...createWorkflowNoopDependencies({ isStopping }),
     ...createWorkflowTransitionDependencies({
       calls,
       cancelAndReconcileRecoverySells,
       evaluateLatestTransition,
     }),
-    isStopping,
-    assertReconciledSellExecution: () => {},
-    completeRecoveryCycle: async (input) => {
-      calls.completedCycles.push(input)
-      return completeResult
-    },
-    publishRecoveryCycleNotCompleted: () => {},
+    ...createWorkflowCompletionDependencies({ calls, completeResult }),
   }
 }
 
