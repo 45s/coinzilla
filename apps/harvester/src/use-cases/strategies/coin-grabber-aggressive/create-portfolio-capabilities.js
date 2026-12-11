@@ -402,7 +402,7 @@ async function runAggressiveTradingAccountingTransition({
 
 function runUpdateAggressiveTradingAccounting(input = {}) {
   return enqueueAccountingTransition({
-    state: input.state,
+    enqueueTransition: input.enqueueTransition,
     transition: () => runAggressiveTradingAccountingTransition(input),
   })
 }
@@ -803,7 +803,7 @@ function reconcileAggressiveGridSellTerminalState({
   })
 }
 
-function createAggressiveGridStateOperations({ state } = {}) {
+function createAggressiveGridStateOperations({ state, enqueueTransition } = {}) {
   const transitionAggressiveGridState = ({
     marketId,
     gridDepth,
@@ -815,7 +815,7 @@ function createAggressiveGridStateOperations({ state } = {}) {
       transition,
     })
     return enqueueAccountingTransition({
-      state,
+      enqueueTransition,
       transition: () => {
         const gridStates = getAggressiveGridStates({
           state,
@@ -853,9 +853,9 @@ function createAggressiveGridStateOperations({ state } = {}) {
 
 function createRecoveryCycleOperation({
 
-function createAggressiveGridBuyTerminalOperation({ state } = {}) {
+function createAggressiveGridBuyTerminalOperation({ state, enqueueTransition } = {}) {
   return ({ order, ownership, canonicalFills } = {}) => enqueueAccountingTransition({
-    state,
+    enqueueTransition,
     transition: () => {
       try {
         const gridState = reconcileAggressiveGridBuyTerminalState({
@@ -878,9 +878,9 @@ function createAggressiveGridBuyTerminalOperation({ state } = {}) {
   })
 }
 
-function createAggressiveGridSellTerminalOperation({ state } = {}) {
+function createAggressiveGridSellTerminalOperation({ state, enqueueTransition } = {}) {
   return ({ order, ownership, canonicalFills } = {}) => enqueueAccountingTransition({
-    state,
+    enqueueTransition,
     transition: () => {
       try {
         const result = reconcileAggressiveGridSellTerminalState({
@@ -906,7 +906,7 @@ function createAggressiveGridSellTerminalOperation({ state } = {}) {
 
 
 
-function enqueueAccountingTransition({ transition } = {}) {
+function enqueueAccountingTransition({ enqueueTransition, transition } = {}) {
   return enqueueTransition(transition)
 }
 
@@ -950,6 +950,7 @@ export function createPortfolioCapabilities({
     updateAggressiveTradingAccounting: ({ fill, order, ownership, allocations } = {}) =>
       runUpdateAggressiveTradingAccounting({
         state,
+        enqueueTransition,
         fill,
         order,
         ownership,
@@ -961,8 +962,8 @@ export function createPortfolioCapabilities({
       }),
     getAggressiveInventoryBasisLedger: ({ marketId } = {}) =>
       getAggressiveInventoryBasisLedgers({ state }).get(marketId),
-    ...createAggressiveGridStateOperations({ state }),
-    reconcileAggressiveGridBuyOrderTerminal: createAggressiveGridBuyTerminalOperation({ state }),
-    reconcileAggressiveGridSellOrderTerminal: createAggressiveGridSellTerminalOperation({ state }),
+    ...createAggressiveGridStateOperations({ state, enqueueTransition }),
+    reconcileAggressiveGridBuyOrderTerminal: createAggressiveGridBuyTerminalOperation({ state, enqueueTransition }),
+    reconcileAggressiveGridSellOrderTerminal: createAggressiveGridSellTerminalOperation({ state, enqueueTransition }),
   }
 }
