@@ -66,7 +66,12 @@ function attachPortfolioWorkflowApi({ context } = {}) {
   context.updateAggressiveTradingAccounting = (...args) =>
     context.portfolioWorkflow.updateAggressiveTradingAccounting(...args)
   context.getPortfolio = (...args) => context.portfolioWorkflow.getPortfolio(...args)
-  context.getRecoveryLedger = (...args) => callPortfolioWorkflowCapability({ context, capability: "getRecoveryLedger", arguments_: args })
+  context.getRecoveryLedger = (...args) =>
+    callPortfolioWorkflowCapability({
+      context,
+      capability: "getRecoveryLedger",
+      arguments_: args,
+    })
   context.getAggressiveInventoryBasisLedger = (...args) =>
     context.portfolioWorkflow.getAggressiveInventoryBasisLedger(...args)
   context.getAggressiveGridState = (...args) =>
