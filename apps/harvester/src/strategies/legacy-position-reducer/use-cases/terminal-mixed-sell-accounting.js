@@ -4,7 +4,7 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "../domain/recovery-seller-accounting-error.js"
+} from "../domain/legacy-position-reducer-accounting-error.js"
 import { applyReconciledMixedSellOrder } from "../domain/mixed-sell-fill-accounting.js"
 import { reconcileLegacyPositionReducerCycleSell } from "../domain/cycle-state.js"
 import { getLegacyPositionRecord } from "../domain/legacy-accounting-state.js"
