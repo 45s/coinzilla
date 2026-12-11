@@ -2,6 +2,18 @@ import { createModuleDependencyGraph } from "./module-dependency-graph.js"
 
 const normalizePath = (value) => value.replaceAll("\\", "/").replace(/\/$/, "")
 
+const compareLayerRoots = (...args) => {
+  const [left, right] = args
+  return right.root.length - left.root.length
+}
+
+const compareViolations = (...args) => {
+  const [left, right] = args
+  return left.file.localeCompare(right.file) ||
+    left.import.localeCompare(right.import) ||
+    left.target.localeCompare(right.target)
+}
+
 /**
  * Find statically-resolvable imports that cross a forbidden DDD layer boundary.
  *
@@ -23,7 +35,7 @@ export function findDddLayerDependencyViolations({
   }))
   const getLayer = (file) => normalizedRoots
     .filter(({ root }) => file.startsWith(`${root}/`))
-    .sort((left, right) => right.root.length - left.root.length)[0]?.layer
+    .sort(compareLayerRoots)[0]?.layer
 
   const graph = createModuleDependencyGraph({ modules })
   const violations = []
@@ -45,8 +57,5 @@ export function findDddLayerDependencyViolations({
     })
   }
 
-  return violations.sort((left, right) =>
-    left.file.localeCompare(right.file) ||
-    left.import.localeCompare(right.import) ||
-    left.target.localeCompare(right.target))
+  return violations.sort(compareViolations)
 }
