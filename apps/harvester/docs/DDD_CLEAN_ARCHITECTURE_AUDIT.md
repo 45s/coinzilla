@@ -99,7 +99,7 @@ PR #2107 is merged at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 is tra
 
 - Aggressive stop, grid BUY submission, grid SELL submission and fill accounting are under `src/strategies/coin-grabber/aggressive/use-cases/`.
 - Conservative Portfolio/RecoveryLedger fill accounting is under `src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js`; it is strategy-owned accounting, not a strategy-neutral helper.
-- The root `src/shared/bootstrap/create-latest-transition-evaluator.js` remains shared composition: it dispatches across Conservative, Aggressive and Recovery Seller. The Aggressive-specific evaluator remains inside the Aggressive bounded context.
+- `src/shared/bootstrap/create-latest-transition-evaluator.js` is the shared composition entry and now dispatches Aggressive through `src/strategies/coin-grabber/aggressive/index.js`. Conservative and LPR dispatch paths are still transitional and must be migrated to their public strategy contracts.
 - Recovery Seller accounting, action authorization, order submission, runtime evaluation, durable STOP, transition evaluation, STOP resolution, mixed-SELL reconciliation fact recording and order callbacks are under `src/use-cases/strategies/recovery-seller/`.
 - `src/bootstrap/create-recovery-seller-runtime-dispatch.js` remains in bootstrap: it composes the RS evaluator with account runtime dependencies and is not strategy policy.
 - Strategy-neutral `execute-strategy-decision.js`, `strategy-order-commitments.js`, order-event processing, `OrderRegistry`, and account-wide serialization remain shared because their contracts coordinate more than one strategy.

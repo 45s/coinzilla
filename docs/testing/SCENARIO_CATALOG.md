@@ -206,7 +206,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
   - `definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN`
   - `does not refresh exchange filters for post-only rejection or an ambiguous broker outcome`
   - `pauses the market when filters cannot be refreshed after a definite broker filter rejection`
-- `apps/harvester/src/use-cases/create-latest-transition-evaluator.test.js`
+- `apps/harvester/src/shared/bootstrap/create-latest-transition-evaluator.test.js`
   - `does not refresh exchange filters before Conservative strategy evaluation`
 - `apps/harvester/src/use-cases/trading-engine.multi-market.test.js`
   - `reuses startup exchange filters when planning a recovery SELL without a runtime request`
@@ -698,7 +698,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `sells the residual exactly at the MIN_QUANTITY boundary`
   - `sells the residual exactly at the QUANTITY_INCREMENT boundary`
   - `sells the residual exactly at the MIN_NOTIONAL boundary`
-- [`create-latest-transition-evaluator.test.js`](../../apps/harvester/src/use-cases/create-latest-transition-evaluator.test.js)
+- [`create-latest-transition-evaluator.test.js`](../../apps/harvester/src/shared/bootstrap/create-latest-transition-evaluator.test.js)
   - `submits the residual SELL on reevaluation after the recovery SELL fill without completing or pausing the cycle`
   - `fails closed before completion or residual SELL submission when recovery evidence cannot be durably flushed`
   - `preserves unknown, rejected, and blocked residual SELL outcomes without completing recovery or placing a BUY`
@@ -1165,7 +1165,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `sells the residual exactly at the MIN_QUANTITY boundary`
   - `sells the residual exactly at the QUANTITY_INCREMENT boundary`
   - `sells the residual exactly at the MIN_NOTIONAL boundary`
-- [`create-latest-transition-evaluator.test.js`](../../apps/harvester/src/use-cases/create-latest-transition-evaluator.test.js)
+- [`create-latest-transition-evaluator.test.js`](../../apps/harvester/src/shared/bootstrap/create-latest-transition-evaluator.test.js)
   - `submits the residual SELL on reevaluation after the recovery SELL fill without completing or pausing the cycle`
   - `fails closed before completion or residual SELL submission when recovery evidence cannot be durably flushed`
   - `preserves unknown, rejected, and blocked residual SELL outcomes without completing recovery or placing a BUY`
