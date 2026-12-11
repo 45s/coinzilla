@@ -82,6 +82,138 @@ nodeTest("keeps the shared Portfolio workflow strategy-neutral until capabilitie
   }
 })
 
+nodeTest("validates shared Portfolio state and initial projections", () => {
+  const evaluateStrategy = () => ({ action: "NO_ACTION" })
+  const portfolio = new Portfolio()
+  const recoveryLedgers = new Map()
+  const sharedState = {
+    portfolio,
+    recoveryLedgers,
+    updateQueue: Promise.resolve(),
+  }
+
+  assert.throws(
+    () => createPortfolioWorkflow({ evaluateStrategy, sharedState: null }),
+    /sharedState must be an account workflow state object/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({ evaluateStrategy, sharedState: {} }),
+    /sharedState.portfolio must be a Portfolio/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      sharedState: { portfolio },
+    }),
+    /sharedState.recoveryLedgers must be a Map/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      sharedState: { portfolio, recoveryLedgers },
+    }),
+    /sharedState.updateQueue must be a Promise-like queue/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      sharedState,
+      initialPortfolio: new Portfolio(),
+    }),
+    /initialPortfolio must match sharedState.portfolio/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      sharedState,
+      initialRecoveryLedgers: new Map(),
+    }),
+    /initialRecoveryLedgers must match sharedState.recoveryLedgers/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({ evaluateStrategy, initialPortfolio: {} }),
+    /initialPortfolio must be a Portfolio/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({ evaluateStrategy, initialRecoveryLedgers: [] }),
+    /initialRecoveryLedgers must be a Map/,
+  )
+})
+
+nodeTest("validates Portfolio capability and durable callback contracts", () => {
+  const evaluateStrategy = () => ({ action: "NO_ACTION" })
+
+  assert.throws(
+    () => createPortfolioWorkflow({ evaluateStrategy, createPortfolioCapabilities: {} }),
+    /createPortfolioCapabilities must be a function/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({ evaluateStrategy, onOperationalStateExecutionFill: {} }),
+    /onOperationalStateExecutionFill must be a function/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({ evaluateStrategy, onOperationalStateRecoveryCycleCompleted: {} }),
+    /onOperationalStateRecoveryCycleCompleted must be a function/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      createPortfolioCapabilities: () => null,
+    }),
+    /createPortfolioCapabilities must return a capability object/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      createPortfolioCapabilities: () => [],
+    }),
+    /createPortfolioCapabilities must return a capability object/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      createPortfolioCapabilities: () => () => undefined,
+    }),
+    /createPortfolioCapabilities must return a capability object/,
+  )
+})
+
+nodeTest("rejects contradictory third-asset identities at the shared commission collection port", () => {
+  let collectThirdAssetCommissions
+  createPortfolioWorkflow({
+    evaluateStrategy: () => ({ action: "NO_ACTION" }),
+    createPortfolioCapabilities: (capabilityPorts) => {
+      collectThirdAssetCommissions = capabilityPorts.collectThirdAssetCommissions
+      return {}
+    },
+  })
+
+  const contradictoryAsset = new Asset({
+    id: feeAsset.id,
+    code: "BNB-ALIAS",
+  })
+  const fill = createFill({
+    tradeId: "contradictory-commission-identity",
+    quantity: "1",
+    quoteQuantity: "65000",
+    commissions: [
+      new Commission({
+        amount: new Money({ amount: "0.001", asset: feeAsset }),
+        quoteValue: new Money({ amount: "0.1", asset: market.quoteAsset }),
+      }),
+      new Commission({
+        amount: new Money({ amount: "0.001", asset: contradictoryAsset }),
+        quoteValue: new Money({ amount: "0.1", asset: market.quoteAsset }),
+      }),
+    ],
+  })
+
+  const result = collectThirdAssetCommissions({ fill })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /contradictory asset codes/)
+})
+
 const createFilledSellOrder = ({
   clientOrderId = "completed-recovery-sell",
   brokerOrderId = "broker-completed-recovery-sell",
