@@ -494,7 +494,6 @@ The large `create-accounting-workflow.test.js` remains the end-to-end regression
 
 All four direct test files are named under `LEGACY_POSITION_REDUCER_ACCOUNTING_AND_RECONCILIATION` in `critical-behaviors.json`. These helper tests supplement rather than replace the coordinator's atomicity, durability, idempotency, and serialization integration assertions.
 
-
 ## Legacy Position Reducer accounting application orchestration — 2026-12-11
 
 The application accounting workflow is split by responsibility while preserving its shared account transaction boundary. `src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js` remains the integration contract for BUY fill durability, terminal mixed-SELL reconciliation, duplicate replay, reservation release, snapshot custody evidence, commissions, concurrency, and shared Portfolio serialization. Direct module regressions are colocated in:
