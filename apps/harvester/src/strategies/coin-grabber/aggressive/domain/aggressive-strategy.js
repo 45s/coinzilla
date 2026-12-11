@@ -1,11 +1,11 @@
 import { compareDecimal, roundDecimalToIncrement } from "@coinzilla/utils"
-import { Portfolio } from "../portfolio/portfolio.js"
-import { getAggressiveInventorySnapshot } from "./aggressive/aggressive-inventory-basis.js"
-import { calculateAggressiveSellPlan } from "./aggressive/aggressive-sell-plan.js"
-import { calculateAggressiveRecoverySellPlan } from "./aggressive/aggressive-recovery-sell-plan.js"
-import { resolveAggressiveMode } from "./aggressive/resolve-aggressive-mode.js"
-import { createAggressiveGridBuyPlan } from "./aggressive/aggressive-grid-buy-plan.js"
-import { StrategyId } from "./strategy-ids.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
+import { getAggressiveInventorySnapshot } from "./aggressive-inventory-basis.js"
+import { calculateAggressiveSellPlan } from "./aggressive-sell-plan.js"
+import { calculateAggressiveRecoverySellPlan } from "./aggressive-recovery-sell-plan.js"
+import { resolveAggressiveMode } from "./resolve-aggressive-mode.js"
+import { createAggressiveGridBuyPlan } from "./aggressive-grid-buy-plan.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
 function validateAggressiveInputs({ marketPrice, pairConfig, portfolio } = {}) {
   if (!marketPrice || typeof marketPrice.symbol !== "string") {

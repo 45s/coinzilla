@@ -8,7 +8,7 @@ import {
 import {
   calculateFeeAdjustedSellQuantity,
   calculateMinimumSellPrice,
-} from "../../orders/sell-price.js"
+} from "../../../../domain/orders/sell-price.js"
 
 function validateAggressiveSellPlanInput({
   remainingBaseQuantity,

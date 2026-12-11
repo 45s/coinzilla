@@ -1,10 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
-import { Position } from "../portfolio/position.js"
-import { Portfolio } from "../portfolio/portfolio.js"
-import { createOrderOwnership } from "../orders/order-ownership.js"
-import { StrategyId, normalizeStrategyId } from "./strategy-ids.js"
+import { Position } from "../../src/domain/portfolio/position.js"
+import { Portfolio } from "../../src/domain/portfolio/portfolio.js"
+import { createOrderOwnership } from "../../src/domain/orders/order-ownership.js"
+import { StrategyId, normalizeStrategyId } from "../../src/shared/domain/strategy-ids.js"
 
 const baseAsset = new Asset({
   id: "asset:ETH",

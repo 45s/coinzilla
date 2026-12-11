@@ -9,7 +9,7 @@ import {
 import {
   calculateFeeAdjustedSellQuantity,
   calculateMinimumSellPrice,
-} from "../../orders/sell-price.js"
+} from "../../../../domain/orders/sell-price.js"
 
 function validateAggressiveRecoverySellPlanInput(values) {
   for (const [field, value] of Object.entries(values)) {

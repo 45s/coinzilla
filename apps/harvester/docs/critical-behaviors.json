@@ -14,14 +14,14 @@
     "src/domain/orders/",
     "src/domain/orders/order-ownership.js",
     "src/domain/portfolio/",
-    "src/domain/strategies/aggressive-strategy.js",
-    "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
-    "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
-    "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
-    "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
-    "src/domain/strategies/aggressive/aggressive-sell-plan.js",
-    "src/domain/strategies/aggressive/resolve-aggressive-mode.js",
-    "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js",
+    "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js",
+    "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.js",
+    "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js",
+    "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js",
+    "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.js",
+    "src/strategies/coin-grabber/aggressive/domain/aggressive-sell-plan.js",
+    "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-mode.js",
+    "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.js",
     "src/domain/strategies/conservative/",
     "src/domain/strategies/recovery-seller/",
     "src/domain/strategies/strategy-ids.js",
@@ -2818,46 +2818,46 @@
       "id": "AGGRESSIVE_PER_BUY_SELL_PLANNING",
       "title": "Aggressive per-BUY inventory basis, Conservative-equivalent SELL economics and recovery planning",
       "sourceModules": [
-        "src/domain/strategies/aggressive/resolve-aggressive-mode.js",
-        "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
-        "src/domain/strategies/aggressive/aggressive-sell-plan.js",
-        "src/domain/strategies/aggressive-strategy.js",
-        "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
+        "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-mode.js",
+        "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js",
+        "src/strategies/coin-grabber/aggressive/domain/aggressive-sell-plan.js",
+        "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js",
+        "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.js",
         "src/domain/orders/sell-price.js"
       ],
       "tests": [
         {
-          "path": "src/domain/strategies/aggressive/resolve-aggressive-mode.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-mode.test.js",
           "name": "keeps grid mode at exactly half of the configured investment budget",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/resolve-aggressive-mode.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-mode.test.js",
           "name": "rejects invalid modes and invalid budget or cost-basis inputs",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.test.js",
           "name": "records BUY net quantity and quote cost including all commission valuations",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.test.js",
           "name": "replays a SELL fill exactly once and rejects changed lot allocation",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.test.js",
           "name": "allocates net SELL proceeds after quote and third-asset fees to the originating BUY lot",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-sell-plan.test.js",
           "name": "prices remaining per-BUY SELL against total cost and already confirmed net proceeds",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-sell-plan.test.js",
           "name": "rejects invalid per-BUY basis, proceeds, fee and exchange increments",
           "kind": "failure"
         },
@@ -2882,47 +2882,47 @@
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.test.js",
           "name": "clears the remaining BUY basis exactly when the lot is fully sold",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.test.js",
           "name": "rejects SELL allocations that do not exactly cover the base debit",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.test.js",
           "name": "rejects SELL lot allocations that do not sum to canonical net quote proceeds",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.test.js",
           "name": "plans one consolidated recovery SELL against active-lot cost and confirmed proceeds",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.test.js",
           "name": "reserves configured keep quantity and exchange fee/filter increments",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.test.js",
           "name": "does not require additional proceeds after active lots already meet recovery economics",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.test.js",
           "name": "returns a non-executable quantity when keep quantity consumes sellable inventory",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.test.js",
           "name": "rejects incomplete, negative or invalid recovery inputs",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.test.js",
           "name": "recovery snapshot excludes fully liquidated historical lots from active-lot economics",
           "kind": "normal"
         },
@@ -2967,39 +2967,39 @@
       "id": "AGGRESSIVE_RECOVERY_SELL_PLAN",
       "title": "GC-aggressive consolidated recovery SELL economics and dust gate",
       "sourceModules": [
-        "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
-        "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
-        "src/domain/strategies/aggressive-strategy.js"
+        "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js",
+        "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.js",
+        "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js"
       ],
       "integrationRequired": false,
       "tests": [
         {
-          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.test.js",
           "name": "recovery snapshot excludes fully liquidated historical lots from active-lot economics",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.test.js",
           "name": "plans one consolidated recovery SELL against active-lot cost and confirmed proceeds",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.test.js",
           "name": "reserves configured keep quantity and exchange fee/filter increments",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.test.js",
           "name": "does not require additional proceeds after active lots already meet recovery economics",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.test.js",
           "name": "returns a non-executable quantity when keep quantity consumes sellable inventory",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.test.js",
           "name": "rejects incomplete, negative or invalid recovery inputs",
           "kind": "failure"
         },
@@ -3032,98 +3032,98 @@
       "id": "AGGRESSIVE_GRID_BUY_PLANNING",
       "title": "GC-aggressive bounded fixed-anchor GRID BUY planning",
       "sourceModules": [
-        "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
-        "src/domain/strategies/aggressive-strategy.js"
+        "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.js",
+        "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js"
       ],
       "integrationRequired": false,
       "tests": [
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "plans bounded BUY levels from the fixed anchor",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "uses a fixed anchor and linear percentage-point offsets for every bounded level",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "skips occupied levels and never plans duplicate BUY reservations",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "does not exceed investment and never shrinks configured order quantity",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "rounds configured quantity down to exchange step and enforces minimum notional",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "does not create BUY plans in sticky recovery mode",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "fails closed when outstanding BUY reservation state is incomplete",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "fails closed when active basis and existing reservations already exceed budget",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "rejects invalid decimal values, missing market rules, and invalid occupied levels",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "rejects duplicate occupied levels and invalid fee/filter inputs",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "rejects invalid mode, missing configuration, and non-decimal input",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "rejects non-positive price step, anchor, investment, and order quantity",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "rejects negative active basis, reservation, and fee rate",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "blocks an order quantity below the exchange minimum",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "stops adding lower levels when exchange minimum notional is no longer met",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "stops safely when the next price rounds to zero",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "requires gridDepth from 1 through 20 and rejects a grid reaching zero price",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.test.js",
           "name": "does not create levels beyond the configured gridDepth",
           "kind": "normal"
         }
@@ -3146,8 +3146,8 @@
         "src/application/providers/account-runtime-registry.js",
         "src/bootstrap/harvester-trading-engine-composition.js",
         "src/domain/orders/order-ownership.js",
-        "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
-        "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js",
+        "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js",
+        "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.js",
         "src/use-cases/execute-strategy-decision.js",
         "src/use-cases/order-event-workflow.js",
         "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.js",
@@ -3184,12 +3184,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.test.js",
           "name": "maps a GC grid SELL Fill to its originating BUY lot using actual net execution and fee facts",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.test.js",
           "name": "rejects a GC SELL whose third-asset fee cannot be valued in quote currency",
           "kind": "failure"
         },
@@ -3224,12 +3224,12 @@
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.test.js",
           "name": "rejects non-Fill and non-SELL inputs",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.test.js",
           "name": "rejects a GC SELL when third-asset commission value exceeds its quote proceeds",
           "kind": "failure"
         },
@@ -3278,7 +3278,7 @@
       "id": "AGGRESSIVE_GRID_RUNTIME_STATE",
       "title": "GC-aggressive immutable in-process grid state, reservations and reconciliation",
       "sourceModules": [
-        "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
+        "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js",
         "src/bootstrap/start-harvester.js",
         "src/use-cases/create-latest-transition-evaluator.js",
         "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
@@ -3286,7 +3286,7 @@
         "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-buy-plans.js",
         "src/use-cases/order-event-workflow.js",
         "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-sell-plans.js",
-        "src/domain/strategies/aggressive-strategy.js",
+        "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js",
         "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.js",
         "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js",
         "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js",
@@ -3299,102 +3299,102 @@
       "integrationRequired": false,
       "tests": [
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "creates isolated immutable GRID state with an incomplete initial reservation snapshot",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "captures one fixed anchor only after a complete empty GRID reconciliation",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "reserves a level once and derives exact quote commitment and occupied levels",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "binds broker acknowledgement and out-of-order fill only to canonical brokerOrderId",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "releases a canceled partial BUY reservation but keeps its level occupied until SELL reconciliation",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "requires terminal order and complete fill evidence before releasing a reservation",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "incomplete snapshots preserve last known reservations but fail closed; complete snapshots replace them",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "keeps RECOVERY sticky and resets the anchor only after authoritative empty completion",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "partial BUY fills reduce only the unfilled quote reservation and reject commitment increases",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "deduplicates exact BUY fill replay even after a later partial fill",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "deduplicates a late fill replay after its terminal BUY reservation has been released",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "rejects malformed reservation records during authoritative reconciliation",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "rejects duplicate reservation IDs, levels and broker order identities",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "rejects malformed active lots and duplicate lot identities",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "rejects malformed snapshots and mutable runtime states",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "rejects new BUYs without a fixed anchor and in RECOVERY mode",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "rejects invalid reservation and broker submission transitions",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "rejects malformed and uncorrelated BUY fill facts",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "requires terminal fill evidence before releasing a BUY reservation",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "rejects contradictory terminal outcomes and requires SELL reconciliation to free a level",
           "kind": "failure"
         },
@@ -3479,7 +3479,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.test.js",
           "name": "releases unused quote commitment after a fully filled BUY is authoritatively reconciled",
           "kind": "normal"
         },
@@ -3594,7 +3594,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.test.js",
           "name": "fingerprints explicit SELL allocations by their exact lot and financial facts",
           "kind": "normal"
         },
@@ -5450,7 +5450,7 @@
       }
     },
     {
-      "path": "src/domain/strategies/aggressive-strategy.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js",
       "baseline": {
         "lines": 95.05,
         "branches": 89.61,
@@ -5468,7 +5468,7 @@
       }
     },
     {
-      "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.js",
       "baseline": {
         "lines": 99.23,
         "branches": 96.39,
@@ -5481,7 +5481,7 @@
       }
     },
     {
-      "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js",
       "baseline": {
         "lines": 90,
         "branches": 80,
@@ -5494,7 +5494,7 @@
       }
     },
     {
-      "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js",
       "baseline": {
         "lines": 90.76,
         "branches": 71.11,
@@ -5512,7 +5512,7 @@
       }
     },
     {
-      "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -5525,7 +5525,7 @@
       }
     },
     {
-      "path": "src/domain/strategies/aggressive/aggressive-sell-plan.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-sell-plan.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -5543,7 +5543,7 @@
       }
     },
     {
-      "path": "src/domain/strategies/aggressive/resolve-aggressive-mode.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-mode.js",
       "baseline": {
         "lines": 97.53,
         "branches": 94.12,
@@ -5561,7 +5561,7 @@
       }
     },
     {
-      "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.js",
       "baseline": {
         "lines": 100,
         "branches": 100,

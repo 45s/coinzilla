@@ -1,4 +1,4 @@
-import { createAggressiveGridRuntimeState } from "../../../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
+import { createAggressiveGridRuntimeState } from "../../../strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js"
 
 const aggressiveInventoryBasisLedgersBySharedState = new WeakMap()
 const aggressiveGridStatesBySharedState = new WeakMap()

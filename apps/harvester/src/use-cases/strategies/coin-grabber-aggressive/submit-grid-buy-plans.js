@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto"
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   markAggressiveGridBuySubmitted,
   releaseAggressiveGridBuyReservation,
   reserveAggressiveGridBuy,
-} from "../../../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
+} from "../../../strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js"
 
 const RECONCILED_TERMINAL_ORDER_STATUSES = new Set([
   "CANCELED",

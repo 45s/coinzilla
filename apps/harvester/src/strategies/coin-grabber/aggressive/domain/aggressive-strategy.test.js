@@ -1,13 +1,13 @@
-import { StrategyId } from "./strategy-ids.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
-import { Portfolio } from "../portfolio/portfolio.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { evaluateAggressiveStrategy } from "./aggressive-strategy.js"
 import {
   applyAggressiveInventoryFill,
   createAggressiveInventoryBasisLedger,
-} from "./aggressive/aggressive-inventory-basis.js"
+} from "./aggressive-inventory-basis.js"
 
 const marketPrice = {
   symbol: "BTCUSDT",

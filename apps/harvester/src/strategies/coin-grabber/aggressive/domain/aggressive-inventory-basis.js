@@ -7,8 +7,8 @@ import {
   subtractDecimal,
 } from "@coinzilla/utils"
 import { Fill } from "@coinzilla/entities"
-import { createFillFingerprint } from "../../fills/fill-fingerprint.js"
-import { validateFillCommissions } from "../../fills/validate-fill-commissions.js"
+import { createFillFingerprint } from "../../../../domain/fills/fill-fingerprint.js"
+import { validateFillCommissions } from "../../../../domain/fills/validate-fill-commissions.js"
 
 function validateLedgerShape({ ledger } = {}) {
   if (!ledger || typeof ledger !== "object" || Array.isArray(ledger) ||
