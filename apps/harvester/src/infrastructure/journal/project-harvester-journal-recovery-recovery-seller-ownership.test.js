@@ -1,7 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
-import { projectHarvesterJournalRecovery } from "./project-harvester-journal-recovery-with-deferrals.js"
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const projectHarvesterJournalRecovery = (options = {}) => projectHarvesterJournalRecoveryWithoutPolicy({ validateStrategySubmissionOwnership, ...options })
+import { projectHarvesterJournalRecovery as projectHarvesterJournalRecoveryWithoutPolicy } from "./project-harvester-journal-recovery-with-deferrals.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 
 function journalRecord({ name, data, lineNumber }) {
   const id = name
