@@ -313,7 +313,10 @@ function createWorkflowDependencies({
       cancelAndReconcileRecoverySells,
       evaluateLatestTransition,
     }),
-    ...createWorkflowCompletionDependencies({ calls, completeResult }),
+    ...createWorkflowCompletionDependencies({
+      calls,
+      completeResult,
+    }),
   }
 }
 
