@@ -105,12 +105,16 @@ const getStrategyLayer = (file, sourceRoot) => {
   const owner = getStrategyOwner(file, sourceRoot)
   if (!owner) return null
   const prefix = `${normalizePath(sourceRoot)}/strategies/${owner}/`
-  return file.startsWith(prefix) ? file.slice(prefix.length).split("/")[0] || null : null
+  if (!file.startsWith(prefix)) return null
+  const layer = file.slice(prefix.length).split("/")[0] || null
+  return layer === "index.js" ? "bootstrap" : layer
 }
 
 const getSharedLayer = (file, sourceRoot) => {
   const prefix = `${normalizePath(sourceRoot)}/shared/`
-  return file.startsWith(prefix) ? file.slice(prefix.length).split("/")[0] || null : null
+  if (!file.startsWith(prefix)) return null
+  const layer = file.slice(prefix.length).split("/")[0] || null
+  return layer === "index.js" ? "bootstrap" : layer
 }
 
 const strategyLayerDependencies = {
@@ -162,15 +166,15 @@ export function findStrategyBoundaryViolations({
       rule = `strategy ${sourceOwner} must not depend on strategy ${targetOwner}`
     } else if (sourceSharedLayer && targetOwner) {
       rule = `shared ${sourceSharedLayer} must not depend on strategy ${targetOwner}`
-    } else if (
-      sourceOwner &&
-      targetSharedLayer &&
-      !["domain", "application", "use-cases", "infrastructure", "bootstrap"].includes(targetSharedLayer)
-    ) {
-      rule = `strategy ${sourceOwner} may depend only on recognized shared DDD layers`
+    } else if (sourceOwner && targetSharedLayer &&
+      !strategyLayerDependencies[sourceLayer]?.includes(targetSharedLayer)) {
+      rule = `strategy ${sourceOwner} ${sourceLayer} must not depend on shared ${targetSharedLayer}`
     } else if (sourceOwner && targetOwner === sourceOwner &&
       !strategyLayerDependencies[sourceLayer]?.includes(targetLayer)) {
       rule = `strategy ${sourceOwner} ${sourceLayer} must not depend on its ${targetLayer} layer`
+    } else if (sourceSharedLayer && targetOwner &&
+      !strategyLayerDependencies[sourceSharedLayer]?.includes("domain")) {
+      rule = `shared ${sourceSharedLayer} must not depend on strategy ${targetOwner}`
     } else if (sourceSharedLayer && targetSharedLayer &&
       !strategyLayerDependencies[sourceSharedLayer]?.includes(targetSharedLayer)) {
       rule = `shared ${sourceSharedLayer} must not depend on shared ${targetSharedLayer}`

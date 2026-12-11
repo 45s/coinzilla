@@ -327,3 +327,29 @@ test("strategy and shared DDD layers follow inward dependency direction", async 
     },
   ], "Every strategy and shared bounded context must enforce the same inward DDD dependency direction.")
 })
+
+
+test("strategy domain cannot import shared infrastructure", async () => {
+  const { findStrategyBoundaryViolations } = await import("./ddd-layer-boundaries.js")
+  const violations = findStrategyBoundaryViolations({
+    sourceRoot: strategySourceRoot,
+    modules: [
+      ...strategyModules,
+      {
+        file: "apps/harvester/src/strategies/coin-grabber/aggressive/domain/leak.js",
+        source: 'import "../../../../shared/infrastructure/adapter.js"\\n',
+      },
+      {
+        file: "apps/harvester/src/shared/infrastructure/adapter.js",
+        source: "export const adapter = true\\n",
+      },
+    ],
+  })
+
+  assert.deepEqual(violations, [{
+    file: "apps/harvester/src/strategies/coin-grabber/aggressive/domain/leak.js",
+    import: "../../../../shared/infrastructure/adapter.js",
+    target: "apps/harvester/src/shared/infrastructure/adapter.js",
+    rule: "strategy coin-grabber/aggressive domain must not depend on shared infrastructure",
+  }], "Strategy Domain must not gain an indirect outward dependency through shared infrastructure.")
+})
