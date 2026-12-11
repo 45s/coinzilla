@@ -188,10 +188,17 @@ asset: quoteAsset }) }),
   return failureCases
 }
 
-function assertPositionFailurePreservesSnapshot({ funded, originalValue, failureCase }) {
+function assertPositionFailurePreservesSnapshot({
+      funded,
+      originalValue,
+      failureCase,
+    }) {
   const { name, fill, error } = failureCase
   assert.throws(
-    () => funded.applyFill({ fill, strategyId: StrategyId.COIN_GRABBER }),
+    () => funded.applyFill({
+      fill,
+      strategyId: StrategyId.COIN_GRABBER,
+    }),
     error,
     `The ${name} failure must be rejected before changing Position state.`,
   )
@@ -203,7 +210,10 @@ function assertPositionFailurePreservesSnapshot({ funded, originalValue, failure
 }
 
 test("failed fill transitions preserve the complete Position snapshot", () => {
-  const funded = Position.empty({ market, strategyId: StrategyId.COIN_GRABBER }).applyFill({
+  const funded = Position.empty({
+    market,
+    strategyId: StrategyId.COIN_GRABBER,
+  }).applyFill({
     fill: makeFill({
       quantity: "10",
       quoteQuantity: "1",
@@ -404,7 +414,12 @@ asset: quoteAsset }) }),
     }),
 strategyId: StrategyId.COIN_GRABBER
   })
-  return { firstBuy, afterAllocation, afterSecondBuy, afterSell }
+  return {
+    firstBuy,
+    afterAllocation,
+    afterSecondBuy,
+    afterSell,
+  }
 }
 
 function assertFirstBuyInventory({ firstBuy }) {
