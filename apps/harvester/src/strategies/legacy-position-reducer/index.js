@@ -32,3 +32,5 @@ export {
   latchRecoverySellerSubmissionFailure,
 } from "./use-cases/latch-submission-failure.js"
 export { resolveLegacyPositionReducerTransitionEvaluator } from "./use-cases/resolve-transition-evaluator.js"
+export { handleUnreconciledLegacyPositionReducerSell } from "./use-cases/create-unknown-sell-reconciliation-workflow.js"
+export { validateLegacyPositionReducerRecoverySellCancellationScope } from "./use-cases/validate-recovery-sell-cancellation-scope.js"
