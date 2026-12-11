@@ -3,14 +3,20 @@ import test from "node:test"
 import { validateLegacyPositionReducerRecoverySellCancellationScope } from "./validate-recovery-sell-cancellation-scope.js"
 
 test("does not apply LPR cancellation scope policy to another strategy", async () => {
-  const result = await validateLegacyPositionReducerRecoverySellCancellationScope({ context: {}, symbol: "ADAUSDT", strategyId: "coin-grabber" })
+  const result = await validateLegacyPositionReducerRecoverySellCancellationScope({
+    context: {},
+    symbol: "ADAUSDT",
+    strategyId: "coin-grabber",
+  })
   assert.equal(result, undefined)
 })
 
 test("fails closed and pauses when LPR cancellation lacks Position or cycle ownership", async () => {
   const pauses = []
   const result = await validateLegacyPositionReducerRecoverySellCancellationScope({
-    context: { pause: async (input) => pauses.push(input) },
+    context: {
+      pause: async (input) => pauses.push(input),
+    },
     symbol: "ADAUSDT",
     strategyId: "legacy-position-reducer",
     positionId: "position-1",
