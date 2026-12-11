@@ -8,7 +8,12 @@ test("accepts LPR BUY and SELL purposes with Position and cycle identity", () =>
     const ownership = validateLegacyPositionReducerSubmissionOwnership({
       order: { side },
       purpose,
-      ownership: { strategyId: StrategyId.LEGACY_POSITION_REDUCER, positionId: "position-1", cycleId: "cycle-1", purpose },
+      ownership: {
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        positionId: "position-1",
+        cycleId: "cycle-1",
+        purpose,
+      },
     })
     assert.deepEqual(ownership, {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
@@ -24,11 +29,18 @@ test("rejects LPR ownership without a cycle or with a mismatched side", () => {
   assert.throws(() => validateLegacyPositionReducerSubmissionOwnership({
     order: { side: "SELL" },
     purpose: "RECOVERY_SELL",
-    ownership: { positionId: "position-1", purpose: "RECOVERY_SELL" },
+    ownership: {
+      positionId: "position-1",
+      purpose: "RECOVERY_SELL",
+    },
   }), /cycleId/)
   assert.throws(() => validateLegacyPositionReducerSubmissionOwnership({
     order: { side: "BUY" },
     purpose: "RECOVERY_SELL",
-    ownership: { positionId: "position-1", cycleId: "cycle-1", purpose: "RECOVERY_SELL" },
+    ownership: {
+      positionId: "position-1",
+      cycleId: "cycle-1",
+      purpose: "RECOVERY_SELL",
+    },
   }), /order side/)
 })
