@@ -328,7 +328,7 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 
 - [x] Keep strategy market-data pair selection and startup-failure readiness reporting inside the start-harvester service-startup boundary.
 
-- [x] #2106: group Conservative application workflows under `src/use-cases/strategies/coin-grabber-conservative/` and use responsibility-based filenames without repeating the strategy name in each basename. The parent `src/use-cases/conservative-trading-engine.js` remains the compatibility entry point. PR #2107 remains in progress pending exact-head verification.
+- [x] #2106: group Conservative application workflows under `src/use-cases/strategies/coin-grabber-conservative/` and use responsibility-based filenames without repeating the strategy name in each basename. The parent `src/use-cases/conservative-trading-engine.js` remains the compatibility entry point. Phase 1 merged in PR #2107 at `c277c5802a23f55a323eea616c1f81110bcebb73`; Phase 2 strategy ownership merged in PR #2108 at `8a5bb310ad285dfdbc2b76a44de672a4f173f750`. Remaining Portfolio/Aggressive and LPR accounting decomposition risks are tracked in #2106.
 
 - [x] #2106: reduce the shared latest-transition evaluator to a strategy dispatcher and colocate Conservative, Aggressive and Legacy Position Reducer evaluation responsibilities under their respective use-case strategy folders; isolate shared market admission gating.
 
@@ -371,7 +371,7 @@ Strict changed-file ESLint on the prior head found the new successful dust-compl
 
 ## Final exact-head verification — 2026-12-09
 
-**Status: implementation complete; PR #2107 ready for owner review, not merged.**
+**Historical verification checkpoint:** implementation was completed and verified before owner merge. PR #2107 subsequently merged on 2026-12-09 at `c277c5802a23f55a323eea616c1f81110bcebb73`.
 
 - Exact head: `66f201dc9b0b24edb2630341bd527723a67e707a`; base `develop` at `cd15a582ae4bb20e8383d8030b418e8b57d7d2ed`; 81 commits ahead, 0 behind.
 - Source sizes: Conservative engine facade 91 lines (initial target 5,185); `start-harvester.js` 200 lines (initial 1,336); `src/index.js` 260 lines (initial 1,125).
@@ -381,7 +381,7 @@ Strict changed-file ESLint on the prior head found the new successful dust-compl
 - Unit verification: all workspace package tests and the full Harvester suite passed. The read-only Binance TESTNET integration step was skipped by workflow configuration; no LIVE/TESTNET exchange writes were performed.
 - Coverage: all 133 critical modules passed. Harvester aggregate coverage: 91.50% statements / 85.01% branches / 96.40% functions. Every formerly provisional zero module floor has now been replaced with a measured non-zero baseline and policy floor; root dispatcher is 100/100/100, Conservative engine facade is 100/100/83.33 with its measured 80% function floor.
 - Architecture, DDD audit, roadmap, critical-behavior inventory, scenario catalog and issue/PR handoff are synchronized with the final source and verification.
-- No merge or auto-merge was performed. PR remains open for owner review.
+- This checkpoint predates the owner merge. PR #2107 was subsequently merged on 2026-12-09 at `c277c5802a23f55a323eea616c1f81110bcebb73`; no agent-side merge or auto-merge was performed.
 
 ## Market-event branch-coverage regression — 2026-12-09
 
