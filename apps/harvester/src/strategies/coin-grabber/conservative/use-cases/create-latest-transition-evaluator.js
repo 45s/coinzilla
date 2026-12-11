@@ -5,7 +5,7 @@ import { completeDustRecoveryIfNeeded } from "./complete-dust-recovery.js"
 import { allocateEvaluationActions, logOrderAllocation } from "../../../../use-cases/strategy-order-commitments.js"
 import { handleEvaluationFailure, submitConservativeTransition } from "./submit-transition.js"
 import { publishStrategyDecision } from "../../../../use-cases/publish-strategy-decision.js"
-import { getEvaluationGateResult } from "../../../../use-cases/get-strategy-evaluation-gate.js"
+import { getEvaluationGateResult } from "../../../../shared/application/get-strategy-evaluation-gate.js"
 
 function createEvaluationInputs({
   dependencies,
