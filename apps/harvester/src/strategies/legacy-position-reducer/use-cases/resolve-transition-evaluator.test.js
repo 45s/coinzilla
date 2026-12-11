@@ -6,7 +6,10 @@ test("prefers the canonical evaluator and accepts the historical evaluator at th
   const canonical = () => "canonical"
   assert.equal(resolveLegacyPositionReducerTransitionEvaluator({ canonical }), canonical)
   assert.equal(resolveLegacyPositionReducerTransitionEvaluator({ historical: canonical }), canonical)
-  assert.equal(resolveLegacyPositionReducerTransitionEvaluator({ canonical, historical: canonical }), canonical)
+  assert.equal(resolveLegacyPositionReducerTransitionEvaluator({
+    canonical,
+    historical: canonical,
+  }), canonical)
 })
 
 test("rejects conflicting canonical and historical evaluators", () => {
