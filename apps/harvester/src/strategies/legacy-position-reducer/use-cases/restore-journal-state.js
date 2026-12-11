@@ -1,6 +1,6 @@
 import { addDecimal, compareDecimal } from "@coinzilla/utils"
-import { StrategyId, normalizeStrategyId } from "../../../../shared/domain/strategy-ids.js"
-import { createOrderOwnership } from "../../../../domain/orders/order-ownership.js"
+import { StrategyId, normalizeStrategyId } from "../../../shared/domain/strategy-ids.js"
+import { createOrderOwnership } from "../../../domain/orders/order-ownership.js"
 
 function isLegacyPositionReducerStrategyId(strategyId) {
   try {
