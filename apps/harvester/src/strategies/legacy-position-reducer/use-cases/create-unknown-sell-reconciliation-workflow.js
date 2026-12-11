@@ -3,7 +3,7 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   RECOVERY_SELLER_TRANSITION_ERROR_CODES,
   LegacyPositionReducerTransitionError,
-} from "../domain/recovery-seller-transition-error.js"
+} from "../domain/legacy-position-reducer-transition-error.js"
 import { failureResult, withFailure } from "../../../use-cases/recovery-failure.js"
 
 /**
