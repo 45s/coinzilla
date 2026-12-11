@@ -941,7 +941,7 @@ function resolveReconciledActiveRecoverySellFills({ context, order, symbol, reco
         code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.ACTIVE_FILL_RECONCILIATION_ORDER_MISSING,
         symbol,
         order,
-        stage: "RS_ACTIVE_ORDER_FILL_RECONCILIATION",
+        stage: "RECOVERY_SELL_ACTIVE_FILL_RECONCILIATION",
         operation: "reconcileOwnedOrderFills",
       }),
     })
@@ -971,7 +971,7 @@ function resolveReconciledActiveRecoverySellFills({ context, order, symbol, reco
       code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.ACTIVE_FILL_RECONCILIATION_STATE_UNRESOLVED,
       symbol,
       order: reconciledOrder,
-      stage: "RS_ACTIVE_ORDER_FILL_RECONCILIATION",
+      stage: "RECOVERY_SELL_ACTIVE_FILL_RECONCILIATION",
       operation: "reconcileOwnedOrderFills",
     }),
   })
@@ -988,7 +988,7 @@ async function reconcileActiveRecoverySellFills({ context, order, symbol }) {
         code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.ACTIVE_FILL_RECONCILIATION_UNAVAILABLE,
         symbol,
         order,
-        stage: "RS_ACTIVE_ORDER_FILL_RECONCILIATION",
+        stage: "RECOVERY_SELL_ACTIVE_FILL_RECONCILIATION",
         operation: "reconcileOwnedOrderFills",
       }),
     })
