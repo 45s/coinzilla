@@ -224,7 +224,11 @@ test("failed fill transitions preserve the complete Position snapshot", () => {
   })
   const originalValue = funded.value
   for (const failureCase of createPositionFailureCases()) {
-    assertPositionFailurePreservesSnapshot({ funded, originalValue, failureCase })
+    assertPositionFailurePreservesSnapshot({
+      funded,
+      originalValue,
+      failureCase,
+    })
   }
 })
 
