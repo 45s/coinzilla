@@ -298,10 +298,41 @@
           "name": "accounts distinct partial BUY fills when their cumulative order reports arrive out of order",
           "kind": "integration"
         },
-        "src/shared/bootstrap/create-harvester-order-event-adapters.test.js",
-        "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.test.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-order-event-adapter.test.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.test.js"
+        {
+          "path": "src/shared/bootstrap/create-harvester-order-event-adapters.test.js",
+          "name": "composes isolated public order-event adapters for all strategy identities",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.test.js",
+          "name": "applies Aggressive BUY accounting and records the accepted execution once",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.test.js",
+          "name": "fails closed when Aggressive SELL allocation capability is missing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-event-adapter.test.js",
+          "name": "records accepted BUY accounting and clears only Conservative completed-cycle state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-event-adapter.test.js",
+          "name": "does not mutate Conservative cycle state when accounting fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.test.js",
+          "name": "routes LPR BUY fills through the LPR accounting workflow",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.test.js",
+          "name": "stages LPR SELL fills for terminal mixed-allocation reconciliation",
+          "kind": "normal"
+        }
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -1529,8 +1560,36 @@
           "name": "fails closed when recovery-cycle replay has no canonical ledger and Position",
           "kind": "failure"
         },
-        "src/shared/bootstrap/create-harvester-journal-replay-adapters.test.js",
-        "src/shared/bootstrap/create-harvester-strategy-fact-validators.test.js"
+        {
+          "path": "src/shared/bootstrap/create-harvester-journal-replay-adapters.test.js",
+          "name": "rejects Aggressive journal facts from the Conservative recovery replay adapter",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-journal-replay-adapters.test.js",
+          "name": "defers LPR SELL replay unless its mixed-allocation evidence is persisted",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-strategy-fact-validators.test.js",
+          "name": "rejects fact types without an owning strategy validator",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-strategy-fact-validators.test.js",
+          "name": "keeps the historical fact name only as a persistence compatibility alias",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/restore-journal-state.test.js",
+          "name": "defers journal replay when an LPR SELL lacks persisted mixed-allocation evidence",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/restore-journal-state.test.js",
+          "name": "never restores an LPR SELL fill without persisted mixed-SELL allocation evidence",
+          "kind": "failure"
+        }
       ],
       "runtimeStatus": "offline-only",
       "limitation": "The durable-fact store and crash matrix are verified offline; default runtime restoration and Journal replay remain disabled pending the separate #654 acceptance gates. This inventory does not authorize or claim runtime state restoration.",
@@ -3394,8 +3453,26 @@
           "name": "exposes Aggressive grid BUY and SELL terminal-reconciliation operations",
           "kind": "normal"
         },
-        "src/strategies/coin-grabber/aggressive/domain/submission-ownership.test.js",
-        "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.test.js"
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/submission-ownership.test.js",
+          "name": "validates GRID_SELL ownership against the originating inventory lot",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/submission-ownership.test.js",
+          "name": "rejects LPR cycle ownership from Aggressive grid submissions",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.test.js",
+          "name": "applies Aggressive BUY accounting and records the accepted execution once",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.test.js",
+          "name": "fails closed when Aggressive SELL allocation capability is missing",
+          "kind": "failure"
+        }
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -4186,8 +4263,26 @@
           "name": "retains Recovery Seller ownership in projected Journal orders and fills",
           "kind": "normal"
         },
-        "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.test.js"
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
+          "name": "fails closed when the durable global STOP workflow is unavailable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
+          "name": "latches durable STOP with immutable order identity and diagnostic reason",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.test.js",
+          "name": "routes LPR BUY fills through the LPR accounting workflow",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.test.js",
+          "name": "stages LPR SELL fills for terminal mixed-allocation reconciliation",
+          "kind": "normal"
+        }
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -4539,7 +4634,16 @@
           "name": "rejects conflicting canonical and historical evaluators",
           "kind": "failure"
         },
-        "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.test.js"
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.test.js",
+          "name": "prefers the canonical evaluator and accepts the historical evaluator at the compatibility boundary",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.test.js",
+          "name": "rejects conflicting canonical and historical evaluators",
+          "kind": "failure"
+        }
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -4833,8 +4937,21 @@
           "name": "RS-RUNTIME-GRAPH-007 proves LPR BUY is canceled after a partial fill through the production Harvester runtime",
           "kind": "integration"
         },
-        "src/strategies/legacy-position-reducer/use-cases/unknown-sell-reconciliation-policy.test.js",
-        "src/strategies/legacy-position-reducer/use-cases/validate-recovery-sell-cancellation-scope.test.js"
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/unknown-sell-reconciliation-policy.test.js",
+          "name": "allows canonical reconciliation only for an LPR-owned SELL",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/validate-recovery-sell-cancellation-scope.test.js",
+          "name": "does not apply LPR cancellation scope policy to another strategy",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/validate-recovery-sell-cancellation-scope.test.js",
+          "name": "fails closed and pauses when LPR cancellation lacks Position or cycle ownership",
+          "kind": "failure"
+        }
       ],
       "runtimeStatus": "active",
       "invariants": [
