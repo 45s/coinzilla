@@ -11,7 +11,7 @@ import {
   TradingRules,
 } from "@coinzilla/entities"
 import { addDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
-import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
+import { createSubmissionGate } from "../../../../src/shared/application/create-submission-gate.js"
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
 import { createLegacyPositionReducerActionAuthorizer } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js"
 import { isPostOnlyOrderCrossing } from "../../../../src/use-cases/conservative-trading-engine.js"
