@@ -1477,7 +1477,7 @@ function createOperationalProjectionResult({ projected, state }) {
  * @param {object[]} options.records Verified, globally ordered Operational State Store record records.
  * @returns {object} Candidate recovery projection.
  */
-export function projectHarvesterOperationalState({ records, createLegacyPositionReducerAccountingError } = {}) {
+export function projectHarvesterOperationalState({ records, createLegacyPositionReducerAccountingError, validateStrategySubmissionOwnership } = {}) {
   try {
     if (!Array.isArray(records)) {
       throw new TypeError("Operational State Store projection requires a verified records array")
@@ -1489,7 +1489,7 @@ index,
 state })
     }
     const syntheticRecords = createSyntheticJournalRecords({ state })
-    const projected = projectHarvesterJournalRecovery({ records: syntheticRecords })
+    const projected = projectHarvesterJournalRecovery({ records: syntheticRecords, validateStrategySubmissionOwnership })
     if (projected?.ok !== true) {
       return projected
     }
