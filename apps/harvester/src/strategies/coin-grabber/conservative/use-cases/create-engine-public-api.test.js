@@ -65,3 +65,11 @@ nodeTest("returns a frozen public facade backed by live strategy state projectio
   assert.equal(api.getVolatilityProtectionState({ symbol: "ADAUSDT" }).active, true, "Volatility state must be read from the live map.")
   assert.equal(api.getLastBuyPrice({ symbol: "ADAUSDT" }), "0.5", "The last BUY price must remain available through the facade.")
 })
+
+nodeTest("rejects an incomplete runtime context instead of exposing a partial public facade", () => {
+  assert.throws(
+    () => createConservativeEnginePublicApi({ context: undefined }),
+    TypeError,
+    "A Conservative public facade must not be exposed without its composed runtime context.",
+  )
+})
