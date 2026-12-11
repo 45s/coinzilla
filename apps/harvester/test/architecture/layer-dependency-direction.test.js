@@ -67,6 +67,7 @@ test("Harvester production dependencies follow inward DDD layer direction", asyn
     modules,
     layerRoots,
     forbiddenDependencies,
+    forbiddenImportSpecifiers,
   })
 
   assert.deepEqual(
