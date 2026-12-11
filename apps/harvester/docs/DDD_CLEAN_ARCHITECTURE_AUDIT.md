@@ -1163,3 +1163,8 @@ The exact-head unit and Windows Scenario Runner runs exposed a remaining Conserv
 ## 2026-12-11 shutdown composition public boundary
 
 The Harvester shutdown lifecycle now obtains both strategy shutdown participants from their respective public strategy entrypoints. This keeps root bootstrap as composition only and leaves each participant's shutdown/reconciliation policy owned by its strategy. Existing STOP ordering, cancellation, reconciliation, durable Journal flush, and fail-closed blockers are unchanged.
+
+
+## 2026-12-11 strategy ownership fitness test alignment
+
+The strategy ownership fitness tests now inspect the issue #2106 target directories (`strategies/coin-grabber/{aggressive,conservative}` and `strategies/legacy-position-reducer`) rather than the superseded `use-cases/strategies` layout. They require each strategy's relevant domain, use-case and bootstrap layers, directly colocated use-case tests, and a public index. The tests intentionally remain failing until Conservative and Legacy Position Reducer implementations are actually moved; no compatibility allowance or coverage weakening was introduced.
