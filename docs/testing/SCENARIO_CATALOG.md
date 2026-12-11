@@ -604,7 +604,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `fails closed when Position.spent and RecoveryLedger buyCost diverge`
   - `fails closed when active recovery SELL commitments exceed sellable Position inventory`
   - `rejects a negative remaining quantity on an active recovery SELL`
-- [`create-submission-gate.test.js`](../../apps/harvester/src/use-cases/create-submission-gate.test.js)
+- [`create-submission-gate.test.js`](../../apps/harvester/src/shared/application/create-submission-gate.test.js)
   - `blocks a Conservative BUY while the Position still has active recovery inventory`
   - `blocks a Conservative BUY after SELL proceeds recover cost but before cycle completion resets the Position`
   - `allows a Conservative BUY only after recovery basis and cycle totals have been reset`
