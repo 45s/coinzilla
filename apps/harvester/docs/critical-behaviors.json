@@ -522,7 +522,10 @@
         "src/domain/strategies/strategy-ids.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
-        "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js"
+        "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-portfolio-capabilities.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-recovery-cycle-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-trading-accounting-workflow.js"
       ],
       "tests": [
         {
