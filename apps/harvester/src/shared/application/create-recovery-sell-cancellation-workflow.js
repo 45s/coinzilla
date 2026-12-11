@@ -824,13 +824,13 @@ async function reconcileUnknownRecoverySellOrder({ context, order, symbol } = {}
       symbol,
       error: lookup.errors?.[0] ??
         new RecoverySellCancellationError({
-        message: "Broker did not return the identity-matching canonical Legacy Position Reducer SELL state",
-        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_IDENTITY_MISMATCH,
-        symbol,
-        order,
-        stage: "RECOVERY_SELL_UNKNOWN_STATUS",
-        operation: "getCanonicalOrder",
-      }),
+          message: "Broker did not return the identity-matching canonical Legacy Position Reducer SELL state",
+          code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_IDENTITY_MISMATCH,
+          symbol,
+          order,
+          stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+          operation: "getCanonicalOrder",
+        }),
     })
   }
   return applyCanonicalRecoverySellOrder({
@@ -870,13 +870,19 @@ async function resolveRecoverySellOrderBeforeCancellation({
   })
 }
 
-async function processRecoverySellCancellation({ context, order, symbol, strategyId, allowUnknownOrderReconciliation }) {
+async function processRecoverySellCancellation({
+  context,
+  order,
+  symbol,
+  strategyId,
+  allowUnknownOrderReconciliation,
+}) {
   const resolution = await resolveRecoverySellOrderBeforeCancellation({
     context,
     order,
     symbol,
     strategyId,
-    resolveUnknownRecoverySellOrder,
+    allowUnknownOrderReconciliation,
   })
   if (resolution?.ok !== true) {
     return resolution
