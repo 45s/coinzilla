@@ -139,7 +139,7 @@ flowchart TD
 
 **Do not draw an LPR BUY-fill or SELL-fill arrow directly into a new BUY/SELL decision.** The inspected LPR order-status handler returns the order/accounting result without `reevaluate: true`. The user-data handler may still resume an already-deferred symbol, but that is conditional and is not the same as every LPR fill triggering a fresh decision.
 
-Sources: [create-market-price-transition-handler.js](../../src/use-cases/create-market-price-transition-handler.js), [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js), [create-user-data-event-transition.js](../../src/use-cases/create-user-data-event-transition.js), [create-user-data-event-handler.js](../../src/bootstrap/user-data/create-user-data-event-handler.js), [order-event-workflow.js](../../src/use-cases/order-event-workflow.js).
+Sources: [create-market-price-transition-handler.js](../../src/use-cases/create-market-price-transition-handler.js), [create-latest-transition-evaluator.js](../../src/shared/bootstrap/create-latest-transition-evaluator.js), [create-user-data-event-transition.js](../../src/use-cases/create-user-data-event-transition.js), [create-user-data-event-handler.js](../../src/bootstrap/user-data/create-user-data-event-handler.js), [order-event-workflow.js](../../src/use-cases/order-event-workflow.js).
 
 ## 4. Shared Trading Engine dispatch
 
@@ -167,7 +167,7 @@ A Conservative **skip** can still be an `ok` result, so an LPR-only market can r
 
 The dispatch supplies the current engine state, market readiness predicates, account snapshot, canonical LPR market metadata, account-wide action authorizer and LPR order submitter. A missing account-wide authorizer is a fail-closed condition and attempts to latch durable STOP.
 
-Sources: [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js), [create-legacy-position-reducer-runtime-dispatch.js](../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js).
+Sources: [create-latest-transition-evaluator.js](../../src/shared/bootstrap/create-latest-transition-evaluator.js), [create-legacy-position-reducer-runtime-dispatch.js](../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js).
 
 ## 5. Runtime input and snapshot schema
 
@@ -562,7 +562,7 @@ Sources: [create-runtime-evaluator.js](../../src/use-cases/strategies/recovery-s
 | LPR dispatch factory | [create-legacy-position-reducer-runtime-dispatch.js](../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js) |
 | Fresh-price acceptance and normal market trigger | [create-market-price-transition-handler.js](../../src/use-cases/create-market-price-transition-handler.js) |
 | Serialized market-book, deferred-evaluation and public engine entry points | [conservative-trading-engine.js](../../src/use-cases/conservative-trading-engine.js) |
-| Conservative-first / LPR-second shared dispatch | [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js) |
+| Conservative-first / LPR-second shared dispatch | [create-latest-transition-evaluator.js](../../src/shared/bootstrap/create-latest-transition-evaluator.js) |
 | Fresh price, pair config, metadata and runtime readiness snapshot | [create-runtime-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js) |
 | SELL-first / BUY-fallback composition | [create-transition-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js) |
 | BUY policy | [evaluate-buy-decision.js](../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js) |

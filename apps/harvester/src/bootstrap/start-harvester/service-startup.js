@@ -8,7 +8,7 @@ import { createStartupReadinessBlockedError, runHarvesterStartupReadinessAudit }
 import { publishInitialUserDataReadiness } from "../operational-state/harvester-operational-state-startup.js"
 import { getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
 import { getSafeStartupErrorCode } from "./readiness.js"
-import { createHarvesterPortfolioWorkflow, initializeHarvesterMarketMetadata } from "./runtime-contexts.js"
+import { createHarvesterPortfolioWorkflow, initializeHarvesterMarketMetadata } from "../../shared/bootstrap/start-harvester-runtime-contexts.js"
 
 const synchronizeStartupExchangeHistory = createStartupExchangeHistorySynchronizer({
   synchronizeAccountHistory,
