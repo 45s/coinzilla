@@ -199,7 +199,38 @@ function createLegacyPositionReducerStopAdmissionCallbacks({ dependencies } = {}
   }
 }
 
-function createLegacyPositionReducerSubmission({ context, dependencies, latchSubmissionFailure } = {}) {
+function createLegacyPositionReducerSubmissionGate({
+  context,
+  dependencies,
+  isPostOnlyOrderCrossing,
+} = {}) {
+  const strategyPolicy = dependencies.legacyPositionReducerSubmissionPolicy
+  if (!strategyPolicy) {
+    throw new TypeError("Shared bootstrap must inject the public Legacy Position Reducer submission policy")
+  }
+  return createSubmissionGate({
+    state: context.state,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    strategySubmissionPolicies: {
+      [StrategyId.LEGACY_POSITION_REDUCER]: strategyPolicy,
+    },
+    getPortfolio: dependencies.getPortfolio,
+    getRecoveryLedger: dependencies.getRecoveryLedger,
+    canTrade: dependencies.canTrade,
+    isStopping: dependencies.isStopping,
+    isMarketPriceFresh: dependencies.isMarketPriceFresh,
+    isMarketBookFresh: dependencies.isMarketBookFresh,
+    getVolatilityData: dependencies.getVolatilityData,
+    isVolatilityProtectionEnabledForSymbol: context.isVolatilityProtectionEnabledForSymbol,
+    hasBlockingOpenOrdersForSymbol: context.hasBlockingOpenOrdersForSymbol,
+    getAccountSafetyBlocker: dependencies.getAccountSafetyBlocker,
+    ...createLegacyPositionReducerStopAdmissionCallbacks({ dependencies }),
+    isPostOnlyOrderCrossing,
+    isShutdownRecoverySubmissionAllowed: () => context.shutdownRecoverySubmission.allowed,
+  })
+}
+
+function createLegacyPositionReducerSubmission({ context, dependencies, latchSubmissionFailure, isPostOnlyOrderCrossing } = {}) {
   if (Object.keys(dependencies.legacyPositionReducerPairs ?? {}).length === 0) {
     return
   }
@@ -224,7 +255,7 @@ function createLegacyPositionReducerSubmission({ context, dependencies, latchSub
     onDurableSubmissionOutcome: dependencies.onOperationalStateSubmissionOutcome,
     onUnresolvedSubmission: latchStrategySubmissionFailure,
     onOrderValidationFailure: latchStrategySubmissionFailure,
-    canSubmit: context.canSubmit,
+    canSubmit: createLegacyPositionReducerSubmissionGate({ context, dependencies, isPostOnlyOrderCrossing }),
     onSellReserved: dependencies.onLegacyPositionReducerSellReserved ??
       (dependencies.legacyPositionReducerWorkflow)?.reserveSellCycle,
   })
@@ -262,6 +293,7 @@ function createConservativeEngineSubmissionContext({
     context,
     dependencies,
     latchSubmissionFailure: latchLegacyPositionReducerSubmissionFailure,
+    isPostOnlyOrderCrossing,
   })
   context.submit = makeExecuteStrategyDecision({
     broker: dependencies.broker,
