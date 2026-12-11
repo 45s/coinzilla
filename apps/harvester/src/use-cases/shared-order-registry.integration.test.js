@@ -9,12 +9,17 @@ import {
 } from "@coinzilla/entities"
 import { createAccountRuntimeRegistry } from "../application/providers/account-runtime-registry.js"
 import { createLatestTransitionEvaluator } from "../shared/bootstrap/create-latest-transition-evaluator.js"
-import { RecoveryLedger } from "../strategies/coin-grabber/conservative/domain/recovery-ledger.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
-import { conservativeStrategyPolicy } from "../strategies/coin-grabber/conservative/domain/strategy-policy.js"
-import { makeConservativeTradingEngine } from "./conservative-trading-engine.js"
-import { createLegacyPositionReducerAccountingWorkflow } from "../strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
-import { createLegacyPositionReducerStopWorkflow } from "../strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
+import {
+  RecoveryLedger,
+  conservativeStrategyPolicy,
+  makeConservativeTradingEngine,
+} from "../strategies/coin-grabber/conservative/index.js"
+import {
+  createLegacyPositionReducerAccountingWorkflow,
+  createLegacyPositionReducerStopWorkflow,
+  createLegacyPositionReducerActionAuthorizer,
+} from "../strategies/legacy-position-reducer/index.js"
 import { createHarnessBroker } from "../../test-support/conservative-trading-engine-harness.js"
 
 const baseAsset = new Asset({
