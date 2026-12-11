@@ -6,7 +6,7 @@ import { validateLegacyPositionReducerSubmissionOwnership } from "../domain/subm
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "../domain/recovery-seller-accounting-error.js"
+} from "../domain/legacy-position-reducer-accounting-error.js"
 import { createMixedSellFillReconciliation } from "../domain/mixed-sell-fill-reconciliation.js"
 import { createLegacyPositionReducerTransitionCycleState } from "./cycle-state.js"
 import {
