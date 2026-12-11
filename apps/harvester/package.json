@@ -168,7 +168,7 @@
       "src/strategies/coin-grabber/conservative/use-cases/strategy-safety-pause.integration.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.test.js",
       "src/bootstrap/user-data/create-user-data-event-safety-halt.test.js",
-      "src/bootstrap/shutdown/create-conservative-shutdown-participant.test.js",
+      "src/strategies/coin-grabber/conservative/bootstrap/create-conservative-shutdown-participant.test.js",
       "src/use-cases/errors/strategy-safety-pause-incomplete-error.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/trading-engine.multi-market.test.js",
