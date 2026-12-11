@@ -540,12 +540,12 @@
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/strategy-id-normalization.test.js",
+          "path": "test/domain/strategy-id-normalization.test.js",
           "name": "Position normalizes its strategy owner and derived identity",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/strategy-id-normalization.test.js",
+          "path": "test/domain/strategy-id-normalization.test.js",
           "name": "rejects missing, blank, and non-string strategy IDs",
           "kind": "failure"
         },
@@ -2862,7 +2862,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.test.js",
           "name": "exposes a per-BUY fee-aware SELL plan while keeping execution blocked",
           "kind": "normal"
         },
@@ -2927,27 +2927,27 @@
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.test.js",
           "name": "exposes one consolidated recovery SELL plan instead of per-BUY grid SELLs",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.test.js",
           "name": "blocks a recovery SELL whose reserved quantity rounds to exchange dust",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.test.js",
           "name": "keeps recovery sticky without authoritative completion",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.test.js",
           "name": "blocks per-BUY SELL dust instead of exposing a zero-quantity executable plan",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.test.js",
           "name": "uses the current market price for remaining lot quantity after confirmed proceeds meet its target",
           "kind": "normal"
         }
@@ -3004,17 +3004,17 @@
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.test.js",
           "name": "exposes one consolidated recovery SELL plan instead of per-BUY grid SELLs",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.test.js",
           "name": "blocks a recovery SELL whose reserved quantity rounds to exchange dust",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.test.js",
           "name": "keeps RECOVERY blocked when Portfolio inventory is empty",
           "kind": "failure"
         }
@@ -3524,12 +3524,12 @@
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.test.js",
           "name": "does not plan a duplicate GC grid SELL for a lot with an active originating-lot order",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.test.js",
           "name": "blocks GC grid SELL planning when an active SELL lacks originating-lot ownership",
           "kind": "failure"
         },
@@ -3684,12 +3684,12 @@
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.test.js",
           "name": "blocks an active GC grid SELL whose remaining quantity no longer covers its originating lot",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.test.js",
           "name": "blocks an active GC grid SELL whose limit price no longer meets the lot's net-profit requirement",
           "kind": "failure"
         },
