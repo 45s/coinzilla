@@ -3,6 +3,7 @@ import { StrategyId } from "../../domain/strategies/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
 import { createPortfolioCapabilities as createAggressivePortfolioCapabilities } from "../../use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js"
+import { createPortfolioCapabilities as createConservativePortfolioCapabilities } from "../../use-cases/strategies/coin-grabber-conservative/create-portfolio-capabilities.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "../../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 import { createLegacyPositionReducerRuntimeDispatch } from "../create-legacy-position-reducer-runtime-dispatch.js"
 import { createAccountRuntimeRegistry } from "../../application/providers/account-runtime-registry.js"
@@ -66,20 +67,38 @@ function attachPortfolioWorkflowApi({ context } = {}) {
   context.completeRecoveryCycle = (...args) => context.portfolioWorkflow.completeRecoveryCycle(...args)
 }
 
-function createAggressivePortfolioCapabilitiesFactory({ startup } = {}) {
+function createStrategyPortfolioCapabilitiesFactory({ startup } = {}) {
   return ({
     state,
     enqueueTransition,
     collectThirdAssetCommissions,
     captureThirdAssetCommissionBaselines,
+    evaluateStrategy,
     logger,
-  }) => createAggressivePortfolioCapabilities({
-    state,
-    enqueueTransition,
-    collectThirdAssetCommissions,
-    captureThirdAssetCommissionBaselines,
-    logger,
-    onCommissionAsset: startup.onCommissionAsset,
+    onOperationalStateExecutionFill,
+    onOperationalStateRecoveryCycleCompleted,
+    onOperationalStateRecoveryCycleNotCompleted,
+  }) => ({
+    ...createConservativePortfolioCapabilities({
+      state,
+      enqueueTransition,
+      collectThirdAssetCommissions,
+      captureThirdAssetCommissionBaselines,
+      evaluateStrategy,
+      logger,
+      onCommissionAsset: startup.onCommissionAsset,
+      onOperationalStateExecutionFill,
+      onOperationalStateRecoveryCycleCompleted,
+      onOperationalStateRecoveryCycleNotCompleted,
+    }),
+    ...createAggressivePortfolioCapabilities({
+      state,
+      enqueueTransition,
+      collectThirdAssetCommissions,
+      captureThirdAssetCommissionBaselines,
+      logger,
+      onCommissionAsset: startup.onCommissionAsset,
+    }),
   })
 }
 
@@ -116,7 +135,7 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
         logger: startup.logger,
         strategyId: StrategyId.COIN_GRABBER,
       }),
-      createPortfolioCapabilities: createAggressivePortfolioCapabilitiesFactory({ startup }),
+      createPortfolioCapabilities: createStrategyPortfolioCapabilitiesFactory({ startup }),
       onCommissionAsset: startup.onCommissionAsset,
       onOperationalStateExecutionFill: startup.onOperationalStateExecutionFill,
       onOperationalStateRecoveryCycleCompleted: startup.onOperationalStateRecoveryCycleCompleted,
