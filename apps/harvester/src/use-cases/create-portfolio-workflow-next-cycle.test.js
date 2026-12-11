@@ -5,7 +5,7 @@ import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
 import { evaluateConservativeStrategy } from "../domain/strategies/conservative/strategy.js"
-import { createPortfolioWorkflow } from "./create-portfolio-workflow.js"
+import { createConservativePortfolioWorkflow } from "../../test-support/conservative-portfolio-workflow.js"
 
 const baseAsset = new Asset({
   id: "asset:BTC",
@@ -132,7 +132,7 @@ function createNextCycleWorkflow() {
       strategyId: StrategyId.COIN_GRABBER,
     }).ledger
   return {
-    workflow: createPortfolioWorkflow({
+    workflow: createConservativePortfolioWorkflow({
       evaluateStrategy: () => ({ action: "NO_ACTION" }),
       logger: {},
       initialPortfolio,

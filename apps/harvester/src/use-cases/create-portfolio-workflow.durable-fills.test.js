@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
-import { createPortfolioWorkflow } from "./create-portfolio-workflow.js"
+import { createConservativePortfolioWorkflow } from "../../test-support/conservative-portfolio-workflow.js"
 
 const baseAsset = new Asset({ id: "doge",
 code: "DOGE" })
@@ -29,7 +29,7 @@ asset: quoteAsset }),
 
 test("commits the durable fill before publishing the new Portfolio and RecoveryLedger", async () => {
   const order = []
-  const workflow = createPortfolioWorkflow({
+  const workflow = createConservativePortfolioWorkflow({
     evaluateStrategy: () => ({ actions: [] }),
     logger: {},
     onOperationalStateExecutionFill: async ({ fill: received }) => {
@@ -49,7 +49,7 @@ data: { durable: true } }
 })
 
 test("does not mutate Portfolio or RecoveryLedger when the durable fill append fails", async () => {
-  const workflow = createPortfolioWorkflow({
+  const workflow = createConservativePortfolioWorkflow({
     evaluateStrategy: () => ({ actions: [] }),
     logger: {},
     onOperationalStateExecutionFill: async () => ({
@@ -91,7 +91,7 @@ asset: quoteAsset }),
     commissionStatus: "COMPLETE",
   })
   const order = []
-  const workflow = createPortfolioWorkflow({
+  const workflow = createConservativePortfolioWorkflow({
     evaluateStrategy: () => ({ actions: [] }),
     logger: {},
     onCommissionAsset: async ({ assetId, assetCode }) => {

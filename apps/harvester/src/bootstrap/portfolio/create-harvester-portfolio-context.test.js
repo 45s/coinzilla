@@ -57,6 +57,10 @@ test("exposes Portfolio and account snapshot APIs from the composed account cont
     context.portfolioWorkflow.getPortfolio(),
     "The runtime Portfolio API must delegate to the account-owned Portfolio workflow",
   )
+  assert.equal(typeof context.portfolioWorkflow.getRecoveryLedger, "function")
+  assert.equal(typeof context.portfolioWorkflow.updateTradingAccounting, "function")
+  assert.equal(typeof context.portfolioWorkflow.completeRecoveryCycle, "function")
+  assert.equal(typeof context.portfolioWorkflow.updateAggressiveTradingAccounting, "function")
   assert.equal(
     context.getAccountSnapshot(),
     accountSnapshot,
