@@ -334,6 +334,34 @@ function createLegacyPositionReducerSubmissionContextFixture() {
   }
 }
 
+nodeTest("rejects LPR submission composition without a durable STOP workflow", () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  fixture.context.dependencies.legacyPositionReducerStopWorkflow = {}
+
+  assert.throws(
+    () => createConservativeEngineSubmissionContext({
+      context: fixture.context,
+      isPostOnlyOrderCrossing: () => false,
+      latchLegacyPositionReducerSubmissionFailure: async () => ({ ok: true, data: { durable: true } }),
+    }),
+    /requires the durable STOP workflow/,
+    "LPR order submission must not compose without a durable STOP workflow.",
+  )
+})
+
+nodeTest("rejects LPR submission composition without a durable STOP failure handler", () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+
+  assert.throws(
+    () => createConservativeEngineSubmissionContext({
+      context: fixture.context,
+      isPostOnlyOrderCrossing: () => false,
+    }),
+    /requires the durable STOP failure handler/,
+    "LPR order submission must not compose without its durable STOP failure handler.",
+  )
+})
+
 nodeTest("composes the durable LPR submitter and latches the supplied STOP workflow when SELL reservation fails", async () => {
   const fixture = createLegacyPositionReducerSubmissionContextFixture()
   const latched = []
