@@ -304,7 +304,10 @@
       "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-portfolio-capabilities.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-trading-accounting-workflow.test.js",
-      "src/use-cases/strategies/coin-grabber-conservative/create-recovery-cycle-workflow.test.js"
+      "src/use-cases/strategies/coin-grabber-conservative/create-recovery-cycle-workflow.test.js",
+      "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.test.js",
+      "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.test.js",
+      "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.test.js"
     ]
   },
   "scripts": {
