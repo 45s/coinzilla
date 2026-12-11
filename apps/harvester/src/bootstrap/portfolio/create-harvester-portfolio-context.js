@@ -102,6 +102,28 @@ function createStrategyPortfolioCapabilitiesFactory({ startup } = {}) {
   })
 }
 
+function assertStrategyPortfolioCapabilities({ portfolioWorkflow } = {}) {
+  const requiredCapabilities = [
+    "getRecoveryLedger",
+    "updateTradingAccounting",
+    "completeRecoveryCycle",
+    "updateAggressiveTradingAccounting",
+    "getAggressiveInventoryBasisLedger",
+    "getAggressiveGridState",
+    "transitionAggressiveGridState",
+    "reconcileAggressiveGridBuyOrderTerminal",
+    "reconcileAggressiveGridSellOrderTerminal",
+  ]
+  const missingCapabilities = requiredCapabilities.filter(
+    (capability) => typeof portfolioWorkflow?.[capability] !== "function",
+  )
+  if (missingCapabilities.length > 0) {
+    throw new TypeError(
+      `Harvester Portfolio composition is missing strategy capabilities: ${missingCapabilities.join(", ")}`,
+    )
+  }
+}
+
 export function createHarvesterPortfolioContext({ startup } = {}) {
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
     tradingMode: startup.tradingMode,
@@ -144,6 +166,7 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
     recoveredState: accountRuntime.state,
     marketMetadata: accountRuntime.marketMetadata,
   }
+  assertStrategyPortfolioCapabilities({ portfolioWorkflow: context.portfolioWorkflow })
   attachPortfolioWorkflowApi({ context })
   context.getMarketMetadata = ({ symbol } = {}) => context.marketMetadata.get(symbol)
   context.getAccountSnapshot = () => startup.accountSnapshotManagerRef.current?.getAccountSnapshot()
