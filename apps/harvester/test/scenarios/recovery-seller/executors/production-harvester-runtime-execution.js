@@ -306,6 +306,9 @@ function createBuyFill({ order, quoteAsset, baseAsset }) {
     tradeId: "hsr-recovery-seller-initial-buy-fill",
     brokerOrderId: order.brokerOrderId,
     clientOrderId: order.clientOrderId,
+    providerInstanceId: order.providerInstanceId,
+    providerType: order.providerType,
+    accountId: order.accountId,
     market: order.market,
     side: "BUY",
     price: new Money({
