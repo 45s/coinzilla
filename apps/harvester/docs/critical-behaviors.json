@@ -3151,7 +3151,11 @@
         "src/use-cases/execute-strategy-decision.js",
         "src/use-cases/order-event-workflow.js",
         "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js"
+        "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.js"
       ],
       "tests": [
         {
@@ -3230,8 +3234,33 @@
           "kind": "failure"
         },
         {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.test.js",
+          "name": "exposes Aggressive fill-accounting and inventory-basis operations",
+          "kind": "normal"
+        },
+        {
           "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
-          "name": "exposes Aggressive accounting and inventory operations from the composed Portfolio capabilities",
+          "name": "exposes all strategy-owned Aggressive Portfolio capabilities",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "name": "rejects missing shared Portfolio application ports",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js",
+          "name": "keeps Aggressive terminal-order replay state isolated by account",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js",
+          "name": "uses an explicitly supplied terminal-order registry",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.test.js",
+          "name": "exposes Aggressive grid BUY and SELL terminal-reconciliation operations",
           "kind": "normal"
         }
       ],
@@ -3261,7 +3290,11 @@
         "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.js",
         "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js",
         "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js"
+        "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -3681,13 +3714,38 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.test.js",
           "name": "serializes immutable Aggressive grid transitions through the account queue",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.test.js",
           "name": "isolates Aggressive grid state by account and rejects invalid transition identity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js",
+          "name": "keeps Aggressive terminal-order replay state isolated by account",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js",
+          "name": "uses an explicitly supplied terminal-order registry",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.test.js",
+          "name": "exposes Aggressive grid BUY and SELL terminal-reconciliation operations",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "name": "exposes all strategy-owned Aggressive Portfolio capabilities",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "name": "rejects missing shared Portfolio application ports",
           "kind": "failure"
         }
       ],
