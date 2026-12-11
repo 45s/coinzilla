@@ -1148,3 +1148,8 @@ Exact-head Windows Scenario Runner and Harvester startup regressions exposed one
 ## 2026-12-11 public evaluator export correction
 
 The Windows production-flow scenario runner then exposed an ESM named-export mismatch: shared composition requested the Conservative implementation's private symbol name from its public index, while the index intentionally exposes the normalized `createLatestTransitionEvaluator` contract. Shared composition now imports that public symbol under its local Conservative alias. This preserves the strategy public API and changes no decision policy or trading behavior.
+
+
+## 2026-12-11 multi-market fixture boundary correction
+
+The Windows HSR inventory identified the shared-account quote-reservation executor's dependency on the Conservative multi-market test harness. That harness now composes the Conservative engine through its public strategy entrypoint and injects the shared public transition evaluator. This keeps the account-wide reservation regression on the real shared composition contract; it does not change quote allocation, Portfolio serialization, or trading policy.

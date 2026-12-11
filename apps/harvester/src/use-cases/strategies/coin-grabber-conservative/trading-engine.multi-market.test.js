@@ -25,8 +25,11 @@ import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { makeVolatilityProtectionWorkflow } from "../../volatility-protection-workflow.js"
 import { RecoveryLedger } from "../../../domain/strategies/conservative/recovery-ledger.js"
-import { makeConservativeTradingEngine } from "./trading-engine.js"
-import { conservativeStrategyPolicy } from "../../../domain/strategies/conservative/strategy-policy.js"
+import {
+  conservativeStrategyPolicy,
+  makeConservativeTradingEngine,
+} from "../../../strategies/coin-grabber/conservative/index.js"
+import { createLatestTransitionEvaluator } from "../../../shared/bootstrap/create-latest-transition-evaluator.js"
 
 const quoteAsset = new Asset({ id: "asset:USDT",
 code: "USDT" })
@@ -318,6 +321,7 @@ function createHarnessEngine({
   eventPublisher,
 } = {}) {
   return makeConservativeTradingEngine({
+    createLatestTransitionEvaluator,
     broker,
     strategyPolicy,
     appConfig,
