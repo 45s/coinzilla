@@ -1,14 +1,14 @@
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import { addDecimal, compareDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { createAggressiveSellAllocationFingerprint } from "../../../strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js"
-import { resolveAggressiveSellFillAllocations } from "../../../strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.js"
-import { createFillFingerprint } from "../../../domain/fills/fill-fingerprint.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { createAggressiveSellAllocationFingerprint } from "../domain/aggressive-inventory-basis.js"
+import { resolveAggressiveSellFillAllocations } from "../domain/resolve-aggressive-sell-fill-allocations.js"
+import { createFillFingerprint } from "../../../../domain/fills/fill-fingerprint.js"
 import {
   closeAggressiveGridActiveLot,
   markAggressiveGridBuySubmitted,
   releaseAggressiveGridBuyReservation,
-} from "../../../strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js"
+} from "../domain/aggressive-grid-runtime-state.js"
 import { getAggressiveInventoryBasisLedgers, getAggressiveGridStates } from "./create-grid-state-workflow.js"
 import {
   resolveAggressiveGridTerminalOrderReplay,

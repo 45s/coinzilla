@@ -1,11 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Portfolio } from "../../../domain/portfolio/portfolio.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import {
   captureAggressiveGridAnchor,
   reconcileAggressiveGridRuntimeState,
   reserveAggressiveGridBuy,
-} from "../../../strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js"
+} from "../domain/aggressive-grid-runtime-state.js"
 import { createAggressiveGridStateWorkflow } from "./create-grid-state-workflow.js"
 
 function createStateWorkflow() {

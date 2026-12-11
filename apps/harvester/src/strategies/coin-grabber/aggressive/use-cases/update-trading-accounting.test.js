@@ -1,12 +1,12 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
-import { Portfolio } from "../../../domain/portfolio/portfolio.js"
-import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import {
   createAggressiveInventoryBasisLedger,
   getAggressiveInventorySnapshot,
-} from "../../../strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js"
+} from ../domain/aggressive-inventory-basis.js"
 import { updateAggressiveTradingAccounting } from "./update-trading-accounting.js"
 
 const baseAsset = new Asset({

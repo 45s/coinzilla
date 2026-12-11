@@ -55,7 +55,7 @@
     "src/use-cases/resolve-user-data-account-blockers.js",
     "src/use-cases/restore-harvester-journal-state.js",
     "src/use-cases/restore-harvester-operational-state.js",
-    "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.js",
+    "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.js",
     "src/use-cases/strategies/recovery-seller/create-stop-workflow.js",
     "src/use-cases/strategies/recovery-seller/resolve-stop.js",
     "src/use-cases/update-aggressive-trading-accounting.js"
@@ -679,7 +679,7 @@
         "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-context.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-engine-evaluation-context.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-market-book.js",
-        "src/use-cases/get-strategy-evaluation-gate.js",
+        "src/shared/application/get-strategy-evaluation-gate.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-latest-transition-evaluator.js"
       ],
       "integrationRequired": true,
@@ -985,12 +985,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/get-strategy-evaluation-gate.test.js",
+          "path": "src/shared/application/get-strategy-evaluation-gate.test.js",
           "name": "closes ordinary evaluation while the shutdown BUY gate is latched",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/get-strategy-evaluation-gate.test.js",
+          "path": "src/shared/application/get-strategy-evaluation-gate.test.js",
           "name": "allows only managed shutdown recovery through its own pause",
           "kind": "normal"
         },
@@ -1016,7 +1016,7 @@
         "src/domain/strategies/conservative/recovery-completion.js",
         "src/domain/orders/sell-price.js",
         "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.js",
-        "src/use-cases/create-latest-transition-evaluator.js"
+        "src/shared/bootstrap/create-latest-transition-evaluator.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1106,7 +1106,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
           "name": "re-evaluates Conservative policy after successful constrained-dust completion",
           "kind": "normal"
         }
@@ -1576,7 +1576,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
           "name": "does not refresh startup filters by elapsed time before recovery SELL and dust evaluation",
           "kind": "normal"
         }
@@ -3150,12 +3150,12 @@
         "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.js",
         "src/use-cases/execute-strategy-decision.js",
         "src/use-cases/order-event-workflow.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.js"
+        "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-fill-accounting-workflow.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-state-workflow.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-order-state.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.js"
       ],
       "tests": [
         {
@@ -3164,12 +3164,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.test.js",
           "name": "applies a GC BUY fill to its own Portfolio position and per-BUY basis ledger atomically",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.test.js",
           "name": "rejects a GC SELL without explicit allocations without changing either projection",
           "kind": "failure"
         },
@@ -3214,12 +3214,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.test.js",
           "name": "rejects invalid accounting inputs before creating either projection",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.test.js",
           "name": "rejects a GC Portfolio whose active quantity disagrees with the per-BUY basis ledger",
           "kind": "failure"
         },
@@ -3234,32 +3234,32 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-fill-accounting-workflow.test.js",
           "name": "exposes Aggressive fill-accounting and inventory-basis operations",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.test.js",
           "name": "exposes all strategy-owned Aggressive Portfolio capabilities",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.test.js",
           "name": "rejects missing shared Portfolio application ports",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-order-state.test.js",
           "name": "keeps Aggressive terminal-order replay state isolated by account",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-order-state.test.js",
           "name": "uses an explicitly supplied terminal-order registry",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.test.js",
           "name": "exposes Aggressive grid BUY and SELL terminal-reconciliation operations",
           "kind": "normal"
         }
@@ -3280,21 +3280,21 @@
       "sourceModules": [
         "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js",
         "src/bootstrap/start-harvester.js",
-        "src/use-cases/create-latest-transition-evaluator.js",
+        "src/shared/bootstrap/create-latest-transition-evaluator.js",
         "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
         "src/bootstrap/harvester-trading-engine-composition.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-buy-plans.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-buy-plans.js",
         "src/use-cases/order-event-workflow.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-sell-plans.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-sell-plans.js",
         "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.js",
-        "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.js"
+        "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.js",
+        "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-latest-transition-evaluator.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-fill-accounting-workflow.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-state-workflow.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-order-state.js",
+        "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -3414,17 +3414,17 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
           "name": "routes GC symbols through an isolated evaluator with GC-owned orders and account grid state",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
           "name": "keeps GC shutdown recovery evaluation available behind the normal BUY shutdown gate",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
           "name": "rejects GC execution routes that overlap Conservative or Legacy Position Reducer",
           "kind": "failure"
         },
@@ -3444,17 +3444,17 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-buy-plans.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-buy-plans.test.js",
           "name": "submits a reserved GC grid BUY and records the canonical broker order ID",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-buy-plans.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-buy-plans.test.js",
           "name": "retains the GC grid BUY reservation when broker submission outcome is unknown",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-buy-plans.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-buy-plans.test.js",
           "name": "fails closed when a submitted GC BUY acknowledgement has no canonical brokerOrderId",
           "kind": "failure"
         },
@@ -3489,37 +3489,37 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-sell-plans.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-sell-plans.test.js",
           "name": "submits each GC grid SELL with its originating BUY Fill ownership",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-sell-plans.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-sell-plans.test.js",
           "name": "does not submit grid SELLs when another safety blocker exists",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-sell-plans.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-sell-plans.test.js",
           "name": "does not submit when every lot already has an active SELL order",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-sell-plans.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-sell-plans.test.js",
           "name": "does not submit BUY orders after the shared executor defers a grid SELL",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-sell-plans.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-sell-plans.test.js",
           "name": "fails closed and pauses when a submitted grid SELL has no canonical broker order ID",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-sell-plans.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-sell-plans.test.js",
           "name": "does not submit a grid SELL with zero quantity or missing price",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-sell-plans.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-sell-plans.test.js",
           "name": "requires the shared strategy order executor",
           "kind": "failure"
         },
@@ -3534,12 +3534,12 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
           "name": "submits originating-lot GRID SELL orders before additional GC grid BUYs",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
           "name": "does not submit additional GC grid BUYs when the originating-lot SELL is deferred",
           "kind": "failure"
         },
@@ -3569,17 +3569,17 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
           "name": "keeps GC SELL coverage active while shutdown closes new BUY admission",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
           "name": "suppresses GC BUY plans during operator BUY pause without blocking originating-lot SELLs",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
           "name": "persists the GC RECOVERY transition so later evaluations cannot return to GRID",
           "kind": "normal"
         },
@@ -3599,87 +3599,87 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "stops only GC BUY admission, cancels GC BUYs and verifies per-lot SELL coverage",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "keeps the GC STOP latch closed when any remaining lot lacks SELL coverage",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "refuses to resume GC BUY admission while inventory or owned orders remain",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "resumes GC only after all inventory, reservations and owned orders are empty",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "blocks GC STOP completion while sticky recovery requires consolidated SELL execution",
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/shutdown/create-aggressive-shutdown-participant.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.test.js",
           "name": "registers GC shutdown independently and stops each configured market",
           "kind": "normal"
         },
         {
-          "path": "src/bootstrap/shutdown/create-aggressive-shutdown-participant.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.test.js",
           "name": "keeps shutdown blocked when a GC market cannot prove originating-lot SELL coverage",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
           "name": "suppresses GC BUY plans after an independent GC STOP latch while preserving SELL coverage",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "allows GC shutdown in RECOVERY after all inventory and orders are reconciled",
           "kind": "normal"
         },
         {
-          "path": "src/bootstrap/shutdown/create-aggressive-shutdown-participant.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.test.js",
           "name": "blocks process shutdown while GC inventory remains despite valid per-lot SELL coverage",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "fails closed when a GC inventory basis ledger belongs to another market",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "fails closed when a GC inventory basis lot has a negative remaining quantity",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "rejects incomplete GC STOP dependencies and invalid market requests",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "fails closed when GC grid state or BUY reservations are not reconciled",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "fails closed for unresolved GC orders and BUY orders that survive cancellation",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "does not continue GC STOP reconciliation after BUY cancellation fails",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "rejects GC RESUME while the grid remains in RECOVERY even without inventory",
           "kind": "failure"
         },
@@ -3694,57 +3694,57 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "keeps GC STOP blocked when the latest production evaluation cannot prove complete SELL coverage",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
           "name": "invalidates GC STOP coverage when a late SELL fill changes the canonical order after evaluation",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-latest-transition-evaluator.test.js",
           "name": "skips symbols without an enabled Aggressive execution route",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-latest-transition-evaluator.test.js",
           "name": "rejects an Aggressive route that overlaps a Conservative market",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-state-workflow.test.js",
           "name": "serializes immutable Aggressive grid transitions through the account queue",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-state-workflow.test.js",
           "name": "isolates Aggressive grid state by account and rejects invalid transition identity",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-order-state.test.js",
           "name": "keeps Aggressive terminal-order replay state isolated by account",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-order-state.test.js",
           "name": "uses an explicitly supplied terminal-order registry",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.test.js",
           "name": "exposes Aggressive grid BUY and SELL terminal-reconciliation operations",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.test.js",
           "name": "exposes all strategy-owned Aggressive Portfolio capabilities",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "path": "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.test.js",
           "name": "rejects missing shared Portfolio application ports",
           "kind": "failure"
         }
@@ -4867,7 +4867,7 @@
       }
     },
     {
-      "path": "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js",
+      "path": "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.js",
       "baseline": {
         "lines": 93.18,
         "branches": 75,
@@ -6328,7 +6328,7 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
-      "path": "src/use-cases/create-latest-transition-evaluator.js",
+      "path": "src/shared/bootstrap/create-latest-transition-evaluator.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -6433,7 +6433,7 @@
       }
     },
     {
-      "path": "src/use-cases/get-strategy-evaluation-gate.js",
+      "path": "src/shared/application/get-strategy-evaluation-gate.js",
       "baseline": {
         "lines": 100,
         "branches": 97.14,
@@ -6625,7 +6625,7 @@
       }
     },
     {
-      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.js",
+      "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-fill-accounting-workflow.js",
       "baseline": {
         "lines": 89.29,
         "branches": 78.43,
@@ -6640,7 +6640,7 @@
       "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037."
     },
     {
-      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.js",
+      "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-state-workflow.js",
       "baseline": {
         "lines": 95.45,
         "branches": 93.55,
@@ -6660,7 +6660,7 @@
       }
     },
     {
-      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.js",
+      "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-order-state.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -6675,7 +6675,7 @@
       "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037."
     },
     {
-      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.js",
+      "path": "src/strategies/coin-grabber/aggressive/use-cases/create-grid-terminal-reconciliation-workflow.js",
       "baseline": {
         "lines": 96.05,
         "branches": 85.92,
@@ -6695,7 +6695,7 @@
       }
     },
     {
-      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js",
+      "path": "src/strategies/coin-grabber/aggressive/use-cases/create-latest-transition-evaluator.js",
       "baseline": {
         "lines": 91.38,
         "branches": 77.78,
@@ -6710,7 +6710,7 @@
       "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
     },
     {
-      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js",
+      "path": "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.js",
       "baseline": {
         "lines": 93.14,
         "branches": 83.83,
@@ -6725,7 +6725,7 @@
       "baselineSource": "Measured from exact PR #2117 Test Coverage run 48690313495, Harvester job 149663805271. The run exposed an unrelated pre-existing submit-transition.js branch-floor gap; this module's measured coverage is 93.14% lines, 83.83% branches and 100.00% functions."
     },
     {
-      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.js",
+      "path": "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.js",
       "baseline": {
         "lines": 88.41,
         "branches": 68.42,
@@ -6743,7 +6743,7 @@
       }
     },
     {
-      "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-buy-plans.js",
+      "path": "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-buy-plans.js",
       "baseline": {
         "lines": 96.1,
         "branches": 93.06,
@@ -6761,7 +6761,7 @@
       }
     },
     {
-      "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-sell-plans.js",
+      "path": "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-sell-plans.js",
       "baseline": {
         "lines": 91.16,
         "branches": 83.33,
@@ -6779,7 +6779,7 @@
       }
     },
     {
-      "path": "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.js",
+      "path": "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.js",
       "baseline": {
         "lines": 98.45,
         "branches": 88.24,

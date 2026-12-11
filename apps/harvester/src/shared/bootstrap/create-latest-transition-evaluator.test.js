@@ -7,10 +7,10 @@ import {
   createAggressiveGridRuntimeState,
   enterAggressiveGridRecovery,
   reconcileAggressiveGridRuntimeState,
-} from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
-import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
+} from "../../strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js"
+import { StrategyId } from "../domain/strategy-ids.js"
+import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
+import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 
 const test = (...args) => {
   const [name, ...testArgs] = args

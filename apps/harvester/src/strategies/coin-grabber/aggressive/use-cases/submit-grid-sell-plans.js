@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
 function createAggressiveGridSellIntents({ sellPlans, marketId } = {}) {
   return sellPlans.map((plan) => {

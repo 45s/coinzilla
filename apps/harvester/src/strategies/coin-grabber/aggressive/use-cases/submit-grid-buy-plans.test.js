@@ -4,8 +4,8 @@ import {
   captureAggressiveGridAnchor,
   createAggressiveGridRuntimeState,
   reconcileAggressiveGridRuntimeState,
-} from "../../../strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js"
-import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+} from "../domain/aggressive-grid-runtime-state.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { submitAggressiveGridBuyPlans } from "./submit-grid-buy-plans.js"
 
 function createGridState() {

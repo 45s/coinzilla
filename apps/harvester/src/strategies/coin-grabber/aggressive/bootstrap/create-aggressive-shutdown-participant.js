@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
 function createMarketSafetySnapshot({ symbol, result } = {}) {
   const safe = result?.ok === true && result.data?.safeToShutdown === true

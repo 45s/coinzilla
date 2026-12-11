@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Portfolio } from "../../../domain/portfolio/portfolio.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { createAggressiveGridFillAccountingWorkflow } from "./create-grid-fill-accounting-workflow.js"
 
 test("exposes Aggressive fill-accounting and inventory-basis operations", () => {

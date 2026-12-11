@@ -1,14 +1,14 @@
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { evaluateAggressiveStrategy } from "../../../strategies/coin-grabber/aggressive/domain/aggressive-strategy.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { evaluateAggressiveStrategy } from "../domain/aggressive-strategy.js"
 import { submitAggressiveGridBuyPlans } from "./submit-grid-buy-plans.js"
 import { submitAggressiveGridSellPlans } from "./submit-grid-sell-plans.js"
 import {
   captureAggressiveGridAnchor,
   enterAggressiveGridRecovery,
   reconcileAggressiveGridRuntimeState,
-} from "../../../strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js"
-import { getEvaluationGateResult } from "../../get-strategy-evaluation-gate.js"
+} from "../domain/aggressive-grid-runtime-state.js"
+import { getEvaluationGateResult } from "../../../../shared/application/get-strategy-evaluation-gate.js"
 
 function getAggressiveMarketRuleAmount({ tradingRules, type } = {}) {
   return tradingRules?.constraints?.find((constraint) =>

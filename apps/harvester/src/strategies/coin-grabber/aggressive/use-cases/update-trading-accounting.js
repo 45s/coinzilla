@@ -1,11 +1,11 @@
 import { Fill } from "@coinzilla/entities"
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { Portfolio } from "../../../domain/portfolio/portfolio.js"
-import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import {
   applyAggressiveInventoryFill,
   getAggressiveInventorySnapshot,
-} from "../../../strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js"
+} from ../domain/aggressive-inventory-basis.js"
 
 function validateAggressiveAccountingInputs({
   portfolio,

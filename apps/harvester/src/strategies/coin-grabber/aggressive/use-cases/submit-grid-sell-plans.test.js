@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../domain/strategies/strategy-ids.js"
 import { submitAggressiveGridSellPlans } from "./submit-grid-sell-plans.js"
 
 const context = {

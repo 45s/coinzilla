@@ -5,7 +5,7 @@ import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workfl
 import {
   assertStrategyPortfolioCapabilities,
   createStrategyPortfolioCapabilitiesFactory,
-} from "./create-strategy-portfolio-capabilities-factory.js"
+} from "../../shared/bootstrap/create-strategy-portfolio-capabilities-factory.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "../../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 import { createLegacyPositionReducerRuntimeDispatch } from "../create-legacy-position-reducer-runtime-dispatch.js"
 import { createAccountRuntimeRegistry } from "../../application/providers/account-runtime-registry.js"
