@@ -6,11 +6,11 @@ import {
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "../../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
+} from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 import {
   getLegacyPositionRecord,
   createAdditionalTrackedBaseQuantity,
-} from "../../../../domain/strategies/recovery-seller/legacy-accounting-state.js"
+} from "../../../domain/strategies/recovery-seller/legacy-accounting-state.js"
 import { createLegacyPositionReducerSnapshotCycleState } from "./cycle-state.js"
 import { calculateLegacyPositionReducerBuyExecutionVwap } from "./helpers/legacy-position-reducer-buy-execution-calculations.js"
 import { calculateLegacyPositionReducerPendingBuyCommitment } from "./helpers/legacy-position-reducer-order-commitments.js"

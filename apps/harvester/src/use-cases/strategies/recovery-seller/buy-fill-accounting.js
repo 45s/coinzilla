@@ -1,11 +1,11 @@
 /** Canonical LPR BUY fill attribution and durable-before-publish accounting. */
 import { Fill } from "@coinzilla/entities"
 import { addDecimal } from "@coinzilla/utils"
-import { StrategyId } from "../../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "../../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
+} from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 import {
   assertCanonicalLegacyPositionReducerBuyFillQuantities,
   isLegacyPositionReducerBuyExecutionIdentityCompatible,
