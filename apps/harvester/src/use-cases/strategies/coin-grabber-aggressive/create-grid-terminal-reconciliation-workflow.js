@@ -1,22 +1,16 @@
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
-import { addDecimal, compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
+import { addDecimal, compareDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import {
-  createAggressiveInventoryBasisLedger,
-  createAggressiveSellAllocationFingerprint,
-} from "../../../domain/strategies/aggressive/aggressive-inventory-basis.js"
+import { createAggressiveSellAllocationFingerprint } from "../../../domain/strategies/aggressive/aggressive-inventory-basis.js"
 import { resolveAggressiveSellFillAllocations } from "../../../domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js"
+import { createFillFingerprint } from "../../../domain/fills/fill-fingerprint.js"
 import {
   closeAggressiveGridActiveLot,
-  createAggressiveGridRuntimeState,
   markAggressiveGridBuySubmitted,
-  recordAggressiveGridBuyFill,
   releaseAggressiveGridBuyReservation,
 } from "../../../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
-import { createPositionLogSummary } from "../../../application/logging/trading-state-log-summary.js"
 import { getAggressiveInventoryBasisLedgers, getAggressiveGridStates } from "./create-grid-state-workflow.js"
 import {
-  getAggressiveGridTerminalOrders,
   resolveAggressiveGridTerminalOrderReplay,
 } from "./create-grid-terminal-order-state.js"
 

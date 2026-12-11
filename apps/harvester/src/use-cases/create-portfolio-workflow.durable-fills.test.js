@@ -66,9 +66,17 @@ test("does not mutate Portfolio or RecoveryLedger when the durable fill append f
   assert.equal(workflow.getRecoveryLedger({ marketId: market.id }), undefined, "No empty recovery ledger should be published when the durable fill barrier fails.")
 })
 
-function createThirdAssetCommissionCallbacks({ feeAsset, feeFill, order, getPortfolio }) {
+function createThirdAssetCommissionCallbacks({
+  feeAsset,
+  feeFill,
+  order,
+  getPortfolio,
+}) {
   return {
-    onCommissionAsset: async ({ assetId, assetCode }) => {
+    onCommissionAsset: async ({
+      assetId,
+      assetCode,
+    }) => {
       order.push("baseline")
       assert.deepEqual(
         {

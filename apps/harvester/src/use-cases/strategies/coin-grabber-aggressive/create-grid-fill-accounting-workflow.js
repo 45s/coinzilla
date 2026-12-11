@@ -1,23 +1,17 @@
-import { CanonicalOrder, Fill } from "@coinzilla/entities"
-import { addDecimal, compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
+import { CanonicalOrder } from "@coinzilla/entities"
+import { subtractDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import {
-  createAggressiveInventoryBasisLedger,
-  createAggressiveSellAllocationFingerprint,
-} from "../../../domain/strategies/aggressive/aggressive-inventory-basis.js"
-import { resolveAggressiveSellFillAllocations } from "../../../domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js"
-import { createFillFingerprint } from "../../../domain/fills/fill-fingerprint.js"
-import {
-  createAggressiveGridRuntimeState,
-  markAggressiveGridBuySubmitted,
-  recordAggressiveGridBuyFill,
-  releaseAggressiveGridBuyReservation,
-} from "../../../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
+import { createAggressiveInventoryBasisLedger } from "../../../domain/strategies/aggressive/aggressive-inventory-basis.js"
+import { recordAggressiveGridBuyFill } from "../../../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { createPositionLogSummary } from "../../../application/logging/trading-state-log-summary.js"
 import { updateAggressiveTradingAccounting as applyAggressiveTradingAccounting } from "./update-trading-accounting.js"
 import { getAggressiveInventoryBasisLedgers, getAggressiveGridStates } from "./create-grid-state-workflow.js"
 
-function isAggressiveGridBuyFill({ fill, order, ownership } = {}) {
+function isAggressiveGridBuyFill({
+  fill,
+  order,
+  ownership,
+} = {}) {
   return fill.side === "BUY" && (order !== undefined || ownership !== undefined)
 }
 
