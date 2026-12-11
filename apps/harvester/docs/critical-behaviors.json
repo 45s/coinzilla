@@ -5729,7 +5729,7 @@
         "functions": 95
       },
       "latestObserved": {
-        "lines": 93.21,
+        "lines": 93.39,
         "branches": 84.88,
         "functions": 100
       },
@@ -7262,7 +7262,12 @@
         "functions": 95
       },
       "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
-      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy.",
+      "latestObserved": {
+        "lines": 100,
+        "branches": 98.18,
+        "functions": 100
+      }
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
@@ -7746,19 +7751,19 @@
     ]
   },
   "latestCoverageMeasurement": {
-    "measuredAt": "2026-12-11T03:58:10Z",
-    "branch": "refactor/harvester/recovery-seller-accounting-helpers-2106",
-    "prHeadSha": "8fb94d46f6648142634b746678a84b99a891fcdd",
-    "baseDevelopSha": "6847f46e1b89dc68b04812edcf00b9cdc84e937f",
-    "workflowRunId": 48709438691,
-    "harvesterJobId": 149728825461,
+    "measuredAt": "2026-12-11T06:37:05Z",
+    "branch": "refactor/ddd06-layer-fitness-broker-contracts",
+    "prHeadSha": "4015b64f21f9bcc2ff398cff347389bf041a3f60",
+    "baseDevelopSha": "9b1566a3e9c725f74be1aab5eecef75aa437d13f",
+    "workflowRunId": 48729351709,
+    "harvesterJobId": 149794749858,
     "aggregate": {
-      "lines": 91.59,
-      "branches": 85.38,
-      "functions": 96.54
+      "lines": 91.6,
+      "branches": 85.4,
+      "functions": 96.51
     },
-    "checkedCriticalModuleCount": 173,
+    "checkedCriticalModuleCount": 178,
     "gatePassed": true,
-    "note": "Exact synchronized PR #2118 head passed the Harvester critical-module coverage gate for all 173 modules. The read-only Binance TESTNET integration step was skipped by CI policy; no LIVE or TESTNET exchange writes were performed."
+    "note": "Exact PR #2119 code head 4015b64f21f9bcc2ff398cff347389bf041a3f60 passed the Harvester critical-module coverage gate for all 178 modules. The following commit updates only this measurement metadata; production source and tests are unchanged. The read-only Binance TESTNET integration was skipped by CI policy; no LIVE or TESTNET exchange writes were performed."
   }
 }
