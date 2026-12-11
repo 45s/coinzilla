@@ -57,6 +57,28 @@ const createWorkflow = (options = {}) => createPortfolioWorkflow({
   }),
 })
 
+test("keeps the shared Portfolio workflow strategy-neutral until capabilities are composed", () => {
+  const workflow = createPortfolioWorkflow({ logger: {} })
+
+  for (const capability of [
+    "getRecoveryLedger",
+    "updateTradingAccounting",
+    "completeRecoveryCycle",
+    "updateAggressiveTradingAccounting",
+    "getAggressiveInventoryBasisLedger",
+    "getAggressiveGridState",
+    "transitionAggressiveGridState",
+    "reconcileAggressiveGridBuyOrderTerminal",
+    "reconcileAggressiveGridSellOrderTerminal",
+  ]) {
+    assert.equal(
+      workflow[capability],
+      undefined,
+      `The shared Portfolio workflow must not own ${capability}.`,
+    )
+  }
+})
+
 const createFilledSellOrder = ({
   clientOrderId = "completed-recovery-sell",
   brokerOrderId = "broker-completed-recovery-sell",
