@@ -3,6 +3,8 @@ import assert from "node:assert/strict"
 import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import {
   captureAggressiveGridAnchor,
+  createAggressiveGridRuntimeState,
+  reconcileAggressiveGridRuntimeState,
   reserveAggressiveGridBuy,
 } from "../../../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { createPortfolioCapabilities } from "./create-portfolio-capabilities.js"
@@ -36,7 +38,14 @@ test("serializes immutable Aggressive grid transitions through the account queue
     marketId: "market:BTCUSDT",
     gridDepth: 3,
     transition: (state) => captureAggressiveGridAnchor({
-      state,
+      state: reconcileAggressiveGridRuntimeState({
+        state,
+        snapshot: {
+          complete: true,
+          buyReservations: [],
+          activeLots: [],
+        },
+      }),
       gridAnchorPrice: "100",
     }),
   })
@@ -85,7 +94,14 @@ test("isolates Aggressive grid state by account and rejects invalid transition i
     marketId: "market:BTCUSDT",
     gridDepth: 3,
     transition: (state) => captureAggressiveGridAnchor({
-      state,
+      state: reconcileAggressiveGridRuntimeState({
+        state,
+        snapshot: {
+          complete: true,
+          buyReservations: [],
+          activeLots: [],
+        },
+      }),
       gridAnchorPrice: "100",
     }),
   })
@@ -100,8 +116,8 @@ test("isolates Aggressive grid state by account and rejects invalid transition i
     /requires marketId/,
     "Grid-state lookup must reject an empty market identity.",
   )
-  await assert.rejects(
-    first.capabilities.transitionAggressiveGridState({
+  assert.throws(
+    () => first.capabilities.transitionAggressiveGridState({
       marketId: "",
       gridDepth: 3,
       transition: (state) => state,
