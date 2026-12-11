@@ -304,6 +304,10 @@ function createLegacyPositionReducerSubmissionContextFixture() {
     brokerCalls,
   })
   const state = createLprSubmissionState()
+  // The post-only submission gate requires fresh market price and book evidence.
+  // Seed both so this test reaches the durable SELL reservation failure path.
+  state.prices.set("ADAUSDT", { timestamp: 1 })
+  state.books.set("ADAUSDT", { timestamp: 1 })
   const context = {
     dependencies,
     state,
