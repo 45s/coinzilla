@@ -584,6 +584,13 @@ function assertStrategyReplayAdapters(strategyReplayAdapters) {
   }
 }
 
+function createRestoredOrderRegistry({ orderState }) {
+  return new OrderRegistry({
+    orders: orderState.restoredOrders,
+    ownerships: orderState.restoredOwnerships,
+  })
+}
+
 function createRestoredJournalState({
   projection,
   marketMetadata,
@@ -618,10 +625,7 @@ function createRestoredJournalState({
     completedCycleSequenceBySymbol: replayState.completedCycleSequenceBySymbol,
     trailingBuySequenceBySymbol: replayState.trailingBuySequenceBySymbol,
   })
-  const orderRegistry = new OrderRegistry({
-    orders: orderState.restoredOrders,
-    ownerships: orderState.restoredOwnerships,
-  })
+  const orderRegistry = createRestoredOrderRegistry({ orderState })
   return Object.freeze({
     portfolio: replayState.portfolio,
     recoveryLedgers: replayState.recoveryLedgers,
