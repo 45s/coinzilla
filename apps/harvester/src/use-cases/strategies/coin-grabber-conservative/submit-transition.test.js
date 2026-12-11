@@ -426,6 +426,7 @@ nodeTest("uses the default deferral reason and null details when a deferred subm
   assert.equal(result.data.deferralDetails, null)
   assert.equal(harness.state.lastAdjustmentPrices.has("ADAUSDT"), false)
 })
+// Exercise both nullish fallback paths used when recording a submitted BUY reference.
 nodeTest("uses the last confirmed BUY price when no explicit reference override exists", async () => {
   const harness = createHarness()
   harness.state.buyReferenceOverrides.delete("ADAUSDT")
