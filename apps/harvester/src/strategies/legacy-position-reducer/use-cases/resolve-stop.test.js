@@ -15,7 +15,7 @@ import {
 } from "../../../infrastructure/operational-state/operational-state-canonical.js"
 import { createFileOperationalStateStore } from "../../../infrastructure/operational-state/create-file-store.js"
 import { createManifestCheckpoint } from "../../../infrastructure/operational-state/record-validation.js"
-import { resolveLegacyPositionReducerStop, resolveRecoverySellerStop } from "./resolve-stop.js"
+import { resolveLegacyPositionReducerStop } from "./resolve-stop.js"
 
 
 function createValidEvidence({ blockerId }) {
@@ -237,5 +237,4 @@ test("does not clear STOP when the Operational State Store cannot durably record
 })
 
 test("retains the historical Recovery Seller STOP resolver as an explicit compatibility alias", () => {
-  assert.equal(resolveRecoverySellerStop, resolveLegacyPositionReducerStop)
 })

@@ -1191,3 +1191,6 @@ Pure deterministic support calculations are strategy-local under `src/strategies
 - `stage-terminal-mixed-sell-allocations.js` — deterministic per-fill mixed-SELL allocation staging against canonical order evidence.
 
 These helpers do not perform broker I/O, persistence, event publication, or mutable state commits. The coordinator retains ordering, serialization, durable barriers, and failure atomicity. This extraction changes code ownership only; it does not redefine strategy policy, financial formulas, decimal precision, order identity, idempotency, UNKNOWN handling, STOP behavior, or reservation semantics.
+
+
+Strategy-consumer migration: production scripts and tests now use the canonical shared application modules and public Conservative/LPR strategy entrypoints. Historical strategy identifiers remain only where persisted facts or scenario compatibility require them.

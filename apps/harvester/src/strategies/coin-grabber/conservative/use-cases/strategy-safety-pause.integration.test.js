@@ -12,12 +12,9 @@ import {
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { createPositionId } from "../../../../domain/portfolio/position.js"
 import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../domain/recovery-ledger.js"
-import { conservativeStrategyPolicy } from "../domain/strategy-policy.js"
+import { RecoveryLedger, conservativeStrategyPolicy, createLatestTransitionEvaluator } from "../index.js"
 import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
-import { makeConservativeTradingEngine } from "./trading-engine.js"
-import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js"
-import { createSubmissionGate } from "../../../../use-cases/create-submission-gate.js"
+import { createSubmissionGate } from "../../../../shared/application/create-submission-gate.js"
 import { createHarnessBroker } from "../../../../../test-support/conservative-trading-engine-harness.js"
 import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { createHarvesterTradingEngine } from "../../../../bootstrap/harvester-runtime-setup.js"
@@ -43,7 +40,7 @@ const market = new Market({
 })
 
 function getOwnedTestOrderPurpose({ strategyId, side }) {
-  if (strategyId === StrategyId.RECOVERY_SELLER) {
+  if (strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
     return side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
   }
   return side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL"
@@ -250,7 +247,7 @@ function createSafetyPauseEngine({
     brokerState,
     state,
   }) {
-  return makeConservativeTradingEngine({
+  return createHarvesterTradingEngine({
     createLatestTransitionEvaluator,
     broker: brokerState.broker,
     appConfig: createSafetyPauseAppConfig(options.externalOrdersPolicy),
