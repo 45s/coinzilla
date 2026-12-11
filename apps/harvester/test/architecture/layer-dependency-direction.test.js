@@ -16,7 +16,7 @@ const layerRoots = {
   infrastructure: "apps/harvester/src/infrastructure",
   bootstrap: "apps/harvester/src",
 }
-const forbiddenDependencies = {
+const forbiddenImportSpecifiers = {\n  domain: ["@coinzilla/brokers", "@binance/connector", "binance-api-node", "ccxt", "bitunix-sdk"],\n}\nconst forbiddenDependencies = {
   domain: ["application", "useCases", "infrastructure", "bootstrap"],
   application: ["infrastructure", "bootstrap"],
   useCases: ["infrastructure", "bootstrap"],
