@@ -399,3 +399,48 @@ nodeTest("supports a configured logger without an optional debug method", async 
   assert.equal(harness.calls.submit.length, 1)
   assert.equal(harness.state.lastAdjustmentPrices.get("ADAUSDT"), "0.48")
 })
+
+nodeTest("falls back to the market price when no BUY reference is available", async () => {
+  const harness = createHarness()
+  harness.state.buyReferenceOverrides.delete("ADAUSDT")
+  harness.state.lastBuyPrices.delete("ADAUSDT")
+  harness.context.marketPrice.price = "0.51"
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(harness.state.lastAdjustmentPrices.get("ADAUSDT"), "0.51",
+    "The current market price is the final fallback when neither BUY reference exists.")
+})
+
+nodeTest("uses the default deferral reason and null details when a deferred submission omits them", async () => {
+  const harness = createHarness()
+  harness.dependencies.submit = async (input) => {
+    harness.calls.submit.push(input)
+    return {
+      ok: true,
+      data: {
+        deferred: true,
+        submittedOrders: [],
+      },
+    }
+  }
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.deferred, true)
+  assert.equal(result.data.reason, "SUBMISSION_NOT_ALLOWED")
+  assert.equal(result.data.deferralDetails, null)
+  assert.equal(harness.state.lastAdjustmentPrices.has("ADAUSDT"), false)
+})
