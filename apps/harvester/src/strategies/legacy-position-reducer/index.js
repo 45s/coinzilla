@@ -14,3 +14,8 @@ export { createLegacyPositionReducerActionAuthorizer } from "./use-cases/create-
 export { recordLegacyPositionReducerMixedSellReconciled } from "./use-cases/record-mixed-sell-reconciled.js"
 export { createLegacyPositionReducerOrderSubmitter } from "./use-cases/create-order-submitter.js"
 export { handleLegacyPositionReducerOrderStatus } from "./use-cases/create-order-event-workflow.js"
+export {
+  assertLegacyPositionReducerJournalReplayDeferred,
+  replayLegacyPositionReducerFill,
+  createLegacyPositionReducerOrderOwnership,
+} from "./use-cases/restore-journal-state.js"
