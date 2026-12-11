@@ -365,3 +365,19 @@ nodeTest("returns a failed submission result without changing the BUY reference"
   assert.equal(harness.state.buyReferenceOverrides.get("ADAUSDT"), "0.48",
     "A failed BUY submission must preserve the existing BUY reference override.")
 })
+
+nodeTest("submits a valid transition when optional diagnostics logging is unavailable", async () => {
+  const harness = createHarness()
+  harness.dependencies.logger = undefined
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(harness.calls.submit.length, 1)
+  assert.equal(harness.state.lastAdjustmentPrices.get("ADAUSDT"), "0.48")
+})
