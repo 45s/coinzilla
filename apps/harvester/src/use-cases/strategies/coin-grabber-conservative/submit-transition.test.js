@@ -383,3 +383,19 @@ nodeTest("submits a valid transition when optional diagnostics logging is unavai
   assert.equal(harness.calls.submit.length, 1)
   assert.equal(harness.state.lastAdjustmentPrices.get("ADAUSDT"), "0.48")
 })
+
+nodeTest("supports a configured logger without an optional debug method", async () => {
+  const harness = createHarness()
+  harness.dependencies.logger = {}
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(harness.calls.submit.length, 1)
+  assert.equal(harness.state.lastAdjustmentPrices.get("ADAUSDT"), "0.48")
+})
