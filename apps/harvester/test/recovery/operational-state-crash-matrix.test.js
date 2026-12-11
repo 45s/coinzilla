@@ -25,8 +25,14 @@ import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../sr
 import { restoreHarvesterOperationalState } from "../../src/shared/application/restore-harvester-operational-state.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
-const recordIntent = (options) => recordOrderSubmissionIntent({ ...options, validateStrategySubmissionOwnership })
-const recordOutcome = (options) => recordOrderSubmissionOutcome({ ...options, validateStrategySubmissionOwnership })
+const recordIntent = (options) => recordOrderSubmissionIntent({
+  ...options,
+  validateStrategySubmissionOwnership,
+})
+const recordOutcome = (options) => recordOrderSubmissionOutcome({
+  ...options,
+  validateStrategySubmissionOwnership,
+})
 
 const baseAsset = new Asset({ id: "asset:BTC",
 code: "BTC" })

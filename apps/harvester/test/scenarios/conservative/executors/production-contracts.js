@@ -31,8 +31,14 @@ import { createSubmissionGate } from "../../../../src/shared/application/create-
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
-const recordIntent = (options) => recordOrderSubmissionIntent({ ...options, validateStrategySubmissionOwnership })
-const recordOutcome = (options) => recordOrderSubmissionOutcome({ ...options, validateStrategySubmissionOwnership })
+const recordIntent = (options) => recordOrderSubmissionIntent({
+  ...options,
+  validateStrategySubmissionOwnership,
+})
+const recordOutcome = (options) => recordOrderSubmissionOutcome({
+  ...options,
+  validateStrategySubmissionOwnership,
+})
 
 const BASE = new Asset({ id: "scenario:BASE",
   code: "BASE" })

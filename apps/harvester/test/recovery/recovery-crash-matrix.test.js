@@ -218,52 +218,67 @@ test("reconstructs partial-fill inventory and accounting exactly at the fill-app
   })
 })
 
+const expectedFinalBuyFillIds = [
+  "binance:BTCUSDT:buy-trade-001",
+  "binance:BTCUSDT:buy-trade-002",
+]
+
+function createExpectedFinalBuyFillOrders() {
+  return [{
+    clientOrderId: "harvester-BTCUSDT-buy-001",
+    brokerOrderId: "9001",
+    side: "BUY",
+    status: "UNKNOWN",
+    originalQuantity: "1",
+    executedQuantity: "1",
+  }]
+}
+
+function createExpectedFinalBuyFillPositions() {
+  return [{
+    symbol: "BTCUSDT",
+    activeQuantity: "0.9992",
+    freeQuantity: "0",
+    totalQuantity: "0.9992",
+    spent: "100",
+    quoteNetCashFlow: "-100",
+  }]
+}
+
+function createExpectedFinalBuyFillLedgers({ fixture }) {
+  return [{
+    marketId: fixture.market.id,
+    buyCost: "100",
+    netSellProceeds: "0",
+    outstandingRecoveryAmount: "100",
+    appliedFillIds: [...expectedFinalBuyFillIds],
+  }]
+}
+
+function createExpectedFinalBuyFillJournalFills() {
+  return [
+    {
+      fillId: expectedFinalBuyFillIds[0],
+      side: "BUY",
+      quantity: "0.4",
+      quoteQuantity: "40",
+    },
+    {
+      fillId: expectedFinalBuyFillIds[1],
+      side: "BUY",
+      quantity: "0.6",
+      quoteQuantity: "60",
+    },
+  ]
+}
+
 function createExpectedFinalBuyFillState({ fixture }) {
   return {
-    orders: [{
-      clientOrderId: "harvester-BTCUSDT-buy-001",
-      brokerOrderId: "9001",
-      side: "BUY",
-      status: "UNKNOWN",
-      originalQuantity: "1",
-      executedQuantity: "1",
-    }],
-    positions: [{
-      symbol: "BTCUSDT",
-      activeQuantity: "0.9992",
-      freeQuantity: "0",
-      totalQuantity: "0.9992",
-      spent: "100",
-      quoteNetCashFlow: "-100",
-    }],
-    ledgers: [{
-      marketId: fixture.market.id,
-      buyCost: "100",
-      netSellProceeds: "0",
-      outstandingRecoveryAmount: "100",
-      appliedFillIds: [
-        "binance:BTCUSDT:buy-trade-001",
-        "binance:BTCUSDT:buy-trade-002",
-      ],
-    }],
-    appliedFillIds: [
-      "binance:BTCUSDT:buy-trade-001",
-      "binance:BTCUSDT:buy-trade-002",
-    ],
-    journalFills: [
-      {
-        fillId: "binance:BTCUSDT:buy-trade-001",
-        side: "BUY",
-        quantity: "0.4",
-        quoteQuantity: "40",
-      },
-      {
-        fillId: "binance:BTCUSDT:buy-trade-002",
-        side: "BUY",
-        quantity: "0.6",
-        quoteQuantity: "60",
-      },
-    ],
+    orders: createExpectedFinalBuyFillOrders(),
+    positions: createExpectedFinalBuyFillPositions(),
+    ledgers: createExpectedFinalBuyFillLedgers({ fixture }),
+    appliedFillIds: [...expectedFinalBuyFillIds],
+    journalFills: createExpectedFinalBuyFillJournalFills(),
     pausedMarkets: noPause,
     durablePausedMarkets: noPause,
     recoveryManagedPausedMarkets: noPause,
@@ -321,76 +336,94 @@ const expectedRecoveryCrashSessions = [
   },
 ];
 
-function createExpectedRecoveredCrashState(fixture) {
-  return {
-    orders: [
-      {
-        clientOrderId: "harvester-BTCUSDT-buy-001",
-        brokerOrderId: "9001",
-        side: "BUY",
-        status: "UNKNOWN",
-        originalQuantity: "1",
-        executedQuantity: "1",
-      },
-      {
-        clientOrderId: "harvester-BTCUSDT-sell-001",
-        brokerOrderId: "9002",
-        side: "SELL",
-        status: "UNKNOWN",
-        originalQuantity: "0.9892",
-        executedQuantity: "0.9892",
-      },
-    ],
-    positions: [{
-      symbol: "BTCUSDT",
-      activeQuantity: "0",
-      freeQuantity: "0.01",
-      totalQuantity: "0.01",
-      spent: "0",
-      quoteNetCashFlow: "2",
-    }],
-    ledgers: [{
-      marketId: fixture.market.id,
-      buyCost: "0",
-      netSellProceeds: "0",
-      outstandingRecoveryAmount: "0",
-      appliedFillIds: [
-        "binance:BTCUSDT:buy-trade-001",
-        "binance:BTCUSDT:buy-trade-002",
-        "binance:BTCUSDT:sell-trade-001",
-      ],
-    }],
+function createExpectedRecoveredCrashOrders() {
+  return [
+    {
+      clientOrderId: "harvester-BTCUSDT-buy-001",
+      brokerOrderId: "9001",
+      side: "BUY",
+      status: "UNKNOWN",
+      originalQuantity: "1",
+      executedQuantity: "1",
+    },
+    {
+      clientOrderId: "harvester-BTCUSDT-sell-001",
+      brokerOrderId: "9002",
+      side: "SELL",
+      status: "UNKNOWN",
+      originalQuantity: "0.9892",
+      executedQuantity: "0.9892",
+    },
+  ]
+}
+
+function createExpectedRecoveredCrashPosition() {
+  return [{
+    symbol: "BTCUSDT",
+    activeQuantity: "0",
+    freeQuantity: "0.01",
+    totalQuantity: "0.01",
+    spent: "0",
+    quoteNetCashFlow: "2",
+  }]
+}
+
+function createExpectedRecoveredCrashLedger({ fixture }) {
+  return [{
+    marketId: fixture.market.id,
+    buyCost: "0",
+    netSellProceeds: "0",
+    outstandingRecoveryAmount: "0",
     appliedFillIds: [
       "binance:BTCUSDT:buy-trade-001",
       "binance:BTCUSDT:buy-trade-002",
       "binance:BTCUSDT:sell-trade-001",
     ],
-    journalFills: [
-      {
-        fillId: "binance:BTCUSDT:buy-trade-001",
-        side: "BUY",
-        quantity: "0.4",
-        quoteQuantity: "40",
-      },
-      {
-        fillId: "binance:BTCUSDT:buy-trade-002",
-        side: "BUY",
-        quantity: "0.6",
-        quoteQuantity: "60",
-      },
-      {
-        fillId: "binance:BTCUSDT:sell-trade-001",
-        side: "SELL",
-        quantity: "0.9892",
-        quoteQuantity: "102",
-      },
-    ],
+  }]
+}
+
+function createExpectedRecoveredCrashJournalFills() {
+  return [
+    {
+      fillId: "binance:BTCUSDT:buy-trade-001",
+      side: "BUY",
+      quantity: "0.4",
+      quoteQuantity: "40",
+    },
+    {
+      fillId: "binance:BTCUSDT:buy-trade-002",
+      side: "BUY",
+      quantity: "0.6",
+      quoteQuantity: "60",
+    },
+    {
+      fillId: "binance:BTCUSDT:sell-trade-001",
+      side: "SELL",
+      quantity: "0.9892",
+      quoteQuantity: "102",
+    },
+  ]
+}
+
+function createExpectedRecoveredCrashState(fixture) {
+  const appliedFillIds = [
+    "binance:BTCUSDT:buy-trade-001",
+    "binance:BTCUSDT:buy-trade-002",
+    "binance:BTCUSDT:sell-trade-001",
+  ]
+  return {
+    orders: createExpectedRecoveredCrashOrders(),
+    positions: createExpectedRecoveredCrashPosition(),
+    ledgers: createExpectedRecoveredCrashLedger({ fixture }),
+    appliedFillIds,
+    journalFills: createExpectedRecoveredCrashJournalFills(),
     pausedMarkets: ["BTCUSDT"],
     durablePausedMarkets: ["BTCUSDT"],
     recoveryManagedPausedMarkets: [],
     completedOrderClientIds: ["harvester-BTCUSDT-sell-001"],
     requiresExchangeReconciliation: true,
-    sessions: expectedRecoveryCrashSessions,  };
+    sessions: expectedRecoveryCrashSessions,
+  }
 }
 
 test("restores retained inventory, reset basis, and sticky pause after cycle and blocker publication", () => {
