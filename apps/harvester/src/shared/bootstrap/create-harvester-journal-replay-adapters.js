@@ -16,15 +16,27 @@ export function createHarvesterJournalReplayAdapters() {
     replayFill({ item, fill, sequence, market, state }) {
       const strategyId = normalizeStrategyId({ strategyId: item.strategyId })
       if (strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
-        return replayLegacyPositionReducerFill({ item, fill, market, sequence, state })
+        return replayLegacyPositionReducerFill({
+          item,
+          fill,
+          market,
+          sequence,
+          state,
+        })
       }
       if (strategyId === StrategyId.COIN_GRABBER) {
         if (typeof item.purpose === "string" && /AGGRESSIVE|GRID/.test(item.purpose)) {
           throw new Error("Aggressive journal replay is not supported by the Conservative recovery adapter")
         }
-        return replayConservativeFill({ item, fill, market, sequence, state })
+        return replayConservativeFill({
+          item,
+          fill,
+          market,
+          sequence,
+          state,
+        })
       }
-      throw new Error("No strategy journal replay adapter for " + strategyId)
+      throw new Error(`No strategy journal replay adapter for ${strategyId}`)
     },
     replayRecoveryCycle: replayConservativeRecoveryCycle,
     createLegacyPositionReducerOrderOwnership,
