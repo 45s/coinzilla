@@ -271,10 +271,14 @@ test("rejects critical source modules omitted from declared path boundaries", ()
 
 test("accepts a newly introduced critical module only with the full initial 80% coverage floor", () => {
   const contract = structuredClone(validContract)
-  const entry = contract.moduleCoverage[0]
+  const [entry] = contract.moduleCoverage
   entry.baselineStatus = "new"
   delete entry.baseline
-  entry.minimum = { lines: 80, branches: 80, functions: 80 }
+  entry.minimum = {
+    lines: 80,
+    branches: 80,
+    functions: 80,
+  }
 
   const result = validate({ contract })
 
@@ -283,10 +287,14 @@ test("accepts a newly introduced critical module only with the full initial 80% 
 
 test("rejects a newly introduced critical module with a weakened initial coverage floor", () => {
   const contract = structuredClone(validContract)
-  const entry = contract.moduleCoverage[0]
+  const [entry] = contract.moduleCoverage
   entry.baselineStatus = "new"
   delete entry.baseline
-  entry.minimum = { lines: 80, branches: 75, functions: 80 }
+  entry.minimum = {
+    lines: 80,
+    branches: 75,
+    functions: 80,
+  }
 
   const result = validate({ contract })
 
