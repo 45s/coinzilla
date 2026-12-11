@@ -7,3 +7,8 @@ export { createPortfolioCapabilities } from "./use-cases/create-portfolio-capabi
 export { createConservativeShutdownParticipant } from "./bootstrap/create-conservative-shutdown-participant.js"
 export { recordRecoveryCycleCompleted } from "./use-cases/record-recovery-cycle-completed.js"
 export { recordRecoveryCycleNotCompleted } from "./use-cases/record-recovery-cycle-not-completed.js"
+export {
+  replayConservativeFill,
+  replayConservativeRecoveryCycle,
+  createConservativeTrailingBuySymbols,
+} from "./use-cases/restore-journal-state.js"
