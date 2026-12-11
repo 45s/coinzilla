@@ -26,23 +26,7 @@ const compareViolations = (...args) => {
  * }} options
  * @returns {Array<{file: string, import: string, target: string, sourceLayer: string, targetLayer: string, rule: string}>}
  */
-export function findDddLayerDependencyViolations({
-  modules,
-  layerRoots,
-  forbiddenDependencies,
-  forbiddenImportSpecifiers = {},
-}) {
-  const normalizedRoots = Object.entries(layerRoots).flatMap(([layer, roots]) =>
-    (Array.isArray(roots) ? roots : [roots]).map((root) => ({
-      layer,
-      root: normalizePath(root),
-    })),
-  )
-  const getLayer = (file) => normalizedRoots
-    .filter(({ root }) => file.startsWith(`${root}/`))
-    .sort(compareLayerRoots)[0]?.layer
-
-  const graph = createModuleDependencyGraph({ modules })
+const findForbiddenExternalImportViolations = ({ modules, getLayer, forbiddenImportSpecifiers }) => {
   const violations = []
 
   for (const module of modules) {
@@ -71,6 +55,32 @@ export function findDddLayerDependencyViolations({
       }
     }
   }
+
+  return violations
+}
+
+export function findDddLayerDependencyViolations({
+  modules,
+  layerRoots,
+  forbiddenDependencies,
+  forbiddenImportSpecifiers = {},
+}) {
+  const normalizedRoots = Object.entries(layerRoots).flatMap(([layer, roots]) =>
+    (Array.isArray(roots) ? roots : [roots]).map((root) => ({
+      layer,
+      root: normalizePath(root),
+    })),
+  )
+  const getLayer = (file) => normalizedRoots
+    .filter(({ root }) => file.startsWith(`${root}/`))
+    .sort(compareLayerRoots)[0]?.layer
+
+  const graph = createModuleDependencyGraph({ modules })
+  const violations = findForbiddenExternalImportViolations({
+    modules,
+    getLayer,
+    forbiddenImportSpecifiers,
+  })
 
   for (const edge of graph.edges) {
     const sourceLayer = getLayer(edge.from)
