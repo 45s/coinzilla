@@ -18,7 +18,7 @@ Issue #1025 reported that ZROFDUSD repeatedly produced an executable BUY `LIMIT_
 
 The affected runtime was reported as commit `73cab82d0bdbd3998f6d1ed65783e0aaf1f536be`. At that commit, the two affected use-case files match the source versions reviewed for this fix:
 
-- `src/strategies/coin-grabber/conservative/use-cases/trading-engine.js`, blob `aa1fb96f794c46e5b5899515934ce139dd5ec646`.
+- `src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js`, blob `aa1fb96f794c46e5b5899515934ce139dd5ec646`.
 - `src/use-cases/execute-strategy-decision.js`, blob `7126fdb2f80540f71da8f92d909517d6f5fc4129`.
 
 Source inspection confirms that a failed `canSubmit()` gate was converted into a successful deferred result, without calling `broker.placeOrder()`. The old engine log did not include the deferral flag or cause.
