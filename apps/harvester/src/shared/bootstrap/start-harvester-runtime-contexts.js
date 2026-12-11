@@ -2,6 +2,7 @@ import { isMarketDataFresh } from "../../domain/market/is-market-data-fresh.js"
 import { StrategyId } from "../domain/strategy-ids.js"
 import { createStopWorkflow as createAggressiveStopWorkflow, resolveAggressiveSellFillAllocations } from "../../strategies/coin-grabber/aggressive/index.js"
 import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
+import { createHarvesterTradingEngine as createHarvesterTradingEngineFactory } from "./create-harvester-trading-engine.js"
 import {
   GC_AGGRESSIVE_CONFIG,
   GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
@@ -12,7 +13,6 @@ import { mapUserDataReadinessChangedData } from "../../application/events/user-d
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import {
   conservativeStrategyPolicy,
-  makeConservativeTradingEngine,
 } from "../../strategies/coin-grabber/conservative/index.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
 import {
@@ -208,7 +208,7 @@ function createHarvesterMarketDataFreshness({ startup } = {}) {
 
 function createHarvesterTradingEngineOptions({ startup, portfolio, resources, freshness } = {}) {
   return {
-      makeConservativeTradingEngine,
+      createHarvesterTradingEngine: createHarvesterTradingEngineFactory,
       broker: resources.broker,
       now: startup.now,
       conservativeStrategyPolicy,
