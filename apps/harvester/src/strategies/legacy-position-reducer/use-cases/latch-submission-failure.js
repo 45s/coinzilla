@@ -33,13 +33,3 @@ export async function latchLegacyPositionReducerSubmissionFailure({
 }
 
 /** Historical Recovery Seller name is retained only for compatibility callers. */
-export function latchRecoverySellerSubmissionFailure({
-  recoverySellerStopWorkflow,
-  legacyPositionReducerStopWorkflow,
-  ...input
-} = {}) {
-  return latchLegacyPositionReducerSubmissionFailure({
-    ...input,
-    legacyPositionReducerStopWorkflow: legacyPositionReducerStopWorkflow ?? recoverySellerStopWorkflow,
-  })
-}
