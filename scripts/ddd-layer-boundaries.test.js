@@ -363,11 +363,11 @@ test("only root and shared bootstrap composition may import strategy public entr
       ...strategyModules,
       {
         file: "apps/harvester/src/shared/bootstrap/composition.js",
-        source: 'import "../../strategies/coin-grabber/aggressive/index.js"\\n',
+        source: 'import "../../strategies/coin-grabber/aggressive/index.js"\n',
       },
       {
         file: "apps/harvester/src/use-cases/dispatch.js",
-        source: 'import "../strategies/coin-grabber/aggressive/index.js"\\n',
+        source: 'import "../strategies/coin-grabber/aggressive/index.js"\n',
       },
     ],
   })
