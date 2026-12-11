@@ -1,4 +1,4 @@
-import { isLegacyPositionReducerStrategyId, StrategyId } from "../shared/domain/strategy-ids.js"
+import { normalizeStrategyId, StrategyId } from "../shared/domain/strategy-ids.js"
 import { compareDecimal } from "@coinzilla/utils"
 import {
   createVolatilityProtectionState,
@@ -21,12 +21,12 @@ function getMarketPauseSubmissionBlocker({
   symbol,
   order,
   purpose,
+  strategyPolicy,
   shutdownRecoverySubmission,
   state,
 }) {
   const strategySafetyPauseRecoverySell = state.durablePausedMarkets?.has(symbol) === true &&
-    order.side === "SELL" &&
-    purpose === "RECOVERY_SELL"
+    strategyPolicy?.isRecoverySell?.({ order, purpose }) === true
   if (state.paused.has(symbol) && !shutdownRecoverySubmission && !strategySafetyPauseRecoverySell) {
     return defer({
       symbol,
@@ -68,205 +68,6 @@ function getOpenOrderSubmissionBlocker({ symbol, hasBlockingOpenOrdersForSymbol 
   return null
 }
 
-function getConservativeRecoverySellReservationBlocker({
-  symbol,
-  order,
-  purpose,
-  state,
-} = {}) {
-  const registry = state?.registry
-  if (order.side !== "SELL" || purpose !== "RECOVERY_SELL" ||
-      typeof registry?.getActiveOrders !== "function" ||
-      typeof registry.getOwnership !== "function") {
-    return null
-  }
-  // Conservative has one Position per strategy/market. An active owned SELL
-  // still reserves that market if its persisted Position ID is stale or absent.
-  const activeOrder = registry.getActiveOrders({
-    marketId: order.market.id,
-  }).find((candidate) => {
-    if (candidate.side !== "SELL" || candidate.clientOrderId === order.clientOrderId) {
-      return false
-    }
-    const ownership = registry.getOwnership({
-      clientOrderId: candidate.clientOrderId,
-      brokerOrderId: candidate.brokerOrderId,
-      marketId: candidate.market.id,
-    })
-    return ownership?.strategyId === StrategyId.COIN_GRABBER
-  })
-  if (!activeOrder) {
-    return null
-  }
-  return defer({
-    symbol,
-    reason: "RECOVERY_SELL_ALREADY_ACTIVE",
-    details: {
-      existingClientOrderId: activeOrder.clientOrderId,
-      existingStatus: activeOrder.status,
-    },
-  })
-}
-
-function isConservativeBuyAdmissionCandidate({ order, purpose, ownership } = {}) {
-  return order.side === "BUY" &&
-    purpose !== "RECOVERY_BUY" &&
-    ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER
-}
-
-function readConservativeRecoveryAdmissionSnapshot({ dependencies, order, symbol } = {}) {
-  if (typeof dependencies.getPortfolio !== "function" ||
-      typeof dependencies.getRecoveryLedger !== "function") {
-    return { ok: false }
-  }
-  try {
-    const portfolio = dependencies.getPortfolio()
-    if (typeof portfolio?.getPosition !== "function") {
-      return { ok: false }
-    }
-    return {
-      ok: true,
-      position: portfolio.getPosition({
-        marketId: order.market.id,
-        symbol,
-        strategyId: StrategyId.COIN_GRABBER,
-      }),
-      recoveryLedger: dependencies.getRecoveryLedger({
-        marketId: order.market.id,
-      }),
-    }
-  } catch {
-    return { ok: false }
-  }
-}
-
-function hasUnresolvedConservativeRecoveryCycle({ position, recoveryLedger } = {}) {
-  const activeQuantity = position?.quantity?.amount ?? "0"
-  const positionSpent = position?.spent?.amount ?? "0"
-  const ledgerBuyCost = recoveryLedger?.buyCost ?? "0"
-  const netSellProceeds = recoveryLedger?.netSellProceeds ?? "0"
-  return compareDecimal({
-    left: activeQuantity,
-    right: "0",
-  }) > 0 || compareDecimal({
-    left: positionSpent,
-    right: "0",
-  }) > 0 || compareDecimal({
-    left: ledgerBuyCost,
-    right: "0",
-  }) > 0 || compareDecimal({
-    left: netSellProceeds,
-    right: "0",
-  }) > 0
-}
-
-function getActiveConservativeRecoverySell({ state, order } = {}) {
-  const registry = state?.registry
-  if (typeof registry?.getActiveOrders !== "function" ||
-      typeof registry.getOwnership !== "function") {
-    return null
-  }
-  return registry.getActiveOrders({
-    marketId: order.market.id,
-  }).find((candidate) => {
-    if (candidate.side !== "SELL") {
-      return false
-    }
-    const ownership = registry.getOwnership({
-      clientOrderId: candidate.clientOrderId,
-      brokerOrderId: candidate.brokerOrderId,
-      marketId: candidate.market.id,
-    })
-    return ownership?.strategyId === StrategyId.COIN_GRABBER
-  }) ?? null
-}
-
-function getConservativeRecoveryActiveSellBlocker({ state, order, symbol } = {}) {
-  const activeRecoverySell = getActiveConservativeRecoverySell({
-    state,
-    order,
-  })
-  if (!activeRecoverySell) {
-    return null
-  }
-  return defer({
-    symbol,
-    reason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
-    details: {
-      activeRecoverySellClientOrderId: activeRecoverySell.clientOrderId,
-      activeRecoverySellStatus: activeRecoverySell.status,
-    },
-  })
-}
-
-function getConservativeRecoveryAccountingBlocker({ dependencies, order, symbol } = {}) {
-  const snapshot = readConservativeRecoveryAdmissionSnapshot({
-    dependencies,
-    order,
-    symbol,
-  })
-  if (!snapshot.ok) {
-    return defer({
-      symbol,
-      reason: "CONSERVATIVE_RECOVERY_STATE_UNAVAILABLE",
-    })
-  }
-  let unresolved
-  try {
-    unresolved = hasUnresolvedConservativeRecoveryCycle(snapshot)
-  } catch {
-    return defer({
-      symbol,
-      reason: "CONSERVATIVE_RECOVERY_STATE_UNAVAILABLE",
-    })
-  }
-  if (!unresolved) {
-    return null
-  }
-  const activeQuantity = snapshot.position?.quantity?.amount ?? "0"
-  const positionSpent = snapshot.position?.spent?.amount ?? "0"
-  const netSellProceeds = snapshot.recoveryLedger?.netSellProceeds ?? "0"
-  return defer({
-    symbol,
-    reason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
-    details: {
-      ...(snapshot.position?.positionId
-        ? { positionId: snapshot.position.positionId }
-        : {}),
-      activeQuantity,
-      positionSpent,
-      netSellProceeds,
-    },
-  })
-}
-
-function getConservativeRecoveryCycleBuyBlocker(context = {}) {
-  const {
-    symbol,
-    order,
-    purpose,
-    ownership,
-    dependencies,
-    state,
-  } = context
-  if (!isConservativeBuyAdmissionCandidate({
-    order,
-    purpose,
-    ownership,
-  })) {
-    return null
-  }
-  return getConservativeRecoveryActiveSellBlocker({
-    state,
-    order,
-    symbol,
-  }) ?? getConservativeRecoveryAccountingBlocker({
-    dependencies,
-    order,
-    symbol,
-  })
-}
-
 function getTradingReadinessSubmissionBlocker({
   symbol,
   marketPrice,
@@ -302,8 +103,7 @@ function getSubmissionStateBlocker(context = {}) {
   return getMarketPauseSubmissionBlocker(context) ??
     getOperatorPauseSubmissionBlocker(context) ??
     getOpenOrderSubmissionBlocker(context) ??
-    getConservativeRecoveryCycleBuyBlocker(context) ??
-    getConservativeRecoverySellReservationBlocker(context) ??
+    context.strategyPolicy?.getStateBlocker?.(context) ??
     getTradingReadinessSubmissionBlocker(context)
 }
 
@@ -316,8 +116,8 @@ function getVolatilitySnapshot({ symbol, getVolatilityData }) {
   }
 }
 
-function getVolatilitySubmissionBlockerReason({ order, purpose, protection, volatility }) {
-  const recoverySell = order.side === "SELL" && purpose === "RECOVERY_SELL"
+function getVolatilitySubmissionBlockerReason({ order, purpose, strategyPolicy, protection, volatility }) {
+  const recoverySell = strategyPolicy?.isRecoverySell?.({ order, purpose }) === true
   if (recoverySell) {
     return null
   }
@@ -341,6 +141,7 @@ function getVolatilitySubmissionBlocker(context = {}) {
     symbol,
     order,
     purpose,
+    strategyPolicy,
     state,
     getVolatilityData,
     isVolatilityProtectionEnabledForSymbol,
@@ -357,6 +158,7 @@ function getVolatilitySubmissionBlocker(context = {}) {
   const reason = getVolatilitySubmissionBlockerReason({
     order,
     purpose,
+    strategyPolicy,
     protection,
     volatility,
   })
@@ -412,64 +214,6 @@ function getMarketBookSubmissionBlocker({
   return null
 }
 
-// Persisted reason-code values retain historical spelling; internal policy uses the canonical LPR symbol.
-const LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS = Object.freeze({
-  BUY_GATE_ACTIVE: "RECOVERY_SELLER_STOP_BUY_GATE_ACTIVE",
-  PERSISTENCE_UNVERIFIED: "RECOVERY_SELLER_STOP_PERSISTENCE_UNVERIFIED",
-  RECOVERY_SELL_ONLY: "RECOVERY_SELLER_STOP_RECOVERY_SELL_ONLY",
-})
-
-// Compatibility boundary: accept historical callback names only when canonical callbacks are absent.
-function readLegacyPositionReducerStopAdmissionState(dependencies) {
-  return {
-    sellAdmissionBlocked: dependencies.isLegacyPositionReducerSellAdmissionBlocked?.() ??
-      dependencies.isRecoverySellerSellAdmissionBlocked?.(),
-    buyAdmissionBlocked: dependencies.isLegacyPositionReducerBuyAdmissionBlocked?.() ??
-      dependencies.isRecoverySellerBuyAdmissionBlocked?.(),
-  }
-}
-
-function getLegacyPositionReducerStopSubmissionBlocker({
-  dependencies,
-  order,
-  purpose,
-  ownership,
-  symbol,
-} = {}) {
-  if (!isLegacyPositionReducerStrategyId(ownership?.strategyId)) {
-    return null
-  }
-  const { sellAdmissionBlocked, buyAdmissionBlocked } =
-    readLegacyPositionReducerStopAdmissionState(dependencies)
-  if (sellAdmissionBlocked === true) {
-    return defer({
-      symbol,
-      reason: LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
-    })
-  }
-  if (buyAdmissionBlocked !== true) {
-    return null
-  }
-  if (sellAdmissionBlocked !== false) {
-    return defer({
-      symbol,
-      reason: LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
-    })
-  }
-  let reason
-  if (order.side === "BUY") {
-    reason = LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.BUY_GATE_ACTIVE
-  } else if (order.side === "SELL" && purpose !== "RECOVERY_SELL") {
-    reason = LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.RECOVERY_SELL_ONLY
-  }
-  return reason
-    ? defer({
-      symbol,
-      reason,
-    })
-    : null
-}
-
 function getAccountSafetySubmissionBlocker({ dependencies, symbol } = {}) {
   const blocker = dependencies.getAccountSafetyBlocker?.()
   if (blocker?.scope !== "ACCOUNT") {
@@ -485,11 +229,10 @@ function getAccountSafetySubmissionBlocker({ dependencies, symbol } = {}) {
   })
 }
 
-function isShutdownRecoverySubmission({ dependencies, order, purpose } = {}) {
+function isShutdownRecoverySubmission({ dependencies, order, purpose, strategyPolicy } = {}) {
   return dependencies.isShutdownRecoverySubmissionAllowed() &&
     dependencies.isStopping?.() === true &&
-    order.side === "SELL" &&
-    purpose === "RECOVERY_SELL"
+    strategyPolicy?.isRecoverySell?.({ order, purpose }) === true
 }
 
 function getShutdownSubmissionBlocker({ dependencies, order, symbol, shutdownRecoverySubmission } = {}) {
@@ -511,7 +254,7 @@ function getShutdownSubmissionBlocker({ dependencies, order, symbol, shutdownRec
   return null
 }
 
-function createSubmissionContext({ dependencies, order, purpose, ownership, symbol, shutdownRecoverySubmission } = {}) {
+function createSubmissionContext({ dependencies, order, purpose, ownership, symbol, shutdownRecoverySubmission, strategyPolicy } = {}) {
   return {
     symbol,
     order,
@@ -519,6 +262,7 @@ function createSubmissionContext({ dependencies, order, purpose, ownership, symb
     ownership,
     dependencies,
     shutdownRecoverySubmission,
+    strategyPolicy,
     marketPrice: dependencies.state.prices.get(symbol),
     state: dependencies.state,
     hasBlockingOpenOrdersForSymbol: dependencies.hasBlockingOpenOrdersForSymbol,
@@ -531,6 +275,22 @@ function createSubmissionContext({ dependencies, order, purpose, ownership, symb
   }
 }
 
+function getStrategySubmissionPolicy({ dependencies, ownership, purpose } = {}) {
+  if (purpose === null) {
+    return undefined
+  }
+  let strategyId = ownership?.strategyId ?? StrategyId.COIN_GRABBER
+  try {
+    strategyId = normalizeStrategyId({
+      strategyId,
+      errorMessage: "Submission gate requires a supported strategy identity",
+    })
+  } catch {
+    return undefined
+  }
+  return dependencies.strategySubmissionPolicies?.[strategyId]
+}
+
 export function createSubmissionGate(dependencies = {}) {
   return ({ order, purpose, ownership } = {}) => {
     const { symbol } = order.market
@@ -541,20 +301,35 @@ export function createSubmissionGate(dependencies = {}) {
     if (accountBlocker) {
       return accountBlocker
     }
-    const legacyPositionReducerStopBlocker = getLegacyPositionReducerStopSubmissionBlocker({
+    const strategyPolicy = getStrategySubmissionPolicy({
+      dependencies,
+      ownership,
+      purpose,
+    })
+    if (purpose !== null && !strategyPolicy) {
+      return defer({
+        symbol,
+        reason: "STRATEGY_SUBMISSION_POLICY_UNAVAILABLE",
+      })
+    }
+    const policyContext = {
       dependencies,
       order,
       purpose,
       ownership,
       symbol,
-    })
-    if (legacyPositionReducerStopBlocker) {
-      return legacyPositionReducerStopBlocker
+      state: dependencies.state,
+      strategyPolicy,
+    }
+    const strategyStopBlocker = strategyPolicy?.getStopAdmissionBlocker?.(policyContext)
+    if (strategyStopBlocker) {
+      return strategyStopBlocker
     }
     const shutdownRecoverySubmission = isShutdownRecoverySubmission({
       dependencies,
       order,
       purpose,
+      strategyPolicy,
     })
     const shutdownBlocker = getShutdownSubmissionBlocker({
       dependencies,
@@ -572,6 +347,7 @@ export function createSubmissionGate(dependencies = {}) {
       ownership,
       symbol,
       shutdownRecoverySubmission,
+      strategyPolicy,
     })
     return getSubmissionStateBlocker(context) ??
       getVolatilitySubmissionBlocker(context) ??
