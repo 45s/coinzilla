@@ -1175,7 +1175,7 @@ Executable Conservative transition submission and engine-option validation are s
 
 ## Strategy-specific transition evaluation
 
-The cross-strategy evaluator is composed by `src/shared/bootstrap/create-latest-transition-evaluator.js` through the Aggressive public `index.js`. Aggressive domain, use-cases and bootstrap now live under `src/strategies/coin-grabber/aggressive/`. Conservative and Legacy Position Reducer are still being migrated; their legacy roots are transitional and must not be treated as completed ownership.
+The cross-strategy evaluator is composed by `src/shared/bootstrap/create-latest-transition-evaluator.js` through the Aggressive public `index.js`. Aggressive, Conservative, and Legacy Position Reducer domain/use-case/bootstrap code is being consolidated under their respective `src/strategies/` bounded contexts. Canonical LPR implementation and error contracts use `legacy-position-reducer`; historical RS names remain only at persisted/scenario compatibility boundaries.
 
 ## Legacy Position Reducer accounting transaction boundary
 

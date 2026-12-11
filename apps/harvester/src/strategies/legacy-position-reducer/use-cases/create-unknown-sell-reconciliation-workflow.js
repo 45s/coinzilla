@@ -1,7 +1,7 @@
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
-  RECOVERY_SELLER_TRANSITION_ERROR_CODES,
+  LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
   LegacyPositionReducerTransitionError,
 } from "../domain/legacy-position-reducer-transition-error.js"
 import { failureResult, withFailure } from "../../../use-cases/recovery-failure.js"
@@ -40,7 +40,7 @@ export async function handleUnreconciledLegacyPositionReducerSell({ state, pause
   }
   const error = new LegacyPositionReducerTransitionError({
     message: "Legacy Position Reducer terminal SELL has no committed mixed-SELL reconciliation",
-    code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.TERMINAL_SELL_RECONCILIATION_MISSING,
+    code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.TERMINAL_SELL_RECONCILIATION_MISSING,
     symbol,
     stage: "RS_TERMINAL_SELL_RECONCILIATION",
   })
@@ -115,7 +115,7 @@ function resolveLegacyPositionReducerUnknownSellOrder({ state, activeSell, recon
   return {
     error: new LegacyPositionReducerTransitionError({
       message: "UNKNOWN Legacy Position Reducer SELL did not resolve to an authoritative active or reconciled terminal order",
-      code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_UNKNOWN_RECONCILIATION_INCOMPLETE,
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_UNKNOWN_RECONCILIATION_INCOMPLETE,
       symbol: activeSell.market?.symbol,
       stage: "RS_SELL_UNKNOWN_RECONCILIATION",
     }),
@@ -137,7 +137,7 @@ async function requestLegacyPositionReducerUnknownSellReconciliation({
     return {
       error: new LegacyPositionReducerTransitionError({
         message: "UNKNOWN Legacy Position Reducer SELL requires identity-scoped canonical reconciliation",
-        code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_UNKNOWN_RECONCILIATION_UNAVAILABLE,
+        code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_UNKNOWN_RECONCILIATION_UNAVAILABLE,
         symbol,
         stage: "RS_SELL_UNKNOWN_RECONCILIATION",
       }),
@@ -155,7 +155,7 @@ async function requestLegacyPositionReducerUnknownSellReconciliation({
     const failure = reconciliation ?? failureResult({
       error: new LegacyPositionReducerTransitionError({
         message: "UNKNOWN Legacy Position Reducer SELL canonical reconciliation returned no result",
-        code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_UNKNOWN_RECONCILIATION_FAILED,
+        code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_UNKNOWN_RECONCILIATION_FAILED,
         symbol,
         stage: "RS_SELL_UNKNOWN_RECONCILIATION",
       }),
@@ -233,7 +233,7 @@ export async function validateSingleActiveLegacyPositionReducerSell({
   if (activeSells.length > 1) {
     const error = new LegacyPositionReducerTransitionError({
       message: "Legacy Position Reducer Position has more than one active recovery SELL",
-      code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.MULTIPLE_ACTIVE_SELLS,
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.MULTIPLE_ACTIVE_SELLS,
       symbol,
       stage: "RS_SINGLE_ACTIVE_SELL_INVARIANT",
     })
