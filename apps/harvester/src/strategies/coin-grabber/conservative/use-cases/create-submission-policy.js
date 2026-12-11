@@ -212,11 +212,36 @@ function getConservativeRecoveryCycleBuyBlocker(context = {}) {
 }
 
 
+function getConservativeShutdownSubmissionBlocker({
+  dependencies,
+  order,
+  symbol,
+  shutdownRecoverySubmission,
+} = {}) {
+  if (dependencies.state.shutdownBuyGate !== true) {
+    return null
+  }
+  if (order.side === "BUY") {
+    return defer({
+      symbol,
+      reason: "CONSERVATIVE_SHUTDOWN_BUY_GATE_ACTIVE",
+    })
+  }
+  if (!shutdownRecoverySubmission) {
+    return defer({
+      symbol,
+      reason: "CONSERVATIVE_SHUTDOWN_RECOVERY_SELL_ONLY",
+    })
+  }
+  return null
+}
+
 export function createConservativeSubmissionPolicy() {
   return Object.freeze({
     isRecoverySell({ order, purpose } = {}) {
       return order?.side === "SELL" && purpose === "RECOVERY_SELL"
     },
+    getShutdownSubmissionBlocker: getConservativeShutdownSubmissionBlocker,
     getStateBlocker(context = {}) {
       return getConservativeRecoveryCycleBuyBlocker(context) ??
         getConservativeRecoverySellReservationBlocker(context)
