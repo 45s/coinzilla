@@ -141,6 +141,28 @@ test("market-scoped strategy safety pause blocks only its symbol and preserves t
   assert.deepEqual(unrelatedMarketBuy, { allowed: true })
 })
 
+test("fails closed instead of applying another strategy's submission policy", () => {
+  const dependencies = createDependencies()
+  delete dependencies.strategySubmissionPolicies[StrategyId.LEGACY_POSITION_REDUCER]
+  const gate = createSubmissionGate(dependencies)
+
+  const result = gate({
+    order: {
+      side: "BUY",
+      market: { symbol: "ADAUSDT" },
+    },
+    purpose: "RECOVERY_BUY",
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position",
+      cycleId: "lpr-cycle",
+    },
+  })
+
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, "STRATEGY_SUBMISSION_POLICY_UNAVAILABLE")
+})
+
 test("blocks every BUY at the final submission gate after shutdown", () => {
   const gate = createSubmissionGate(createDependencies())
   const result = gate({
