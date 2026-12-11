@@ -8,6 +8,7 @@ import {
   TradingRules,
 } from "@coinzilla/entities"
 import { createAccountRuntimeRegistry } from "../application/providers/account-runtime-registry.js"
+import { createLatestTransitionEvaluator } from "../shared/bootstrap/create-latest-transition-evaluator.js"
 import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
@@ -134,6 +135,7 @@ function createEngineOptions({
       accountId: "test-account",
     },
     strategyPolicy: conservativeStrategyPolicy,
+    createLatestTransitionEvaluator,
     appConfig,
     getPortfolio: () => sharedAccountState.portfolio,
     getRecoveryLedger: () => RecoveryLedger.empty({ market }),
