@@ -27,3 +27,7 @@ export {
 export { validateLegacyPositionReducerSubmissionOwnership } from "./domain/submission-ownership.js"
 export { validateLegacyPositionReducerMixedSellReconciledFact } from "./infrastructure/validate-mixed-sell-reconciled-fact.js"
 export { createLegacyPositionReducerSubmissionPolicy } from "./use-cases/create-submission-policy.js"
+export {
+  latchLegacyPositionReducerSubmissionFailure,
+  latchRecoverySellerSubmissionFailure,
+} from "./use-cases/latch-submission-failure.js"
