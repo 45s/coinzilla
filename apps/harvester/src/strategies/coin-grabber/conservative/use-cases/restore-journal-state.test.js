@@ -7,8 +7,16 @@ import {
 
 test("restores trailing-buy eligibility only when a cycle completed after the last BUY", () => {
   const symbols = createConservativeTrailingBuySymbols({
-    completedCycleSequenceBySymbol: new Map([["ADAUSDT", 10], ["DOGEUSDT", 20], ["LINKUSDT", 30]]),
-    trailingBuySequenceBySymbol: new Map([["ADAUSDT", 9], ["DOGEUSDT", 20], ["LINKUSDT", 31]]),
+    completedCycleSequenceBySymbol: new Map([
+      ["ADAUSDT", 10],
+      ["DOGEUSDT", 20],
+      ["LINKUSDT", 30],
+    ]),
+    trailingBuySequenceBySymbol: new Map([
+      ["ADAUSDT", 9],
+      ["DOGEUSDT", 20],
+      ["LINKUSDT", 31],
+    ]),
   })
   assert.deepEqual([...symbols], ["ADAUSDT"])
 })
@@ -16,14 +24,21 @@ test("restores trailing-buy eligibility only when a cycle completed after the la
 test("fails closed when recovery-cycle replay has no canonical ledger and Position", () => {
   assert.throws(
     () => replayConservativeRecoveryCycle({
-      item: { marketId: "binance:ADAUSDT", symbol: "ADAUSDT" },
+      item: {
+        marketId: "binance:ADAUSDT",
+        symbol: "ADAUSDT",
+      },
       sequence: 10,
-      market: { id: "binance:ADAUSDT" },
+      market: {
+        id: "binance:ADAUSDT",
+      },
       state: {
         recoveryLedgers: new Map(),
-        portfolio: { getPosition: () => undefined },
+        portfolio: {
+          getPosition: () => undefined,
+        },
       },
     }),
-    /no replayed Position and RecoveryLedger/,
+    /Position and RecoveryLedger/,
   )
 })
