@@ -34,3 +34,4 @@ export {
 export { resolveLegacyPositionReducerTransitionEvaluator } from "./use-cases/resolve-transition-evaluator.js"
 export { handleUnreconciledLegacyPositionReducerSell } from "./use-cases/create-unknown-sell-reconciliation-workflow.js"
 export { validateLegacyPositionReducerRecoverySellCancellationScope } from "./use-cases/validate-recovery-sell-cancellation-scope.js"
+export { canReconcileLegacyPositionReducerUnknownSell } from "./use-cases/unknown-sell-reconciliation-policy.js"
