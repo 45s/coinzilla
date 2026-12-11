@@ -1747,3 +1747,144 @@ test("retains GC grid lot occupancy when terminal SELL fill history is incomplet
   assert.equal(gridState.activeLots.length, 1)
   assert.deepEqual(gridState.occupiedLevels, [1])
 })
+
+nodeTest("validates shared Portfolio state and initial snapshots before composition", () => {
+  const evaluateStrategy = () => ({ action: "NO_ACTION" })
+  const createSharedState = () => ({
+    portfolio: new Portfolio(),
+    recoveryLedgers: new Map(),
+    updateQueue: Promise.resolve(),
+  })
+
+  assert.throws(
+    () => createPortfolioWorkflow({ evaluateStrategy, sharedState: null }),
+    /sharedState must be an account workflow state object/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      sharedState: { ...createSharedState(), portfolio: {} },
+    }),
+    /sharedState.portfolio must be a Portfolio/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      sharedState: { ...createSharedState(), recoveryLedgers: [] },
+    }),
+    /sharedState.recoveryLedgers must be a Map/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      sharedState: { ...createSharedState(), updateQueue: {} },
+    }),
+    /sharedState.updateQueue must be a Promise-like queue/,
+  )
+
+  const sharedState = createSharedState()
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      sharedState,
+      initialPortfolio: new Portfolio(),
+    }),
+    /initialPortfolio must match sharedState.portfolio/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      sharedState,
+      initialRecoveryLedgers: new Map(),
+    }),
+    /initialRecoveryLedgers must match sharedState.recoveryLedgers/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({ evaluateStrategy, initialPortfolio: {} }),
+    /initialPortfolio must be a Portfolio/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({ evaluateStrategy, initialRecoveryLedgers: {} }),
+    /initialRecoveryLedgers must be a Map/,
+  )
+})
+
+nodeTest("validates optional Portfolio workflow callbacks and capability composition", () => {
+  const evaluateStrategy = () => ({ action: "NO_ACTION" })
+
+  assert.throws(
+    () => createPortfolioWorkflow({ evaluateStrategy, createPortfolioCapabilities: true }),
+    /createPortfolioCapabilities must be a function/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({ evaluateStrategy, onOperationalStateExecutionFill: true }),
+    /onOperationalStateExecutionFill must be a function/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({ evaluateStrategy, onOperationalStateRecoveryCycleCompleted: true }),
+    /onOperationalStateRecoveryCycleCompleted must be a function/,
+  )
+  assert.throws(
+    () => createPortfolioWorkflow({
+      evaluateStrategy,
+      createPortfolioCapabilities: () => null,
+    }),
+    /createPortfolioCapabilities must return a capability object/,
+  )
+})
+
+nodeTest("routes market-price input through the shared workflow Portfolio operation", () => {
+  const workflow = createPortfolioWorkflow({
+    evaluateStrategy: () => ({ action: "NO_ACTION" }),
+  })
+
+  const result = workflow.processMarketPrice({})
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /requires a market symbol/)
+})
+
+nodeTest("warns when third-asset commission baseline persistence returns an unsuccessful result", async () => {
+  const warnings = []
+  const workflow = createWorkflow({
+    logger: { warning: (entry) => warnings.push(entry) },
+    onCommissionAsset: async () => ({ ok: false, errors: [] }),
+  })
+  const fill = createFill({
+    tradeId: "third-asset-baseline-unsuccessful-result",
+    quantity: "0.01",
+    quoteQuantity: "650",
+    commissions: [new Commission({
+      amount: new Money({ amount: "0.001", asset: feeAsset }),
+      quoteValue: new Money({ amount: "0.1", asset: market.quoteAsset }),
+    })],
+  })
+
+  const result = await workflow.updateTradingAccounting({ fill })
+
+  assert.equal(result.ok, true)
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0].errors[0].message, /Unable to persist the third-asset commission baseline/)
+})
+
+nodeTest("warns when third-asset commission baseline persistence is not configured", async () => {
+  const warnings = []
+  const workflow = createWorkflow({
+    logger: { warning: (entry) => warnings.push(entry) },
+  })
+  const fill = createFill({
+    tradeId: "third-asset-baseline-not-configured",
+    quantity: "0.01",
+    quoteQuantity: "650",
+    commissions: [new Commission({
+      amount: new Money({ amount: "0.001", asset: feeAsset }),
+      quoteValue: new Money({ amount: "0.1", asset: market.quoteAsset }),
+    })],
+  })
+
+  const result = await workflow.updateTradingAccounting({ fill })
+
+  assert.equal(result.ok, true)
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0].errors[0].message, /baseline capture is unavailable/)
+})
