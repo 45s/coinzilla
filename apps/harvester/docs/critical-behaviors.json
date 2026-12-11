@@ -7,13 +7,13 @@
     "src/bootstrap/harvester-trading-engine-composition.js",
     "src/bootstrap/providers/",
     "src/bootstrap/providers/start-provider-accounts.js",
-    "src/strategies/coin-grabber/aggressive/bootstrap/",
+    "src/bootstrap/shutdown/",
     "src/bootstrap/start-harvester.js",
     "src/bootstrap/user-data/",
     "src/domain/fills/",
-    "src/shared/bootstrap/create-harvester-str",
+    "src/domain/orders/",
     "src/domain/orders/order-ownership.js",
-    "src/strategies/legacy-position-reducer/",
+    "src/domain/portfolio/",
     "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js",
     "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.js",
     "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js",
@@ -28,13 +28,13 @@
     "src/index.js",
     "src/infrastructure/brokers/",
     "src/infrastructure/journal/project-harvester-journal-recovery.js",
-    "src/strategies/legacy-position-re",
+    "src/infrastructure/operational-state/",
     "src/infrastructure/operational-state/project-harvester.js",
     "src/infrastructure/process-lock/",
     "src/infrastructure/process/create-harvester-process-identity.js",
     "src/infrastructure/process/harvester-process-shutdown.js",
     "src/infrastructure/security/local-operator-identity.js",
-    "src/shared/application/create-recovery-sell-cancellati",
+    "src/use-cases/",
     "src/use-cases/audit-recovered-account-state.js",
     "src/use-cases/collect-owned-order-snapshots.js",
     "src/use-cases/create-conservative-shutdown-safety.js",
@@ -6485,7 +6485,7 @@
       }
     },
     {
-      "path": "src/shared/bootstrap/create-harvester-trading-engine.js",
+      "path": "src/use-cases/conservative-trading-engine.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -7044,7 +7044,7 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
-      "path": "src/shared/bootstrap/create-harvester-order-event-context.js",
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-order-event-context.js",
       "baseline": {
         "lines": 95.77,
         "branches": 60.87,
