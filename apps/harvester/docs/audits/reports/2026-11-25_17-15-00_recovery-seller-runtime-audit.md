@@ -54,7 +54,7 @@ The source baseline was the exact `develop` commit recorded above. The audit rea
 Primary evidence:
 
 - [start-harvester.js](../../../src/bootstrap/start-harvester.js) — startup composition, durable STOP restore, market metadata and legacy initialization.
-- [create-recovery-seller-runtime-dispatch.js](../../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js) — evaluator, authorizer and submitter composition.
+- [create-recovery-seller-runtime-dispatch.js](../../../src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js) — evaluator, authorizer and submitter composition.
 - [create-latest-transition-evaluator.js](../../../src/shared/bootstrap/create-latest-transition-evaluator.js#L370) — Conservative-first / RS-second dispatch and preflight/shutdown exclusions.
 - [create-market-price-transition-handler.js](../../../src/use-cases/create-market-price-transition-handler.js) — fresh market-price entry.
 - [conservative-trading-engine.js](../../../src/use-cases/conservative-trading-engine.js#L1117) — fresh market-book update only resumes an already-deferred symbol; the shared engine also owns the serialized `evaluateLatest` entry.
@@ -63,11 +63,11 @@ Primary evidence:
 - [create-runtime-evaluator.js](../../../src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js#L37) — runtime snapshot and readiness facts.
 - [create-transition-evaluator.js](../../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js#L65) — SELL eligibility and current STOP gate.
 - [evaluate-buy-decision.js](../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js) and [evaluate-sell-decision.js](../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js) — pure policy decisions.
-- [calculate-sell-plan.js](../../../src/domain/strategies/recovery-seller/calculate-sell-plan.js) and [calculate-profitability.js](../../../src/domain/strategies/recovery-seller/calculate-profitability.js) — mixed SELL plan and independent profitability gates.
+- [calculate-sell-plan.js](../../../src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js) and [calculate-profitability.js](../../../src/strategies/legacy-position-reducer/domain/calculate-profitability.js) — mixed SELL plan and independent profitability gates.
 - [create-action-authorizer.js](../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js) and [create-order-submitter.js](../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js) — shared account allocation and durable submission.
 - [create-accounting-workflow.js](../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js#L436) — terminal mixed-SELL outcome publication.
 - [order-event-workflow.js](../../../src/use-cases/order-event-workflow.js#L117) — terminal RS SELL reconciliation result handling.
-- [cycle-state.js](../../../src/domain/strategies/recovery-seller/cycle-state.js#L209) — canonical domain terminal-cycle transition and [state validation](../../../src/domain/strategies/recovery-seller/cycle-state.js#L295).
+- [cycle-state.js](../../../src/strategies/legacy-position-reducer/domain/cycle-state.js#L209) — canonical domain terminal-cycle transition and [state validation](../../../src/strategies/legacy-position-reducer/domain/cycle-state.js#L295).
 - [create-stop-workflow.js](../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js#L162), [resolve-stop.js](../../../src/use-cases/strategies/recovery-seller/resolve-stop.js) and [create-submission-gate.js](../../../src/use-cases/create-submission-gate.js#L255) — durable STOP, internal resolution and account-scoped admission.
 - [RS global config](../../../config/strategies/legacy-position-reducer.js) and [per-market routes](../../../legacy-position-reducer.js).
 
