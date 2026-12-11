@@ -71,15 +71,30 @@ function createThirdAssetCommissionCallbacks({ feeAsset, feeFill, order, getPort
   return {
     onCommissionAsset: async ({ assetId, assetCode }) => {
       order.push("baseline")
-      assert.deepEqual({ assetId, assetCode }, { assetId: feeAsset.id, assetCode: feeAsset.code })
+      assert.deepEqual(
+        { assetId, assetCode },
+        {
+          assetId: feeAsset.id,
+          assetCode: feeAsset.code,
+        },
+      )
       assert.equal(getPortfolio().positions.length, 0)
-      return { ok: true, data: { sourceTime: 100, durable: true } }
+      return {
+        ok: true,
+        data: {
+          sourceTime: 100,
+          durable: true,
+        },
+      }
     },
-    onOperationalStateExecutionFill: async ({ fill }) => {
+    onOperationalStateExecutionFill: async ({ fill: receivedFill }) => {
       order.push("fill")
-      assert.equal(fill, feeFill)
+      assert.equal(receivedFill, feeFill)
       assert.equal(getPortfolio().positions.length, 0)
-      return { ok: true, data: { durable: true } }
+      return {
+        ok: true,
+        data: { durable: true },
+      }
     },
   }
 }
@@ -91,33 +106,54 @@ function createThirdAssetCommissionFill({ feeAsset }) {
     clientOrderId: "client-order-third-asset",
     market,
     side: "BUY",
-    price: new Money({ amount: "0.1", asset: quoteAsset }),
-    quantity: new Quantity({ amount: "100", asset: baseAsset }),
-    quoteQuantity: new Money({ amount: "10", asset: quoteAsset }),
-    commissions: [new Commission({
-      amount: new Money({ amount: "0.001", asset: feeAsset }),
-      quoteValue: new Money({ amount: "0.1", asset: quoteAsset }),
-    })],
+    price: new Money({
+      amount: "0.1",
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "100",
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "10",
+      asset: quoteAsset,
+    }),
+    commissions: [
+      new Commission({
+        amount: new Money({
+          amount: "0.001",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.1",
+          asset: quoteAsset,
+        }),
+      }),
+    ],
     commissionStatus: "COMPLETE",
   })
 }
 
 test("persists a third-asset commission baseline before its durable execution fill", async () => {
-  const feeAsset = new Asset({ id: "bnb", code: "BNB" })
+  const feeAsset = new Asset({
+    id: "bnb",
+    code: "BNB",
+  })
   const feeFill = createThirdAssetCommissionFill({ feeAsset })
   const order = []
-  let workflow
+  const workflowRef = { current: null }
   const callbacks = createThirdAssetCommissionCallbacks({
     feeAsset,
     feeFill,
     order,
-    getPortfolio: () => workflow.getPortfolio(),
+    getPortfolio: () => workflowRef.current.getPortfolio(),
   })
-  workflow = createConservativePortfolioWorkflow({
+  const workflow = createConservativePortfolioWorkflow({
     evaluateStrategy: () => ({ actions: [] }),
     logger: {},
     ...callbacks,
   })
+  workflowRef.current = workflow
   const result = await workflow.updateTradingAccounting({ fill: feeFill })
 
   assert.equal(result.ok, true, result.errors?.[0]?.message)

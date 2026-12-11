@@ -26,19 +26,31 @@ test("rejects incomplete account accounting dependencies", () => {
     captureThirdAssetCommissionBaselines: async () => undefined,
   }
   assert.throws(
-    () => createTradingAccountingWorkflow({ ...valid, state: null }),
+    () => createTradingAccountingWorkflow({
+      ...valid,
+      state: null,
+    }),
     /account state/,
   )
   assert.throws(
-    () => createTradingAccountingWorkflow({ ...valid, enqueueTransition: null }),
+    () => createTradingAccountingWorkflow({
+      ...valid,
+      enqueueTransition: null,
+    }),
     /account transition queue/,
   )
   assert.throws(
-    () => createTradingAccountingWorkflow({ ...valid, collectThirdAssetCommissions: null }),
+    () => createTradingAccountingWorkflow({
+      ...valid,
+      collectThirdAssetCommissions: null,
+    }),
     /commission collector/,
   )
   assert.throws(
-    () => createTradingAccountingWorkflow({ ...valid, captureThirdAssetCommissionBaselines: null }),
+    () => createTradingAccountingWorkflow({
+      ...valid,
+      captureThirdAssetCommissionBaselines: null,
+    }),
     /commission-baseline effect/,
   )
 })
