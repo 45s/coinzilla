@@ -30,6 +30,7 @@ import { createLegacyPositionReducerActionAuthorizer } from "../../../src/strate
 import { createLegacyPositionReducerOrderSubmitter } from "../../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js"
 import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workflow.js"
 import { createLegacyPositionReducerStopWorkflow } from "../../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
+import { handleLegacyPositionReducerOrderStatus } from "../../../src/strategies/legacy-position-reducer/index.js"
 import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
 import { recoverySellerBuyAccountingScenarios } from "./registry/index.js"
@@ -1050,6 +1051,7 @@ function createRSOrderEventWorkflowOptions({
       },
     }),
     updateLegacyPositionReducerAccounting: onAccounting,
+    handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
     recordBuyExecutionFill: () => {},
     recordSellExecutionFill: () => {},
     pause: async (input) => pauseCalls.push(input),
