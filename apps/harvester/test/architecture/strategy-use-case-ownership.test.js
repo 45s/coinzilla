@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { access, readdir } from "node:fs/promises"
+import { access, readFile, readdir } from "node:fs/promises"
 import path from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
@@ -101,5 +101,29 @@ test("strategy-owned filenames rely on their bounded-context folder for strategy
     redundantNames.sort(),
     [],
     "The strategy folder already supplies strategy identity; filenames must describe module responsibility without repeating the strategy name.",
+  )
+})
+
+
+test("shared Portfolio workflow delegates strategy capabilities without owning Aggressive implementation", async () => {
+  const source = await readFile(
+    path.join(useCasesRoot, "create-portfolio-workflow.js"),
+    "utf8",
+  )
+
+  assert.doesNotMatch(
+    source,
+    /strategies\\/coin-grabber-aggressive\\//,
+    "The shared account Portfolio workflow must not import a strategy-private module.",
+  )
+  assert.doesNotMatch(
+    source,
+    /\\b(?:get|update|reconcile|transition)Aggressive(?:Grid|Trading|Inventory)/,
+    "Aggressive grid and inventory behavior must be implemented by its strategy-owned capability.",
+  )
+  assert.match(
+    source,
+    /createPortfolioCapabilities/,
+    "The shared workflow must receive strategy-specific capabilities through composition.",
   )
 })

@@ -20,6 +20,7 @@
   "config": {
     "targetedTestFiles": [
       "test/architecture/strategy-use-case-ownership.test.js",
+      "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
       "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.test.js",
       "src/use-cases/strategies/recovery-seller/create-transition-evaluator.test.js",
       "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.test.js",
