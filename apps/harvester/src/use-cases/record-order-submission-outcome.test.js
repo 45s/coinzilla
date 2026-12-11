@@ -59,7 +59,7 @@ test("records the broker acknowledgement and canonical execution state as a dura
   const order = makeOrder({ brokerOrderId: "broker-1",
 status: "PARTIALLY_FILLED",
 executedQuantity: "12.5" })
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore,
     order,
     outcome: "ACKNOWLEDGED",
@@ -104,7 +104,7 @@ executedQuantity: "12.5" })
 test("records unknown submission outcomes without inventing a broker order identity", async (t) => {
   const operationalStateStore = await createStore(t)
   const order = makeOrder()
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore,
     order,
     outcome: "UNKNOWN",
@@ -126,13 +126,13 @@ data: { durable: true } } } }
   const acknowledgedOrder = makeOrder({ brokerOrderId: "broker-1",
 status: "OPEN" })
 
-  const falseAcknowledgement = await recordOrderSubmissionOutcome({
+  const falseAcknowledgement = await recordOutcome({
     operationalStateStore,
     order: pendingOrder,
     outcome: "ACKNOWLEDGED",
     purpose: null,
   })
-  const falseUnknown = await recordOrderSubmissionOutcome({
+  const falseUnknown = await recordOutcome({
     operationalStateStore,
     order: acknowledgedOrder,
     outcome: "UNKNOWN",
@@ -145,7 +145,7 @@ status: "OPEN" })
 })
 
 test("requires a durable store acknowledgement for every submission outcome", async () => {
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore: { append: async () => ({ ok: true,
 data: { durable: false } }) },
     order: makeOrder(),
@@ -180,7 +180,7 @@ test("rejects a legacy acknowledged order without provider provenance", async ()
     }),
     status: "OPEN",
   })
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore: {
       append: async () => {
         appendCalls += 1
@@ -206,7 +206,7 @@ test("rejects Recovery Seller BUY outcomes without exact cycle ownership", async
     brokerOrderId: "broker-1",
     status: "OPEN",
   })
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore,
     order,
     outcome: "ACKNOWLEDGED",
@@ -225,7 +225,7 @@ test("persists a Conservative recovery SELL outcome with CG ownership and no RS 
     status: "OPEN",
     side: "SELL",
   })
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore,
     order,
     outcome: "ACKNOWLEDGED",
@@ -252,7 +252,7 @@ test("persists a Recovery Seller recovery SELL outcome with its independent cycl
     status: "OPEN",
     side: "SELL",
   })
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore,
     order,
     outcome: "ACKNOWLEDGED",
@@ -274,12 +274,11 @@ test("persists a Recovery Seller recovery SELL outcome with its independent cycl
 
 test("rejects strategy-owned outcome when the public ownership validator is not injected", async (t) => {
   const operationalStateStore = await createStore(t)
-  const acknowledgedOrder = new CanonicalOrder({
-    ...order,
+  const acknowledgedOrder = makeOrder({
     brokerOrderId: "broker-order-outcome",
     status: "NEW",
   })
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore,
     order: acknowledgedOrder,
     outcome: "ACKNOWLEDGED",
