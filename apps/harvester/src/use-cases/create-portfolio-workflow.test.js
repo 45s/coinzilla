@@ -57,7 +57,7 @@ const createWorkflow = (options = {}) => createPortfolioWorkflow({
   }),
 })
 
-test("keeps the shared Portfolio workflow strategy-neutral until capabilities are composed", () => {
+nodeTest("keeps the shared Portfolio workflow strategy-neutral until capabilities are composed", () => {
   const workflow = createPortfolioWorkflow({ logger: {} })
 
   for (const capability of [
