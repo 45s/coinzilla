@@ -73,3 +73,27 @@ test("reconciles Aggressive terminal grid orders and fails closed when reconcili
   assert.equal(reconciled.length, 1, "The Aggressive adapter must invoke its terminal BUY capability.")
   assert.equal(paused.length, 0, "A successful Aggressive terminal reconciliation must not pause the market.")
 })
+
+
+test("fails closed when an Aggressive SELL lacks its originating-lot allocation capability", async () => {
+  const adapter = createAggressiveOrderEventAdapter({
+    updateAggressiveTradingAccounting: async () => ({
+      ok: true,
+      data: { applied: true },
+    }),
+    recordBuyExecutionFill: () => {},
+    recordSellExecutionFill: () => {},
+  })
+  const result = await adapter.applyExecutionFill({
+    fill: {
+      side: "SELL",
+    },
+    order: {
+      side: "SELL",
+    },
+    ownership: {
+      inventoryLotId: "buy-fill-1",
+    },
+  })
+  assert.equal(result.ok, false, "Aggressive SELL accounting must not proceed without inventory-lot allocation.")
+})

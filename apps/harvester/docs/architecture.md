@@ -1233,3 +1233,6 @@ Strict function-length and object-layout rules are preserved in the strategy ord
 
 
 The strategy-owned adapter registry and fact-validator registry are both strict-lint compliant; all strategy-specific selection remains in shared bootstrap composition, not in shared application policy.
+
+
+Adapter regression coverage includes fail-closed paths: failed Conservative accounting cannot advance fill identity or clear recovery state, and Aggressive SELL accounting cannot proceed without the originating-lot allocation capability.

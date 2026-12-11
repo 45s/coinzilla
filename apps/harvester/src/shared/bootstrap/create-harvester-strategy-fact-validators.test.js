@@ -11,7 +11,7 @@ test("delegates canonical and historical LPR mixed-sell fact types to the LPR pu
       factId: "fact-1",
       runtimeSessionId: "session-1",
     }),
-    /mixed-sell reconciliation fact/,
+    /mixed-SELL reconciliation fact/,
     "The canonical LPR fact type must be validated by the owning strategy, not accepted by shared schema code.",
   )
   assert.throws(
@@ -21,7 +21,7 @@ test("delegates canonical and historical LPR mixed-sell fact types to the LPR pu
       factId: "fact-2",
       runtimeSessionId: "session-1",
     }),
-    /mixed-sell reconciliation fact/,
+    /mixed-SELL reconciliation fact/,
     "The historical fact type must use the same LPR policy only at the persistence compatibility boundary.",
   )
 })
