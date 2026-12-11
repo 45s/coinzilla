@@ -1227,3 +1227,6 @@ Both the Recovery Seller scenario runtime and production simple-cycle executor n
 
 
 An order-event adapter that has no terminal reconciliation policy returns a neutral skipped result; this preserves the shared workflow's existing contract for ordinary Conservative orders while keeping strategy policy inside the owning adapter.
+
+
+Strict function-length and object-layout rules are preserved in the strategy order-event adapters by extracting terminal reconciliation and fill application helpers; the shared workflow likewise delegates adapter invocation through a bounded helper.

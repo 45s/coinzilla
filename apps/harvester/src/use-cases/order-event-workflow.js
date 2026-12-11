@@ -115,7 +115,7 @@ function createTerminalOrderReconciler({
     })
     if (ownership?.strategyId && !adapter) {
       return toResult({
-        error: new Error("Terminal order event has unsupported registered strategy ownership: " + ownership.strategyId),
+        error: new Error(`Terminal order event has unsupported registered strategy ownership: ${ownership.strategyId}`),
       })
     }
     if (typeof adapter?.reconcileTerminalOrder !== "function") {
@@ -574,40 +574,35 @@ function attachOrderProviderIdentity({
   })
 }
 
+async function applyStrategyExecutionFill({ dependencies, order, fill, ownership } = {}) {
+  const adapter = resolveStrategyOrderEventAdapter({
+    dependencies,
+    ownership,
+  })
+  if (!adapter || typeof adapter.applyExecutionFill !== "function") {
+    return toResult({
+      error: new Error(`Execution fill has no registered strategy order-event adapter for ${ownership?.strategyId ?? "unowned order"}`),
+    })
+  }
+  return adapter.applyExecutionFill({
+    order,
+    fill,
+    ownership,
+  })
+}
+
 async function applyValidatedExecutionFill({ dependencies, order, fill }) {
   const {
     state,
     eventPublisher,
     pause,
-    strategyOrderEventAdapters,
-    defaultOrderEventAdapter,
   } = dependencies
   const ownership = state.registry?.getOwnership?.({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
-  const adapter = resolveStrategyOrderEventAdapter({
-    dependencies: {
-      strategyOrderEventAdapters,
-      defaultOrderEventAdapter,
-    },
-    ownership,
-  })
-  if (!adapter || typeof adapter.applyExecutionFill !== "function") {
-    return handleExecutionAccountingFailure({
-      accounting: toResult({
-        error: new Error(
-          "Execution fill has no registered strategy order-event adapter for " +
-          (ownership?.strategyId ?? "unowned order"),
-        ),
-      }),
-      order,
-      fill,
-      pause,
-      eventPublisher,
-    })
-  }
-  const accounting = await adapter.applyExecutionFill({
+  const accounting = await applyStrategyExecutionFill({
+    dependencies,
     order,
     fill,
     ownership,

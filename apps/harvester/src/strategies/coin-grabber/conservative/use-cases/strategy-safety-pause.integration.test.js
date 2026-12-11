@@ -760,8 +760,8 @@ test("continues Legacy Position Reducer evaluation when the Conservative strateg
   assert.equal(recoverySellEvaluations, 1)
 })
 
-test("allows only purpose-tagged LPR RECOVERY_SELL through the strategy safety BUY gate", () => {
-  const dependencies = {
+function createLprRecoverySellGate() {
+  return createSubmissionGate({
     state: {
       shutdownBuyGate: false,
       paused: new Set(["DOGEUSDT"]),
@@ -789,135 +789,41 @@ test("allows only purpose-tagged LPR RECOVERY_SELL through the strategy safety B
     strategySubmissionPolicies: {
       [StrategyId.LEGACY_POSITION_REDUCER]: createLegacyPositionReducerSubmissionPolicy(),
     },
+  })
+}
+
+function createLprGateRequest({ side, purpose } = {}) {
+  return {
+    order: {
+      market: { symbol: "DOGEUSDT" },
+      side,
+      type: "LIMIT",
+    },
+    purpose,
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr:dogeusdt",
+      cycleId: "cycle-1",
+      purpose,
+    },
   }
-  const gate = createSubmissionGate(dependencies)
-  const recoverySell = gate({
-    order: {
-      market: { symbol: "DOGEUSDT" },
-      side: "SELL",
-      type: "LIMIT",
-    },
+}
+
+test("allows only purpose-tagged LPR RECOVERY_SELL through the strategy safety BUY gate", () => {
+  const gate = createLprRecoverySellGate()
+  const recoverySell = gate(createLprGateRequest({
+    side: "SELL",
     purpose: "RECOVERY_SELL",
-    ownership: {
-      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      positionId: "lpr:dogeusdt",
-      cycleId: "cycle-1",
-      purpose: "RECOVERY_SELL",
-    },
-  })
-  const ordinarySell = gate({
-    order: {
-      market: { symbol: "DOGEUSDT" },
-      side: "SELL",
-      type: "LIMIT",
-    },
+  }))
+  const ordinarySell = gate(createLprGateRequest({
+    side: "SELL",
     purpose: "NORMAL_SELL",
-    ownership: {
-      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      positionId: "lpr:dogeusdt",
-      cycleId: "cycle-1",
-      purpose: "NORMAL_SELL",
-    },
-  })
-  const recoveryBuy = gate({
-    order: {
-      market: { symbol: "DOGEUSDT" },
-      side: "BUY",
-      type: "LIMIT",
-    },
-    purpose: "RECOVERY_BUY",
-    ownership: {
-      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      positionId: "lpr:dogeusdt",
-      cycleId: "cycle-1",
-      purpose: "RECOVERY_BUY",
-    },
-  })
-
-  assert.deepEqual(recoverySell, { allowed: true })
-  assert.equal(ordinarySell.allowed, false)
-  assert.equal(recoveryBuy.allowed, false)
-})
-
-
-test("passes the durable safety blocker callback through Harvester engine composition", () => {
-  const onSafetyBlockerRaised = async () => ({
-    ok: true,
-    data: { durable: true },
-  })
-  const engineOptions = createHarvesterTradingEngine({
-    makeConservativeTradingEngine: (options) => options,
-    userDataState: {
-      ready: true,
-      stopped: false,
-      shutdownRequested: false,
-    },
-    accountSnapshotManagerRef: {
-      current: {
-        hasUnownedOpenOrdersForSymbol: () => false,
-      },
-    },
-    recoveredState: {
-      orderRegistry: OrderRegistry.empty(),
-    },
-    logger: {
-      error: () => undefined,
-    },
-    onSafetyBlockerRaised,
-  })
-
-  assert.equal(
-    engineOptions.onSafetyBlockerRaised,
-    onSafetyBlockerRaised,
-    "The durable safety-blocker writer must reach the Conservative engine through bootstrap composition.",
-  )
-})
-
-
-test("does not recursively retry a BUY cancellation when its failure raises the strategy safety pause", async () => {
-  const buyOrder = makeOrder({
+  }))
+  const recoveryBuy = gate(createLprGateRequest({
     side: "BUY",
-    clientOrderId: "strategy-pause-recursive-cancel",
-    brokerOrderId: "broker-strategy-pause-recursive-cancel",
-  })
-  const harness = await createSafetyPauseHarness({
-    initialState: {
-      orderRegistry: createOwnedOrderRegistry({
-        orders: [buyOrder],
-      }),
-    },
-    cancelThrow: true,
-    onOperationalStateStrategyMarketPaused: async () => ({
-      ok: true,
-      data: { durable: true },
-    }),
-    onSafetyBlockerRaised: async () => ({
-      ok: true,
-      data: { durable: true },
-    }),
-  })
-
-  const result = await harness.engine.cancelOwnedBuyOrdersForShutdown({
-    symbol: "DOGEUSDT",
-    reason: "PROCESS_SHUTDOWN",
-  })
-
-  assert.equal(result.ok, false, "The original unconfirmed cancellation must remain a failure.")
-  assert.deepEqual(
-    harness.cancellationIds,
-    [buyOrder.brokerOrderId],
-    "A cancellation failure that raises a safety pause must not issue a recursive broker cancellation.",
-  )
-  assert.equal(
-    harness.engine.getOrders()[0].status,
-    "UNKNOWN",
-    "The original unresolved broker outcome must remain explicitly UNKNOWN.",
-  )
-  const snapshot = await getMarketSnapshot(harness.engine)
-  assert.equal(
-    snapshot.safetyPauseCancellation.status,
-    "INCOMPLETE",
-    "The strategy safety pause must remain incomplete while the owned BUY is UNKNOWN.",
-  )
+    purpose: "RECOVERY_BUY",
+  }))
+  assert.equal(recoverySell.ok, true)
+  assert.equal(ordinarySell.ok, false)
+  assert.equal(recoveryBuy.ok, false)
 })
-

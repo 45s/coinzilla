@@ -12,7 +12,11 @@ async function pauseAndLatchTerminalFailure({
     if (typeof latchLegacyPositionReducerStop !== "function") {
       throw new Error("LPR terminal reconciliation requires the durable global STOP workflow")
     }
-    const stopped = await latchLegacyPositionReducerStop({ order, reason, error })
+    const stopped = await latchLegacyPositionReducerStop({
+      order,
+      reason,
+      error,
+    })
     if (stopped?.ok !== true || stopped.data?.durable !== true) {
       throw stopped?.errors?.[0] ?? new Error("LPR terminal reconciliation STOP was not durably acknowledged")
     }
@@ -38,7 +42,7 @@ function resolveUnfilledTerminalFailure({ order, result, canonicalFills, replace
   }
   return {
     reason: "RS_TERMINAL_SELL_NOT_FILLED_STOP",
-    error: new Error("Legacy Position Reducer terminal SELL ended as " + order.status + "; the cycle remains unresolved"),
+    error: new Error(`Legacy Position Reducer terminal SELL ended as ${order.status}; the cycle remains unresolved`),
   }
 }
 
@@ -66,6 +70,82 @@ function resolveTerminalFailure({ order, result, canonicalFills = [], replacemen
   return null
 }
 
+async function applyLegacyPositionReducerExecutionFill({
+  updateLegacyPositionReducerAccounting,
+  recordSellExecutionFill,
+  fill,
+  order,
+  ownership,
+} = {}) {
+  if (fill.side === "SELL") {
+    if (typeof recordSellExecutionFill !== "function") {
+      return toResult({
+        error: new TypeError("LPR SELL staging requires the canonical execution-fill recorder"),
+      })
+    }
+    recordSellExecutionFill({ fill })
+    return toResult({
+      data: {
+        stagedForTerminalReconciliation: true,
+      },
+    })
+  }
+  if (typeof updateLegacyPositionReducerAccounting !== "function") {
+    return toResult({
+      error: new Error("LPR BUY accounting workflow is unavailable for an LPR-owned fill"),
+    })
+  }
+  return updateLegacyPositionReducerAccounting({
+    fill,
+    order,
+    ownership,
+  })
+}
+
+async function reconcileLegacyPositionReducerTerminalOrder({
+  state,
+  pause,
+  order,
+  canonicalFills,
+  replacementAuthorized,
+  reconcileLegacyPositionReducerMixedSell,
+  latchLegacyPositionReducerStop,
+} = {}) {
+  if (order?.side !== "SELL") {
+    return undefined
+  }
+  if (typeof reconcileLegacyPositionReducerMixedSell !== "function") {
+    return pauseAndLatchTerminalFailure({
+      pause,
+      latchLegacyPositionReducerStop,
+      order,
+      reason: "RS_TERMINAL_MIXED_SELL_RECONCILIATION_UNAVAILABLE",
+      error: new Error("LPR terminal SELL requires the mixed-SELL accounting workflow"),
+    })
+  }
+  const result = await reconcileLegacyPositionReducerMixedSell({
+    order,
+    canonicalFills,
+    replacementAuthorized,
+  })
+  const failure = resolveTerminalFailure({
+    order,
+    result,
+    canonicalFills,
+    replacementAuthorized,
+  })
+  if (failure) {
+    return pauseAndLatchTerminalFailure({
+      pause,
+      latchLegacyPositionReducerStop,
+      order,
+      ...failure,
+    })
+  }
+  state.reconciledTerminalOrderClientIds.add(order.clientOrderId)
+  return result
+}
+
 export function createLegacyPositionReducerOrderEventAdapter({
   updateLegacyPositionReducerAccounting,
   recordSellExecutionFill,
@@ -74,71 +154,15 @@ export function createLegacyPositionReducerOrderEventAdapter({
 } = {}) {
   return Object.freeze({
     requiresProviderProvenance: updateLegacyPositionReducerAccounting?.requiresProviderProvenance === true,
-    async applyExecutionFill({ fill, order, ownership } = {}) {
-      if (fill.side === "SELL") {
-        if (typeof recordSellExecutionFill !== "function") {
-          return toResult({
-            error: new TypeError("LPR SELL staging requires the canonical execution-fill recorder"),
-          })
-        }
-        recordSellExecutionFill({ fill })
-        return toResult({
-          data: {
-            stagedForTerminalReconciliation: true,
-          },
-        })
-      }
-      if (typeof updateLegacyPositionReducerAccounting !== "function") {
-        return toResult({
-          error: new Error("LPR BUY accounting workflow is unavailable for an LPR-owned fill"),
-        })
-      }
-      return updateLegacyPositionReducerAccounting({
-        fill,
-        order,
-        ownership,
-      })
-    },
-    async reconcileTerminalOrder({
-      state,
-      pause,
-      order,
-      canonicalFills,
-      replacementAuthorized = false,
-    } = {}) {
-      if (order?.side !== "SELL") {
-        return undefined
-      }
-      if (typeof reconcileLegacyPositionReducerMixedSell !== "function") {
-        return pauseAndLatchTerminalFailure({
-          pause,
-          latchLegacyPositionReducerStop,
-          order,
-          reason: "RS_TERMINAL_MIXED_SELL_RECONCILIATION_UNAVAILABLE",
-          error: new Error("LPR terminal SELL requires the mixed-SELL accounting workflow"),
-        })
-      }
-      const result = await reconcileLegacyPositionReducerMixedSell({
-        order,
-        canonicalFills,
-        replacementAuthorized,
-      })
-      const failure = resolveTerminalFailure({
-        order,
-        result,
-        canonicalFills,
-        replacementAuthorized,
-      })
-      if (failure) {
-        return pauseAndLatchTerminalFailure({
-          pause,
-          latchLegacyPositionReducerStop,
-          order,
-          ...failure,
-        })
-      }
-      state.reconciledTerminalOrderClientIds.add(order.clientOrderId)
-      return result
-    },
+    applyExecutionFill: (options = {}) => applyLegacyPositionReducerExecutionFill({
+      updateLegacyPositionReducerAccounting,
+      recordSellExecutionFill,
+      ...options,
+    }),
+    reconcileTerminalOrder: (options = {}) => reconcileLegacyPositionReducerTerminalOrder({
+      reconcileLegacyPositionReducerMixedSell,
+      latchLegacyPositionReducerStop,
+      ...options,
+    }),
   })
 }

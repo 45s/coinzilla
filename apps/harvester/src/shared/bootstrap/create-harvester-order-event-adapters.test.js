@@ -12,7 +12,12 @@ test("composes one public order-event adapter for each canonical strategy identi
     dependencies: {},
     recordBuyExecutionFill: () => {},
     recordSellExecutionFill: () => {},
-    latchLegacyPositionReducerStop: async () => ({ ok: true, data: { durable: true } }),
+    latchLegacyPositionReducerStop: async () => ({
+      ok: true,
+      data: {
+        durable: true,
+      },
+    }),
   })
   assert.equal(
     adapters.byStrategyId[StrategyId.COIN_GRABBER],

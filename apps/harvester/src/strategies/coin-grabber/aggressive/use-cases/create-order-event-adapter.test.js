@@ -7,15 +7,28 @@ test("allocates Aggressive SELL fills from the originating inventory lot", async
   const adapter = createAggressiveOrderEventAdapter({
     updateAggressiveTradingAccounting: async (input) => {
       accounted = input
-      return { ok: true, data: { applied: true } }
+      return {
+        ok: true,
+        data: {
+          applied: true,
+        },
+      }
     },
-    resolveAggressiveSellFillAllocations: ({ inventoryLotId }) => [{ inventoryLotId }],
+    resolveAggressiveSellFillAllocations: ({ inventoryLotId }) => [{
+      inventoryLotId,
+    }],
     recordBuyExecutionFill: () => {},
     recordSellExecutionFill: () => {},
   })
-  const fill = { side: "SELL" }
-  const order = { side: "SELL" }
-  const ownership = { inventoryLotId: "buy-fill-1" }
+  const fill = {
+    side: "SELL",
+  }
+  const order = {
+    side: "SELL",
+  }
+  const ownership = {
+    inventoryLotId: "buy-fill-1",
+  }
   await adapter.applyExecutionFill({ fill, order, ownership })
   assert.deepEqual(accounted.allocations, [{ inventoryLotId: "buy-fill-1" }], "Aggressive SELL accounting must consume allocations from the exact originating BUY-fill lot.")
 })

@@ -47,6 +47,52 @@ async function reconcileAggressiveTerminalOrder({
   return result
 }
 
+async function applyAggressiveExecutionFill({
+  updateAggressiveTradingAccounting,
+  resolveAggressiveSellFillAllocations,
+  recordBuyExecutionFill,
+  recordSellExecutionFill,
+  fill,
+  order,
+  ownership,
+} = {}) {
+  if (typeof updateAggressiveTradingAccounting !== "function") {
+    return toResult({
+      error: new Error("Aggressive accounting workflow is unavailable for an Aggressive-owned fill"),
+    })
+  }
+  let allocations = []
+  if (fill.side === "SELL") {
+    if (typeof resolveAggressiveSellFillAllocations !== "function") {
+      return toResult({
+        error: new Error("Aggressive SELL accounting requires the strategy allocation capability"),
+      })
+    }
+    try {
+      allocations = resolveAggressiveSellFillAllocations({
+        fill,
+        inventoryLotId: ownership?.inventoryLotId,
+      })
+    } catch (error) {
+      return toResult({ error })
+    }
+  }
+  const accounting = await updateAggressiveTradingAccounting({
+    fill,
+    order,
+    ownership,
+    allocations,
+  })
+  if (accounting?.ok === true) {
+    if (fill.side === "BUY") {
+      recordBuyExecutionFill({ fill })
+    } else if (fill.side === "SELL") {
+      recordSellExecutionFill({ fill })
+    }
+  }
+  return accounting
+}
+
 export function createAggressiveOrderEventAdapter({
   updateAggressiveTradingAccounting,
   resolveAggressiveSellFillAllocations,
@@ -57,43 +103,13 @@ export function createAggressiveOrderEventAdapter({
 } = {}) {
   return Object.freeze({
     requiresProviderProvenance: updateAggressiveTradingAccounting?.requiresProviderProvenance === true,
-    async applyExecutionFill({ fill, order, ownership } = {}) {
-      if (typeof updateAggressiveTradingAccounting !== "function") {
-        return toResult({
-          error: new Error("Aggressive accounting workflow is unavailable for an Aggressive-owned fill"),
-        })
-      }
-      let allocations = []
-      if (fill.side === "SELL") {
-        if (typeof resolveAggressiveSellFillAllocations !== "function") {
-          return toResult({
-            error: new Error("Aggressive SELL accounting requires the strategy allocation capability"),
-          })
-        }
-        try {
-          allocations = resolveAggressiveSellFillAllocations({
-            fill,
-            inventoryLotId: ownership?.inventoryLotId,
-          })
-        } catch (error) {
-          return toResult({ error })
-        }
-      }
-      const accounting = await updateAggressiveTradingAccounting({
-        fill,
-        order,
-        ownership,
-        allocations,
-      })
-      if (accounting?.ok === true) {
-        if (fill.side === "BUY") {
-          recordBuyExecutionFill({ fill })
-        } else if (fill.side === "SELL") {
-          recordSellExecutionFill({ fill })
-        }
-      }
-      return accounting
-    },
+    applyExecutionFill: (options = {}) => applyAggressiveExecutionFill({
+      updateAggressiveTradingAccounting,
+      resolveAggressiveSellFillAllocations,
+      recordBuyExecutionFill,
+      recordSellExecutionFill,
+      ...options,
+    }),
     async reconcileTerminalOrder(options = {}) {
       const buyResult = await reconcileAggressiveTerminalOrder({
         ...options,
