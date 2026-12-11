@@ -11,6 +11,7 @@ import {
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { resolveAggressiveSellFillAllocations } from "../strategies/coin-grabber/aggressive/index.js"
+import { handleLegacyPositionReducerOrderStatus } from "../strategies/legacy-position-reducer/index.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { makeOrderEventWorkflow } from "./order-event-workflow.js"
 
@@ -257,6 +258,7 @@ function createWorkflowDependencies({
   latchLegacyPositionReducerStop,
   refreshAccountSnapshot,
   getLegacyPositionReducerSellPlan,
+  handleStrategyOrderStatus,
   cancelAndReconcileRecoverySells,
   evaluateLatestTransition,
 } = {}) {
@@ -285,6 +287,7 @@ function createWorkflowDependencies({
     latchLegacyPositionReducerStop,
     refreshAccountSnapshot,
     getLegacyPositionReducerSellPlan,
+    handleStrategyOrderStatus,
     ...createWorkflowEventOperations({ calls }),
     resolveRecoveryManagedCancellation: () => false,
     ...createWorkflowTransitionDependencies({
@@ -338,6 +341,7 @@ const DEFAULT_WORKFLOW_OPTIONS = Object.freeze({
   activeOrders: Object.freeze([]),
   requireProviderProvenance: false,
   isCurrentProcessClientOrderId: () => false,
+  handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
 })
 
 function makeWorkflow(options = {}) {
