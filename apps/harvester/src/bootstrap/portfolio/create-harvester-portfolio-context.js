@@ -2,6 +2,7 @@ import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../domain/strategies/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
+import { createPortfolioCapabilities as createAggressivePortfolioCapabilities } from "../../use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "../../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 import { createLegacyPositionReducerRuntimeDispatch } from "../create-legacy-position-reducer-runtime-dispatch.js"
 import { createAccountRuntimeRegistry } from "../../application/providers/account-runtime-registry.js"
@@ -97,6 +98,20 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
       logger: createStrategyLogger({
         logger: startup.logger,
         strategyId: StrategyId.COIN_GRABBER,
+      }),
+      createPortfolioCapabilities: ({
+        state,
+        enqueueTransition,
+        collectThirdAssetCommissions,
+        captureThirdAssetCommissionBaselines,
+        logger,
+      }) => createAggressivePortfolioCapabilities({
+        state,
+        enqueueTransition,
+        collectThirdAssetCommissions,
+        captureThirdAssetCommissionBaselines,
+        logger,
+        onCommissionAsset: startup.onCommissionAsset,
       }),
       onCommissionAsset: startup.onCommissionAsset,
       onOperationalStateExecutionFill: startup.onOperationalStateExecutionFill,

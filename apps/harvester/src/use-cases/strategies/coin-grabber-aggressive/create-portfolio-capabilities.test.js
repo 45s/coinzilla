@@ -23,6 +23,8 @@ function createCapabilities() {
     capabilities: createPortfolioCapabilities({
       state,
       enqueueTransition,
+      collectThirdAssetCommissions: () => new Map(),
+      captureThirdAssetCommissionBaselines: async () => undefined,
       logger: {},
     }),
   }

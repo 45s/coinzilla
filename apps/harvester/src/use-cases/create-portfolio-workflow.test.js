@@ -12,6 +12,7 @@ import {
 } from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
 import { captureAggressiveGridAnchor, reconcileAggressiveGridRuntimeState, reserveAggressiveGridBuy } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { createPortfolioWorkflow } from "./create-portfolio-workflow.js"
+import { createPortfolioCapabilities as createAggressivePortfolioCapabilities } from "./strategies/coin-grabber-aggressive/create-portfolio-capabilities.js"
 
 const createMarket = () => {
   const baseAsset = new Asset({ id: "asset:BTC",
@@ -49,6 +50,19 @@ const createWorkflow = ({ sharedState } = {}) => createPortfolioWorkflow({
   sharedState,
   evaluateStrategy: () => ({ action: "NO_ACTION" }),
   logger: {},
+  createPortfolioCapabilities: ({
+    state,
+    enqueueTransition,
+    collectThirdAssetCommissions,
+    captureThirdAssetCommissionBaselines,
+    logger,
+  }) => createAggressivePortfolioCapabilities({
+    state,
+    enqueueTransition,
+    collectThirdAssetCommissions,
+    captureThirdAssetCommissionBaselines,
+    logger,
+  }),
 })
 
 const createFilledSellOrder = ({
