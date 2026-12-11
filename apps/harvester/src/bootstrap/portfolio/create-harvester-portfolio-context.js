@@ -44,6 +44,17 @@ function configureLegacyPositionReducerRuntimeDispatch({
   })
 }
 
+function callPortfolioWorkflowCapability({ context, capability, arguments_ = [] } = {}) {
+  const operation = context.portfolioWorkflow?.[capability]
+  if (typeof operation !== "function") {
+    const available = Object.keys(context.portfolioWorkflow ?? {}).sort().join(", ") || "none"
+    throw new TypeError(
+      `Harvester Portfolio capability "${capability}" is unavailable; composed operations: ${available}`,
+    )
+  }
+  return operation(...arguments_)
+}
+
 function attachPortfolioWorkflowApi({ context } = {}) {
   context.processMarketPrice = (...args) => context.portfolioWorkflow.processMarketPrice(...args)
   context.processMarketBook = () => toResult({ data: {
@@ -55,7 +66,7 @@ function attachPortfolioWorkflowApi({ context } = {}) {
   context.updateAggressiveTradingAccounting = (...args) =>
     context.portfolioWorkflow.updateAggressiveTradingAccounting(...args)
   context.getPortfolio = (...args) => context.portfolioWorkflow.getPortfolio(...args)
-  context.getRecoveryLedger = (...args) => context.portfolioWorkflow.getRecoveryLedger(...args)
+  context.getRecoveryLedger = (...args) => callPortfolioWorkflowCapability({ context, capability: "getRecoveryLedger", arguments_: args })
   context.getAggressiveInventoryBasisLedger = (...args) =>
     context.portfolioWorkflow.getAggressiveInventoryBasisLedger(...args)
   context.getAggressiveGridState = (...args) =>
