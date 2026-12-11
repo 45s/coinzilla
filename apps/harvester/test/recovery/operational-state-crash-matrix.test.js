@@ -186,7 +186,7 @@ price })
         purpose,
       }
     : undefined
-  const intent = await recordOrderSubmissionIntent({ operationalStateStore: store,
+  const intent = await recordIntent({ operationalStateStore: store,
 order: pending,
 purpose,
 ownership })
@@ -196,7 +196,7 @@ side,
 quantity,
 price,
 purpose })
-  const outcome = await recordOrderSubmissionOutcome({
+  const outcome = await recordOutcome({
     operationalStateStore: store,
     order: acknowledged,
     outcome: "ACKNOWLEDGED",
@@ -219,7 +219,7 @@ async function recordCrashBoundaryIntentAndAcknowledgement({ directory, store })
     quantity: "0.05",
     price: "100",
   })
-  const intent = await recordOrderSubmissionIntent({ operationalStateStore: store,
+  const intent = await recordIntent({ operationalStateStore: store,
     order: pending })
   assert.equal(intent.ok, true, intent.errors?.map(({ message }) => message).join("; "))
   const afterIntent = await readCandidate(directory, "crash-reader-after-intent")
@@ -239,7 +239,7 @@ async function recordCrashBoundaryIntentAndAcknowledgement({ directory, store })
     status: "OPEN",
     executedQuantity: "0",
   })
-  const outcome = await recordOrderSubmissionOutcome({
+  const outcome = await recordOutcome({
     operationalStateStore: store,
     order: acknowledged,
     outcome: "ACKNOWLEDGED",
@@ -483,7 +483,7 @@ async function persistOpenOwnedOrder({ store, clientOrderId, quantity }) {
     quantity,
     price: "100",
   })
-  const intent = await recordOrderSubmissionIntent({
+  const intent = await recordIntent({
     operationalStateStore: store,
     order: pending,
     purpose,
@@ -498,7 +498,7 @@ async function persistOpenOwnedOrder({ store, clientOrderId, quantity }) {
     price: "100",
     status: "OPEN",
   })
-  const outcome = await recordOrderSubmissionOutcome({
+  const outcome = await recordOutcome({
     operationalStateStore: store,
     order: acknowledged,
     outcome: "ACKNOWLEDGED",
