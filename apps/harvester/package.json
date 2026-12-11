@@ -108,7 +108,7 @@
       "src/infrastructure/persistence/trading-session-repository.test.js",
       "src/infrastructure/persistence/trading-session-history-observer.test.js",
       "src/use-cases/create-market-price-transition-handler.test.js",
-      "src/use-cases/create-submission-gate.test.js",
+      "src/shared/application/create-submission-gate.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/create-submission-policy.test.js",
       "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.test.js",
       "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
