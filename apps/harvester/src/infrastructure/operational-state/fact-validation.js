@@ -95,15 +95,26 @@ export function validateFactData({ factType, data, factId, runtimeSessionId, val
   }
   const validator = FACT_DATA_VALIDATORS[factType]
   if (validator) {
-    validator({ factType, canonicalData, factId, runtimeSessionId, validateStrategySubmissionOwnership })
+    validator({
+      factType,
+      canonicalData,
+      factId,
+      runtimeSessionId,
+      validateStrategySubmissionOwnership,
+    })
   }
   if (factType === "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED" ||
       factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED") {
     const strategyFactValidator = strategyFactValidators?.[factType]
     if (typeof strategyFactValidator !== "function") {
-      throw new TypeError("Operational State validation requires the owning strategy fact validator for " + factType)
+      throw new TypeError(`Operational State validation requires the owning strategy fact validator for ${factType}`)
     }
-    strategyFactValidator({ factType, canonicalData, factId, runtimeSessionId })
+    strategyFactValidator({
+      factType,
+      canonicalData,
+      factId,
+      runtimeSessionId,
+    })
   }
   return canonicalData
 }
