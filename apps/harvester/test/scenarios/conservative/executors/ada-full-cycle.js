@@ -10,7 +10,7 @@ import {
 } from "@coinzilla/entities"
 import { compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
-import { conservativeStrategyPolicy } from "../../../../src/strategies/coin-grabber/conservative/domain/strategy-policy.js"
+import { conservativeStrategyPolicy, makeConservativeTradingEngine, recordRecoveryCycleCompleted, recordRecoveryCycleNotCompleted } from "../../../../src/strategies/coin-grabber/conservative/index.js"
 import { evaluateConservativeStrategy } from "../../../../src/strategies/coin-grabber/conservative/domain/strategy.js"
 import { resolveBinanceProviderIdentity } from "../../../../src/domain/provider-identity.js"
 import { createAccountRuntimeRegistry } from "../../../../src/application/providers/account-runtime-registry.js"
@@ -20,11 +20,9 @@ import {
   createOperationalStateCallbacks,
   createHarvesterTradingEngine,
 } from "../../../../src/bootstrap/harvester-runtime-setup.js"
+import { createLatestTransitionEvaluator } from "../../../../src/shared/bootstrap/create-latest-transition-evaluator.js"
 import { createUserDataEventHandler } from "../../../../src/bootstrap/user-data/create-user-data-event-handler.js"
-import { makeConservativeTradingEngine } from "../../../../src/use-cases/conservative-trading-engine.js"
 import { recordExecutionFill } from "../../../../src/use-cases/record-execution-fill.js"
-import { recordRecoveryCycleCompleted } from "../../../../src/use-cases/record-recovery-cycle-completed.js"
-import { recordRecoveryCycleNotCompleted } from "../../../../src/use-cases/record-recovery-cycle-not-completed.js"
 import { recordOrderSubmissionIntent } from "../../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../../src/use-cases/record-order-submission-outcome.js"
 import { recordOrderCancellationIntent } from "../../../../src/use-cases/record-order-cancellation-intent.js"
@@ -375,6 +373,7 @@ function createBrokerState({ providerIdentity }) {
 function createEngine({ accountRuntime, workflow, brokerState, eventPublisher, callbacks, userDataState, accountSnapshotManagerRef }) {
   return createHarvesterTradingEngine({
     makeConservativeTradingEngine,
+    createLatestTransitionEvaluator,
     broker: brokerState.broker,
     conservativeStrategyPolicy,
     eventPublisher,
