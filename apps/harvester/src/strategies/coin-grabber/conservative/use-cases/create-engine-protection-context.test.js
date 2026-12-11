@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createConservativeEngineProtectionContext } from "./create-engine-protection-context.js"
 
-test("composes Conservative volatility and operator controls on the injected transition queue", async () => {
+test("composes volatility and operator controls into the Conservative runtime context", async () => {
   const runTransition = ({ task }) => task()
   const context = {
     dependencies: { isStopping: () => true, logger: {} },
@@ -24,4 +24,8 @@ test("composes Conservative volatility and operator controls on the injected tra
   const skipped = await context.processVolatilitySnapshot({ symbol: "ADAUSDT" })
   assert.equal(skipped.ok, true)
   assert.equal(skipped.data.reason, "STOPPING")
+})
+
+test("rejects a missing runtime context rather than composing partial protection controls", () => {
+  assert.throws(() => createConservativeEngineProtectionContext({}), TypeError)
 })
