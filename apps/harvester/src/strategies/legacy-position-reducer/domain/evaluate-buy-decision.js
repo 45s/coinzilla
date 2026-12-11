@@ -18,7 +18,7 @@ import {
 import {
   applyLegacyPositionReducerStopGate,
   createLegacyPositionReducerStopDecision,
-  RECOVERY_SELLER_LIFECYCLE_OUTCOMES,
+  LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES,
 } from "./stop-decision.js"
 
 const ACTIVE_ORDER_STATUSES = new Set([
@@ -373,7 +373,7 @@ function createCycleReconciliationResult({ stopState, orderIdentity, explanation
 
 function createWaitDecision({ stopState, previousDecision, order, reasonCode, explanation }) {
   const decision = createLegacyPositionReducerLifecycleDecision({
-    outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.WAIT,
+    outcome: LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.WAIT,
     reasonCode,
     explanation,
     orderIdentity: {
@@ -413,7 +413,7 @@ function resolveClosedOrUnresolvedCycle({ stopState, previousDecision, blockingO
   }
   const isClosed = cycleState.status === "CLOSED"
   const decision = createLegacyPositionReducerLifecycleDecision({
-    outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.BLOCK,
+    outcome: LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.BLOCK,
     reasonCode: isClosed ? "CYCLE_CLOSED" : "CYCLE_UNRESOLVED",
     explanation: isClosed
       ? "The prior Legacy Position Reducer cycle is closed; a distinct next-cycle state is required before another BUY"
@@ -793,7 +793,7 @@ function createLifecycleResult({ stopState, previousDecision, decision, action, 
     stopState: gated.stopState,
     ...(gated.stopState.status === "STOPPED" ? { stopDecision: gated.stopState.decision } : {}),
     decision: gated.decision,
-    ...(gated.decision.outcome === RECOVERY_SELLER_LIFECYCLE_OUTCOMES.SUBMIT && action
+    ...(gated.decision.outcome === LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.SUBMIT && action
       ? { action }
       : {}),
     ...(buyDisposition ? { buyDisposition } : {}),
@@ -853,7 +853,7 @@ function getExistingOrderResult({
     if (existingOrderResult.stopState.status === "STOPPED") {
       return Object.freeze({
         ...existingOrderResult,
-        ...(existingOrderResult.decision.outcome === RECOVERY_SELLER_LIFECYCLE_OUTCOMES.BLOCK
+        ...(existingOrderResult.decision.outcome === LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.BLOCK
           ? {
             stopDecision: existingOrderResult.stopState.decision,
           }
@@ -932,7 +932,7 @@ function evaluateBuyReadiness({
   })
   if (readinessBlock) {
     const decision = createLegacyPositionReducerLifecycleDecision({
-      outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.BLOCK,
+      outcome: LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.BLOCK,
       reasonCode: readinessBlock.reasonCode,
       explanation: readinessBlock.explanation,
     })
@@ -954,7 +954,7 @@ function getBuyExchangeFilterResult({ stopState, previousDecision, filterReason,
     return undefined
   }
   const decision = createLegacyPositionReducerLifecycleDecision({
-    outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.BLOCK,
+    outcome: LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.BLOCK,
     reasonCode: "BUY_EXCHANGE_FILTER_REJECTED",
     explanation: `Legacy Position Reducer BUY is outside the current exchange filters: ${filterReason}`,
   })
@@ -992,7 +992,7 @@ function getBuyInvestmentLimitResult({
     return undefined
   }
   const decision = createLegacyPositionReducerLifecycleDecision({
-    outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.BLOCK,
+    outcome: LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.BLOCK,
     reasonCode: "INVESTMENT_LIMIT_REACHED",
     explanation: "Legacy Position Reducer's own per-pair investment limit blocks another BUY tranche",
   })
@@ -1062,7 +1062,7 @@ function createBuySubmitResult({
   plan,
 }) {
   const decision = createLegacyPositionReducerLifecycleDecision({
-    outcome: RECOVERY_SELLER_LIFECYCLE_OUTCOMES.SUBMIT,
+    outcome: LEGACY_POSITION_REDUCER_LIFECYCLE_OUTCOMES.SUBMIT,
     reasonCode: "BUY_TRANCHE_ELIGIBLE",
     explanation: "Legacy Position Reducer BUY tranche passed its pure policy and exchange-filter checks",
   })
