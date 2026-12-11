@@ -12,3 +12,4 @@ export {
   replayConservativeRecoveryCycle,
   createConservativeTrailingBuySymbols,
 } from "./use-cases/restore-journal-state.js"
+export { validateConservativeSubmissionOwnership } from "./domain/submission-ownership.js"
