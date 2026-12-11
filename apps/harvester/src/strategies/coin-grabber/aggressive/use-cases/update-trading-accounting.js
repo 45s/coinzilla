@@ -5,7 +5,7 @@ import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import {
   applyAggressiveInventoryFill,
   getAggressiveInventorySnapshot,
-} from ../domain/aggressive-inventory-basis.js"
+} from "../domain/aggressive-inventory-basis.js"
 
 function validateAggressiveAccountingInputs({
   portfolio,

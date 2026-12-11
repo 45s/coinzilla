@@ -6,7 +6,7 @@ import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import {
   createAggressiveInventoryBasisLedger,
   getAggressiveInventorySnapshot,
-} from ../domain/aggressive-inventory-basis.js"
+} from "../domain/aggressive-inventory-basis.js"
 import { updateAggressiveTradingAccounting } from "./update-trading-accounting.js"
 
 const baseAsset = new Asset({
