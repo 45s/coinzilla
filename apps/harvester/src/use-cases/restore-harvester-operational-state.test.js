@@ -5,6 +5,7 @@ import { Asset, Market } from "@coinzilla/entities"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
+import { createHarvesterJournalReplayAdapters } from "../shared/bootstrap/create-harvester-journal-replay-adapters.js"
 import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
 import { restoreHarvesterOperationalState } from "./restore-harvester-operational-state.js"
 
@@ -203,6 +204,7 @@ const records = ({ accountBlocker = false, externalOpenOrder = false } = {}) => 
 
 const restoreCandidate = (options) => restoreHarvesterOperationalState({
   projectOperationalState: projectHarvesterOperationalState,
+  strategyReplayAdapters: createHarvesterJournalReplayAdapters(),
   ...options,
 })
 
