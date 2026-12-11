@@ -7373,7 +7373,7 @@
         "functions": 100
       },
       "minimum": {
-        "lines": 90.5,
+        "lines": 95,
         "branches": 90,
         "functions": 95
       },
@@ -7403,8 +7403,8 @@
         "functions": 100
       },
       "minimum": {
-        "lines": 91.1,
-        "branches": 80.92,
+        "lines": 95,
+        "branches": 85,
         "functions": 95
       },
       "baselineRevision": "19bca62314ec88047016bb842e9d257d56e17e2a",
