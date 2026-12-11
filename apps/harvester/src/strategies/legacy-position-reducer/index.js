@@ -25,3 +25,4 @@ export {
   createLegacyPositionReducerOrderOwnership,
 } from "./use-cases/restore-journal-state.js"
 export { validateLegacyPositionReducerSubmissionOwnership } from "./domain/submission-ownership.js"
+export { validateLegacyPositionReducerMixedSellReconciledFact } from "./infrastructure/validate-mixed-sell-reconciled-fact.js"
