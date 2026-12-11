@@ -6825,6 +6825,46 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-portfolio-capabilities.js",
+      "baseline": {
+        "lines": 95.79,
+        "branches": 50,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 45,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 95.79,
+        "branches": 50,
+        "functions": 100
+      },
+      "baselineRevision": "3eb32d60bd2755afbd54d604a9d879ffb3c22637",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48693241054, Harvester job 149673951065. Initial measured baseline for this strategy-owned module; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-cycle-workflow.js",
+      "baseline": {
+        "lines": 88.02,
+        "branches": 77.78,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 83,
+        "branches": 72,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 88.02,
+        "branches": 77.78,
+        "functions": 100
+      },
+      "baselineRevision": "3eb32d60bd2755afbd54d604a9d879ffb3c22637",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48693241054, Harvester job 149673951065. Initial measured baseline for this strategy-owned module; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
       "baseline": {
         "lines": 75.57,
@@ -6886,6 +6926,26 @@
       },
       "baselineRevision": "0216cc32afe323bdbe3ab47400b593794b1c9c7c",
       "baselineSource": "Initial measured coverage for the newly extracted module; no predecessor exists on develop."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-trading-accounting-workflow.js",
+      "baseline": {
+        "lines": 88.28,
+        "branches": 70,
+        "functions": 85.71
+      },
+      "minimum": {
+        "lines": 83,
+        "branches": 65,
+        "functions": 80
+      },
+      "latestObserved": {
+        "lines": 88.28,
+        "branches": 70,
+        "functions": 85.71
+      },
+      "baselineRevision": "3eb32d60bd2755afbd54d604a9d879ffb3c22637",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48693241054, Harvester job 149673951065. Initial measured baseline for this strategy-owned module; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",

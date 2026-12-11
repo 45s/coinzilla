@@ -63,3 +63,19 @@ test("passes the account recovery ledger to the Conservative evaluator", () => {
   assert.equal(capabilities.getRecoveryLedger({ marketId: "ADAUSDT" }), ledger)
   assert.equal(decision.action, "NO_ACTION")
 })
+
+test("rejects missing account recovery state and strategy evaluator", () => {
+  assert.throws(
+    () => createPortfolioCapabilities({ state: {} }),
+    /account RecoveryLedger state/,
+  )
+  assert.throws(
+    () => createPortfolioCapabilities({
+      state: {
+        portfolio: new Portfolio(),
+        recoveryLedgers: new Map(),
+      },
+    }),
+    /strategy evaluator/,
+  )
+})
