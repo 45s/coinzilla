@@ -16,16 +16,14 @@ import {
 } from "@coinzilla/entities"
 import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
-import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { evaluateRecoveryCompletion } from "../domain/recovery-completion.js"
-import { createMarketBook, isPostOnlyOrderCrossing, makeConservativeTradingEngine } from "./trading-engine.js"
+import { createMarketBook, isPostOnlyOrderCrossing, RecoveryLedger, updateTradingAccounting, conservativeStrategyPolicy } from "../index.js"
+import { createHarvesterTradingEngine } from "../../../../shared/bootstrap/create-harvester-trading-engine.js"
 import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { createAccountIntegritySafetyHalt } from "../../../../use-cases/create-account-integrity-safety-halt.js"
 import { createHarnessBroker } from "../../../../../test-support/conservative-trading-engine-harness.js"
-import { conservativeStrategyPolicy } from "../domain/strategy-policy.js"
 import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 import { evaluateConservativeStrategy } from "../domain/strategy.js"
-import { updateTradingAccounting } from "./update-trading-accounting.js"
 import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js"
 
 const baseAsset = new Asset({
@@ -510,7 +508,7 @@ function createHarnessEngineWorkflowOptions({ options, brokerState, state } = {}
 }
 
 function createHarnessEngine({ options, brokerState, state } = {}) {
-  return makeConservativeTradingEngine({
+  return createHarvesterTradingEngine({
     ...createHarnessEngineCoreOptions({
       options,
       brokerState,
