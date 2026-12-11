@@ -5,7 +5,6 @@ import { handleOperatorControlRequest } from "./operator-control-api.js"
 import { handleExchangeAccountRequest } from "./exchange-account-api.js"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { isLocalDashboardOrigin } from "./is-local-dashboard-origin.js"
-import { getStrategyDisplayName } from "../../application/logging/strategy-metadata.js"
 
 const API_PREFIX = "/api/v1/trading"
 const METADATA_ROUTE = `${API_PREFIX}/metadata`
@@ -214,38 +213,6 @@ function decodeRecordId({ encodedId } = {}) {
   }
 }
 
-
-function enrichStrategyDisplayName(record) {
-  if (!record || typeof record !== "object" || Array.isArray(record) ||
-      !Object.hasOwn(record, "strategyId")) {
-    return record
-  }
-  return {
-    ...record,
-    strategyName: getStrategyDisplayName({ strategyId: record.strategyId }),
-  }
-}
-
-function enrichTradingHistoryData(data) {
-  if (data && typeof data === "object" && !Array.isArray(data) &&
-      Array.isArray(data.items)) {
-    return {
-      ...data,
-      items: data.items.map(enrichStrategyDisplayName),
-    }
-  }
-  if (data && typeof data === "object" && !Array.isArray(data)) {
-    const enriched = enrichStrategyDisplayName(data)
-    return Array.isArray(data.commissions)
-      ? {
-        ...enriched,
-        commissions: data.commissions.map(enrichStrategyDisplayName),
-      }
-      : enriched
-  }
-  return data
-}
-
 function sendQueryResult({ response,
    result,
    notFound = false } = {}) {
@@ -284,7 +251,7 @@ function sendQueryResult({ response,
     status: 200,
     body: {
       ok: true,
-      data: enrichTradingHistoryData(result.data),
+      data: result.data,
     },
   })
 }
