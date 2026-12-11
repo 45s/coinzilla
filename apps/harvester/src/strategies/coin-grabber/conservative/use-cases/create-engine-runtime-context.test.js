@@ -10,6 +10,7 @@ import {
 } from "./create-engine-runtime-context.js"
 import { Asset, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { createLegacyPositionReducerOrderSubmitter } from "../../../../legacy-position-reducer/index.js"
 
 nodeTest("enables volatility protection only when market data capability is injected", () => {
   const runtime = createMarketVolatilityRuntime({
@@ -232,6 +233,7 @@ function createLprEventPublisher() {
 function createLprSubmissionDependencies({ stopWorkflow, reservationError, brokerCalls }) {
   return {
     legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+    createLegacyPositionReducerOrderSubmitter,
     legacyPositionReducerStopWorkflow: stopWorkflow,
     legacyPositionReducerWorkflow: {
       getExecutionCallbacks: createLprExecutionCallbacks,
