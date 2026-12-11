@@ -15,6 +15,7 @@ import { recordConfigurationBaseline } from "../../src/use-cases/record-configur
 import { recordProcessStarted } from "../../src/use-cases/record-process-started.js"
 import { recordOrderSubmissionIntent } from "../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../src/use-cases/record-order-submission-outcome.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { recordExecutionFill } from "../../src/use-cases/record-execution-fill.js"
 import { recordOrderCancellationIntent } from "../../src/use-cases/record-order-cancellation-intent.js"
 import { recordOrderCancellationOutcome } from "../../src/use-cases/record-order-cancellation-outcome.js"
@@ -22,6 +23,10 @@ import { recordRecoveryCycleCompleted } from "../../src/strategies/coin-grabber/
 import { recordRecoveryCycleNotCompleted } from "../../src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js"
 import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../src/use-cases/record-safety-control-facts.js"
 import { restoreHarvesterOperationalState } from "../../src/shared/application/restore-harvester-operational-state.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const recordIntent = (options) => recordIntent({ ...options, validateStrategySubmissionOwnership })
+const recordOutcome = (options) => recordOutcome({ ...options, validateStrategySubmissionOwnership })
 
 const baseAsset = new Asset({ id: "asset:BTC",
 code: "BTC" })

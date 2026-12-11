@@ -7,6 +7,7 @@ import os from "node:os"
 import path from "node:path"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { recordOrderSubmissionOutcome } from "./record-order-submission-outcome.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 
 const baseAsset = new Asset({ id: "binance:DOGE",
 code: "DOGE" })
@@ -36,6 +37,9 @@ asset: baseAsset }),
   acknowledgedAt: brokerOrderId ? 1 : undefined,
   updatedAt: brokerOrderId ? 1 : undefined,
 })
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const recordOutcome = (options = {}) => recordOutcome({ ...options, validateStrategySubmissionOwnership })
 
 const createStore = async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-order-outcome-"))
@@ -266,4 +270,28 @@ test("persists a Recovery Seller recovery SELL outcome with its independent cycl
   assert.equal(result.data.record.data.strategyId, StrategyId.RECOVERY_SELLER)
   assert.equal(result.data.record.data.positionId, "rs-position-1")
   assert.equal(result.data.record.data.cycleId, "rs-cycle-1")
+})
+
+test("rejects strategy-owned outcome when the public ownership validator is not injected", async (t) => {
+  const operationalStateStore = await createStore(t)
+  const acknowledgedOrder = new CanonicalOrder({
+    ...order,
+    brokerOrderId: "broker-order-outcome",
+    status: "NEW",
+  })
+  const result = await recordOrderSubmissionOutcome({
+    operationalStateStore,
+    order: acknowledgedOrder,
+    outcome: "ACKNOWLEDGED",
+    purpose: "RECOVERY_BUY",
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "position:lpr:dogeusdt",
+      purpose: "RECOVERY_BUY",
+      cycleId: "cycle:lpr:1",
+    },
+  })
+
+  assert.equal(result.ok, false, "A shared submission use-case must fail closed without an injected strategy ownership contract.")
+  assert.match(result.errors[0].message, /injected public ownership validator/)
 })

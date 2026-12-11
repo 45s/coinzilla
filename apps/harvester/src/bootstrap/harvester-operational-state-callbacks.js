@@ -75,7 +75,8 @@ function createSubmissionIntentCallback({ store,
 }
 
 function createSubmissionOutcomeCallback({ store,
-  recordOrderSubmissionOutcome } = {}) {
+  recordOrderSubmissionOutcome,
+  validateStrategySubmissionOwnership } = {}) {
   return store
     ? ({ order,
   outcome,
@@ -169,7 +170,8 @@ export function createOperationalStateCallbacks(dependencies = {}) {
       recordOrderSubmissionIntent: dependencies.recordOrderSubmissionIntent,
       validateStrategySubmissionOwnership: dependencies.validateStrategySubmissionOwnership }),
     onOperationalStateSubmissionOutcome: createSubmissionOutcomeCallback({ store,
-      recordOrderSubmissionOutcome: dependencies.recordOrderSubmissionOutcome }),
+      recordOrderSubmissionOutcome: dependencies.recordOrderSubmissionOutcome,
+      validateStrategySubmissionOwnership: dependencies.validateStrategySubmissionOwnership }),
     onOperationalStateCancellationIntent: createCancellationIntentCallback({ store,
       recordOrderCancellationIntent: dependencies.recordOrderCancellationIntent }),
     onOperationalStateStrategyMarketPaused: createStrategyMarketPausedCallback({ store,
