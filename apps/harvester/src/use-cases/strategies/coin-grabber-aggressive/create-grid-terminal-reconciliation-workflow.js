@@ -409,8 +409,15 @@ function reconcileAggressiveGridSellTerminalState({
   })
 }
 
-function createAggressiveGridBuyTerminalOperation({ state, enqueueTransition } = {}) {
-  return ({ order, ownership, canonicalFills } = {}) => enqueueTransition(() => {
+function createAggressiveGridBuyTerminalOperation({
+  state,
+  enqueueTransition,
+} = {}) {
+  return ({
+    order,
+    ownership,
+    canonicalFills,
+  } = {}) => enqueueTransition(() => {
     try {
       const gridState = reconcileAggressiveGridBuyTerminalState({
         state,
@@ -431,7 +438,10 @@ function createAggressiveGridBuyTerminalOperation({ state, enqueueTransition } =
   })
 }
 
-function createAggressiveGridSellTerminalOperation({ state, enqueueTransition } = {}) {
+function createAggressiveGridSellTerminalOperation({
+  state,
+  enqueueTransition,
+} = {}) {
   return ({ order, ownership, canonicalFills } = {}) => enqueueTransition(() => {
     try {
       const result = reconcileAggressiveGridSellTerminalState({

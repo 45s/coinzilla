@@ -14,7 +14,10 @@ export function getAggressiveGridTerminalOrders({ state } = {}) {
   return orders
 }
 
-export function createAggressiveGridTerminalOrderFingerprint({ order, canonicalFills } = {}) {
+export function createAggressiveGridTerminalOrderFingerprint({
+  order,
+  canonicalFills,
+} = {}) {
   const fillFingerprints = canonicalFills
     .map((fill) => createFillFingerprint({ fill }))
     .sort()

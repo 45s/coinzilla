@@ -312,7 +312,12 @@ export function createAggressiveGridFillAccountingWorkflow({
   onCommissionAsset,
 } = {}) {
   return {
-    updateAggressiveTradingAccounting: ({ fill, order, ownership, allocations } = {}) =>
+    updateAggressiveTradingAccounting: ({
+      fill,
+      order,
+      ownership,
+      allocations,
+    } = {}) =>
       runUpdateAggressiveTradingAccounting({
         state,
         enqueueTransition,

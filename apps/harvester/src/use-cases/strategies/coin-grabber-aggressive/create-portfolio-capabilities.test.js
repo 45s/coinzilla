@@ -55,7 +55,10 @@ test("rejects missing shared Portfolio application ports", () => {
     /account transition queue/,
   )
   assert.throws(
-    () => createPortfolioCapabilities({ state, enqueueTransition }),
+    () => createPortfolioCapabilities({
+      state,
+      enqueueTransition,
+    }),
     /shared commission collector/,
   )
   assert.throws(

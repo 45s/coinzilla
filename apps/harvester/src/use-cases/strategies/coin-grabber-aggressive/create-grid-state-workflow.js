@@ -27,7 +27,11 @@ export function getAggressiveGridStates({ state } = {}) {
   return gridStates
 }
 
-function validateAggressiveGridTransitionInput({ marketId, gridDepth, transition } = {}) {
+function validateAggressiveGridTransitionInput({
+  marketId,
+  gridDepth,
+  transition,
+} = {}) {
   if (typeof marketId !== "string" || !marketId.trim()) {
     throw new TypeError("Aggressive grid state transition requires marketId")
   }
@@ -39,7 +43,10 @@ function validateAggressiveGridTransitionInput({ marketId, gridDepth, transition
   }
 }
 
-export function createAggressiveGridStateWorkflow({ state, enqueueTransition } = {}) {
+export function createAggressiveGridStateWorkflow({
+  state,
+  enqueueTransition,
+} = {}) {
   const transitionAggressiveGridState = ({
     marketId,
     gridDepth,

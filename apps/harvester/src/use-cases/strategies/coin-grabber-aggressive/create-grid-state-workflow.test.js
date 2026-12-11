@@ -20,7 +20,10 @@ function createStateWorkflow() {
     return task
   }
   return {
-    workflow: createAggressiveGridStateWorkflow({ state, enqueueTransition }),
+    workflow: createAggressiveGridStateWorkflow({
+      state,
+      enqueueTransition,
+    }),
   }
 }
 
