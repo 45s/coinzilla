@@ -219,3 +219,23 @@ test("normalizes historical strategy IDs before persisting canonical LPR submiss
     cycleId: "cycle-1",
   }, "Historical ownership facts must remain readable while normalized/new durable writes use the canonical LPR identity.")
 })
+
+
+test("accepts Aggressive GRID_SELL ownership only with its originating inventory lot", () => {
+  const ownership = validateStrategySubmissionOwnership({
+    order: legacyPositionReducerSellOrder,
+    purpose: "GRID_SELL",
+    ownership: {
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+      positionId: "GC-aggressive:ADAUSDT",
+      purpose: "GRID_SELL",
+      inventoryLotId: "buy-fill-1",
+    },
+  })
+  assert.deepEqual(ownership, {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    positionId: "GC-aggressive:ADAUSDT",
+    purpose: "GRID_SELL",
+    inventoryLotId: "buy-fill-1",
+  }, "Aggressive grid SELL ownership must preserve the originating inventory lot and must not be normalized as Conservative or LPR.")
+})
