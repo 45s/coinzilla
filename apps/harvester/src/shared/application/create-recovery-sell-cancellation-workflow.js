@@ -852,8 +852,15 @@ async function resolveRecoverySellOrderBeforeCancellation({
     return toResult({ data: { order } })
   }
   if (typeof allowUnknownOrderReconciliation === "function" &&
-      allowUnknownOrderReconciliation({ strategyId, order }) === true) {
-    return reconcileUnknownRecoverySellOrder({ context, order, symbol })
+      allowUnknownOrderReconciliation({
+        strategyId,
+        order,
+      }) === true) {
+    return reconcileUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+    })
   }
   return rejectUnknownRecoverySellOrder({
     context,
@@ -867,6 +874,23 @@ async function resolveRecoverySellOrderBeforeCancellation({
       stage: "RECOVERY_SELL_UNKNOWN_RECONCILIATION",
       operation: "resolveRecoverySellOrderBeforeCancellation",
     }),
+  })
+}
+
+async function cancelOpenRecoverySellOrder({ context, order, symbol }) {
+  const result = await requestRecoverySellCancellation({
+    context,
+    order,
+    symbol,
+  })
+  if (result?.ok !== true) {
+    return result
+  }
+  return applyRecoverySellCancellation({
+    context,
+    order,
+    canceledOrder: result.data,
+    symbol,
   })
 }
 
@@ -920,18 +944,9 @@ async function processRecoverySellCancellation({
       }),
     })
   }
-  const result = await requestRecoverySellCancellation({
+  return cancelOpenRecoverySellOrder({
     context,
     order: currentOrder,
-    symbol,
-  })
-  if (result?.ok !== true) {
-    return result
-  }
-  return applyRecoverySellCancellation({
-    context,
-    order: currentOrder,
-    canceledOrder: result.data,
     symbol,
   })
 }
