@@ -18,7 +18,7 @@ The comprehensive `create-accounting-workflow.test.js` remains the end-to-end or
 
 ## DDD-06 dependency direction and broker adapter contract fitness — 2026-12-11 (PR #2119)
 
-The remaining DDD-06 acceptance from issue #2106 is the enforceable internal layer-direction guard and the broker adapter capability contract matrix. This increment adds both.
+The DDD-06 acceptance from issue #2106 is implemented in this PR: executable layer-direction and broker-SDK dependency checks, broker capability and adapter contracts, accounting/serialization regressions, explicit process-local versus durable guarantees, and a source-to-test failure-matrix review.
 
 ### Harvester dependency-direction enforcement
 
@@ -36,7 +36,7 @@ The implementation removes these inward-boundary violations without weakening au
 - Offline and account-wide blocker resolution receive the Operational State projector as an injected port from the CLI/composition root. Missing projection functions fail closed.
 - Direct workflow tests and the startup restart fixture inject the real Infrastructure verifier/projector, preserving the production trust boundary in tests.
 
-The shared `scripts/ddd-layer-boundaries.js` evaluator builds deterministic violations from statically resolved module edges. Harvester's `test/architecture/layer-dependency-direction.test.js` scans production modules under `src`, including `src/index.js` as a Bootstrap composition root. Enforced rules are Domain → Domain; Application/use-cases → Domain/Application; Infrastructure → Domain/Application/Infrastructure; Bootstrap → all layers. There is no exception allowlist. Unit fixtures cover both rejected outward dependencies and valid inward dependencies.
+The shared `scripts/ddd-layer-boundaries.js` evaluator builds deterministic violations from statically resolved module edges and literal external imports. Harvester's `test/architecture/layer-dependency-direction.test.js` scans production modules under `src`, including `src/index.js` as a Bootstrap composition root. Enforced rules are Domain → Domain; Application/use-cases → Domain/Application; Infrastructure → Domain/Application/Infrastructure; Bootstrap → all layers. Domain imports from `@coinzilla/brokers` and known Binance/Bitunix SDK package roots are rejected as well as inward-layer violations. There is no exception allowlist. Unit fixtures cover rejected internal/external dependencies and valid inward dependencies.
 
 ### Broker adapter capability matrix
 
@@ -50,6 +50,17 @@ The shared `scripts/ddd-layer-boundaries.js` evaluator builds deterministic viol
 
 The matrix is a declaration/contract fitness test, not a claim that a provider is connected, authorized, or live-ready. It creates no network connection and performs no exchange request. Existing provider-specific contract and behavior tests remain in place.
 
+### Canonical adapter and broker-port contract evidence
+
+The shared broker contract and capability declaration matrix are complemented by offline provider behavior tests. Canonical order/fill normalization is covered at the provider boundary by Binance Spot adapter tests (`adapt-canonical-order.test.js`, `adapt-canonical-fill.test.js`, `adapt-order.test.js`, and `adapt-fill.test.js`), Bitunix Spot order normalization (`adapt-order.test.js`), and Bitunix Futures public broker tests (`broker.orders.test.js` and `broker.trades.test.js`). The common structural contract is exercised by `broker-contract.test.js` and `broker-conformance.test.js`; the Harvester application port mapping and result/error preservation are exercised by `src/infrastructure/brokers/binance-broker-adapter.test.js`. These tests use deterministic fixtures and do not connect to an exchange or place orders.
+
+### Accounting consistency and engine transition sequencing
+
+The Recovery Seller accounting integration contract (`src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js`) verifies the shared Portfolio/RecoveryLedger transaction boundary, exact fill identity and decimals, duplicate/replay handling, concurrent application, durable-before-publish ordering, reservation release, and failure atomicity. Each extracted accounting responsibility has a directly colocated test and is registered in `critical-behaviors.json`. Conservative engine transition serialization and event ordering remain covered by `trading-engine.test.js` and `trading-engine.multi-market.test.js`; the new extraction does not add another queue or change the engine transition owner.
+
+### Process-local versus durable guarantees and failure-matrix review
+
+`docs/architecture.md` explicitly identifies the engine's promise-tail serialization and in-memory reconciliation as process-local, not a cross-process lock, durable queue, exactly-once guarantee, or restart-recovery mechanism. Durable execution-fill and lifecycle facts remain behind the existing Journal/Operational State barriers; their durability and restart semantics are documented separately and tested by the existing crash/recovery matrix. The source-to-test review used `docs/critical-behaviors.json`, `docs/domain/DOMAIN_TEST_INVENTORY.md`, the Harvester recovery/operational-state regression inventory, and the configured targeted-test workflow. A green targeted workflow is required on the exact PR head; a scenario mapped to a test is not represented as live exchange or restart acceptance.
 ### Scope and safety
 
 No trading policy, accounting formula, decimal arithmetic, order identity, idempotency, durable barrier, STOP behavior, UNKNOWN handling, or runtime configuration is intentionally changed. No LIVE or TESTNET exchange writes are performed. No Dashboard source is changed; DSR remains strategy-neutral. The final PR head and its GitHub Actions results are the verification source; do not close issue #2106 until this PR is merged by the owner.
@@ -445,11 +456,11 @@ This sequence is intentionally subordinate to [Trading First](./TRADING_FIRST.md
 
 **Priority:** After the workflow boundaries stabilize.
 
-- [ ] Add or extend automated checks that domain modules cannot import infrastructure, broker SDKs, or bootstrap/use-case modules.
-- [ ] Add adapter contract tests for normalized order/fill events and broker port behavior.
-- [ ] Add focused tests for the accounting consistency invariant and engine transition serialization.
-- [ ] Document which guarantees are process-local and which are durable/cross-process.
-- [ ] Review test coverage against the failure matrix in the Harvester roadmap.
+- [x] Add automated dependency-direction checks for Domain/Application/Infrastructure/Bootstrap and reject broker SDK imports from Domain; no exception allowlist.
+- [x] Maintain offline provider contract/capability tests and canonical order/fill adapter tests, including the Harvester BrokerPort adapter.
+- [x] Verify accounting consistency, duplicate/conflicting fill handling, durable barriers, and engine transition serialization with direct and integration regressions.
+- [x] Document process-local serialization/reconciliation separately from durable facts and restart guarantees.
+- [x] Review the critical-behavior inventory, domain test inventory, recovery/operational-state failure regressions, and configured Harvester targeted-test matrix.
 
 **Done when:** the most important dependency rules and financial lifecycle invariants are executable checks rather than prose alone.
 
