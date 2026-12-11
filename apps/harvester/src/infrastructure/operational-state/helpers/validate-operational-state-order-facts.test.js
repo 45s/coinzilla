@@ -10,8 +10,16 @@ import {
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
-const validateOrderSubmissionIntentFact = (options) => validateOrderSubmissionIntentFactWithoutPolicy({ ...options, validateStrategySubmissionOwnership })
-const validateOrderSubmissionOutcomeFact = (options) => validateOrderSubmissionOutcomeFactWithoutPolicy({ ...options, validateStrategySubmissionOwnership })
+const validateOrderSubmissionIntentFact = (options) =>
+  validateOrderSubmissionIntentFactWithoutPolicy({
+    ...options,
+    validateStrategySubmissionOwnership,
+  })
+const validateOrderSubmissionOutcomeFact = (options) =>
+  validateOrderSubmissionOutcomeFactWithoutPolicy({
+    ...options,
+    validateStrategySubmissionOwnership,
+  })
 
 const MARKET_ID = "binance:BTCUSDT"
 const COMMON_ORDER_FIELDS = {
