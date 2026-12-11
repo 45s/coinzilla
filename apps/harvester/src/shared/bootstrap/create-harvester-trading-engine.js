@@ -1,4 +1,4 @@
-import { StrategyId } from "../domain/strategy-ids.js"
+import { StrategyId, isLegacyPositionReducerStrategyId } from "../domain/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
 import {
   createConservativeEngineBaseContext,
@@ -19,11 +19,10 @@ import {
 import {
   latchLegacyPositionReducerSubmissionFailure,
   resolveLegacyPositionReducerTransitionEvaluator,
-  handleUnreconciledLegacyPositionReducerSell,
   validateLegacyPositionReducerRecoverySellCancellationScope,
+  canReconcileLegacyPositionReducerUnknownSell,
 } from "../../strategies/legacy-position-reducer/index.js"
 import { createHarvesterOrderEventContext } from "./create-harvester-order-event-context.js"
-import { isLegacyPositionReducerStrategyId } from "../domain/strategy-ids.js"
 
 function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
   const {
@@ -49,10 +48,7 @@ function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
     ...canonicalOptions,
     evaluateLegacyPositionReducerTransition,
     latchLegacyPositionReducerSubmissionFailure,
-    resolveUnknownRecoverySellOrder: ({ context, order, symbol, strategyId }) =>
-      isLegacyPositionReducerStrategyId(strategyId)
-        ? handleUnreconciledLegacyPositionReducerSell({ state: context.state, pause: context.pause, order, symbol })
-        : undefined,
+    allowUnknownOrderReconciliation: canReconcileLegacyPositionReducerUnknownSell,
     validateRecoverySellCancellationScope: ({ context, symbol, strategyId, positionId, cycleId }) =>
       isLegacyPositionReducerStrategyId(strategyId)
         ? validateLegacyPositionReducerRecoverySellCancellationScope({ context, symbol, strategyId, positionId, cycleId })
