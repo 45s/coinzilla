@@ -4,3 +4,13 @@ export { createAggressiveShutdownParticipant } from "./bootstrap/create-aggressi
 
 export { createAggressiveStopWorkflow as createStopWorkflow } from "./use-cases/create-stop-workflow.js"
 export { resolveAggressiveSellFillAllocations } from "./domain/resolve-aggressive-sell-fill-allocations.js"
+export {
+  applyAggressiveInventoryFill,
+  createAggressiveSellAllocationFingerprint,
+  getAggressiveInventorySnapshot,
+} from "./domain/aggressive-inventory-basis.js"
+export {
+  captureAggressiveGridAnchor,
+  reconcileAggressiveGridRuntimeState,
+  reserveAggressiveGridBuy,
+} from "./domain/aggressive-grid-runtime-state.js"
