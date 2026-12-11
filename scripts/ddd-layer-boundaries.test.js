@@ -209,35 +209,35 @@ const strategySourceRoot = "apps/harvester/src"
 const strategyModules = [
   {
     file: "apps/harvester/src/strategies/coin-grabber/aggressive/domain/decision.js",
-    source: "export const decision = true\\n",
+    source: "export const decision = true\n",
   },
   {
     file: "apps/harvester/src/strategies/coin-grabber/aggressive/use-cases/evaluate.js",
-    source: 'import "../../../../shared/domain/policy.js"\\n',
+    source: 'import "../../../../shared/domain/policy.js"\n',
   },
   {
     file: "apps/harvester/src/strategies/coin-grabber/conservative/domain/decision.js",
-    source: "export const decision = false\\n",
+    source: "export const decision = false\n",
   },
   {
     file: "apps/harvester/src/strategies/legacy-position-reducer/domain/decision.js",
-    source: "export const decision = true\\n",
+    source: "export const decision = true\n",
   },
   {
     file: "apps/harvester/src/shared/domain/policy.js",
-    source: "export const policy = true\\n",
+    source: "export const policy = true\n",
   },
   {
     file: "apps/harvester/src/shared/application/contract.js",
-    source: 'import "../domain/policy.js"\\n',
+    source: 'import "../domain/policy.js"\n',
   },
   {
     file: "apps/harvester/src/index.js",
-    source: 'import "./strategies/coin-grabber/aggressive/index.js"\\n',
+    source: 'import "./strategies/coin-grabber/aggressive/index.js"\n',
   },
   {
     file: "apps/harvester/src/strategies/coin-grabber/aggressive/index.js",
-    source: 'export { decision } from "./domain/decision.js"\\n',
+    source: 'export { decision } from "./domain/decision.js"\n',
   },
 ]
 
@@ -249,7 +249,7 @@ test("strategy modules cannot depend on another strategy's implementation", asyn
       ...strategyModules,
       {
         file: "apps/harvester/src/strategies/coin-grabber/aggressive/use-cases/cross-import.js",
-        source: 'import "../../conservative/domain/decision.js"\\n',
+        source: 'import "../../conservative/domain/decision.js"\n',
       },
     ],
   })
@@ -270,11 +270,11 @@ test("shared modules cannot import strategy implementations and composition uses
       ...strategyModules,
       {
         file: "apps/harvester/src/shared/domain/strategy-leak.js",
-        source: 'import "../../strategies/legacy-position-reducer/domain/decision.js"\\n',
+        source: 'import "../../strategies/legacy-position-reducer/domain/decision.js"\n',
       },
       {
         file: "apps/harvester/src/startup.js",
-        source: 'import "./strategies/coin-grabber/aggressive/domain/decision.js"\\n',
+        source: 'import "./strategies/coin-grabber/aggressive/domain/decision.js"\n',
       },
     ],
   })
@@ -303,11 +303,11 @@ test("strategy and shared DDD layers follow inward dependency direction", async 
       ...strategyModules,
       {
         file: "apps/harvester/src/strategies/coin-grabber/aggressive/domain/invalid.js",
-        source: 'import "../use-cases/evaluate.js"\\n',
+        source: 'import "../use-cases/evaluate.js"\n',
       },
       {
         file: "apps/harvester/src/shared/domain/invalid.js",
-        source: 'import "../infrastructure/adapter.js"\\n',
+        source: 'import "../infrastructure/adapter.js"\n',
       },
     ],
   })
@@ -337,11 +337,11 @@ test("strategy domain cannot import shared infrastructure", async () => {
       ...strategyModules,
       {
         file: "apps/harvester/src/strategies/coin-grabber/aggressive/domain/leak.js",
-        source: 'import "../../../../shared/infrastructure/adapter.js"\\n',
+        source: 'import "../../../../shared/infrastructure/adapter.js"\n',
       },
       {
         file: "apps/harvester/src/shared/infrastructure/adapter.js",
-        source: "export const adapter = true\\n",
+        source: "export const adapter = true\n",
       },
     ],
   })
