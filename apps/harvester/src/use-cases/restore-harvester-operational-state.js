@@ -46,6 +46,7 @@ export async function restoreHarvesterOperationalState({
   operationalStateStore,
   marketMetadata,
   projectOperationalState,
+  strategyReplayAdapters,
 } = {}) {
   try {
     if (typeof operationalStateStore?.readAll !== "function") {
@@ -63,8 +64,7 @@ export async function restoreHarvesterOperationalState({
     if (projection?.ok !== true) {
       return projection
     }
-    const restored = restoreHarvesterJournalState({ projection,
-      marketMetadata })
+    const restored = restoreHarvesterJournalState({ projection, marketMetadata, strategyReplayAdapters })
     if (restored?.ok !== true) {
       return restored
     }
