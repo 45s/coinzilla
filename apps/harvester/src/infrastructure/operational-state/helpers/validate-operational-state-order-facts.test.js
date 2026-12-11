@@ -4,9 +4,14 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   validateOrderCancellationIntentFact,
   validateOrderCancellationOutcomeFact,
-  validateOrderSubmissionIntentFact,
-  validateOrderSubmissionOutcomeFact,
+  validateOrderSubmissionIntentFact as validateOrderSubmissionIntentFactWithoutPolicy,
+  validateOrderSubmissionOutcomeFact as validateOrderSubmissionOutcomeFactWithoutPolicy,
 } from "./validate-operational-state-order-facts.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const validateOrderSubmissionIntentFact = (options) => validateOrderSubmissionIntentFactWithoutPolicy({ ...options, validateStrategySubmissionOwnership })
+const validateOrderSubmissionOutcomeFact = (options) => validateOrderSubmissionOutcomeFactWithoutPolicy({ ...options, validateStrategySubmissionOwnership })
 
 const MARKET_ID = "binance:BTCUSDT"
 const COMMON_ORDER_FIELDS = {
