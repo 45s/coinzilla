@@ -50,3 +50,36 @@ test("assigns monotonic runtime-scoped transition identities to market pause cal
     "The callback must preserve the market associated with each durable pause transition.",
   )
 })
+
+
+test("forwards the composed strategy ownership validator to durable submission outcome recording", async () => {
+  const recorded = []
+  const validateStrategySubmissionOwnership = ({ order, purpose, ownership }) => ({
+    strategyId: ownership.strategyId,
+    purpose,
+    positionId: ownership.positionId,
+    cycleId: ownership.cycleId,
+  })
+  const callbacks = createOperationalStateCallbacks({
+    operationalStateStore: {},
+    recordOrderSubmissionOutcome: async (input) => {
+      recorded.push(input)
+      return { ok: true, data: { durable: true } }
+    },
+    validateStrategySubmissionOwnership,
+  })
+
+  await callbacks.onOperationalStateSubmissionOutcome({
+    order: { side: "SELL", clientOrderId: "lpr-sell-1" },
+    outcome: "UNKNOWN",
+    purpose: "RECOVERY_SELL",
+    ownership: {
+      strategyId: "legacy-position-reducer",
+      positionId: "position-1",
+      cycleId: "cycle-1",
+    },
+  })
+
+  assert.equal(recorded.length, 1, "A durable submission outcome must be recorded exactly once.")
+  assert.equal(recorded[0].validateStrategySubmissionOwnership, validateStrategySubmissionOwnership, "Outcome persistence must receive the same composed strategy policy as submission-intent persistence.")
+})
