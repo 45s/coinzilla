@@ -963,6 +963,7 @@ async function processRecoverySellReconciliation({ context, order, symbol, strat
     order,
     symbol,
     strategyId,
+    resolveUnknownRecoverySellOrder,
   })
   if (resolution?.ok !== true) {
     return resolution
@@ -1084,6 +1085,39 @@ function isRecoverySellCancellationTarget({
     ownership.cycleId === cycleId
 }
 
+async function cancelActiveRecoverySells({
+  context,
+  activeSells,
+  symbol,
+  strategyId,
+  resolveUnknownRecoverySellOrder,
+} = {}) {
+  for (const order of activeSells) {
+    context.logger?.info?.({
+      message: "Harvester Recovery SELL cancellation requested",
+      reason: "BUY_FILLED_RECALCULATE_RECOVERY_SELL",
+      symbol,
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    const result = await processRecoverySellCancellation({
+      context,
+      order,
+      symbol,
+      strategyId,
+      resolveUnknownRecoverySellOrder,
+    })
+    if (!result?.ok || result.data?.deferred === true) {
+      return result
+    }
+  }
+  return toResult({
+    data: {
+      canceled: activeSells.length,
+    },
+  })
+}
+
 async function cancelRecoverySells({
   context,
   symbol,
@@ -1093,6 +1127,8 @@ async function cancelRecoverySells({
   cycleId,
   getOwnedActiveOrders,
   reconcileOnly = false,
+  resolveUnknownRecoverySellOrder,
+  validateCancellationScope,
 }) {
   if (typeof validateCancellationScope === "function") {
     const scopeFailure = await validateCancellationScope({
