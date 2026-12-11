@@ -1183,3 +1183,8 @@ The Conservative shutdown participant and its direct regression suite now live u
 ## 2026-12-11 architecture fitness formatting correction
 
 The strategy ownership fitness test was reformatted to satisfy strict ESLint; its assertions and target architecture requirements are unchanged.
+
+
+## 2026-12-11 critical-behavior ownership remap
+
+Critical-behavior source and test mappings now follow the Conservative shutdown participant into its strategy bootstrap, preserving its measured coverage baseline. The shared strategy-composition behavior now owns both Harvester Portfolio composition contexts and maps the runtime-context regression test. Newly introduced critical coverage floors remain pending measured CI coverage; no thresholds were fabricated.

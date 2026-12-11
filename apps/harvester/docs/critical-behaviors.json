@@ -2192,7 +2192,7 @@
         "src/infrastructure/process-lock/acquire-harvester-process-lock.js",
         "src/infrastructure/process/harvester-process-shutdown.js",
         "src/bootstrap/shutdown/create-shutdown-handler.js",
-        "src/bootstrap/shutdown/create-conservative-shutdown-participant.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/create-conservative-shutdown-participant.js",
         "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.js",
         "src/infrastructure/process/create-harvester-process-identity.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-safety.js",
@@ -2267,7 +2267,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/shutdown/create-conservative-shutdown-participant.test.js",
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-conservative-shutdown-participant.test.js",
           "name": "waits for the serialized engine shutdown barrier before cancelling owned BUYs",
           "kind": "failure"
         },
@@ -2372,7 +2372,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/shutdown/create-conservative-shutdown-participant.test.js",
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-conservative-shutdown-participant.test.js",
           "name": "retains recovery-input blockers independently for all four configured markets",
           "kind": "failure"
         },
@@ -4732,7 +4732,9 @@
         "src/shared/bootstrap/create-strategy-portfolio-capabilities-factory.js",
         "src/use-cases/get-strategy-evaluation-gate.js",
         "src/strategies/coin-grabber/aggressive/index.js",
-        "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.js"
+        "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.js",
+        "src/shared/bootstrap/create-harvester-portfolio-context.js",
+        "src/shared/bootstrap/start-harvester-runtime-contexts.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -4785,6 +4787,11 @@
           "path": "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.test.js",
           "name": "keeps shutdown blocked when a GC market cannot prove originating-lot SELL coverage",
           "kind": "failure"
+        },
+        {
+          "path": "src/shared/bootstrap/start-harvester-runtime-contexts.test.js",
+          "name": "composes strategy-owned capabilities for the trading-engine Portfolio workflow",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -4975,7 +4982,7 @@
       }
     },
     {
-      "path": "src/bootstrap/shutdown/create-conservative-shutdown-participant.js",
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/create-conservative-shutdown-participant.js",
       "baseline": {
         "lines": 88.36,
         "branches": 83.82,
