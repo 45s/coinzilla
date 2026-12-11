@@ -172,3 +172,25 @@ test("domain rejects broker packages and exchange SDK imports, including subpath
     },
   ])
 })
+test("application workflows reject direct broker-package dependencies", () => {
+  const violations = findDddLayerDependencyViolations({
+    modules: [{
+      file: "apps/example/src/application/submit-order.js",
+      source: 'import { Broker } from "@coinzilla/brokers"',
+    }],
+    layerRoots,
+    forbiddenDependencies,
+    forbiddenImportSpecifiers: {
+      application: ["@coinzilla/brokers"],
+    },
+  })
+
+  assert.deepEqual(violations, [{
+    file: "apps/example/src/application/submit-order.js",
+    import: "@coinzilla/brokers",
+    target: "@coinzilla/brokers",
+    sourceLayer: "application",
+    targetLayer: "external",
+    rule: "application must not import @coinzilla/brokers",
+  }])
+})
