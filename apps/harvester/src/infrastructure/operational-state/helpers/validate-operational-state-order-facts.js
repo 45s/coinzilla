@@ -284,7 +284,10 @@ export function validateOrderSubmissionOutcomeFact({ factType, canonicalData, fa
     clientOrderId,
   })
   validateOrderSubmissionOutcomeAmounts({ canonicalData })
-  validateOrderSubmissionOutcomeState({ canonicalData, validateStrategySubmissionOwnership })
+  validateOrderSubmissionOutcomeState({
+    canonicalData,
+    validateStrategySubmissionOwnership,
+  })
 }
 
 function validateCancellationIdentity({ canonicalData, factId, reason, expectedFactId, outcome }) {
