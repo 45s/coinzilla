@@ -1221,3 +1221,6 @@ Direct tests now cover Conservative fill identity/state cleanup, Aggressive orig
 
 
 The shared order-event unit tests now use the same public strategy-adapter registry as production bootstrap, so Conservative, Aggressive and LPR fill paths are verified through the composition contract rather than private policy branches in the shared workflow.
+
+
+Both the Recovery Seller scenario runtime and production simple-cycle executor now construct the same strategy-adapter registry used by Harvester bootstrap before invoking shared order-event orchestration.

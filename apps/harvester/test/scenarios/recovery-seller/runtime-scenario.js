@@ -24,6 +24,7 @@ import {
 import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterOrderEventAdapters } from "../../../src/shared/bootstrap/create-harvester-order-event-adapters.js"
 import { TRADING_ENVIRONMENTS } from "../../../src/domain/trading-environment.js"
 import {
   createLegacyPosition,
@@ -1184,13 +1185,7 @@ function createRuntimeScenarioOrderEventWorkflow({
   pauses,
   reconcileLegacyPositionReducerMixedSell,
 }) {
-  return makeOrderEventWorkflow({
-    state: eventState,
-    broker: createRuntimeScenarioEventBroker({ fill }),
-    pairs: {
-      [runtime.market.symbol]: runtime.pairConfig,
-    },
-    eventPublisher: createRuntimeScenarioEventPublisher(),
+  const dependencies = {
     ...createRuntimeScenarioEventAccountingPorts({
       stagedSellFills,
     }),
@@ -1201,6 +1196,26 @@ function createRuntimeScenarioOrderEventWorkflow({
       runtime,
       reconcileLegacyPositionReducerMixedSell,
     }),
+  }
+  const strategyAdapters = createHarvesterOrderEventAdapters({
+    state: eventState,
+    dependencies,
+    recordBuyExecutionFill: dependencies.recordBuyExecutionFill,
+    recordSellExecutionFill: dependencies.recordSellExecutionFill,
+    latchLegacyPositionReducerStop: dependencies.latchLegacyPositionReducerStop,
+  })
+  return makeOrderEventWorkflow({
+    state: eventState,
+    broker: createRuntimeScenarioEventBroker({ fill }),
+    pairs: {
+      [runtime.market.symbol]: runtime.pairConfig,
+    },
+    eventPublisher: createRuntimeScenarioEventPublisher(),
+    ...dependencies,
+    strategyOrderEventAdapters: strategyAdapters.byStrategyId,
+    defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
+    reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
+    latchStrategyStop: dependencies.latchLegacyPositionReducerStop,
   })
 }
 function isExpectedTerminalReconciliationPersistenceFailure({
