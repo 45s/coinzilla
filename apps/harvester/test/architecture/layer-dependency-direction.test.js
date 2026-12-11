@@ -10,11 +10,26 @@ const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url))
 const harvesterRoot = path.join(repositoryRoot, "apps/harvester")
 const sourceRoot = path.join(harvesterRoot, "src")
 const layerRoots = {
-  domain: "apps/harvester/src/domain",
-  application: "apps/harvester/src/application",
-  useCases: "apps/harvester/src/use-cases",
-  infrastructure: "apps/harvester/src/infrastructure",
-  bootstrap: "apps/harvester/src",
+  domain: [
+    "apps/harvester/src/domain",
+    "apps/harvester/src/shared/domain",
+  ],
+  application: [
+    "apps/harvester/src/application",
+    "apps/harvester/src/shared/application",
+  ],
+  useCases: [
+    "apps/harvester/src/use-cases",
+    "apps/harvester/src/shared/application/use-cases",
+  ],
+  infrastructure: [
+    "apps/harvester/src/infrastructure",
+    "apps/harvester/src/shared/infrastructure",
+  ],
+  bootstrap: [
+    "apps/harvester/src/bootstrap",
+    "apps/harvester/src/shared/bootstrap",
+  ],
 }
 const forbiddenExternalPackages = [
   "@coinzilla/brokers",
