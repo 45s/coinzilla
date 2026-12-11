@@ -10,7 +10,7 @@ import {
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "../../domain/recovery-seller-accounting-error.js"
+} from "../../domain/legacy-position-reducer-accounting-error.js"
 import { createMixedSellFillAllocation } from "../../domain/mixed-sell-fill-allocation.js"
 import { stageMixedSellFillAllocation } from "../../domain/mixed-sell-fill-reconciliation.js"
 import { sumLegacyPositionReducerCanonicalFillQuantities } from "./legacy-position-reducer-order-commitments.js"
