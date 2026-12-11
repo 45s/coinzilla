@@ -6,7 +6,7 @@ import {
   createLegacyPositionReducerStopState,
   latchLegacyPositionReducerStop,
   resolveLegacyPositionReducerStopState,
-  RECOVERY_SELLER_STOP_REASON_CODE,
+  LEGACY_POSITION_REDUCER_STOP_REASON_CODE,
 } from "./stop-decision.js"
 
 test("starts with a clear immutable STOP state before any unexpected condition", () => {
@@ -32,7 +32,7 @@ test("latches the first owner-approved STOP decision as immutable lifecycle stat
     status: "STOPPED",
     decision,
   }, "An unexpected LPR condition must latch its deterministic BLOCK decision into lifecycle state.")
-  assert.equal(state.decision.reasonCode, RECOVERY_SELLER_STOP_REASON_CODE, "The latched STOP must preserve the stable global reason code.")
+  assert.equal(state.decision.reasonCode, LEGACY_POSITION_REDUCER_STOP_REASON_CODE, "The latched STOP must preserve the stable global reason code.")
   assert.equal(Object.isFrozen(state), true, "The latched STOP state must be immutable.")
 })
 
@@ -123,7 +123,7 @@ test("turns missing or unsupported lifecycle decisions into a sticky STOP", () =
   })
 
   assert.equal(missingDecision.decision.outcome, "BLOCK", "A missing LPR policy decision must fail closed instead of allowing an implicit action.")
-  assert.equal(missingDecision.decision.reasonCode, RECOVERY_SELLER_STOP_REASON_CODE, "A missing policy decision must use the stable global STOP reason code.")
+  assert.equal(missingDecision.decision.reasonCode, LEGACY_POSITION_REDUCER_STOP_REASON_CODE, "A missing policy decision must use the stable global STOP reason code.")
   assert.equal(missingDecision.stopState.status, "STOPPED", "A missing policy decision must latch STOP so a later normal input cannot resume trading.")
   assert.equal(unsupportedDecision.decision.outcome, "BLOCK", "An unsupported lifecycle outcome must fail closed instead of being treated as permission to trade.")
   assert.equal(unsupportedDecision.stopState.status, "STOPPED", "An unsupported lifecycle outcome must establish sticky STOP state.")

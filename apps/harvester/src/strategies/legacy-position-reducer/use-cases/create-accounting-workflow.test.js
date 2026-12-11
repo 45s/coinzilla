@@ -18,7 +18,7 @@ import {
 } from "../domain/mixed-sell-fill-reconciliation.js"
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
-} from "../domain/recovery-seller-accounting-error.js"
+} from "../domain/legacy-position-reducer-accounting-error.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "./create-accounting-workflow.js"
 import { createConservativePortfolioWorkflow } from "../../../../test-support/conservative-portfolio-workflow.js"
 

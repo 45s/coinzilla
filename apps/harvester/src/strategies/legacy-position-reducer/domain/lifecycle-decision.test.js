@@ -9,7 +9,7 @@ import {
   createLegacyPositionReducerStopDecision,
   createLegacyPositionReducerStopState,
   latchLegacyPositionReducerStop,
-  RECOVERY_SELLER_STOP_REASON_CODE,
+  LEGACY_POSITION_REDUCER_STOP_REASON_CODE,
 } from "./stop-decision.js"
 
 function makeDecision({ outcome, reasonCode = `TEST_${outcome}`, orderIdentity } = {}) {
@@ -152,7 +152,7 @@ test("allows a new order lifecycle but never a direct duplicate SUBMIT within on
 
   assert.equal(initialResult.decision, initialSubmit, "A new order lifecycle may submit after the caller has proven prior-order terminal reconciliation and its separate policy gates pass.")
   assert.equal(repeatedResult.decision.outcome, "BLOCK", "A second SUBMIT inside the same order lifecycle must be blocked instead of duplicating an order.")
-  assert.equal(repeatedResult.decision.reasonCode, RECOVERY_SELLER_STOP_REASON_CODE, "An unsupported repeated submission must establish the stable global STOP reason.")
+  assert.equal(repeatedResult.decision.reasonCode, LEGACY_POSITION_REDUCER_STOP_REASON_CODE, "An unsupported repeated submission must establish the stable global STOP reason.")
   assert.equal(repeatedResult.stopState.status, "STOPPED", "An unsupported repeated submission must latch STOP for the remainder of the unresolved cycle.")
 })
 
@@ -172,7 +172,7 @@ test("turns an unsupported transition back to SUBMIT into sticky global STOP", (
   })
 
   assert.equal(result.decision.outcome, "BLOCK", "A WAIT lifecycle must not transition directly into a new trading submission.")
-  assert.equal(result.decision.reasonCode, RECOVERY_SELLER_STOP_REASON_CODE, "An unsupported transition must use the stable global STOP reason code.")
+  assert.equal(result.decision.reasonCode, LEGACY_POSITION_REDUCER_STOP_REASON_CODE, "An unsupported transition must use the stable global STOP reason code.")
   assert.equal(result.stopState.status, "STOPPED", "An unsupported lifecycle transition must latch STOP rather than silently starting another order.")
 })
 

@@ -1175,7 +1175,7 @@ Executable Conservative transition submission and engine-option validation are s
 
 ## Strategy-specific transition evaluation
 
-The cross-strategy evaluator is composed by `src/shared/bootstrap/create-latest-transition-evaluator.js` through the Aggressive public `index.js`. Aggressive, Conservative, and Legacy Position Reducer domain/use-case/bootstrap code is being consolidated under their respective `src/strategies/` bounded contexts. Canonical LPR implementation and error contracts use `legacy-position-reducer`; historical RS names remain only at persisted/scenario compatibility boundaries.
+The cross-strategy evaluator is composed by `src/shared/bootstrap/create-latest-transition-evaluator.js` through the Aggressive public `index.js`. Aggressive, Conservative, and Legacy Position Reducer domain/use-case/bootstrap code is being consolidated under their respective `src/strategies/` bounded contexts. Canonical LPR implementation and error contracts use `legacy-position-reducer`; historical RS names remain only at persisted/scenario compatibility boundaries. LPR domain and use-case tests import canonical error and STOP identifiers; historical strategy identifiers remain confined to explicit compatibility boundaries.
 
 ## Legacy Position Reducer accounting transaction boundary
 

@@ -2,7 +2,6 @@ import assert from "node:assert/strict"
 import nodeTest from "node:test"
 import {
   evaluateLegacyPositionReducerTransitionForMarket,
-  evaluateRecoverySellerTransitionForMarket,
 } from "./evaluate-transition-for-market.js"
 
 nodeTest("returns the Conservative result unchanged when the market has no Legacy Position Reducer route", async () => {
@@ -60,7 +59,7 @@ nodeTest("combines a successful Legacy Position Reducer result for its explicitl
 })
 
 
-function createHistoricalRecoverySellerDependencies({
+function createLegacyPositionReducerDependencies({
   calls,
   logger,
   pairs,
@@ -71,14 +70,14 @@ function createHistoricalRecoverySellerDependencies({
   marketMetadata,
 }) {
   return {
-    recoverySellerPairs: pairs,
-    recoverySellerWorkflow: workflow,
-    recoverySellerStopWorkflow: stopWorkflow,
-    authorizeRecoverySellerAction: authorizer,
-    submitRecoverySellerOrder: submitOrder,
-    getRecoverySellerMarketMetadata: () => marketMetadata,
-    recoverySellerLogger: logger,
-    evaluateRecoverySellerTransition: async (input) => {
+    legacyPositionReducerPairs: pairs,
+    legacyPositionReducerWorkflow: workflow,
+    legacyPositionReducerStopWorkflow: stopWorkflow,
+    authorizeLegacyPositionReducerAction: authorizer,
+    submitLegacyPositionReducerOrder: submitOrder,
+    getLegacyPositionReducerMarketMetadata: () => marketMetadata,
+    legacyPositionReducerLogger: logger,
+    evaluateLegacyPositionReducerTransition: async (input) => {
       calls.push(input)
       return {
         ok: true,
@@ -120,7 +119,7 @@ nodeTest("maps historical Recovery Seller runtime dependencies only at the compa
     ok: true,
     data: { submittedOrders: [] },
   }
-  const dependencies = createHistoricalRecoverySellerDependencies({
+  const dependencies = createLegacyPositionReducerDependencies({
     calls,
     logger,
     pairs,
@@ -130,7 +129,7 @@ nodeTest("maps historical Recovery Seller runtime dependencies only at the compa
     submitOrder,
     marketMetadata,
   })
-  const result = await evaluateRecoverySellerTransitionForMarket({
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
     dependencies,
     options: { symbol: "ADAUSDT" },
     conservativeResult,
