@@ -85,7 +85,8 @@ function createSubmissionOutcomeCallback({ store,
       order,
       outcome,
       purpose,
-      ownership })
+      ownership,
+      validateStrategySubmissionOwnership })
     : undefined
 }
 
