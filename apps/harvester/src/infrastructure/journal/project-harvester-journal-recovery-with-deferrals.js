@@ -105,7 +105,10 @@ function projectDeferredSubmissions({ records } = {}) {
 
 export function projectHarvesterJournalRecovery({ records, validateStrategySubmissionOwnership } = {}) {
   if (!Array.isArray(records)) {
-    return projectHarvesterJournalRecoveryCore({ records, validateStrategySubmissionOwnership })
+    return projectHarvesterJournalRecoveryCore({
+      records,
+      validateStrategySubmissionOwnership,
+    })
   }
   try {
     const hasDeferrals = records.some((record) => record?.payload?.name === DEFERRED_EVENT)
