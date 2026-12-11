@@ -342,7 +342,10 @@ nodeTest("rejects LPR submission composition without a durable STOP workflow", (
     () => createConservativeEngineSubmissionContext({
       context: fixture.context,
       isPostOnlyOrderCrossing: () => false,
-      latchLegacyPositionReducerSubmissionFailure: async () => ({ ok: true, data: { durable: true } }),
+      latchLegacyPositionReducerSubmissionFailure: async () => ({
+        ok: true,
+        data: { durable: true },
+      }),
     }),
     /requires the durable STOP workflow/,
     "LPR order submission must not compose without a durable STOP workflow.",
