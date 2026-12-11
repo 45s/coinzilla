@@ -12,10 +12,8 @@ import {
   createAdditionalTrackedBaseQuantity,
 } from "../../../../domain/strategies/recovery-seller/legacy-accounting-state.js"
 import { createLegacyPositionReducerSnapshotCycleState } from "./cycle-state.js"
-import {
-  calculateLegacyPositionReducerBuyExecutionVwap,
-  calculateLegacyPositionReducerPendingBuyCommitment,
-} from "./helpers/legacy-position-reducer-order-commitments.js"
+import { calculateLegacyPositionReducerBuyExecutionVwap } from "./helpers/legacy-position-reducer-buy-execution-calculations.js"
+import { calculateLegacyPositionReducerPendingBuyCommitment } from "./helpers/legacy-position-reducer-order-commitments.js"
 
 function createLegacyPositionReducerTransitionPlanInput({
   state,

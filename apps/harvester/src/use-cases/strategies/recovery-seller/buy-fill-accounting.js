@@ -94,7 +94,7 @@ function createNextLegacyPositionReducerBuyExecution({ state, fill, ownership } 
   })
 }
 
-async function applyLegacyPositionReducerBuyFillTransition({
+export async function applyLegacyPositionReducerBuyFillTransition({
   state,
   fill,
   onOperationalStateExecutionFill,
