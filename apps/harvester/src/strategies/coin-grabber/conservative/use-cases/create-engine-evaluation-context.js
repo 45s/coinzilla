@@ -1,7 +1,7 @@
 import { allocateOrderCommitments } from "../../../../domain/orders/allocate-order-commitments.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "../../../../use-cases/create-market-price-transition-handler.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
-import { createRecoverySellCancellationWorkflow } from "./create-recovery-sell-cancellation-workflow.js"
+import { createRecoverySellCancellationWorkflow } from "../../../../shared/application/create-recovery-sell-cancellation-workflow.js"
 import { createTrailingBuyCancellationWorkflow } from "./create-trailing-buy-cancellation-workflow.js"
 import { createConservativeTrailingBuyReplacementWorkflow } from "./create-trailing-buy-replacement-workflow.js"
 import { getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
