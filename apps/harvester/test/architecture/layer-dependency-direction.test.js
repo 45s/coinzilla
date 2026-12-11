@@ -4,7 +4,7 @@ import path from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
 
-import { findDddLayerDependencyViolations } from "../../../../scripts/ddd-layer-boundaries.js"
+import { findDddLayerDependencyViolations, findStrategyBoundaryViolations } from "../../../../scripts/ddd-layer-boundaries.js"
 
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url))
 const harvesterRoot = path.join(repositoryRoot, "apps/harvester")
@@ -88,6 +88,29 @@ test("Harvester production dependencies follow inward DDD layer direction", asyn
       "Harvester production dependencies must point inward:",
       "domain -> domain; application/use-cases -> domain and application ports; infrastructure -> inward contracts; bootstrap -> all layers.",
       "Resolve violations by moving the contract inward or injecting a port; do not add allowlist exceptions.",
+      JSON.stringify(violations, null, 2),
+    ].join("\n"),
+  )
+})
+
+
+test("Harvester strategies and shared modules enforce strategy-first DDD isolation", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const violations = findStrategyBoundaryViolations({
+    modules,
+    sourceRoot: "apps/harvester/src",
+  })
+
+  assert.deepEqual(
+    violations,
+    [],
+    [
+      "Harvester strategy implementations must be isolated bounded contexts:",
+      "- Coin Grabber Aggressive and Conservative and Legacy Position Reducer may not import one another's internals.",
+      "- Shared modules may not depend on strategy implementations.",
+      "- Composition roots may import a strategy only through its public index.js.",
+      "- Each strategy and shared DDD context must follow inward layer dependency direction.",
+      "Resolve violations by moving the capability to its true owner or exposing a minimal public contract; do not add exceptions.",
       JSON.stringify(violations, null, 2),
     ].join("\n"),
   )

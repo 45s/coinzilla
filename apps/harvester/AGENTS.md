@@ -176,3 +176,16 @@ For per-case folders, the strategy registry must discover canonical `scenario.js
 - Keep those responsibilities in the colocated `buy-fill-accounting.js`, `terminal-mixed-sell-accounting.js`, `sell-cycle-reservations.js`, `cycle-state.js`, and `transition-snapshot.js` modules with directly colocated tests.
 - These modules are not independent transaction owners. All financial/accounting mutations must execute through the one shared account `updateQueue`; durable execution-fill and terminal mixed-SELL reconciliation facts must commit before the corresponding in-memory Portfolio/RecoveryLedger/reservation publication. Cycle-state/snapshot reads may refresh only the derived cycle-state cache, as in the pre-existing projection contract; they must never publish financial accounting state outside the queue.
 - Preserve canonical order/Position/cycle ownership, duplicate replay behavior, exact decimal accounting, and fail-closed unknown or incomplete reconciliation evidence. Never add a second queue or independently committing sub-workflow.
+
+
+## Strategy-first DDD ownership — issue #2106
+
+The intended architecture is strategy-first, not merely `src/use-cases/strategies/*`. Each strategy owns its complete DDD context under `src/strategies/`:
+
+- `coin-grabber/aggressive/`
+- `coin-grabber/conservative/`
+- `legacy-position-reducer/`
+
+Each context may contain `domain/`, `application/`, `use-cases/`, `infrastructure/`, `bootstrap/`, a public `index.js`, and colocated direct tests. Put only real responsibilities in a layer. The only permitted cross-strategy dependencies are explicit strategy-neutral contracts in `src/shared/` or root composition through the strategy's public `index.js`. Shared modules must never import strategy implementations. CI enforces statically resolvable strategy boundaries in addition to layer direction.
+
+The canonical LPR source namespace is `legacy-position-reducer`; `recovery-seller` may remain only in historical scenario IDs or narrow, tested compatibility adapters. This strategy-first contract supersedes the older use-case-only strategy-folder layout while #2106 is in progress. See [Strategy-first DDD architecture](./docs/architecture.md#harvester-strategy-first-ddd-architecture) and [issue #2106](https://github.com/45s/coinzilla/issues/2106).

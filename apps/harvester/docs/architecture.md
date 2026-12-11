@@ -1,3 +1,54 @@
+# Harvester strategy-first DDD architecture
+
+> **Current target architecture for issue [#2106](https://github.com/45s/coinzilla/issues/2106).** This section supersedes the older use-case-only strategy-folder guidance below. The previous DDD PR sequence is a foundation, not completion of this strategy-isolation goal.
+
+## Ownership boundary
+
+A trading strategy is the top-level bounded context. Every strategy owns its Domain, Application, use cases, strategy-specific Infrastructure, Bootstrap composition, public entry point, and direct tests. The required source layout is:
+
+```text
+src/
+├── strategies/
+│   ├── coin-grabber/
+│   │   ├── aggressive/{domain,application,use-cases,infrastructure,bootstrap}/
+│   │   └── conservative/{domain,application,use-cases,infrastructure,bootstrap}/
+│   └── legacy-position-reducer/{domain,application,use-cases,infrastructure,bootstrap}/
+├── shared/
+│   ├── domain/
+│   ├── application/
+│   ├── infrastructure/
+│   └── bootstrap/
+└── index.js
+```
+
+Only layers with real responsibilities should exist; do not create empty directories. Each strategy exposes a small `index.js` public contract. Internal strategy modules are private.
+
+## Isolation invariants
+
+- No strategy imports another strategy's implementation, even through relative-path aliases.
+- Shared modules are strategy-neutral and never import strategy implementation modules.
+- Root composition may import strategies only through their public `index.js`.
+- Strategy-specific policy, accounting, order lifecycle and decision logic remain inside the owning strategy.
+- Shared contracts and technical infrastructure are allowed only when their semantics are genuinely strategy-neutral and their ownership is documented.
+- Within each bounded context, dependencies point inward: Domain → Domain; Application/use-cases → Domain/Application; Infrastructure → Domain/Application/Infrastructure; Bootstrap → that context's layers.
+- Strategy-local tests are colocated. Cross-strategy integration tests live in the existing integration/scenario test locations and exercise public strategy contracts.
+
+The architecture fitness evaluator in `scripts/ddd-layer-boundaries.js` and Harvester architecture test enforce statically resolvable module edges. It has no exception allowlist. Unresolved/dynamic imports remain a review and test responsibility; do not claim static analysis proves runtime isolation for those edges.
+
+## Canonical strategy identity
+
+The LPR bounded context is named `legacy-position-reducer` in source, public APIs and composition. `recovery-seller` is not its canonical source namespace. Historical RS scenario IDs and explicitly documented compatibility adapters may retain old identifiers; they must not own or duplicate the implementation.
+
+## Migration constraints
+
+- Re-home existing production modules and their tests; do not leave duplicate implementations or forwarding trees as a substitute for ownership.
+- Trace all imports, public exports, runtime composition, CLI commands, config, HSR/DSR scenario implementation metadata, test discovery and critical-behavior inventories.
+- Keep the account-wide Portfolio serialization and atomic accounting boundary singular. Strategy isolation must not create independent financial commit queues or duplicate accounting authority.
+- Preserve exact decimals, order/Position/cycle identity, durable-before-publish barriers, idempotency, UNKNOWN handling, STOP/recovery, shutdown and all existing strategy behavior.
+- No strategy policy change is part of this structural migration.
+
+---
+
 # Harvester Architecture
 
 > **Audit companion:** See [DDD and Clean Architecture Audit](./DDD_CLEAN_ARCHITECTURE_AUDIT.md) for the source-based assessment, scorecard, current architectural risks, and sequenced follow-up roadmap. The audit is pinned to the source revision stated in that report; it is not a live status feed. The roadmap remains authoritative for delivery priority and implementation status.
