@@ -239,6 +239,7 @@ function createConservativeEngineSubmissionContext({
   context.shutdownRecoverySubmission = { allowed: false }
   context.canSubmit = createSubmissionGate({
     state: context.state,
+    strategyId: StrategyId.COIN_GRABBER,
     strategySubmissionPolicies: {
       [StrategyId.COIN_GRABBER]: createConservativeSubmissionPolicy(),
       ...dependencies.strategySubmissionPolicies,
