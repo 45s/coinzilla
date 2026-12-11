@@ -17,8 +17,18 @@ import { createHarvesterStrategyFactValidators } from "../../shared/bootstrap/cr
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyFactValidators = createHarvesterStrategyFactValidators()
-const validateFactInput = (options) => validateFactInputWithoutPolicies({ ...options, validateStrategySubmissionOwnership, strategyFactValidators })
-const validateFactRecord = (options) => validateFactRecordWithoutPolicies({ ...options, validateStrategySubmissionOwnership, strategyFactValidators })
+const validateFactInput = (options) =>
+  validateFactInputWithoutPolicies({
+    ...options,
+    validateStrategySubmissionOwnership,
+    strategyFactValidators,
+  })
+const validateFactRecord = (options) =>
+  validateFactRecordWithoutPolicies({
+    ...options,
+    validateStrategySubmissionOwnership,
+    strategyFactValidators,
+  })
 
 const SCHEMA_VERSION = 1
 const GENESIS_BODY = {
