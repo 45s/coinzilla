@@ -1,4 +1,3 @@
-import { StrategyId, normalizeStrategyId } from "../shared/domain/strategy-ids.js"
 import {
   Asset,
   CanonicalOrder,
@@ -8,12 +7,9 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { addDecimal, assertDecimalString, compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
+import { assertDecimalString, compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../strategies/coin-grabber/conservative/domain/recovery-ledger.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
-import { createOrderOwnership } from "../domain/orders/order-ownership.js"
-import { updateTradingAccounting } from "../strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js"
 
 function requireMarket({ marketMetadata, symbol }) {
   let entry
@@ -266,7 +262,7 @@ function validateRecoveryCycleEvaluations({ recoveryCycleEvaluations, marketMeta
   }
 }
 
-function validateProjectionData({ projection, marketMetadata }) {
+function validateProjectionData({ projection, marketMetadata, strategyReplayAdapters }) {
   if (projection?.ok !== true || !projection.data) {
     throw new TypeError("restoreHarvesterJournalState requires a successful recovery projection")
   }
@@ -276,7 +272,7 @@ function validateProjectionData({ projection, marketMetadata }) {
       throw new TypeError(`Recovery projection ${field} must be an array`)
     }
   }
-  assertLegacyPositionReducerJournalReplayDeferred({ data })
+  strategyReplayAdapters.assertLegacyPositionReducerJournalReplayDeferred({ data })
   const stickySafetyBlockers = data.stickySafetyBlockers ?? []
   validateStickySafetyBlockers({ stickySafetyBlockers })
   const recoveryCycleEvaluations = data.recoveryCycleEvaluations ?? []
@@ -288,111 +284,6 @@ function validateProjectionData({ projection, marketMetadata }) {
     data,
     stickySafetyBlockers,
     recoveryCycleEvaluations,
-  }
-}
-
-function isLegacyPositionReducerStrategyId(strategyId) {
-  try {
-    return normalizeStrategyId({ strategyId }) === StrategyId.LEGACY_POSITION_REDUCER
-  } catch {
-    return false
-  }
-}
-
-function isLegacyPositionReducerActivity(item) {
-  if (isLegacyPositionReducerStrategyId(item.strategyId)) {
-    return true
-  }
-  if (item.strategyId === StrategyId.COIN_GRABBER) {
-    return false
-  }
-  return ["RECOVERY_BUY", "RECOVERY_SELL"].includes(item.purpose)
-}
-
-function hasCompleteLegacyPositionReducerBuyFillEvidence({ order, fills }) {
-  if (
-    order.submissionOutcome !== "ACKNOWLEDGED" ||
-    order.exchangeStatusHint !== "FILLED" ||
-    order.cancellationState !== "NONE" ||
-    !Array.isArray(order.fillIds) ||
-    order.fillIds.length === 0 ||
-    compareDecimal({
-      left: order.cumulativeFillQuantity,
-      right: order.quantity,
-    }) !== 0
-  ) {
-    return false
-  }
-  const fillIds = new Set(order.fillIds)
-  const ownedFills = fills.filter((fill) => fillIds.has(fill.fillId))
-  if (ownedFills.length !== order.fillIds.length) {
-    return false
-  }
-  return ownedFills.every((fill) => (
-    isLegacyPositionReducerStrategyId(fill.strategyId) &&
-    fill.purpose === "RECOVERY_BUY" &&
-    fill.side === "BUY" &&
-    fill.clientOrderId === order.clientOrderId &&
-    fill.brokerOrderId === order.brokerOrderId &&
-    fill.symbol === order.symbol &&
-    fill.positionId === order.positionId &&
-    fill.cycleId === order.cycleId
-  ))
-}
-
-function isReplayableLegacyPositionReducerBuyOrder({ item, fills }) {
-  const hasOwnedBuyIdentity = (
-    isLegacyPositionReducerStrategyId(item.strategyId) &&
-    item.purpose === "RECOVERY_BUY" &&
-    item.side === "BUY" &&
-    typeof item.positionId === "string" &&
-    item.positionId.trim().length > 0 &&
-    typeof item.cycleId === "string" &&
-    item.cycleId.trim().length > 0
-  )
-  return hasOwnedBuyIdentity && hasCompleteLegacyPositionReducerBuyFillEvidence({
-    order: item,
-    fills,
-  })
-}
-
-function assertLegacyPositionReducerJournalReplayDeferred({ data }) {
-  const replayableBuyOrders = data.orders.filter((item) =>
-    isReplayableLegacyPositionReducerBuyOrder({
-      item,
-      fills: data.fills,
-    })
-  )
-  const replayableBuyOrderIds = new Set(replayableBuyOrders.map(({ clientOrderId }) =>
-    clientOrderId
-  ))
-  const replayableBuyFillIds = new Set(replayableBuyOrders.flatMap(({ fillIds }) =>
-    fillIds
-  ))
-  const hasUnsupportedLegacyPositionReducerOrders = data.orders.some((item) => (
-    isLegacyPositionReducerActivity(item) &&
-    !replayableBuyOrderIds.has(item.clientOrderId)
-  ))
-  const hasUnsupportedLegacyPositionReducerFills = data.fills.some((item) => (
-    isLegacyPositionReducerActivity(item) &&
-    !replayableBuyFillIds.has(item.fillId)
-  ))
-  const lifecycle = data.legacyPositionReducerLifecycle
-  const hasCandidateOrders = lifecycle?.ordersByCycle?.some(({ orders }) =>
-    orders.some((order) => !replayableBuyOrderIds.has(order.clientOrderId))
-  ) ?? false
-  const hasCandidateFills = lifecycle?.appliedFillsByCycle?.some(({ fills }) =>
-    fills.some((fill) => !replayableBuyFillIds.has(fill.fillId))
-  ) ?? false
-  if (
-    hasUnsupportedLegacyPositionReducerOrders ||
-    hasUnsupportedLegacyPositionReducerFills ||
-    hasCandidateOrders ||
-    hasCandidateFills
-  ) {
-    throw new Error(
-      "Legacy Position Reducer Journal replay is deferred; refusing to restore SELL, unresolved BUY, or ambiguous LPR activity without canonical/mixed-sell allocation evidence.",
-    )
   }
 }
 
@@ -415,128 +306,14 @@ function createPortfolioEvents({ data }) {
   return portfolioEvents
 }
 
-function recordLegacyPositionReducerBuyExecution({ item, fill, state }) {
-  if (typeof item.cycleId !== "string" || !item.cycleId.trim()) {
-    throw new Error(`Recovered Legacy Position Reducer BUY fill has no cycle ownership: ${fill.id}`)
-  }
-  const current = state.legacyPositionReducerBuyExecutionByCycle.get(item.cycleId) ?? {
-    fillIds: new Set(),
-    quantity: "0",
-    quoteQuantity: "0",
-  }
-  if (current.fillIds.has(fill.id)) {
-    return
-  }
-  const fillIds = new Set(current.fillIds)
-  fillIds.add(fill.id)
-  state.legacyPositionReducerBuyExecutionByCycle.set(item.cycleId, Object.freeze({
-    fillIds,
-    quantity: addDecimal({
-      left: current.quantity,
-      right: fill.quantity.amount,
-    }),
-    quoteQuantity: addDecimal({
-      left: current.quoteQuantity,
-      right: fill.quoteQuantity.amount,
-    }),
-  }))
+function replayFillEvent({ item, sequence, market, state, strategyReplayAdapters }) {
+  const fill = restoreFill({ data: item, market })
+  strategyReplayAdapters.replayFill({ item, fill, sequence, market, state })
 }
-
-function replayLegacyPositionReducerFill({
-      item,
-      fill,
-      state,
-    }) {
-  if (fill.side === "SELL") {
-    throw new Error("Legacy Position Reducer SELL fill cannot be restored without persisted mixed-sell allocation evidence")
-  }
-  const result = state.portfolio.applyFill({
-    fill,
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    positionId: item.positionId,
-  })
-  state.portfolio = result.portfolio
-  if (result.applied) {
-    recordLegacyPositionReducerBuyExecution({
-      item,
-      fill,
-      state,
-    })
-  }
+function replayRecoveryCycleEvent({ item, sequence, market, state, strategyReplayAdapters }) {
+  strategyReplayAdapters.replayRecoveryCycle({ item, sequence, market, state })
 }
-
-function replayFillEvent({ item, sequence, market, state }) {
-  const fill = restoreFill({
-    data: item,
-    market,
-  })
-  if (isLegacyPositionReducerStrategyId(item.strategyId)) {
-    replayLegacyPositionReducerFill({
-      item,
-      fill,
-      state,
-    })
-    return
-  }
-  const recoveryLedger = state.recoveryLedgers.get(market.id) ?? RecoveryLedger.empty({ market })
-  const result = updateTradingAccounting({
-    portfolio: state.portfolio,
-    recoveryLedger,
-    fill,
-  })
-  if (!result.ok) {
-    throw result.errors?.[0] ?? new Error(`Unable to replay recovered fill ${fill.id}`)
-  }
-  state.portfolio = result.data.portfolio
-  state.recoveryLedgers.set(market.id, result.data.recoveryLedger)
-  if (fill.side === "BUY") {
-    state.trailingBuySequenceBySymbol.set(item.symbol, sequence)
-  }
-}
-
-function replayRecoveryCycleEvent({ item, sequence, market, state }) {
-  if (item.marketId !== market.id) {
-    throw new Error(`Recovery-cycle market identity conflicts with canonical exchange metadata for ${item.symbol}`)
-  }
-  const recoveryLedger = state.recoveryLedgers.get(market.id)
-  const position = state.portfolio.getPosition({ marketId: market.id, 
-    strategyId: StrategyId.COIN_GRABBER })
-  if (!recoveryLedger || !position) {
-    throw new Error(`Recovery-cycle completion has no replayed Position and RecoveryLedger for ${item.symbol}`)
-  }
-  const realizedNetProfit = subtractDecimal({
-    left: recoveryLedger.netSellProceeds,
-    right: position.spent.amount,
-  })
-  if (compareDecimal({ left: realizedNetProfit, 
-    right: item.realizedNetProfit }) !== 0) {
-    throw new Error(`Recovery-cycle realized profit conflicts with replayed fills for ${item.symbol}`)
-  }
-  if (compareDecimal({ left: position.baseQuantity.amount, 
-    right: item.freeQuantity }) !== 0) {
-    throw new Error(`Recovery-cycle completion must allocate all replayed active inventory (keepQuantity plus validated dust) for ${item.symbol}`)
-  }
-
-  let nextPortfolio = state.portfolio
-  if (compareDecimal({ left: item.freeQuantity, 
-    right: "0" }) > 0) {
-    nextPortfolio = nextPortfolio.allocateFreeQuantity({
-      marketId: market.id,
-      strategyId: StrategyId.COIN_GRABBER,
-      quantity: item.freeQuantity,
-    })
-  }
-  nextPortfolio = nextPortfolio.resetRecoveryBasis({ marketId: market.id, 
-    strategyId: StrategyId.COIN_GRABBER })
-  const resetLedger = recoveryLedger.resetCycle({ minProfit: item.minProfit, 
-    spent: position.spent })
-  state.portfolio = nextPortfolio
-  state.recoveryLedgers.set(market.id, resetLedger)
-  state.completedOrderClientIds.add(item.completedOrderClientId)
-  state.completedCycleSequenceBySymbol.set(item.symbol, sequence)
-}
-
-function replayPortfolioEvents({ events, marketMetadata }) {
+function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters }) {
   const state = {
     portfolio: new Portfolio(),
     recoveryLedgers: new Map(),
@@ -550,16 +327,10 @@ function replayPortfolioEvents({ events, marketMetadata }) {
     const market = requireMarket({ marketMetadata, 
       symbol: item.symbol })
     if (type === "fill") {
-      replayFillEvent({ item, 
-        sequence, 
-        market, 
-        state })
+      replayFillEvent({ item, sequence, market, state, strategyReplayAdapters })
       continue
     }
-    replayRecoveryCycleEvent({ item, 
-      sequence, 
-      market, 
-      state })
+    replayRecoveryCycleEvent({ item, sequence, market, state, strategyReplayAdapters })
   }
   return state
 }
@@ -722,7 +493,7 @@ function markRecoveryManagedCancellation({
   }
 }
 
-function restoreOrderState({ data, marketMetadata, durablePausedMarkets, pausedMarkets }) {
+function restoreOrderState({ data, marketMetadata, durablePausedMarkets, pausedMarkets, strategyReplayAdapters }) {
   const state = {
     restoredOrders: [],
     restoredOwnerships: [],
@@ -747,18 +518,8 @@ function restoreOrderState({ data, marketMetadata, durablePausedMarkets, pausedM
       order,
       market,
     }))
-    if (isLegacyPositionReducerStrategyId(order.strategyId)) {
-      state.restoredOwnerships.push(createOrderOwnership({
-        ownership: {
-          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-          positionId: order.positionId,
-          purpose: order.purpose,
-          cycleId: order.cycleId,
-        },
-        clientOrderId: order.clientOrderId,
-        ...(order.brokerOrderId === undefined ? {} : { brokerOrderId: order.brokerOrderId }),
-      }))
-    }
+    const ownership = strategyReplayAdapters.createLegacyPositionReducerOrderOwnership({ order })
+    if (ownership) state.restoredOwnerships.push(ownership)
     markRecoveryManagedCancellation({
       order,
       state,
@@ -770,23 +531,13 @@ function restoreOrderState({ data, marketMetadata, durablePausedMarkets, pausedM
   return state
 }
 
-function createTrailingBuySymbols({ completedCycleSequenceBySymbol, trailingBuySequenceBySymbol }) {
-  const trailingBuySymbols = new Set()
-  for (const [symbol, cycleSequence] of completedCycleSequenceBySymbol) {
-    if ((trailingBuySequenceBySymbol.get(symbol) ?? -1) < cycleSequence) {
-      trailingBuySymbols.add(symbol)
-    }
-  }
-  return trailingBuySymbols
-}
-
 /**
  * Rehydrate immutable domain values from a validated recovery projection.
  * This function is offline and performs no broker calls or exchange mutations.
  * Every non-rejected order is restored as UNKNOWN/CANCELED and still requires
  * canonical read-only exchange reconciliation before trading can resume.
  */
-export function restoreHarvesterJournalState({ projection, marketMetadata } = {}) {
+export function restoreHarvesterJournalState({ projection, marketMetadata, strategyReplayAdapters } = {}) {
   try {
     const validated = validateProjectionData({ projection, 
       marketMetadata })
