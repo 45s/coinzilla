@@ -4,7 +4,7 @@ import {
   RECOVERY_SELLER_TRANSITION_ERROR_CODES,
   LegacyPositionReducerStopAcknowledgementError,
   LegacyPositionReducerTransitionError,
-} from "../domain/recovery-seller-transition-error.js"
+} from "../domain/legacy-position-reducer-transition-error.js"
 import { failureResult, withFailure } from "../../../use-cases/recovery-failure.js"
 import {
   deferLegacyPositionReducerBuyReconciliation,
