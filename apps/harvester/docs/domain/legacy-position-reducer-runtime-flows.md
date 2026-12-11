@@ -561,7 +561,7 @@ Sources: [create-runtime-evaluator.js](../../src/strategies/legacy-position-redu
 | Process startup, durable STOP restore, runtime composition, legacy initialization | [start-harvester.js](../../src/bootstrap/start-harvester.js) |
 | LPR dispatch factory | [create-legacy-position-reducer-runtime-dispatch.js](../../src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js) |
 | Fresh-price acceptance and normal market trigger | [create-market-price-transition-handler.js](../../src/use-cases/create-market-price-transition-handler.js) |
-| Serialized market-book, deferred-evaluation and public engine entry points | [conservative-trading-engine.js](../../src/strategies/coin-grabber/conservative/use-cases/trading-engine.js) |
+| Serialized market-book, deferred-evaluation and public engine entry points | [conservative-trading-engine.js](../../src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js) |
 | Conservative-first / LPR-second shared dispatch | [create-latest-transition-evaluator.js](../../src/shared/bootstrap/create-latest-transition-evaluator.js) |
 | Fresh price, pair config, metadata and runtime readiness snapshot | [create-runtime-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js) |
 | SELL-first / BUY-fallback composition | [create-transition-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js) |
