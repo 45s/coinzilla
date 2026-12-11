@@ -525,7 +525,8 @@
         "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-portfolio-capabilities.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-recovery-cycle-workflow.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-trading-accounting-workflow.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-trading-accounting-workflow.js",
+        "src/use-cases/create-portfolio-workflow.js"
       ],
       "tests": [
         {
@@ -610,7 +611,7 @@
         },
         {
           "path": "src/use-cases/create-portfolio-workflow.test.js",
-          "name": "keeps both accounting projections unchanged when recovery ledger reset fails",
+          "name": "leaves both accounting projections unchanged when recovery ledger reset fails",
           "kind": "failure"
         },
         {
