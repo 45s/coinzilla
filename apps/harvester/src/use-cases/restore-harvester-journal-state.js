@@ -539,12 +539,18 @@ function restoreOrderState({ data, marketMetadata, durablePausedMarkets, pausedM
  */
 export function restoreHarvesterJournalState({ projection, marketMetadata, strategyReplayAdapters } = {}) {
   try {
-    const validated = validateProjectionData({ projection, 
-      marketMetadata })
+    if (!strategyReplayAdapters ||
+        typeof strategyReplayAdapters.assertLegacyPositionReducerJournalReplayDeferred !== "function" ||
+        typeof strategyReplayAdapters.replayFill !== "function" ||
+        typeof strategyReplayAdapters.replayRecoveryCycle !== "function" ||
+        typeof strategyReplayAdapters.createLegacyPositionReducerOrderOwnership !== "function" ||
+        typeof strategyReplayAdapters.createTrailingBuySymbols !== "function") {
+      throw new TypeError("Journal restoration requires complete strategy-owned replay adapters")
+    }
+    const validated = validateProjectionData({ projection, marketMetadata, strategyReplayAdapters })
     const { data, stickySafetyBlockers, recoveryCycleEvaluations } = validated
     const events = createPortfolioEvents({ data })
-    const replayState = replayPortfolioEvents({ events, 
-      marketMetadata })
+    const replayState = replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters })
     const { durablePausedMarkets, pausedMarkets } = createPausedMarketState({
       data,
       stickySafetyBlockers,
@@ -556,8 +562,9 @@ export function restoreHarvesterJournalState({ projection, marketMetadata, strat
       marketMetadata,
       durablePausedMarkets,
       pausedMarkets,
+      strategyReplayAdapters,
     })
-    const trailingBuySymbols = createTrailingBuySymbols({
+    const trailingBuySymbols = strategyReplayAdapters.createTrailingBuySymbols({
       completedCycleSequenceBySymbol: replayState.completedCycleSequenceBySymbol,
       trailingBuySequenceBySymbol: replayState.trailingBuySequenceBySymbol,
     })
