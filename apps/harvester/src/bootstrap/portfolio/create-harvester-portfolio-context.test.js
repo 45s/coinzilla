@@ -82,3 +82,25 @@ test("exposes Portfolio and account snapshot APIs from the composed account cont
     "The pre-engine market-book API must preserve its explicit not-ready result",
   )
 })
+
+test("exposes strategy-owned Portfolio capabilities through the production account context", () => {
+  const { context } = createPortfolioContextFixture()
+
+  for (const capability of [
+    "getRecoveryLedger",
+    "updateTradingAccounting",
+    "completeRecoveryCycle",
+    "updateAggressiveTradingAccounting",
+    "getAggressiveInventoryBasisLedger",
+    "getAggressiveGridState",
+    "transitionAggressiveGridState",
+    "reconcileAggressiveGridBuyOrderTerminal",
+    "reconcileAggressiveGridSellOrderTerminal",
+  ]) {
+    assert.equal(
+      typeof context.portfolioWorkflow[capability],
+      "function",
+      `The production Portfolio context must compose ${capability} from its owning strategy.`,
+    )
+  }
+})
