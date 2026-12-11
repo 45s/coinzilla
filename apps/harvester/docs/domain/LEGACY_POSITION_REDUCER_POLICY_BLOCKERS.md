@@ -90,7 +90,7 @@ Focused CG evidence files include `state-predicates.test.js`, `initial-buy-price
 - [Mixed fill reconciliation](../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js) and [tests](../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.test.js)
 - [Cycle-state tests](../../src/strategies/legacy-position-reducer/domain/cycle-state.test.js)
 - [Lifecycle state](../../src/strategies/legacy-position-reducer/domain/lifecycle-state.js) and [tests](../../src/strategies/legacy-position-reducer/domain/lifecycle-state.test.js)
-- [Lifecycle integration test](../../src/strategies/legacy-position-reducer/domain/recovery-seller-lifecycle.test.js)
+- [Lifecycle integration test](../../src/strategies/legacy-position-reducer/domain/legacy-position-reducer-lifecycle.test.js)
 - [Lifecycle tests](../../src/strategies/legacy-position-reducer/domain/lifecycle-decision.test.js)
 - [STOP tests](../../src/strategies/legacy-position-reducer/domain/stop-decision.test.js)
 - [Canonical LPR specification](./legacy-position-reducer-domain-specification.md)
