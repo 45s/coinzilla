@@ -1581,18 +1581,18 @@ function createSubmissionPersistenceOrders() {
 async function persistSubmissionLifecycle({ store,
   pendingOrder,
   acknowledgedOrder }) {
-  const intent = await recordOrderSubmissionIntent({
+  const intent = await recordIntent({
     operationalStateStore: store,
     order: pendingOrder,
     purpose: null,
   })
   const afterIntent = await store.readAll()
-  const replayedIntent = await recordOrderSubmissionIntent({
+  const replayedIntent = await recordIntent({
     operationalStateStore: store,
     order: pendingOrder,
     purpose: null,
   })
-  const outcome = await recordOrderSubmissionOutcome({
+  const outcome = await recordOutcome({
     operationalStateStore: store,
     order: acknowledgedOrder,
     outcome: "ACKNOWLEDGED",
