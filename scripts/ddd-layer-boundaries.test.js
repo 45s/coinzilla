@@ -213,7 +213,7 @@ const strategyModules = [
   },
   {
     file: "apps/harvester/src/strategies/coin-grabber/aggressive/use-cases/evaluate.js",
-    source: 'import "../../../../../shared/domain/policy.js"\\n',
+    source: 'import "../../../../shared/domain/policy.js"\\n',
   },
   {
     file: "apps/harvester/src/strategies/coin-grabber/conservative/domain/decision.js",
@@ -249,16 +249,16 @@ test("strategy modules cannot depend on another strategy's implementation", asyn
       ...strategyModules,
       {
         file: "apps/harvester/src/strategies/coin-grabber/aggressive/use-cases/cross-import.js",
-        source: 'import "../../../conservative/domain/decision.js"\\n',
+        source: 'import "../../conservative/domain/decision.js"\\n',
       },
     ],
   })
 
   assert.deepEqual(violations, [{
     file: "apps/harvester/src/strategies/coin-grabber/aggressive/use-cases/cross-import.js",
-    import: "../../../conservative/domain/decision.js",
+    import: "../../conservative/domain/decision.js",
     target: "apps/harvester/src/strategies/coin-grabber/conservative/domain/decision.js",
-    rule: "strategy coin-grabber must not depend on strategy conservative",
+    rule: "strategy coin-grabber/aggressive must not depend on strategy coin-grabber/conservative",
   }], "A strategy defect fix must not be able to couple its implementation to another strategy's private modules.")
 })
 
@@ -290,7 +290,7 @@ test("shared modules cannot import strategy implementations and composition uses
       file: "apps/harvester/src/startup.js",
       import: "./strategies/coin-grabber/aggressive/domain/decision.js",
       target: "apps/harvester/src/strategies/coin-grabber/aggressive/domain/decision.js",
-      rule: "composition outside strategies must import coin-grabber through its public index.js",
+      rule: "composition outside strategies must import coin-grabber/aggressive through its public index.js",
     },
   ], "Shared modules must remain strategy-neutral and application composition must use a strategy's public API.")
 })
@@ -323,7 +323,7 @@ test("strategy and shared DDD layers follow inward dependency direction", async 
       file: "apps/harvester/src/strategies/coin-grabber/aggressive/domain/invalid.js",
       import: "../use-cases/evaluate.js",
       target: "apps/harvester/src/strategies/coin-grabber/aggressive/use-cases/evaluate.js",
-      rule: "strategy coin-grabber must not depend on its use-cases layer",
+      rule: "strategy coin-grabber/aggressive must not depend on its use-cases layer",
     },
   ], "Every strategy and shared bounded context must enforce the same inward DDD dependency direction.")
 })

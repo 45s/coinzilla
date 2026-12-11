@@ -94,7 +94,11 @@ export function findDddLayerDependencyViolations({
 const getStrategyOwner = (file, sourceRoot) => {
   const prefix = `${normalizePath(sourceRoot)}/strategies/`
   if (!file.startsWith(prefix)) return null
-  return file.slice(prefix.length).split("/")[0] || null
+  const segments = file.slice(prefix.length).split("/")
+  if (segments[0] === "coin-grabber") {
+    return segments.length > 1 ? `coin-grabber/${segments[1]}` : null
+  }
+  return segments[0] || null
 }
 
 const getStrategyLayer = (file, sourceRoot) => {
