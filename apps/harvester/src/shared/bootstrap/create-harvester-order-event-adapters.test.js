@@ -14,15 +14,21 @@ test("composes isolated public order-event adapters for all strategy identities"
     dependencies: {
       updateTradingAccounting: async () => {
         calls.push("conservative")
-        return { ok: true }
+        return {
+          ok: true,
+        }
       },
       updateAggressiveTradingAccounting: async () => {
         calls.push("aggressive")
-        return { ok: true }
+        return {
+          ok: true,
+        }
       },
       updateLegacyPositionReducerAccounting: async () => {
         calls.push("legacy-position-reducer")
-        return { ok: true }
+        return {
+          ok: true,
+        }
       },
       resolveAggressiveSellFillAllocations: () => [],
     },
@@ -30,8 +36,23 @@ test("composes isolated public order-event adapters for all strategy identities"
     recordSellExecutionFill: () => {},
   })
   assert.equal(adapters.byStrategyId[StrategyId.COIN_GRABBER], adapters.defaultOrderEventAdapter)
-  await adapters.byStrategyId[StrategyId.COIN_GRABBER].applyExecutionFill({ fill: { side: "BUY", market: { symbol: "ADAUSDT" } } })
-  await adapters.byStrategyId[StrategyId.COIN_GRABBER_AGGRESSIVE].applyExecutionFill({ fill: { side: "BUY" } })
-  await adapters.byStrategyId[StrategyId.LEGACY_POSITION_REDUCER].applyExecutionFill({ fill: { side: "BUY" } })
+  await adapters.byStrategyId[StrategyId.COIN_GRABBER].applyExecutionFill({
+    fill: {
+      side: "BUY",
+      market: {
+        symbol: "ADAUSDT",
+      },
+    },
+  })
+  await adapters.byStrategyId[StrategyId.COIN_GRABBER_AGGRESSIVE].applyExecutionFill({
+    fill: {
+      side: "BUY",
+    },
+  })
+  await adapters.byStrategyId[StrategyId.LEGACY_POSITION_REDUCER].applyExecutionFill({
+    fill: {
+      side: "BUY",
+    },
+  })
   assert.deepEqual(calls, ["conservative", "aggressive", "legacy-position-reducer"])
 })
