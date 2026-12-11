@@ -7,6 +7,7 @@ import { printCliIdentity } from "../../../scripts/cli-identity.js"
 import {
   authenticateLocalOperator,
   hasControlCharacters,
+  isAuthenticatedLocalOperatorIdentity,
 } from "../src/infrastructure/security/local-operator-identity.js"
 import { createFileOperationalStateStore } from "../src/infrastructure/operational-state/create-file-store.js"
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
@@ -217,6 +218,7 @@ async function createResolutionWorkflow({ context, env, createStore, createWorkf
   })
   const workflowResult = await createWorkflow({
     operationalStateStore,
+    isAuthenticatedLocalOperatorIdentity,
   })
   if (workflowResult?.ok !== true) {
     throw new Error(

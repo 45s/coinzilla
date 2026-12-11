@@ -5,9 +5,19 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { createFileOperationalStateStore } from "../../../infrastructure/operational-state/create-file-store.js"
-import { createLegacyPositionReducerStopWorkflow } from "./create-stop-workflow.js"
-import { authenticateLocalOperator } from "../../../infrastructure/security/local-operator-identity.js"
+import { createLegacyPositionReducerStopWorkflow as createLegacyPositionReducerStopWorkflowUseCase } from "./create-stop-workflow.js"
+import {
+  authenticateLocalOperator,
+  isAuthenticatedLocalOperatorIdentity,
+} from "../../../infrastructure/security/local-operator-identity.js"
 import { recordSafetyBlockerRaised } from "../../record-safety-control-facts.js"
+
+async function createLegacyPositionReducerStopWorkflow(options) {
+  return createLegacyPositionReducerStopWorkflowUseCase({
+    ...options,
+    isAuthenticatedLocalOperatorIdentity,
+  })
+}
 
 async function createStore(t) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-lpr-stop-workflow-"))

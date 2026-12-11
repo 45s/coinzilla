@@ -175,6 +175,7 @@
       "src/application/operator/create-harvester-operator.test.js",
       "src/application/operator/create-harvester-operator-events.test.js",
       "src/application/operator/constants.test.js",
+      "src/application/operator/local-operator-identity-policy.test.js",
       "src/infrastructure/operational-state/operational-state-control.test.js",
       "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
       "src/infrastructure/operational-state/operational-state-record-validation.test.js",

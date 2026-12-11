@@ -10,7 +10,10 @@ import {
 import { recordSafetyBlockerResolved } from "./record-safety-control-facts.js"
 
 async function collectAccountResolutionAudit(options) {
-  const initial = await readVerifiedAccountResolutionProjection(options.operationalStateStore)
+  const initial = await readVerifiedAccountResolutionProjection(
+    options.operationalStateStore,
+    options.projectOperationalState,
+  )
   const targets = getAccountResolutionTargetBlockers({
     records: initial.records,
     projection: initial.projection,
@@ -75,6 +78,7 @@ async function appendAccountBlockerResolutions({ options, blockers, blockerIds, 
       actionId: options.actionId,
       resolutionReason: options.resolutionReason,
       actionBlockerIds: blockerIds,
+      isAuthenticatedLocalOperatorIdentity: options.isAuthenticatedLocalOperatorIdentity,
     })
     if (result?.ok !== true || result.data?.durable !== true) {
       return result?.ok === false
@@ -94,8 +98,12 @@ async function verifyAccountResolutionReadback({
   actionId,
   resolutionReason,
   evidenceDigest,
+  projectOperationalState,
 }) {
-  const readback = await readVerifiedAccountResolutionProjection(operationalStateStore)
+  const readback = await readVerifiedAccountResolutionProjection(
+    operationalStateStore,
+    projectOperationalState,
+  )
   const remaining = getActiveAccountResolutionBlockers(readback.projection)
   if (remaining.length > 0) {
     return toResult({ error: new Error("Durable readback still contains unresolved ACCOUNT safety blockers") })
@@ -161,6 +169,7 @@ export async function resolveUserDataAccountBlockers(options = {}) {
       actionId: options.actionId,
       resolutionReason: options.resolutionReason,
       evidenceDigest: audit.evidenceDigest,
+      projectOperationalState: options.projectOperationalState,
     })
     if (readbackResult) {
       return readbackResult

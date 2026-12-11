@@ -3,9 +3,8 @@ import { toResult } from "@coinzilla/utils"
 import { mapStrategyPausedData } from "../application/events/lifecycle-event-dtos.js"
 import {
   hasControlCharacters,
-  isAuthenticatedLocalOperatorIdentity,
   LOCAL_OPERATOR_ID_PATTERN,
-} from "../infrastructure/security/local-operator-identity.js"
+} from "../application/operator/local-operator-identity-policy.js"
 
 const requireStore = ({ operationalStateStore, operation, needsRead = false }) => {
   if (typeof operationalStateStore?.append !== "function" ||
@@ -228,9 +227,16 @@ function validateLegacyPositionReducerStopAction(options) {
   }
 }
 
-function validateOperatorActionIdentity({ operatorIdentity, operatorId, actionId, resolvedBy }) {
+function validateOperatorActionIdentity({
+  operatorIdentity,
+  operatorId,
+  actionId,
+  resolvedBy,
+  isAuthenticatedLocalOperatorIdentity,
+}) {
   const expectedResolvedBy = `operator:${operatorId}:${actionId}`
-  const authenticated = isAuthenticatedLocalOperatorIdentity(operatorIdentity)
+  const authenticated = typeof isAuthenticatedLocalOperatorIdentity === "function" &&
+    isAuthenticatedLocalOperatorIdentity(operatorIdentity)
   const validOperator = authenticated &&
     operatorIdentity.operatorId === operatorId &&
     operatorIdentity.authMethod === "OS_ACCOUNT" &&

@@ -7,8 +7,10 @@ import packageMetadata from "../package.json" with { type: "json" }
 import {
   authenticateLocalOperator,
   hasControlCharacters,
+  isAuthenticatedLocalOperatorIdentity,
   LOCAL_OPERATOR_ID_PATTERN,
 } from "../src/infrastructure/security/local-operator-identity.js"
+import { projectHarvesterOperationalState } from "../src/infrastructure/operational-state/project-harvester.js"
 import { createFileOperationalStateStore } from "../src/infrastructure/operational-state/create-file-store.js"
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
 import { runOfflineAccountBlockerResolution } from "../src/use-cases/resolve-offline-user-data-account-blockers.js"
@@ -19,6 +21,8 @@ async function runAccountBlockerResolution(options) {
   return runOfflineAccountBlockerResolution({
     ...options,
     reconcileMarket: runOfflineMarketRecovery,
+    projectOperationalState: projectHarvesterOperationalState,
+    isAuthenticatedLocalOperatorIdentity,
   })
 }
 

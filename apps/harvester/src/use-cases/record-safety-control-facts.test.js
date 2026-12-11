@@ -5,12 +5,20 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { createFileOperationalStateStore } from "../infrastructure/operational-state/create-file-store.js"
-import { authenticateLocalOperator } from "../infrastructure/security/local-operator-identity.js"
+import {
+  authenticateLocalOperator,
+  isAuthenticatedLocalOperatorIdentity,
+} from "../infrastructure/security/local-operator-identity.js"
 import {
   recordSafetyBlockerRaised,
-  recordSafetyBlockerResolved,
+  recordSafetyBlockerResolved as recordSafetyBlockerResolvedUseCase,
   recordStrategyMarketControl,
 } from "./record-safety-control-facts.js"
+
+const recordSafetyBlockerResolved = (options) => recordSafetyBlockerResolvedUseCase({
+  ...options,
+  isAuthenticatedLocalOperatorIdentity,
+})
 
 function createHistoricalStopStore({
   producer,

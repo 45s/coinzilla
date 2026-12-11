@@ -3,7 +3,11 @@ import { createHash } from "node:crypto"
 import test from "node:test"
 import { resolveUserDataAccountBlockers } from "./resolve-user-data-account-blockers.js"
 import { recordProcessStopped } from "./record-process-stopped.js"
-import { authenticateLocalOperator } from "../infrastructure/security/local-operator-identity.js"
+import {
+  authenticateLocalOperator,
+  isAuthenticatedLocalOperatorIdentity,
+} from "../infrastructure/security/local-operator-identity.js"
+import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
 
 const sessionId = "operator-resolution-test-session"
 const triggerDigest = "a".repeat(64)
@@ -216,6 +220,8 @@ function makeResolutionOptions({
 }) {
   return {
     operationalStateStore: store,
+    projectOperationalState: projectHarvesterOperationalState,
+    isAuthenticatedLocalOperatorIdentity,
     reconcileAccount: async ({ scope, blockerIds: ids }) => {
       assert.equal(scope, "ACCOUNT")
       assert.deepEqual(ids, blockerIds)

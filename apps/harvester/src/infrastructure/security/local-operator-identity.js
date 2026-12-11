@@ -1,6 +1,10 @@
 import { userInfo } from "node:os"
+import { LOCAL_OPERATOR_ID_PATTERN } from "../../application/operator/local-operator-identity-policy.js"
 
-export const LOCAL_OPERATOR_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._@-]{2,127}$/
+export {
+  hasControlCharacters,
+  LOCAL_OPERATOR_ID_PATTERN,
+} from "../../application/operator/local-operator-identity-policy.js"
 
 const authenticatedLocalOperatorIdentities = new WeakSet()
 
@@ -44,15 +48,3 @@ export function isAuthenticatedLocalOperatorIdentity(identity) {
   )
 }
 
-export function hasControlCharacters(value) {
-  if (typeof value !== "string") {
-    return false
-  }
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index)
-    if (code <= 31 || code === 127) {
-      return true
-    }
-  }
-  return false
-}
