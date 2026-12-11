@@ -4,7 +4,9 @@ import { latchLegacyPositionReducerSubmissionFailure } from "./latch-submission-
 
 test("fails closed when the durable global STOP workflow is unavailable", async () => {
   const result = await latchLegacyPositionReducerSubmissionFailure({
-    order: { clientOrderId: "lpr-order-1" },
+    order: {
+      clientOrderId: "lpr-order-1",
+    },
     reason: "SUBMISSION_UNKNOWN",
   })
   assert.equal(result.ok, false)
@@ -17,10 +19,18 @@ test("latches durable STOP with immutable order identity and diagnostic reason",
     legacyPositionReducerStopWorkflow: {
       latch: async (input) => {
         calls.push(input)
-        return { ok: true, data: { durable: true } }
+        return {
+          ok: true,
+          data: {
+            durable: true,
+          },
+        }
       },
     },
-    order: { clientOrderId: "lpr-order-1", brokerOrderId: "broker-1" },
+    order: {
+      clientOrderId: "lpr-order-1",
+      brokerOrderId: "broker-1",
+    },
     reason: "SUBMISSION_UNKNOWN",
     error: new Error("broker outcome is unknown"),
   })
