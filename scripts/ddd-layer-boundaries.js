@@ -15,17 +15,6 @@ const compareViolations = (...args) => {
     left.target.localeCompare(right.target)
 }
 
-/**
- * Find statically-resolvable imports that cross a forbidden DDD layer boundary.
- *
- * @param {{
- *   modules: Array<{file: string, source: string}>,
- *   layerRoots: Record<string, string>,
- *   forbiddenDependencies: Record<string, string[]>,
- *   forbiddenImportSpecifiers?: Record<string, string[]>,
- * }} options
- * @returns {Array<{file: string, import: string, target: string, sourceLayer: string, targetLayer: string, rule: string}>}
- */
 const findForbiddenExternalImportViolations = ({ modules, getLayer, forbiddenImportSpecifiers }) => {
   const violations = []
 
@@ -59,6 +48,17 @@ const findForbiddenExternalImportViolations = ({ modules, getLayer, forbiddenImp
   return violations
 }
 
+/**
+ * Find statically-resolvable imports that cross a forbidden DDD layer boundary.
+ *
+ * @param {{
+ *   modules: Array<{file: string, source: string}>,
+ *   layerRoots: Record<string, string>,
+ *   forbiddenDependencies: Record<string, string[]>,
+ *   forbiddenImportSpecifiers?: Record<string, string[]>,
+ * }} options
+ * @returns {Array<{file: string, import: string, target: string, sourceLayer: string, targetLayer: string, rule: string}>}
+ */
 export function findDddLayerDependencyViolations({
   modules,
   layerRoots,
