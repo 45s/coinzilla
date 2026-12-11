@@ -5125,42 +5125,6 @@
       }
     },
     {
-      "path": "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.js",
-      "baseline": {
-        "lines": 93.18,
-        "branches": 75,
-        "functions": 92.86
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 75,
-        "functions": 90
-      },
-      "latestObserved": {
-        "lines": 93.18,
-        "branches": 75,
-        "functions": 92.86
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/bootstrap/create-conservative-shutdown-participant.js",
-      "baseline": {
-        "lines": 88.36,
-        "branches": 83.82,
-        "functions": 98.18
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 80,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 88.36,
-        "branches": 83.82,
-        "functions": 98.18
-      }
-    },
-    {
       "path": "src/bootstrap/shutdown/create-shutdown-coordinator.js",
       "baseline": {
         "lines": 98.95,
@@ -5598,26 +5562,6 @@
       }
     },
     {
-      "path": "src/shared/domain/orders/recovery-sell-cancellation-error.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 66.67,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 65,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 100,
-        "branches": 66.67,
-        "functions": 100
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
       "path": "src/domain/orders/sell-price.js",
       "baseline": {
         "lines": 100,
@@ -5686,491 +5630,6 @@
       "latestObserved": {
         "lines": 92.01,
         "branches": 70.73,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js",
-      "baseline": {
-        "lines": 95.05,
-        "branches": 89.61,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 85,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 95.05,
-        "branches": 89.61,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.js",
-      "baseline": {
-        "lines": 99.23,
-        "branches": 96.39,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js",
-      "baseline": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 90
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 90
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js",
-      "baseline": {
-        "lines": 90.76,
-        "branches": 71.11,
-        "functions": 96.97
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 70,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 90.76,
-        "branches": 71.11,
-        "functions": 96.97
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-sell-plan.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-mode.js",
-      "baseline": {
-        "lines": 97.53,
-        "branches": 94.12,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 90,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 97.53,
-        "branches": 94.12,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/domain/recovery-completion.js",
-      "baseline": {
-        "lines": 99.19,
-        "branches": 97.37,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 99.19,
-        "branches": 97.37,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.js",
-      "baseline": {
-        "lines": 82.61,
-        "branches": 53.85,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 80,
-        "branches": 50,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 97.1,
-        "branches": 95.24,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/domain/recovery-ledger.js",
-      "baseline": {
-        "lines": 93.07,
-        "branches": 84.78,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 93.07,
-        "branches": 84.78,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/domain/state-predicates.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/domain/strategy.js",
-      "baseline": {
-        "lines": 93.64,
-        "branches": 86.93,
-        "functions": 97.5
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 85,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 93.64,
-        "branches": 87.01,
-        "functions": 97.5
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/calculate-profitability.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js",
-      "baseline": {
-        "lines": 99.04,
-        "branches": 94.23,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 90,
-        "functions": 95
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/cycle-state.js",
-      "baseline": {
-        "lines": 93.21,
-        "branches": 84.88,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 93.21,
-        "branches": 84.88,
-        "functions": 100
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js",
-      "baseline": {
-        "lines": 90.65,
-        "branches": 80.69,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 90.65,
-        "branches": 80.69,
-        "functions": 100
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
-      "baseline": {
-        "lines": 97.46,
-        "branches": 92.41,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 90,
-        "functions": 95
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.js",
-      "baseline": {
-        "lines": 92.43,
-        "branches": 72.22,
-        "functions": 93.33
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 70,
-        "functions": 90
-      },
-      "baselineRevision": "e80d999f315c7027b19faa40d226206844492fba",
-      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage run 48600254680, Harvester job 149344472508; module was not present in the existing measured module inventory."
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/lifecycle-decision.js",
-      "baseline": {
-        "lines": 89.6,
-        "branches": 86.27,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 85,
-        "functions": 95
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/lifecycle-state.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/mixed-sell-fill-accounting.js",
-      "baseline": {
-        "lines": 82.77,
-        "branches": 75,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 80,
-        "branches": 75,
-        "functions": 95
-      },
-      "baselineRevision": "e80d999f315c7027b19faa40d226206844492fba",
-      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage workflow run 48600254680, Harvester job 149344472508. The source blob is unchanged at the current PR head."
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js",
-      "baseline": {
-        "lines": 97.71,
-        "branches": 92.86,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 90,
-        "functions": 95
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js",
-      "baseline": {
-        "lines": 87.3,
-        "branches": 80.77,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 80,
-        "functions": 95
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-accounting-error.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 81.82,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 80,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 100,
-        "branches": 81.82,
-        "functions": 100
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/stop-decision.js",
-      "baseline": {
-        "lines": 98.09,
-        "branches": 95.08,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/shared/domain/strategy-ids.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 100,
-        "branches": 100,
         "functions": 100
       }
     },
@@ -6355,24 +5814,6 @@
       }
     },
     {
-      "path": "src/strategies/legacy-position-reducer/infrastructure/validate-mixed-sell-reconciled-fact.js",
-      "baseline": {
-        "lines": 96.85,
-        "branches": 90.91,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 90,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 96.85,
-        "branches": 90.91,
-        "functions": 100
-      }
-    },
-    {
       "path": "src/infrastructure/operational-state/project-harvester.js",
       "baseline": {
         "lines": 81.97,
@@ -6517,88 +5958,19 @@
       }
     },
     {
-      "path": "src/use-cases/audit-recovered-account-state.js",
+      "path": "src/shared/application/create-recovery-sell-cancellation-workflow.js",
       "baseline": {
-        "lines": 91.31,
-        "branches": 80.19,
-        "functions": 94.87
+        "lines": 75.57,
+        "branches": 71.21,
+        "functions": 89.47
       },
       "minimum": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 90
-      },
-      "latestObserved": {
-        "lines": 91.56,
-        "branches": 80.72,
-        "functions": 98.04
-      }
-    },
-    {
-      "path": "src/use-cases/collect-owned-order-snapshots.js",
-      "baseline": {
-        "lines": 83.9,
-        "branches": 87.41,
-        "functions": 96.67
-      },
-      "minimum": {
-        "lines": 80,
-        "branches": 85,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 83.9,
-        "branches": 87.5,
-        "functions": 96.67
-      }
-    },
-    {
-      "path": "src/shared/bootstrap/create-harvester-trading-engine.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
-      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
-    },
-    {
-      "path": "src/shared/bootstrap/create-latest-transition-evaluator.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
-      "baselineSource": "Measured exact-head PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; the constrained-dust completion regression covers recursive evaluator re-entry."
-    },
-    {
-      "path": "src/use-cases/create-portfolio-workflow.js",
-      "baseline": {
-        "lines": 86.63,
-        "branches": 81.41,
-        "functions": 87.72
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 80,
+        "lines": 75,
+        "branches": 70,
         "functions": 85
       },
-      "latestObserved": {
-        "lines": 86.63,
-        "branches": 81.41,
-        "functions": 87.72
-      }
+      "baselineRevision": "e10006818d10db9e4c5f69d2678f836e27c3cd60",
+      "baselineSource": "Initial measured coverage after preserving lazy runtime context; the extracted module has no predecessor on develop."
     },
     {
       "path": "src/shared/application/create-submission-gate.js",
@@ -6619,60 +5991,6 @@
       }
     },
     {
-      "path": "src/use-cases/create-user-data-event-transition.js",
-      "baseline": {
-        "lines": 83.37,
-        "branches": 90.09,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 80,
-        "branches": 90,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 83.88,
-        "branches": 90.91,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/use-cases/execute-strategy-decision.js",
-      "baseline": {
-        "lines": 88.68,
-        "branches": 88.3,
-        "functions": 97.62
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 85,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 88.68,
-        "branches": 88.3,
-        "functions": 97.62
-      }
-    },
-    {
-      "path": "src/use-cases/fetch-account-trade-history.js",
-      "baseline": {
-        "lines": 90,
-        "branches": 81.82,
-        "functions": 90.91
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 90
-      },
-      "latestObserved": {
-        "lines": 90,
-        "branches": 81.82,
-        "functions": 90.91
-      }
-    },
-    {
       "path": "src/shared/application/get-strategy-evaluation-gate.js",
       "baseline": {
         "lines": 100,
@@ -6686,147 +6004,6 @@
       },
       "baselineRevision": "39b7055272bd92ab84abeeef872955f6124ab7da",
       "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
-    },
-    {
-      "path": "src/use-cases/order-event-workflow.js",
-      "baseline": {
-        "lines": 93.74,
-        "branches": 88.54,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 85,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 93.74,
-        "branches": 88.54,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/use-cases/reconcile-owned-orders.js",
-      "baseline": {
-        "lines": 87.82,
-        "branches": 80.53,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 80,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 87.82,
-        "branches": 80.53,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/use-cases/reconcile-terminal-order-fills.js",
-      "baseline": {
-        "lines": 87.44,
-        "branches": 90.53,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 90,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 87.44,
-        "branches": 90.53,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/use-cases/record-order-submission-outcome.js",
-      "baseline": {
-        "lines": 91.81,
-        "branches": 78.79,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 75,
-        "functions": 95
-      },
-      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
-    },
-    {
-      "path": "src/use-cases/record-safety-control-facts.js",
-      "baseline": {
-        "lines": 86.6,
-        "branches": 72.92,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 70,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 86.6,
-        "branches": 72.92,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/use-cases/resolve-offline-user-data-account-blockers.js",
-      "baseline": {
-        "lines": 95.24,
-        "branches": 80.88,
-        "functions": 97.06
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 80,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 95.24,
-        "branches": 80.88,
-        "functions": 97.06
-      }
-    },
-    {
-      "path": "src/use-cases/resolve-user-data-account-blockers.helpers.js",
-      "baseline": {
-        "lines": 89.81,
-        "branches": 83.33,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 80,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 89.81,
-        "branches": 83.33,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/use-cases/resolve-user-data-account-blockers.js",
-      "baseline": {
-        "lines": 81.2,
-        "branches": 61.9,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 80,
-        "branches": 60,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 81.2,
-        "branches": 61.9,
-        "functions": 100
-      }
     },
     {
       "path": "src/shared/application/restore-harvester-journal-state.js",
@@ -6862,6 +6039,373 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/shared/bootstrap/create-harvester-journal-replay-adapters.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/bootstrap/create-harvester-order-event-adapters.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/bootstrap/create-harvester-order-event-context.js",
+      "baseline": {
+        "lines": 95.77,
+        "branches": 60.87,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 60,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/shared/bootstrap/create-harvester-portfolio-context.js",
+      "baseline": {
+        "lines": 96.48,
+        "branches": 92.59,
+        "functions": 95.45
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/shared/bootstrap/create-harvester-strategy-fact-validators.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "latestObserved": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/shared/bootstrap/create-harvester-trading-engine.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/shared/bootstrap/create-latest-transition-evaluator.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured exact-head PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; the constrained-dust completion regression covers recursive evaluator re-entry."
+    },
+    {
+      "path": "src/shared/bootstrap/create-strategy-portfolio-capabilities-factory.js",
+      "baseline": {
+        "lines": 93.22,
+        "branches": 83.33,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/shared/bootstrap/start-harvester-runtime-contexts.js",
+      "baseline": {
+        "lines": 99.12,
+        "branches": 93.02,
+        "functions": 96.88
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/shared/domain/initial-buy-price.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/shared/domain/orders/recovery-sell-cancellation-error.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 66.67,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 65,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 66.67,
+        "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/shared/domain/orders/strategy-submission-ownership.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "latestObserved": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/shared/domain/strategy-ids.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.js",
+      "baseline": {
+        "lines": 93.18,
+        "branches": 75,
+        "functions": 92.86
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 75,
+        "functions": 90
+      },
+      "latestObserved": {
+        "lines": 93.18,
+        "branches": 75,
+        "functions": 92.86
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.js",
+      "baseline": {
+        "lines": 99.23,
+        "branches": 96.39,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js",
+      "baseline": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js",
+      "baseline": {
+        "lines": 90.76,
+        "branches": 71.11,
+        "functions": 96.97
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 70,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 90.76,
+        "branches": 71.11,
+        "functions": 96.97
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-sell-plan.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js",
+      "baseline": {
+        "lines": 95.05,
+        "branches": 89.61,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 95.05,
+        "branches": 89.61,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-mode.js",
+      "baseline": {
+        "lines": 97.53,
+        "branches": 94.12,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 97.53,
+        "branches": 94.12,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/submission-ownership.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/index.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
       }
     },
     {
@@ -6948,6 +6492,15 @@
       },
       "baselineRevision": "39b7055272bd92ab84abeeef872955f6124ab7da",
       "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     },
     {
       "path": "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.js",
@@ -7037,6 +6590,202 @@
       }
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/create-conservative-shutdown-participant.js",
+      "baseline": {
+        "lines": 88.36,
+        "branches": 83.82,
+        "functions": 98.18
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 88.36,
+        "branches": 83.82,
+        "functions": 98.18
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/recovery-completion.js",
+      "baseline": {
+        "lines": 99.19,
+        "branches": 97.37,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 99.19,
+        "branches": 97.37,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.js",
+      "baseline": {
+        "lines": 82.61,
+        "branches": 53.85,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 50,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 97.1,
+        "branches": 95.24,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/recovery-ledger.js",
+      "baseline": {
+        "lines": 93.07,
+        "branches": 84.78,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 93.07,
+        "branches": 84.78,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/sell-fee-rate.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/state-predicates.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/strategy-policy.js",
+      "baseline": {
+        "lines": 84.62,
+        "branches": 75,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 75,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/strategy.js",
+      "baseline": {
+        "lines": 93.64,
+        "branches": 86.93,
+        "functions": 97.5
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 93.64,
+        "branches": 87.01,
+        "functions": 97.5
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "latestObserved": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/index.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/use-cases/complete-dust-recovery.js",
       "baseline": {
         "lines": 80.49,
@@ -7112,19 +6861,13 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
-      "path": "src/shared/bootstrap/create-harvester-order-event-context.js",
-      "baseline": {
-        "lines": 95.77,
-        "branches": 60.87,
-        "functions": 100
-      },
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-protection-context.js",
+      "baselineStatus": "new",
       "minimum": {
-        "lines": 95,
-        "branches": 60,
-        "functions": 95
-      },
-      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
-      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     },
     {
       "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js",
@@ -7277,6 +7020,15 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-event-adapter.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.js",
       "baseline": {
         "lines": 94.13,
@@ -7362,21 +7114,6 @@
       "baselineSource": "Measured from exact PR #2117 Test Coverage run 48693241054, Harvester job 149673951065. Initial measured baseline for this strategy-owned module; floors follow the repository's five-point measured-baseline policy."
     },
     {
-      "path": "src/shared/application/create-recovery-sell-cancellation-workflow.js",
-      "baseline": {
-        "lines": 75.57,
-        "branches": 71.21,
-        "functions": 89.47
-      },
-      "minimum": {
-        "lines": 75,
-        "branches": 70,
-        "functions": 85
-      },
-      "baselineRevision": "e10006818d10db9e4c5f69d2678f836e27c3cd60",
-      "baselineSource": "Initial measured coverage after preserving lazy runtime context; the extracted module has no predecessor on develop."
-    },
-    {
       "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
       "baseline": {
         "lines": 83.16,
@@ -7423,6 +7160,24 @@
       },
       "baselineRevision": "0216cc32afe323bdbe3ab47400b593794b1c9c7c",
       "baselineSource": "Initial measured coverage for the newly extracted module; no predecessor exists on develop."
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-submission-policy.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "latestObserved": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
     },
     {
       "path": "src/strategies/coin-grabber/conservative/use-cases/create-trading-accounting-workflow.js",
@@ -7490,6 +7245,33 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/use-cases/submit-transition.js",
       "baseline": {
         "lines": 100,
@@ -7536,6 +7318,324 @@
       },
       "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
+      "baseline": {
+        "lines": 78.87,
+        "branches": 54.17,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 75,
+        "branches": 50,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/calculate-profitability.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js",
+      "baseline": {
+        "lines": 99.04,
+        "branches": 94.23,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/cycle-state.js",
+      "baseline": {
+        "lines": 93.21,
+        "branches": 84.88,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 93.21,
+        "branches": 84.88,
+        "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js",
+      "baseline": {
+        "lines": 90.65,
+        "branches": 80.69,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 90.65,
+        "branches": 80.69,
+        "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
+      "baseline": {
+        "lines": 97.46,
+        "branches": 92.41,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.js",
+      "baseline": {
+        "lines": 92.43,
+        "branches": 72.22,
+        "functions": 93.33
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 70,
+        "functions": 90
+      },
+      "baselineRevision": "e80d999f315c7027b19faa40d226206844492fba",
+      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage run 48600254680, Harvester job 149344472508; module was not present in the existing measured module inventory."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-accounting-error.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 81.82,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 81.82,
+        "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/legacy-position.js",
+      "baseline": {
+        "lines": 93.27,
+        "branches": 67.39,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 65,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/legacy-spot-allocation.js",
+      "baseline": {
+        "lines": 94.54,
+        "branches": 81.82,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/lifecycle-decision.js",
+      "baseline": {
+        "lines": 89.6,
+        "branches": 86.27,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 85,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/lifecycle-state.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/mixed-sell-fill-accounting.js",
+      "baseline": {
+        "lines": 82.77,
+        "branches": 75,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "e80d999f315c7027b19faa40d226206844492fba",
+      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage workflow run 48600254680, Harvester job 149344472508. The source blob is unchanged at the current PR head."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js",
+      "baseline": {
+        "lines": 97.71,
+        "branches": 92.86,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js",
+      "baseline": {
+        "lines": 87.3,
+        "branches": 80.77,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 80,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/stop-decision.js",
+      "baseline": {
+        "lines": 98.09,
+        "branches": 95.08,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "latestObserved": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/index.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/infrastructure/validate-mixed-sell-reconciled-fact.js",
+      "baseline": {
+        "lines": 96.85,
+        "branches": 90.91,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 96.85,
+        "branches": 90.91,
+        "functions": 100
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/use-cases/buy-fill-accounting.js",
@@ -7591,6 +7691,15 @@
         "lines": 81.68,
         "branches": 66.67,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -7685,6 +7794,24 @@
         "lines": 96.53,
         "branches": 93.22,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "latestObserved": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
       }
     },
     {
@@ -7841,6 +7968,15 @@
       "baselineSource": "Measured on the exact PR #2118 implementation head in Test Coverage workflow run 48701643861, Harvester job 149702589701. These new pure helper modules have no develop-source predecessor; floors apply the measured-baseline policy."
     },
     {
+      "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.js",
       "baseline": {
         "lines": 92.47,
@@ -7892,6 +8028,24 @@
         "lines": 98.78,
         "branches": 92.45,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/restore-journal-state.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -7955,111 +8109,309 @@
       "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
     },
     {
-      "path": "src/shared/domain/orders/strategy-submission-ownership.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
+      "path": "src/strategies/legacy-position-reducer/use-cases/unknown-sell-reconciliation-policy.js",
+      "baselineStatus": "new",
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
-      "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
+      "path": "src/strategies/legacy-position-reducer/use-cases/validate-recovery-sell-cancellation-scope.js",
+      "baselineStatus": "new",
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
-      "path": "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
+      "path": "src/use-cases/audit-recovered-account-state.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 91.31,
+        "branches": 80.19,
+        "functions": 94.87
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
       },
       "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 91.56,
+        "branches": 80.72,
+        "functions": 98.04
       }
     },
     {
-      "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
+      "path": "src/use-cases/collect-owned-order-snapshots.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 83.9,
+        "branches": 87.41,
+        "functions": 96.67
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 80,
+        "branches": 85,
+        "functions": 95
       },
       "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 83.9,
+        "branches": 87.5,
+        "functions": 96.67
       }
     },
     {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/create-submission-policy.js",
+      "path": "src/use-cases/create-market-price-transition-handler.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 96.11,
+        "branches": 87.84,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
       }
     },
     {
-      "path": "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js",
+      "path": "src/use-cases/create-portfolio-workflow.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 86.63,
+        "branches": 81.41,
+        "functions": 87.72
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 85,
+        "branches": 80,
+        "functions": 85
       },
       "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 86.63,
+        "branches": 81.41,
+        "functions": 87.72
+      }
+    },
+    {
+      "path": "src/use-cases/create-user-data-event-transition.js",
+      "baseline": {
+        "lines": 83.37,
+        "branches": 90.09,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 90,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 83.88,
+        "branches": 90.91,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision.js",
+      "baseline": {
+        "lines": 88.68,
+        "branches": 88.3,
+        "functions": 97.62
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 88.68,
+        "branches": 88.3,
+        "functions": 97.62
+      }
+    },
+    {
+      "path": "src/use-cases/fetch-account-trade-history.js",
+      "baseline": {
+        "lines": 90,
+        "branches": 81.82,
+        "functions": 90.91
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
+      },
+      "latestObserved": {
+        "lines": 90,
+        "branches": 81.82,
+        "functions": 90.91
+      }
+    },
+    {
+      "path": "src/use-cases/order-event-workflow.js",
+      "baseline": {
+        "lines": 93.74,
+        "branches": 88.54,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 93.74,
+        "branches": 88.54,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/reconcile-owned-orders.js",
+      "baseline": {
+        "lines": 87.82,
+        "branches": 80.53,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 87.82,
+        "branches": 80.53,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/reconcile-terminal-order-fills.js",
+      "baseline": {
+        "lines": 87.44,
+        "branches": 90.53,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 90,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 87.44,
+        "branches": 90.53,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/record-order-submission-intent.js",
+      "baseline": {
+        "lines": 91.74,
+        "branches": 81.48,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/use-cases/record-order-submission-outcome.js",
+      "baseline": {
+        "lines": 91.81,
+        "branches": 78.79,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/use-cases/record-safety-control-facts.js",
+      "baseline": {
+        "lines": 86.6,
+        "branches": 72.92,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 70,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 86.6,
+        "branches": 72.92,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/resolve-offline-user-data-account-blockers.js",
+      "baseline": {
+        "lines": 95.24,
+        "branches": 80.88,
+        "functions": 97.06
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 95.24,
+        "branches": 80.88,
+        "functions": 97.06
+      }
+    },
+    {
+      "path": "src/use-cases/resolve-user-data-account-blockers.helpers.js",
+      "baseline": {
+        "lines": 89.81,
+        "branches": 83.33,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 89.81,
+        "branches": 83.33,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/resolve-user-data-account-blockers.js",
+      "baseline": {
+        "lines": 81.2,
+        "branches": 61.9,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 60,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 81.2,
+        "branches": 61.9,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/strategy-account-balance-context.js",
+      "baseline": {
+        "lines": 99.14,
+        "branches": 96.97,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
       }
     }
   ],
