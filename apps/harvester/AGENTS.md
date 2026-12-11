@@ -169,3 +169,11 @@ For per-case folders, the strategy registry must discover canonical `scenario.js
 - Pure deterministic allocation, profitability, validation, and commitment calculations may live under the strategy-local `helpers/` directory. Every production helper module must have a directly colocated `.test.js` file and remain free of I/O and mutable state commits.
 - Do not move Portfolio/RecoveryLedger projection commits, SELL reservation publication/release, durable execution-fill barriers, cycle closure, or rollback into independently committing workflows. Preserve the existing ordering and failure-atomicity boundary.
 - Changes to strategy policy, accounting formulas, precision, order identity, idempotency, UNKNOWN outcomes, STOP behavior, or runtime configuration are outside an architecture-only extraction and require separate evidence and authorization.
+
+
+## Legacy Position Reducer accounting decomposition
+
+- Keep `create-accounting-workflow.js` as the composition and account-wide serialization owner; do not let it grow back into a home for BUY accounting, terminal mixed-SELL settlement, SELL reservations, cycle-state projection, or transition snapshot implementation.
+- Keep those responsibilities in the colocated `buy-fill-accounting.js`, `terminal-mixed-sell-accounting.js`, `sell-cycle-reservations.js`, `cycle-state.js`, and `transition-snapshot.js` modules with directly colocated tests.
+- These modules are not independent transaction owners. All mutating operations must execute through the one shared account `updateQueue`; durable execution-fill and terminal mixed-SELL reconciliation facts must commit before the corresponding in-memory Portfolio/RecoveryLedger/reservation publication.
+- Preserve canonical order/Position/cycle ownership, duplicate replay behavior, exact decimal accounting, and fail-closed unknown or incomplete reconciliation evidence. Never add a second queue or independently committing sub-workflow.

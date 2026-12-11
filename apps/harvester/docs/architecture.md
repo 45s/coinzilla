@@ -4,6 +4,18 @@
 >
 ## Active DDD refactoring — #2106
 
+### Legacy Position Reducer accounting workflow decomposition — PR #2119
+
+The LPR accounting workflow now uses responsibility-focused modules rather than a 1,713-line implementation coordinator. The public coordinator remains responsible for the one account-wide serialized queue and composes:
+
+- BUY fill attribution and its durable-fill barrier (`buy-fill-accounting.js`);
+- terminal mixed-SELL reconciliation and atomic publication (`terminal-mixed-sell-accounting.js`);
+- durable SELL-cycle reservations and reservation evidence (`sell-cycle-reservations.js`);
+- canonical cycle identity and cycle-state projections (`cycle-state.js`);
+- evidence-backed transition planning and snapshots (`transition-snapshot.js`).
+
+These modules do not create independent commit/queue boundaries. Preserve the single shared `updateQueue`, durable-before-publish ordering, duplicate terminal boundary checks, exact decimal calculations, order/Position/cycle ownership, and fail-closed unknown or incomplete reconciliation evidence. The existing `create-accounting-workflow.test.js` remains the integration contract; every extracted module has a directly colocated test.
+
 ### DDD-06 dependency direction and broker contract fitness — PR #2119
 
 The DDD-06 fitness checks enforce the internal dependency direction rather than relying on naming conventions or review reminders:

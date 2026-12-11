@@ -1,3 +1,21 @@
+## Legacy Position Reducer accounting orchestration decomposition — 2026-12-11 (PR #2119)
+
+PR #2118 extracted four pure calculation helpers but left the LPR accounting coordinator at 1,713 lines. The remaining orchestration is now decomposed by responsibility while retaining one account-wide serialized transaction owner.
+
+The coordinator in `src/use-cases/strategies/recovery-seller/create-accounting-workflow.js` owns composition, shared-state validation/creation, serialized operation wrapping, and the public workflow API. Focused modules own:
+
+- `buy-fill-accounting.js`: canonical BUY ownership, exact execution aggregation, durable fill barrier, and Portfolio publication.
+- `terminal-mixed-sell-accounting.js`: authoritative terminal-order reconciliation, duplicate-boundary validation, profitability classification, durable reconciliation fact, and atomic publication.
+- `sell-cycle-reservations.js`: durable-intent-gated SELL reservation, ownership matching, reservation accounting, and canonical reconciliation inputs.
+- `cycle-state.js`: canonical cycle identity, cycle restoration from active owned orders/reservations, and cycle-state query API.
+- `transition-snapshot.js`: account-evidence-backed market transition planning and read-model snapshot.
+
+These are responsibility boundaries, not independent transaction boundaries. All state-mutating operations still run through the coordinator's single shared `updateQueue`. Terminal mixed-SELL processing remains prepare -> durable fact append -> publish; BUY fill facts remain durable before Portfolio/BUY-execution publication; SELL reservation still requires a durable submission intent. No helper owns a second queue or commits a partial Portfolio/RecoveryLedger/reservation state.
+
+The comprehensive `create-accounting-workflow.test.js` remains the end-to-end orchestration contract. Each extracted module has a directly colocated regression test, registered in the configured Harvester regression inventory. Exact-head coverage baselines for the new modules will be recorded only from the passing CI coverage artifact.
+
+---
+
 ## DDD-06 dependency direction and broker adapter contract fitness — 2026-12-11 (PR #2119)
 
 The remaining DDD-06 acceptance from issue #2106 is the enforceable internal layer-direction guard and the broker adapter capability contract matrix. This increment adds both.

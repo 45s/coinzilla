@@ -493,3 +493,16 @@ The large `create-accounting-workflow.test.js` remains the end-to-end regression
 - `helpers/stage-terminal-mixed-sell-allocations.test.js` — cumulative-target allocation across partial fills, immutable allocation staging, and rejection of incomplete canonical fill history.
 
 All four direct test files are named under `LEGACY_POSITION_REDUCER_ACCOUNTING_AND_RECONCILIATION` in `critical-behaviors.json`. These helper tests supplement rather than replace the coordinator's atomicity, durability, idempotency, and serialization integration assertions.
+
+
+## Legacy Position Reducer accounting application orchestration — 2026-12-11
+
+The application accounting workflow is split by responsibility while preserving its shared account transaction boundary. `src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js` remains the integration contract for BUY fill durability, terminal mixed-SELL reconciliation, duplicate replay, reservation release, snapshot custody evidence, commissions, concurrency, and shared Portfolio serialization. Direct module regressions are colocated in:
+
+- `buy-fill-accounting.test.js` — rejects non-canonical BUY evidence before shared-state mutation.
+- `terminal-mixed-sell-accounting.test.js` — classifies rejected-unfilled terminal evidence and explicitly authorized zero-fill replacement.
+- `sell-cycle-reservations.test.js` — requires durable submission intent before reservation mutation.
+- `cycle-state.test.js` — preserves canonical cycle and Position identity.
+- `transition-snapshot.test.js` — rejects incomplete authoritative account evidence.
+
+The extracted modules share the coordinator's single serialized account queue; they do not own independent commit boundaries.

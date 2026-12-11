@@ -4040,7 +4040,12 @@
         "src/use-cases/strategies/recovery-seller/helpers/calculate-terminal-mixed-sell-profitability.js",
         "src/use-cases/strategies/recovery-seller/helpers/legacy-position-reducer-buy-execution-calculations.js",
         "src/use-cases/strategies/recovery-seller/helpers/legacy-position-reducer-order-commitments.js",
-        "src/use-cases/strategies/recovery-seller/helpers/stage-terminal-mixed-sell-allocations.js"
+        "src/use-cases/strategies/recovery-seller/helpers/stage-terminal-mixed-sell-allocations.js",
+        "src/use-cases/strategies/recovery-seller/buy-fill-accounting.js",
+        "src/use-cases/strategies/recovery-seller/cycle-state.js",
+        "src/use-cases/strategies/recovery-seller/terminal-mixed-sell-accounting.js",
+        "src/use-cases/strategies/recovery-seller/sell-cycle-reservations.js",
+        "src/use-cases/strategies/recovery-seller/transition-snapshot.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -4218,6 +4223,36 @@
           "path": "src/use-cases/strategies/recovery-seller/helpers/stage-terminal-mixed-sell-allocations.test.js",
           "name": "rejects terminal fill history that does not match the canonical executed quantity",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/buy-fill-accounting.test.js",
+          "name": "rejects non-canonical BUY fills before mutating shared accounting state",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/cycle-state.test.js",
+          "name": "preserves canonical LPR cycle identity while adding market routing context",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/terminal-mixed-sell-accounting.test.js",
+          "name": "classifies only authoritative zero-fill rejected terminal SELL evidence as rejected-unfilled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/terminal-mixed-sell-accounting.test.js",
+          "name": "authorizes zero-fill replacement only for explicitly authorized canceled or expired SELLs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/sell-cycle-reservations.test.js",
+          "name": "requires a durable submission intent before changing a cycle reservation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/transition-snapshot.test.js",
+          "name": "rejects incomplete account evidence before building a transition snapshot",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -4351,7 +4386,12 @@
         "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js",
         "src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.js",
         "src/use-cases/strategies/recovery-seller/create-transition-evaluator.js",
-        "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.js"
+        "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.js",
+        "src/use-cases/strategies/recovery-seller/buy-fill-accounting.js",
+        "src/use-cases/strategies/recovery-seller/cycle-state.js",
+        "src/use-cases/strategies/recovery-seller/terminal-mixed-sell-accounting.js",
+        "src/use-cases/strategies/recovery-seller/sell-cycle-reservations.js",
+        "src/use-cases/strategies/recovery-seller/transition-snapshot.js"
       ],
       "integrationRequired": true,
       "tests": [

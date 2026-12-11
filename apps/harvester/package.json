@@ -314,7 +314,8 @@
       "src/use-cases/strategies/recovery-seller/buy-fill-accounting.test.js",
       "src/use-cases/strategies/recovery-seller/terminal-mixed-sell-accounting.test.js",
       "src/use-cases/strategies/recovery-seller/sell-cycle-reservations.test.js",
-      "src/use-cases/strategies/recovery-seller/transition-snapshot.test.js"
+      "src/use-cases/strategies/recovery-seller/transition-snapshot.test.js",
+      "src/use-cases/strategies/recovery-seller/cycle-state.test.js"
     ]
   },
   "scripts": {
