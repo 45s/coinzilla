@@ -126,3 +126,49 @@ test("does not infer boundaries from unrelated paths or unresolved imports", () 
     ],
   }), [])
 })
+
+
+test("domain rejects broker packages and exchange SDK imports, including subpaths", () => {
+  const violations = findDddLayerDependencyViolations({
+    modules: [{
+      file: "apps/example/src/domain/policy.js",
+      source: [
+        'import { Broker } from "@coinzilla/brokers"',
+        'import { Spot } from "@binance/connector/spot"',
+        'import ccxt from "ccxt"',
+      ].join("\\n"),
+    }],
+    layerRoots,
+    forbiddenDependencies,
+    forbiddenImportSpecifiers: {
+      domain: ["@coinzilla/brokers", "@binance/connector", "ccxt"],
+    },
+  })
+
+  assert.deepEqual(violations, [
+    {
+      file: "apps/example/src/domain/policy.js",
+      import: "@binance/connector/spot",
+      target: "@binance/connector/spot",
+      sourceLayer: "domain",
+      targetLayer: "external",
+      rule: "domain must not import @binance/connector",
+    },
+    {
+      file: "apps/example/src/domain/policy.js",
+      import: "@coinzilla/brokers",
+      target: "@coinzilla/brokers",
+      sourceLayer: "domain",
+      targetLayer: "external",
+      rule: "domain must not import @coinzilla/brokers",
+    },
+    {
+      file: "apps/example/src/domain/policy.js",
+      import: "ccxt",
+      target: "ccxt",
+      sourceLayer: "domain",
+      targetLayer: "external",
+      rule: "domain must not import ccxt",
+    },
+  ])
+})
