@@ -22,3 +22,4 @@ export { createConservativeEngineProtectionContext } from "./use-cases/create-en
 export { createOwnedOrderManagementHandlers } from "./use-cases/create-owned-order-management.js"
 export { createMarketBook, createMarketBookTransitionHandler, isPostOnlyOrderCrossing } from "./use-cases/create-market-book.js"
 export { validateConservativeTradingEngineOptions } from "./use-cases/validate-trading-engine-options.js"
+export { createConservativeOrderEventAdapter } from "./use-cases/create-order-event-adapter.js"

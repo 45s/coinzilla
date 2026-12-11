@@ -15,3 +15,4 @@ export {
   reserveAggressiveGridBuy,
 } from "./domain/aggressive-grid-runtime-state.js"
 export { validateAggressiveSubmissionOwnership } from "./domain/submission-ownership.js"
+export { createAggressiveOrderEventAdapter } from "./use-cases/create-order-event-adapter.js"
