@@ -5,7 +5,10 @@ import { recordExecutionFill } from "../../use-cases/record-execution-fill.js"
 import { recordOrderCancellationIntent } from "../../use-cases/record-order-cancellation-intent.js"
 import { recordOrderCancellationOutcome } from "../../use-cases/record-order-cancellation-outcome.js"
 import { recordRecoveryCycleCompleted, recordRecoveryCycleNotCompleted } from "../../strategies/coin-grabber/conservative/index.js"
-import { recordLegacyPositionReducerMixedSellReconciled } from "../../strategies/legacy-position-reducer/index.js"
+import {
+  createLegacyPositionReducerAccountingError,
+  recordLegacyPositionReducerMixedSellReconciled,
+} from "../../strategies/legacy-position-reducer/index.js"
 import { recordConfigurationBaseline } from "../../use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../use-cases/record-process-started.js"
 import {
@@ -82,7 +85,10 @@ function assertNoUnresolvedAccountSafetyBlockers({ projection } = {}) {
 async function readVerifiedOperationalStateHistory({ operationalStateStore } = {}) {
   const existingFacts = await operationalStateStore.readAll()
   assertVerifiedOperationalStateHistory({ existingFacts })
-  const existingProjection = projectHarvesterOperationalState({ records: existingFacts.data.records })
+  const existingProjection = projectHarvesterOperationalState({
+    records: existingFacts.data.records,
+    createLegacyPositionReducerAccountingError,
+  })
   assertOperationalStateProjection({ existingProjection })
   return {
     projection: existingProjection,
