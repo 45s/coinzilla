@@ -46,7 +46,12 @@ function resolveStoreDirectory({ env } = {}) {
 async function createProcessStore({ directory, runtimeSessionId, createOperationalStateStore } = {}) {
   let store
   try {
-    store = await createOperationalStateStore({ directory, runtimeSessionId, validateStrategySubmissionOwnership, strategyFactValidators })
+    store = await createOperationalStateStore({
+      directory,
+      runtimeSessionId,
+      validateStrategySubmissionOwnership,
+      strategyFactValidators,
+    })
   } catch (cause) {
     throw new ProcessOperationalStateStartupError(
       `Unable to construct process-owned ADR-0001 operational-state store at ${  directory}`,
