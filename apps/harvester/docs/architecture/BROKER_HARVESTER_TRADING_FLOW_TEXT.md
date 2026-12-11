@@ -138,4 +138,4 @@ The generic Broker API exposes one `subscribeForUserData()` method with independ
 - Polling-backed snapshots arrive only through `onObservation` and are handled by a diagnostic-only callback. They cannot enter the canonical event queue, create fills, mutate order ownership, satisfy an authoritative account snapshot, or open trading readiness.
 - The returned subscription declares `deliveryMode` and `nativePush`. Bitunix Spot currently advertises `OBSERVE_USER_DATA: SUPPORTED` but keeps native `SUBSCRIBE_USER_DATA` and `getAccountSnapshot()` unsupported. It remains outside Harvester provider registration until issue #1185's full admission criteria are satisfied.
 
-The Coin Grabber Conservative implementation is organized under `src/strategies/coin-grabber/conservative/use-cases/`; its `trading-engine.js` facade composes the strategy-specific order, fill, cancellation, pause and shutdown workflows.
+The Coin Grabber Conservative implementation is organized under `src/strategies/coin-grabber/conservative/use-cases/`; its `create-engine-public-api.js` facade composes the strategy-specific order, fill, cancellation, pause and shutdown workflows.
