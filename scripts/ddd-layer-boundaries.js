@@ -32,10 +32,12 @@ export function findDddLayerDependencyViolations({
   forbiddenDependencies,
   forbiddenImportSpecifiers = {},
 }) {
-  const normalizedRoots = Object.entries(layerRoots).map(([layer, root]) => ({
-    layer,
-    root: normalizePath(root),
-  }))
+  const normalizedRoots = Object.entries(layerRoots).flatMap(([layer, roots]) =>
+    (Array.isArray(roots) ? roots : [roots]).map((root) => ({
+      layer,
+      root: normalizePath(root),
+    })),
+  )
   const getLayer = (file) => normalizedRoots
     .filter(({ root }) => file.startsWith(`${root}/`))
     .sort(compareLayerRoots)[0]?.layer
