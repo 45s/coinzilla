@@ -187,5 +187,5 @@ export function createHarvesterTradingEngine(options = {}) {
     aggressivePairs: options.aggressivePairs,
     acceptanceComplete: options.aggressiveAcceptanceComplete,
   })
-  return options.makeConservativeTradingEngine(createHarvesterTradingEngineOptions(options))
+  return options.createHarvesterTradingEngine(createHarvesterTradingEngineOptions(options))
 }
