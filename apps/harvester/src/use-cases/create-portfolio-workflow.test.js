@@ -87,7 +87,7 @@ nodeTest("rejects contradictory third-asset identities at the shared commission 
   createPortfolioWorkflow({
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     createPortfolioCapabilities: (capabilityPorts) => {
-      collectThirdAssetCommissions = capabilityPorts.collectThirdAssetCommissions
+      ({ collectThirdAssetCommissions } = capabilityPorts)
       return {}
     },
   })
@@ -112,8 +112,14 @@ nodeTest("rejects contradictory third-asset identities at the shared commission 
         }),
       }),
       new Commission({
-        amount: new Money({ amount: "0.001", asset: contradictoryAsset }),
-        quoteValue: new Money({ amount: "0.1", asset: market.quoteAsset }),
+        amount: new Money({
+          amount: "0.001",
+          asset: contradictoryAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.1",
+          asset: market.quoteAsset,
+        }),
       }),
     ],
   })
@@ -1791,7 +1797,7 @@ test("retains GC grid lot occupancy when terminal SELL fill history is incomplet
   assert.deepEqual(gridState.occupiedLevels, [1])
 })
 
-nodeTest("validates shared Portfolio state and initial snapshots before composition", () => {
+nodeTest("rejects malformed shared Portfolio workflow state", () => {
   const evaluateStrategy = () => ({ action: "NO_ACTION" })
   const createSharedState = () => ({
     portfolio: new Portfolio(),
@@ -1836,8 +1842,16 @@ nodeTest("validates shared Portfolio state and initial snapshots before composit
     }),
     /sharedState.updateQueue must be a Promise-like queue/,
   )
+})
 
-  const sharedState = createSharedState()
+nodeTest("rejects initial Portfolio snapshots that conflict with shared state", () => {
+  const evaluateStrategy = () => ({ action: "NO_ACTION" })
+  const sharedState = {
+    portfolio: new Portfolio(),
+    recoveryLedgers: new Map(),
+    updateQueue: Promise.resolve(),
+  }
+
   assert.throws(
     () => createPortfolioWorkflow({
       evaluateStrategy,
