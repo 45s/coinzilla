@@ -139,48 +139,72 @@ const compareStrategyViolations = (violations) => {
     left.target.localeCompare(right.target)
 }
 
-const getStrategyBoundaryRule = ({
-  edge,
+const getOwnedStrategyDependencyRule = ({
   sourceOwner,
   targetOwner,
   sourceLayer,
   targetLayer,
-  sourceSharedLayer,
-  targetSharedLayer,
-  sourceRoot,
 }) => {
-  if (sourceOwner && targetOwner) {
-    if (sourceOwner !== targetOwner) {
-      return `strategy ${sourceOwner} must not depend on strategy ${targetOwner}`
-    }
-    if (!strategyLayerDependencies[sourceLayer]?.includes(targetLayer)) {
-      return `strategy ${sourceOwner} ${sourceLayer} must not depend on its ${targetLayer} layer`
-    }
+  if (!sourceOwner || !targetOwner) {
+    return null
   }
-
-  if (sourceSharedLayer) {
-    if (targetOwner) {
-      return `shared ${sourceSharedLayer} must not depend on strategy ${targetOwner}`
-    }
-    if (targetSharedLayer &&
-      !strategyLayerDependencies[sourceSharedLayer]?.includes(targetSharedLayer)) {
-      return `shared ${sourceSharedLayer} must not depend on shared ${targetSharedLayer}`
-    }
+  if (sourceOwner !== targetOwner) {
+    return `strategy ${sourceOwner} must not depend on strategy ${targetOwner}`
   }
+  if (!strategyLayerDependencies[sourceLayer]?.includes(targetLayer)) {
+    return `strategy ${sourceOwner} ${sourceLayer} must not depend on its ${targetLayer} layer`
+  }
+  return null
+}
 
+const getSharedDependencyRule = ({
+  sourceSharedLayer,
+  targetOwner,
+  targetSharedLayer,
+}) => {
+  if (!sourceSharedLayer) {
+    return null
+  }
+  if (targetOwner) {
+    return `shared ${sourceSharedLayer} must not depend on strategy ${targetOwner}`
+  }
+  if (targetSharedLayer &&
+    !strategyLayerDependencies[sourceSharedLayer]?.includes(targetSharedLayer)) {
+    return `shared ${sourceSharedLayer} must not depend on shared ${targetSharedLayer}`
+  }
+  return null
+}
+
+const getStrategySharedDependencyRule = ({
+  sourceOwner,
+  sourceLayer,
+  targetSharedLayer,
+}) => {
   if (sourceOwner && targetSharedLayer &&
     !strategyLayerDependencies[sourceLayer]?.includes(targetSharedLayer)) {
     return `strategy ${sourceOwner} ${sourceLayer} must not depend on shared ${targetSharedLayer}`
   }
-
-  if (!sourceOwner && !sourceSharedLayer && targetOwner) {
-    const strategyEntry = `${normalizePath(sourceRoot)}/strategies/${targetOwner}/index.js`
-    if (edge.to !== strategyEntry) {
-      return `composition outside strategies must import ${targetOwner} through its public index.js`
-    }
-  }
-
   return null
+}
+
+const getCompositionDependencyRule = ({ edge, sourceOwner, sourceSharedLayer, targetOwner, sourceRoot }) => {
+  if (sourceOwner || sourceSharedLayer || !targetOwner) {
+    return null
+  }
+  const strategyEntry = `${normalizePath(sourceRoot)}/strategies/${targetOwner}/index.js`
+  return edge.to === strategyEntry
+    ? null
+    : `composition outside strategies must import ${targetOwner} through its public index.js`
+}
+
+const getStrategyBoundaryRule = (options) => {
+  const rules = [
+    getOwnedStrategyDependencyRule(options),
+    getSharedDependencyRule(options),
+    getStrategySharedDependencyRule(options),
+    getCompositionDependencyRule(options),
+  ]
+  return rules.find(Boolean) ?? null
 }
 
 /**
@@ -205,8 +229,14 @@ export function findStrategyBoundaryViolations({
   const violations = []
 
   for (const edge of graph.edges) {
-    const sourceOwner = getStrategyOwner({ file: edge.from, sourceRoot: normalizedSourceRoot })
-    const targetOwner = getStrategyOwner({ file: edge.to, sourceRoot: normalizedSourceRoot })
+    const sourceOwner = getStrategyOwner({
+      file: edge.from,
+      sourceRoot: normalizedSourceRoot,
+    })
+    const targetOwner = getStrategyOwner({
+      file: edge.to,
+      sourceRoot: normalizedSourceRoot,
+    })
     const sourceLayer = getStrategyLayer({
       file: edge.from,
       sourceRoot: normalizedSourceRoot,
