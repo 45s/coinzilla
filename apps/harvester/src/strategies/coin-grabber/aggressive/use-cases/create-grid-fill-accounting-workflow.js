@@ -3,7 +3,7 @@ import { subtractDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { createAggressiveInventoryBasisLedger } from "../domain/aggressive-inventory-basis.js"
 import { recordAggressiveGridBuyFill } from "../domain/aggressive-grid-runtime-state.js"
-import { createPositionLogSummary } from "../../../application/logging/trading-state-log-summary.js"
+import { createPositionLogSummary } from "../../../../application/logging/trading-state-log-summary.js"
 import { updateAggressiveTradingAccounting as applyAggressiveTradingAccounting } from "./update-trading-accounting.js"
 import { getAggressiveInventoryBasisLedgers, getAggressiveGridStates } from "./create-grid-state-workflow.js"
 
