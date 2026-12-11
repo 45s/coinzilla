@@ -15,7 +15,7 @@ import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-name
 import { mapStrategyPausedData } from "../../../../application/events/lifecycle-event-dtos.js"
 import { publishLifecycleEvent } from "../../../../application/events/publish-lifecycle-event.js"
 import { validateCancellationEligibility } from "../../../../domain/orders/validate-cancellation-eligibility.js"
-import { createSubmissionGate } from "../../../../use-cases/create-submission-gate.js"
+import { createSubmissionGate } from "../../../../shared/application/create-submission-gate.js"
 import { createConservativeSubmissionPolicy } from "./create-submission-policy.js"
 import { makeExecuteStrategyDecision } from "../../../../use-cases/execute-strategy-decision.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-order-submission-lifecycle.js"
