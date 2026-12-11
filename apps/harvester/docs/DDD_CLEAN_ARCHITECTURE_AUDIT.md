@@ -1,3 +1,13 @@
+## Portfolio strategy-capability boundary — 2026-12-11 (PR #2117 open)
+
+Open PR #2117 continues issue #2106 by removing strategy-specific Portfolio behavior from the shared account workflow. On the PR branch, `src/use-cases/create-portfolio-workflow.js` is 188 lines and contains the shared account workflow; Conservative accounting/recovery capabilities are composed from the Conservative strategy folder, while Aggressive grid state, fill accounting, terminal-order replay state and terminal reconciliation are separated into Aggressive-owned modules.
+
+Bootstrap uses `create-strategy-portfolio-capabilities-factory.js` at both Portfolio construction points: the account Portfolio context and the separate trading-engine Portfolio workflow. Each composition validates the strategy-owned methods. The Windows Scenario Runner exposed why both points matter: the account context could be correct while a separately constructed trading-engine workflow omitted strategy capabilities. Regression tests now cover both compositions. Conservative test-only workflow support stays outside production source; scenario definitions, executors, fixtures, financial oracles and assertions remain under `test/scenarios`. No Angular Dashboard source changes are included.
+
+The Aggressive facade delegates to focused grid-state, fill-accounting, terminal-order-state and terminal-reconciliation modules. Account-scoped strategy maps remain private to the Aggressive bounded context; they are not added to the shared account runtime registry. The shared workflow remains neutral and receives strategy capabilities only through bootstrap composition.
+
+PR #2117 is intentionally open and unmerged. At this checkpoint, exact-head CI and measured module-coverage floors for the newly extracted Aggressive modules are still required before merge-readiness can be claimed. The broader domain/application/infrastructure dependency-direction fitness checks remain DDD-06 follow-up work; this PR's strategy ownership tests do not claim to enforce every Clean Architecture dependency rule.
+
 ## Phase 2 strategy-owned application workflow migration — 2026-12-09
 
 PR #2107 is merged at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 is tracked by #2106 and PR #2108. The source-owned strategy folders now contain the previously misplaced Aggressive and Recovery Seller application workflows and their direct tests. Filenames use responsibility-based names without repeating the strategy identifier already supplied by the bounded-context directory, as required by the repository Modularity Standard:
@@ -11,7 +21,7 @@ PR #2107 is merged at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 is tra
 
 The architecture regression `test/architecture/strategy-use-case-ownership.test.js` now guards strategy-folder ownership and requires a colocated `.test.js` for every production module in the three strategy use-case folders. It was first run RED on the pre-migration tree: the ownership assertion listed 24 misplaced source/test files while the colocated-test assertion passed. The migration moves those implementations/tests and adds a direct Recovery Seller order-callback test for pending registration, acknowledgement identity, UNKNOWN retention, definitive rejection cleanup, deferral and complete ownership validation.
 
-**Remaining source-derived risk:** `create-accounting-workflow.js` remains a 1,306-line stateful application workflow with a 1,781-line direct test. It has multiple cohesive internal responsibilities (BUY fill application/VWAP, terminal mixed-SELL reconciliation/atomic commit, cycle reservation/state and transition snapshots). It is intentionally not split in this path-only migration because these responsibilities share account state and serialization; a separate test-first decomposition must preserve the single atomic accounting boundary. This is a confirmed maintainability risk, not a claim of a current behavior defect.
+**Remaining source-derived risk:** `create-accounting-workflow.js` remains a 2,047-line stateful application workflow with a 2,093-line direct test. It has multiple cohesive internal responsibilities (BUY fill application/VWAP, terminal mixed-SELL reconciliation/atomic commit, cycle reservation/state and transition snapshots). It is intentionally not split in this path-only migration because these responsibilities share account state and serialization; a separate test-first decomposition must preserve the single atomic accounting boundary. This is a confirmed maintainability risk, not a claim of a current behavior defect.
 
 All changes in this increment preserve public exports, strategy decisions, broker protocols, canonical order identity, exact decimal arithmetic, fill accounting, durable barriers, STOP semantics and fail-closed unknown outcomes. No LIVE or TESTNET exchange writes.
 
@@ -29,7 +39,7 @@ This phase changes module ownership/import paths and test registration only. It 
 ---
 # Harvester DDD and Clean Architecture Audit
 
-## Current DDD refactoring checkpoint — 2026-12-09
+## Current DDD refactoring checkpoint — 2026-12-11
 
 Owner-approved implementation is tracked by [#2106](https://github.com/45s/coinzilla/issues/2106) and [PR #2107](https://github.com/45s/coinzilla/pull/2107), branch `refactor/harvester/ddd-workflows-2106`. The initial source review identified `conservative-trading-engine.js` (5,185 lines), `start-harvester.js` (1,336 lines), and `src/index.js` (1,125 lines) as orchestration hotspots. These counts are a discovery baseline, not an architectural quality metric.
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { createAccountRuntimeRegistry, linkSharedAccountOrderRegistry } from "./account-runtime-registry.js"
-import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
+import { createConservativePortfolioWorkflow } from "../../../test-support/conservative-portfolio-workflow.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "../../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../domain/orders/order-registry.js"
@@ -29,10 +29,8 @@ test("creates independent in-memory trading state for each provider account", ()
   assert.notEqual(first.state.portfolio, second.state.portfolio, "Accounts must not share Portfolio instances.")
   assert.notEqual(first.state.orderRegistry, second.state.orderRegistry, "Accounts must not share OrderRegistry instances.")
   assert.notEqual(first.state.recoveryLedgers, second.state.recoveryLedgers, "Strategy accounting ledgers must remain account-local.")
-  assert.notEqual(first.state.aggressiveInventoryBasisLedgers, second.state.aggressiveInventoryBasisLedgers, "GC inventory basis ledgers must remain account-local.")
-  assert.notEqual(first.state.aggressiveGridStates, second.state.aggressiveGridStates, "GC grid runtime state must remain account-local.")
-  assert.equal(first.state.aggressiveGridStates instanceof Map, true, "GC grid runtime state must be an account-local Map.")
-  assert.equal(first.state.aggressiveInventoryBasisLedgers instanceof Map, true, "GC inventory basis ledgers must be an account-local Map.")
+  assert.equal(Object.hasOwn(first.state, "aggressiveInventoryBasisLedgers"), false, "Aggressive inventory-basis state must not be owned by the shared account runtime.")
+  assert.equal(Object.hasOwn(first.state, "aggressiveGridStates"), false, "Aggressive grid state must remain inside its strategy-owned capability.")
   assert.notEqual(first.state.legacyPositionReducerBuyExecutionByCycle, second.state.legacyPositionReducerBuyExecutionByCycle, "LPR BUY execution accumulators must remain account-local.")
   assert.equal(first.state.legacyPositionReducerBuyExecutionByCycle instanceof Map, true, "LPR BUY execution state must be an account-local Map.")
   assert.equal(first.state.legacyPositionReducerSellReservations instanceof Map, true, "LPR SELL reservations must be an account-local Map.")
@@ -158,7 +156,10 @@ test("keeps engine registry replacements visible to every account workflow", () 
 test("shares one account Portfolio, OrderRegistry, and serialized queue across CG and RS workflows", () => {
   const accountRuntime = createAccountRuntimeRegistry({ providers }).get("binance-testnet-one")
   const { state } = accountRuntime
-  const conservative = createPortfolioWorkflow({ sharedState: state })
+  const conservative = createConservativePortfolioWorkflow({
+    sharedState: state,
+    evaluateStrategy: () => ({ action: "NO_ACTION" }),
+  })
   const legacyPositionReducer = createLegacyPositionReducerAccountingWorkflow({ sharedState: state })
 
   assert.equal(conservative.getPortfolio(), state.portfolio)

@@ -230,6 +230,11 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/submit-transition.test.js",
           "name": "does not change the BUY reference when the executable decision submits only a SELL",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submit-transition.test.js",
+          "name": "returns a failed submission result without changing the BUY reference",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -517,7 +522,11 @@
         "src/domain/strategies/strategy-ids.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
-        "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js"
+        "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-portfolio-capabilities.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-recovery-cycle-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-trading-accounting-workflow.js",
+        "src/use-cases/create-portfolio-workflow.js"
       ],
       "tests": [
         {
@@ -588,6 +597,61 @@
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.test.js",
           "name": "reconciles multiple commission-bearing fills exactly across Portfolio and RecoveryLedger",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "serializes concurrent canonical fills and commits both accounting projections",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "does not account the same canonical fill twice when deliveries overlap",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "leaves both accounting projections unchanged when recovery ledger reset fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "persists a non-completed full-SELL outcome before returning and leaves accounting projections unchanged",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "does not complete or reset a recovery cycle without a canonical fully filled terminal SELL",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "serializes recovery completion behind an in-flight durable fill",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "serializes GC and Conservative fills through one account Portfolio without cross-attribution",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-portfolio-capabilities.test.js",
+          "name": "composes Conservative evaluation, accounting, and recovery-cycle capabilities",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-portfolio-capabilities.test.js",
+          "name": "passes the account recovery ledger to the Conservative evaluator",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-trading-accounting-workflow.test.js",
+          "name": "exposes account-serialized Conservative accounting operations",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-cycle-workflow.test.js",
+          "name": "exposes account-serialized Conservative recovery-cycle completion",
           "kind": "normal"
         }
       ],
@@ -3084,10 +3148,14 @@
         "src/domain/orders/order-ownership.js",
         "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
         "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js",
-        "src/use-cases/create-portfolio-workflow.js",
         "src/use-cases/execute-strategy-decision.js",
         "src/use-cases/order-event-workflow.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.js"
+        "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.js"
       ],
       "tests": [
         {
@@ -3164,6 +3232,36 @@
           "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
           "name": "rejects a GC SELL when third-asset commission value exceeds its quote proceeds",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.test.js",
+          "name": "exposes Aggressive fill-accounting and inventory-basis operations",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "name": "exposes all strategy-owned Aggressive Portfolio capabilities",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "name": "rejects missing shared Portfolio application ports",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js",
+          "name": "keeps Aggressive terminal-order replay state isolated by account",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js",
+          "name": "uses an explicitly supplied terminal-order registry",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.test.js",
+          "name": "exposes Aggressive grid BUY and SELL terminal-reconciliation operations",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -3181,7 +3279,6 @@
       "title": "GC-aggressive immutable in-process grid state, reservations and reconciliation",
       "sourceModules": [
         "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
-        "src/use-cases/create-portfolio-workflow.js",
         "src/bootstrap/start-harvester.js",
         "src/use-cases/create-latest-transition-evaluator.js",
         "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
@@ -3192,7 +3289,12 @@
         "src/domain/strategies/aggressive-strategy.js",
         "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.js",
         "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js",
-        "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js"
+        "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -3609,6 +3711,41 @@
         {
           "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.test.js",
           "name": "rejects an Aggressive route that overlaps a Conservative market",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.test.js",
+          "name": "serializes immutable Aggressive grid transitions through the account queue",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.test.js",
+          "name": "isolates Aggressive grid state by account and rejects invalid transition identity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js",
+          "name": "keeps Aggressive terminal-order replay state isolated by account",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.test.js",
+          "name": "uses an explicitly supplied terminal-order registry",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.test.js",
+          "name": "exposes Aggressive grid BUY and SELL terminal-reconciliation operations",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "name": "exposes all strategy-owned Aggressive Portfolio capabilities",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.test.js",
+          "name": "rejects missing shared Portfolio application ports",
           "kind": "failure"
         }
       ],
@@ -5506,6 +5643,21 @@
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
+      "path": "src/domain/strategies/recovery-seller/legacy-accounting-state.js",
+      "baseline": {
+        "lines": 92.43,
+        "branches": 72.22,
+        "functions": 93.33
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 70,
+        "functions": 90
+      },
+      "baselineRevision": "e80d999f315c7027b19faa40d226206844492fba",
+      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage run 48600254680, Harvester job 149344472508; module was not present in the existing measured module inventory."
+    },
+    {
       "path": "src/domain/strategies/recovery-seller/lifecycle-decision.js",
       "baseline": {
         "lines": 89.6,
@@ -6359,6 +6511,21 @@
       "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
     },
     {
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-portfolio-capabilities.js",
+      "baseline": {
+        "lines": 93.14,
+        "branches": 83.83,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      },
+      "baselineRevision": "a9ca56d59ce8df527e74da646905640300de33b4",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48690313495, Harvester job 149663805271. The run exposed an unrelated pre-existing submit-transition.js branch-floor gap; this module's measured coverage is 93.14% lines, 83.83% branches and 100.00% functions."
+    },
+    {
       "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.js",
       "baseline": {
         "lines": 88.41,
@@ -6716,6 +6883,46 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-portfolio-capabilities.js",
+      "baseline": {
+        "lines": 95.79,
+        "branches": 50,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 50,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 95.79,
+        "branches": 50,
+        "functions": 100
+      },
+      "baselineRevision": "3eb32d60bd2755afbd54d604a9d879ffb3c22637",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48693241054, Harvester job 149673951065. Initial measured baseline for this strategy-owned module; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-cycle-workflow.js",
+      "baseline": {
+        "lines": 88.02,
+        "branches": 77.78,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 75,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 88.02,
+        "branches": 77.78,
+        "functions": 100
+      },
+      "baselineRevision": "3eb32d60bd2755afbd54d604a9d879ffb3c22637",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48693241054, Harvester job 149673951065. Initial measured baseline for this strategy-owned module; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
       "baseline": {
         "lines": 75.57,
@@ -6777,6 +6984,26 @@
       },
       "baselineRevision": "0216cc32afe323bdbe3ab47400b593794b1c9c7c",
       "baselineSource": "Initial measured coverage for the newly extracted module; no predecessor exists on develop."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-trading-accounting-workflow.js",
+      "baseline": {
+        "lines": 88.28,
+        "branches": 70,
+        "functions": 85.71
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 70,
+        "functions": 85
+      },
+      "latestObserved": {
+        "lines": 88.28,
+        "branches": 70,
+        "functions": 85.71
+      },
+      "baselineRevision": "3eb32d60bd2755afbd54d604a9d879ffb3c22637",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48693241054, Harvester job 149673951065. Initial measured baseline for this strategy-owned module; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
@@ -7124,19 +7351,64 @@
       }
     },
     {
-      "path": "src/domain/strategies/recovery-seller/legacy-accounting-state.js",
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-fill-accounting-workflow.js",
       "baseline": {
-        "lines": 92.43,
-        "branches": 72.22,
-        "functions": 93.33
+        "lines": 89.29,
+        "branches": 78.43,
+        "functions": 100
       },
       "minimum": {
-        "lines": 90,
-        "branches": 70,
-        "functions": 90
+        "lines": 85,
+        "branches": 75,
+        "functions": 95
       },
-      "baselineRevision": "e80d999f315c7027b19faa40d226206844492fba",
-      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage run 48600254680, Harvester job 149344472508; module was not present in the existing measured module inventory."
+      "baselineRevision": "19bca62314ec88047016bb842e9d257d56e17e2a",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-state-workflow.js",
+      "baseline": {
+        "lines": 95.45,
+        "branches": 93.55,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "19bca62314ec88047016bb842e9d257d56e17e2a",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-order-state.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "19bca62314ec88047016bb842e9d257d56e17e2a",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-grid-terminal-reconciliation-workflow.js",
+      "baseline": {
+        "lines": 96.05,
+        "branches": 85.92,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      },
+      "baselineRevision": "19bca62314ec88047016bb842e9d257d56e17e2a",
+      "baselineSource": "Measured from exact PR #2117 Test Coverage run 48698485408, Harvester job 149691760037."
     }
   ],
   "runtimeScope": {

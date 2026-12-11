@@ -14,7 +14,7 @@ import { conservativeStrategyPolicy } from "../../../../src/domain/strategies/co
 import { evaluateConservativeStrategy } from "../../../../src/domain/strategies/conservative/strategy.js"
 import { resolveBinanceProviderIdentity } from "../../../../src/domain/provider-identity.js"
 import { createAccountRuntimeRegistry } from "../../../../src/application/providers/account-runtime-registry.js"
-import { createPortfolioWorkflow } from "../../../../src/use-cases/create-portfolio-workflow.js"
+import { createConservativePortfolioWorkflow } from "../../../../test-support/conservative-portfolio-workflow.js"
 import { createHarnessBroker } from "../../../../test-support/conservative-trading-engine-harness.js"
 import {
   createOperationalStateCallbacks,
@@ -345,7 +345,7 @@ function createPortfolioWorkflowForRuntime({
     accountRuntime,
     callbacks,
   }) {
-  return createPortfolioWorkflow({
+  return createConservativePortfolioWorkflow({
     sharedState: accountRuntime.state,
     evaluateStrategy: evaluateConservativeStrategy,
     logger: QUIET_LOGGER,

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { createHarvesterPortfolioContext } from "./create-harvester-portfolio-context.js"
+import { createHarvesterPortfolioWorkflow } from "../start-harvester/runtime-contexts.js"
 
 function createPortfolioContextFixture() {
   const accountSnapshot = { balances: [] }
@@ -26,6 +27,7 @@ function createPortfolioContextFixture() {
     context: createHarvesterPortfolioContext({ startup }),
     accountSnapshot,
     providerIdentity,
+    startup,
   }
 }
 
@@ -57,6 +59,10 @@ test("exposes Portfolio and account snapshot APIs from the composed account cont
     context.portfolioWorkflow.getPortfolio(),
     "The runtime Portfolio API must delegate to the account-owned Portfolio workflow",
   )
+  assert.equal(typeof context.portfolioWorkflow.getRecoveryLedger, "function")
+  assert.equal(typeof context.portfolioWorkflow.updateTradingAccounting, "function")
+  assert.equal(typeof context.portfolioWorkflow.completeRecoveryCycle, "function")
+  assert.equal(typeof context.portfolioWorkflow.updateAggressiveTradingAccounting, "function")
   assert.equal(
     context.getAccountSnapshot(),
     accountSnapshot,
@@ -77,4 +83,47 @@ test("exposes Portfolio and account snapshot APIs from the composed account cont
     },
     "The pre-engine market-book API must preserve its explicit not-ready result",
   )
+})
+
+test("exposes strategy-owned Portfolio capabilities through the production account context", () => {
+  const { context } = createPortfolioContextFixture()
+
+  for (const capability of [
+    "getRecoveryLedger",
+    "updateTradingAccounting",
+    "completeRecoveryCycle",
+    "updateAggressiveTradingAccounting",
+    "getAggressiveInventoryBasisLedger",
+    "getAggressiveGridState",
+    "transitionAggressiveGridState",
+    "reconcileAggressiveGridBuyOrderTerminal",
+    "reconcileAggressiveGridSellOrderTerminal",
+  ]) {
+    assert.equal(
+      typeof context.portfolioWorkflow[capability],
+      "function",
+      `The production Portfolio context must compose ${capability} from its owning strategy.`,
+    )
+  }
+})
+
+test("composes strategy-owned capabilities for the trading-engine Portfolio workflow", () => {
+  const { context, startup } = createPortfolioContextFixture()
+  const workflow = createHarvesterPortfolioWorkflow({
+    startup,
+    portfolio: context,
+  })
+
+  for (const capability of [
+    "getRecoveryLedger",
+    "updateTradingAccounting",
+    "completeRecoveryCycle",
+    "updateAggressiveTradingAccounting",
+  ]) {
+    assert.equal(
+      typeof workflow[capability],
+      "function",
+      `The trading-engine Portfolio workflow must compose ${capability}.`,
+    )
+  }
 })

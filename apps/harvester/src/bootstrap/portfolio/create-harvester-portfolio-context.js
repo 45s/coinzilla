@@ -2,6 +2,10 @@ import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../domain/strategies/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
+import {
+  assertStrategyPortfolioCapabilities,
+  createStrategyPortfolioCapabilitiesFactory,
+} from "./create-strategy-portfolio-capabilities-factory.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "../../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 import { createLegacyPositionReducerRuntimeDispatch } from "../create-legacy-position-reducer-runtime-dispatch.js"
 import { createAccountRuntimeRegistry } from "../../application/providers/account-runtime-registry.js"
@@ -40,6 +44,17 @@ function configureLegacyPositionReducerRuntimeDispatch({
   })
 }
 
+function callPortfolioWorkflowCapability({ context, capability, arguments_ = [] } = {}) {
+  const operation = context.portfolioWorkflow?.[capability]
+  if (typeof operation !== "function") {
+    const available = Object.keys(context.portfolioWorkflow ?? {}).sort().join(", ") || "none"
+    throw new TypeError(
+      `Harvester Portfolio capability "${capability}" is unavailable; composed operations: ${available}`,
+    )
+  }
+  return operation(...arguments_)
+}
+
 function attachPortfolioWorkflowApi({ context } = {}) {
   context.processMarketPrice = (...args) => context.portfolioWorkflow.processMarketPrice(...args)
   context.processMarketBook = () => toResult({ data: {
@@ -51,7 +66,12 @@ function attachPortfolioWorkflowApi({ context } = {}) {
   context.updateAggressiveTradingAccounting = (...args) =>
     context.portfolioWorkflow.updateAggressiveTradingAccounting(...args)
   context.getPortfolio = (...args) => context.portfolioWorkflow.getPortfolio(...args)
-  context.getRecoveryLedger = (...args) => context.portfolioWorkflow.getRecoveryLedger(...args)
+  context.getRecoveryLedger = (...args) =>
+    callPortfolioWorkflowCapability({
+      context,
+      capability: "getRecoveryLedger",
+      arguments_: args,
+    })
   context.getAggressiveInventoryBasisLedger = (...args) =>
     context.portfolioWorkflow.getAggressiveInventoryBasisLedger(...args)
   context.getAggressiveGridState = (...args) =>
@@ -98,6 +118,7 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
         logger: startup.logger,
         strategyId: StrategyId.COIN_GRABBER,
       }),
+      createPortfolioCapabilities: createStrategyPortfolioCapabilitiesFactory({ startup }),
       onCommissionAsset: startup.onCommissionAsset,
       onOperationalStateExecutionFill: startup.onOperationalStateExecutionFill,
       onOperationalStateRecoveryCycleCompleted: startup.onOperationalStateRecoveryCycleCompleted,
@@ -106,6 +127,7 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
     recoveredState: accountRuntime.state,
     marketMetadata: accountRuntime.marketMetadata,
   }
+  assertStrategyPortfolioCapabilities({ portfolioWorkflow: context.portfolioWorkflow })
   attachPortfolioWorkflowApi({ context })
   context.getMarketMetadata = ({ symbol } = {}) => context.marketMetadata.get(symbol)
   context.getAccountSnapshot = () => startup.accountSnapshotManagerRef.current?.getAccountSnapshot()

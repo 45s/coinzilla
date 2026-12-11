@@ -5,7 +5,7 @@ import { Asset, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla
 import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { createFileOperationalStateStore } from "../infrastructure/operational-state/create-file-store.js"
-import { createPortfolioWorkflow } from "./create-portfolio-workflow.js"
+import { createConservativePortfolioWorkflow } from "../../test-support/conservative-portfolio-workflow.js"
 import { recordRecoveryCycleCompleted } from "./record-recovery-cycle-completed.js"
 import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
@@ -119,7 +119,7 @@ test("records a deterministic completed-cycle fact with its fill boundary and ex
 
 test("commits the cycle fact before publishing the reset Portfolio and RecoveryLedger", async () => {
   let observed = false
-  const workflow = createPortfolioWorkflow({
+  const workflow = createConservativePortfolioWorkflow({
     evaluateStrategy: () => ({ actions: [] }),
     logger: {},
     initialPortfolio,
@@ -150,7 +150,7 @@ data: { durable: true } }
 })
 
 test("does not reset Portfolio or RecoveryLedger when the completed-cycle fact is not durable", async () => {
-  const workflow = createPortfolioWorkflow({
+  const workflow = createConservativePortfolioWorkflow({
     evaluateStrategy: () => ({ actions: [] }),
     logger: {},
     initialPortfolio,
@@ -242,7 +242,7 @@ force: true }))
     evaluatedPrice: "1.089",
     evaluatedNotional: "0.005445",
   }
-  const workflow = createPortfolioWorkflow({
+  const workflow = createConservativePortfolioWorkflow({
     evaluateStrategy: () => ({ actions: [] }),
     logger: {},
     initialPortfolio: dustPortfolio,
