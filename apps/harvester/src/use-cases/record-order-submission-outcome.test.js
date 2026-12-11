@@ -39,7 +39,7 @@ asset: baseAsset }),
 })
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
-const recordOutcome = (options = {}) => recordOutcome({ ...options, validateStrategySubmissionOwnership })
+const recordOutcome = (options = {}) => recordOrderSubmissionOutcome({ ...options, validateStrategySubmissionOwnership })
 
 const createStore = async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-order-outcome-"))
