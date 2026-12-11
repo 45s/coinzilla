@@ -16,6 +16,7 @@ import { mapStrategyPausedData } from "../../../../application/events/lifecycle-
 import { publishLifecycleEvent } from "../../../../application/events/publish-lifecycle-event.js"
 import { validateCancellationEligibility } from "../../../../domain/orders/validate-cancellation-eligibility.js"
 import { createSubmissionGate } from "../../../../use-cases/create-submission-gate.js"
+import { createConservativeSubmissionPolicy } from "./create-submission-policy.js"
 import { makeExecuteStrategyDecision } from "../../../../use-cases/execute-strategy-decision.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-order-submission-lifecycle.js"
 
@@ -238,6 +239,10 @@ function createConservativeEngineSubmissionContext({
   context.shutdownRecoverySubmission = { allowed: false }
   context.canSubmit = createSubmissionGate({
     state: context.state,
+    strategySubmissionPolicies: {
+      [StrategyId.COIN_GRABBER]: createConservativeSubmissionPolicy(),
+      ...dependencies.strategySubmissionPolicies,
+    },
     getPortfolio: dependencies.getPortfolio,
     getRecoveryLedger: dependencies.getRecoveryLedger,
     canTrade: dependencies.canTrade,
