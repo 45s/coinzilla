@@ -19,8 +19,11 @@ import {
 import {
   latchLegacyPositionReducerSubmissionFailure,
   resolveLegacyPositionReducerTransitionEvaluator,
+  handleUnreconciledLegacyPositionReducerSell,
+  validateLegacyPositionReducerRecoverySellCancellationScope,
 } from "../../strategies/legacy-position-reducer/index.js"
 import { createHarvesterOrderEventContext } from "./create-harvester-order-event-context.js"
+import { isLegacyPositionReducerStrategyId } from "../domain/strategy-ids.js"
 
 function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
   const {
@@ -46,6 +49,14 @@ function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
     ...canonicalOptions,
     evaluateLegacyPositionReducerTransition,
     latchLegacyPositionReducerSubmissionFailure,
+    resolveUnknownRecoverySellOrder: ({ context, order, symbol, strategyId }) =>
+      isLegacyPositionReducerStrategyId(strategyId)
+        ? handleUnreconciledLegacyPositionReducerSell({ state: context.state, pause: context.pause, order, symbol })
+        : undefined,
+    validateRecoverySellCancellationScope: ({ context, symbol, strategyId, positionId, cycleId }) =>
+      isLegacyPositionReducerStrategyId(strategyId)
+        ? validateLegacyPositionReducerRecoverySellCancellationScope({ context, symbol, strategyId, positionId, cycleId })
+        : undefined,
     getAdditionalTrackedBaseQuantity,
     getAdditionalTrackedQuoteCashFlow,
     hasUnownedOpenOrdersForSymbol,
