@@ -1,6 +1,20 @@
 import { toResult } from "@coinzilla/utils"
 import { makeOrderEventWorkflow } from "../../use-cases/order-event-workflow.js"
 
+function createLegacyPositionReducerStopLatch({ dependencies } = {}) {
+  return ({ order, reason, error } = {}) => {
+    if (typeof dependencies.latchLegacyPositionReducerSubmissionFailure !== "function") {
+      return toResult({ error: new Error("Missing public Legacy Position Reducer STOP latch capability") })
+    }
+    return dependencies.latchLegacyPositionReducerSubmissionFailure({
+      legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
+      order,
+      reason,
+      error,
+    })
+  }
+}
+
 export function createHarvesterOrderEventContext({ context, createOwnedOrderManagementHandlers } = {}) {
   const { dependencies } = context
   const orderEventWorkflow = makeOrderEventWorkflow({
@@ -32,17 +46,7 @@ export function createHarvesterOrderEventContext({ context, createOwnedOrderMana
     onUnownedExternalOrderObserved: dependencies.onUnownedExternalOrderObserved,
     isCurrentProcessClientOrderId: context.submit?.isCurrentProcessClientOrderId,
     reconcileLegacyPositionReducerMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder,
-    latchLegacyPositionReducerStop: ({ order, reason, error } = {}) => {
-      if (typeof dependencies.latchLegacyPositionReducerSubmissionFailure !== "function") {
-        return toResult({ error: new Error("Missing public Legacy Position Reducer STOP latch capability") })
-      }
-      return dependencies.latchLegacyPositionReducerSubmissionFailure({
-        legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
-        order,
-        reason,
-        error,
-      })
-    },
+    latchLegacyPositionReducerStop: createLegacyPositionReducerStopLatch({ dependencies }),
   })
   Object.assign(context, orderEventWorkflow)
   const ownedOrderManagement = createOwnedOrderManagementHandlers({
