@@ -158,15 +158,24 @@ const getOwnedStrategyDependencyRule = ({
 }
 
 const getSharedDependencyRule = ({
+  edge,
+  sourceRoot,
   sourceSharedLayer,
   targetOwner,
+  targetLayer,
   targetSharedLayer,
 }) => {
   if (!sourceSharedLayer) {
     return null
   }
   if (targetOwner) {
-    return `shared ${sourceSharedLayer} must not depend on strategy ${targetOwner}`
+    const strategyEntry = `${normalizePath(sourceRoot)}/strategies/${targetOwner}/index.js`
+    if (sourceSharedLayer !== "bootstrap" || edge.to !== strategyEntry) {
+      return `shared ${sourceSharedLayer} must not depend on strategy ${targetOwner}`
+    }
+    if (targetLayer !== "bootstrap") {
+      return `shared bootstrap must import strategy ${targetOwner} through its public index.js`
+    }
   }
   if (targetSharedLayer &&
     !strategyLayerDependencies[sourceSharedLayer]?.includes(targetSharedLayer)) {
@@ -188,10 +197,16 @@ const getStrategySharedDependencyRule = ({
 }
 
 const getCompositionDependencyRule = ({ edge, sourceOwner, sourceSharedLayer, targetOwner, sourceRoot }) => {
-  if (sourceOwner || sourceSharedLayer || !targetOwner) {
+  if (sourceOwner || !targetOwner) {
     return null
   }
-  const strategyEntry = `${normalizePath(sourceRoot)}/strategies/${targetOwner}/index.js`
+  const normalizedSourceRoot = normalizePath(sourceRoot)
+  const isRootComposition = edge.from === `${normalizedSourceRoot}/index.js`
+  const isSharedBootstrap = sourceSharedLayer === "bootstrap"
+  if (!isRootComposition && !isSharedBootstrap) {
+    return "only root composition and shared bootstrap may import strategy public entrypoints"
+  }
+  const strategyEntry = `${normalizedSourceRoot}/strategies/${targetOwner}/index.js`
   return edge.to === strategyEntry
     ? null
     : `composition outside strategies must import ${targetOwner} through its public index.js`
