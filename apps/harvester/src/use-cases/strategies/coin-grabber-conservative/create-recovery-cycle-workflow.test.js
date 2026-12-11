@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { createRecoveryCycleWorkflow } from "./create-recovery-cycle-workflow.js"
 
 test("exposes account-serialized Conservative recovery-cycle completion", () => {
@@ -32,7 +33,7 @@ test("rejects incomplete account recovery-cycle dependencies", () => {
 test("fails closed when a recovery ledger is unavailable", async () => {
   const workflow = createRecoveryCycleWorkflow({
     state: {
-      portfolio: {},
+      portfolio: new Portfolio(),
       recoveryLedgers: new Map(),
     },
     enqueueTransition: (transition) => Promise.resolve().then(transition),
