@@ -23,6 +23,22 @@ const ALLOWED_CODES = Object.values(LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_COD
  *
  * @extends {SystemCustomError}
  */
+export function createLegacyPositionReducerAccountingError({
+  reason,
+  message,
+  context = {},
+} = {}) {
+  const code = LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES[reason]
+  if (code === undefined) {
+    throw new TypeError(`Unknown Legacy Position Reducer accounting error reason: ${reason}`)
+  }
+  return new LegacyPositionReducerAccountingError({
+    code,
+    message,
+    context,
+  })
+}
+
 export class LegacyPositionReducerAccountingError extends SystemCustomError {
   /**
    * @param {object} options
