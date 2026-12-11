@@ -313,7 +313,10 @@ function replayFillEvent({
         state,
         strategyReplayAdapters,
       }) {
-  const fill = restoreFill({ data: item, market })
+  const fill = restoreFill({
+    data: item,
+    market,
+  })
   strategyReplayAdapters.replayFill({
     item,
     fill,
@@ -352,10 +355,22 @@ function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters 
       symbol: item.symbol,
     })
     if (type === "fill") {
-      replayFillEvent({ item, sequence, market, state, strategyReplayAdapters })
+      replayFillEvent({
+        item,
+        sequence,
+        market,
+        state,
+        strategyReplayAdapters,
+      })
       continue
     }
-    replayRecoveryCycleEvent({ item, sequence, market, state, strategyReplayAdapters })
+    replayRecoveryCycleEvent({
+      item,
+      sequence,
+      market,
+      state,
+      strategyReplayAdapters,
+    })
   }
   return state
 }
