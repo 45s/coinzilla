@@ -29,7 +29,11 @@ function validateSubmissionStoreAndOrder({
     }
     return undefined
   }
-  return validateStrategySubmissionOwnership({ order, purpose, ownership })
+  return validateStrategySubmissionOwnership({
+    order,
+    purpose,
+    ownership,
+  })
 }
 
 function validateSubmissionAcknowledgement({

@@ -22,9 +22,15 @@ test("fails closed when recovery-cycle replay has no canonical ledger and Positi
 
   assert.throws(
     () => replayConservativeRecoveryCycle({
-      item: { marketId: "market-ada", symbol: "ADAUSDT" },
+      item: {
+        marketId: "market-ada",
+        symbol: "ADAUSDT",
+      },
       sequence: 4,
-      market: { id: "market-ada", symbol: "ADAUSDT" },
+      market: {
+        id: "market-ada",
+        symbol: "ADAUSDT",
+      },
       state,
     }),
     /no replayed Position and RecoveryLedger/,

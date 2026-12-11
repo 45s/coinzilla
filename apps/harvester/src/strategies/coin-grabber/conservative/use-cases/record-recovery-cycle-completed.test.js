@@ -8,7 +8,10 @@ test("rejects incomplete recovery-cycle evidence before writing a durable comple
     operationalStateStore: {
       append: async () => {
         appendCalls += 1
-        return { ok: true, data: { durable: true } }
+        return {
+          ok: true,
+          data: { durable: true },
+        }
       },
     },
   })

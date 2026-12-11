@@ -255,7 +255,11 @@ function createLegacyPositionReducerSubmission({ context, dependencies, latchSub
     onDurableSubmissionOutcome: dependencies.onOperationalStateSubmissionOutcome,
     onUnresolvedSubmission: latchStrategySubmissionFailure,
     onOrderValidationFailure: latchStrategySubmissionFailure,
-    canSubmit: createLegacyPositionReducerSubmissionGate({ context, dependencies, isPostOnlyOrderCrossing }),
+    canSubmit: createLegacyPositionReducerSubmissionGate({
+      context,
+      dependencies,
+      isPostOnlyOrderCrossing,
+    }),
     onSellReserved: dependencies.onLegacyPositionReducerSellReserved ??
       (dependencies.legacyPositionReducerWorkflow)?.reserveSellCycle,
   })

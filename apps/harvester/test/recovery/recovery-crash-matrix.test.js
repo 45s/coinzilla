@@ -4,6 +4,68 @@ import { projectHarvesterJournalRecovery } from "../../src/infrastructure/journa
 import { restoreHarvesterJournalState } from "../../src/shared/application/restore-harvester-journal-state.js"
 import { createRecoveryCrashFixture } from "../../test-support/recovery/recovery-crash-fixtures.js"
 
+function mapRestoredOrders({ orderRegistry }) {
+  return orderRegistry.orders.map((order) => ({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId ?? null,
+    side: order.side,
+    status: order.status,
+    originalQuantity: order.originalQuantity.amount,
+    executedQuantity: order.executedQuantity.amount,
+  }))
+}
+
+function mapRestoredPositions({ portfolio }) {
+  return portfolio.positions.map((position) => ({
+    symbol: position.market.symbol,
+    activeQuantity: position.baseQuantity.amount,
+    freeQuantity: position.freeBaseQuantity.amount,
+    totalQuantity: position.totalBaseQuantity.amount,
+    spent: position.spent.amount,
+    quoteNetCashFlow: position.quoteNetCashFlow.amount,
+  }))
+}
+
+function mapRestoredLedgers({ recoveryLedgers }) {
+  return [...recoveryLedgers].map(([marketId, ledger]) => ({
+    marketId,
+    buyCost: ledger.buyCost,
+    netSellProceeds: ledger.netSellProceeds,
+    outstandingRecoveryAmount: ledger.outstandingRecoveryAmount,
+    appliedFillIds: [...ledger.appliedFillIds],
+  }))
+}
+
+function mapRestoredJournalFills({ journalFills }) {
+  return journalFills.map((fill) => ({
+    fillId: fill.fillId,
+    side: fill.side,
+    quantity: fill.quantity,
+    quoteQuantity: fill.quoteQuantity,
+  }))
+}
+
+function createRestoredSnapshotSummary({ state, projection }) {
+  return {
+    orders: mapRestoredOrders({ orderRegistry: state.orderRegistry }),
+    positions: mapRestoredPositions({ portfolio: state.portfolio }),
+    ledgers: mapRestoredLedgers({ recoveryLedgers: state.recoveryLedgers }),
+    appliedFillIds: [...state.portfolio.appliedFillIds],
+    journalFills: mapRestoredJournalFills({ journalFills: state.journalFills }),
+    pausedMarkets: [...state.pausedMarkets],
+    durablePausedMarkets: [...state.durablePausedMarkets],
+    recoveryManagedPausedMarkets: [...state.recoveryManagedPausedMarkets],
+    completedOrderClientIds: [...state.completedOrderClientIds],
+    requiresExchangeReconciliation: state.requiresExchangeReconciliation,
+    sessions: projection.data.sessions.map((session) => ({
+      fileName: session.fileName,
+      tradingEnabled: session.tradingEnabled,
+      hasTradingActivity: session.hasTradingActivity,
+      uncleanTradingShutdown: session.uncleanTradingShutdown,
+    })),
+  }
+}
+
 function restoreSnapshot({ fixture, recordCount }) {
   const records = fixture.records.slice(0, recordCount)
   const projection = projectHarvesterJournalRecovery({ records })
@@ -21,52 +83,11 @@ function restoreSnapshot({ fixture, recordCount }) {
     true,
     restored.errors?.map((error) => error.message).join("; "),
   )
-
-  const state = restored.data
   return {
-    state: {
-      orders: state.orderRegistry.orders.map((order) => ({
-        clientOrderId: order.clientOrderId,
-        brokerOrderId: order.brokerOrderId ?? null,
-        side: order.side,
-        status: order.status,
-        originalQuantity: order.originalQuantity.amount,
-        executedQuantity: order.executedQuantity.amount,
-      })),
-      positions: state.portfolio.positions.map((position) => ({
-        symbol: position.market.symbol,
-        activeQuantity: position.baseQuantity.amount,
-        freeQuantity: position.freeBaseQuantity.amount,
-        totalQuantity: position.totalBaseQuantity.amount,
-        spent: position.spent.amount,
-        quoteNetCashFlow: position.quoteNetCashFlow.amount,
-      })),
-      ledgers: [...state.recoveryLedgers].map(([marketId, ledger]) => ({
-        marketId,
-        buyCost: ledger.buyCost,
-        netSellProceeds: ledger.netSellProceeds,
-        outstandingRecoveryAmount: ledger.outstandingRecoveryAmount,
-        appliedFillIds: [...ledger.appliedFillIds],
-      })),
-      appliedFillIds: [...state.portfolio.appliedFillIds],
-      journalFills: state.journalFills.map((fill) => ({
-        fillId: fill.fillId,
-        side: fill.side,
-        quantity: fill.quantity,
-        quoteQuantity: fill.quoteQuantity,
-      })),
-      pausedMarkets: [...state.pausedMarkets],
-      durablePausedMarkets: [...state.durablePausedMarkets],
-      recoveryManagedPausedMarkets: [...state.recoveryManagedPausedMarkets],
-      completedOrderClientIds: [...state.completedOrderClientIds],
-      requiresExchangeReconciliation: state.requiresExchangeReconciliation,
-      sessions: projection.data.sessions.map((session) => ({
-        fileName: session.fileName,
-        tradingEnabled: session.tradingEnabled,
-        hasTradingActivity: session.hasTradingActivity,
-        uncleanTradingShutdown: session.uncleanTradingShutdown,
-      })),
-    },
+    state: createRestoredSnapshotSummary({
+      state: restored.data,
+      projection,
+    }),
     projection,
   }
 }
@@ -197,14 +218,8 @@ test("reconstructs partial-fill inventory and accounting exactly at the fill-app
   })
 })
 
-test("reconstructs final BUY fill facts across two process sessions without losing fee-adjusted inventory", () => {
-  const fixture = createRecoveryCrashFixture()
-  const { state } = restoreSnapshot({
-    fixture,
-    recordCount: fixture.checkpoints.afterFinalBuyFillApplied,
-  })
-
-  assert.deepEqual(state, {
+function createExpectedFinalBuyFillState({ fixture }) {
+  return {
     orders: [{
       clientOrderId: "harvester-BTCUSDT-buy-001",
       brokerOrderId: "9001",
@@ -268,7 +283,17 @@ test("reconstructs final BUY fill facts across two process sessions without losi
         uncleanTradingShutdown: true,
       },
     ],
+  }
+}
+
+test("reconstructs final BUY fill facts across two process sessions without losing fee-adjusted inventory", () => {
+  const fixture = createRecoveryCrashFixture()
+  const { state } = restoreSnapshot({
+    fixture,
+    recordCount: fixture.checkpoints.afterFinalBuyFillApplied,
   })
+
+  assert.deepEqual(state, createExpectedFinalBuyFillState({ fixture }))
 })
 
 test("fails closed when a full SELL is present but its cycle outcome has not yet been published", () => {

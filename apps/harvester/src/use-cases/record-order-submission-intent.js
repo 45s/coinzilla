@@ -31,6 +31,23 @@ function validateSubmissionOrderFields({ order }) {
   }
 }
 
+function resolveSubmissionOwnership({ order, purpose, ownership, validateStrategySubmissionOwnership } = {}) {
+  if (purpose !== null && (typeof purpose !== "string" || !purpose.trim())) {
+    throw new TypeError("Order-submission intent purpose must be null or a non-empty strategy purpose")
+  }
+  if (typeof validateStrategySubmissionOwnership !== "function") {
+    if (purpose !== null || ownership !== undefined) {
+      throw new TypeError("Strategy-owned order submission requires the composed strategy ownership validator")
+    }
+    return undefined
+  }
+  return validateStrategySubmissionOwnership({
+    order,
+    purpose,
+    ownership,
+  })
+}
+
 function validateSubmissionIntent({ operationalStateStore, order, purpose, ownership, validateStrategySubmissionOwnership }) {
   if (typeof operationalStateStore?.append !== "function") {
     throw new TypeError("recordOrderSubmissionIntent requires a Operational State Store append capability")
@@ -41,16 +58,12 @@ function validateSubmissionIntent({ operationalStateStore, order, purpose, owner
   if (order.status !== "PENDING" || order.brokerOrderId != null) {
     throw new TypeError("Order-submission intent must identify a PENDING order without broker acknowledgement")
   }
-  if (purpose !== null && (typeof purpose !== "string" || !purpose.trim())) {
-    throw new TypeError("Order-submission intent purpose must be null or a non-empty strategy purpose")
-  }
-  if (typeof validateStrategySubmissionOwnership !== "function" &&
-      (purpose !== null || ownership !== undefined)) {
-    throw new TypeError("Strategy-owned order submission requires the composed strategy ownership validator")
-  }
-  const normalizedOwnership = typeof validateStrategySubmissionOwnership === "function"
-    ? validateStrategySubmissionOwnership({ order, purpose, ownership })
-    : undefined
+  const normalizedOwnership = resolveSubmissionOwnership({
+    order,
+    purpose,
+    ownership,
+    validateStrategySubmissionOwnership,
+  })
   const { market } = order
   for (const field of ["providerInstanceId", "providerType", "accountId"]) {
     if (typeof order[field] !== "string" || !order[field].trim()) {
