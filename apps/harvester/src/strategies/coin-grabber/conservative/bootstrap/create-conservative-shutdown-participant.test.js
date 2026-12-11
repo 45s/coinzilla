@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
 
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
 import { createConservativeShutdownParticipant } from "./create-conservative-shutdown-participant.js"
 

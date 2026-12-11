@@ -1,5 +1,5 @@
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
-import { MARKET_DATA_MAX_AGE_MS } from "../../domain/market/is-market-data-fresh.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { MARKET_DATA_MAX_AGE_MS } from "../../../../domain/market/is-market-data-fresh.js"
 
 const MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES = 2
 
