@@ -8,8 +8,8 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { assertDecimalString, compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
-import { Portfolio } from "../domain/portfolio/portfolio.js"
-import { OrderRegistry } from "../domain/orders/order-registry.js"
+import { Portfolio } from "../../domain/portfolio/portfolio.js"
+import { OrderRegistry } from "../../domain/orders/order-registry.js"
 
 function requireMarket({ marketMetadata, symbol }) {
   let entry
