@@ -1135,3 +1135,6 @@ Replaced the temporary zero placeholders with measured line/branch/function cove
 
 
 The shared engine composition now injects the Aggressive stop workflow and originating-lot SELL allocation capability through the Aggressive public `index.js`. The Conservative runtime-operations workflow and shared order-event workflow no longer import Aggressive implementation modules directly; missing configured stop capability and missing SELL-allocation capability fail closed. Direct regressions cover the injection boundary.
+
+
+The account Portfolio composition is also moving into `src/shared/bootstrap/create-harvester-portfolio-context.js`. It consumes LPR accounting/runtime capabilities through the LPR public index and keeps the existing single account-wide Portfolio/serialization authority.

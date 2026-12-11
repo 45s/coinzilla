@@ -1,19 +1,19 @@
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../domain/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
 import {
   assertStrategyPortfolioCapabilities,
   createStrategyPortfolioCapabilitiesFactory,
-} from "../../shared/bootstrap/create-strategy-portfolio-capabilities-factory.js"
-import { createLegacyPositionReducerAccountingWorkflow } from "../../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
-import { createLegacyPositionReducerRuntimeDispatch } from "../create-legacy-position-reducer-runtime-dispatch.js"
+} from "./create-strategy-portfolio-capabilities-factory.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../strategies/legacy-position-reducer/index.js"
+import { createLegacyPositionReducerRuntimeDispatch } from "../../strategies/legacy-position-reducer/index.js"
 import { createAccountRuntimeRegistry } from "../../application/providers/account-runtime-registry.js"
 import { resolveBinanceProviderIdentity } from "../../domain/provider-identity.js"
 import {
   assertLegacyPositionReducerEvaluatorConfigured,
   assertLegacyPositionReducerRuntimeAcceptance,
-} from "../harvester-runtime-setup.js"
+} from "../../bootstrap/harvester-runtime-setup.js"
 
 const LEGACY_POSITION_REDUCER_RUNTIME_ACCEPTANCE_COMPLETE = true
 

@@ -4762,7 +4762,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/bootstrap/portfolio/create-harvester-portfolio-context.test.js",
+          "path": "src/shared/bootstrap/create-harvester-portfolio-context.test.js",
           "name": "composes strategy-owned capabilities for the trading-engine Portfolio workflow",
           "kind": "normal"
         },

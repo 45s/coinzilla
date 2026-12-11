@@ -79,7 +79,12 @@ nodeTest("uses the injected Aggressive public capability to compose GC stop oper
     },
     aggressiveStoppedMarkets: new Set(),
     getCurrentMarketMetadata: () => undefined,
-    state: { registry: { orders: [], getOwnership: () => undefined } },
+    state: {
+      registry: {
+        orders: [],
+        getOwnership: () => undefined,
+      },
+    },
     runTransition: async () => undefined,
     cancelOwnedBuyOrdersForShutdown: async () => undefined,
     reconcileOwnedOrders: async () => undefined,

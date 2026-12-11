@@ -54,7 +54,7 @@ result })
 
 function createAggressiveStopOperations({ context } = {}) {
   const { dependencies } = context
-  const createAggressiveStopWorkflow = dependencies.createAggressiveStopWorkflow
+  const { createAggressiveStopWorkflow } = dependencies
   if (typeof createAggressiveStopWorkflow !== "function") {
     if (Object.keys(dependencies.aggressivePairs ?? {}).length > 0) {
       throw new Error("Configured Aggressive markets require the shared bootstrap to inject the Aggressive stop capability")

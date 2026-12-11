@@ -1,8 +1,8 @@
 import { isMarketDataFresh } from "../../domain/market/is-market-data-fresh.js"
-import { StrategyId } from "../../shared/domain/strategy-ids.js"
+import { StrategyId } from "../domain/strategy-ids.js"
 import { createStopWorkflow as createAggressiveStopWorkflow, resolveAggressiveSellFillAllocations } from "../../strategies/coin-grabber/aggressive/index.js"
-import { createLatestTransitionEvaluator } from "../../shared/bootstrap/create-latest-transition-evaluator.js"
-import { conservativeStrategyPolicy } from "../../domain/strategies/conservative/strategy-policy.js"
+import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
+import { conservativeStrategyPolicy } from "../../strategies/coin-grabber/conservative/index.js"
 import {
   GC_AGGRESSIVE_CONFIG,
   GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
@@ -11,22 +11,22 @@ import { createStrategyLogger } from "../../application/logging/create-strategy-
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
-import { makeConservativeTradingEngine } from "../../use-cases/strategies/coin-grabber-conservative/trading-engine.js"
+import { makeConservativeTradingEngine } from "../../strategies/coin-grabber/conservative/index.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
 import {
   assertStrategyPortfolioCapabilities,
   createStrategyPortfolioCapabilitiesFactory,
-} from "../portfolio/create-strategy-portfolio-capabilities-factory.js"
-import { createLegacyPosition, createLegacyPositionAccounting } from "../../domain/strategies/recovery-seller/legacy-position.js"
+} from "./create-strategy-portfolio-capabilities-factory.js"
+import { createLegacyPosition, createLegacyPositionAccounting } from "../../strategies/legacy-position-reducer/index.js"
 import { validateMarketTradingReadiness } from "../../domain/market/validate-market-trading-readiness.js"
 import { createAccountIntegritySafetyHalt } from "../../use-cases/create-account-integrity-safety-halt.js"
-import { createAccountSnapshotManager } from "../account/create-account-snapshot-manager.js"
-import { loadMarketMetadata } from "../market/load-market-metadata.js"
-import { createUserDataEventHandler } from "../user-data/create-user-data-event-handler.js"
-import { createExchangeAccountMonitorObserver } from "../user-data/create-exchange-account-monitor-observer.js"
-import { createUserDataObservationHandler } from "../user-data/create-user-data-observation-handler.js"
-import { createUserDataStatusHandler } from "../user-data/create-user-data-status-handler.js"
-import { createUserDataRecoveryHandler } from "../user-data/create-user-data-recovery-handler.js"
+import { createAccountSnapshotManager } from "../../bootstrap/account/create-account-snapshot-manager.js"
+import { loadMarketMetadata } from "../../bootstrap/market/load-market-metadata.js"
+import { createUserDataEventHandler } from "../../bootstrap/user-data/create-user-data-event-handler.js"
+import { createExchangeAccountMonitorObserver } from "../../bootstrap/user-data/create-exchange-account-monitor-observer.js"
+import { createUserDataObservationHandler } from "../../bootstrap/user-data/create-user-data-observation-handler.js"
+import { createUserDataStatusHandler } from "../../bootstrap/user-data/create-user-data-status-handler.js"
+import { createUserDataRecoveryHandler } from "../../bootstrap/user-data/create-user-data-recovery-handler.js"
 import {
   createHarvesterTradingEngine,
   drainHarvesterUserDataEvents,
@@ -35,8 +35,8 @@ import {
   isHarvesterMarketBookFresh,
   isHarvesterMarketPriceFresh,
   resumeHarvesterDeferredStrategyEvaluations,
-} from "../harvester-runtime-setup.js"
-import { createHarvesterReadinessInputs } from "./readiness.js"
+} from "../../bootstrap/harvester-runtime-setup.js"
+import { createHarvesterReadinessInputs } from "../../bootstrap/start-harvester/readiness.js"
 
 function createHarvesterAccountSnapshotRuntime({ startup,
   portfolio,
@@ -197,13 +197,8 @@ function createHarvesterMarketDataFreshness({ startup } = {}) {
   }
 }
 
-function createHarvesterTradingEngineActivator({ startup,
-  portfolio,
-  resources,
-  freshness } = {}) {
-  return () => {
-    startup.evaluateLegacyPositionReducerTransition?.setMarketPriceFreshness?.(freshness.isMarketPriceFresh)
-    resources.tradingEngine = createHarvesterTradingEngine({
+function createHarvesterTradingEngineOptions({ startup, portfolio, resources, freshness } = {}) {
+  return {
       makeConservativeTradingEngine,
       broker: resources.broker,
       now: startup.now,
@@ -254,7 +249,16 @@ function createHarvesterTradingEngineActivator({ startup,
       sharedAccountState: portfolio.accountRuntime.state,
       isMarketPriceFresh: freshness.isMarketPriceFresh,
       isMarketBookFresh: freshness.isMarketBookFresh,
-    })
+  }
+}
+
+function createHarvesterTradingEngineActivator({ startup,
+  portfolio,
+  resources,
+  freshness } = {}) {
+  return () => {
+    startup.evaluateLegacyPositionReducerTransition?.setMarketPriceFreshness?.(freshness.isMarketPriceFresh)
+    resources.tradingEngine = createHarvesterTradingEngine(createHarvesterTradingEngineOptions({ startup, portfolio, resources, freshness }))
     portfolio.processMarketPrice = resources.tradingEngine.processMarketPrice
     portfolio.processMarketBook = resources.tradingEngine.processBookTicker
   }

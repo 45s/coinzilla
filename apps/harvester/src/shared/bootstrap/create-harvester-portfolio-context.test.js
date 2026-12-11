@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { createHarvesterPortfolioContext } from "./create-harvester-portfolio-context.js"
-import { createHarvesterPortfolioWorkflow } from "../start-harvester/runtime-contexts.js"
+import { createHarvesterPortfolioWorkflow } from "./start-harvester-runtime-contexts.js"
 
 function createPortfolioContextFixture() {
   const accountSnapshot = { balances: [] }

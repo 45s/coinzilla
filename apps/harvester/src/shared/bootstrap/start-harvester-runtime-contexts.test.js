@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
-import { createHarvesterMarketDataFreshness, createHarvesterPortfolioWorkflow } from "./runtime-contexts.js"
+import { createHarvesterMarketDataFreshness, createHarvesterPortfolioWorkflow } from "./start-harvester-runtime-contexts.js"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 
 nodeTest("evaluates market price and book freshness against the injected startup clock", () => {
