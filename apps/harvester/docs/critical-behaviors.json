@@ -2805,6 +2805,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-event-workflow.test.js",
           "name": "dispatches historical RS-owned order events through the canonical LPR lifecycle",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
+          "name": "keeps account admission blocked when durable STOP resolution persistence fails",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -3981,6 +3986,11 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.test.js",
           "name": "returns a frozen public facade backed by live strategy state projections",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.test.js",
+          "name": "rejects an incomplete runtime context instead of exposing a partial public facade",
+          "kind": "failure"
         }
       ],
       "invariants": [
