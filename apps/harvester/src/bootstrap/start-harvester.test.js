@@ -9,7 +9,10 @@ import { createPositionId } from "../domain/portfolio/position.js"
 import { resolveBinanceProviderIdentity } from "../domain/provider-identity.js"
 import { createHarvesterPortfolioContext, createHarvesterStartupContext } from "./start-harvester.js"
 import { recordSafetyBlockerRaised, recordSafetyBlockerResolved } from "../use-cases/record-safety-control-facts.js"
-import { authenticateLocalOperator } from "../infrastructure/security/local-operator-identity.js"
+import {
+  authenticateLocalOperator,
+  isAuthenticatedLocalOperatorIdentity,
+} from "../infrastructure/security/local-operator-identity.js"
 import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
 
 const { Balance, CanonicalOrder, Fill, Money, Quantity, TradingRules, multiplyDecimal, waitForTestSignal, appConfig, createMarketMetadata, createOpenOrderSnapshot, createBinanceCapabilities, createBroker, createLegacyPositionReducerStopWorkflow, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, makeVolatilityReadyBroker, createTwoMarketStartupConfig, binanceEnv, startHarvesterForTest, createFill } = shared
@@ -64,6 +67,7 @@ async function resolveAccountBlockerOffline({ store, blockerId } = {}) {
     evidenceDigest: "b".repeat(64),
     operatorIdentity,
     operatorId,
+    isAuthenticatedLocalOperatorIdentity,
     actionId,
     resolutionReason: "Verified root cause correction and complete account-wide reconciliation.",
     actionBlockerIds: [blockerId],
