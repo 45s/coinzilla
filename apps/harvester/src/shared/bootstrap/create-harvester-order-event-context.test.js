@@ -1,13 +1,13 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
 import { Asset, CanonicalOrder, Market, Money, Quantity } from "@coinzilla/entities"
-import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
-import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
-import { createOrderOwnership } from "../../../../domain/orders/order-ownership.js"
-import { createOwnedOrderManagementHandlers } from "./create-owned-order-management.js"
-import { createConservativeEngineOrderEventContext } from "./trading-engine.js"
+import { OrderRegistry } from "../../domain/orders/order-registry.js"
+import { StrategyId } from "../domain/strategy-ids.js"
+import { createOrderOwnership } from "../../domain/orders/order-ownership.js"
+import { createOwnedOrderManagementHandlers } from "../../strategies/coin-grabber/conservative/index.js"
+import { createHarvesterOrderEventContext } from "./create-harvester-order-event-context.js"
 
-const test = (...[name, ...args]) => nodeTest(`[engine-order-event-composition.test.js] ${name}`, ...args)
+const test = (...[name, ...args]) => nodeTest(`[create-harvester-order-event-context.test.js] ${name}`, ...args)
 const baseAsset = new Asset({
   id: "doge",
   code: "DOGE",
@@ -93,7 +93,7 @@ test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ow
   })
   const ownership = createOrderOwnership({
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       purpose: "RECOVERY_SELL",
       cycleId: "rs-cycle-1",
@@ -123,7 +123,7 @@ test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ow
 
   const result = await context.reconcileTerminalOrderFills({ order: terminalOrder })
 
-  assert.equal(result.ok, false, "A non-FILLED terminal Recovery Seller SELL must fail closed after STOP.")
+  assert.equal(result.ok, false, "A non-FILLED terminal Legacy Position Reducer SELL must fail closed after STOP.")
   assert.equal(reconciled?.order?.clientOrderId, terminalOrder.clientOrderId)
   assert.deepEqual(reconciled?.canonicalFills, [])
 })

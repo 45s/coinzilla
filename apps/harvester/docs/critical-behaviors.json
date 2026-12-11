@@ -2810,6 +2810,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.test.js",
           "name": "keeps account admission blocked when durable STOP resolution persistence fails",
           "kind": "failure"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-order-event-context.test.js",
+          "name": "wires terminal Legacy Position Reducer SELL reconciliation to the mixed ownership accounting workflow",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "offline-only",
