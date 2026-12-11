@@ -1200,3 +1200,6 @@ LPR transition failures use the canonical `LEGACY_POSITION_REDUCER_TRANSITION_ER
 
 
 The offline evidence adapter maps commission entries with their original indices so canonical fact paths remain stable, while keeping helper and fill-construction functions within the strict ESLint function-length and parameter limits.
+
+
+LPR submission-gate consumers must register `createLegacyPositionReducerSubmissionPolicy()` under the canonical LPR strategy identity and provide the Position/cycle ownership for every purpose-tagged order; a missing policy must fail closed before broker placement.

@@ -18,6 +18,7 @@ import { createSubmissionGate } from "../../../../shared/application/create-subm
 import { createHarnessBroker } from "../../../../../test-support/conservative-trading-engine-harness.js"
 import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { createHarvesterTradingEngine } from "../../../../bootstrap/harvester-runtime-setup.js"
+import { createLegacyPositionReducerSubmissionPolicy } from "../../../../strategies/legacy-position-reducer/index.js"
 
 const test = (...[name, ...args]) => nodeTest(
   `[strategy-safety-pause.integration.test.js] ${name}`,
@@ -759,7 +760,7 @@ test("continues Legacy Position Reducer evaluation when the Conservative strateg
   assert.equal(recoverySellEvaluations, 1)
 })
 
-test("allows only purpose-tagged RECOVERY_SELL through the strategy safety BUY gate", () => {
+test("allows only purpose-tagged LPR RECOVERY_SELL through the strategy safety BUY gate", () => {
   const dependencies = {
     state: {
       shutdownBuyGate: false,
@@ -785,6 +786,9 @@ test("allows only purpose-tagged RECOVERY_SELL through the strategy safety BUY g
     isVolatilityProtectionEnabledForSymbol: () => false,
     isMarketBookFresh: () => true,
     isPostOnlyOrderCrossing: () => false,
+    strategySubmissionPolicies: {
+      [StrategyId.LEGACY_POSITION_REDUCER]: createLegacyPositionReducerSubmissionPolicy(),
+    },
   }
   const gate = createSubmissionGate(dependencies)
   const recoverySell = gate({
@@ -794,6 +798,12 @@ test("allows only purpose-tagged RECOVERY_SELL through the strategy safety BUY g
       type: "LIMIT",
     },
     purpose: "RECOVERY_SELL",
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr:dogeusdt",
+      cycleId: "cycle-1",
+      purpose: "RECOVERY_SELL",
+    },
   })
   const ordinarySell = gate({
     order: {
@@ -802,6 +812,12 @@ test("allows only purpose-tagged RECOVERY_SELL through the strategy safety BUY g
       type: "LIMIT",
     },
     purpose: "NORMAL_SELL",
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr:dogeusdt",
+      cycleId: "cycle-1",
+      purpose: "NORMAL_SELL",
+    },
   })
   const recoveryBuy = gate({
     order: {
@@ -810,6 +826,12 @@ test("allows only purpose-tagged RECOVERY_SELL through the strategy safety BUY g
       type: "LIMIT",
     },
     purpose: "RECOVERY_BUY",
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr:dogeusdt",
+      cycleId: "cycle-1",
+      purpose: "RECOVERY_BUY",
+    },
   })
 
   assert.deepEqual(recoverySell, { allowed: true })

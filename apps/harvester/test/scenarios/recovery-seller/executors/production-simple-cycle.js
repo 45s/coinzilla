@@ -15,6 +15,8 @@ import { createSubmissionGate } from "../../../../src/shared/application/create-
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
 import { createLegacyPositionReducerActionAuthorizer } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js"
 import { isPostOnlyOrderCrossing } from "../../../../src/strategies/coin-grabber/conservative/index.js"
+import { createLegacyPositionReducerSubmissionPolicy } from "../../../../src/strategies/legacy-position-reducer/index.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
 import tokenSpecification from "../../../../token-specification.json" with { type: "json" }
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
@@ -615,6 +617,9 @@ function createProductionGates({ executionState, accounting, stopWorkflow, accou
     isVolatilityProtectionEnabledForSymbol: () => pairConfig.enableVolatilityProtection === true,
     isMarketBookFresh: () => true,
     isPostOnlyOrderCrossing,
+    strategySubmissionPolicies: {
+      [StrategyId.LEGACY_POSITION_REDUCER]: createLegacyPositionReducerSubmissionPolicy(),
+    },
   })
   return {
     getAccountSnapshot,
