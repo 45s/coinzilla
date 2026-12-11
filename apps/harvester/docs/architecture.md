@@ -1194,3 +1194,6 @@ These helpers do not perform broker I/O, persistence, event publication, or muta
 
 
 Strategy-consumer migration: production scripts and tests now use the canonical shared application modules and public Conservative/LPR strategy entrypoints. Historical strategy identifiers remain only where persisted facts or scenario compatibility require them.
+
+
+LPR transition failures use the canonical `LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES` contract. Historical RS wording is retained only inside stable persisted diagnostic strings where changing it would break evidence compatibility.

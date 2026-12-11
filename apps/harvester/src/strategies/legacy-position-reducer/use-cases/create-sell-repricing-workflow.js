@@ -1,7 +1,7 @@
 import { compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
-  RECOVERY_SELLER_TRANSITION_ERROR_CODES,
+  LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
   LegacyPositionReducerStopAcknowledgementError,
   LegacyPositionReducerTransitionError,
 } from "../domain/legacy-position-reducer-transition-error.js"
@@ -67,7 +67,7 @@ function createLegacyPositionReducerPostCancellationRefreshFailure({ symbol, cau
   return failureResult({
     error: new LegacyPositionReducerTransitionError({
       message: "Legacy Position Reducer account custody refresh failed after canonical SELL cancellation reconciliation",
-      code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_RECONCILIATION_ACCOUNT_REFRESH_FAILED,
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_RECONCILIATION_ACCOUNT_REFRESH_FAILED,
       symbol,
       stage: "RS_SELL_RECONCILIATION_ACCOUNT_REFRESH",
       cause,
@@ -178,7 +178,7 @@ async function recordLegacyPositionReducerPartialBuyTerminalSafety({
   }
   const transitionError = new LegacyPositionReducerTransitionError({
     message: "Legacy Position Reducer BUY ended before full fill; stop new BUY admission while preserving confirmed inventory",
-    code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.BUY_TERMINAL_PARTIAL_FILL,
+    code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.BUY_TERMINAL_PARTIAL_FILL,
     symbol,
     stage: "RS_PARTIALLY_FILLED_BUY_TERMINAL",
   })
@@ -188,7 +188,7 @@ async function recordLegacyPositionReducerPartialBuyTerminalSafety({
       symbol,
       stage,
       cause: transitionError,
-      code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.STOP_WORKFLOW_UNAVAILABLE,
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.STOP_WORKFLOW_UNAVAILABLE,
       message: "Terminal partial Legacy Position Reducer BUY requires the durable STOP workflow",
     })
   }
@@ -202,7 +202,7 @@ async function recordLegacyPositionReducerPartialBuyTerminalSafety({
       symbol,
       stage,
       cause: stopResult?.errors?.[0] ?? transitionError,
-      code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.STOP_ACKNOWLEDGEMENT_NOT_DURABLE,
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.STOP_ACKNOWLEDGEMENT_NOT_DURABLE,
       message: "Terminal partial Legacy Position Reducer BUY STOP was not durably acknowledged",
     })
   }
