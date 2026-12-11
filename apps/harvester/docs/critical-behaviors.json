@@ -58,7 +58,10 @@
     "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.js",
     "src/use-cases/strategies/recovery-seller/create-stop-workflow.js",
     "src/use-cases/strategies/recovery-seller/resolve-stop.js",
-    "src/use-cases/update-aggressive-trading-accounting.js"
+    "src/use-cases/update-aggressive-trading-accounting.js",
+    "src/shared/application/",
+    "src/shared/bootstrap/",
+    "src/strategies/coin-grabber/aggressive/"
   ],
   "behaviors": [
     {
@@ -4703,6 +4706,79 @@
         "Commit recovery and legacy accounting projections atomically only after durable reconciliation succeeds.",
         "A duplicate terminal mixed SELL replay is an exact no-op; split projection history fails closed.",
         "Debit only the configured legacy slice and preserve the remaining legacy quantity after the recovery cycle closes."
+      ]
+    },
+    {
+      "id": "STRATEGY_PUBLIC_COMPOSITION_AND_SHARED_EVALUATION",
+      "title": "Shared strategy-neutral evaluation and composition use only public strategy contracts",
+      "sourceModules": [
+        "src/shared/application/get-strategy-evaluation-gate.js",
+        "src/shared/bootstrap/create-latest-transition-evaluator.js",
+        "src/shared/bootstrap/create-strategy-portfolio-capabilities-factory.js",
+        "src/use-cases/create-latest-transition-evaluator.js",
+        "src/use-cases/get-strategy-evaluation-gate.js",
+        "src/strategies/coin-grabber/aggressive/index.js",
+        "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.js"
+      ],
+      "integrationRequired": false,
+      "tests": [
+        {
+          "path": "src/shared/application/get-strategy-evaluation-gate.test.js",
+          "name": "closes ordinary evaluation while the shutdown BUY gate is latched",
+          "kind": "normal"
+        },
+        {
+          "path": "src/shared/application/get-strategy-evaluation-gate.test.js",
+          "name": "allows only managed shutdown recovery through its own pause",
+          "kind": "normal"
+        },
+        {
+          "path": "src/shared/application/get-strategy-evaluation-gate.test.js",
+          "name": "defers evaluation when an unowned open order blocks the market",
+          "kind": "normal"
+        },
+        {
+          "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
+          "name": "routes GC symbols through an isolated evaluator with GC-owned orders and account grid state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
+          "name": "keeps GC shutdown recovery evaluation available behind the normal BUY shutdown gate",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/portfolio/create-harvester-portfolio-context.test.js",
+          "name": "composes strategy-owned capabilities for the trading-engine Portfolio workflow",
+          "kind": "normal"
+        },
+        {
+          "path": "test/architecture/layer-dependency-direction.test.js",
+          "name": "Harvester strategies and shared modules enforce strategy-first DDD isolation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.test.js",
+          "name": "registers GC shutdown independently and stops each configured market",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.test.js",
+          "name": "blocks process shutdown while GC inventory remains despite valid per-lot SELL coverage",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.test.js",
+          "name": "keeps shutdown blocked when a GC market cannot prove originating-lot SELL coverage",
+          "kind": "failure"
+        }
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "Shared application and bootstrap code may compose strategies only through their public index.js contracts; strategy implementations remain privately owned.",
+        "Aggressive domain, use-case and bootstrap modules are owned by the Coin Grabber Aggressive bounded context.",
+        "The account-wide Portfolio and serialized transition queue remain single shared authorities; strategy capabilities are injected into that shared boundary.",
+        "Managed shutdown recovery remains fail-closed and cannot claim process safety while originating-lot SELL coverage or durable restart proof is missing."
       ]
     }
   ],
