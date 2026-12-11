@@ -13,6 +13,8 @@ function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
       state,
       marketId,
     }),
+    resolveUnknownRecoverySellOrder: dependencies.resolveUnknownRecoverySellOrder,
+    validateCancellationScope: dependencies.validateRecoverySellCancellationScope,
   })
   return (options = {}) => workflow({
     context: {
