@@ -499,7 +499,11 @@ async function assertSafetyPauseCancellationCompleted({
   assert.equal(
     harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyOne.clientOrderId).status,
     "CANCELED",
-    `First BUY cancellation must reconcile its cumulative execution quantity. cancellations=${JSON.stringify(harness.cancellationIds)} orders=${JSON.stringify(harness.engine.getOrders().map((order) => ({ clientOrderId: order.clientOrderId, status: order.status, executedQuantity: order.executedQuantity.amount })))}`,
+    `First BUY cancellation must reconcile its cumulative execution quantity. cancellations=${JSON.stringify(harness.cancellationIds)} orders=${JSON.stringify(harness.engine.getOrders().map((order) => ({
+      clientOrderId: order.clientOrderId,
+      status: order.status,
+      executedQuantity: order.executedQuantity.amount,
+    })))}`,
   )
   assert.equal(
     harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyTwo.clientOrderId).status,
@@ -914,7 +918,10 @@ test("does not recursively retry a BUY cancellation when its failure raises the 
   assert.equal(
     result.ok,
     false,
-    `The original unconfirmed cancellation must remain a failure. cancellations=${JSON.stringify(harness.cancellationIds)} orders=${JSON.stringify(harness.engine.getOrders().map((order) => ({ clientOrderId: order.clientOrderId, status: order.status })))}`,
+    `The original unconfirmed cancellation must remain a failure. cancellations=${JSON.stringify(harness.cancellationIds)} orders=${JSON.stringify(harness.engine.getOrders().map((order) => ({
+        clientOrderId: order.clientOrderId,
+        status: order.status,
+      })))}`,
   )
   assert.deepEqual(
     harness.cancellationIds,
