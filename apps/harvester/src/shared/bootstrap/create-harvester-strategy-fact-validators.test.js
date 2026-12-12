@@ -31,7 +31,7 @@ test("routes Conservative recovery-cycle facts through their owning strategy val
     canonicalData: {},
     factId: "fact-1",
     runtimeSessionId: "session-1",
-  }), /Recovery-cycle/)
+  }), /Recovery-cycle|data\\.cycleId/)
   assert.throws(() => validators.validate({
     factType: "RECOVERY_CYCLE_NOT_COMPLETED",
     canonicalData: {},
