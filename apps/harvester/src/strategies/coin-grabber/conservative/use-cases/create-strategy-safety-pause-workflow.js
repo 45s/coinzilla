@@ -10,7 +10,7 @@ export function getConservativeOwnedActiveOrders({ state, marketId, symbol } = {
         clientOrderId: order.clientOrderId,
       })?.strategyId
       return strategyId === StrategyId.COIN_GRABBER ||
-        strategyId === StrategyId.RECOVERY_SELLER
+        strategyId === StrategyId.LEGACY_POSITION_REDUCER
     })
 }
 
