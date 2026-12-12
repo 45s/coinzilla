@@ -64,6 +64,25 @@ function createHarvesterStrategyLoggers({ logger, volatilityLogger = logger } = 
   }
 }
 
+function validateLegacyPositionReducerCancellationScope({
+  context,
+  symbol,
+  strategyId,
+  positionId,
+  cycleId,
+} = {}) {
+  if (!isLegacyPositionReducerStrategyId(strategyId)) {
+    return undefined
+  }
+  return validateLegacyPositionReducerRecoverySellCancellationScope({
+    context,
+    symbol,
+    strategyId,
+    positionId,
+    cycleId,
+  })
+}
+
 function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
   const {
     evaluateRecoverySellerTransition: historicalEvaluateRecoverySellerTransition,
@@ -95,16 +114,7 @@ function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
     allowUnknownOrderReconciliation: canReconcileLegacyPositionReducerUnknownSell,
     handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
     legacyPositionReducerSubmissionPolicy: createLegacyPositionReducerSubmissionPolicy(),
-    validateRecoverySellCancellationScope: ({ context, symbol, strategyId, positionId, cycleId }) =>
-      isLegacyPositionReducerStrategyId(strategyId)
-        ? validateLegacyPositionReducerRecoverySellCancellationScope({
-          context,
-          symbol,
-          strategyId,
-          positionId,
-          cycleId,
-        })
-        : undefined,
+    validateRecoverySellCancellationScope: validateLegacyPositionReducerCancellationScope,
     getAdditionalTrackedBaseQuantity,
     getAdditionalTrackedQuoteCashFlow,
     hasUnownedOpenOrdersForSymbol,
