@@ -53,7 +53,7 @@ function createOwnedOrderRegistry({ orders } = {}) {
     orders,
     ownerships: orders.map((order) => {
       const strategyId = order.side === "SELL"
-        ? StrategyId.RECOVERY_SELLER
+        ? StrategyId.LEGACY_POSITION_REDUCER
         : StrategyId.COIN_GRABBER
       return {
         clientOrderId: order.clientOrderId,
@@ -66,7 +66,7 @@ function createOwnedOrderRegistry({ orders } = {}) {
           strategyId,
           side: order.side,
         }),
-        ...(strategyId === StrategyId.RECOVERY_SELLER
+        ...(strategyId === StrategyId.LEGACY_POSITION_REDUCER
           ? { cycleId: `test-cycle:${order.clientOrderId}` }
           : {}),
       }
