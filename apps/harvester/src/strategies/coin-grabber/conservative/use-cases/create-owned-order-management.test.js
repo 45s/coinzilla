@@ -5,6 +5,7 @@ import { createOwnedOrderManagementHandlers } from "./create-owned-order-managem
 nodeTest("returns a no-op cancellation result when the market has no active Conservative BUY orders", async () => {
   const state = {
     registry: {
+      orders: [],
       getActiveOrders: () => [],
       getOwnership: () => undefined,
     },

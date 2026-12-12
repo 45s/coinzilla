@@ -220,7 +220,7 @@ function getBuyCancellationReasonPrefix({ reason }) {
 }
 
 function getUnknownOwnedBuyOrders({ state, symbol, strategyId } = {}) {
-  return state.registry.orders.filter((order) => {
+  return (state.registry.orders ?? []).filter((order) => {
     const ownership = state.registry.getOwnership({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
