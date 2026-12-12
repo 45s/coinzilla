@@ -534,7 +534,7 @@ function createOrderEventWorkflow({
     refreshAccountSnapshot: async () => toResult({
       data: { accountSnapshot: getAccountSnapshot() },
     }),
-    getRecoverySellPlan: dispatch.getSellPlan,
+    getLegacyPositionReducerSellPlan: ({ symbol }) => dispatch.getSellPlan({ state: sharedState, symbol }),
     reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
     latchStrategyStop: dependencies.latchLegacyPositionReducerStop,
   })
