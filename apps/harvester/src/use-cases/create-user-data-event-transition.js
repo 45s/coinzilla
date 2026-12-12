@@ -287,22 +287,29 @@ async function reconcileEventFills({ dependencies, order, event, terminalFillsRe
   return null
 }
 
-function logStaleCancellationAfterFill({ dependencies, order, state } = {}) {
+function handleStaleCancellationAfterFill({ dependencies, order, state } = {}) {
   if (order.status !== "CANCELED") {
-    return
+    return null
   }
   const reconciledOrder = getRegisteredOrder({
     registry: state.registry,
     order,
   })
-  if (reconciledOrder?.status === "FILLED") {
-    logOrderLifecycle({
-      logger: dependencies.logger,
-      order: reconciledOrder,
-      status: "STALE_CANCEL_IGNORED",
-      method: "system",
-    })
+  if (reconciledOrder?.status !== "FILLED") {
+    return null
   }
+  logOrderLifecycle({
+    logger: dependencies.logger,
+    order: reconciledOrder,
+    status: "STALE_CANCEL_IGNORED",
+    method: "system",
+  })
+  return toResult({
+    data: {
+      ignored: true,
+      staleCancellationAfterFill: true,
+    },
+  })
 }
 
 async function replaceDuplicateStaleSell({ dependencies, order, symbol, recoveryMode } = {}) {
@@ -364,23 +371,14 @@ async function handleDuplicateOrStaleUpdate({
   if (!update.duplicate && !update.stale) {
     return null
   }
-  if (update.stale && order.status === "CANCELED") {
-    logStaleCancellationAfterFill({
+  if (update.stale) {
+    const staleCancellation = handleStaleCancellationAfterFill({
       dependencies,
       order,
       state,
     })
-    const reconciledOrder = getRegisteredOrder({
-      registry: state.registry,
-      order,
-    })
-    if (reconciledOrder?.status === "FILLED") {
-      return toResult({
-        data: {
-          ignored: true,
-          staleCancellationAfterFill: true,
-        },
-      })
+    if (staleCancellation) {
+      return staleCancellation
     }
   }
   const isUnprocessedFill = order.status === "FILLED" &&
