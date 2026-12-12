@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { projectHarvesterJournalRecovery } from "../../src/infrastructure/journal/project-harvester-journal-recovery-with-deferrals.js"
 import { restoreHarvesterJournalState } from "../../src/shared/application/restore-harvester-journal-state.js"
+import { createHarvesterJournalReplayAdapters } from "../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
 import { createRecoveryCrashFixture } from "../../test-support/recovery/recovery-crash-fixtures.js"
 
 function mapRestoredOrders({ orderRegistry }) {
@@ -66,6 +67,8 @@ function createRestoredSnapshotSummary({ state, projection }) {
   }
 }
 
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+
 function restoreSnapshot({ fixture, recordCount }) {
   const records = fixture.records.slice(0, recordCount)
   const projection = projectHarvesterJournalRecovery({ records })
@@ -77,6 +80,7 @@ function restoreSnapshot({ fixture, recordCount }) {
   const restored = restoreHarvesterJournalState({
     projection,
     marketMetadata: new Map([[fixture.market.symbol, fixture.market]]),
+    strategyReplayAdapters,
   })
   assert.equal(
     restored.ok,

@@ -1258,7 +1258,11 @@ export async function executeConservativePersistenceScenario({ runId, signal } =
       projectOperationalState,
       strategyReplayAdapters,
     })
-    return createConservativePersistenceScenarioResult({ runId, projection, restored })
+    return createConservativePersistenceScenarioResult({
+      runId,
+      projection,
+      restored,
+    })
   } finally {
     await rm(directory, {
       recursive: true,

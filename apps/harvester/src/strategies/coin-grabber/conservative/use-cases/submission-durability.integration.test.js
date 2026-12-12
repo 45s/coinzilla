@@ -7,7 +7,7 @@ import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { conservativeStrategyPolicy } from "../domain/strategy-policy.js"
 import { createConservativeSubmissionPolicy } from "../index.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { makeConservativeTradingEngine } from "./trading-engine.js"
+import { createHarvesterTradingEngine as makeConservativeTradingEngine } from "../../../../shared/bootstrap/create-harvester-trading-engine.js"
 import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js"
 import { createHarnessBroker } from "../../../../../test-support/conservative-trading-engine-harness.js"
 

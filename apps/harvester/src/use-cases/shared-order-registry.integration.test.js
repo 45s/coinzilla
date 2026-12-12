@@ -13,8 +13,8 @@ import { StrategyId } from "../shared/domain/strategy-ids.js"
 import {
   RecoveryLedger,
   conservativeStrategyPolicy,
-  makeConservativeTradingEngine,
 } from "../strategies/coin-grabber/conservative/index.js"
+import { createHarvesterTradingEngine as makeConservativeTradingEngine } from "../shared/bootstrap/create-harvester-trading-engine.js"
 import {
   createLegacyPositionReducerAccountingWorkflow,
   createLegacyPositionReducerStopWorkflow,
