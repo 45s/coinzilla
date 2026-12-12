@@ -69,7 +69,7 @@ export const scenario = defineScenario({
     relatedRequirements: ["CON-SPEC-8.3", "CON-SPEC-10.1"],
     relatedExistingTests: [
       {
-        path: "src/bootstrap/shutdown/create-conservative-shutdown-participant.test.js",
+        path: "src/strategies/coin-grabber/conservative/bootstrap/create-conservative-shutdown-participant.test.js",
         name: "retains recovery-input blockers independently for all four configured markets",
       },
       {

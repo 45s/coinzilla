@@ -9,9 +9,8 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
-import { evaluateConservativeStrategy } from "../../../../src/strategies/coin-grabber/conservative/domain/strategy.js"
+import { evaluateConservativeStrategy, recordRecoveryCycleCompleted } from "../../../../src/strategies/coin-grabber/conservative/index.js"
 import { createConservativePortfolioWorkflow } from "../../../../test-support/conservative-portfolio-workflow.js"
-import { recordRecoveryCycleCompleted } from "../../../../src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js"
 
 const BASE_ASSET = new Asset({
   id: "scenario:ADA",

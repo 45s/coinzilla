@@ -92,7 +92,7 @@ export const scenario = defineScenario({
     relatedSourceFiles: [
       "src/bootstrap/market/load-market-metadata.js",
       "src/use-cases/create-market-metadata-cache.js",
-      "src/strategies/coin-grabber/conservative/use-cases/trading-engine.js",
+      "src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js",
       "src/shared/bootstrap/create-latest-transition-evaluator.js",
       "docs/exchange-trading-constraints.md",
     ],

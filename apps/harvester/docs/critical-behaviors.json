@@ -37,9 +37,9 @@
     "src/use-cases/",
     "src/use-cases/audit-recovered-account-state.js",
     "src/use-cases/collect-owned-order-snapshots.js",
-    "src/use-cases/create-conservative-shutdown-safety.js",
+    "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
     "src/use-cases/create-portfolio-workflow.js",
-    "src/use-cases/create-shutdown-safety.js",
+    "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
     "src/use-cases/create-user-data-event-transition.js",
     "src/use-cases/execute-strategy-decision.js",
     "src/use-cases/fetch-account-trade-history.js",
@@ -1456,7 +1456,8 @@
         "src/shared/bootstrap/create-harvester-strategy-fact-validators.js",
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js",
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js",
-        "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.js"
+        "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.js",
+        "src/use-cases/reconcile-harvester-operational-state-candidate.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1589,6 +1590,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/restore-journal-state.test.js",
           "name": "never restores an LPR SELL fill without persisted mixed-SELL allocation evidence",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/reconcile-harvester-operational-state-candidate.test.js",
+          "name": "uses the injected Operational State projector before any reconciliation reads",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "offline-only",

@@ -108,7 +108,7 @@ export const scenario = defineScenario({
     relatedSourceFiles: [
       "src/strategies/coin-grabber/conservative/domain/strategy.js",
       "src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js",
-      "src/use-cases/create-submission-gate.js",
+      "src/shared/application/create-submission-gate.js",
     ],
     relatedExistingTests: [
       {
