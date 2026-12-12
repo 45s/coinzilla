@@ -38,7 +38,7 @@ export function createHarvesterOrderEventContext({ context, createOwnedOrderMana
     resolveRecoveryManagedCancellation: context.resolveRecoveryManagedCancellation,
     cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
     refreshAccountSnapshot: dependencies.refreshAccountSnapshot,
-    getRecoverySellPlan: dependencies.getLegacyPositionReducerSellPlan,
+    getStrategySellPlan: dependencies.getLegacyPositionReducerSellPlan,
     reconcileMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder,
     latchStrategyStop: createLegacyPositionReducerStopLatch({ dependencies }),
     evaluateLatestTransition: context.evaluateLatestTransition,
