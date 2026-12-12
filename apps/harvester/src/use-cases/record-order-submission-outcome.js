@@ -77,6 +77,7 @@ function validateSubmissionOutcome(options) {
     outcome,
     purpose,
     ownership,
+    validateStrategySubmissionOwnership,
   } = options
   const normalizedOwnership = validateSubmissionStoreAndOrder({
     operationalStateStore,

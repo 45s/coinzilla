@@ -36,6 +36,7 @@ import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/stra
 import { createLegacyPositionReducerActionAuthorizer } from "../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js"
 import { createLegacyPositionReducerOrderSubmitter } from "../../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js"
 import { createLegacyPositionReducerStopWorkflow } from "../../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
+import { handleLegacyPositionReducerOrderStatus } from "../../../src/strategies/legacy-position-reducer/index.js"
 import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workflow.js"
 import { recordOrderSubmissionIntent } from "../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../src/use-cases/record-order-submission-outcome.js"
@@ -1214,6 +1215,7 @@ function createRuntimeScenarioOrderEventWorkflow({
     ...dependencies,
     strategyOrderEventAdapters: strategyAdapters.byStrategyId,
     defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
+    handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
     reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
     latchStrategyStop: dependencies.latchLegacyPositionReducerStop,
   })
