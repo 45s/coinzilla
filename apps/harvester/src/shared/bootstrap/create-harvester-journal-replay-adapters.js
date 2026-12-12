@@ -8,16 +8,21 @@ const strategyIdByLegacyMode = Object.freeze({
 })
 
 function findOrderForJournalFill({ item, orders }) {
-  return (Array.isArray(orders) ? orders : []).find((order) =>
-    (typeof item?.clientOrderId === "string" &&
-      order?.clientOrderId === item.clientOrderId) ||
-    (typeof item?.brokerOrderId === "string" &&
-      order?.brokerOrderId === item.brokerOrderId))
+  return (Array.isArray(orders) ? orders : []).find(
+    (order) =>
+      (typeof item?.clientOrderId === "string" &&
+        order?.clientOrderId === item.clientOrderId) ||
+      (typeof item?.brokerOrderId === "string" &&
+        order?.brokerOrderId === item.brokerOrderId),
+  )
 }
 
 function resolveLegacyJournalStrategyMode({ item, sessions }) {
-  const matchingSession = (Array.isArray(sessions) ? sessions : []).find((session) =>
-    typeof item?.sessionId === "string" && session?.sessionId === item.sessionId)
+  const matchingSession = (Array.isArray(sessions) ? sessions : []).find(
+    (session) =>
+      typeof item?.sessionId === "string" &&
+      session?.sessionId === item.sessionId,
+  )
   if (typeof matchingSession?.strategyMode === "string") {
     return matchingSession.strategyMode
   }
