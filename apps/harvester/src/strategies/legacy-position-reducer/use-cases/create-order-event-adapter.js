@@ -111,6 +111,14 @@ async function reconcileLegacyPositionReducerTerminalOrder({
   reconcileLegacyPositionReducerMixedSell,
   latchLegacyPositionReducerStop,
 } = {}) {
+  if (order?.side === "BUY") {
+    return toResult({
+      data: {
+        handled: true,
+        legacyPositionReducerOrder: true,
+      },
+    })
+  }
   if (order?.side !== "SELL") {
     return undefined
   }

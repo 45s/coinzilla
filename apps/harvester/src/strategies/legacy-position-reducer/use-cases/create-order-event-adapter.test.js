@@ -41,3 +41,16 @@ test("stages LPR SELL fills for terminal mixed-allocation reconciliation", async
   assert.equal(result.data.stagedForTerminalReconciliation, true)
   assert.deepEqual(recorded, [fill])
 })
+
+test("handles terminal LPR BUY reconciliation without Conservative fallback", async () => {
+  const adapter = createLegacyPositionReducerOrderEventAdapter()
+  const result = await adapter.reconcileTerminalOrder({
+    order: {
+      side: "BUY",
+      clientOrderId: "lpr-buy-terminal",
+    },
+  })
+  assert.equal(result.ok, true)
+  assert.equal(result.data.handled, true)
+  assert.equal(result.data.legacyPositionReducerOrder, true)
+})
