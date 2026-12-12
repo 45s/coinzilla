@@ -11,7 +11,7 @@ export const scenario = defineScenario({
         additionalProperties: false,
       },
       input: {},
-      execution: { executorId: "conservative.offline-persistence-boundary" },
+      execution: { executorId: "conservative.offline-persistence-candidate" },
       executable: true,
       title: "Offline operational-state evidence remains a candidate and never restores a runtime",
       category: "persistence-restart-recovery",

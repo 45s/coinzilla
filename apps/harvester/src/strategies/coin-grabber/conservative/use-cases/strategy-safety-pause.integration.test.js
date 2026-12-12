@@ -19,6 +19,7 @@ import { createSubmissionGate } from "../../../../shared/application/create-subm
 import { createHarnessBroker } from "../../../../../test-support/conservative-trading-engine-harness.js"
 import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { createHarvesterTradingEngine } from "../../../../bootstrap/harvester-runtime-setup.js"
+import { createHarvesterTradingEngine as createSharedHarvesterTradingEngine } from "../../../../shared/bootstrap/create-harvester-trading-engine.js"
 import { createLegacyPositionReducerSubmissionPolicy } from "../../../../strategies/legacy-position-reducer/index.js"
 
 const test = (...[name, ...args]) => nodeTest(
@@ -250,6 +251,7 @@ function createSafetyPauseEngine({
     state,
   }) {
   return createHarvesterTradingEngine({
+    createHarvesterTradingEngine: createSharedHarvesterTradingEngine,
     createLatestTransitionEvaluator,
     broker: brokerState.broker,
     userDataState: options.userDataState ?? {
@@ -267,7 +269,7 @@ function createSafetyPauseEngine({
       },
     },
     appConfig: createSafetyPauseAppConfig(options.externalOrdersPolicy),
-    strategyPolicy: createSafetyPauseStrategyPolicy(options),
+    conservativeStrategyPolicy: createSafetyPauseStrategyPolicy(options),
     hasUnownedOpenOrdersForSymbol: options.hasUnownedOpenOrdersForSymbol ?? (() => false),
     isMarketPriceFresh: () => true,
     isMarketBookFresh: () => true,

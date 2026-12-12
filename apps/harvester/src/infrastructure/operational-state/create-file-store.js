@@ -208,6 +208,8 @@ function validateOperationalStateStoreStreams({ store, rawLog, rawManifest }) {
       expectedSequence,
       previousDigest: previousFactDigest,
       index,
+      validateStrategySubmissionOwnership: store.validateStrategySubmissionOwnership,
+      strategyFactValidators: store.strategyFactValidators,
     })
     if (factIds.has(record.factId)) {
       throw new Error("Operational State record identity is duplicated in the append-only stream")

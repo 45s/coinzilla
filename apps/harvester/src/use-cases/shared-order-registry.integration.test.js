@@ -146,6 +146,7 @@ function createEngineOptions({
     getPortfolio: () => sharedAccountState.portfolio,
     getRecoveryLedger: () => RecoveryLedger.empty({ market }),
     getMarketMetadata: () => marketMetadata,
+    getLegacyPositionReducerMarketMetadata: () => marketMetadata,
     getAccountSnapshot: () => brokerState.accountSnapshot,
     onOperationalStateSubmissionIntent: async () => ({
       ok: true,

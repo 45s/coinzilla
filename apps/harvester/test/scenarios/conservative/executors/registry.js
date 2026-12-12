@@ -156,6 +156,13 @@ export const CONSERVATIVE_SCENARIO_EXECUTORS = createScenarioExecutorRegistry({
       }),
     },
     {
+      executorId: "conservative.offline-persistence-candidate",
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativePersistenceScenario",
+      }),
+    },
+    {
       executorId: "conservative.pre-existing-buy-recovery",
       execute: createLazyExecutor({
         modulePath: "./production-contracts.js",
