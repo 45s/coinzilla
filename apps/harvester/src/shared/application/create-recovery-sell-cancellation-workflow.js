@@ -1026,13 +1026,13 @@ async function reconcileActiveRecoverySellFills({ context, order, symbol }) {
   })
 }
 
-async function processRecoverySellReconciliation({ context, order, symbol, strategyId, resolveUnknownRecoverySellOrder }) {
+async function processRecoverySellReconciliation({ context, order, symbol, strategyId, allowUnknownOrderReconciliation }) {
   const resolution = await resolveRecoverySellOrderBeforeCancellation({
     context,
     order,
     symbol,
     strategyId,
-    resolveUnknownRecoverySellOrder,
+    allowUnknownOrderReconciliation,
   })
   if (resolution?.ok !== true) {
     return resolution
@@ -1090,7 +1090,7 @@ async function reconcileRecoverySellsWithoutCancellation({
   activeSells,
   symbol,
   strategyId,
-  resolveUnknownRecoverySellOrder,
+  allowUnknownOrderReconciliation,
 }) {
   const reconciledOrders = []
   for (const order of activeSells) {
@@ -1106,7 +1106,7 @@ async function reconcileRecoverySellsWithoutCancellation({
       order,
       symbol,
       strategyId,
-      resolveUnknownRecoverySellOrder,
+      allowUnknownOrderReconciliation,
     })
     if (result?.ok !== true) {
       return result
@@ -1159,7 +1159,7 @@ async function cancelActiveRecoverySells({
   activeSells,
   symbol,
   strategyId,
-  resolveUnknownRecoverySellOrder,
+  allowUnknownOrderReconciliation,
 } = {}) {
   for (const order of activeSells) {
     context.logger?.info?.({
@@ -1174,7 +1174,7 @@ async function cancelActiveRecoverySells({
       order,
       symbol,
       strategyId,
-      resolveUnknownRecoverySellOrder,
+      allowUnknownOrderReconciliation,
     })
     if (!result?.ok || result.data?.deferred === true) {
       return result
@@ -1196,7 +1196,7 @@ async function cancelRecoverySells({
   cycleId,
   getOwnedActiveOrders,
   reconcileOnly = false,
-  resolveUnknownRecoverySellOrder,
+  allowUnknownOrderReconciliation,
   validateCancellationScope,
 }) {
   if (typeof validateCancellationScope === "function") {
@@ -1227,7 +1227,7 @@ async function cancelRecoverySells({
       activeSells,
       symbol,
       strategyId,
-      resolveUnknownRecoverySellOrder,
+      allowUnknownOrderReconciliation,
     })
   }
   return cancelActiveRecoverySells({
@@ -1235,7 +1235,7 @@ async function cancelRecoverySells({
     activeSells,
     symbol,
     strategyId,
-    resolveUnknownRecoverySellOrder,
+    allowUnknownOrderReconciliation,
   })
 }
 
@@ -1245,18 +1245,18 @@ async function cancelRecoverySells({
  *
  * @param {object} options
  * @param {Function} [options.getOwnedActiveOrders] - Scoped owned-order query.
- * @param {Function} [options.resolveUnknownRecoverySellOrder] - Strategy-owned UNKNOWN-order resolver.
+ * @param {Function} [options.allowUnknownOrderReconciliation] - Strategy-owned UNKNOWN-order resolver.
  * @param {Function} [options.validateCancellationScope] - Strategy-owned cancellation ownership policy.
  * @returns {object} Cancellation, canonical-state reconciliation, and terminal-cycle operations.
  */
-export function createRecoverySellCancellationWorkflow({ getOwnedActiveOrders, resolveUnknownRecoverySellOrder, validateCancellationScope } = {}) {
+export function createRecoverySellCancellationWorkflow({ getOwnedActiveOrders, allowUnknownOrderReconciliation, validateCancellationScope } = {}) {
   if (typeof getOwnedActiveOrders !== "function") {
     throw new TypeError("Recovery SELL cancellation workflow requires an owned-order query")
   }
   return (input = {}) => cancelRecoverySells({
     ...input,
     getOwnedActiveOrders,
-    resolveUnknownRecoverySellOrder,
+    allowUnknownOrderReconciliation,
     validateCancellationScope,
   })
 }
