@@ -90,7 +90,7 @@ nodeTest("rejects cancelled or partially executed SELL orders", () => {
         executedQuantity: "0.5",
       }),
     }),
-    /FILLED SELL order/,
+    /terminal fully filled SELL order/,
   )
 })
 
