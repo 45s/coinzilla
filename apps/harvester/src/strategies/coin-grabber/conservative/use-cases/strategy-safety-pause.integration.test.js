@@ -12,7 +12,8 @@ import {
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { createPositionId } from "../../../../domain/portfolio/position.js"
 import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
-import { RecoveryLedger, conservativeStrategyPolicy, createLatestTransitionEvaluator } from "../index.js"
+import { RecoveryLedger, conservativeStrategyPolicy } from "../index.js"
+import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js"
 import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
 import { createSubmissionGate } from "../../../../shared/application/create-submission-gate.js"
 import { createHarnessBroker } from "../../../../../test-support/conservative-trading-engine-harness.js"
@@ -756,7 +757,7 @@ test("continues Legacy Position Reducer evaluation when the Conservative strateg
     },
   })
   assert.equal(result.ok, true)
-  assert.equal(result.data.submitted, true)
+  assert.equal(result.data.legacyPositionReducer.submitted, true)
   assert.equal(recoverySellEvaluations, 1)
 })
 
@@ -823,9 +824,9 @@ test("allows only purpose-tagged LPR RECOVERY_SELL through the strategy safety B
     side: "BUY",
     purpose: "RECOVERY_BUY",
   }))
-  assert.equal(recoverySell.ok, true)
-  assert.equal(ordinarySell.ok, false)
-  assert.equal(recoveryBuy.ok, false)
+  assert.equal(recoverySell.allowed, true)
+  assert.equal(ordinarySell.allowed, false)
+  assert.equal(recoveryBuy.allowed, false)
 })
 
 
