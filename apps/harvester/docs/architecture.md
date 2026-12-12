@@ -57,6 +57,8 @@ The LPR bounded context is named `legacy-position-reducer` in source, public API
 >
 ## Active DDD refactoring — #2106
 
+The strategy-first source migration is now present in the production tree: Aggressive and Conservative are owned by `strategies/coin-grabber/`, and Legacy Position Reducer by `strategies/legacy-position-reducer/`. Consumers outside those bounded contexts use their public `index.js` contracts; shared bootstrap is limited to application-wide composition. Shared Operational State validation receives the composed strategy-fact validator registry, and the Conservative evaluator supplies its explicit strategy identity to shared Portfolio balance queries. `OrderRegistry` preserves a fully reconciled FILLED order against later non-FILLED snapshots that report no additional execution. Exact-head CI, coverage and Windows Scenario Runner remain required before this PR can be marked ready.
+
 ### Legacy Position Reducer accounting workflow decomposition — PR #2119
 
 The LPR accounting workflow now uses responsibility-focused modules rather than a 1,713-line implementation coordinator. The public coordinator remains responsible for the one account-wide serialized queue and composes:
