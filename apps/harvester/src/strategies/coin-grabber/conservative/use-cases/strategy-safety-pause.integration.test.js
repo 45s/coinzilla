@@ -260,7 +260,10 @@ function createSafetyPauseEngine({
     accountSnapshotManagerRef: options.accountSnapshotManagerRef ?? {
       current: {
         hasUnownedOpenOrdersForSymbol: options.hasUnownedOpenOrdersForSymbol ?? (() => false),
-        observeExternalOrder: async ({ symbol } = {}) => ({ ok: true, data: { symbol } }),
+        observeExternalOrder: async ({ symbol } = {}) => ({
+          ok: true,
+          data: { symbol },
+        }),
       },
     },
     appConfig: createSafetyPauseAppConfig(options.externalOrdersPolicy),

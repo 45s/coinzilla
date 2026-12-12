@@ -1245,8 +1245,15 @@ export async function executeConservativePersistenceScenario({ runId,
         expected,
       })],
       trace: [
-        { source: "projectHarvesterOperationalState", ok: projection.ok },
-        { source: "restoreHarvesterOperationalState", ok: restored.ok, candidateOnly: restored.data?.candidateOnly },
+        {
+          source: "projectHarvesterOperationalState",
+          ok: projection.ok,
+        },
+        {
+          source: "restoreHarvesterOperationalState",
+          ok: restored.ok,
+          candidateOnly: restored.data?.candidateOnly,
+        },
       ],
     })
   } finally {
