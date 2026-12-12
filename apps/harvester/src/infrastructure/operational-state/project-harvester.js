@@ -479,7 +479,6 @@ function handleProcessStartedFact({ record, sequence, state }) {
   state.sessions.set(record.runtimeSessionId, {
     sessionId: record.runtimeSessionId,
     startedSequence: sequence,
-    strategyMode: record.data.strategyName,
     tradingEnabled: record.data.tradingEnabled,
     facts: [],
     stopped: false,
@@ -1207,10 +1206,7 @@ function emitSessionPreflight({ session, emit }) {
   }
   emit({
     name: EVENT.STARTED,
-    data: {
-      tradingEnabled: session.tradingEnabled,
-      strategyMode: session.strategyMode,
-    },
+    data: { tradingEnabled: session.tradingEnabled },
   })
   return remaining
 }
