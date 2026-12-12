@@ -260,7 +260,7 @@ test("RS-002-006-B: keeps the unfilled portion of a partially filled RS BUY rese
     limitPrice: "10",
   })
   partiallyFilledRecoveryBuy.status = "PARTIALLY_FILLED"
-  partiallyFilledRecoveryBuy.strategyId = StrategyId.RECOVERY_SELLER
+  partiallyFilledRecoveryBuy.strategyId = StrategyId.LEGACY_POSITION_REDUCER
 
   const runtime = createAuthorizer({
     quoteBalance: "65",
@@ -282,7 +282,7 @@ test("RS-002-020-B: counts an owned pending BUY commitment exactly once at the p
     limitPrice: "10",
   })
   pendingRecoveryBuy.status = "PARTIALLY_FILLED"
-  pendingRecoveryBuy.strategyId = StrategyId.RECOVERY_SELLER
+  pendingRecoveryBuy.strategyId = StrategyId.LEGACY_POSITION_REDUCER
 
   const runtime = createAuthorizer({
     quoteBalance: "1000",
@@ -337,13 +337,13 @@ test("RS-002-020-B: counts an owned pending BUY commitment exactly once at the p
 
 test("legacy action-authorizer factory and dependency names remain a compatibility boundary", () => {
   const authorize = createLegacyPositionReducerActionAuthorizer({
-    recoverySellerPairs: {
+    legacyPositionReducerPairs: {
       [symbol]: {
         enabled: true,
         investment: 100,
       },
     },
-    recoverySellerStopWorkflow: createAuthorizerStopWorkflow({ onLatch: () => {} }),
+    legacyPositionReducerStopWorkflow: createAuthorizerStopWorkflow({ onLatch: () => {} }),
     getPortfolio: () => ({
       positions: [],
       getPosition: () => undefined,
