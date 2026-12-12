@@ -379,7 +379,10 @@ function createGetFillsHandler({
   getFillsRequests,
 } = {}) {
   return async ({ orderId, symbol }) => {
-    getFillsRequests.push({ orderId, symbol })
+    getFillsRequests.push({
+      orderId,
+      symbol,
+    })
     const hasAcknowledgedFills = acknowledgedFillsByOrder.has(orderId)
     if (hasAcknowledgedFills && acknowledgedFillsGate) {
       await acknowledgedFillsGate.promise
