@@ -5,6 +5,8 @@ import { Asset, Market } from "@coinzilla/entities"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../domain/orders/order-registry.js"
 import { StrategyId } from "../domain/strategy-ids.js"
+import { createLegacyPositionReducerAccountingError } from "../../strategies/legacy-position-reducer/index.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterJournalReplayAdapters } from "../bootstrap/create-harvester-journal-replay-adapters.js"
 import { projectHarvesterOperationalState } from "../../infrastructure/operational-state/project-harvester.js"
 import { restoreHarvesterOperationalState } from "./restore-harvester-operational-state.js"
@@ -209,8 +211,13 @@ const records = ({ accountBlocker = false, externalOpenOrder = false } = {}) => 
   ...(accountBlocker ? [createAccountBlockerRecord()] : []),
 ]
 
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const restoreCandidate = (options) => restoreHarvesterOperationalState({
-  projectOperationalState: projectHarvesterOperationalState,
+  projectOperationalState: ({ records: factRecords }) => projectHarvesterOperationalState({
+    records: factRecords,
+    createLegacyPositionReducerAccountingError,
+    validateStrategySubmissionOwnership,
+  }),
   strategyReplayAdapters: createHarvesterJournalReplayAdapters(),
   ...options,
 })
