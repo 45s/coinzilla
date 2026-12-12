@@ -21,6 +21,8 @@ export function createHarvesterOrderEventContext({ context, createOwnedOrderMana
   const strategyAdapters = createHarvesterOrderEventAdapters({
     state: context.state,
     dependencies,
+    recordBuyExecutionFill: context.recordBuyExecutionFill,
+    recordSellExecutionFill: context.recordSellExecutionFill,
     pause: context.pause,
   })
   const orderEventWorkflow = makeOrderEventWorkflow({
