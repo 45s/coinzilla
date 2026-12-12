@@ -86,9 +86,8 @@ function createLegacyFillReplayFixture() {
   }
 }
 
-test("attributes a legacy fill through its exact projected order fill identity", () => {
-  const { adapters, fill, market, state } = createLegacyFillReplayFixture()
-  adapters.replayFill({
+function replayLegacyFillFixture({ adapters, fill, market, state } = {}) {
+  return adapters.replayFill({
     item: {
       fillId: fill.id,
       symbol: market.symbol,
@@ -112,12 +111,18 @@ test("attributes a legacy fill through its exact projected order fill identity",
       },
     ],
   })
+}
 
+test("attributes a legacy fill through its exact projected order fill identity", () => {
+  const fixture = createLegacyFillReplayFixture()
+  replayLegacyFillFixture(fixture)
+
+  const position = fixture.state.portfolio.getPosition({
+    marketId: fixture.market.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
   assert.equal(
-    state.portfolio.getPosition({
-      marketId: market.id,
-      strategyId: StrategyId.COIN_GRABBER,
-    }).baseQuantity.amount,
+    position.baseQuantity.amount,
     "0.1",
     "A fill must inherit the strategy of the exact projected order that records its fill ID, even when the fill event omits order IDs and process strategy mode is not a strategy identity.",
   )
