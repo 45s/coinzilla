@@ -12,9 +12,14 @@ import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/creat
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
-function recordIntent(options) {
+function recordIntent(options = {}) {
   return recordOrderSubmissionIntent({
     ...options,
+    ownership: options.ownership ?? {
+      strategyId: StrategyId.COIN_GRABBER,
+      positionId: "position:order-intent-test",
+      purpose: options.purpose ?? null,
+    },
     validateStrategySubmissionOwnership,
   })
 }
@@ -66,7 +71,7 @@ test("records the canonical immutable order intent and requires a durable append
     order,
     purpose: "RECOVERY_BUY",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       purpose: "RECOVERY_BUY",
       cycleId: "rs-cycle-1",
@@ -92,7 +97,7 @@ test("records the canonical immutable order intent and requires a durable append
     price: "0.099",
     quantity: "100",
     purpose: "RECOVERY_BUY",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-1",
     cycleId: "rs-cycle-1",
   }, "The fact must preserve canonical market/order identities, exact decimal strings, and strategy purpose.")
@@ -355,7 +360,7 @@ test("persists a Recovery Seller recovery SELL intent with its independent Posit
     status: "PENDING",
   })
   const ownership = {
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-1",
     purpose: "RECOVERY_SELL",
     cycleId: "rs-cycle-1",
@@ -370,7 +375,7 @@ test("persists a Recovery Seller recovery SELL intent with its independent Posit
 
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   assert.equal(result.data.durable, true)
-  assert.equal(result.data.record.data.strategyId, StrategyId.RECOVERY_SELLER)
+  assert.equal(result.data.record.data.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
   assert.equal(result.data.record.data.positionId, ownership.positionId)
   assert.equal(result.data.record.data.cycleId, ownership.cycleId)
 })
