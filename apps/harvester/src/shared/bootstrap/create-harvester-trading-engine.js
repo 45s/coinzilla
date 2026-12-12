@@ -17,6 +17,7 @@ import {
   validateConservativeTradingEngineOptions,
 } from "../../strategies/coin-grabber/conservative/index.js"
 import {
+  createLegacyPositionReducerRuntimeDispatch,
   latchLegacyPositionReducerSubmissionFailure,
   resolveLegacyPositionReducerTransitionEvaluator,
   validateLegacyPositionReducerRecoverySellCancellationScope,
@@ -41,14 +42,38 @@ function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
     volatilityLogger = logger,
     initialState = {},
   } = canonicalOptions
-  const evaluateLegacyPositionReducerTransition = resolveLegacyPositionReducerTransitionEvaluator({
+  const suppliedLegacyPositionReducerEvaluator = resolveLegacyPositionReducerTransitionEvaluator({
     canonical: canonicalOptions.evaluateLegacyPositionReducerTransition,
     historical: historicalEvaluateRecoverySellerTransition,
   })
+  const legacyPositionReducerPairs =
+    canonicalOptions.legacyPositionReducerPairs ?? canonicalOptions.recoverySellerPairs
+  const needsCanonicalRuntimeDispatch =
+    Object.keys(legacyPositionReducerPairs ?? {}).length > 0 &&
+    (typeof suppliedLegacyPositionReducerEvaluator !== "function" ||
+      typeof suppliedLegacyPositionReducerEvaluator.getSellPlan !== "function")
+  const legacyPositionReducerRuntimeDispatch = needsCanonicalRuntimeDispatch
+    ? createLegacyPositionReducerRuntimeDispatch({
+      legacyPositionReducerWorkflow: canonicalOptions.legacyPositionReducerWorkflow,
+      legacyPositionReducerStopWorkflow:
+        canonicalOptions.legacyPositionReducerStopWorkflow ?? canonicalOptions.recoverySellerStopWorkflow,
+      legacyPositionReducerPairs,
+      getLegacyPositionReducerMarketMetadata: canonicalOptions.getLegacyPositionReducerMarketMetadata,
+      getAccountSnapshot: canonicalOptions.getAccountSnapshot,
+      getPortfolio: canonicalOptions.getPortfolio,
+      logger: canonicalOptions.legacyPositionReducerLogger ?? logger,
+    })
+    : undefined
+  const evaluateLegacyPositionReducerTransition =
+    legacyPositionReducerRuntimeDispatch ?? suppliedLegacyPositionReducerEvaluator
+  const getLegacyPositionReducerSellPlan =
+    canonicalOptions.getLegacyPositionReducerSellPlan ??
+    evaluateLegacyPositionReducerTransition?.getSellPlan
 
   return {
     ...canonicalOptions,
     evaluateLegacyPositionReducerTransition,
+    getLegacyPositionReducerSellPlan,
     latchLegacyPositionReducerSubmissionFailure,
     allowUnknownOrderReconciliation: canReconcileLegacyPositionReducerUnknownSell,
     handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
