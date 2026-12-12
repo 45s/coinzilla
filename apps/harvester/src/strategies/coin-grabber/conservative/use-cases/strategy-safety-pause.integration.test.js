@@ -252,6 +252,17 @@ function createSafetyPauseEngine({
   return createHarvesterTradingEngine({
     createLatestTransitionEvaluator,
     broker: brokerState.broker,
+    userDataState: options.userDataState ?? {
+      ready: true,
+      stopped: false,
+      shutdownRequested: false,
+    },
+    accountSnapshotManagerRef: options.accountSnapshotManagerRef ?? {
+      current: {
+        hasUnownedOpenOrdersForSymbol: options.hasUnownedOpenOrdersForSymbol ?? (() => false),
+        observeExternalOrder: async ({ symbol } = {}) => ({ ok: true, data: { symbol } }),
+      },
+    },
     appConfig: createSafetyPauseAppConfig(options.externalOrdersPolicy),
     strategyPolicy: createSafetyPauseStrategyPolicy(options),
     hasUnownedOpenOrdersForSymbol: options.hasUnownedOpenOrdersForSymbol ?? (() => false),

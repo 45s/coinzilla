@@ -15,11 +15,11 @@ const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwn
 function recordIntent(options = {}) {
   return recordOrderSubmissionIntent({
     ...options,
-    ownership: options.ownership ?? {
+    ownership: options.ownership ?? (options.purpose === null || options.purpose === undefined ? undefined : {
       strategyId: StrategyId.COIN_GRABBER,
       positionId: "position:order-intent-test",
-      purpose: options.purpose ?? null,
-    },
+      purpose: options.purpose,
+    }),
     validateStrategySubmissionOwnership,
   })
 }

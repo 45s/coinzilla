@@ -17,6 +17,7 @@ import { recordOrderSubmissionIntent } from "../../src/use-cases/record-order-su
 import { recordOrderSubmissionOutcome } from "../../src/use-cases/record-order-submission-outcome.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createHarvesterStrategyFactValidators } from "../../src/shared/bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterJournalReplayAdapters } from "../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
 import { recordExecutionFill } from "../../src/use-cases/record-execution-fill.js"
 import { recordOrderCancellationIntent } from "../../src/use-cases/record-order-cancellation-intent.js"
 import { recordOrderCancellationOutcome } from "../../src/use-cases/record-order-cancellation-outcome.js"
@@ -27,6 +28,11 @@ import { restoreHarvesterOperationalState } from "../../src/shared/application/r
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyFactValidators = createHarvesterStrategyFactValidators()
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({
+  records,
+  validateStrategySubmissionOwnership,
+})
 const recordIntent = (options) => recordOrderSubmissionIntent({
   ...options,
   validateStrategySubmissionOwnership,
@@ -109,9 +115,10 @@ async function recordRestartProcessStart({ directory, runtimeSessionId, baseline
 const readCandidate = (...candidateArguments) => {
   const [directory, runtimeSessionId] = candidateArguments;
   return restoreHarvesterOperationalState({
-    projectOperationalState: projectHarvesterOperationalState,
+    projectOperationalState,
     operationalStateStore: createStore(directory, runtimeSessionId),
     marketMetadata: new Map([[market.symbol, { market }]]),
+    strategyReplayAdapters,
   });
 }
 const makeOrder = ({

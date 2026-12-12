@@ -5,6 +5,8 @@ import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { conservativeStrategyPolicy } from "../domain/strategy-policy.js"
+import { createConservativeSubmissionPolicy } from "../index.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { makeConservativeTradingEngine } from "./trading-engine.js"
 import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js"
 import { createHarnessBroker } from "../../../../../test-support/conservative-trading-engine-harness.js"
@@ -25,6 +27,10 @@ const market = new Market({
   baseAsset,
   quoteAsset,
 })
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategySubmissionPolicies = {
+  [StrategyId.COIN_GRABBER]: createConservativeSubmissionPolicy(),
+}
 const marketMetadata = {
   market,
   orderType: "LIMIT_MAKER",
@@ -159,6 +165,8 @@ function createEngineDependencies({
     createLatestTransitionEvaluator,
     broker,
     strategyPolicy,
+    strategySubmissionPolicies,
+    validateStrategySubmissionOwnership,
     appConfig,
     eventPublisher: durableTestEventPublisher,
     getPortfolio: () => portfolio,

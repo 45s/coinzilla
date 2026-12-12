@@ -35,8 +35,9 @@ const COMMON_ORDER_FIELDS = {
 function makeSubmissionIntent(overrides = {}) {
   const clientOrderId = "client-order-1"
   const purpose = overrides.purpose ?? null
-  const ownership = overrides.strategyId === undefined
-    ? {
+  const ownership = purpose === null || overrides.strategyId !== undefined
+    ? {}
+    : {
         strategyId: purpose === "RECOVERY_SELL"
           ? StrategyId.LEGACY_POSITION_REDUCER
           : StrategyId.COIN_GRABBER,
@@ -45,7 +46,6 @@ function makeSubmissionIntent(overrides = {}) {
           : "position:cg:test",
         ...(purpose === "RECOVERY_SELL" ? { cycleId: "cycle:lpr:test" } : {}),
       }
-    : {}
   return {
     factType: "ORDER_SUBMISSION_INTENT",
     factId: `order-submission-intent:${clientOrderId}`,
@@ -64,8 +64,9 @@ function makeSubmissionIntent(overrides = {}) {
 function makeSubmissionOutcome(overrides = {}) {
   const clientOrderId = "client-order-1"
   const purpose = overrides.purpose ?? null
-  const ownership = overrides.strategyId === undefined
-    ? {
+  const ownership = purpose === null || overrides.strategyId !== undefined
+    ? {}
+    : {
         strategyId: purpose === "RECOVERY_SELL"
           ? StrategyId.LEGACY_POSITION_REDUCER
           : StrategyId.COIN_GRABBER,
@@ -74,7 +75,6 @@ function makeSubmissionOutcome(overrides = {}) {
           : "position:cg:test",
         ...(purpose === "RECOVERY_SELL" ? { cycleId: "cycle:lpr:test" } : {}),
       }
-    : {}
   return {
     factType: "ORDER_SUBMISSION_OUTCOME",
     factId: `order-submission-outcome:${clientOrderId}:${overrides.outcome ?? "REJECTED"}`,
