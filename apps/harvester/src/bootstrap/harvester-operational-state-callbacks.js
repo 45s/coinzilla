@@ -176,7 +176,7 @@ export function createOperationalStateCallbacks(dependencies = {}) {
       validateStrategySubmissionOwnership }),
     onOperationalStateSubmissionOutcome: createSubmissionOutcomeCallback({ store,
       recordOrderSubmissionOutcome: dependencies.recordOrderSubmissionOutcome,
-      validateStrategySubmissionOwnership: dependencies.validateStrategySubmissionOwnership }),
+      validateStrategySubmissionOwnership }),
     onOperationalStateCancellationIntent: createCancellationIntentCallback({ store,
       recordOrderCancellationIntent: dependencies.recordOrderCancellationIntent }),
     onOperationalStateStrategyMarketPaused: createStrategyMarketPausedCallback({ store,
