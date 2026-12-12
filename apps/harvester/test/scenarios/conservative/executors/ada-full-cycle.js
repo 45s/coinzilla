@@ -32,6 +32,7 @@ import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../..
 import { recordProcessStarted } from "../../../../src/use-cases/record-process-started.js"
 import { recordConfigurationBaseline } from "../../../../src/use-cases/record-configuration-baseline.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
@@ -328,6 +329,7 @@ function createEventPublisher() {
 function createRuntimeCallbacks({ store }) {
   return createOperationalStateCallbacks({
     operationalStateStore: store,
+    validateStrategySubmissionOwnership: createHarvesterStrategySubmissionOwnershipValidator(),
     recordExecutionFill,
     recordRecoveryCycleCompleted,
     recordRecoveryCycleNotCompleted,
