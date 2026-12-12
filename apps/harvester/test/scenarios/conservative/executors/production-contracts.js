@@ -883,7 +883,7 @@ async function verifyCompletedCycleBuyAdmission({ runId,
     order: { market: MARKET,
       side: "BUY",
       type: "LIMIT_MAKER" },
-    purpose: "STANDING_BUY",
+    purpose: "CONSERVATIVE_BUY",
     ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
   return { completedCycle,
@@ -911,7 +911,7 @@ function createActiveCycleAdmissionEvidence() {
     order: { market: MARKET,
       side: "BUY",
       type: "LIMIT_MAKER" },
-    purpose: "STANDING_BUY",
+    purpose: "CONSERVATIVE_BUY",
     ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
   return { fill,
@@ -1116,7 +1116,7 @@ export async function executeConservativeSafetyScenario({ runId,
     order: { market: MARKET,
   side: "BUY",
   type: "LIMIT_MAKER" },
-  purpose: "STANDING_BUY",
+  purpose: "CONSERVATIVE_BUY",
   ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
   const sell = gate({
@@ -1431,7 +1431,7 @@ function createRecoveryReplacementAndAdmission({ portfolio,
     order: { market: MARKET,
       side: "BUY",
       type: "LIMIT_MAKER" },
-    purpose: "STANDING_BUY",
+    purpose: "CONSERVATIVE_BUY",
     ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
   const replacement = evaluateReplacementRecoverySell({ portfolio,
@@ -1512,7 +1512,7 @@ export async function executeConservativeSessionIsolationScenario({ runId,
     order: { market: MARKET,
   side: "BUY",
   type: "LIMIT_MAKER" },
-  purpose: "STANDING_BUY",
+  purpose: "CONSERVATIVE_BUY",
   ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
   const actual = {
@@ -1626,19 +1626,19 @@ async function persistSubmissionLifecycle({ store,
   const intent = await recordIntent({
     operationalStateStore: store,
     order: pendingOrder,
-    purpose: "STANDING_BUY",
+    purpose: "CONSERVATIVE_BUY",
   })
   const afterIntent = await store.readAll()
   const replayedIntent = await recordIntent({
     operationalStateStore: store,
     order: pendingOrder,
-    purpose: "STANDING_BUY",
+    purpose: "CONSERVATIVE_BUY",
   })
   const outcome = await recordOutcome({
     operationalStateStore: store,
     order: acknowledgedOrder,
     outcome: "ACKNOWLEDGED",
-    purpose: "STANDING_BUY",
+    purpose: "CONSERVATIVE_BUY",
   })
   const finalState = await store.readAll()
   return { intent,
