@@ -42,6 +42,11 @@ asset: baseAsset }),
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const recordOutcome = (options = {}) => recordOrderSubmissionOutcome({
   ...options,
+  ownership: options.ownership ?? {
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:order-outcome-test",
+    purpose: options.purpose ?? null,
+  },
   validateStrategySubmissionOwnership,
 })
 
@@ -71,7 +76,7 @@ executedQuantity: "12.5" })
     outcome: "ACKNOWLEDGED",
     purpose: "RECOVERY_BUY",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       purpose: "RECOVERY_BUY",
       cycleId: "rs-cycle-1",
@@ -98,7 +103,7 @@ executedQuantity: "12.5" })
     quantity: "100",
     executedQuantity: "12.5",
     purpose: "RECOVERY_BUY",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-1",
     cycleId: "rs-cycle-1",
     outcome: "ACKNOWLEDGED",
@@ -264,7 +269,7 @@ test("persists a Recovery Seller recovery SELL outcome with its independent cycl
     outcome: "ACKNOWLEDGED",
     purpose: "RECOVERY_SELL",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       purpose: "RECOVERY_SELL",
       cycleId: "rs-cycle-1",
@@ -273,7 +278,7 @@ test("persists a Recovery Seller recovery SELL outcome with its independent cycl
 
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   assert.equal(result.data.durable, true)
-  assert.equal(result.data.record.data.strategyId, StrategyId.RECOVERY_SELLER)
+  assert.equal(result.data.record.data.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
   assert.equal(result.data.record.data.positionId, "rs-position-1")
   assert.equal(result.data.record.data.cycleId, "rs-cycle-1")
 })
