@@ -127,6 +127,14 @@ test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ow
       }
     },
   })
+  const stopCalls = []
+  context.dependencies.latchLegacyPositionReducerSubmissionFailure = async (input) => {
+    stopCalls.push(input)
+    return {
+      ok: true,
+      data: { durable: true },
+    }
+  }
   createHarvesterOrderEventContext({
     context,
     createOwnedOrderManagementHandlers,
@@ -135,6 +143,9 @@ test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ow
   const result = await context.reconcileTerminalOrderFills({ order: terminalOrder })
 
   assert.equal(result.ok, false, "A non-FILLED terminal Legacy Position Reducer SELL must fail closed after STOP.")
+  assert.equal(stopCalls.length, 1, "The composed LPR adapter must receive the durable STOP capability.")
+  assert.equal(stopCalls[0].order.clientOrderId, terminalOrder.clientOrderId)
+  assert.equal(stopCalls[0].reason, "TERMINAL_SELL_RECONCILIATION_FAILED")
   assert.equal(reconciled?.order?.clientOrderId, terminalOrder.clientOrderId)
   assert.deepEqual(reconciled?.canonicalFills, [])
 })
