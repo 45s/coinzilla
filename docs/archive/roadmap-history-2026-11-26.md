@@ -2680,7 +2680,7 @@ Example: configured step `0.5%`, reference ATR `1.0%`, current ATR `1.5%`; coeff
 
 **Tracking:** [issue #985](https://github.com/45s/coinzilla/issues/985).
 
-**Relevant code:** [conservative-trading-engine.js](../../apps/harvester/src/use-cases/conservative-trading-engine.js) (decision/order-intent gates); [create-account-snapshot-manager.js](../../apps/harvester/src/bootstrap/account/create-account-snapshot-manager.js) (authoritative account/open-order snapshot); [subscribe-to-user-data.js](../../apps/harvester/src/bootstrap/user-data/subscribe-to-user-data.js) (updates/reconnect). Inspect current tests before adding coverage.
+**Relevant code:** [conservative-trading-engine.js](../../apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js) (decision/order-intent gates); [create-account-snapshot-manager.js](../../apps/harvester/src/bootstrap/account/create-account-snapshot-manager.js) (authoritative account/open-order snapshot); [subscribe-to-user-data.js](../../apps/harvester/src/bootstrap/user-data/subscribe-to-user-data.js) (updates/reconnect). Inspect current tests before adding coverage.
 
 **Steps:**
 
@@ -2701,7 +2701,7 @@ Example: configured step `0.5%`, reference ATR `1.0%`, current ATR `1.5%`; coeff
 
 **Tracking:** [#654](https://github.com/45s/coinzilla/issues/654), forensic finding F-039. Keep live-accounting correction and durable-recovery integration as separate PRs if their contracts differ.
 
-**Relevant code:** [position-accounting.js](../../apps/harvester/src/domain/portfolio/position-accounting.js) (Position cost/proceeds); [recovery-fill-accounting.js](../../apps/harvester/src/domain/strategies/conservative/recovery-fill-accounting.js); [lifecycle-event-dtos.js](../../apps/harvester/src/application/events/lifecycle-event-dtos.js) (safe DTO); [create-portfolio-workflow.js](../../apps/harvester/src/use-cases/create-portfolio-workflow.js) (live apply/restore); [create-account-snapshot-manager.js](../../apps/harvester/src/bootstrap/account/create-account-snapshot-manager.js) (fee-asset reconciliation).
+**Relevant code:** [position-accounting.js](../../apps/harvester/src/domain/portfolio/position-accounting.js) (Position cost/proceeds); [recovery-fill-accounting.js](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.js); [lifecycle-event-dtos.js](../../apps/harvester/src/application/events/lifecycle-event-dtos.js) (safe DTO); [create-portfolio-workflow.js](../../apps/harvester/src/use-cases/create-portfolio-workflow.js) (live apply/restore); [create-account-snapshot-manager.js](../../apps/harvester/src/bootstrap/account/create-account-snapshot-manager.js) (fee-asset reconciliation).
 
 **Steps:**
 
@@ -2730,7 +2730,7 @@ Example: configured step `0.5%`, reference ATR `1.0%`, current ATR `1.5%`; coeff
 
 **Tracking:** [#654](https://github.com/45s/coinzilla/issues/654), finding F-041; [#1097](https://github.com/45s/coinzilla/issues/1097) tracks the confirmed shutdown-race evidence from the 2026-11-12/13 LIVE session. Check the current [Domain Test Inventory](../../apps/harvester/docs/domain/DOMAIN_TEST_INVENTORY.md) before adding duplicate tests.
 
-**Relevant code:** [conservative-trading-engine.js](../../apps/harvester/src/use-cases/conservative-trading-engine.js); [recovery-completion.js](../../apps/harvester/src/domain/strategies/conservative/recovery-completion.js); [recovery-ledger.js](../../apps/harvester/src/domain/strategies/conservative/recovery-ledger.js); [recovery-sell-plan.js](../../apps/harvester/src/domain/strategies/conservative/recovery-sell-plan.js); [position-accounting.js](../../apps/harvester/src/domain/portfolio/position-accounting.js); recovery projector/Journal replay paths under #654.
+**Relevant code:** [conservative-trading-engine.js](../../apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js); [recovery-completion.js](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-completion.js); [recovery-ledger.js](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-ledger.js); [recovery-sell-plan.js](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js); [position-accounting.js](../../apps/harvester/src/domain/portfolio/position-accounting.js); recovery projector/Journal replay paths under #654.
 
 **Steps:**
 
@@ -2755,7 +2755,7 @@ Example: configured step `0.5%`, reference ATR `1.0%`, current ATR `1.5%`; coeff
 
 **Problem:** after partial execution or filter changes, remaining quantity may fall below MIN_QTY/MIN_NOTIONAL although the original order was valid. Rebuilding the same invalid trailing BUY or recovery SELL repeatedly creates noise and can hide a lifecycle/accounting defect. Expected post-only rejection is not a fill and is not success.
 
-**Relevant code:** [recovery-sell-plan.js](../../apps/harvester/src/domain/strategies/conservative/recovery-sell-plan.js); [conservative-trading-engine.js](../../apps/harvester/src/use-cases/conservative-trading-engine.js); confirm current order-filter validator path before editing. Existing boundary work: [PR #929](https://github.com/45s/coinzilla/pull/929), [#930](https://github.com/45s/coinzilla/pull/930), [#932](https://github.com/45s/coinzilla/pull/932).
+**Relevant code:** [recovery-sell-plan.js](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js); [conservative-trading-engine.js](../../apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js); confirm current order-filter validator path before editing. Existing boundary work: [PR #929](https://github.com/45s/coinzilla/pull/929), [#930](https://github.com/45s/coinzilla/pull/930), [#932](https://github.com/45s/coinzilla/pull/932).
 
 **Steps:**
 
@@ -2997,7 +2997,7 @@ This section is the current operational status and supersedes older statements b
 ## Conservative domain rule extraction — PR #653
 
 The Conservative policy now delegates its core state predicates to
-`src/domain/strategies/conservative/state-predicates.js` (renamed from
+`src/strategies/coin-grabber/conservative/domain/state-predicates.js` (renamed from
 `helpers.js` in PR #1600). Each predicate has a focused deterministic unit
 test in `state-predicates.test.js` (renamed from `helpers.test.js` in PR #1600); the policy
 continues to own intent calculation and order economics, while the trading
@@ -7082,16 +7082,16 @@ The following observations were made by inspecting files on `develop`. They are 
 
 ### 7.1 Conservative / CG
 
-- `apps/harvester/src/domain/strategies/conservative/strategy.js` contains broker-independent strategy decision logic.
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.js` contains broker-independent strategy decision logic.
 - Its inputs include market price, pair configuration, settings, Portfolio, market metadata and active orders; it derives exchange constraints and strategy-owned position/accounting context and produces decisions.
-- `apps/harvester/src/domain/strategies/conservative/strategy-policy.js` provides the Conservative policy boundary, including evaluation and trailing BUY repricing behavior.
-- `apps/harvester/src/use-cases/conservative-trading-engine.js` remains a substantial strategy-specific application workflow coordinating lifecycle and safety-related processes.
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy-policy.js` provides the Conservative policy boundary, including evaluation and trailing BUY repricing behavior.
+- `apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js` remains a substantial strategy-specific application workflow coordinating lifecycle and safety-related processes.
 - `apps/harvester/src/bootstrap/start-harvester.js` composes the runtime and dependencies.
 - Current policy injection is a useful boundary, but it does **not** prove the entire CG lifecycle is generic or that the engine can be shared with RS without changes.
 
 ### 7.2 Recovery Seller / RS
 
-- RS domain components exist, including `apps/harvester/src/domain/strategies/recovery-seller/cycle-state.js`.
+- RS domain components exist, including `apps/harvester/src/strategies/legacy-position-reducer/domain/cycle-state.js`.
 - RS accounting workflow code exists, including `apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js`.
 - RS has different cycle/accounting and legacy-inventory semantics from CG.
 - The source/runtime integration status must be verified against current code and the Recovery Seller roadmap. RS runtime composition is implemented through the shared Trading Engine, not an independent engine. RS remains disabled by default in configuration.

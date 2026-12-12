@@ -8,7 +8,7 @@ import {
 import { createLegacyPositionReducerHarvesterOptions } from "./executors/production-harvester-runtime.js"
 import { Fill, Money, Quantity } from "../../bootstrap/broker-test-support.js"
 import { startHarvester } from "../../../src/bootstrap/start-harvester.js"
-import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
 import { createProcessScenarioAdapter } from "../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
 import { createNodeGuardedSimulationLauncher } from "../../../src/infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createScenarioRunnerHost } from "../../../src/infrastructure/http/create-scenario-runner-host.js"

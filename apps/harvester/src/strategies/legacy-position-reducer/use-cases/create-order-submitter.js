@@ -1,0 +1,398 @@
+import { toResult } from "@coinzilla/utils"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import {
+  LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
+  LegacyPositionReducerTransitionError,
+} from "../domain/legacy-position-reducer-transition-error.js"
+import { makeExecuteStrategyDecision } from "../../../use-cases/execute-strategy-decision.js"
+
+function validateLegacyPositionReducerAction({ action } = {}) {
+  if (!action || typeof action !== "object" || Array.isArray(action)) {
+    throw new TypeError("Legacy Position Reducer submission requires one policy order action")
+  }
+  const expectedPurpose = action.side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
+  if (!["BUY", "SELL"].includes(action.side) ||
+      action.purpose !== expectedPurpose ||
+      typeof action.positionId !== "string" || !action.positionId.trim() ||
+      typeof action.cycleId !== "string" || !action.cycleId.trim()) {
+    throw new TypeError("Legacy Position Reducer order action requires matching side, purpose, Position and cycle ownership")
+  }
+  if (action.strategyId !== undefined && action.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
+    throw new LegacyPositionReducerTransitionError({
+      message: "Legacy Position Reducer cannot submit an order owned by another strategy",
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_OWNERSHIP_INVALID,
+      symbol: action.symbol,
+      stage: "RS_SELL_SUBMISSION_OWNERSHIP",
+      operation: "validateLegacyPositionReducerAction",
+      context: {
+        ...(action.clientOrderId === undefined ? {} : { clientOrderId: action.clientOrderId }),
+        strategyId: action.strategyId,
+      },
+    })
+  }
+  return Object.freeze({
+    ...action,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  })
+}
+
+function createUnresolvedSubmissionCallback({ onUnresolvedSubmission } = {}) {
+  return async (input = {}) => {
+    const result = await onUnresolvedSubmission(input)
+    if (result?.ok !== true || result.data?.durable !== true) {
+      throw result?.errors?.[0] ??
+        new LegacyPositionReducerTransitionError({
+          message: "Legacy Position Reducer unresolved submission STOP was not durably acknowledged",
+          code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_STOP_ACK_NOT_DURABLE,
+          symbol: input.symbol ?? input.order?.market?.symbol,
+          stage: "RS_SELL_SUBMISSION_UNRESOLVED_STOP",
+          operation: "onUnresolvedSubmission",
+          context: { clientOrderId: input.order?.clientOrderId },
+        })
+    }
+  }
+}
+
+function createDurableSubmissionIntentCallbacks({ onDurableSubmissionIntent } = {}) {
+  const precommittedByClientOrderId = new Map()
+  return Object.freeze({
+    persistBeforeSellReservation: async (input = {}) => {
+      const result = await onDurableSubmissionIntent(input)
+      if (result?.ok !== true || result.data?.durable !== true) {
+        throw result?.errors?.[0] ??
+          new LegacyPositionReducerTransitionError({
+            message: "Legacy Position Reducer SELL intent was not durably acknowledged before cycle reservation",
+            code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_INTENT_NOT_DURABLE,
+            symbol: input.symbol ?? input.order?.market?.symbol,
+            stage: "RS_SELL_SUBMISSION_INTENT",
+            operation: "onDurableSubmissionIntent",
+            context: { clientOrderId: input.order?.clientOrderId },
+          })
+      }
+      precommittedByClientOrderId.set(input.order.clientOrderId, result)
+      return result
+    },
+    onDurableSubmissionIntent: async (input = {}) => {
+      const clientOrderId = input.order?.clientOrderId
+      if (precommittedByClientOrderId.has(clientOrderId)) {
+        const result = precommittedByClientOrderId.get(clientOrderId)
+        precommittedByClientOrderId.delete(clientOrderId)
+        return result
+      }
+      return onDurableSubmissionIntent(input)
+    },
+  })
+}
+
+function assertLegacyPositionReducerSellPlan(input) {
+  if (!input.sellPlan || typeof input.sellPlan !== "object" || Array.isArray(input.sellPlan)) {
+    throw new TypeError("Legacy Position Reducer SELL submission requires its original mixed-SELL allocation plan")
+  }
+}
+
+function assertDurableLegacyPositionReducerSellReservation({ reserved, input }) {
+  if (reserved?.ok === true && reserved.data?.durable === true) {
+    return
+  }
+  throw reserved?.errors?.[0] ??
+    new LegacyPositionReducerTransitionError({
+      message: "Legacy Position Reducer sole-SELL cycle reservation was not durably acknowledged",
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_RESERVATION_NOT_DURABLE,
+      symbol: input.symbol ?? input.order?.market?.symbol,
+      stage: "RS_SELL_CYCLE_RESERVATION",
+      operation: "onSellReserved",
+      context: {
+        clientOrderId: input.order?.clientOrderId,
+        positionId: input.ownership?.positionId,
+        cycleId: input.ownership?.cycleId,
+      },
+    })
+}
+
+async function reserveLegacyPositionReducerPendingOrder({
+  input,
+  onSellReserved,
+  persistBeforeSellReservation,
+}) {
+  assertLegacyPositionReducerSellPlan(input)
+  await persistBeforeSellReservation({
+    ...input,
+    purpose: input.purpose ?? input.ownership?.purpose ?? null,
+  })
+  const reserved = await onSellReserved({
+    order: input.order,
+    ownership: input.ownership,
+    sellPlan: input.sellPlan,
+    durableIntent: true,
+  })
+  assertDurableLegacyPositionReducerSellReservation({
+    reserved,
+    input,
+  })
+}
+
+function createPendingOrderCallback({
+  executionCallbacks,
+  onSellReserved,
+  persistBeforeSellReservation,
+  latchUnresolvedSubmission,
+} = {}) {
+  return async (input = {}) => {
+    if (input.order?.side !== "SELL") {
+      return executionCallbacks.onPendingOrder(input)
+    }
+    let registrationAttempted = false
+    let durableIntentAttempted = false
+    let durableIntentCommitted = false
+    const persistIntentBeforeReservation = async (reservationInput) => {
+      durableIntentAttempted = true
+      const result = await persistBeforeSellReservation(reservationInput)
+      durableIntentCommitted = true
+      return result
+    }
+    try {
+      await reserveLegacyPositionReducerPendingOrder({
+        input,
+        onSellReserved,
+        persistBeforeSellReservation: persistIntentBeforeReservation,
+      })
+      registrationAttempted = true
+      return await executionCallbacks.onPendingOrder(input)
+    } catch (error) {
+      if (durableIntentAttempted || registrationAttempted) {
+        await latchUnresolvedSubmission({
+          ...input,
+          outcome: "UNKNOWN",
+          reason: durableIntentAttempted && !durableIntentCommitted
+            ? "SELL_INTENT_PERSISTENCE_FAILED"
+            : "SELL_SUBMISSION_REQUIRES_RECONCILIATION",
+          error,
+        })
+      }
+      throw error
+    }
+  }
+}
+
+function createSubmissionDeferredCallback({
+  executionCallbacks,
+  latchUnresolvedSubmission,
+} = {}) {
+  return async (input = {}) => {
+    let callbackError
+    let callbackResult
+    try {
+      callbackResult = await executionCallbacks.onSubmissionDeferred(input)
+    } catch (error) {
+      callbackError = error
+    }
+    if (input.order?.side === "SELL" && input.registered === true) {
+      await latchUnresolvedSubmission({
+        ...input,
+        outcome: "UNKNOWN",
+        reason: input.reason ?? "SOLE_SELL_SUBMISSION_DEFERRED",
+      })
+    }
+    if (callbackError) {
+      throw callbackError
+    }
+    return callbackResult
+  }
+}
+
+function createSubmissionFailureCallback({
+  executionCallbacks,
+  onUnresolvedSubmission,
+} = {}) {
+  const latchUnresolvedSubmission = createUnresolvedSubmissionCallback({
+    onUnresolvedSubmission,
+  })
+  return async (input = {}) => {
+    let callbackError
+    let callbackResult
+    try {
+      callbackResult = await executionCallbacks.onSubmissionFailure(input)
+    } catch (error) {
+      callbackError = error
+    }
+    if (input.outcome !== "REJECTED" || input.order?.side === "SELL") {
+      await latchUnresolvedSubmission(input)
+    }
+    if (callbackError) {
+      throw callbackError
+    }
+    return callbackResult
+  }
+}
+
+function validateSubmitterOptions({
+  legacyPositionReducerAccountingWorkflow,
+  onDurableSubmissionIntent,
+  onDurableSubmissionOutcome,
+  onUnresolvedSubmission,
+  canSubmit,
+  onSellReserved,
+  createClientOrderId,
+} = {}) {
+  if (createClientOrderId !== undefined && typeof createClientOrderId !== "function") {
+    throw new TypeError("createClientOrderId must be a function when supplied")
+  }
+  if (onSellReserved !== undefined && typeof onSellReserved !== "function") {
+    throw new TypeError("onSellReserved must be a function when supplied")
+  }
+  if (typeof legacyPositionReducerAccountingWorkflow?.getExecutionCallbacks !== "function") {
+    throw new TypeError("legacyPositionReducerAccountingWorkflow must expose getExecutionCallbacks")
+  }
+  for (const [name, callback] of Object.entries({
+    onDurableSubmissionIntent,
+    onDurableSubmissionOutcome,
+    onUnresolvedSubmission,
+    canSubmit,
+  })) {
+    if (typeof callback !== "function") {
+      throw new TypeError(`${name} must be a function`)
+    }
+  }
+}
+
+function createLegacyPositionReducerExecutor({
+  broker,
+  legacyPositionReducerAccountingWorkflow,
+  onDurableSubmissionIntent,
+  onDurableSubmissionOutcome,
+  onUnresolvedSubmission,
+  onOrderValidationFailure,
+  canSubmit,
+  onSellReserved,
+  createClientOrderId,
+} = {}) {
+  const executionCallbacks = legacyPositionReducerAccountingWorkflow.getExecutionCallbacks()
+  const durableSubmissionIntent = createDurableSubmissionIntentCallbacks({
+    onDurableSubmissionIntent,
+  })
+  const latchUnresolvedSubmission = createUnresolvedSubmissionCallback({
+    onUnresolvedSubmission,
+  })
+  return makeExecuteStrategyDecision({
+    broker,
+    ...executionCallbacks,
+    onPendingOrder: createPendingOrderCallback({
+      executionCallbacks,
+      onSellReserved,
+      persistBeforeSellReservation: durableSubmissionIntent.persistBeforeSellReservation,
+      latchUnresolvedSubmission,
+    }),
+    onSubmissionDeferred: createSubmissionDeferredCallback({
+      executionCallbacks,
+      latchUnresolvedSubmission,
+    }),
+    onSubmissionFailure: createSubmissionFailureCallback({
+      executionCallbacks,
+      onUnresolvedSubmission,
+    }),
+    onDurableSubmissionIntent: durableSubmissionIntent.onDurableSubmissionIntent,
+    onDurableSubmissionOutcome,
+    onOrderValidationFailure,
+    canSubmit,
+    createClientOrderId,
+  })
+}
+
+function createDefinedLegacyPositionReducerErrorContext({ clientOrderId, positionId, cycleId } = {}) {
+  return Object.fromEntries([
+    ["clientOrderId", clientOrderId],
+    ["positionId", positionId],
+    ["cycleId", cycleId],
+  ].filter(([, value]) => value !== undefined))
+}
+
+function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved } = {}) {
+  return async ({ lifecycleDecision, action, marketMetadata } = {}) => {
+    try {
+      if (lifecycleDecision?.outcome !== "SUBMIT") {
+        return toResult({
+          data: {
+            submitted: false,
+            decision: lifecycleDecision,
+          },
+        })
+      }
+      if (action?.side === "SELL" && typeof onSellReserved !== "function") {
+        throw new LegacyPositionReducerTransitionError({
+          message: "Legacy Position Reducer SELL requires a durable single-cycle reservation callback",
+          code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_RESERVATION_ALLOCATOR_UNAVAILABLE,
+          symbol: marketMetadata?.symbol,
+          stage: "RS_SELL_CYCLE_RESERVATION",
+          operation: "onSellReserved",
+          context: createDefinedLegacyPositionReducerErrorContext({
+            clientOrderId: action?.clientOrderId,
+            positionId: action?.positionId,
+            cycleId: action?.cycleId,
+          }),
+        })
+      }
+      const ownedAction = validateLegacyPositionReducerAction({ action })
+      const result = await execute({
+        decision: {
+          actions: [ownedAction],
+        },
+        marketMetadata,
+      })
+      if (!result.ok) {
+        return result
+      }
+      return toResult({
+        data: {
+          submitted: true,
+          decision: lifecycleDecision,
+          submittedOrders: result.data.submittedOrders,
+        },
+      })
+    } catch (error) {
+      return toResult({ error })
+    }
+  }
+}
+
+/**
+ * Create the Legacy Position Reducer order-submission handler with durable intent and cycle-reservation gates.
+ *
+ * @param {object} options - Broker, ownership, durable-intent, reservation and STOP dependencies.
+ * @returns {Function} Handler that validates and submits an authorized Legacy Position Reducer order action.
+ */
+export function createLegacyPositionReducerOrderSubmitter({
+  broker,
+  legacyPositionReducerAccountingWorkflow,
+  onDurableSubmissionIntent,
+  onDurableSubmissionOutcome,
+  onUnresolvedSubmission,
+  onOrderValidationFailure,
+  canSubmit,
+  onSellReserved,
+  createClientOrderId,
+} = {}) {
+  validateSubmitterOptions({
+    legacyPositionReducerAccountingWorkflow,
+    onDurableSubmissionIntent,
+    onDurableSubmissionOutcome,
+    onUnresolvedSubmission,
+    canSubmit,
+    onSellReserved,
+    createClientOrderId,
+  })
+  const execute = createLegacyPositionReducerExecutor({
+    broker,
+    legacyPositionReducerAccountingWorkflow,
+    onDurableSubmissionIntent,
+    onDurableSubmissionOutcome,
+    onUnresolvedSubmission,
+    onOrderValidationFailure,
+    canSubmit,
+    onSellReserved,
+    createClientOrderId,
+  })
+  return createLegacyPositionReducerSubmissionHandler({
+    execute,
+    onSellReserved,
+  })
+}

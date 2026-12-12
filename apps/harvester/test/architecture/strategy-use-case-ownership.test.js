@@ -5,112 +5,126 @@ import test from "node:test"
 import { fileURLToPath } from "node:url"
 
 const harvesterRoot = fileURLToPath(new URL("../../", import.meta.url))
-const useCasesRoot = path.join(harvesterRoot, "src/use-cases")
-const strategyFolders = [
-  "coin-grabber-aggressive",
-  "coin-grabber-conservative",
-  "recovery-seller",
+const sourceRoot = path.join(harvesterRoot, "src")
+const strategyContexts = [
+  {
+    name: "coin-grabber-aggressive",
+    root: path.join(sourceRoot, "strategies/coin-grabber/aggressive"),
+  },
+  {
+    name: "coin-grabber-conservative",
+    root: path.join(sourceRoot, "strategies/coin-grabber/conservative"),
+  },
+  {
+    name: "legacy-position-reducer",
+    root: path.join(sourceRoot, "strategies/legacy-position-reducer"),
+  },
 ]
-const strategyOwnedRootFilePattern = /^(?:create|submit|update|record|resolve)-(?:aggressive|recovery-seller)-|^recovery-seller-order-callbacks/
-const strategyOwnedRootFileNames = new Set([
-  "create-stop-workflow.js",
-  "submit-grid-buy-plans.js",
-  "submit-grid-sell-plans.js",
-  "update-trading-accounting.js",
-  "create-accounting-workflow.js",
-  "create-action-authorizer.js",
-  "create-order-submitter.js",
-  "create-runtime-evaluator.js",
-  "create-transition-evaluator.js",
-  "record-mixed-sell-reconciled.js",
-  "order-callbacks.js",
-  "resolve-stop.js",
-  "evaluate-transition-for-market.js",
-])
 
-test("strategy-owned use cases live in their explicit strategy bounded contexts", async () => {
-  const rootEntries = await readdir(useCasesRoot, { withFileTypes: true })
-  const misplacedFiles = rootEntries
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".js"))
-    .map((entry) => entry.name)
-    .filter((fileName) => strategyOwnedRootFilePattern.test(fileName) || strategyOwnedRootFileNames.has(fileName.replace(/\.test\.js$/, ".js")))
-    .sort()
-
-  assert.deepEqual(
-    misplacedFiles,
-    [],
-    "Strategy-owned application workflows must not remain at the generic use-case root; move implementations and their direct tests into the canonical strategy bounded contexts while keeping shared workflows strategy-neutral.",
-  )
-
-  for (const strategyFolder of strategyFolders) {
-    const strategyPath = path.join(useCasesRoot, "strategies", strategyFolder)
-    await assert.doesNotReject(
-      () => access(strategyPath),
-      `The canonical strategy application boundary ${strategyFolder} must exist under src/use-cases/strategies/.`,
-    )
+async function listDirectoryNames(directory) {
+  try {
+    const entries = await readdir(directory, { withFileTypes: true })
+    return entries.map((entry) => entry.name).sort()
+  } catch (error) {
+    if (error?.code === "ENOENT") {
+      return null
+    }
+    throw error
   }
+}
+
+test("strategy-owned domain and use-case modules do not remain in generic roots", async () => {
+  const legacyDomainEntries = await listDirectoryNames(path.join(sourceRoot, "domain/strategies"))
+  const legacyUseCaseEntries = await listDirectoryNames(path.join(sourceRoot, "use-cases/strategies"))
+  assert.deepEqual(
+    (legacyDomainEntries ?? []),
+    [],
+    "Strategy identity is owned by src/shared/domain; no strategy implementation or compatibility facade may remain in the generic domain root.",
+  )
+  assert.deepEqual(
+    legacyUseCaseEntries ?? [],
+    [],
+    "Strategy application workflows and direct tests must be owned by src/strategies/<strategy>/use-cases, not a generic use-cases/strategies tree.",
+  )
+})
+
+test("all three strategies own their relevant DDD layers under canonical bounded-context paths", async () => {
+  const missingLayers = []
+  for (const strategy of strategyContexts) {
+    for (const layer of ["domain", "use-cases", "bootstrap"]) {
+      const entries = await listDirectoryNames(path.join(strategy.root, layer))
+      if (entries === null || entries.length === 0) {
+        missingLayers.push(`${strategy.name}/${layer}`)
+      }
+    }
+    try {
+      await access(path.join(strategy.root, "index.js"))
+    } catch {
+      missingLayers.push(`${strategy.name}/index.js`)
+    }
+  }
+  assert.deepEqual(
+    missingLayers,
+    [],
+    "Each strategy must own its relevant domain, use-case, and bootstrap implementation under src/strategies/<strategy>/ and expose one public index.js.",
+  )
 })
 
 test("every production module in a strategy use-case folder has a colocated direct test", async () => {
   const missingTests = []
-
-  for (const strategyFolder of strategyFolders) {
-    const strategyPath = path.join(useCasesRoot, "strategies", strategyFolder)
-    const entries = await readdir(strategyPath, { withFileTypes: true })
-
+  for (const strategy of strategyContexts) {
+    const directory = path.join(strategy.root, "use-cases")
+    const entries = await listDirectoryNames(directory)
+    if (entries === null) {
+      missingTests.push(`${strategy.name}/use-cases (missing bounded-context layer)`)
+      continue
+    }
     for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith(".js") || entry.name.endsWith(".test.js")) {
+      if (!entry.endsWith(".js") || entry.endsWith(".test.js")) {
         continue
       }
-      const testPath = path.join(strategyPath, entry.name.replace(/\.js$/, ".test.js"))
       try {
-        await access(testPath)
+        await access(path.join(directory, entry.replace(/\.js$/, ".test.js")))
       } catch {
-        missingTests.push(path.relative(harvesterRoot, testPath).replaceAll("\\", "/"))
+        missingTests.push(path.relative(harvesterRoot, path.join(directory, entry.replace(/\.js$/, ".test.js"))).replaceAll("\\", "/"))
       }
     }
   }
-
   assert.deepEqual(
     missingTests.sort(),
     [],
-    "Every production module in a strategy use-case bounded context must have a directly colocated .test.js proving its contract; add the missing direct test instead of relying only on distant composition coverage.",
+    "Every strategy use-case production module must have a directly colocated .test.js; missing strategy layers are incomplete, not silently skipped.",
   )
 })
 
 test("strategy-owned filenames rely on their bounded-context folder for strategy identity", async () => {
-  const redundantStrategyNameByFolder = new Map([
+  const redundantNameByStrategy = new Map([
     ["coin-grabber-aggressive", /aggressive/],
     ["coin-grabber-conservative", /conservative/],
-    ["recovery-seller", /recovery-seller/],
+    ["legacy-position-reducer", /legacy-position-reducer|recovery-seller/],
   ])
   const redundantNames = []
-
-  for (const [strategyFolder, redundantNamePattern] of redundantStrategyNameByFolder) {
-    const strategyPath = path.join(useCasesRoot, "strategies", strategyFolder)
-    const entries = await readdir(strategyPath, { withFileTypes: true })
-
+  for (const strategy of strategyContexts) {
+    const directory = path.join(strategy.root, "use-cases")
+    const entries = await listDirectoryNames(directory)
+    if (entries === null) {
+      continue
+    }
     for (const entry of entries) {
-      if (entry.isFile() && redundantNamePattern.test(entry.name)) {
-        redundantNames.push(path.relative(harvesterRoot, path.join(strategyPath, entry.name)).replaceAll("\\", "/"))
+      if (redundantNameByStrategy.get(strategy.name).test(entry)) {
+        redundantNames.push(path.relative(harvesterRoot, path.join(directory, entry)).replaceAll("\\", "/"))
       }
     }
   }
-
   assert.deepEqual(
     redundantNames.sort(),
     [],
-    "The strategy folder already supplies strategy identity; filenames must describe module responsibility without repeating the strategy name.",
+    "The bounded-context folder supplies strategy identity; strategy-specific filenames describe responsibility without repeating it.",
   )
 })
 
-
 test("shared Portfolio workflow delegates strategy capabilities without owning strategy implementation", async () => {
-  const source = await readFile(
-    path.join(useCasesRoot, "create-portfolio-workflow.js"),
-    "utf8",
-  )
-
+  const source = await readFile(path.join(sourceRoot, "use-cases/create-portfolio-workflow.js"), "utf8")
   assert.equal(
     /strategies\/coin-grabber-(?:aggressive|conservative)\//.test(source),
     false,
@@ -121,9 +135,20 @@ test("shared Portfolio workflow delegates strategy capabilities without owning s
     /Aggressive|Conservative/,
     "Strategy-specific accounting, recovery, grid and inventory behavior must be implemented by strategy-owned capabilities.",
   )
+  assert.match(source, /createPortfolioCapabilities/, "The shared workflow must receive strategy-specific capabilities through composition.")
+})
+
+
+test("shared order-event orchestration delegates strategy policy through public adapters", async () => {
+  const source = await readFile(path.join(sourceRoot, "use-cases/order-event-workflow.js"), "utf8")
+  assert.doesNotMatch(
+    source,
+    /\bStrategyId\b|isLegacyPositionReducerStrategyId|resolveAggressiveFillAccounting|reconcileAggressiveGrid(?:Buy|Sell)TerminalOrder|reconcileLegacyPositionReducerTerminalSell|stageLegacyPositionReducerSellExecutionFill/,
+    "The shared order-event workflow must not identify strategies or implement Conservative, Aggressive, or LPR fill/reconciliation policy.",
+  )
   assert.match(
     source,
-    /createPortfolioCapabilities/,
-    "The shared workflow must receive strategy-specific capabilities through composition.",
+    /strategyOrderEventAdapters/,
+    "The shared workflow must dispatch through an injected strategy-neutral adapter registry.",
   )
 })

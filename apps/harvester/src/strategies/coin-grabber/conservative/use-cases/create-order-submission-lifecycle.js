@@ -1,0 +1,494 @@
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { createPositionId } from "../../../../domain/portfolio/position.js"
+import { validateConservativeSubmissionOwnership } from "../domain/submission-ownership.js"
+import {
+  classifySubmissionFailure,
+  refreshFiltersAfterDefiniteBrokerRejection,
+} from "../../../../use-cases/submission-failure-handling.js"
+import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
+import {
+  mapOrderSubmissionDeferredData,
+  mapOrderSubmissionFailedData,
+  mapOrderSubmissionRequestedData,
+  mapOrderSubmittedData,
+} from "../../../../application/events/lifecycle-event-dtos.js"
+import { publishLifecycleEvent } from "../../../../application/events/publish-lifecycle-event.js"
+import { logOrderLifecycle } from "../../../../application/logging/order-lifecycle-log.js"
+
+function resolvePendingOrderOwnership({ order, purpose, ownership } = {}) {
+  const resolvedPurpose = ownership?.purpose ?? purpose ??
+    (order.side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL")
+  return validateConservativeSubmissionOwnership({
+    order,
+    purpose: resolvedPurpose,
+    ownership: {
+      strategyId: ownership?.strategyId ?? StrategyId.COIN_GRABBER,
+      positionId: ownership?.positionId ?? createPositionId({
+        marketId: order.market.id,
+        strategyId: StrategyId.COIN_GRABBER,
+      }),
+      purpose: resolvedPurpose,
+      ...(ownership?.cycleId === undefined ? {} : { cycleId: ownership.cycleId }),
+    },
+  })
+}
+
+function registerPendingOrderOwnership({ state, order, normalizedOwnership } = {}) {
+  state.registry = state.registry.registerPending({
+    order,
+    ownership: normalizedOwnership,
+  }).registry
+  const registeredOwnership = state.registry.getOwnership({
+    clientOrderId: order.clientOrderId,
+  })
+  if (!registeredOwnership) {
+    throw new Error("Pending order registration did not retain its strategy ownership")
+  }
+  return registeredOwnership
+}
+
+async function persistPendingOrderIntent({
+  order,
+  registeredOwnership,
+  publishDurableIntent,
+  pause,
+} = {}) {
+  const persisted = await publishDurableIntent({
+    eventName: HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_REQUESTED,
+    dataResult: mapOrderSubmissionRequestedData({
+      order,
+      ownership: registeredOwnership,
+    }),
+  })
+  if (persisted.ok) {
+    return
+  }
+  const error = persisted.errors?.[0] ??
+    new Error("Order intent was not durably journaled; broker submission was not attempted")
+  await pause({
+    symbol: order.market.symbol,
+    reason: "ORDER_INTENT_NOT_DURABLE",
+    error,
+  })
+  throw error
+}
+
+function createPendingOrderLifecycleHandler({ state, publishDurableIntent, pause, logger } = {}) {
+  return async ({ order, purpose, ownership } = {}) => {
+    if (order.side === "SELL") {
+      state.completedRecoverySellSymbols.delete(order.market.symbol)
+      state.completedRecoverySellOrdersBySymbol.delete(order.market.symbol)
+    }
+    const normalizedOwnership = resolvePendingOrderOwnership({
+      order,
+      purpose,
+      ownership,
+    })
+    const registeredOwnership = registerPendingOrderOwnership({
+      state,
+      order,
+      normalizedOwnership,
+    })
+    try {
+      await persistPendingOrderIntent({
+        order,
+        registeredOwnership,
+        publishDurableIntent,
+        pause,
+      })
+    } catch (error) {
+      const removal = state.registry.removePending({
+        clientOrderId: order.clientOrderId,
+      })
+      if (removal.removed) {
+        state.registry = removal.registry
+      }
+      throw error
+    }
+    logOrderLifecycle({
+      logger,
+      order,
+      ownership: registeredOwnership,
+      status: "PENDING",
+      detail: "Local PENDING registration; Operational State Store intent and broker placement are not yet confirmed",
+    })
+    return {
+      ownership: registeredOwnership,
+    }
+  }
+}
+
+function createAcknowledgedOrderLifecycleHandler({
+  state,
+  eventPublisher,
+  reconcileFilledAcknowledgement,
+  logger,
+} = {}) {
+  return async ({ order }) => {
+    if (order.status === "FILLED") {
+      const registered = state.registry.orders.some(
+        (item) => item.clientOrderId === order.clientOrderId,
+      )
+      if (!registered) {
+        throw new Error("Broker acknowledged an unregistered Harvester order")
+      }
+      state.registry = state.registry.attachAcknowledgedBrokerOrderId({ order }).registry
+    } else {
+      const update = state.registry.applyUpdate({ order })
+      if (update.unknown) {
+        throw new Error("Broker acknowledged an unregistered Harvester order")
+      }
+      state.registry = update.registry
+    }
+    const ownership = state.registry.getOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+      marketId: order.market.id,
+    })
+    publishLifecycleEvent({
+      eventPublisher,
+      eventName: HARVESTER_EVENT_NAMES.ORDER_SUBMITTED,
+      dataResult: mapOrderSubmittedData({
+        order,
+        ownership,
+      }),
+    })
+    const acceptedOrder = state.registry.getOrder({
+      clientOrderId: order.clientOrderId,
+    }) ?? order
+    logOrderLifecycle({
+      logger,
+      order: acceptedOrder,
+      ownership,
+      status: "ACCEPTED",
+    })
+    const reconciliation = await reconcileFilledAcknowledgement({ order })
+    if (!reconciliation.ok) {
+      throw reconciliation.errors?.[0] ?? new Error("FILLED acknowledgement reconciliation failed")
+    }
+  }
+}
+
+function getRecoverySellDeferralPublicationError({ publication } = {}) {
+  if (publication?.ok === true) {
+    return undefined
+  }
+  return publication?.errors?.[0] ?? new Error("Recovery SELL deferral evidence publication failed")
+}
+
+function getRecoverySellDeferralFlushError({ flushed } = {}) {
+  if (flushed?.ok === true && flushed?.durable === true) {
+    return undefined
+  }
+  return flushed?.errors?.[0] ?? new Error("Recovery SELL deferral evidence was not durably journaled")
+}
+
+async function persistRecoverySellDeferralEvidence({ eventPublisher, publication } = {}) {
+  const publicationError = getRecoverySellDeferralPublicationError({ publication })
+  if (publicationError) {
+    return publicationError
+  }
+  if (typeof eventPublisher?.flushWrites !== "function") {
+    return new TypeError("Recovery SELL deferral evidence requires a write-only durable Journal flush capability")
+  }
+  try {
+    return getRecoverySellDeferralFlushError({
+      flushed: await eventPublisher.flushWrites(),
+    })
+  } catch (error) {
+    return error
+  }
+}
+
+function publishDeferredOrderEvidence({ eventPublisher, order, purpose, registered, reason, recoverySell } = {}) {
+  try {
+    const publication = publishSubmissionDeferral({
+      eventPublisher,
+      order,
+      reason: reason ?? "SUBMISSION_NOT_ALLOWED",
+      ...(recoverySell
+        ? {
+          purpose,
+          registered,
+        }
+        : {}),
+    })
+    return { publication }
+  } catch (error) {
+    if (!recoverySell) {
+      throw error
+    }
+    return { publicationError: error }
+  }
+}
+
+function removeDeferredPendingOrder({ state, order, registered } = {}) {
+  if (!registered) {
+    return
+  }
+  const removal = state.registry.removePending({ clientOrderId: order.clientOrderId })
+  if (!removal.removed) {
+    throw new Error("Cannot remove a pending order deferred before broker submission")
+  }
+  state.registry = removal.registry
+}
+
+function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) {
+  return async ({ order, registered, purpose, reason, errors, error } = {}) => {
+    const recoverySell = order.side === "SELL" && purpose === "RECOVERY_SELL"
+    const publicationResult = registered || recoverySell
+      ? publishDeferredOrderEvidence({
+        eventPublisher,
+        order,
+        purpose,
+        registered,
+        reason,
+        recoverySell,
+      })
+      : {}
+    removeDeferredPendingOrder({
+      state,
+      order,
+      registered,
+    })
+    state.deferredEvaluations.add(order.market.symbol)
+    const persistenceError = publicationResult.publicationError ??
+      (recoverySell
+        ? await persistRecoverySellDeferralEvidence({
+          eventPublisher,
+          publication: publicationResult.publication,
+        })
+        : undefined)
+    const intentError = reason === "ORDER_INTENT_NOT_DURABLE"
+      ? error ?? errors?.[0] ?? new Error("Durable order-submission intent was not committed")
+      : undefined
+    const pauseError = intentError ?? persistenceError
+    if (pauseError) {
+      await pause({
+        symbol: order.market.symbol,
+        reason: intentError
+          ? "ORDER_INTENT_NOT_DURABLE"
+          : "RECOVERY_SELL_DEFERRAL_EVIDENCE_PERSISTENCE_FAILED",
+        error: pauseError,
+      })
+    }
+    if (persistenceError) {
+      throw persistenceError
+    }
+  }
+}
+
+function createOrderValidationFailureHandler({ pause } = {}) {
+  return async ({ order, error }) => {
+    await pause({
+      symbol: order.market.symbol,
+      reason: "STRATEGY_ORDER_VALIDATION_FAILED",
+      error,
+    })
+  }
+}
+
+function createSubmissionLifecycleCallbacks({
+  state,
+  publishDurableIntent,
+  pause,
+  eventPublisher,
+  reconcileFilledAcknowledgement,
+  logger,
+} = {}) {
+  return {
+    onSubmissionDeferred: createSubmissionDeferredHandler({
+      state,
+      pause,
+      eventPublisher,
+    }),
+    onPendingOrder: createPendingOrderLifecycleHandler({
+      state,
+      publishDurableIntent,
+      pause,
+      logger,
+    }),
+    onAcknowledgedOrder: createAcknowledgedOrderLifecycleHandler({
+      state,
+      eventPublisher,
+      reconcileFilledAcknowledgement,
+      logger,
+    }),
+    onOrderValidationFailure: createOrderValidationFailureHandler({ pause }),
+  }
+}
+
+function publishSubmissionFailure({ eventPublisher, order, outcome, error }) {
+  publishLifecycleEvent({
+    eventPublisher,
+    eventName: HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_FAILED,
+    dataResult: mapOrderSubmissionFailedData({
+      order,
+      outcome,
+      error,
+    }),
+  })
+}
+
+function handleDefiniteSubmissionRejection({
+  state,
+  order,
+  ownership,
+  logger,
+  definitePostOnlyRejection,
+}) {
+  const removal = state.registry.removePending({ clientOrderId: order.clientOrderId })
+  if (!removal.removed) {
+    throw new Error("Cannot remove a definitively rejected pending order")
+  }
+  state.registry = removal.registry
+  logOrderLifecycle({
+    logger,
+    order,
+    ownership,
+    status: "REJECTED",
+  })
+  if (definitePostOnlyRejection) {
+    state.books.delete(order.market.symbol)
+  }
+  state.deferredEvaluations.add(order.market.symbol)
+}
+
+async function handleUnknownSubmissionFailure({
+  state,
+  order,
+  outcome,
+  submissionError,
+  ownership,
+  logger,
+  pause,
+}) {
+  const unknownResult = state.registry.markUnknown({ clientOrderId: order.clientOrderId })
+  if (!unknownResult.ok) {
+    throw unknownResult.errors[0] ?? new Error("Unable to retain an uncertain submission as UNKNOWN")
+  }
+  state.registry = unknownResult.data.registry
+  const unknownOrder = state.registry.getOrder({ clientOrderId: order.clientOrderId }) ??
+    unknownResult.data.order ?? order
+  logOrderLifecycle({
+    logger,
+    order: unknownOrder,
+    ownership: state.registry.getOwnership({ clientOrderId: order.clientOrderId }) ?? ownership,
+    status: "UNKNOWN",
+  })
+  await pause({
+    symbol: order.market.symbol,
+    reason: `ORDER_SUBMISSION_${outcome}`,
+    error: submissionError,
+  })
+}
+
+function createSubmissionFailureCallbacks({
+  state,
+  pause,
+  eventPublisher,
+  logger,
+  pairs,
+  getCurrentMarketMetadata,
+  refreshMarketMetadata,
+} = {}) {
+  return {
+    onSubmissionFailure: async ({ order, error, errors, outcome }) => {
+      const submissionError = error ?? errors?.[0]
+      const classification = classifySubmissionFailure({
+        order,
+        error: submissionError,
+      })
+      const ownership = state.registry.getOwnership({ clientOrderId: order.clientOrderId })
+      publishSubmissionFailure({
+        eventPublisher,
+        order,
+        outcome: classification.definiteRejection ? "REJECTED" : outcome,
+        error: submissionError,
+      })
+      if (classification.definiteRejection) {
+        handleDefiniteSubmissionRejection({
+          state,
+          order,
+          ownership,
+          logger,
+          definitePostOnlyRejection: classification.definitePostOnlyRejection,
+        })
+        if (classification.definiteFilterRejection) {
+          await refreshFiltersAfterDefiniteBrokerRejection({
+            order,
+            pairs,
+            getCurrentMarketMetadata,
+            refreshMarketMetadata,
+            pause,
+          })
+        }
+        return
+      }
+      await handleUnknownSubmissionFailure({
+        state,
+        order,
+        outcome,
+        submissionError,
+        ownership,
+        logger,
+        pause,
+      })
+    },
+  }
+}
+
+
+function publishSubmissionDeferral({ eventPublisher, order, reason, purpose, registered } = {}) {
+  const dataResult = mapOrderSubmissionDeferredData({
+    order,
+    reason,
+    purpose,
+    registered,
+  })
+  if (dataResult?.ok !== true) {
+    publishLifecycleEvent({
+      eventPublisher,
+      eventName: HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_DEFERRED,
+      dataResult,
+    })
+    throw dataResult?.errors?.[0] ?? new TypeError("Local submission deferral evidence is invalid")
+  }
+  return publishLifecycleEvent({
+    eventPublisher,
+    eventName: HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_DEFERRED,
+    dataResult,
+  })
+}
+
+export function createConservativeOrderSubmissionLifecycle({
+  state,
+  publishDurableIntent,
+  pause,
+  eventPublisher,
+  reconcileFilledAcknowledgement,
+  logger,
+  pairs,
+  getCurrentMarketMetadata,
+  refreshMarketMetadata,
+} = {}) {
+  return {
+    ...createSubmissionLifecycleCallbacks({
+      state,
+      publishDurableIntent,
+      pause,
+      eventPublisher,
+      reconcileFilledAcknowledgement,
+      logger,
+    }),
+    ...createSubmissionFailureCallbacks({
+      state,
+      pause,
+      eventPublisher,
+      logger,
+      pairs,
+      getCurrentMarketMetadata,
+      refreshMarketMetadata,
+    }),
+  }
+}

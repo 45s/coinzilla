@@ -135,6 +135,13 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     evaluateLegacyPositionReducerTransition: options.evaluateLegacyPositionReducerTransition,
     updateTradingAccounting: options.updateTradingAccounting,
     updateAggressiveTradingAccounting: options.updateAggressiveTradingAccounting,
+    resolveAggressiveSellFillAllocations: options.resolveAggressiveSellFillAllocations,
+    createAggressiveStopWorkflow: options.createAggressiveStopWorkflow,
+    createLatestTransitionEvaluator: options.createLatestTransitionEvaluator,
+    strategySubmissionPolicies: options.strategySubmissionPolicies,
+    createLegacyPositionReducerActionAuthorizer: options.createLegacyPositionReducerActionAuthorizer,
+    createLegacyPositionReducerOrderSubmitter: options.createLegacyPositionReducerOrderSubmitter,
+    handleStrategyOrderStatus: options.handleStrategyOrderStatus,
     reconcileAggressiveGridBuyOrderTerminal: options.reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal: options.reconcileAggressiveGridSellOrderTerminal,
     updateLegacyPositionReducerAccounting: options.legacyPositionReducerWorkflow?.applyBuyFill,
@@ -180,5 +187,5 @@ export function createHarvesterTradingEngine(options = {}) {
     aggressivePairs: options.aggressivePairs,
     acceptanceComplete: options.aggressiveAcceptanceComplete,
   })
-  return options.makeConservativeTradingEngine(createHarvesterTradingEngineOptions(options))
+  return options.createHarvesterTradingEngine(createHarvesterTradingEngineOptions(options))
 }

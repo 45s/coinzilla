@@ -1,5 +1,5 @@
 import { addDecimal, assertDecimalString, compareDecimal, subtractDecimal, multiplyDecimal, ensure } from "@coinzilla/utils"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 
 function sumDecimalValues({ items, getValue } = {}) {
   let total = "0"

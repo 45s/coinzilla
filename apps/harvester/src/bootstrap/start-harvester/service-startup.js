@@ -1,5 +1,5 @@
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
-import { conservativeStrategyPolicy } from "../../domain/strategies/conservative/strategy-policy.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
+import { conservativeStrategyPolicy } from "../../strategies/coin-grabber/conservative/index.js"
 import { createStartupExchangeHistorySynchronizer } from "../history/create-startup-exchange-history-synchronizer.js"
 import { synchronizeAccountHistory } from "../../use-cases/synchronize-account-history/index.js"
 import { subscribeToMarketData } from "../subscriptions/subscribe-to-market-data.js"
@@ -8,7 +8,7 @@ import { createStartupReadinessBlockedError, runHarvesterStartupReadinessAudit }
 import { publishInitialUserDataReadiness } from "../operational-state/harvester-operational-state-startup.js"
 import { getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
 import { getSafeStartupErrorCode } from "./readiness.js"
-import { createHarvesterPortfolioWorkflow, initializeHarvesterMarketMetadata } from "./runtime-contexts.js"
+import { createHarvesterPortfolioWorkflow, initializeHarvesterMarketMetadata } from "../../shared/bootstrap/start-harvester-runtime-contexts.js"
 
 const synchronizeStartupExchangeHistory = createStartupExchangeHistorySynchronizer({
   synchronizeAccountHistory,

@@ -8,10 +8,27 @@ import {
 import {
   createManifestCheckpoint,
   parseJsonLines,
-  validateFactInput,
-  validateFactRecord,
+  validateFactInput as validateFactInputWithoutPolicies,
+  validateFactRecord as validateFactRecordWithoutPolicies,
   validateManifestCheckpoint,
 } from "./record-validation.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyFactValidators = createHarvesterStrategyFactValidators()
+const validateFactInput = (options) =>
+  validateFactInputWithoutPolicies({
+    ...options,
+    validateStrategySubmissionOwnership,
+    strategyFactValidators,
+  })
+const validateFactRecord = (options) =>
+  validateFactRecordWithoutPolicies({
+    ...options,
+    validateStrategySubmissionOwnership,
+    strategyFactValidators,
+  })
 
 const SCHEMA_VERSION = 1
 const GENESIS_BODY = {

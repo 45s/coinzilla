@@ -1,8 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, CanonicalOrder, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
-import { projectHarvesterJournalRecovery } from "./project-harvester-journal-recovery-with-deferrals.js"
-import { restoreHarvesterJournalState } from "../../use-cases/restore-harvester-journal-state.js"
+import { projectHarvesterJournalRecovery as projectHarvesterJournalRecoveryWithoutPolicy } from "./project-harvester-journal-recovery-with-deferrals.js"
+import { restoreHarvesterJournalState as restoreHarvesterJournalStateWithoutAdapters } from "../../shared/application/restore-harvester-journal-state.js"
+import { createHarvesterJournalReplayAdapters } from "../../shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import {
   mapExecutionAccountingFailedData,
   mapExecutionInvalidFillData,
@@ -10,9 +12,19 @@ import {
   mapFillAppliedData,
 } from "../../application/events/lifecycle-event-dtos.js"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../../domain/strategies/conservative/recovery-ledger.js"
-import { updateTradingAccounting } from "../../use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js"
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { RecoveryLedger, updateTradingAccounting } from "../../strategies/coin-grabber/conservative/index.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const projectHarvesterJournalRecovery = (options = {}) =>
+  projectHarvesterJournalRecoveryWithoutPolicy({
+    validateStrategySubmissionOwnership,
+    ...options,
+  })
+const restoreHarvesterJournalState = (options = {}) =>
+  restoreHarvesterJournalStateWithoutAdapters({
+    strategyReplayAdapters: createHarvesterJournalReplayAdapters(),
+    ...options,
+  })
 
 const record = (...args) => {
   const [name, data, id = name] = args
@@ -48,6 +60,26 @@ const submitted = (overrides = {}) => record("order.submitted", {
   status: "NEW",
   ...overrides,
 })
+
+const conservativeSubmissionRequested = (overrides = {}) => {
+  const side = overrides.side ?? "BUY"
+  return submissionRequested({
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL",
+    ...overrides,
+  })
+}
+
+const conservativeSubmitted = (overrides = {}) => {
+  const side = overrides.side ?? "BUY"
+  return submitted({
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL",
+    ...overrides,
+  })
+}
 
 const fill = (overrides = {}) => record("execution.fill_applied", {
   fillId: "binance:BTCUSDT:trade-1",
@@ -675,8 +707,8 @@ code: "USDT" }),
 test("projects exact third-asset commission amount and historical quote valuation", () => {
   const result = projectHarvesterJournalRecovery({
     records: [
-      submissionRequested(),
-      submitted(),
+      conservativeSubmissionRequested(),
+      conservativeSubmitted(),
       fill({
         commissions: [{
           amount: "0.0001",
@@ -708,8 +740,8 @@ test("projects exact third-asset commission amount and historical quote valuatio
 test("fails closed when a restored third-asset commission has no historical quote valuation", () => {
   const projection = projectHarvesterJournalRecovery({
     records: [
-      submissionRequested(),
-      submitted(),
+      conservativeSubmissionRequested(),
+      conservativeSubmitted(),
       fill({
         commissions: [{
           amount: "0.0001",
@@ -733,8 +765,8 @@ test("fails closed when a restored third-asset commission has no historical quot
 test("restores a zero third-asset commission without inventing a quote valuation", () => {
   const projection = projectHarvesterJournalRecovery({
     records: [
-      submissionRequested(),
-      submitted(),
+      conservativeSubmissionRequested(),
+      conservativeSubmitted(),
       fill({
         commissions: [{
           amount: "0",
@@ -761,8 +793,8 @@ test("restores a zero third-asset commission without inventing a quote valuation
 test("rejects a commission whose asset code contradicts a known market asset ID", () => {
   const projection = projectHarvesterJournalRecovery({
     records: [
-      submissionRequested(),
-      submitted(),
+      conservativeSubmissionRequested(),
+      conservativeSubmitted(),
       fill({
         commissions: [{
           amount: "0.0001",
@@ -791,8 +823,8 @@ test("rejects a commission whose asset code contradicts a known market asset ID"
 test("fails closed when a positive third-asset commission has a zero historical quote valuation", () => {
   const projection = projectHarvesterJournalRecovery({
     records: [
-      submissionRequested(),
-      submitted(),
+      conservativeSubmissionRequested(),
+      conservativeSubmitted(),
       fill({
         commissions: [{
           amount: "0.0001",
@@ -821,8 +853,8 @@ test("fails closed when a positive third-asset commission has a zero historical 
 test("rejects a third-asset commission valued in an asset other than the market quote asset", () => {
   const projection = projectHarvesterJournalRecovery({
     records: [
-      submissionRequested(),
-      submitted(),
+      conservativeSubmissionRequested(),
+      conservativeSubmitted(),
       fill({
         commissions: [{
           amount: "0.0001",
@@ -949,6 +981,9 @@ function appendAccountingParityFillRecords({ records, fillValue }) {
     type: "LIMIT",
     price: fillValue.price.amount,
     quantity: fillValue.side === "SELL" ? "100" : fillValue.quantity.amount,
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: fillValue.side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL",
   }
   records.push(record("order.submission_requested", {
     ...orderFacts,
@@ -1012,8 +1047,8 @@ restored })
 test("restores third-asset commission facts and historical quote valuation into both accounting projections", () => {
   const projection = projectHarvesterJournalRecovery({
     records: [
-      submissionRequested(),
-      submitted(),
+      conservativeSubmissionRequested(),
+      conservativeSubmitted(),
       fill({
         commissions: [{
           amount: "0.0001",
@@ -1054,6 +1089,9 @@ const completedCycleRecords = Object.freeze([
     price: "100",
     quantity: "0.5",
     status: "PENDING",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: "CONSERVATIVE_BUY",
   }),
   record("order.submitted", {
     clientOrderId: "h-BTCUSDT-buy-1",
@@ -1064,6 +1102,9 @@ const completedCycleRecords = Object.freeze([
     price: "100",
     quantity: "0.5",
     status: "FILLED",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: "CONSERVATIVE_BUY",
   }),
   record("execution.fill_applied", {
     fillId: "binance:BTCUSDT:trade-1",
@@ -1089,6 +1130,9 @@ asset: "BTC" }],
     price: "102.757352941176470588",
     quantity: "0.4896",
     status: "PENDING",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: "CONSERVATIVE_SELL",
   }),
   record("order.submitted", {
     clientOrderId: "h-BTCUSDT-sell-1",
@@ -1099,6 +1143,9 @@ asset: "BTC" }],
     price: "102.757352941176470588",
     quantity: "0.4896",
     status: "FILLED",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: "CONSERVATIVE_SELL",
   }),
   record("execution.fill_applied", {
     fillId: "binance:BTCUSDT:trade-2",
@@ -1516,8 +1563,8 @@ test("accepts a RECONCILED account open-order snapshot with durable Harvester ow
 
 test("restores a partially filled canceled order as a paused strategy market", () => {
   const records = [
-    submissionRequested(),
-    submitted({ status: "PARTIALLY_FILLED" }),
+    conservativeSubmissionRequested(),
+    conservativeSubmitted({ status: "PARTIALLY_FILLED" }),
     fill(),
     record("order.cancel_requested", {
       clientOrderId: "h-BTCUSDT-1",
@@ -2194,6 +2241,9 @@ function createFirstSellThroughRecords() {
     price: "102.75",
     quantity: "0.4",
     status: "PENDING",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: "RECOVERY_SELL",
   })
   records[4] = record("order.submitted", {
     clientOrderId: "h-BTCUSDT-sell-1",
@@ -2204,6 +2254,9 @@ function createFirstSellThroughRecords() {
     price: "102.75",
     quantity: "0.4",
     status: "FILLED",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: "RECOVERY_SELL",
   })
   records[5] = record("execution.fill_applied", {
     fillId: "binance:BTCUSDT:trade-2",
@@ -2246,6 +2299,9 @@ function appendSecondSellThroughOrder({ records }) {
     price: "102.75",
     quantity: "0.0896",
     status: "PENDING",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: "RECOVERY_SELL",
   }))
   records.push(record("order.submitted", {
     clientOrderId: "h-BTCUSDT-sell-2",
@@ -2256,6 +2312,9 @@ function appendSecondSellThroughOrder({ records }) {
     price: "102.75",
     quantity: "0.0896",
     status: "FILLED",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: "RECOVERY_SELL",
   }))
   records.push(record("execution.fill_applied", {
     fillId: "binance:BTCUSDT:trade-3",

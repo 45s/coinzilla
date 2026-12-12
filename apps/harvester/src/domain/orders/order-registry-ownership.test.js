@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Market, Money, Quantity } from "@coinzilla/entities"
 import { OrderRegistry } from "./order-registry.js"
-import { StrategyId } from "../strategies/strategy-ids.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 
 const baseAsset = new Asset({
   id: "asset:ZRO",

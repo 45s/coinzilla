@@ -153,12 +153,12 @@ These capabilities are shared infrastructure, not LPR extraction tasks.
 
 | Function | Current source | LPR decision | Reason / condition |
 |---|---|---|---|
-| `isActiveOrderStatus` | `src/domain/strategies/conservative/state-predicates.js` | Extract candidate | Generic order lifecycle predicate; verify its blocking-status contract against LPR order lifecycle. |
-| `hasActiveOrder` | `src/domain/strategies/conservative/state-predicates.js` | Extract candidate | Market/side duplicate-order predicate; verify strategy ownership filtering before sharing. |
-| `hasActivePosition` | `src/domain/strategies/conservative/state-predicates.js` | Extract candidate | Pure positive-quantity predicate with no CG-specific retained-inventory rule. |
-| `calculateSellFeeRate` | `src/domain/strategies/conservative/sell-fee-rate.js` | Conditional extract | Reuse only if LPR uses the same maker/taker fee-reserve semantics and order-type assumptions. |
-| `calculateInitialBuyPrice` | `src/domain/strategies/conservative/initial-buy-price.js` | Conditional extract | Reuse only if LPR uses the same percentage/tick-rounding rule; do not force CG's BUY pricing into LPR. |
-| `hasOutstandingRecovery` | `src/domain/strategies/conservative/state-predicates.js` | Conditional reuse | Its spent-versus-net-proceeds predicate may fit the LPR recovery tranche, but must receive LPR-tranche values only, never combined legacy basis. |
+| `isActiveOrderStatus` | `src/strategies/coin-grabber/conservative/domain/state-predicates.js` | Extract candidate | Generic order lifecycle predicate; verify its blocking-status contract against LPR order lifecycle. |
+| `hasActiveOrder` | `src/strategies/coin-grabber/conservative/domain/state-predicates.js` | Extract candidate | Market/side duplicate-order predicate; verify strategy ownership filtering before sharing. |
+| `hasActivePosition` | `src/strategies/coin-grabber/conservative/domain/state-predicates.js` | Extract candidate | Pure positive-quantity predicate with no CG-specific retained-inventory rule. |
+| `calculateSellFeeRate` | `src/strategies/coin-grabber/conservative/domain/sell-fee-rate.js` | Conditional extract | Reuse only if LPR uses the same maker/taker fee-reserve semantics and order-type assumptions. |
+| `calculateInitialBuyPrice` | `src/strategies/coin-grabber/conservative/domain/initial-buy-price.js` | Conditional extract | Reuse only if LPR uses the same percentage/tick-rounding rule; do not force CG's BUY pricing into LPR. |
+| `hasOutstandingRecovery` | `src/strategies/coin-grabber/conservative/domain/state-predicates.js` | Conditional reuse | Its spent-versus-net-proceeds predicate may fit the LPR recovery tranche, but must receive LPR-tranche values only, never combined legacy basis. |
 
 Relevant existing Conservative tests located: `state-predicates.test.js`, `sell-fee-rate.test.js`, and `initial-buy-price.test.js`. If LPR-2 exposes a concrete need for one of these capabilities, add/strengthen characterization tests before extracting it; otherwise leave CG source untouched.
 
@@ -166,17 +166,17 @@ Relevant existing Conservative tests located: `state-predicates.test.js`, `sell-
 
 | Function / model | Current source | Why it is not shared |
 |---|---|---|
-| `evaluateConservativeStrategy` | `src/domain/strategies/conservative/strategy.js` | Complete CG policy composition and order-intent rules. |
-| `hasSellableInventory` | `src/domain/strategies/conservative/state-predicates.js` | Defined specifically as inventory above CG's `keepQuantity`. |
-| `calculateRecoverySellPlan` | `src/domain/strategies/conservative/recovery-sell-plan.js` | Uses CG active quantity, `keepQuantity`, pooled recovery cost/proceeds and CG fee-reserve assumptions. |
-| `evaluateRecoveryCompletion` | `src/domain/strategies/conservative/recovery-completion.js` | Owns CG's full-fill, minimum-profit, retained-inventory and constrained-dust completion semantics. |
-| `RecoveryLedger` | `src/domain/strategies/conservative/recovery-ledger.js` | Stores CG-specific recovery-cycle accounting. LPR needs separate attribution and legacy basis semantics. |
+| `evaluateConservativeStrategy` | `src/strategies/coin-grabber/conservative/domain/strategy.js` | Complete CG policy composition and order-intent rules. |
+| `hasSellableInventory` | `src/strategies/coin-grabber/conservative/domain/state-predicates.js` | Defined specifically as inventory above CG's `keepQuantity`. |
+| `calculateRecoverySellPlan` | `src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js` | Uses CG active quantity, `keepQuantity`, pooled recovery cost/proceeds and CG fee-reserve assumptions. |
+| `evaluateRecoveryCompletion` | `src/strategies/coin-grabber/conservative/domain/recovery-completion.js` | Owns CG's full-fill, minimum-profit, retained-inventory and constrained-dust completion semantics. |
+| `RecoveryLedger` | `src/strategies/coin-grabber/conservative/domain/recovery-ledger.js` | Stores CG-specific recovery-cycle accounting. LPR needs separate attribution and legacy basis semantics. |
 
 Relevant tests located include `strategy.test.js`, `recovery-sell-plan.test.js`, `recovery-sell-plan-accounting.test.js`, `recovery-completion.test.js`, and `recovery-completion.dust.test.js`. Preserve these as CG regression coverage; do not rewrite their meaning to fit LPR.
 
 ### Application workflow boundary — do not copy
 
-- `updateTradingAccounting()` in `src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js` commits Portfolio and the Conservative `RecoveryLedger` together. It is not a strategy-neutral accounting function.
+- `updateTradingAccounting()` in `src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js` commits Portfolio and the Conservative `RecoveryLedger` together. It is not a strategy-neutral accounting function.
 - `createPortfolioWorkflow()` in `src/use-cases/create-portfolio-workflow.js` owns serialized fill processing and Conservative recovery-cycle completion/free-inventory behavior. LPR should integrate through an explicit application workflow that coordinates shared Portfolio and LPR attribution; do not fork or bypass the shared Portfolio.
 - The shared Portfolio must support multiple independent Positions for the same market, including strategy-owned Positions. It remains one authoritative accounting aggregate over shared exchange custody; fills update the one correctly identified Position and aggregate Portfolio exactly once. LPR must not fork Portfolio or create duplicate custody.
 
@@ -188,7 +188,7 @@ Relevant tests located include `strategy.test.js`, `recovery-sell-plan.test.js`,
 
 **Deliverable:** independent deterministic LPR domain model and pure calculations, tests first.
 
-**First LPR-2b logical-accounting slice implemented in merged PR #1131:** `src/domain/strategies/recovery-seller/legacy-position.js` now creates the operator-declared logical legacy position, calculates its original average cost once (36 decimal places, rounded away from zero), caps each cycle's configured legacy slice at the remaining quantity, and records the actual legacy quantity sold while preserving the original invested amount and average cost. Focused tests cover the initial basis, fixed basis after disposal, smaller final remainder, exhausted legacy quantity, and invalid inputs.
+**First LPR-2b logical-accounting slice implemented in merged PR #1131:** `src/strategies/legacy-position-reducer/domain/legacy-position.js` now creates the operator-declared logical legacy position, calculates its original average cost once (36 decimal places, rounded away from zero), caps each cycle's configured legacy slice at the remaining quantity, and records the actual legacy quantity sold while preserving the original invested amount and average cost. Focused tests cover the initial basis, fixed basis after disposal, smaller final remainder, exhausted legacy quantity, and invalid inputs.
 
 That PR's original scope was pure logical accounting. Subsequent LPR-2b slices completed verified custody, canonical allocation, terminal reconciliation and application commit boundaries. PR #1515 later registered the production runtime dispatch and engine-owned order submission; the acceptance gate is now open while LPR is enabled by default; each market remains restricted by its own `tradingEnvironment`.
 

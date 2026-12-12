@@ -13,10 +13,10 @@ import {
 import { compareDecimal } from "@coinzilla/utils"
 
 import { Portfolio } from "../../src/domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../../src/domain/strategies/conservative/recovery-ledger.js"
-import { evaluateRecoveryCompletion } from "../../src/domain/strategies/conservative/recovery-completion.js"
-import { StrategyId } from "../../src/domain/strategies/strategy-ids.js"
-import { updateTradingAccounting } from "../../src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js"
+import { RecoveryLedger } from "../../src/strategies/coin-grabber/conservative/domain/recovery-ledger.js"
+import { evaluateRecoveryCompletion } from "../../src/strategies/coin-grabber/conservative/domain/recovery-completion.js"
+import { StrategyId } from "../../src/shared/domain/strategy-ids.js"
+import { updateTradingAccounting } from "../../src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js"
 
 const archive = JSON.parse(
   readFileSync(

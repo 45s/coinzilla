@@ -13,8 +13,8 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { OrderRegistry } from "../../../src/domain/orders/order-registry.js"
-import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
-import { createMixedSellFillAllocation } from "../../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
+import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
+import { createMixedSellFillAllocation } from "../../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js"
 import {
   legacyPositionReducerScenarioRegistry,
   legacyPositionReducerMixedSellPlanningScenarios,
@@ -25,12 +25,12 @@ import { createOrderOwnership } from "../../../src/domain/orders/order-ownership
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../../../src/domain/strategies/recovery-seller/legacy-position.js"
+} from "../../../src/strategies/legacy-position-reducer/domain/legacy-position.js"
 import {
   createMixedSellFillReconciliation,
   stageMixedSellFillAllocation,
-} from "../../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
-import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
+} from "../../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
 
 const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
   resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)

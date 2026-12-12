@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { calculateLegacyPositionReducerProfitability } from "../../src/domain/strategies/recovery-seller/calculate-profitability.js"
+import { calculateLegacyPositionReducerProfitability } from "../../src/strategies/legacy-position-reducer/domain/calculate-profitability.js"
 
 const baseInput = {
   recoveryCostBasis: "10",

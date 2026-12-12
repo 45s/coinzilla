@@ -96,7 +96,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   ],
   subcases: [],
   implementation: [
-    "apps/harvester/src/domain/strategies/recovery-seller/evaluate-buy-decision.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js",
   ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/market-tick/buy-submission/execution.test.js",

@@ -13,20 +13,20 @@ import {
 import { Portfolio } from "../../src/domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../src/domain/orders/order-registry.js"
 import { createOrderOwnership } from "../../src/domain/orders/order-ownership.js"
-import { StrategyId } from "../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../src/shared/domain/strategy-ids.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../../src/domain/strategies/recovery-seller/legacy-position.js"
+} from "../../src/strategies/legacy-position-reducer/domain/legacy-position.js"
 import {
-  createRecoverySellerStopDecision,
-  createRecoverySellerStopState,
-  latchRecoverySellerStop,
-} from "../../src/domain/strategies/recovery-seller/stop-decision.js"
-import { createRecoverySellerCycleState } from "../../src/domain/strategies/recovery-seller/cycle-state.js"
-import { evaluateLegacyPositionReducerSellDecision } from "../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
-import { createRecoverySellerAccountingWorkflow } from "../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
-import { createLegacyPositionReducerTransitionEvaluator } from "../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js"
+  createLegacyPositionReducerStopDecision,
+  createLegacyPositionReducerStopState,
+  latchLegacyPositionReducerStop,
+} from "../../src/strategies/legacy-position-reducer/domain/stop-decision.js"
+import { createLegacyPositionReducerCycleState } from "../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
+import { createLegacyPositionReducerTransitionEvaluator } from "../../src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js"
 
 const symbol = "ZROUSDT"
 const cycleId = "rs-zro-planner-cycle-001"
@@ -189,7 +189,7 @@ function createPlannerWorkflow({ includeExternalSellReservation = false, legacyI
   const buyOrder = createRecoveryBuyOrder()
   const ownership = createOrderOwnership({
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId,
       purpose: "RECOVERY_BUY",
       cycleId,
@@ -201,7 +201,7 @@ function createPlannerWorkflow({ includeExternalSellReservation = false, legacyI
   if (includeExternalSellReservation) {
     orders.push(createExternalSellReservation())
   }
-  const workflow = createRecoverySellerAccountingWorkflow({
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: new Portfolio(),
     initialOrderRegistry: new OrderRegistry({
       orders,
@@ -269,7 +269,7 @@ async function createPlannerScenario({
     quantityStepSize,
     minimumNotional,
   })
-  const stopState = createRecoverySellerStopState()
+  const stopState = createLegacyPositionReducerStopState()
   const snapshot = workflow.getTransitionSnapshot({
     marketMetadata,
     pairConfig,
@@ -284,7 +284,7 @@ async function createPlannerScenario({
   return Object.freeze({
     workflow,
     snapshot,
-    cycleState: createRecoverySellerCycleState({
+    cycleState: createLegacyPositionReducerCycleState({
       cycleId: snapshot.cycleState.cycleId,
       positionId: snapshot.cycleState.positionId,
     }),
@@ -330,7 +330,7 @@ function assertSpecificationZroSellPlan({ snapshot, cycleState, marketMetadata, 
 function createTransitionEvaluator({ snapshot, onSubmit }) {
   const evaluatorSnapshot = Object.freeze({
     ...snapshot,
-    cycleState: createRecoverySellerCycleState({
+    cycleState: createLegacyPositionReducerCycleState({
       cycleId: snapshot.cycleState.cycleId,
       positionId: snapshot.cycleState.positionId,
     }),
@@ -775,9 +775,9 @@ function createWorkflowGateScenarios({ baseScenario, existingOrderScenario }) {
 }
 
 function createWorkflowStopSnapshot({ baseScenario }) {
-  const stoppedState = latchRecoverySellerStop({
-    state: createRecoverySellerStopState(),
-    decision: createRecoverySellerStopDecision({
+  const stoppedState = latchLegacyPositionReducerStop({
+    state: createLegacyPositionReducerStopState(),
+    decision: createLegacyPositionReducerStopDecision({
       explanation: "STOP blocks additional BUY spending only.",
     }),
   })

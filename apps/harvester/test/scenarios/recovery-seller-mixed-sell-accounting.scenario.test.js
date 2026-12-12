@@ -10,20 +10,20 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { OrderRegistry } from "../../src/domain/orders/order-registry.js"
-import { StrategyId } from "../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../src/shared/domain/strategy-ids.js"
 import { Portfolio } from "../../src/domain/portfolio/portfolio.js"
 import { Position } from "../../src/domain/portfolio/position.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../../src/domain/strategies/recovery-seller/legacy-position.js"
-import { createMixedSellFillAllocation } from "../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
+} from "../../src/strategies/legacy-position-reducer/domain/legacy-position.js"
+import { createMixedSellFillAllocation } from "../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js"
 import {
   createMixedSellFillReconciliation,
   reconcileMixedSellFillOrder,
   stageMixedSellFillAllocation,
-} from "../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
-import { applyReconciledMixedSellOrder } from "../../src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.js"
+} from "../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js"
+import { applyReconciledMixedSellOrder } from "../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-accounting.js"
 
 const positionId = "rs-doge-position-001"
 const cycleId = "rs-doge-cycle-001"

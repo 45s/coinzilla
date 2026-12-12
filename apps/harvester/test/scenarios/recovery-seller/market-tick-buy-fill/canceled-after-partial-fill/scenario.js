@@ -97,11 +97,11 @@ export const recoverySellerGraphBuyLifecycle007Scenario = defineScenario({
   implementation: [
     "apps/harvester/src/bootstrap/start-harvester.js",
     "apps/harvester/src/use-cases/create-user-data-event-transition.js",
-    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-event-workflow.js",
-    "apps/harvester/src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.js",
-    "apps/harvester/src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.js",
-    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-submitter.js",
-    "apps/harvester/src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-order-event-workflow.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-unknown-sell-reconciliation-workflow.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-sell-repricing-workflow.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
   ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/canceled-after-partial-fill/execution.test.js",

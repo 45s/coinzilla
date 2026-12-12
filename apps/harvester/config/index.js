@@ -3,7 +3,7 @@ import { OPERATOR_CONTROL_CONFIG } from "./operator-control.js";
 import { CG_COIN_GRABBER_CONFIG } from "./strategies/cg-coin-grabber.js";
 import { LEGACY_POSITION_REDUCER_CONFIG } from "./strategies/legacy-position-reducer.js";
 import { GC_AGGRESSIVE_CONFIG } from "./strategies/gc-aggressive.js";
-import { StrategyId } from "../src/domain/strategies/strategy-ids.js";
+import { StrategyId } from "../src/shared/domain/strategy-ids.js";
 
 export const appConfig = {
   components: {

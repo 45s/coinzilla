@@ -1,4 +1,4 @@
-import { StrategyId } from "../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../src/shared/domain/strategy-ids.js"
 import assert from "node:assert/strict"
 import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
@@ -7,21 +7,40 @@ import test from "node:test"
 import { Asset, CanonicalOrder, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { createPositionId } from "../../src/domain/portfolio/position.js"
 import { Portfolio } from "../../src/domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../../src/domain/strategies/conservative/recovery-ledger.js"
+import { RecoveryLedger } from "../../src/strategies/coin-grabber/conservative/domain/recovery-ledger.js"
 import { createFileOperationalStateStore } from "../../src/infrastructure/operational-state/create-file-store.js"
 import { projectHarvesterOperationalState } from "../../src/infrastructure/operational-state/project-harvester.js"
-import { evaluateRecoveryCompletion } from "../../src/domain/strategies/conservative/recovery-completion.js"
+import { evaluateRecoveryCompletion } from "../../src/strategies/coin-grabber/conservative/domain/recovery-completion.js"
 import { recordConfigurationBaseline } from "../../src/use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../src/use-cases/record-process-started.js"
 import { recordOrderSubmissionIntent } from "../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../src/use-cases/record-order-submission-outcome.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../../src/shared/bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterJournalReplayAdapters } from "../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
 import { recordExecutionFill } from "../../src/use-cases/record-execution-fill.js"
 import { recordOrderCancellationIntent } from "../../src/use-cases/record-order-cancellation-intent.js"
 import { recordOrderCancellationOutcome } from "../../src/use-cases/record-order-cancellation-outcome.js"
-import { recordRecoveryCycleCompleted } from "../../src/use-cases/record-recovery-cycle-completed.js"
-import { recordRecoveryCycleNotCompleted } from "../../src/use-cases/record-recovery-cycle-not-completed.js"
+import { recordRecoveryCycleCompleted } from "../../src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js"
+import { recordRecoveryCycleNotCompleted } from "../../src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js"
 import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../src/use-cases/record-safety-control-facts.js"
-import { restoreHarvesterOperationalState } from "../../src/use-cases/restore-harvester-operational-state.js"
+import { restoreHarvesterOperationalState } from "../../src/shared/application/restore-harvester-operational-state.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyFactValidators = createHarvesterStrategyFactValidators()
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({
+  records,
+  validateStrategySubmissionOwnership,
+})
+const recordIntent = (options) => recordOrderSubmissionIntent({
+  ...options,
+  validateStrategySubmissionOwnership,
+})
+const recordOutcome = (options) => recordOrderSubmissionOutcome({
+  ...options,
+  validateStrategySubmissionOwnership,
+})
 
 const baseAsset = new Asset({ id: "asset:BTC",
 code: "BTC" })
@@ -55,6 +74,8 @@ const createStore = (...storeArguments) => {
   return createFileOperationalStateStore({
     directory,
     runtimeSessionId,
+    validateStrategySubmissionOwnership,
+    strategyFactValidators,
   });
 }
 const initializeProcess = async (store) => {
@@ -94,9 +115,10 @@ async function recordRestartProcessStart({ directory, runtimeSessionId, baseline
 const readCandidate = (...candidateArguments) => {
   const [directory, runtimeSessionId] = candidateArguments;
   return restoreHarvesterOperationalState({
-    projectOperationalState: projectHarvesterOperationalState,
+    projectOperationalState,
     operationalStateStore: createStore(directory, runtimeSessionId),
     marketMetadata: new Map([[market.symbol, { market }]]),
+    strategyReplayAdapters,
   });
 }
 const makeOrder = ({
@@ -181,7 +203,7 @@ price })
         purpose,
       }
     : undefined
-  const intent = await recordOrderSubmissionIntent({ operationalStateStore: store,
+  const intent = await recordIntent({ operationalStateStore: store,
 order: pending,
 purpose,
 ownership })
@@ -191,7 +213,7 @@ side,
 quantity,
 price,
 purpose })
-  const outcome = await recordOrderSubmissionOutcome({
+  const outcome = await recordOutcome({
     operationalStateStore: store,
     order: acknowledged,
     outcome: "ACKNOWLEDGED",
@@ -214,8 +236,20 @@ async function recordCrashBoundaryIntentAndAcknowledgement({ directory, store })
     quantity: "0.05",
     price: "100",
   })
-  const intent = await recordOrderSubmissionIntent({ operationalStateStore: store,
-    order: pending })
+  const ownership = {
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: createPositionId({
+      marketId: market.id,
+      strategyId: StrategyId.COIN_GRABBER,
+    }),
+    purpose: "CONSERVATIVE_BUY",
+  }
+  const intent = await recordIntent({
+    operationalStateStore: store,
+    order: pending,
+    purpose: ownership.purpose,
+    ownership,
+  })
   assert.equal(intent.ok, true, intent.errors?.map(({ message }) => message).join("; "))
   const afterIntent = await readCandidate(directory, "crash-reader-after-intent")
   assert.equal(afterIntent.ok, true, afterIntent.errors?.map(({ message }) => message).join("; "))
@@ -234,10 +268,12 @@ async function recordCrashBoundaryIntentAndAcknowledgement({ directory, store })
     status: "OPEN",
     executedQuantity: "0",
   })
-  const outcome = await recordOrderSubmissionOutcome({
+  const outcome = await recordOutcome({
     operationalStateStore: store,
     order: acknowledged,
     outcome: "ACKNOWLEDGED",
+    purpose: ownership.purpose,
+    ownership,
   })
   assert.equal(outcome.ok, true, outcome.errors?.map(({ message }) => message).join("; "))
   const afterAcknowledgement = await readCandidate(directory, "crash-reader-after-ack")
@@ -478,7 +514,7 @@ async function persistOpenOwnedOrder({ store, clientOrderId, quantity }) {
     quantity,
     price: "100",
   })
-  const intent = await recordOrderSubmissionIntent({
+  const intent = await recordIntent({
     operationalStateStore: store,
     order: pending,
     purpose,
@@ -493,7 +529,7 @@ async function persistOpenOwnedOrder({ store, clientOrderId, quantity }) {
     price: "100",
     status: "OPEN",
   })
-  const outcome = await recordOrderSubmissionOutcome({
+  const outcome = await recordOutcome({
     operationalStateStore: store,
     order: acknowledged,
     outcome: "ACKNOWLEDGED",

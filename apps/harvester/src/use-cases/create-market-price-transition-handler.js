@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createMarketPrice } from "../domain/market-price.js"
 
 function createMarketPriceRefreshTimeoutError({ symbol, timeoutMs } = {}) {

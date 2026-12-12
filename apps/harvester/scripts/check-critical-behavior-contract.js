@@ -26,7 +26,7 @@ function readChangedFiles() {
 
   const output = execFileSync(
     "git",
-    ["diff", "--name-only", "-z", `${baseSha}...${headSha}`],
+    ["diff", "--find-renames", "--diff-filter=ACMRT", "--name-only", "-z", `${baseSha}...${headSha}`],
     {
       cwd: APP_ROOT,
       encoding: "utf8",
@@ -266,8 +266,18 @@ function validateCoverageBaseline({ coverageBaseline, errors }) {
 }
 
 function validateCoverageMetric({ entry, metric, errors }) {
-  const baseline = entry.baseline?.[metric]
   const minimum = entry.minimum?.[metric]
+  if (entry.baselineStatus === "new") {
+    if (entry.baseline !== undefined && entry.baseline !== null) {
+      errors.push(`New critical module ${entry.path} must not claim an unmeasured baseline.`)
+    }
+    if (minimum !== 80) {
+      errors.push(`New critical module ${entry.path} must meet the initial ${metric} coverage floor of 80.00%.`)
+    }
+    return
+  }
+
+  const baseline = entry.baseline?.[metric]
   if (
     !Number.isFinite(baseline) ||
     !Number.isFinite(minimum) ||

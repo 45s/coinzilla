@@ -1,12 +1,25 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   validateOrderCancellationIntentFact,
   validateOrderCancellationOutcomeFact,
-  validateOrderSubmissionIntentFact,
-  validateOrderSubmissionOutcomeFact,
+  validateOrderSubmissionIntentFact as validateOrderSubmissionIntentFactWithoutPolicy,
+  validateOrderSubmissionOutcomeFact as validateOrderSubmissionOutcomeFactWithoutPolicy,
 } from "./validate-operational-state-order-facts.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const validateOrderSubmissionIntentFact = (options) =>
+  validateOrderSubmissionIntentFactWithoutPolicy({
+    ...options,
+    validateStrategySubmissionOwnership,
+  })
+const validateOrderSubmissionOutcomeFact = (options) =>
+  validateOrderSubmissionOutcomeFactWithoutPolicy({
+    ...options,
+    validateStrategySubmissionOwnership,
+  })
 
 const MARKET_ID = "binance:BTCUSDT"
 const COMMON_ORDER_FIELDS = {
@@ -22,12 +35,17 @@ const COMMON_ORDER_FIELDS = {
 function makeSubmissionIntent(overrides = {}) {
   const clientOrderId = "client-order-1"
   const purpose = overrides.purpose ?? null
-  const ownership = purpose === "RECOVERY_SELL" && overrides.strategyId === undefined
-    ? {
-        strategyId: StrategyId.COIN_GRABBER,
-        positionId: "position:cg:test",
+  const ownership = purpose === null || overrides.strategyId !== undefined
+    ? {}
+    : {
+        strategyId: purpose === "RECOVERY_SELL"
+          ? StrategyId.LEGACY_POSITION_REDUCER
+          : StrategyId.COIN_GRABBER,
+        positionId: purpose === "RECOVERY_SELL"
+          ? "position:lpr:test"
+          : "position:cg:test",
+        ...(purpose === "RECOVERY_SELL" ? { cycleId: "cycle:lpr:test" } : {}),
       }
-    : {}
   return {
     factType: "ORDER_SUBMISSION_INTENT",
     factId: `order-submission-intent:${clientOrderId}`,
@@ -46,12 +64,17 @@ function makeSubmissionIntent(overrides = {}) {
 function makeSubmissionOutcome(overrides = {}) {
   const clientOrderId = "client-order-1"
   const purpose = overrides.purpose ?? null
-  const ownership = purpose === "RECOVERY_SELL" && overrides.strategyId === undefined
-    ? {
-        strategyId: StrategyId.COIN_GRABBER,
-        positionId: "position:cg:test",
+  const ownership = purpose === null || overrides.strategyId !== undefined
+    ? {}
+    : {
+        strategyId: purpose === "RECOVERY_SELL"
+          ? StrategyId.LEGACY_POSITION_REDUCER
+          : StrategyId.COIN_GRABBER,
+        positionId: purpose === "RECOVERY_SELL"
+          ? "position:lpr:test"
+          : "position:cg:test",
+        ...(purpose === "RECOVERY_SELL" ? { cycleId: "cycle:lpr:test" } : {}),
       }
-    : {}
   return {
     factType: "ORDER_SUBMISSION_OUTCOME",
     factId: `order-submission-outcome:${clientOrderId}:${overrides.outcome ?? "REJECTED"}`,
@@ -142,7 +165,15 @@ test("rejects malformed order-submission intent identity, fields, classification
     ["unsupported order type", { type: "MARKET" }, /type must be LIMIT/],
     ["zero price", { price: "0" }, /price and quantity must be positive/],
     ["non-canonical quantity", { quantity: "01" }, /price and quantity must be positive/],
-    ["unsupported purpose", { purpose: "MANUAL" }, /purpose/],
+    [
+      "unsupported purpose",
+      {
+        purpose: "MANUAL",
+        strategyId: StrategyId.COIN_GRABBER,
+        positionId: "position:cg:test",
+      },
+      /purpose/,
+    ],
   ]
 
   for (const [description, changes, expectedError] of invalidCases) {
@@ -199,7 +230,15 @@ test("rejects order-submission outcomes with inconsistent identity, amounts, or 
     ["invalid type", { type: "MARKET" }, /type must be LIMIT/],
     ["invalid amount", { price: "0" }, /amounts must be canonical/],
     ["invalid outcome", { outcome: "SENT" }, /classification is unsupported/],
-    ["invalid purpose", { purpose: "MANUAL" }, /purpose/],
+    [
+      "invalid purpose",
+      {
+        purpose: "MANUAL",
+        strategyId: StrategyId.COIN_GRABBER,
+        positionId: "position:cg:test",
+      },
+      /purpose/,
+    ],
     ["unacknowledged order with broker identity", { brokerOrderId: "broker-order-1" }, /PENDING order without broker identity/],
     ["unacknowledged order with non-pending status", { status: "NEW" }, /PENDING order without broker identity/],
     ["unacknowledged order with execution", { executedQuantity: "0.1" }, /PENDING order without broker identity/],

@@ -11,7 +11,7 @@ import {
   multiplyDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
-import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { evaluateScenarioGraphGuard } from "../../../../src/application/scenario-runner/evaluate-scenario-graph-guard.js"
 
 const GRAPH_MARKET_TICK_INTERVAL_MS = 1_000
@@ -191,6 +191,7 @@ function createRuntimeErrorDiagnostic(error) {
   return {
     name: error?.name ?? "Error",
     message: error?.message ?? String(error),
+    stack: error?.stack ?? null,
   }
 }
 
@@ -306,6 +307,9 @@ function createBuyFill({ order, quoteAsset, baseAsset }) {
     tradeId: "hsr-recovery-seller-initial-buy-fill",
     brokerOrderId: order.brokerOrderId,
     clientOrderId: order.clientOrderId,
+    providerInstanceId: order.providerInstanceId,
+    providerType: order.providerType,
+    accountId: order.accountId,
     market: order.market,
     side: "BUY",
     price: new Money({
@@ -836,7 +840,7 @@ function createAssertion({ name, actual, expected }) {
     name,
     actual,
     expected,
-    passed: Object.is(actual, expected),
+    passed: isDeepStrictEqual(actual, expected),
   })
 }
 
@@ -886,8 +890,14 @@ function createRuntimeStateAssertions({ harvester, buyFillResult }) {
     }),
     createAssertion({
       name: "the BUY fill is accepted by the production user-data pipeline",
-      actual: buyFillResult?.ok !== false,
-      expected: true,
+      actual: {
+        ok: buyFillResult?.ok !== false,
+        errors: buyFillResult?.errors?.map((error) => error.message) ?? [],
+      },
+      expected: {
+        ok: true,
+        errors: [],
+      },
     }),
     createAssertion({
       name: "the production user-data queue drained before the next market event",

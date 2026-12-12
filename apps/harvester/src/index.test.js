@@ -11,7 +11,7 @@ import { main as startMain } from "./index.js"
 import { describeProcessError } from "./infrastructure/logging/describe-process-error.js"
 import { prepareOptionalJournal } from "./infrastructure/journal/prepare-optional-journal.js"
 import { UnvalidatedMarketExchangeConstraintsError } from "./domain/market/errors/unvalidated-market-exchange-constraints-error.js"
-import { StrategyId } from "./domain/strategies/strategy-ids.js"
+import { StrategyId } from "./shared/domain/strategy-ids.js"
 
 const disabledJournalService = () => ({
   ready: Promise.resolve({ ok: true,

@@ -12,22 +12,52 @@ import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate
 import { selectPairsForTradingMode,
   resolveRuntimeConfig,
   validateAppConfig } from "../../../../src/domain/app-config.js"
-import { calculateRecoveryFillAccounting } from "../../../../src/domain/strategies/conservative/recovery-fill-accounting.js"
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
-import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
-import { RecoveryLedger } from "../../../../src/domain/strategies/conservative/recovery-ledger.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { createMarketPriceTransitionHandler } from "../../../../src/use-cases/create-market-price-transition-handler.js"
 import { classifySubmissionFailure } from "../../../../src/use-cases/submission-failure-handling.js"
 import { createHarvesterReadinessReport } from "../../../../src/application/operator/create-harvester-readiness-report.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
-import { restoreHarvesterOperationalState } from "../../../../src/use-cases/restore-harvester-operational-state.js"
+import { restoreHarvesterOperationalState } from "../../../../src/shared/application/restore-harvester-operational-state.js"
 import { makeReconcileTerminalOrderFills } from "../../../../src/use-cases/reconcile-terminal-order-fills.js"
-import { evaluateConservativeStrategy } from "../../../../src/domain/strategies/conservative/strategy.js"
 import { executeAdaFullRecoveryCycleScenario } from "./ada-full-cycle.js"
 import { recordOrderSubmissionIntent } from "../../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../../src/use-cases/record-order-submission-outcome.js"
-import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createSubmissionGate } from "../../../../src/shared/application/create-submission-gate.js"
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
+import {
+  calculateRecoveryFillAccounting,
+  createConservativeSubmissionPolicy,
+  evaluateConservativeStrategy,
+  RecoveryLedger,
+} from "../../../../src/strategies/coin-grabber/conservative/index.js"
+import { createHarvesterJournalReplayAdapters } from "../../../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({
+  records,
+  validateStrategySubmissionOwnership,
+})
+const recordIntent = (options = {}) => recordOrderSubmissionIntent({
+  ...options,
+  ownership: options.ownership ?? {
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:conservative-scenario",
+    purpose: options.purpose ?? null,
+  },
+  validateStrategySubmissionOwnership,
+})
+const recordOutcome = (options = {}) => recordOrderSubmissionOutcome({
+  ...options,
+  ownership: options.ownership ?? {
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:conservative-scenario",
+    purpose: options.purpose ?? null,
+  },
+  validateStrategySubmissionOwnership,
+})
 
 const BASE = new Asset({ id: "scenario:BASE",
   code: "BASE" })
@@ -821,6 +851,9 @@ function createAdmissionGate({ portfolio,
   }
   return createSubmissionGate({
     state,
+    strategySubmissionPolicies: {
+      [StrategyId.COIN_GRABBER]: createConservativeSubmissionPolicy(),
+    },
   getAccountSafetyBlocker: () => accountBlocker,
   isShutdownRecoverySubmissionAllowed: () => false,
   isStopping: () => false,
@@ -850,7 +883,7 @@ async function verifyCompletedCycleBuyAdmission({ runId,
     order: { market: MARKET,
       side: "BUY",
       type: "LIMIT_MAKER" },
-    purpose: "STANDING_BUY",
+    purpose: "CONSERVATIVE_BUY",
     ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
   return { completedCycle,
@@ -878,7 +911,7 @@ function createActiveCycleAdmissionEvidence() {
     order: { market: MARKET,
       side: "BUY",
       type: "LIMIT_MAKER" },
-    purpose: "STANDING_BUY",
+    purpose: "CONSERVATIVE_BUY",
     ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
   return { fill,
@@ -1083,7 +1116,7 @@ export async function executeConservativeSafetyScenario({ runId,
     order: { market: MARKET,
   side: "BUY",
   type: "LIMIT_MAKER" },
-  purpose: "STANDING_BUY",
+  purpose: "CONSERVATIVE_BUY",
   ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
   const sell = gate({
@@ -1158,61 +1191,75 @@ export async function executeConservativePersistenceBoundaryScenario({ runId,
   })
 }
 
-export async function executeConservativePersistenceScenario({ runId,
-  signal } = {}) {
-  checkSignal(signal)
-  const store = {
-    async readAll() {
-      return {
-        ok: true,
-  data: {
-          durableWriteSupported: true,
-  records: [],
-  lastCommittedSequence: 0,
-  lastCommittedDigest: "0".repeat(64),
-        },
-      }
-    },
-  }
-  const projection = await projectHarvesterOperationalState({ records: [] })
-  const restored = await restoreHarvesterOperationalState({
-    operationalStateStore: store,
-  marketMetadata: new Map([[MARKET.symbol,
-    MARKET]]),
-  projectOperationalState: projectHarvesterOperationalState,
-  })
+function createConservativePersistenceScenarioResult({ runId, projection, restored } = {}) {
   const actual = {
     projectionSucceeded: projection.ok === true,
-  candidateCreated: restored.ok === true,
-  candidateOnly: restored.data?.candidateOnly,
-  restorationEnabled: restored.data?.restorationEnabled,
-  requiresExchangeReconciliation: restored.data?.requiresExchangeReconciliation,
-  historyCoverageComplete: restored.data?.historyCoverageComplete,
+    candidateCreated: restored.ok === true,
+    candidateOnly: restored.data?.candidateOnly,
+    restorationEnabled: restored.data?.restorationEnabled,
+    requiresExchangeReconciliation: restored.data?.requiresExchangeReconciliation,
+    historyCoverageComplete: restored.data?.historyCoverageComplete,
   }
   const expected = {
     projectionSucceeded: true,
-  candidateCreated: true,
-  candidateOnly: true,
-  restorationEnabled: false,
-  requiresExchangeReconciliation: true,
-  historyCoverageComplete: false,
+    candidateCreated: true,
+    candidateOnly: true,
+    restorationEnabled: false,
+    requiresExchangeReconciliation: true,
+    historyCoverageComplete: false,
   }
   return result({
     runId,
-  output: { offlinePersistence: actual },
-  assertions: [assertion({ name: "durable operational facts create an offline candidate only and never restore a trading runtime",
-  actual,
-  expected })],
-  trace: [
-      { source: "projectHarvesterOperationalState",
-  ok: projection.ok },
-      { source: "restoreHarvesterOperationalState",
-  ok: restored.ok,
-  candidateOnly: restored.data?.candidateOnly },
+    output: { offlinePersistence: actual },
+    assertions: [assertion({
+      name: "a verified durable-fact read creates an offline candidate only and never restores a trading runtime",
+      actual,
+      expected,
+    })],
+    trace: [
+      {
+        source: "projectHarvesterOperationalState",
+        ok: projection.ok,
+      },
+      {
+        source: "restoreHarvesterOperationalState",
+        ok: restored.ok,
+        candidateOnly: restored.data?.candidateOnly,
+      },
     ],
   })
 }
 
+export async function executeConservativePersistenceScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  // HSR deliberately denies filesystem access. The real append-only file store
+  // and crash boundaries are exercised by the direct Operational State tests;
+  // this scenario verifies the production offline-restoration use case through
+  // its already-verified durable-read port.
+  const operationalStateStore = Object.freeze({
+    readAll: async () => ({
+      ok: true,
+      data: {
+        records: Object.freeze([]),
+        durableWriteSupported: true,
+        lastCommittedSequence: 0,
+        lastCommittedDigest: "0".repeat(64),
+      },
+    }),
+  })
+  const projection = projectOperationalState({ records: [] })
+  const restored = await restoreHarvesterOperationalState({
+    operationalStateStore,
+    marketMetadata: new Map([[MARKET.symbol, MARKET]]),
+    projectOperationalState,
+    strategyReplayAdapters,
+  })
+  return createConservativePersistenceScenarioResult({
+    runId,
+    projection,
+    restored,
+  })
+}
 function createRecoveryBuyAccountingState() {
   const fills = [
     createFill({
@@ -1384,7 +1431,7 @@ function createRecoveryReplacementAndAdmission({ portfolio,
     order: { market: MARKET,
       side: "BUY",
       type: "LIMIT_MAKER" },
-    purpose: "STANDING_BUY",
+    purpose: "CONSERVATIVE_BUY",
     ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
   const replacement = evaluateReplacementRecoverySell({ portfolio,
@@ -1456,7 +1503,7 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
 export async function executeConservativeSessionIsolationScenario({ runId,
   signal } = {}) {
   checkSignal(signal)
-  const projection = await projectHarvesterOperationalState({ records: [] })
+  const projection = await projectOperationalState({ records: [] })
   const portfolio = new Portfolio()
   const ledger = RecoveryLedger.empty({ market: MARKET })
   const gate = createAdmissionGate({ portfolio,
@@ -1465,7 +1512,7 @@ export async function executeConservativeSessionIsolationScenario({ runId,
     order: { market: MARKET,
   side: "BUY",
   type: "LIMIT_MAKER" },
-  purpose: "STANDING_BUY",
+  purpose: "CONSERVATIVE_BUY",
   ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
   const actual = {
@@ -1576,22 +1623,22 @@ function createSubmissionPersistenceOrders() {
 async function persistSubmissionLifecycle({ store,
   pendingOrder,
   acknowledgedOrder }) {
-  const intent = await recordOrderSubmissionIntent({
+  const intent = await recordIntent({
     operationalStateStore: store,
     order: pendingOrder,
-    purpose: null,
+    purpose: "CONSERVATIVE_BUY",
   })
   const afterIntent = await store.readAll()
-  const replayedIntent = await recordOrderSubmissionIntent({
+  const replayedIntent = await recordIntent({
     operationalStateStore: store,
     order: pendingOrder,
-    purpose: null,
+    purpose: "CONSERVATIVE_BUY",
   })
-  const outcome = await recordOrderSubmissionOutcome({
+  const outcome = await recordOutcome({
     operationalStateStore: store,
     order: acknowledgedOrder,
     outcome: "ACKNOWLEDGED",
-    purpose: null,
+    purpose: "CONSERVATIVE_BUY",
   })
   const finalState = await store.readAll()
   return { intent,

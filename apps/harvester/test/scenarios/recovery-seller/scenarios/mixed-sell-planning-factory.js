@@ -63,7 +63,7 @@ const mixedSellFillSubcases = [{
   evidence: null,
 }]
 const mixedSellFillImplementation = [
-  "apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js",
+  "apps/harvester/src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js",
   "apps/harvester/src/domain/fills/validate-fill-commissions.js",
   "apps/harvester/src/domain/orders/order-registry.js",
 ]
@@ -118,7 +118,7 @@ export function createMixedSellFillAllocationScenario() {
 
 
 const implementation = [
-  "apps/harvester/src/domain/strategies/recovery-seller/calculate-sell-plan.js",
+  "apps/harvester/src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js",
 ]
 
 export function createSellPlanScenario({ id, name, input, expected, rules }) {
@@ -234,7 +234,7 @@ export function createSpotAllocationScenario({
     ],
     subcases,
     implementation: [
-      "apps/harvester/src/domain/strategies/recovery-seller/legacy-spot-allocation.js",
+      "apps/harvester/src/strategies/legacy-position-reducer/domain/legacy-spot-allocation.js",
     ],
     test: {
       file: testFile,
@@ -637,7 +637,7 @@ const exchangeFilterScenario = {
     evidence: null,
   }],
   implementation: [
-    "apps/harvester/src/domain/strategies/recovery-seller/evaluate-sell-decision.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
   ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js",
@@ -708,7 +708,7 @@ const missingFilterScenario = {
     evidence: null,
   }],
   implementation: [
-    "apps/harvester/src/domain/strategies/recovery-seller/evaluate-sell-decision.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
   ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js",

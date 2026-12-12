@@ -268,3 +268,35 @@ test("rejects critical source modules omitted from declared path boundaries", ()
     "A critical source module must remain inside the declared changed-source enforcement boundaries.",
   )
 })
+
+test("accepts a newly introduced critical module only with the full initial 80% coverage floor", () => {
+  const contract = structuredClone(validContract)
+  const [entry] = contract.moduleCoverage
+  entry.baselineStatus = "new"
+  delete entry.baseline
+  entry.minimum = {
+    lines: 80,
+    branches: 80,
+    functions: 80,
+  }
+
+  const result = validate({ contract })
+
+  assert.deepEqual(result.errors, [], "A new module may use the initial floor only until its first measured coverage baseline is recorded.")
+})
+
+test("rejects a newly introduced critical module with a weakened initial coverage floor", () => {
+  const contract = structuredClone(validContract)
+  const [entry] = contract.moduleCoverage
+  entry.baselineStatus = "new"
+  delete entry.baseline
+  entry.minimum = {
+    lines: 80,
+    branches: 75,
+    functions: 80,
+  }
+
+  const result = validate({ contract })
+
+  assert.ok(result.errors.some((error) => error.includes("initial") && error.includes("80.00%")))
+})

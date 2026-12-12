@@ -14,22 +14,22 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
 import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../src/domain/orders/order-registry.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
   recordLegacySale,
-} from "../../../src/domain/strategies/recovery-seller/legacy-position.js"
+} from "../../../src/strategies/legacy-position-reducer/domain/legacy-position.js"
 import {
   calculateVerifiedLegacySpotAllocation,
   LegacySpotAllocationError,
   LEGACY_SPOT_ALLOCATION_ERROR_CODES,
-} from "../../../src/domain/strategies/recovery-seller/legacy-spot-allocation.js"
-import { createLegacyPositionMap } from "../../../src/domain/strategies/recovery-seller/legacy-accounting-state.js"
+} from "../../../src/strategies/legacy-position-reducer/domain/legacy-spot-allocation.js"
+import { createLegacyPositionMap } from "../../../src/strategies/legacy-position-reducer/domain/legacy-accounting-state.js"
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
-import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
 import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
 import { authorizationCustodyScenarios } from "./registry/index.js"
@@ -459,7 +459,7 @@ export const authorizationCustodyApplicationHandlers = {
     const order = createExternalBuyOrder({
       clientOrderId: input.externalOrderClientId,
     })
-    const workflow = createRecoverySellerAccountingWorkflow({
+    const workflow = createLegacyPositionReducerAccountingWorkflow({
       initialPortfolio: new Portfolio(),
       initialOrderRegistry: new OrderRegistry({
         orders: [order],

@@ -23,7 +23,6 @@ import {
 } from "../application/events/lifecycle-event-dtos.js"
 import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
 import { failureResult, withFailure } from "./recovery-failure.js"
-import { handleLegacyPositionReducerOrderStatus } from "./strategies/recovery-seller/create-order-event-workflow.js"
 
 function hasCurrentProcessOrderIdentity({
   isCurrentProcessClientOrderId,
@@ -817,14 +816,22 @@ async function handleSellFilled({ dependencies, order, symbol, recoveryMode } = 
 }
 
 async function handleOrderStatus({ dependencies, order, symbol, recoveryMode } = {}) {
-  const legacyPositionReducerResult = await handleLegacyPositionReducerOrderStatus({
+  const ownership = dependencies.state.registry.getOwnership?.({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    marketId: order.market.id,
+  })
+  if (ownership?.strategyId && typeof dependencies.handleStrategyOrderStatus !== "function") {
+    throw new TypeError("Strategy-owned order status requires an injected public strategy handler")
+  }
+  const strategyResult = await dependencies.handleStrategyOrderStatus?.({
     dependencies,
     order,
     symbol,
     recoveryMode,
   })
-  if (legacyPositionReducerResult) {
-    return legacyPositionReducerResult
+  if (strategyResult) {
+    return strategyResult
   }
   const handlers = [
     handleOpenSellReplacement,

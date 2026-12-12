@@ -115,11 +115,11 @@ export const scenario = defineScenario({
     relatedCriticalBehaviors: [],
     relatedSourceFiles: [
       "src/bootstrap/harvester-trading-engine-composition.js",
-      "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
+      "src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js",
       "src/use-cases/order-event-workflow.js",
       "src/use-cases/create-portfolio-workflow.js",
       "src/use-cases/record-execution-fill.js",
-      "src/use-cases/record-recovery-cycle-completed.js",
+      "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js",
       "src/infrastructure/operational-state/project-harvester.js",
     ],
     relatedExistingTests: [

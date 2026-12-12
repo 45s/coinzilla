@@ -1,5 +1,5 @@
 import { CanonicalOrder, Fill, Money, Quantity } from "@coinzilla/entities"
-import { multiplyDecimal } from "@coinzilla/utils"
+import { compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 
 function resolvePlaceOrderFailure({
   placeOrderThrow,
@@ -237,7 +237,7 @@ function createCancelOrderHandler({
     canceledOrders.set(order.brokerOrderId, order)
     const executedQuantity = typeof cancelExecutedQuantity === "function"
       ? cancelExecutedQuantity({ order })
-      : cancelExecutedQuantity
+      : cancelExecutedQuantity ?? order.executedQuantity.amount
     const resolvedStatus = typeof cancelOrderStatus === "function"
       ? cancelOrderStatus({ order })
       : cancelOrderStatus
@@ -258,6 +258,49 @@ function createCancelOrderHandler({
   }
 }
 
+function createCancellationFill({
+  cancelWithFill,
+  canceledOrder,
+  orderId,
+  incrementalExecutedQuantity,
+  market,
+  baseAsset,
+  quoteAsset,
+} = {}) {
+  if (!cancelWithFill || !canceledOrder ||
+      compareDecimal({
+        left: incrementalExecutedQuantity,
+        right: "0",
+      }) <= 0) {
+    return []
+  }
+  return [new Fill({
+    tradeId: `recovery-cancel-fill-${canceledOrder.side.toLowerCase()}-${orderId}`,
+    brokerOrderId: orderId,
+    clientOrderId: canceledOrder.clientOrderId,
+    providerInstanceId: canceledOrder.providerInstanceId,
+    providerType: canceledOrder.providerType,
+    accountId: canceledOrder.accountId,
+    market,
+    side: canceledOrder.side,
+    price: canceledOrder.limitPrice,
+    quantity: new Quantity({
+      amount: incrementalExecutedQuantity,
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: multiplyDecimal({
+        left: canceledOrder.limitPrice.amount,
+        right: incrementalExecutedQuantity,
+      }),
+      asset: quoteAsset,
+    }),
+    executedAt: canceledOrder.updatedAt,
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })]
+}
+
 function createGetFillsHandler({
   acknowledgedFillsByOrder,
   canceledOrders,
@@ -272,34 +315,41 @@ function createGetFillsHandler({
 } = {}) {
   return async ({ orderId }) => {
     if (acknowledgedFillsByOrder.has(orderId)) {
-      if (acknowledgedFillsGate) {await acknowledgedFillsGate.promise}
+      if (acknowledgedFillsGate) {
+        await acknowledgedFillsGate.promise
+      }
       const fills = acknowledgedFillsByOrder.get(orderId)
-      return { ok: true,
-        data: typeof fills === "function" ? fills() : fills }
+      return {
+        ok: true,
+        data: typeof fills === "function" ? fills() : fills,
+      }
     }
     const canceledOrder = canceledOrders.get(orderId)
-    const executedQuantity = canceledOrder && (typeof cancelExecutedQuantity === "function"
-      ? cancelExecutedQuantity({ order: canceledOrder })
-      : cancelExecutedQuantity)
-    const cancelFill = cancelWithFill && canceledOrder
-      ? [new Fill({
-        tradeId: `recovery-cancel-fill-${canceledOrder.side.toLowerCase()}-${orderId}`,
-        brokerOrderId: orderId,
-        clientOrderId: canceledOrder.clientOrderId,
-        market,
-        side: canceledOrder.side,
-        price: canceledOrder.limitPrice,
-        quantity: new Quantity({ amount: executedQuantity,
-          asset: baseAsset }),
-        quoteQuantity: new Money({
-          amount: multiplyDecimal({ left: canceledOrder.limitPrice.amount,
-            right: executedQuantity }),
-          asset: quoteAsset,
-        }),
-        commissions: [],
-        commissionStatus: "COMPLETE",
-      })]
-      : []
+    const terminalExecutedQuantity = canceledOrder && (
+      typeof cancelExecutedQuantity === "function"
+        ? cancelExecutedQuantity({ order: canceledOrder })
+        : cancelExecutedQuantity ?? canceledOrder.executedQuantity.amount
+    )
+    const previousExecutedQuantity = canceledOrder?.executedQuantity.amount ?? "0"
+    const incrementalExecutedQuantity = terminalExecutedQuantity !== undefined &&
+      compareDecimal({
+        left: terminalExecutedQuantity,
+        right: previousExecutedQuantity,
+      }) > 0
+      ? subtractDecimal({
+        left: terminalExecutedQuantity,
+        right: previousExecutedQuantity,
+      })
+      : "0"
+    const cancelFill = createCancellationFill({
+      cancelWithFill,
+      canceledOrder,
+      orderId,
+      incrementalExecutedQuantity,
+      market,
+      baseAsset,
+      quoteAsset,
+    })
     return {
       ok: true,
       data: [

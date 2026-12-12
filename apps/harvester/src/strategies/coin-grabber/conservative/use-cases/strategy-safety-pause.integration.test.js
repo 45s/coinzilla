@@ -1,0 +1,1019 @@
+import nodeTest from "node:test"
+import assert from "node:assert/strict"
+import {
+  Asset,
+  CanonicalOrder,
+  Fill,
+  Market,
+  Money,
+  Quantity,
+  TradingRules,
+} from "@coinzilla/entities"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { createPositionId } from "../../../../domain/portfolio/position.js"
+import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
+import { RecoveryLedger, conservativeStrategyPolicy } from "../index.js"
+import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js"
+import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
+import { createSubmissionGate } from "../../../../shared/application/create-submission-gate.js"
+import { createHarnessBroker } from "../../../../../test-support/conservative-trading-engine-harness.js"
+import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
+import { createHarvesterTradingEngine } from "../../../../bootstrap/harvester-runtime-setup.js"
+import { createHarvesterTradingEngine as createSharedHarvesterTradingEngine } from "../../../../shared/bootstrap/create-harvester-trading-engine.js"
+import { createLegacyPositionReducerSubmissionPolicy } from "../../../../strategies/legacy-position-reducer/index.js"
+
+const test = (...[name, ...args]) => nodeTest(
+  `[strategy-safety-pause.integration.test.js] ${name}`,
+  ...args,
+)
+
+const baseAsset = new Asset({
+  id: "doge",
+  code: "DOGE",
+})
+const quoteAsset = new Asset({
+  id: "usdt",
+  code: "USDT",
+})
+const market = new Market({
+  venue: "binance",
+  symbol: "DOGEUSDT",
+  baseAsset,
+  quoteAsset,
+})
+
+function getOwnedTestOrderPurpose({ strategyId, side }) {
+  if (strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
+    return side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
+  }
+  return side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL"
+}
+
+function createOwnedOrderRegistry({ orders } = {}) {
+  return new OrderRegistry({
+    orders,
+    ownerships: orders.map((order) => {
+      const strategyId = order.side === "SELL"
+        ? StrategyId.LEGACY_POSITION_REDUCER
+        : StrategyId.COIN_GRABBER
+      return {
+        clientOrderId: order.clientOrderId,
+        strategyId,
+        positionId: createPositionId({
+          marketId: order.market.id,
+          strategyId,
+        }),
+        purpose: getOwnedTestOrderPurpose({
+          strategyId,
+          side: order.side,
+        }),
+        ...(strategyId === StrategyId.LEGACY_POSITION_REDUCER
+          ? { cycleId: `test-cycle:${order.clientOrderId}` }
+          : {}),
+      }
+    }),
+  })
+}
+const marketMetadata = {
+  market,
+  orderType: "LIMIT_MAKER",
+  supportedOrderTypes: ["LIMIT_MAKER", "LIMIT"],
+  unvalidatedConstraints: [],
+  tradingRules: new TradingRules({
+    market,
+    constraints: [
+      {
+        type: "PRICE_INCREMENT",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: "0.01",
+          asset: quoteAsset,
+        }),
+      },
+      {
+        type: "QUANTITY_INCREMENT",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: "0.1",
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_QUANTITY",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: "0.1",
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_NOTIONAL",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: "5",
+          asset: quoteAsset,
+        }),
+      },
+    ],
+  }),
+}
+
+function createSafetyPauseAppConfig(externalOrdersPolicy = "ignore") {
+  return {
+    strategies: {
+      [StrategyId.COIN_GRABBER]: {
+        enabled: true,
+        settings: {
+          conservative: { enabled: true },
+          aggressive: { enabled: false },
+        },
+        pairs: {
+          DOGEUSDT: {
+            enabled: true,
+            investment: 1000,
+            orderQuantity: 1,
+            keepQuantity: 0.1,
+            minProfit: 0.01,
+            priceStepPercent: 0.05,
+            makerPercent: 0,
+            takerPercent: 0.075,
+            externalOrdersPolicy,
+          },
+        },
+      },
+    },
+  }
+}
+
+function createSafetyPauseBrokerState(options) {
+  return createHarnessBroker({
+    market,
+    baseAsset,
+    quoteAsset,
+    marketMetadata,
+    baseFreeBalance: options.baseFreeBalance ?? "0",
+    quoteFreeBalance: options.quoteFreeBalance ?? "1000",
+    cancelWithFill: options.cancelWithFill ?? false,
+    cancelExecutedQuantity: options.cancelExecutedQuantity,
+    cancelOrderStatus: options.cancelOrderStatus ?? "CANCELED",
+    cancelOrderGate: options.cancelOrderGate,
+    onCancelOrderStarted: options.onCancelOrderStarted,
+    cancelFailure: options.cancelFailure ?? false,
+    cancelThrow: options.cancelThrow ?? false,
+    cancelNotSent: options.cancelNotSent ?? false,
+    getTerminalFills: options.getTerminalFills ?? (() => []),
+  })
+}
+
+function createSafetyPauseStrategyPolicy(options) {
+  return options.strategyPolicy ?? conservativeStrategyPolicy
+}
+
+function createSafetyPauseEventPublisher(eventPublisher) {
+  if (!eventPublisher) {
+    return undefined
+  }
+  return {
+    ...eventPublisher,
+    flush: typeof eventPublisher.flush === "function"
+      ? eventPublisher.flush
+      : async () => ({
+        ok: true,
+        durable: true,
+      }),
+    flushWrites: typeof eventPublisher.flushWrites === "function"
+      ? eventPublisher.flushWrites
+      : async () => ({
+        ok: true,
+        durable: true,
+      }),
+  }
+}
+
+function createSafetyPauseAccounting({ options, brokerState }) {
+  return async ({ fill }) => {
+    if (options.accountingFailure) {
+      return {
+        ok: false,
+        errors: [new Error("unsupported commission asset")],
+      }
+    }
+    if (brokerState.accountedFillIds.has(fill.id)) {
+      return {
+        ok: true,
+        data: {
+          applied: false,
+          duplicate: true,
+        },
+      }
+    }
+    brokerState.accountedFillIds.add(fill.id)
+    brokerState.accountedFills.push(fill)
+    const applied = options.accountingApplied === true
+    return {
+      ok: true,
+      data: {
+        applied,
+        duplicate: !applied,
+      },
+    }
+  }
+}
+
+function createSafetyPauseEngineCallbacks({ options, brokerState, state }) {
+  return {
+    getPortfolio: () => state.currentPortfolio,
+    getRecoveryLedger: () => state.currentRecoveryLedger,
+    getMarketMetadata: () => marketMetadata,
+    getAccountSnapshot: () => brokerState.accountSnapshot,
+    onPause: async ({ reason }) => brokerState.pauses.push(reason),
+    updateTradingAccounting: createSafetyPauseAccounting({
+      options,
+      brokerState,
+    }),
+    completeRecoveryCycle: async ({ marketId }) => {
+      brokerState.completedCycles.push(marketId)
+      return {
+        ok: true,
+        data: options.recoveryCompletion ?? {
+          eligible: true,
+          freeQuantity: "0.1",
+          realizedNetProfit: "1.5",
+        },
+      }
+    },
+  }
+}
+
+function createSafetyPauseEngine({
+    options,
+    brokerState,
+    state,
+  }) {
+  return createHarvesterTradingEngine({
+    createHarvesterTradingEngine: createSharedHarvesterTradingEngine,
+    createLatestTransitionEvaluator,
+    broker: brokerState.broker,
+    userDataState: options.userDataState ?? {
+      ready: true,
+      stopped: false,
+      shutdownRequested: false,
+    },
+    accountSnapshotManagerRef: options.accountSnapshotManagerRef ?? {
+      current: {
+        hasUnownedOpenOrdersForSymbol: options.hasUnownedOpenOrdersForSymbol ?? (() => false),
+        observeExternalOrder: async ({ symbol } = {}) => ({
+          ok: true,
+          data: { symbol },
+        }),
+      },
+    },
+    appConfig: createSafetyPauseAppConfig(options.externalOrdersPolicy),
+    conservativeStrategyPolicy: createSafetyPauseStrategyPolicy(options),
+    hasUnownedOpenOrdersForSymbol: options.hasUnownedOpenOrdersForSymbol ?? (() => false),
+    isMarketPriceFresh: () => true,
+    isMarketBookFresh: () => true,
+    getAdditionalTrackedQuoteCashFlow: () => options.additionalTrackedQuoteCashFlow ?? [],
+    getAdditionalTrackedBaseQuantity: () => options.additionalTrackedBaseQuantity ?? [],
+    canTrade: () => true,
+    isStopping: () => false,
+    eventPublisher: createSafetyPauseEventPublisher(options.eventPublisher),
+    onOperationalStateStrategyMarketPaused: options.onOperationalStateStrategyMarketPaused,
+    onSafetyBlockerRaised: options.onSafetyBlockerRaised,
+    legacyPositionReducerWorkflow: options.legacyPositionReducerWorkflow,
+    initialState: options.initialState,
+    recoveredState: options.recoveredState ?? {
+      journalFills: [],
+      pausedMarkets: [],
+      durablePausedMarkets: [],
+      recoveryManagedPausedMarkets: [],
+      recoveryManagedCancellationClientOrderIds: [],
+      unrequestedTerminalOrderClientIds: [],
+      replacementIntents: [],
+      trailingBuyRepriceIntents: [],
+      completedOrderClientIds: [],
+      trailingBuySymbols: [],
+      orderRegistry: options.initialState?.orderRegistry ?? new OrderRegistry(),
+    },
+    ...createSafetyPauseEngineCallbacks({
+      options,
+      brokerState,
+      state,
+    }),
+  })
+}
+
+async function createSafetyPauseHarness(options = {}) {
+  const brokerState = createSafetyPauseBrokerState(options)
+  const state = {
+    currentPortfolio: options.initialPortfolio ?? new Portfolio(),
+    currentRecoveryLedger: options.initialRecoveryLedger ?? RecoveryLedger.empty({ market }),
+  }
+  const engine = createSafetyPauseEngine({
+    options,
+    brokerState,
+    state,
+  })
+  await engine.processBookTicker({
+    symbol: "DOGEUSDT",
+    bookTicker: {
+      symbol: "DOGEUSDT",
+      bestBidPrice: "0.01",
+      bestBidQuantity: "1",
+      bestAskPrice: "1000",
+      bestAskQuantity: "1",
+      timestamp: 1,
+    },
+  })
+  return {
+    ...brokerState,
+    engine,
+    state,
+  }
+}
+
+function makeOrder({ side, clientOrderId, brokerOrderId, status = "OPEN", quantity = "1", executedQuantity = "0" }) {
+  return new CanonicalOrder({
+    clientOrderId,
+    brokerOrderId,
+    market,
+    side,
+    type: "LIMIT",
+    limitPrice: new Money({
+      amount: "100",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: quantity,
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: executedQuantity,
+      asset: baseAsset,
+    }),
+    status,
+    createdAt: 1,
+    acknowledgedAt: 1,
+    updatedAt: 1,
+    ...(status === "FILLED" ? { completedAt: 2 } : {}),
+  })
+}
+
+function makeLateSellFill({ order, tradeId }) {
+  return new Fill({
+    tradeId,
+    brokerOrderId: order.brokerOrderId,
+    clientOrderId: order.clientOrderId,
+    market,
+    side: "SELL",
+    price: new Money({
+      amount: "100",
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: order.originalQuantity.amount,
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "100",
+      asset: quoteAsset,
+    }),
+    executedAt: 10,
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })
+}
+
+function makeActiveOrders() {
+  return [
+    makeOrder({
+      side: "BUY",
+      clientOrderId: "strategy-pause-buy-one",
+      brokerOrderId: "broker-strategy-pause-buy-one",
+    }),
+    makeOrder({
+      side: "BUY",
+      clientOrderId: "strategy-pause-buy-two",
+      brokerOrderId: "broker-strategy-pause-buy-two",
+    }),
+    makeOrder({
+      side: "SELL",
+      clientOrderId: "strategy-pause-recovery-sell",
+      brokerOrderId: "broker-strategy-pause-recovery-sell",
+    }),
+  ]
+}
+
+function makeEventPublisher({ events, publish = () => ({ ok: true }) } = {}) {
+  return {
+    publish: (event) => {
+      events.push(event)
+      return publish(event)
+    },
+    flush: async () => ({
+      ok: true,
+      durable: true,
+    }),
+    flushWrites: async () => ({
+      ok: true,
+      durable: true,
+    }),
+  }
+}
+
+async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
+  const harness = await createSafetyPauseHarness({
+    initialState: {
+      orderRegistry: createOwnedOrderRegistry({
+        orders: [buyOrder],
+      }),
+    },
+    strategyPolicy: {
+      ...conservativeStrategyPolicy,
+      evaluate: () => {
+        throw new Error("forced strategy evaluation failure")
+      },
+    },
+    cancelThrow: true,
+    onOperationalStateStrategyMarketPaused: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onSafetyBlockerRaised: async (blocker) => {
+      raisedBlockers.push(blocker)
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          record: {
+            data: {
+              blockerId: "strategy-pause-blocker-1",
+            },
+          },
+        },
+      }
+    },
+    eventPublisher: makeEventPublisher({ events: [] }),
+  })
+  assert.equal(
+    harness.engine.getOrderOwnership({ clientOrderId: buyOrder.clientOrderId })?.strategyId,
+    StrategyId.COIN_GRABBER,
+    "The cancellation fixture must preserve canonical Conservative ownership.",
+  )
+  assert.deepEqual(
+    harness.engine.getActiveOrders().map((order) => order.clientOrderId),
+    [buyOrder.clientOrderId],
+    "The owned BUY must be visible to the Conservative cancellation workflow before the failure is injected.",
+  )
+  return harness
+}
+
+async function triggerStrategySafetyPause(harness) {
+  return harness.engine.processMarketPrice({
+    symbol: "DOGEUSDT",
+    priceEvent: {
+      symbol: "DOGEUSDT",
+      price: "100",
+      timestamp: 1,
+    },
+  })
+}
+
+async function getMarketSnapshot(engine) {
+  const result = await engine.getOperatorMarketSnapshots()
+  assert.equal(result.ok, true)
+  return result.data.markets.find(({ symbol }) => symbol === "DOGEUSDT")
+}
+
+async function assertCancellationFillEvidence({ harness, order }) {
+  const history = await harness.broker.getFills({
+    symbol: "DOGEUSDT",
+    orderId: order.brokerOrderId,
+  })
+  assert.equal(history.ok, true)
+  const uniqueFills = new Map(history.data.map((fill) => [fill.id, fill]))
+  const quantity = [...uniqueFills.values()].reduce((...entries) => {
+    const [total, fill] = entries
+    return total + Number(fill.quantity.amount)
+  }, 0)
+  assert.equal(
+    quantity,
+    0.5,
+    "The broker fixture must expose the cancellation-racing BUY fill as cumulative execution evidence.",
+  )
+}
+
+async function assertSafetyPauseCancellationCompleted({
+  harness,
+  buyOne,
+  buyTwo,
+  recoverySell,
+  pauseFacts,
+  pauseError,
+}) {
+  const result = await triggerStrategySafetyPause(harness)
+  await assertCancellationFillEvidence({
+    harness,
+    order: buyOne,
+  })
+  assert.equal(result.ok, false)
+  assert.deepEqual(harness.cancellationIds, [buyOne.brokerOrderId, buyTwo.brokerOrderId])
+  assert.equal(
+    harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyOne.clientOrderId).status,
+    "CANCELED",
+    `First BUY cancellation must reconcile its cumulative execution quantity. cancellations=${JSON.stringify(harness.cancellationIds)} orders=${JSON.stringify(harness.engine.getOrders().map((order) => ({
+      clientOrderId: order.clientOrderId,
+      status: order.status,
+      executedQuantity: order.executedQuantity.amount,
+    })))}`,
+  )
+  assert.equal(
+    harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyTwo.clientOrderId).status,
+    "CANCELED",
+    `Second BUY cancellation must reconcile its cumulative execution quantity. cancellations=${JSON.stringify(harness.cancellationIds)} orders=${JSON.stringify(harness.engine.getOrders().map((order) => ({
+      clientOrderId: order.clientOrderId,
+      status: order.status,
+      executedQuantity: order.executedQuantity.amount,
+    })))}`,
+  )
+  assert.equal(harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === recoverySell.clientOrderId).status, "OPEN")
+  assert.equal(harness.accountedFills.length, 2)
+  assert.deepEqual(pauseFacts, [{
+    symbol: "DOGEUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+    error: pauseError,
+  }])
+
+  const duplicate = await harness.engine.processUserDataEvent({
+    event: {
+      executionType: "TRADE",
+      executedOrder: harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyOne.clientOrderId),
+      fill: harness.accountedFills[0],
+    },
+  })
+  assert.equal(duplicate.ok, true)
+  assert.equal(harness.accountedFills.length, 2)
+  const snapshot = await getMarketSnapshot(harness.engine)
+  assert.equal(snapshot.safetyPauseCancellation.status, "COMPLETE")
+  assert.equal(snapshot.safetyPauseCancellation.canceled, 2)
+  assert.deepEqual(snapshot.safetyPauseCancellation.unresolvedOrders, [])
+}
+
+test("does not cancel Legacy Position Reducer BUY orders during Conservative safety pause", async () => {
+  const lprBuy = makeOrder({
+    side: "BUY",
+    clientOrderId: "strategy-pause-lpr-buy",
+    brokerOrderId: "broker-strategy-pause-lpr-buy",
+  })
+  const lprOwnership = {
+    clientOrderId: lprBuy.clientOrderId,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: createPositionId({
+      marketId: market.id,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    }),
+    purpose: "RECOVERY_BUY",
+    cycleId: "strategy-pause-lpr-cycle",
+  }
+  const harness = await createSafetyPauseHarness({
+    initialState: {
+      orderRegistry: new OrderRegistry({
+        orders: [lprBuy],
+        ownerships: [lprOwnership],
+      }),
+    },
+  })
+
+  assert.equal(
+    harness.engine.getOrderOwnership({
+      clientOrderId: lprBuy.clientOrderId,
+    })?.strategyId,
+    StrategyId.LEGACY_POSITION_REDUCER,
+  )
+  const result = await harness.engine.cancelOwnedBuyOrdersForShutdown()
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(harness.cancellationIds, [])
+  assert.equal(
+    harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === lprBuy.clientOrderId).status,
+    "OPEN",
+  )
+})
+
+test("gates BUYs before canceling only registered BUYs and reconciles cancellation-racing fills once", async () => {
+  const [buyOne, buyTwo, recoverySell] = makeActiveOrders()
+  const events = []
+  const pauseFacts = []
+  const harnessRef = { current: null }
+  const failure = new Error("forced strategy evaluation failure")
+  const harness = await createSafetyPauseHarness({
+    initialState: {
+      orderRegistry: createOwnedOrderRegistry({
+        orders: [buyOne, buyTwo, recoverySell],
+      }),
+    },
+    strategyPolicy: {
+      ...conservativeStrategyPolicy,
+      evaluate: () => {
+        throw failure
+      },
+    },
+    hasUnownedOpenOrdersForSymbol: () => true,
+    externalOrdersPolicy: "ignore",
+    cancelWithFill: true,
+    cancelExecutedQuantity: "0.5",
+    accountingApplied: true,
+    onOperationalStateStrategyMarketPaused: async (fact) => {
+      pauseFacts.push(fact)
+      return {
+        ok: true,
+        data: { durable: true },
+      }
+    },
+    onCancelOrderStarted: () => {
+      assert.deepEqual(harnessRef.current.engine.getPausedMarkets(), ["DOGEUSDT"])
+      assert.ok(events.some((event) => event.name === HARVESTER_EVENT_NAMES.STRATEGY_PAUSED))
+    },
+    eventPublisher: makeEventPublisher({ events }),
+  })
+  harnessRef.current = harness
+
+  await assertSafetyPauseCancellationCompleted({
+    harness,
+    buyOne,
+    buyTwo,
+    recoverySell,
+    pauseFacts,
+    pauseError: failure,
+  })
+})
+
+function createLateRecoverySellEvent({ recoverySell }) {
+  const filledSell = makeOrder({
+    side: "SELL",
+    clientOrderId: recoverySell.clientOrderId,
+    brokerOrderId: recoverySell.brokerOrderId,
+    status: "FILLED",
+    quantity: "1",
+    executedQuantity: "1",
+  })
+  return {
+    eventType: "executionReport",
+    executionType: "TRADE",
+    executedOrder: filledSell,
+    fill: makeLateSellFill({
+      order: filledSell,
+      tradeId: "late-recovery-sell-fill",
+    }),
+  }
+}
+
+test("accounts a late Legacy Position Reducer SELL fill exactly once after safety pause without reopening BUYs", async () => {
+  const [buyOne, buyTwo, recoverySell] = makeActiveOrders()
+  const reconciledSellFills = []
+  const legacyPositionReducerWorkflow = {
+    reconcileTerminalMixedSellFromCanonicalOrder: async ({ order, canonicalFills }) => {
+      assert.equal(order.status, "FILLED")
+      reconciledSellFills.push(...canonicalFills)
+      return {
+        ok: true,
+        data: {
+          profitability: {
+            eligible: true,
+          },
+        },
+      }
+    },
+  }
+  const harness = await createSafetyPauseHarness({
+    legacyPositionReducerWorkflow,
+    initialState: {
+      orderRegistry: createOwnedOrderRegistry({
+        orders: [buyOne, buyTwo, recoverySell],
+      }),
+    },
+    strategyPolicy: {
+      ...conservativeStrategyPolicy,
+      evaluate: () => {
+        throw new Error("force the safety pause before the late SELL report")
+      },
+    },
+    accountingApplied: true,
+    onOperationalStateStrategyMarketPaused: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+  })
+
+  const pauseResult = await triggerStrategySafetyPause(harness)
+  assert.equal(pauseResult.ok, false, "The forced strategy evaluation failure must raise a safety pause.")
+  assert.deepEqual(harness.engine.getPausedMarkets(), ["DOGEUSDT"], "The DOGE safety pause must remain latched after the late SELL report.")
+  assert.deepEqual(harness.cancellationIds, [buyOne.brokerOrderId, buyTwo.brokerOrderId], "The safety pause must cancel only the two current-process-owned BUYs.")
+
+  const event = createLateRecoverySellEvent({
+    recoverySell,
+  })
+  const result = await harness.engine.processUserDataEvent({ event })
+  assert.equal(result.ok, true, `A valid late recovery SELL fill must be accepted after the strategy safety pause: ${JSON.stringify(result)}`)
+  assert.equal(reconciledSellFills.length, 1, "The late recovery SELL fill must be reconciled exactly once.")
+  assert.equal(
+    harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === recoverySell.clientOrderId).status,
+    "FILLED",
+    "The canonical recovery SELL order must reflect its terminal FILLED report.",
+  )
+  assert.deepEqual(harness.engine.getPausedMarkets(), ["DOGEUSDT"], "The DOGE safety pause must remain latched after late-fill accounting.")
+  assert.equal(harness.orders.length, 0, "No new BUY or unrelated order may be submitted while the safety pause remains active.")
+
+  const duplicate = await harness.engine.processUserDataEvent({ event })
+  assert.equal(duplicate.ok, true, "An identical duplicate late SELL report must be accepted as an idempotent delivery.")
+  assert.equal(reconciledSellFills.length, 1, "Duplicate delivery must not reconcile the late SELL fill a second time.")
+  assert.deepEqual(harness.engine.getPausedMarkets(), ["DOGEUSDT"], "Duplicate delivery must not clear the latched DOGE safety pause.")
+  assert.equal(harness.orders.length, 0, "Duplicate delivery must not trigger another strategy order submission.")
+})
+
+test("reports a complete safety pause when there are no owned BUYs", async () => {
+  const harness = await createSafetyPauseHarness({
+    strategyPolicy: {
+      ...conservativeStrategyPolicy,
+      evaluate: () => {
+        throw new Error("forced strategy evaluation failure")
+      },
+    },
+    eventPublisher: makeEventPublisher({
+      events: [],
+    }),
+  })
+  await triggerStrategySafetyPause(harness)
+  assert.deepEqual(harness.cancellationIds, [])
+  const snapshot = await getMarketSnapshot(harness.engine)
+  assert.equal(snapshot.safetyPauseCancellation.status, "COMPLETE")
+  assert.deepEqual(snapshot.safetyPauseCancellation.unresolvedOrders, [])
+})
+
+test("keeps an UNKNOWN owned BUY blocked and raises a durable safety blocker", async () => {
+  const buyOrder = makeOrder({
+    side: "BUY",
+    clientOrderId: "strategy-pause-unknown-buy",
+    brokerOrderId: "broker-strategy-pause-unknown-buy",
+  })
+  const raisedBlockers = []
+  const harness = await createUnknownOwnedBuyHarness({
+    buyOrder,
+    raisedBlockers,
+  })
+
+  await triggerStrategySafetyPause(harness)
+  assert.deepEqual(harness.cancellationIds, [buyOrder.brokerOrderId])
+  assert.equal(harness.engine.getOrders()[0].status, "UNKNOWN")
+  assert.equal(raisedBlockers.length, 1)
+  assert.equal(raisedBlockers[0].scope, "MARKET")
+  assert.equal(raisedBlockers[0].symbol, "DOGEUSDT")
+  assert.equal(raisedBlockers[0].reason, "STRATEGY_SAFETY_PAUSE_INCOMPLETE")
+  const snapshot = await getMarketSnapshot(harness.engine)
+  assert.equal(snapshot.safetyPauseCancellation.status, "INCOMPLETE")
+  assert.deepEqual(
+    snapshot.safetyPauseCancellation.unresolvedOrders.map(({ clientOrderId, brokerOrderId, status }) => ({
+      clientOrderId,
+      brokerOrderId,
+      status,
+    })),
+    [{
+      clientOrderId: buyOrder.clientOrderId,
+      brokerOrderId: buyOrder.brokerOrderId,
+      status: "UNKNOWN",
+    }],
+  )
+  assert.ok(snapshot.blockers.includes("STRATEGY_PAUSE_CANCELLATION_INCOMPLETE"))
+})
+
+test("keeps the BUY gate active when pause fact persistence and publication fail", async () => {
+  const buyOrder = makeOrder({
+    side: "BUY",
+    clientOrderId: "strategy-pause-durability-buy",
+    brokerOrderId: "broker-strategy-pause-durability-buy",
+  })
+  const raisedBlockers = []
+  const events = []
+  const harness = await createSafetyPauseHarness({
+    initialState: {
+      orderRegistry: createOwnedOrderRegistry({
+        orders: [buyOrder],
+      }),
+    },
+    strategyPolicy: {
+      ...conservativeStrategyPolicy,
+      evaluate: () => {
+        throw new Error("forced strategy evaluation failure")
+      },
+    },
+    onOperationalStateStrategyMarketPaused: async () => ({
+      ok: false,
+      errors: [new Error("operational state store unavailable")],
+    }),
+    onSafetyBlockerRaised: async (blocker) => {
+      raisedBlockers.push(blocker)
+      return {
+        ok: true,
+        data: { durable: true },
+      }
+    },
+    eventPublisher: makeEventPublisher({
+      events,
+      publish: (event) => event.name === HARVESTER_EVENT_NAMES.STRATEGY_PAUSED
+        ? {
+          ok: false,
+          errors: [new Error("pause event publication failed")],
+        }
+        : { ok: true },
+    }),
+  })
+
+  await triggerStrategySafetyPause(harness)
+  assert.deepEqual(harness.engine.getPausedMarkets(), ["DOGEUSDT"])
+  assert.deepEqual(harness.cancellationIds, [buyOrder.brokerOrderId])
+  assert.equal(raisedBlockers.length, 1)
+  const snapshot = await getMarketSnapshot(harness.engine)
+  assert.equal(snapshot.safetyPauseCancellation.status, "INCOMPLETE")
+  assert.equal(snapshot.safetyPauseCancellation.pauseFactPersisted, false)
+  assert.equal(snapshot.safetyPauseCancellation.pauseEventPublished, false)
+  assert.ok(snapshot.blockers.includes("STRATEGY_PAUSE_CANCELLATION_INCOMPLETE"))
+})
+
+test("continues Legacy Position Reducer evaluation when the Conservative strategy is safety-paused", async () => {
+  const state = {
+    shutdownBuyGate: false,
+    paused: new Set(["DOGEUSDT"]),
+    durablePausedMarkets: new Set(["DOGEUSDT"]),
+    recoveryManagedPausedMarkets: new Set(),
+    deferredEvaluations: new Set(),
+  }
+  let recoverySellEvaluations = 0
+  const evaluate = createLatestTransitionEvaluator({
+    state,
+    pairs: { DOGEUSDT: { enabled: true } },
+    legacyPositionReducerPairs: { DOGEUSDT: { enabled: true } },
+    hasBlockingOpenOrdersForSymbol: () => false,
+    isStopping: () => false,
+    canTrade: () => true,
+    isMarketPriceFresh: () => true,
+    getCurrentMarketMetadata: () => marketMetadata,
+    evaluateLegacyPositionReducerTransition: async ({ state: recoveryState }) => {
+      assert.ok(recoveryState.paused.has("DOGEUSDT"))
+      recoverySellEvaluations += 1
+      return {
+        ok: true,
+        data: { submitted: true },
+      }
+    },
+  })
+
+  const result = await evaluate({
+    symbol: "DOGEUSDT",
+    priceEvent: {
+      symbol: "DOGEUSDT",
+      price: "100",
+      timestamp: 1,
+    },
+  })
+  assert.equal(result.ok, true)
+  assert.equal(result.data.legacyPositionReducer.submitted, true)
+  assert.equal(recoverySellEvaluations, 1)
+})
+
+function createLprRecoverySellGate() {
+  return createSubmissionGate({
+    state: {
+      shutdownBuyGate: false,
+      paused: new Set(["DOGEUSDT"]),
+      durablePausedMarkets: new Set(["DOGEUSDT"]),
+      recoveryManagedPausedMarkets: new Set(),
+      operatorPausedMarkets: new Set(),
+      volatilityProtection: new Map(),
+      prices: new Map([
+        ["DOGEUSDT", {
+          price: "100",
+          timestamp: 1,
+        }],
+      ]),
+      books: new Map(),
+    },
+    isShutdownRecoverySubmissionAllowed: () => false,
+    isStopping: () => false,
+    hasBlockingOpenOrdersForSymbol: () => false,
+    canTrade: () => true,
+    isMarketPriceFresh: () => true,
+    getVolatilityData: () => ({ ok: false }),
+    isVolatilityProtectionEnabledForSymbol: () => false,
+    isMarketBookFresh: () => true,
+    isPostOnlyOrderCrossing: () => false,
+    strategySubmissionPolicies: {
+      [StrategyId.LEGACY_POSITION_REDUCER]: createLegacyPositionReducerSubmissionPolicy(),
+    },
+  })
+}
+
+function createLprGateRequest({ side, purpose } = {}) {
+  return {
+    order: {
+      market: { symbol: "DOGEUSDT" },
+      side,
+      type: "LIMIT",
+    },
+    purpose,
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr:dogeusdt",
+      cycleId: "cycle-1",
+      purpose,
+    },
+  }
+}
+
+test("allows only purpose-tagged LPR RECOVERY_SELL through the strategy safety BUY gate", () => {
+  const gate = createLprRecoverySellGate()
+  const recoverySell = gate(createLprGateRequest({
+    side: "SELL",
+    purpose: "RECOVERY_SELL",
+  }))
+  const ordinarySell = gate(createLprGateRequest({
+    side: "SELL",
+    purpose: "NORMAL_SELL",
+  }))
+  const recoveryBuy = gate(createLprGateRequest({
+    side: "BUY",
+    purpose: "RECOVERY_BUY",
+  }))
+  assert.equal(recoverySell.allowed, true)
+  assert.equal(ordinarySell.allowed, false)
+  assert.equal(recoveryBuy.allowed, false)
+})
+
+
+test("passes the durable safety blocker callback through Harvester engine composition", async () => {
+  const buyOrder = makeOrder({
+    side: "BUY",
+    clientOrderId: "strategy-pause-composed-blocker",
+    brokerOrderId: "broker-strategy-pause-composed-blocker",
+  })
+  const raisedBlockers = []
+  const harness = await createUnknownOwnedBuyHarness({
+    buyOrder,
+    raisedBlockers,
+  })
+  await triggerStrategySafetyPause(harness)
+  assert.equal(raisedBlockers.length, 1, "The durable safety blocker callback must reach the composed Harvester engine.")
+  assert.equal(raisedBlockers[0].symbol, "DOGEUSDT", "The composed callback must retain the affected market identity.")
+})
+
+test("does not recursively retry a BUY cancellation when its failure raises the strategy safety pause", async () => {
+  const buyOrder = makeOrder({
+    side: "BUY",
+    clientOrderId: "strategy-pause-recursive-cancel",
+    brokerOrderId: "broker-strategy-pause-recursive-cancel",
+  })
+  const raisedBlockers = []
+  const harness = await createUnknownOwnedBuyHarness({
+    buyOrder,
+    raisedBlockers,
+  })
+
+  const result = await harness.engine.cancelOwnedBuyOrdersForShutdown({
+    symbol: "DOGEUSDT",
+    reason: "PROCESS_SHUTDOWN",
+  })
+
+  assert.equal(
+    result.ok,
+    false,
+    `The original unconfirmed cancellation must remain a failure. cancellations=${JSON.stringify(harness.cancellationIds)} orders=${JSON.stringify(harness.engine.getOrders().map((order) => ({
+        clientOrderId: order.clientOrderId,
+        status: order.status,
+      })))}`,
+  )
+  assert.deepEqual(
+    harness.cancellationIds,
+    [buyOrder.brokerOrderId],
+    "A cancellation failure that raises a safety pause must not issue a recursive broker cancellation.",
+  )
+  assert.equal(
+    harness.engine.getOrders()[0].status,
+    "UNKNOWN",
+    "The original unresolved broker outcome must remain explicitly UNKNOWN.",
+  )
+  const retryResult = await harness.engine.cancelOwnedBuyOrdersForShutdown({
+    symbol: "DOGEUSDT",
+    reason: "PROCESS_SHUTDOWN",
+  })
+  assert.equal(retryResult.ok, false, "An unresolved UNKNOWN BUY must remain fail-closed on subsequent shutdown attempts.")
+  assert.deepEqual(
+    harness.cancellationIds,
+    [buyOrder.brokerOrderId],
+    "An UNKNOWN BUY must not be submitted for cancellation again without authoritative reconciliation.",
+  )
+  const snapshot = await getMarketSnapshot(harness.engine)
+  assert.equal(
+    snapshot.safetyPauseCancellation.status,
+    "INCOMPLETE",
+    "The strategy safety pause must remain incomplete while the owned BUY is UNKNOWN.",
+  )
+})

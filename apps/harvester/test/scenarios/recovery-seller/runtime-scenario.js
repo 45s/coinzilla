@@ -16,28 +16,33 @@ import { AccountSnapshot } from "../../../src/domain/account/account-snapshot.js
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
 import { createOrderOwnership } from "../../../src/domain/orders/order-ownership.js"
 import { OrderRegistry } from "../../../src/domain/orders/order-registry.js"
-import { createMixedSellFillAllocation } from "../../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
+import { createMixedSellFillAllocation } from "../../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js"
 import {
   createMixedSellFillReconciliation,
   stageMixedSellFillAllocation,
-} from "../../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
+} from "../../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js"
 import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
-import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterOrderEventAdapters } from "../../../src/shared/bootstrap/create-harvester-order-event-adapters.js"
 import { TRADING_ENVIRONMENTS } from "../../../src/domain/trading-environment.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../../../src/domain/strategies/recovery-seller/legacy-position.js"
-import { createLegacyPositionReducerRuntimeDispatch } from "../../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js"
+} from "../../../src/strategies/legacy-position-reducer/domain/legacy-position.js"
+import { createLegacyPositionReducerRuntimeDispatch } from "../../../src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js"
 import { resolveHarvesterOptions } from "../../../src/bootstrap/config/resolve-harvester-options.js"
-import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
-import { createLegacyPositionReducerActionAuthorizer } from "../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js"
-import { createLegacyPositionReducerOrderSubmitter } from "../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js"
-import { createLegacyPositionReducerStopWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
+import { createLegacyPositionReducerActionAuthorizer } from "../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js"
+import { createLegacyPositionReducerOrderSubmitter } from "../../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js"
+import { createLegacyPositionReducerStopWorkflow } from "../../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
+import { handleLegacyPositionReducerOrderStatus } from "../../../src/strategies/legacy-position-reducer/index.js"
 import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workflow.js"
 import { recordOrderSubmissionIntent } from "../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../src/use-cases/record-order-submission-outcome.js"
 import { legacyPositionReducerScenarioRegistry } from "./registry/index.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
 const SCENARIO_CLIENT_ORDER_ID_FNV_OFFSET_BASIS = 2_166_136_261
 const SCENARIO_CLIENT_ORDER_ID_FNV_PRIME = 16_777_619
@@ -612,10 +617,12 @@ function createRuntimeScenarioSubmitter({
     onDurableSubmissionIntent: (input) => recordOrderSubmissionIntent({
       operationalStateStore,
       ...input,
+      validateStrategySubmissionOwnership,
     }),
     onDurableSubmissionOutcome: (input) => recordOrderSubmissionOutcome({
       operationalStateStore,
       ...input,
+      validateStrategySubmissionOwnership,
     }),
     onUnresolvedSubmission: ({ order, outcome }) => stopWorkflow.latch({
       explanation: `Simulation order submission is unresolved: ${outcome}`,
@@ -1179,13 +1186,7 @@ function createRuntimeScenarioOrderEventWorkflow({
   pauses,
   reconcileLegacyPositionReducerMixedSell,
 }) {
-  return makeOrderEventWorkflow({
-    state: eventState,
-    broker: createRuntimeScenarioEventBroker({ fill }),
-    pairs: {
-      [runtime.market.symbol]: runtime.pairConfig,
-    },
-    eventPublisher: createRuntimeScenarioEventPublisher(),
+  const dependencies = {
     ...createRuntimeScenarioEventAccountingPorts({
       stagedSellFills,
     }),
@@ -1196,6 +1197,27 @@ function createRuntimeScenarioOrderEventWorkflow({
       runtime,
       reconcileLegacyPositionReducerMixedSell,
     }),
+  }
+  const strategyAdapters = createHarvesterOrderEventAdapters({
+    state: eventState,
+    dependencies,
+    recordBuyExecutionFill: dependencies.recordBuyExecutionFill,
+    recordSellExecutionFill: dependencies.recordSellExecutionFill,
+    latchLegacyPositionReducerStop: dependencies.latchLegacyPositionReducerStop,
+  })
+  return makeOrderEventWorkflow({
+    state: eventState,
+    broker: createRuntimeScenarioEventBroker({ fill }),
+    pairs: {
+      [runtime.market.symbol]: runtime.pairConfig,
+    },
+    eventPublisher: createRuntimeScenarioEventPublisher(),
+    ...dependencies,
+    strategyOrderEventAdapters: strategyAdapters.byStrategyId,
+    defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
+    handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
+    reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
+    latchStrategyStop: dependencies.latchLegacyPositionReducerStop,
   })
 }
 function isExpectedTerminalReconciliationPersistenceFailure({

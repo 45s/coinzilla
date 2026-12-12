@@ -1,4 +1,4 @@
-import { StrategyId } from "../strategies/strategy-ids.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
@@ -131,18 +131,7 @@ strategyId: StrategyId.COIN_GRABBER })
   assert.equal(valuedPosition.quoteNetCashFlow.amount, "-200.02", "A reliably valued third-asset fee must be included in BUY quote cash flow.")
 })
 
-test("failed fill transitions preserve the complete Position snapshot", () => {
-  const funded = Position.empty({ market,
-strategyId: StrategyId.COIN_GRABBER }).applyFill({
-    fill: makeFill({
-      quantity: "10",
-      quoteQuantity: "1",
-      price: "0.1",
-      tradeId: "funding-fill",
-    }),
-strategyId: StrategyId.COIN_GRABBER
-  })
-  const originalValue = funded.value
+function createPositionFailureCases() {
   const failureCases = [
     {
       name: "SELL overdraw",
@@ -196,19 +185,50 @@ asset: quoteAsset }) }),
       error: /complete commission data/,
     },
   ]
+  return failureCases
+}
 
-  for (const { name, fill, error } of failureCases) {
-    assert.throws(
-      () => funded.applyFill({ fill,
-strategyId: StrategyId.COIN_GRABBER }),
-      error,
-      `The ${name} failure must be rejected before changing Position state.`,
-    )
-    assert.deepEqual(
-      funded.value,
+function assertPositionFailurePreservesSnapshot({
+      funded,
       originalValue,
-      `The ${name} failure must preserve every Position field and the accepted accounting snapshot.`,
-    )
+      failureCase,
+    }) {
+  const { name, fill, error } = failureCase
+  assert.throws(
+    () => funded.applyFill({
+      fill,
+      strategyId: StrategyId.COIN_GRABBER,
+    }),
+    error,
+    `The ${name} failure must be rejected before changing Position state.`,
+  )
+  assert.deepEqual(
+    funded.value,
+    originalValue,
+    `The ${name} failure must preserve every Position field and the accepted accounting snapshot.`,
+  )
+}
+
+test("failed fill transitions preserve the complete Position snapshot", () => {
+  const funded = Position.empty({
+    market,
+    strategyId: StrategyId.COIN_GRABBER,
+  }).applyFill({
+    fill: makeFill({
+      quantity: "10",
+      quoteQuantity: "1",
+      price: "0.1",
+      tradeId: "funding-fill",
+    }),
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const originalValue = funded.value
+  for (const failureCase of createPositionFailureCases()) {
+    assertPositionFailurePreservesSnapshot({
+      funded,
+      originalValue,
+      failureCase,
+    })
   }
 })
 
@@ -348,7 +368,7 @@ strategyId: StrategyId.COIN_GRABBER })
 })
 
 
-test("conserves total base inventory across BUY fills, free allocation, and SELL fees", () => {
+function createInventoryConservationSnapshots() {
   const firstBuy = Position.empty({ market,
 strategyId: StrategyId.COIN_GRABBER }).applyFill({
     fill: makeFill({
@@ -398,24 +418,44 @@ asset: quoteAsset }) }),
     }),
 strategyId: StrategyId.COIN_GRABBER
   })
+  return {
+    firstBuy,
+    afterAllocation,
+    afterSecondBuy,
+    afterSell,
+  }
+}
 
+function assertFirstBuyInventory({ firstBuy }) {
   assert.equal(firstBuy.baseQuantity.amount, "99.75", "The first BUY must add executed base less its 0.25 base commission.")
   assert.equal(firstBuy.freeBaseQuantity.amount, "0", "A BUY must not allocate any quantity to retained inventory.")
   assert.equal(firstBuy.totalBaseQuantity.amount, "99.75", "Total holdings after the first BUY must equal its fee-adjusted executed quantity.")
   assert.equal(firstBuy.spent.amount, "10.02", "The first BUY recovery cost must include its 0.02 quote commission.")
   assert.equal(firstBuy.quoteNetCashFlow.amount, "-10.02", "The first BUY quote cash flow must include its quote commission.")
+}
+
+function assertAllocatedInventory({ afterAllocation }) {
+
 
   assert.equal(afterAllocation.baseQuantity.amount, "98.5", "Free allocation must subtract exactly 1.25 from active inventory.")
   assert.equal(afterAllocation.freeBaseQuantity.amount, "1.25", "Free allocation must add exactly 1.25 to retained inventory.")
   assert.equal(afterAllocation.totalBaseQuantity.amount, "99.75", "Moving inventory to the free bucket must conserve total base holdings.")
   assert.equal(afterAllocation.spent.amount, "10.02", "Free allocation must not change the completed BUY cost basis.")
   assert.equal(afterAllocation.quoteNetCashFlow.amount, "-10.02", "Free allocation must not create quote cash flow.")
+}
+
+function assertSecondBuyInventory({ afterSecondBuy }) {
+
 
   assert.equal(afterSecondBuy.baseQuantity.amount, "118.45", "The second BUY must add 19.95 net base while preserving the previously retained inventory.")
   assert.equal(afterSecondBuy.freeBaseQuantity.amount, "1.25", "A later BUY must not consume or change previously retained free inventory.")
   assert.equal(afterSecondBuy.totalBaseQuantity.amount, "119.7", "Total holdings must include both active and retained inventory after the second BUY.")
   assert.equal(afterSecondBuy.spent.amount, "12.03", "Accumulated BUY cost must include both quote commissions exactly once.")
   assert.equal(afterSecondBuy.quoteNetCashFlow.amount, "-12.03", "Accumulated BUY quote cash flow must equal the two gross costs plus quote commissions.")
+}
+
+function assertSoldInventory({ afterSell, firstBuy, afterAllocation }) {
+
 
   assert.equal(afterSell.baseQuantity.amount, "0", "The SELL must consume the entire active quantity including its 0.05 base commission.")
   assert.equal(afterSell.freeBaseQuantity.amount, "1.25", "The SELL must leave all retained free inventory untouched.")
@@ -425,8 +465,15 @@ strategyId: StrategyId.COIN_GRABBER
 
   assert.equal(firstBuy.totalBaseQuantity.amount, "99.75", "Later immutable Position transitions must not change the original post-BUY snapshot.")
   assert.equal(afterAllocation.totalBaseQuantity.amount, "99.75", "Later fills must not mutate the immutable post-allocation snapshot.")
-})
+}
 
+test("conserves total base inventory across BUY fills, free allocation, and SELL fees", () => {
+  const snapshots = createInventoryConservationSnapshots()
+  assertFirstBuyInventory(snapshots)
+  assertAllocatedInventory(snapshots)
+  assertSecondBuyInventory(snapshots)
+  assertSoldInventory(snapshots)
+})
 
 const makeSellAllocation = ({
   grossBaseQuantity = "2",

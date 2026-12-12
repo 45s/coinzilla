@@ -41,7 +41,7 @@ function createProductionBuyFillDsrExecutionContract({ input }) {
 
 const implementation = [
   "apps/harvester/src/bootstrap/start-harvester.js",
-  "apps/harvester/src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
+  "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
   "apps/harvester/src/domain/portfolio/portfolio.js",
   "apps/harvester/src/domain/orders/order-ownership.js",
 ]

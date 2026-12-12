@@ -3,7 +3,7 @@ import { auditRecoveredTradeHistory } from "./audit-recovered-trade-history.js"
 import { AccountSnapshot } from "../domain/account/account-snapshot.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { addDecimal, assertDecimalString, compareDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 
 function addAmount({ amounts, asset, amount }) {

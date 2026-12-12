@@ -2,9 +2,9 @@ import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import * as shared from "../../test/bootstrap/start-harvester-test-support.js"
 import { Commission } from "@coinzilla/entities"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createOrderOwnership } from "../domain/orders/order-ownership.js"
-import { createLegacyPosition, createLegacyPositionAccounting } from "../domain/strategies/recovery-seller/legacy-position.js"
+import { createLegacyPosition, createLegacyPositionAccounting } from "../strategies/legacy-position-reducer/domain/legacy-position.js"
 import { createPositionId } from "../domain/portfolio/position.js"
 import { resolveBinanceProviderIdentity } from "../domain/provider-identity.js"
 import { createHarvesterPortfolioContext, createHarvesterStartupContext } from "./start-harvester.js"
@@ -14,6 +14,11 @@ import {
   isAuthenticatedLocalOperatorIdentity,
 } from "../infrastructure/security/local-operator-identity.js"
 import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyFactValidators = createHarvesterStrategyFactValidators()
 
 const { Balance, CanonicalOrder, Fill, Money, Quantity, TradingRules, multiplyDecimal, waitForTestSignal, appConfig, createMarketMetadata, createOpenOrderSnapshot, createBinanceCapabilities, createBroker, createLegacyPositionReducerStopWorkflow, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, makeVolatilityReadyBroker, createTwoMarketStartupConfig, binanceEnv, startHarvesterForTest, createFill } = shared
 const { mkdtemp, rm, os, path, createFileOperationalStateStore } = shared
@@ -88,6 +93,8 @@ async function createResolvedAccountBlockerRestartStore({ directory, store, conf
     restartStore: createFileOperationalStateStore({
       directory,
       runtimeSessionId: "account-blocker-restart-session",
+      validateStrategySubmissionOwnership,
+      strategyFactValidators,
     }),
     blockerId,
   }
@@ -98,6 +105,8 @@ async function createRsOnlyOperationalStateStore() {
   const store = createFileOperationalStateStore({
     directory,
     runtimeSessionId: "rs-only-startup-session",
+      validateStrategySubmissionOwnership,
+      strategyFactValidators,
   })
   const initialized = await store.initialize()
   assert.equal(initialized.ok, true, "LPR-only startup requires an initialized durable operational-state store")

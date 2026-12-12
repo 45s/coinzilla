@@ -1,5 +1,5 @@
 import { ensureHarvesterMarketDataProviderIdentities } from "./runtime/market-data-provider-identities.js"
-import { createHarvesterPortfolioContext } from "./portfolio/create-harvester-portfolio-context.js"
+import { createHarvesterPortfolioContext } from "../shared/bootstrap/create-harvester-portfolio-context.js"
 import {
   connectHarvesterRuntimeBroker,
   createHarvesterReadinessInputs,
@@ -12,7 +12,7 @@ import {
   createHarvesterTradingEngineActivator,
   createHarvesterUserDataEventRuntime,
   createHarvesterUserDataRecoveryRuntime,
-} from "./start-harvester/runtime-contexts.js"
+} from "../shared/bootstrap/start-harvester-runtime-contexts.js"
 import { reportHarvesterStartupFailure } from "./start-harvester/service-startup.js"
 import { createHarvesterMarketDataLifecycle } from "./start-harvester/market-data-lifecycle.js"
 import { createHarvesterRuntimeStop, startHarvesterServices } from "./start-harvester/shutdown-lifecycle.js"

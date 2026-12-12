@@ -127,7 +127,7 @@ export const recoverySellerProfitabilityAllGatesScenario = defineScenario({
     },
   ],
   implementation: [
-    "apps/harvester/src/domain/strategies/recovery-seller/calculate-profitability.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/domain/calculate-profitability.js",
   ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/profitability/all-gates/execution.test.js",

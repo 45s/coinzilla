@@ -7,11 +7,14 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
-import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
-import { RecoveryLedger } from "../../../../src/domain/strategies/conservative/recovery-ledger.js"
-import { evaluateConservativeStrategy } from "../../../../src/domain/strategies/conservative/strategy.js"
-import { evaluateTrailingBuyRepricing } from "../../../../src/domain/strategies/conservative/trailing-buy-repricing.js"
-import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
+import {
+  createConservativeSubmissionPolicy,
+  evaluateConservativeStrategy,
+  evaluateTrailingBuyRepricing,
+  RecoveryLedger,
+} from "../../../../src/strategies/coin-grabber/conservative/index.js"
+import { createSubmissionGate } from "../../../../src/shared/application/create-submission-gate.js"
 
 const BASE_ASSET = new Asset({
   id: "scenario:DOGE",
@@ -184,6 +187,9 @@ function createSubmissionGateForOperatorPause({ portfolio }) {
   }
   const gate = createSubmissionGate({
     state,
+    strategySubmissionPolicies: {
+      [StrategyId.COIN_GRABBER]: createConservativeSubmissionPolicy(),
+    },
     getAccountSafetyBlocker: () => null,
     isShutdownRecoverySubmissionAllowed: () => false,
     isStopping: () => false,

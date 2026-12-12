@@ -66,8 +66,8 @@ export const scenario = defineScenario({
     relatedSourceFiles: [
       "src/domain/portfolio/portfolio.js",
       "src/domain/portfolio/position-accounting.js",
-      "src/domain/strategies/conservative/recovery-ledger.js",
-      "src/domain/strategies/conservative/recovery-fill-accounting.js",
+      "src/strategies/coin-grabber/conservative/domain/recovery-ledger.js",
+      "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.js",
       "src/domain/fills/validate-fill-commissions.js",
     ],
     relatedExistingTests: [
@@ -77,7 +77,7 @@ export const scenario = defineScenario({
         kind: "normal",
       },
       {
-        path: "src/domain/strategies/conservative/recovery-ledger.test.js",
+        path: "src/strategies/coin-grabber/conservative/domain/recovery-ledger.test.js",
         name: "accumulates BUY costs and confirmed net SELL proceeds across replacement orders",
         kind: "normal",
       },

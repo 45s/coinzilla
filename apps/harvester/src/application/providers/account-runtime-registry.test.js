@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createAccountRuntimeRegistry, linkSharedAccountOrderRegistry } from "./account-runtime-registry.js"
 import { createConservativePortfolioWorkflow } from "../../../test-support/conservative-portfolio-workflow.js"
-import { createLegacyPositionReducerAccountingWorkflow } from "../../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../domain/orders/order-registry.js"
 

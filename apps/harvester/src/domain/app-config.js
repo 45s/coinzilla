@@ -1,6 +1,6 @@
 import { EXTERNAL_ORDERS_POLICIES } from "./external-orders-policy.js"
 import { TRADING_ENVIRONMENTS } from "./trading-environment.js"
-import { StrategyId } from "./strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 const TRADING_ENVIRONMENT_VALUES = Object.values(TRADING_ENVIRONMENTS)

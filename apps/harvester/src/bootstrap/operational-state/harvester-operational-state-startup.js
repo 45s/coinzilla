@@ -4,9 +4,11 @@ import { recordOrderSubmissionOutcome } from "../../use-cases/record-order-submi
 import { recordExecutionFill } from "../../use-cases/record-execution-fill.js"
 import { recordOrderCancellationIntent } from "../../use-cases/record-order-cancellation-intent.js"
 import { recordOrderCancellationOutcome } from "../../use-cases/record-order-cancellation-outcome.js"
-import { recordRecoveryCycleCompleted } from "../../use-cases/record-recovery-cycle-completed.js"
-import { recordRecoveryCycleNotCompleted } from "../../use-cases/record-recovery-cycle-not-completed.js"
-import { recordLegacyPositionReducerMixedSellReconciled } from "../../use-cases/strategies/recovery-seller/record-mixed-sell-reconciled.js"
+import { recordRecoveryCycleCompleted, recordRecoveryCycleNotCompleted } from "../../strategies/coin-grabber/conservative/index.js"
+import {
+  createLegacyPositionReducerAccountingError,
+  recordLegacyPositionReducerMixedSellReconciled,
+} from "../../strategies/legacy-position-reducer/index.js"
 import { recordConfigurationBaseline } from "../../use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../use-cases/record-process-started.js"
 import {
@@ -16,10 +18,13 @@ import {
   recordStrategyMarketControl,
 } from "../../use-cases/record-safety-control-facts.js"
 import { projectHarvesterOperationalState } from "../../infrastructure/operational-state/project-harvester.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import { createOperationalStateCallbacks } from "../harvester-runtime-setup.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
 function isLegacyPositionReducerStopRestartBlocker(blocker) {
   return blocker?.scope === "ACCOUNT" &&
@@ -83,7 +88,11 @@ function assertNoUnresolvedAccountSafetyBlockers({ projection } = {}) {
 async function readVerifiedOperationalStateHistory({ operationalStateStore } = {}) {
   const existingFacts = await operationalStateStore.readAll()
   assertVerifiedOperationalStateHistory({ existingFacts })
-  const existingProjection = projectHarvesterOperationalState({ records: existingFacts.data.records })
+  const existingProjection = projectHarvesterOperationalState({
+    records: existingFacts.data.records,
+    createLegacyPositionReducerAccountingError,
+    validateStrategySubmissionOwnership,
+  })
   assertOperationalStateProjection({ existingProjection })
   return {
     projection: existingProjection,
@@ -354,6 +363,7 @@ export function createHarvesterOperationalStateCallbacks({ operationalStateStore
     recordRecoveryCycleNotCompleted,
     recordLegacyPositionReducerMixedSellReconciled,
     recordOrderSubmissionIntent,
+    validateStrategySubmissionOwnership,
     recordOrderSubmissionOutcome,
     recordOrderCancellationIntent,
     recordStrategyMarketControl,

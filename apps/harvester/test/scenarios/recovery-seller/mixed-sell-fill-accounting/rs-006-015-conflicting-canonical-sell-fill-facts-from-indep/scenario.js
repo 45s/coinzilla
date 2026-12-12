@@ -50,8 +50,8 @@ const definition = {
       evidence: null,
     }],
     implementation: [
-      "apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js",
-      "apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js",
+      "apps/harvester/src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js",
+      "apps/harvester/src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js",
     ],
     test: {
       file: testFile,

@@ -1,5 +1,5 @@
-import { StrategyId } from "../../../../../src/domain/strategies/strategy-ids.js"
-import { createLegacyPositionReducerCycleState } from "../../../../../src/domain/strategies/recovery-seller/cycle-state.js"
+import { StrategyId } from "../../../../../src/shared/domain/strategy-ids.js"
+import { createLegacyPositionReducerCycleState } from "../../../../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
 import { defineScenario } from "../../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/stop-admission/investment-only-stop/execution.test.js"
@@ -232,9 +232,9 @@ export const recoverySellerStopAdmissionScenario = defineScenario({
     },
   ],
   implementation: [
-    "apps/harvester/src/domain/strategies/recovery-seller/evaluate-buy-decision.js",
-    "apps/harvester/src/domain/strategies/recovery-seller/evaluate-sell-decision.js",
-    "apps/harvester/src/domain/strategies/recovery-seller/stop-decision.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/domain/stop-decision.js",
   ],
   test: scenarioTest,
   status: "TEST-MAPPED",

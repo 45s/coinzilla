@@ -4,13 +4,13 @@ import { fileURLToPath } from "node:url"
 
 
 import assert from "node:assert/strict"
-import { evaluateLegacyPositionReducerBuyDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js"
-import { evaluateLegacyPositionReducerSellDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
+import { evaluateLegacyPositionReducerBuyDecision } from "../../../src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../../src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js"
 import {
   createLegacyPositionReducerStopDecision,
   createLegacyPositionReducerStopState,
   latchLegacyPositionReducerStop,
-} from "../../../src/domain/strategies/recovery-seller/stop-decision.js"
+} from "../../../src/strategies/legacy-position-reducer/domain/stop-decision.js"
 import { runLegacyPositionReducerDomainScenario } from "./runners/run-domain-scenario.js"
 import { legacyPositionReducerStopAdmissionScenario } from "./registry/index.js"
 

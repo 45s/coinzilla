@@ -15,32 +15,7 @@ const compareViolations = (...args) => {
     left.target.localeCompare(right.target)
 }
 
-/**
- * Find statically-resolvable imports that cross a forbidden DDD layer boundary.
- *
- * @param {{
- *   modules: Array<{file: string, source: string}>,
- *   layerRoots: Record<string, string>,
- *   forbiddenDependencies: Record<string, string[]>,
- *   forbiddenImportSpecifiers?: Record<string, string[]>,
- * }} options
- * @returns {Array<{file: string, import: string, target: string, sourceLayer: string, targetLayer: string, rule: string}>}
- */
-export function findDddLayerDependencyViolations({
-  modules,
-  layerRoots,
-  forbiddenDependencies,
-  forbiddenImportSpecifiers = {},
-}) {
-  const normalizedRoots = Object.entries(layerRoots).map(([layer, root]) => ({
-    layer,
-    root: normalizePath(root),
-  }))
-  const getLayer = (file) => normalizedRoots
-    .filter(({ root }) => file.startsWith(`${root}/`))
-    .sort(compareLayerRoots)[0]?.layer
-
-  const graph = createModuleDependencyGraph({ modules })
+const findForbiddenExternalImportViolations = ({ modules, getLayer, forbiddenImportSpecifiers }) => {
   const violations = []
 
   for (const module of modules) {
@@ -70,6 +45,43 @@ export function findDddLayerDependencyViolations({
     }
   }
 
+  return violations
+}
+
+/**
+ * Find statically-resolvable imports that cross a forbidden DDD layer boundary.
+ *
+ * @param {{
+ *   modules: Array<{file: string, source: string}>,
+ *   layerRoots: Record<string, string>,
+ *   forbiddenDependencies: Record<string, string[]>,
+ *   forbiddenImportSpecifiers?: Record<string, string[]>,
+ * }} options
+ * @returns {Array<{file: string, import: string, target: string, sourceLayer: string, targetLayer: string, rule: string}>}
+ */
+export function findDddLayerDependencyViolations({
+  modules,
+  layerRoots,
+  forbiddenDependencies,
+  forbiddenImportSpecifiers = {},
+}) {
+  const normalizedRoots = Object.entries(layerRoots).flatMap(([layer, roots]) =>
+    (Array.isArray(roots) ? roots : [roots]).map((root) => ({
+      layer,
+      root: normalizePath(root),
+    })),
+  )
+  const getLayer = (file) => normalizedRoots
+    .filter(({ root }) => file.startsWith(`${root}/`))
+    .sort(compareLayerRoots)[0]?.layer
+
+  const graph = createModuleDependencyGraph({ modules })
+  const violations = findForbiddenExternalImportViolations({
+    modules,
+    getLayer,
+    forbiddenImportSpecifiers,
+  })
+
   for (const edge of graph.edges) {
     const sourceLayer = getLayer(edge.from)
     const targetLayer = getLayer(edge.to)
@@ -88,4 +100,209 @@ export function findDddLayerDependencyViolations({
   }
 
   return violations.sort(compareViolations)
+}
+
+
+const getStrategyOwner = ({ file, sourceRoot }) => {
+  const prefix = `${normalizePath(sourceRoot)}/strategies/`
+  if (!file.startsWith(prefix)) {
+    return null
+  }
+  const segments = file.slice(prefix.length).split("/")
+  if (segments[0] === "coin-grabber") {
+    return segments.length > 1 ? `coin-grabber/${segments[1]}` : null
+  }
+  return segments[0] || null
+}
+
+const getStrategyLayer = ({ file, sourceRoot, owner }) => {
+  if (!owner) {
+    return null
+  }
+  const prefix = `${normalizePath(sourceRoot)}/strategies/${owner}/`
+  if (!file.startsWith(prefix)) {
+    return null
+  }
+  const layer = file.slice(prefix.length).split("/")[0] || null
+  return layer === "index.js" ? "bootstrap" : layer
+}
+
+const getSharedLayer = ({ file, sourceRoot }) => {
+  const prefix = `${normalizePath(sourceRoot)}/shared/`
+  if (!file.startsWith(prefix)) {
+    return null
+  }
+  const layer = file.slice(prefix.length).split("/")[0] || null
+  return layer === "index.js" ? "bootstrap" : layer
+}
+
+const strategyLayerDependencies = {
+  domain: ["domain"],
+  application: ["domain", "application"],
+  "use-cases": ["domain", "application", "use-cases"],
+  infrastructure: ["domain", "application", "infrastructure"],
+  bootstrap: ["domain", "application", "use-cases", "infrastructure", "bootstrap"],
+}
+
+const compareStrategyViolations = (...args) => {
+  const [left, right] = args
+  return left.file.localeCompare(right.file) ||
+    left.import.localeCompare(right.import) ||
+    left.target.localeCompare(right.target)
+}
+
+const getOwnedStrategyDependencyRule = ({
+  sourceOwner,
+  targetOwner,
+  sourceLayer,
+  targetLayer,
+}) => {
+  if (!sourceOwner || !targetOwner) {
+    return null
+  }
+  if (sourceOwner !== targetOwner) {
+    return `strategy ${sourceOwner} must not depend on strategy ${targetOwner}`
+  }
+  if (!strategyLayerDependencies[sourceLayer]?.includes(targetLayer)) {
+    return `strategy ${sourceOwner} ${sourceLayer} must not depend on its ${targetLayer} layer`
+  }
+  return null
+}
+
+const getSharedDependencyRule = ({
+  edge,
+  sourceRoot,
+  sourceSharedLayer,
+  targetOwner,
+  targetLayer,
+  targetSharedLayer,
+}) => {
+  if (!sourceSharedLayer) {
+    return null
+  }
+  if (targetOwner) {
+    const strategyEntry = `${normalizePath(sourceRoot)}/strategies/${targetOwner}/index.js`
+    if (sourceSharedLayer !== "bootstrap" || edge.to !== strategyEntry) {
+      return `shared ${sourceSharedLayer} must not depend on strategy ${targetOwner}`
+    }
+    if (targetLayer !== "bootstrap") {
+      return `shared bootstrap must import strategy ${targetOwner} through its public index.js`
+    }
+  }
+  if (targetSharedLayer &&
+    !strategyLayerDependencies[sourceSharedLayer]?.includes(targetSharedLayer)) {
+    return `shared ${sourceSharedLayer} must not depend on shared ${targetSharedLayer}`
+  }
+  return null
+}
+
+const getStrategySharedDependencyRule = ({
+  sourceOwner,
+  sourceLayer,
+  targetSharedLayer,
+}) => {
+  if (sourceOwner && targetSharedLayer &&
+    !strategyLayerDependencies[sourceLayer]?.includes(targetSharedLayer)) {
+    return `strategy ${sourceOwner} ${sourceLayer} must not depend on shared ${targetSharedLayer}`
+  }
+  return null
+}
+
+const getCompositionDependencyRule = ({ edge, sourceOwner, sourceSharedLayer, targetOwner, sourceRoot }) => {
+  if (sourceOwner || !targetOwner) {
+    return null
+  }
+  const normalizedSourceRoot = normalizePath(sourceRoot)
+  const isRootComposition = edge.from === `${normalizedSourceRoot}/index.js`
+  const isRootBootstrap = edge.from.startsWith(`${normalizedSourceRoot}/bootstrap/`)
+  const isSharedBootstrap = sourceSharedLayer === "bootstrap"
+  if (!isRootComposition && !isRootBootstrap && !isSharedBootstrap) {
+    return "only root composition and shared bootstrap may import strategy public entrypoints"
+  }
+  const strategyEntry = `${normalizedSourceRoot}/strategies/${targetOwner}/index.js`
+  return edge.to === strategyEntry
+    ? null
+    : `composition outside strategies must import ${targetOwner} through its public index.js`
+}
+
+const getStrategyBoundaryRule = (options) => {
+  const rules = [
+    getOwnedStrategyDependencyRule(options),
+    getSharedDependencyRule(options),
+    getStrategySharedDependencyRule(options),
+    getCompositionDependencyRule(options),
+  ]
+  return rules.find(Boolean) ?? null
+}
+
+/**
+ * Enforce strategy-first module ownership and inward dependencies.
+ *
+ * Strategy modules may depend on their own modules and shared contracts only.
+ * Shared modules may not depend on strategy implementations. Composition roots
+ * may depend on a strategy's public index, never its private implementation.
+ *
+ * @param {{
+ *   modules: Array<{file: string, source: string}>,
+ *   sourceRoot?: string,
+ * }} options
+ * @returns {Array<{file: string, import: string, target: string, rule: string}>}
+ */
+export function findStrategyBoundaryViolations({
+  modules,
+  sourceRoot = "apps/harvester/src",
+}) {
+  const normalizedSourceRoot = normalizePath(sourceRoot)
+  const graph = createModuleDependencyGraph({ modules })
+  const violations = []
+
+  for (const edge of graph.edges) {
+    const sourceOwner = getStrategyOwner({
+      file: edge.from,
+      sourceRoot: normalizedSourceRoot,
+    })
+    const targetOwner = getStrategyOwner({
+      file: edge.to,
+      sourceRoot: normalizedSourceRoot,
+    })
+    const sourceLayer = getStrategyLayer({
+      file: edge.from,
+      sourceRoot: normalizedSourceRoot,
+      owner: sourceOwner,
+    })
+    const targetLayer = getStrategyLayer({
+      file: edge.to,
+      sourceRoot: normalizedSourceRoot,
+      owner: targetOwner,
+    })
+    const sourceSharedLayer = getSharedLayer({
+      file: edge.from,
+      sourceRoot: normalizedSourceRoot,
+    })
+    const targetSharedLayer = getSharedLayer({
+      file: edge.to,
+      sourceRoot: normalizedSourceRoot,
+    })
+    const rule = getStrategyBoundaryRule({
+      edge,
+      sourceOwner,
+      targetOwner,
+      sourceLayer,
+      targetLayer,
+      sourceSharedLayer,
+      targetSharedLayer,
+      sourceRoot: normalizedSourceRoot,
+    })
+
+    if (rule) {
+      violations.push({
+        file: edge.from,
+        import: edge.specifier,
+        target: edge.to,
+        rule,
+      })
+    }
+  }
+
+  return violations.sort(compareStrategyViolations)
 }

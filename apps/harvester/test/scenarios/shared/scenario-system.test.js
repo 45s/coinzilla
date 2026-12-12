@@ -22,7 +22,7 @@ import {
 import { validateScenarioDefinitions } from "./schema.js"
 
 const mappedTest = {
-  path: "src/domain/strategies/conservative/recovery-sell-plan.test.js",
+  path: "src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.test.js",
   name: "plans a recovery SELL that retains keepQuantity and covers cost plus minProfit",
   kind: "normal",
 }
@@ -65,7 +65,7 @@ function createScenarioFixture(overrides = {}) {
     invariants: ["A canonical fill is accounted for at most once."],
     relatedRequirements: ["CON-SPEC-3.1"],
     relatedCriticalBehaviors: ["RECOVERY_SELL_ECONOMICS"],
-    relatedSourceFiles: ["src/domain/strategies/conservative/recovery-sell-plan.js"],
+    relatedSourceFiles: ["src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js"],
     relatedExistingTests: [mappedTest],
     coverageStatus: "TEST-MAPPED",
     coverageReason: "The named test is mapped; the full scenario assertion review is pending.",
@@ -108,7 +108,7 @@ test("loads a stable scenario inventory covering all Conservative behavior categ
   const sellScenario = scenarios.find((scenario) => scenario.id === "CON-SELL-001")
   assert.equal(configScenario.coverageStatus, "PARTIAL", "Configuration evidence must not be promoted to VERIFIED.")
   assert.ok(configScenario.relatedExistingTests.some((testCase) => testCase.path === "src/bootstrap/config/resolve-harvester-options.test.js"), "Configuration scenarios must link the configuration resolver tests.")
-  assert.ok(sellScenario.relatedExistingTests.some((testCase) => testCase.path === "src/domain/strategies/conservative/strategy.test.js"), "SELL scenarios must link the Conservative strategy tests.")
+  assert.ok(sellScenario.relatedExistingTests.some((testCase) => testCase.path === "src/strategies/coin-grabber/conservative/domain/strategy.test.js"), "SELL scenarios must link the Conservative strategy tests.")
 })
 
 test("validates required scenario fields, stable IDs, categories, statuses, and evidence references", () => {
@@ -117,7 +117,7 @@ test("validates required scenario fields, stable IDs, categories, statuses, and 
     behaviors: [
       {
         id: "RECOVERY_SELL_ECONOMICS",
-        sourceModules: ["src/domain/strategies/conservative/recovery-sell-plan.js"],
+        sourceModules: ["src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js"],
         tests: [mappedTest],
       },
     ],
@@ -287,7 +287,7 @@ function createScenarioReportFixture() {
     behaviors: [
       {
         id: "RECOVERY_SELL_ECONOMICS",
-        sourceModules: ["src/domain/strategies/conservative/recovery-sell-plan.js"],
+        sourceModules: ["src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js"],
         tests: [mappedTest],
       },
     ],

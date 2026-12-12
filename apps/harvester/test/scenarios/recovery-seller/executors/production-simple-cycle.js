@@ -11,28 +11,31 @@ import {
   TradingRules,
 } from "@coinzilla/entities"
 import { addDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
-import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
+import { createSubmissionGate } from "../../../../src/shared/application/create-submission-gate.js"
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
-import { createLegacyPositionReducerActionAuthorizer } from "../../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js"
-import { isPostOnlyOrderCrossing } from "../../../../src/use-cases/conservative-trading-engine.js"
+import { createLegacyPositionReducerActionAuthorizer } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js"
+import { isPostOnlyOrderCrossing } from "../../../../src/strategies/coin-grabber/conservative/index.js"
+import { createLegacyPositionReducerSubmissionPolicy, handleLegacyPositionReducerOrderStatus } from "../../../../src/strategies/legacy-position-reducer/index.js"
+import { createHarvesterOrderEventAdapters } from "../../../../src/shared/bootstrap/create-harvester-order-event-adapters.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
 import tokenSpecification from "../../../../token-specification.json" with { type: "json" }
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
-import { createMixedSellFillAllocation } from "../../../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
+import { createMixedSellFillAllocation } from "../../../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js"
 import {
   createMixedSellFillReconciliation,
   stageMixedSellFillAllocation,
-} from "../../../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
+} from "../../../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../../../../src/domain/strategies/recovery-seller/legacy-position.js"
-import { createLegacyPositionReducerRuntimeDispatch } from "../../../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js"
-import { evaluateLegacyPositionReducerBuyDecision } from "../../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js"
-import { createLegacyPositionReducerAccountingWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
-import { createLegacyPositionReducerOrderSubmitter } from "../../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js"
-import { createLegacyPositionReducerStopWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
+} from "../../../../src/strategies/legacy-position-reducer/domain/legacy-position.js"
+import { createLegacyPositionReducerRuntimeDispatch } from "../../../../src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js"
+import { evaluateLegacyPositionReducerBuyDecision } from "../../../../src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
+import { createLegacyPositionReducerOrderSubmitter } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js"
+import { createLegacyPositionReducerStopWorkflow } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
 import { makeOrderEventWorkflow } from "../../../../src/use-cases/order-event-workflow.js"
 
 const pairConfig = Object.freeze({
@@ -467,22 +470,75 @@ function createOrderEventCallbacks({
   }
 }
 
+function createWorkflowStrategyAdapters({ state, dependencies } = {}) {
+  return createHarvesterOrderEventAdapters({
+    state,
+    dependencies,
+    recordBuyExecutionFill: dependencies.recordBuyExecutionFill,
+    recordSellExecutionFill: dependencies.recordSellExecutionFill,
+    latchLegacyPositionReducerStop: dependencies.latchLegacyPositionReducerStop,
+  })
+}
+
+function createWorkflowEventPublisher() {
+  return {
+    publish: async () => toResult({ data: { published: true } }),
+    flush: async () => toResult({ data: { flushed: true } }),
+  }
+}
+
+function createWorkflowOrderEventPorts({
+  state,
+  dependencies,
+  strategyAdapters,
+  dispatch,
+  getAccountSnapshot,
+} = {}) {
+  return {
+    strategyOrderEventAdapters: strategyAdapters.byStrategyId,
+    defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
+    handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
+    refreshAccountSnapshot: async () => toResult({
+      data: { accountSnapshot: getAccountSnapshot() },
+    }),
+    getLegacyPositionReducerSellPlan: ({ symbol }) => dispatch.getSellPlan({
+      state,
+      symbol,
+    }),
+    reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
+    latchStrategyStop: dependencies.latchLegacyPositionReducerStop,
+  }
+}
+
 function createOrderEventWorkflow({
   accounting,
   stopWorkflow,
   sharedState,
+  state: runtimeState,
   offlineBroker,
   initialBuyPrice,
   accountSnapshotRef,
+  dispatch,
+  getAccountSnapshot,
 }) {
   const pauseCalls = []
+  const state = runtimeState ?? createOrderEventState({ sharedState })
+  const dependencies = createOrderEventCallbacks({
+    accounting,
+    stopWorkflow,
+    sharedState,
+    pauseCalls,
+    initialBuyPrice,
+    accountSnapshotRef,
+  })
+  const strategyAdapters = createWorkflowStrategyAdapters({
+    state,
+    dependencies,
+  })
   const workflow = makeOrderEventWorkflow({
-    state: createOrderEventState({ sharedState }),
+    state,
     broker: offlineBroker.broker,
-    eventPublisher: {
-      publish: async () => toResult({ data: { published: true } }),
-      flush: async () => toResult({ data: { flushed: true } }),
-    },
+    eventPublisher: createWorkflowEventPublisher(),
     requireProviderProvenance: true,
     pairs: {
       [market.symbol]: {
@@ -495,13 +551,13 @@ function createOrderEventWorkflow({
       warn() {},
       error() {},
     },
-    ...createOrderEventCallbacks({
-      accounting,
-      stopWorkflow,
-      sharedState,
-      pauseCalls,
-      initialBuyPrice,
-      accountSnapshotRef,
+    ...dependencies,
+    ...createWorkflowOrderEventPorts({
+      state,
+      dependencies,
+      strategyAdapters,
+      dispatch,
+      getAccountSnapshot,
     }),
   })
   const events = []
@@ -615,6 +671,9 @@ function createProductionGates({ executionState, accounting, stopWorkflow, accou
     isVolatilityProtectionEnabledForSymbol: () => pairConfig.enableVolatilityProtection === true,
     isMarketBookFresh: () => true,
     isPostOnlyOrderCrossing,
+    strategySubmissionPolicies: {
+      [StrategyId.LEGACY_POSITION_REDUCER]: createLegacyPositionReducerSubmissionPolicy(),
+    },
   })
   return {
     getAccountSnapshot,
@@ -660,9 +719,12 @@ function createIntegrationRuntime({
     accounting,
     stopWorkflow,
     sharedState,
+    state: executionState,
     offlineBroker,
     initialBuyPrice,
     accountSnapshotRef,
+    dispatch,
+    getAccountSnapshot: gates.getAccountSnapshot,
   })
   return {
     offlineBroker,
@@ -835,6 +897,7 @@ function describeResultErrors(result) {
     name: error?.name ?? null,
     code: error?.code ?? null,
     message: error?.message ?? String(error),
+    stack: error?.stack ?? null,
     cause: error?.cause?.message ?? null,
     nested: error?.errors?.map((cause) => cause?.message ?? String(cause)) ?? [],
   }))

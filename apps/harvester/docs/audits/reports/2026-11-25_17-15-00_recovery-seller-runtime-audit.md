@@ -54,21 +54,21 @@ The source baseline was the exact `develop` commit recorded above. The audit rea
 Primary evidence:
 
 - [start-harvester.js](../../../src/bootstrap/start-harvester.js) — startup composition, durable STOP restore, market metadata and legacy initialization.
-- [create-recovery-seller-runtime-dispatch.js](../../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js) — evaluator, authorizer and submitter composition.
-- [create-latest-transition-evaluator.js](../../../src/use-cases/create-latest-transition-evaluator.js#L370) — Conservative-first / RS-second dispatch and preflight/shutdown exclusions.
+- [create-recovery-seller-runtime-dispatch.js](../../../src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js) — evaluator, authorizer and submitter composition.
+- [create-latest-transition-evaluator.js](../../../src/shared/bootstrap/create-latest-transition-evaluator.js#L370) — Conservative-first / RS-second dispatch and preflight/shutdown exclusions.
 - [create-market-price-transition-handler.js](../../../src/use-cases/create-market-price-transition-handler.js) — fresh market-price entry.
-- [conservative-trading-engine.js](../../../src/use-cases/conservative-trading-engine.js#L1117) — fresh market-book update only resumes an already-deferred symbol; the shared engine also owns the serialized `evaluateLatest` entry.
+- [conservative-trading-engine.js](../../../src/strategies/coin-grabber/conservative/index.js) — fresh market-book update only resumes an already-deferred symbol; the shared engine also owns the serialized `evaluateLatest` entry.
 - [create-user-data-event-transition.js](../../../src/use-cases/create-user-data-event-transition.js#L788) — RS-owned order-status handling; [same file](../../../src/use-cases/create-user-data-event-transition.js#L976) — user-data transition.
 - [create-user-data-event-handler.js](../../../src/bootstrap/user-data/create-user-data-event-handler.js) — conditional `reevaluate` and deferred-evaluation resumption.
-- [create-runtime-evaluator.js](../../../src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js#L37) — runtime snapshot and readiness facts.
-- [create-transition-evaluator.js](../../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js#L65) — SELL eligibility and current STOP gate.
-- [evaluate-buy-decision.js](../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js) and [evaluate-sell-decision.js](../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js) — pure policy decisions.
-- [calculate-sell-plan.js](../../../src/domain/strategies/recovery-seller/calculate-sell-plan.js) and [calculate-profitability.js](../../../src/domain/strategies/recovery-seller/calculate-profitability.js) — mixed SELL plan and independent profitability gates.
-- [create-action-authorizer.js](../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js) and [create-order-submitter.js](../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js) — shared account allocation and durable submission.
-- [create-accounting-workflow.js](../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js#L436) — terminal mixed-SELL outcome publication.
+- [create-runtime-evaluator.js](../../../src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js) — runtime snapshot and readiness facts.
+- [create-transition-evaluator.js](../../../src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js#L65) — SELL eligibility and current STOP gate.
+- [evaluate-buy-decision.js](../../../src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js) and [evaluate-sell-decision.js](../../../src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js) — pure policy decisions.
+- [calculate-sell-plan.js](../../../src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js) and [calculate-profitability.js](../../../src/strategies/legacy-position-reducer/domain/calculate-profitability.js) — mixed SELL plan and independent profitability gates.
+- [create-action-authorizer.js](../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js) and [create-order-submitter.js](../../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js) — shared account allocation and durable submission.
+- [create-accounting-workflow.js](../../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js) — terminal mixed-SELL outcome publication.
 - [order-event-workflow.js](../../../src/use-cases/order-event-workflow.js#L117) — terminal RS SELL reconciliation result handling.
-- [cycle-state.js](../../../src/domain/strategies/recovery-seller/cycle-state.js#L209) — canonical domain terminal-cycle transition and [state validation](../../../src/domain/strategies/recovery-seller/cycle-state.js#L295).
-- [create-stop-workflow.js](../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js#L162), [resolve-stop.js](../../../src/use-cases/strategies/recovery-seller/resolve-stop.js) and [create-submission-gate.js](../../../src/use-cases/create-submission-gate.js#L255) — durable STOP, internal resolution and account-scoped admission.
+- [cycle-state.js](../../../src/strategies/legacy-position-reducer/domain/cycle-state.js#L209) — canonical domain terminal-cycle transition and [state validation](../../../src/strategies/legacy-position-reducer/domain/cycle-state.js#L295).
+- [create-stop-workflow.js](../../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js), [resolve-stop.js](../../../src/strategies/legacy-position-reducer/use-cases/resolve-stop.js) and [create-submission-gate.js](../../../src/shared/application/create-submission-gate.js) — durable STOP, internal resolution and account-scoped admission.
 - [RS global config](../../../config/strategies/legacy-position-reducer.js) and [per-market routes](../../../legacy-position-reducer.js).
 
 Relevant tests inspected included the RS runtime-evaluator, transition-evaluator, accounting-workflow, order-event, STOP-workflow and pure cycle-state suites. The accounting-workflow test file did not provide an application-level CANCELED/REJECTED/EXPIRED terminal SELL regression for the outcome-publication branch described below.
@@ -99,7 +99,7 @@ This must be fixed by separating the RS investment STOP from generic account-sco
 **Disposition:** [#1842](https://github.com/45s/coinzilla/issues/1842)
 **Confidence:** High
 
-At [`publishTerminalMixedSellAccounting`](../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js#L436), the application publishes:
+At [`publishTerminalMixedSellAccounting`](../../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js), the application publishes:
 
 ```js
 status: eligible ? "CLOSED" : "UNRESOLVED"

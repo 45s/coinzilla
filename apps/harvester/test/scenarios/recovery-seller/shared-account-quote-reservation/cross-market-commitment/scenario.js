@@ -8,7 +8,7 @@ const DSR_INPUT_SCHEMA = Object.freeze({
 })
 
 
-const testFile = "apps/harvester/src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.multi-market.test.js"
+const testFile = "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/conservative-trading-engine.multi-market.test.js"
 const testTitle = "RS-008-018-A: RS-owned quote reservation blocks CG BUY across markets"
 
 export const recoverySellerSharedQuoteReservationScenario = defineScenario({
@@ -89,7 +89,7 @@ export const recoverySellerSharedQuoteReservationScenario = defineScenario({
       description: "concurrent CG BUY evaluations on different markets serialize against an existing RS quote reservation so the account cannot double-spend",
       status: "TEST-MAPPED",
       test: {
-        file: "apps/harvester/src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.multi-market.test.js",
+        file: "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/conservative-trading-engine.multi-market.test.js",
         title: "RS-008-018-E: concurrent CG BUY intents serialize against a shared RS quote reservation",
       },
       evidence: null,
@@ -99,7 +99,7 @@ export const recoverySellerSharedQuoteReservationScenario = defineScenario({
       description: "the real Conservative engine rejects a CG SELL when an existing RS-owned SELL reservation exhausts shared free base",
       status: "TEST-MAPPED",
       test: {
-        file: "apps/harvester/src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.multi-market.test.js",
+        file: "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/conservative-trading-engine.multi-market.test.js",
         title: "RS-008-018-F: runtime CG SELL is rejected when an RS SELL reserves all shared free base",
       },
       evidence: null,
@@ -115,7 +115,7 @@ export const recoverySellerSharedQuoteReservationScenario = defineScenario({
     evidence: null,
   }],
   implementation: [
-    "apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
+    "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js",
     "apps/harvester/src/domain/orders/order-registry.js",
   ],
   test: {

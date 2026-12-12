@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { calculateRecoverySellerProfitability } from "../../../src/domain/strategies/recovery-seller/calculate-profitability.js"
+import { calculateLegacyPositionReducerProfitability } from "../../../src/strategies/legacy-position-reducer/domain/calculate-profitability.js"
 import {
   defineScenario,
   recoverySellerScenarioRegistry,
@@ -14,7 +14,7 @@ import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.j
 
 const packageRoot = fileURLToPath(new URL("../../../", import.meta.url))
 const scenarioFile = "apps/harvester/test/scenarios/recovery-seller/registry-and-runner.scenario.test.js"
-const implementationFile = "apps/harvester/src/domain/strategies/recovery-seller/calculate-profitability.js"
+const implementationFile = "apps/harvester/src/strategies/legacy-position-reducer/domain/calculate-profitability.js"
 const candidatePaths = recoverySellerScenarioRegistry.flatMap((scenario) => [
   ...scenario.implementation,
   scenario.test?.file,
@@ -593,7 +593,7 @@ test("RS-004-011: recovery, legacy and combined profitability gates all pass ind
     scenario,
     handlers: {
       "evaluate-recovery-seller-profitability": ({ input }) =>
-        calculateRecoverySellerProfitability(input),
+        calculateLegacyPositionReducerProfitability(input),
     },
   })
   const [profitability] = result.results

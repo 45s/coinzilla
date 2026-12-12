@@ -8,12 +8,18 @@ import {
   TradingRules,
 } from "@coinzilla/entities"
 import { createAccountRuntimeRegistry } from "../application/providers/account-runtime-registry.js"
-import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
-import { makeConservativeTradingEngine } from "./conservative-trading-engine.js"
-import { createLegacyPositionReducerAccountingWorkflow } from "./strategies/recovery-seller/create-accounting-workflow.js"
-import { createLegacyPositionReducerStopWorkflow } from "./strategies/recovery-seller/create-stop-workflow.js"
+import { createLatestTransitionEvaluator } from "../shared/bootstrap/create-latest-transition-evaluator.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
+import {
+  RecoveryLedger,
+  conservativeStrategyPolicy,
+} from "../strategies/coin-grabber/conservative/index.js"
+import { createHarvesterTradingEngine as makeConservativeTradingEngine } from "../shared/bootstrap/create-harvester-trading-engine.js"
+import {
+  createLegacyPositionReducerAccountingWorkflow,
+  createLegacyPositionReducerStopWorkflow,
+  createLegacyPositionReducerActionAuthorizer,
+} from "../strategies/legacy-position-reducer/index.js"
 import { createHarnessBroker } from "../../test-support/conservative-trading-engine-harness.js"
 
 const baseAsset = new Asset({
@@ -134,10 +140,13 @@ function createEngineOptions({
       accountId: "test-account",
     },
     strategyPolicy: conservativeStrategyPolicy,
+    createLegacyPositionReducerActionAuthorizer,
+    createLatestTransitionEvaluator,
     appConfig,
     getPortfolio: () => sharedAccountState.portfolio,
     getRecoveryLedger: () => RecoveryLedger.empty({ market }),
     getMarketMetadata: () => marketMetadata,
+    getLegacyPositionReducerMarketMetadata: () => marketMetadata,
     getAccountSnapshot: () => brokerState.accountSnapshot,
     onOperationalStateSubmissionIntent: async () => ({
       ok: true,
