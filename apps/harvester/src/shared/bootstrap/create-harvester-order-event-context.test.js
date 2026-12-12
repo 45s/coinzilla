@@ -213,7 +213,10 @@ test("forwards Conservative execution-fill recorders through production order-ev
     orderRegistry,
     updateTradingAccounting: async () => ({
       ok: true,
-      data: { applied: true, duplicate: false },
+      data: {
+        applied: true,
+        duplicate: false,
+      },
     }),
     recordBuyExecutionFill: ({ fill: recordedFill }) =>
       recordedBuyFills.push(recordedFill),
