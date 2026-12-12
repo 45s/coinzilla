@@ -1,11 +1,11 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  createRecoverySellerCycleState,
-  markRecoverySellerCycleSellUnknown,
-  reconcileRecoverySellerCycleSell,
-  recordRecoverySellerCycleSellSubmission,
-  startNextRecoverySellerCycle,
+  createLegacyPositionReducerCycleState,
+  markLegacyPositionReducerCycleSellUnknown,
+  reconcileLegacyPositionReducerCycleSell,
+  recordLegacyPositionReducerCycleSellSubmission,
+  startNextLegacyPositionReducerCycle,
 } from "../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
 
 const initialOrderIdentity = {
@@ -13,8 +13,8 @@ const initialOrderIdentity = {
 }
 
 function createSubmittedCycle() {
-  return recordRecoverySellerCycleSellSubmission({
-    state: createRecoverySellerCycleState({
+  return recordLegacyPositionReducerCycleSellSubmission({
+    state: createLegacyPositionReducerCycleState({
       cycleId: "rs-lifecycle-cycle-001",
       positionId: "rs-lifecycle-position-001",
     }),
@@ -24,7 +24,7 @@ function createSubmittedCycle() {
 
 function assertNextCycleBlocked({ state, nextCycleId }) {
   assert.throws(
-    () => startNextRecoverySellerCycle({
+    () => startNextLegacyPositionReducerCycle({
       previousState: state,
       nextCycleId,
     }),
@@ -34,7 +34,7 @@ function assertNextCycleBlocked({ state, nextCycleId }) {
 }
 
 function assertClosedCycleCanAdvance({ state, nextCycleId }) {
-  const nextCycle = startNextRecoverySellerCycle({
+  const nextCycle = startNextLegacyPositionReducerCycle({
     previousState: state,
     nextCycleId,
   })
@@ -44,16 +44,16 @@ function assertClosedCycleCanAdvance({ state, nextCycleId }) {
 
 test("an unknown SELL outcome retains its only identity until reconciliation completes", () => {
   const submitted = createSubmittedCycle()
-  const unknown = markRecoverySellerCycleSellUnknown({ state: submitted })
+  const unknown = markLegacyPositionReducerCycleSellUnknown({ state: submitted })
 
   assert.equal(unknown.status, "RECONCILIATION_REQUIRED",
     "An ambiguous submission outcome must move the cycle into reconciliation-required state.")
   assert.equal(unknown.sellOrderIdentity.clientOrderId, initialOrderIdentity.clientOrderId,
     "The original client order identity must remain attached to the cycle.")
-  assert.strictEqual(markRecoverySellerCycleSellUnknown({ state: unknown }), unknown,
+  assert.strictEqual(markLegacyPositionReducerCycleSellUnknown({ state: unknown }), unknown,
     "Repeated unknown-outcome notification must be an exact no-op.")
   assert.throws(
-    () => recordRecoverySellerCycleSellSubmission({
+    () => recordLegacyPositionReducerCycleSellSubmission({
       state: unknown,
       orderIdentity: {
         clientOrderId: "rs-lifecycle-cycle-001-replacement",
@@ -63,7 +63,7 @@ test("an unknown SELL outcome retains its only identity until reconciliation com
     "An unknown submission outcome must never authorize a blind replacement SELL.",
   )
 
-  const incomplete = reconcileRecoverySellerCycleSell({
+  const incomplete = reconcileLegacyPositionReducerCycleSell({
     state: unknown,
     orderIdentity: initialOrderIdentity,
     terminalOrderStatus: "FILLED",
@@ -81,7 +81,7 @@ test("an unknown SELL outcome retains its only identity until reconciliation com
     nextCycleId: "rs-lifecycle-cycle-002",
   })
 
-  const reconciled = reconcileRecoverySellerCycleSell({
+  const reconciled = reconcileLegacyPositionReducerCycleSell({
     state: incomplete,
     orderIdentity: {
       clientOrderId: initialOrderIdentity.clientOrderId,
@@ -104,7 +104,7 @@ test("an unknown SELL outcome retains its only identity until reconciliation com
 for (const terminalOrderStatus of ["CANCELED", "REJECTED", "EXPIRED"]) {
   test(`a terminal ${terminalOrderStatus.toLowerCase()} SELL remains unresolved and forbids replacement`, () => {
     const submitted = createSubmittedCycle()
-    const unresolved = reconcileRecoverySellerCycleSell({
+    const unresolved = reconcileLegacyPositionReducerCycleSell({
       state: submitted,
       orderIdentity: initialOrderIdentity,
       terminalOrderStatus,
@@ -119,7 +119,7 @@ for (const terminalOrderStatus of ["CANCELED", "REJECTED", "EXPIRED"]) {
     assert.equal(unresolved.terminalReconciled, true,
       "The terminal order outcome must be reconciled before the cycle becomes unresolved.")
     assert.throws(
-      () => recordRecoverySellerCycleSellSubmission({
+      () => recordLegacyPositionReducerCycleSellSubmission({
         state: unresolved,
         orderIdentity: {
           clientOrderId: "rs-lifecycle-cycle-001-replacement",
@@ -129,7 +129,7 @@ for (const terminalOrderStatus of ["CANCELED", "REJECTED", "EXPIRED"]) {
       "A terminal unsuccessful SELL must not be replaced by another SELL in the same cycle.",
     )
     assert.throws(
-      () => startNextRecoverySellerCycle({
+      () => startNextLegacyPositionReducerCycle({
         previousState: unresolved,
         nextCycleId: "rs-lifecycle-cycle-002",
       }),
@@ -143,7 +143,7 @@ test("a terminal SELL with a different client identity cannot reconcile the subm
   const submitted = createSubmittedCycle()
 
   assert.throws(
-    () => reconcileRecoverySellerCycleSell({
+    () => reconcileLegacyPositionReducerCycleSell({
       state: submitted,
       orderIdentity: {
         clientOrderId: "rs-lifecycle-unrelated-sell",
