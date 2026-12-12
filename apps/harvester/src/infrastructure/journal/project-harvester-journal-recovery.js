@@ -429,6 +429,7 @@ function getOrCreateProjectionSession({ state, fileName }) {
     fileName,
     started: false,
     tradingEnabled: false,
+    strategyMode: undefined,
     hasTradingActivity: false,
     stoppedOutcome: undefined,
     hasCompleteClosingSnapshot: false,
@@ -448,8 +449,13 @@ function handleSessionLifecycleEvent({ name, data, session }) {
     if (typeof data.tradingEnabled !== "boolean") {
       throw new TypeError("harvester.started tradingEnabled must be boolean")
     }
+    if (data.strategyMode !== undefined &&
+        (typeof data.strategyMode !== "string" || !data.strategyMode.trim())) {
+      throw new TypeError("harvester.started strategyMode must be a non-empty string when supplied")
+    }
     session.started = true
     session.tradingEnabled = data.tradingEnabled
+    session.strategyMode = data.strategyMode
     return true
   }
   if (name === EVENT.STOPPED) {
