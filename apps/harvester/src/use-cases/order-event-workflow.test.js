@@ -262,6 +262,13 @@ function createWorkflowCompletionDependencies({ calls, completeResult }) {
   }
 }
 
+function createWorkflowAccountSnapshotRefresh({ calls, refreshAccountSnapshot } = {}) {
+  return refreshAccountSnapshot ?? (async (input) => {
+    calls.accountSnapshotRefreshes.push(input)
+    return toResult({ data: { refreshed: true } })
+  })
+}
+
 function createWorkflowDependencies({
   state,
   calls,
@@ -305,10 +312,7 @@ function createWorkflowDependencies({
     updateLegacyPositionReducerAccounting,
     reconcileLegacyPositionReducerMixedSell,
     latchLegacyPositionReducerStop,
-    refreshAccountSnapshot: refreshAccountSnapshot ?? (async (input) => {
-      calls.accountSnapshotRefreshes.push(input)
-      return toResult({ data: { refreshed: true } })
-    }),
+    refreshAccountSnapshot: createWorkflowAccountSnapshotRefresh({ calls, refreshAccountSnapshot }),
     getLegacyPositionReducerSellPlan,
     handleStrategyOrderStatus,
     ...createWorkflowEventOperations({ calls }),

@@ -85,6 +85,7 @@ function validateSubmissionOutcome(options) {
     outcome,
     purpose,
     ownership,
+    validateStrategySubmissionOwnership,
   })
   const acknowledged = validateSubmissionAcknowledgement({
     order,
