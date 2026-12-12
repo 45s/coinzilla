@@ -269,6 +269,18 @@ function createWorkflowAccountSnapshotRefresh({ calls, refreshAccountSnapshot } 
   })
 }
 
+function createWorkflowCoreDependencies({ calls, terminalFills, externalOrdersPolicy } = {}) {
+  return {
+    broker: {
+      getFills: async ({ symbol }) => toResult({
+        data: terminalFills.filter((fill) => fill.market.symbol === symbol),
+      }),
+    },
+    pairs: createWorkflowPairs({ terminalFills, externalOrdersPolicy }),
+    eventPublisher: createWorkflowEventPublisher({ calls }),
+  }
+}
+
 function createWorkflowDependencies({
   state,
   calls,
@@ -290,16 +302,7 @@ function createWorkflowDependencies({
   evaluateLatestTransition,
 } = {}) {
   return { state,
-    broker: {
-      getFills: async ({ symbol }) => toResult({
-        data: terminalFills.filter((fill) => fill.market.symbol === symbol),
-      }),
-    },
-    pairs: createWorkflowPairs({
-      terminalFills,
-      externalOrdersPolicy,
-    }),
-    eventPublisher: createWorkflowEventPublisher({ calls }),
+    ...createWorkflowCoreDependencies({ calls, terminalFills, externalOrdersPolicy }),
     updateTradingAccounting: createWorkflowAccountingRecorder({
       calls,
       accountedFillIds: new Set(),

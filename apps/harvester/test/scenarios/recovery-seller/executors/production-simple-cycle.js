@@ -507,7 +507,10 @@ function createOrderEventWorkflow({
     initialBuyPrice,
     accountSnapshotRef,
   })
-  const strategyAdapters = createWorkflowStrategyAdapters({ state, dependencies })
+  const strategyAdapters = createWorkflowStrategyAdapters({
+    state,
+    dependencies,
+  })
   const workflow = makeOrderEventWorkflow({
     state,
     broker: offlineBroker.broker,
