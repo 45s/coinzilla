@@ -111,7 +111,7 @@ test("projects verified durable order facts into a candidate recovery projection
   assert.equal(result.data.orders[0].brokerOrderId, "broker-order-1")
   assert.equal(result.data.orders[0].submissionOutcome, "ACKNOWLEDGED")
   assert.equal(result.data.sessions[0].tradingEnabled, true, "Process boundary must preserve the effective trading-enabled decision.")
-  assert.equal(result.data.sessions[0].strategyMode, "conservative", "Journal replay must retain the process strategy mode so legacy fills can be assigned to their owning strategy.");
+  assert.equal(result.data.sessions[0].strategyMode, undefined, "The generic process name must not be misrepresented as a strategy mode.");
   assert.equal(result.data.sessions[0].uncleanTradingShutdown, true, "An unclosed trading-capable session must remain classified as unclean.")
 })
 
