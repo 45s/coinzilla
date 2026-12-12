@@ -276,7 +276,10 @@ function createWorkflowCoreDependencies({ calls, terminalFills, externalOrdersPo
         data: terminalFills.filter((fill) => fill.market.symbol === symbol),
       }),
     },
-    pairs: createWorkflowPairs({ terminalFills, externalOrdersPolicy }),
+    pairs: createWorkflowPairs({
+      terminalFills,
+      externalOrdersPolicy,
+    }),
     eventPublisher: createWorkflowEventPublisher({ calls }),
   }
 }
@@ -301,7 +304,8 @@ function createWorkflowDependencies({
   cancelAndReconcileRecoverySells,
   evaluateLatestTransition,
 } = {}) {
-  return { state,
+  return {
+    state,
     ...createWorkflowCoreDependencies({ calls, terminalFills, externalOrdersPolicy }),
     updateTradingAccounting: createWorkflowAccountingRecorder({
       calls,

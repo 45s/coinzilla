@@ -487,6 +487,24 @@ function createWorkflowEventPublisher() {
   }
 }
 
+function createWorkflowOrderEventPorts({
+  dependencies,
+  strategyAdapters,
+  dispatch,
+  sharedState,
+  getAccountSnapshot,
+} = {}) {
+  return {
+    ...createWorkflowOrderEventPorts({
+      dependencies,
+      strategyAdapters,
+      dispatch,
+      sharedState,
+      getAccountSnapshot,
+    }),
+  }
+}
+
 function createOrderEventWorkflow({
   accounting,
   stopWorkflow,
