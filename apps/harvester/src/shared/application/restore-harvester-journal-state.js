@@ -326,6 +326,7 @@ function replayFillEvent({
     market,
     state,
     sessions,
+    orders,
   })
 }
 function replayRecoveryCycleEvent({
@@ -607,9 +608,8 @@ function createRestoredJournalState({
     strategyReplayAdapters,
   })
   const { data, stickySafetyBlockers, recoveryCycleEvaluations } = validated
-  const events = createPortfolioEvents({ data })
   const replayState = replayPortfolioEvents({
-    events,
+    events: createPortfolioEvents({ data }),
     marketMetadata,
     strategyReplayAdapters,
     sessions: data.sessions,

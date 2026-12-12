@@ -1,44 +1,50 @@
 import { StrategyId, normalizeStrategyId } from "../domain/strategy-ids.js"
 
-function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
-  if (typeof item?.strategyId === "string" && item.strategyId.trim()) {
-    return normalizeStrategyId({ strategyId: item.strategyId })
-  }
-  const matchingOrder = (Array.isArray(orders) ? orders : []).find((order) =>
+const strategyIdByLegacyMode = Object.freeze({
+  conservative: StrategyId.COIN_GRABBER,
+  aggressive: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  "legacy-position-reducer": StrategyId.LEGACY_POSITION_REDUCER,
+  "recovery-seller": StrategyId.LEGACY_POSITION_REDUCER,
+})
+
+function findOrderForJournalFill({ item, orders }) {
+  return (Array.isArray(orders) ? orders : []).find((order) =>
     (typeof item?.clientOrderId === "string" &&
       order?.clientOrderId === item.clientOrderId) ||
     (typeof item?.brokerOrderId === "string" &&
       order?.brokerOrderId === item.brokerOrderId))
-  const orderStrategyId = matchingOrder?.strategyId ?? matchingOrder?.ownership?.strategyId
-  if (typeof orderStrategyId === "string" && orderStrategyId.trim()) {
-    return normalizeStrategyId({ strategyId: orderStrategyId })
-  }
+}
+
+function resolveLegacyJournalStrategyMode({ item, sessions }) {
   const matchingSession = (Array.isArray(sessions) ? sessions : []).find((session) =>
     typeof item?.sessionId === "string" && session?.sessionId === item.sessionId)
-  const strategyModeBySession = matchingSession?.strategyMode
-  const strategyIdByLegacyMode = {
-    conservative: StrategyId.COIN_GRABBER,
-    aggressive: StrategyId.COIN_GRABBER_AGGRESSIVE,
-    "legacy-position-reducer": StrategyId.LEGACY_POSITION_REDUCER,
-    "recovery-seller": StrategyId.LEGACY_POSITION_REDUCER,
-  }
-  if (typeof strategyModeBySession === "string" && strategyIdByLegacyMode[strategyModeBySession]) {
-    return strategyIdByLegacyMode[strategyModeBySession]
+  if (typeof matchingSession?.strategyMode === "string") {
+    return matchingSession.strategyMode
   }
   const strategyModes = new Set(
     (Array.isArray(sessions) ? sessions : [])
       .map((session) => session?.strategyMode)
       .filter((mode) => typeof mode === "string" && mode.trim()),
   )
-  if (strategyModes.size !== 1) {
-    throw new Error("Legacy Journal replay requires an explicit strategy identity when process strategy modes are mixed or unknown")
+  return strategyModes.size === 1 ? [...strategyModes][0] : undefined
+}
+
+function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
+  const matchingOrder = findOrderForJournalFill({ item, orders })
+  const strategyId = item?.strategyId ??
+    matchingOrder?.strategyId ??
+    matchingOrder?.ownership?.strategyId
+  if (typeof strategyId === "string" && strategyId.trim()) {
+    return normalizeStrategyId({ strategyId })
   }
-  const [onlyStrategyMode] = strategyModes
-  const strategyId = strategyIdByLegacyMode[onlyStrategyMode]
-  if (!strategyId) {
-    throw new Error(`Legacy Journal replay cannot infer a strategy identity from mode ${onlyStrategyMode}`)
+  const strategyMode = resolveLegacyJournalStrategyMode({ item, sessions })
+  if (strategyIdByLegacyMode[strategyMode]) {
+    return strategyIdByLegacyMode[strategyMode]
   }
-  return strategyId
+  if (strategyMode) {
+    throw new Error(`Legacy Journal replay cannot infer a strategy identity from mode ${strategyMode}`)
+  }
+  throw new Error("Legacy Journal replay requires an explicit strategy identity when process strategy modes are mixed or unknown")
 }
 
 import {
