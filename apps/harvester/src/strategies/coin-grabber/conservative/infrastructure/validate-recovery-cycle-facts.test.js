@@ -1,11 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { addDecimal } from "@coinzilla/utils"
-import { sha256OperationalStateValue } from "../operational-state-canonical.js"
+import { sha256OperationalStateValue } from "../../../../infrastructure/operational-state/operational-state-canonical.js"
 import {
-  validateRecoveryCycleCompletedFact,
-  validateRecoveryCycleNotCompletedFact,
-} from "./validate-operational-state-recovery-facts.js"
+  validateConservativeRecoveryCycleCompletedFact,
+  validateConservativeRecoveryCycleNotCompletedFact,
+} from "./validate-recovery-cycle-facts.js"
 
 const MARKET_ID = "binance:BTCUSDT"
 const VENUE = "binance"
@@ -119,11 +119,11 @@ function makeNotCompletedFact({
 }
 
 function validateCompleted(fact) {
-  return validateRecoveryCycleCompletedFact(fact)
+  return validateConservativeRecoveryCycleCompletedFact(fact)
 }
 
 function validateNotCompleted(fact) {
-  return validateRecoveryCycleNotCompletedFact(fact)
+  return validateConservativeRecoveryCycleNotCompletedFact(fact)
 }
 
 test("accepts completed recovery facts with no dust and each supported dust evidence reason", () => {

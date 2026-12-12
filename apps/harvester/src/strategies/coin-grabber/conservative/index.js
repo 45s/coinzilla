@@ -28,3 +28,8 @@ export { evaluateConservativeStrategy } from "./domain/strategy.js"
 export { evaluateTrailingBuyRepricing } from "./domain/trailing-buy-repricing.js"
 
 export { assertTerminalRecoverySellOrder } from "./domain/assert-terminal-recovery-sell-order.js"
+
+export {
+  validateConservativeRecoveryCycleCompletedFact,
+  validateConservativeRecoveryCycleNotCompletedFact,
+} from "./infrastructure/validate-recovery-cycle-facts.js"

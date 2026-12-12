@@ -19,10 +19,6 @@ import {
 } from "./helpers/validate-operational-state-order-facts.js"
 import { validateExecutionFillAppliedFact } from "./helpers/validate-operational-state-execution-facts.js"
 import {
-  validateRecoveryCycleCompletedFact,
-  validateRecoveryCycleNotCompletedFact,
-} from "./helpers/validate-operational-state-recovery-facts.js"
-import {
   validateAccountSnapshotCapturedFact,
   validateAccountOpenOrdersCapturedFact,
   validateMarketHistoryCoverageConfirmedFact,
@@ -77,8 +73,6 @@ const FACT_DATA_VALIDATORS = Object.freeze({
   ORDER_CANCELLATION_INTENT: validateOrderCancellationIntentFact,
   ORDER_CANCELLATION_OUTCOME: validateOrderCancellationOutcomeFact,
   EXECUTION_FILL_APPLIED: validateExecutionFillAppliedFact,
-  RECOVERY_CYCLE_COMPLETED: validateRecoveryCycleCompletedFact,
-  RECOVERY_CYCLE_NOT_COMPLETED: validateRecoveryCycleNotCompletedFact,
   ACCOUNT_SNAPSHOT_CAPTURED: validateAccountSnapshotCapturedFact,
   ACCOUNT_OPEN_ORDERS_CAPTURED: validateAccountOpenOrdersCapturedFact,
   MARKET_HISTORY_COVERAGE_CONFIRMED: validateMarketHistoryCoverageConfirmedFact,

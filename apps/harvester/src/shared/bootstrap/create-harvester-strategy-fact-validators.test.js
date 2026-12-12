@@ -21,3 +21,21 @@ test("keeps the historical fact name only as a persistence compatibility alias",
     runtimeSessionId: "session-1",
   }), /Legacy Position Reducer|mixed-SELL|canonical/)
 })
+
+test("routes Conservative recovery-cycle facts through their owning strategy validators", () => {
+  const validators = createHarvesterStrategyFactValidators()
+  assert.equal(validators.supports("RECOVERY_CYCLE_COMPLETED"), true)
+  assert.equal(validators.supports("RECOVERY_CYCLE_NOT_COMPLETED"), true)
+  assert.throws(() => validators.validate({
+    factType: "RECOVERY_CYCLE_COMPLETED",
+    canonicalData: {},
+    factId: "fact-1",
+    runtimeSessionId: "session-1",
+  }), /Recovery-cycle/)
+  assert.throws(() => validators.validate({
+    factType: "RECOVERY_CYCLE_NOT_COMPLETED",
+    canonicalData: {},
+    factId: "fact-1",
+    runtimeSessionId: "session-1",
+  }), /Recovery-cycle/)
+})

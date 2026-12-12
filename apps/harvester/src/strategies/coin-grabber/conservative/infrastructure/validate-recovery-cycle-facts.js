@@ -2,16 +2,16 @@ import { addDecimal, compareDecimal, subtractDecimal } from "@coinzilla/utils"
 import {
   requireNonEmptyString,
   sha256OperationalStateValue,
-} from "../operational-state-canonical.js"
+} from "../../../../infrastructure/operational-state/operational-state-canonical.js"
 import {
   MAX_FACT_ID_LENGTH,
   SHA256_PATTERN,
-} from "./operational-state-fact-schema.js"
+} from "../../../../infrastructure/operational-state/helpers/operational-state-fact-schema.js"
 import {
   isCanonicalDecimalString,
   isPositiveCanonicalDecimalString,
   isSignedCanonicalDecimalString,
-} from "./operational-state-decimal-validation.js"
+} from "../../../../infrastructure/operational-state/helpers/operational-state-decimal-validation.js"
 
 function factIdForRecoveryCycle(...parameters) {
   const [marketId, cycleId] = parameters
@@ -294,7 +294,7 @@ function validateRecoveryCycleCompletedIdentityDigest({ canonicalData, identity 
   }
 }
 
-export function validateRecoveryCycleCompletedFact({ factType, canonicalData, factId }) {
+export function validateConservativeRecoveryCycleCompletedFact({ factType, canonicalData, factId }) {
   if (factType !== "RECOVERY_CYCLE_COMPLETED") {
     return
   }
@@ -470,7 +470,7 @@ function validateRecoveryCycleNotCompletedIdentityDigest({ canonicalData, identi
   }
 }
 
-export function validateRecoveryCycleNotCompletedFact({ factType, canonicalData, factId }) {
+export function validateConservativeRecoveryCycleNotCompletedFact({ factType, canonicalData, factId }) {
   if (factType !== "RECOVERY_CYCLE_NOT_COMPLETED") {
     return
   }
