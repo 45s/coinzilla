@@ -109,6 +109,36 @@ nodeTest("recovery SELL cancellation defers while the owned order is pending ack
   assert.equal(state.replacementIntents.has("ADAUSDT"), true)
 })
 
+nodeTest("strategy-scoped pending SELL cancellation normalizes canonical ownership identity", async () => {
+  const order = {
+    side: "SELL",
+    status: "PENDING",
+    clientOrderId: "lpr-recovery-sell-pending",
+    brokerOrderId: null,
+  }
+  const { workflow, context, state } = createHarness({ order })
+  state.registry = {
+    getOwnership: () => ({
+      strategyId: "legacy-position-reducer",
+      positionId: "position-1",
+      cycleId: "cycle-1",
+    }),
+  }
+
+  const result = await workflow({
+    context,
+    symbol: "ADAUSDT",
+    marketId: "ADAUSDT",
+    strategyId: "legacy-position-reducer",
+    positionId: "position-1",
+    cycleId: "cycle-1",
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.deferred, true)
+  assert.equal(state.replacementIntents.has("ADAUSDT"), true)
+})
+
 nodeTest("recovery SELL cancellation fails closed and pauses when the owned order state is unknown", async () => {
   const order = {
     side: "SELL",
