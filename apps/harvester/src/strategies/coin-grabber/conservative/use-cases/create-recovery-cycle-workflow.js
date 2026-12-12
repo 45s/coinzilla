@@ -1,6 +1,6 @@
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
-import { assertTerminalRecoverySellOrder } from "../../../../domain/orders/assert-terminal-recovery-sell-order.js"
+import { assertTerminalRecoverySellOrder } from "../domain/assert-terminal-recovery-sell-order.js"
 import { evaluateRecoveryCompletion } from "../domain/recovery-completion.js"
 import {
   createPortfolioLogSummary,

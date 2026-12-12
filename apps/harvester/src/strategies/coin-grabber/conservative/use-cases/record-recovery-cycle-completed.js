@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { Position } from "../../../../domain/portfolio/position.js"
-import { assertTerminalRecoverySellOrder } from "../../../../domain/orders/assert-terminal-recovery-sell-order.js"
+import { assertTerminalRecoverySellOrder } from "../domain/assert-terminal-recovery-sell-order.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
 
 function validateRecoveryCycleCompletion({ operationalStateStore, recoveryLedger, position, sellOrder, completion }) {

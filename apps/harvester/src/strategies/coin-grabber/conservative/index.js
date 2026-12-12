@@ -26,3 +26,5 @@ export { createConservativeOrderEventAdapter } from "./use-cases/create-order-ev
 export { calculateRecoveryFillAccounting } from "./domain/recovery-fill-accounting.js"
 export { evaluateConservativeStrategy } from "./domain/strategy.js"
 export { evaluateTrailingBuyRepricing } from "./domain/trailing-buy-repricing.js"
+
+export { assertTerminalRecoverySellOrder } from "./domain/assert-terminal-recovery-sell-order.js"
