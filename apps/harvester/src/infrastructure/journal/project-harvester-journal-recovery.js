@@ -782,7 +782,10 @@ next: intent })
 }
 
 function handleSubmittedEvent({ data, name, state }) {
-  const intent = requireOrderIntent({ data })
+  const intent = requireOrderIntent({
+    data,
+    validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership,
+  })
   const order = requireProjectedOrder({
     state,
     clientOrderId: intent.clientOrderId,

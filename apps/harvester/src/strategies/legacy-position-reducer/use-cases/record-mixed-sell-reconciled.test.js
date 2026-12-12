@@ -5,6 +5,9 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { validateFactData } from "../../../infrastructure/operational-state/fact-validation.js"
 import { validateFactInput } from "../../../infrastructure/operational-state/record-validation.js"
 import { recordLegacyPositionReducerMixedSellReconciled } from "./record-mixed-sell-reconciled.js"
+import { createHarvesterStrategyFactValidators } from "../../../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+
+const strategyFactValidators = createHarvesterStrategyFactValidators()
 
 const baseAsset = new Asset({
   id: "binance:ZRO",
@@ -105,6 +108,7 @@ test("persists a durable reconciliation boundary for the exact terminal LPR SELL
     validateFactInput({
       fact: appended,
       runtimeSessionId: "lpr-reconciliation-test-session",
+      strategyFactValidators,
     }).factType,
     "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
   )
