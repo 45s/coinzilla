@@ -230,7 +230,7 @@ function createWorkflowUserDataEventTransition({
   resolveRecoveryManagedCancellation,
   cancelAndReconcileRecoverySells,
   refreshAccountSnapshot,
-  getRecoverySellPlan,
+  getStrategySellPlan,
   evaluateLatestTransition,
   getReconciledBuyExecutionPrice,
   assertReconciledSellExecution,
@@ -254,7 +254,7 @@ function createWorkflowUserDataEventTransition({
     resolveRecoveryManagedCancellation,
     cancelAndReconcileRecoverySells,
     refreshAccountSnapshot,
-    getRecoverySellPlan,
+    getStrategySellPlan,
     evaluateLatestTransition,
     getReconciledBuyExecutionPrice,
     assertReconciledSellExecution,
@@ -296,7 +296,7 @@ export function makeOrderEventWorkflow(options = {}) {
     defaultOrderEventAdapter,
     pause,
     requireProviderProvenance: requireProviderProvenanceOverride,
-    getRecoverySellPlan,
+    getStrategySellPlan,
     reconcileMixedSell,
     latchStrategyStop,
   } = options
@@ -324,7 +324,7 @@ export function makeOrderEventWorkflow(options = {}) {
   })
   const processUserDataEventTransition = createWorkflowUserDataEventTransition({
     ...options,
-    getRecoverySellPlan,
+    getStrategySellPlan,
     reconcileMixedSell,
     latchStrategyStop,
     processExecutionFillTransition,
