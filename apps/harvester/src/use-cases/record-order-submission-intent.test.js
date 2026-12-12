@@ -8,6 +8,7 @@ import path from "node:path"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { recordOrderSubmissionIntent } from "./record-order-submission-intent.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
@@ -51,6 +52,8 @@ force: true }))
     directory,
     runtimeSessionId: "order-intent-test",
     now: () => new Date("2026-11-12T00:00:00.000Z"),
+    validateStrategySubmissionOwnership,
+    strategyFactValidators: createHarvesterStrategyFactValidators(),
   })
   await store.initialize()
   return store

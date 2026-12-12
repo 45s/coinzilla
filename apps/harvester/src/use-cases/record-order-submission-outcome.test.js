@@ -8,6 +8,7 @@ import path from "node:path"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { recordOrderSubmissionOutcome } from "./record-order-submission-outcome.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
 
 const baseAsset = new Asset({ id: "binance:DOGE",
 code: "DOGE" })
@@ -52,6 +53,8 @@ force: true }))
     directory,
     runtimeSessionId: "order-outcome-test",
     now: () => new Date("2026-11-12T00:00:00.000Z"),
+    validateStrategySubmissionOwnership,
+    strategyFactValidators: createHarvesterStrategyFactValidators(),
   })
   await store.initialize()
   return store
@@ -279,7 +282,7 @@ test("rejects strategy-owned outcome when the public ownership validator is not 
   const operationalStateStore = await createStore(t)
   const acknowledgedOrder = makeOrder({
     brokerOrderId: "broker-order-outcome",
-    status: "NEW",
+    status: "OPEN",
   })
   const result = await recordOutcome({
     operationalStateStore,
