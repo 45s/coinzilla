@@ -225,6 +225,7 @@ force: true }))
   const operationalStateStore = createFileOperationalStateStore({
     directory,
     runtimeSessionId: "recovery-cycle-dust-workflow-test",
+    strategyFactValidators: createHarvesterStrategyFactValidators(),
     now: () => new Date("2026-11-28T00:00:00.000Z"),
   })
   await operationalStateStore.initialize()
