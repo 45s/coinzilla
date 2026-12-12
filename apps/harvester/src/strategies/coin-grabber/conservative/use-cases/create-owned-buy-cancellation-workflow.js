@@ -667,6 +667,16 @@ async function cancelActiveOwnedBuyOrders({
     reconciled += result.data?.reconciled ?? 0
   }
   if (errors.length > 0) {
+    if (pauseOnFailure) {
+      const affectedSymbols = [...new Set(activeBuyOrders.map((order) => order.market.symbol))]
+      for (const symbol of affectedSymbols) {
+        await context.pause({
+          symbol,
+          reason: `${reasonPrefix}_BUY_CANCELLATION_UNCONFIRMED`,
+          error: errors[0],
+        })
+      }
+    }
     return toResult({
       errors,
     })
