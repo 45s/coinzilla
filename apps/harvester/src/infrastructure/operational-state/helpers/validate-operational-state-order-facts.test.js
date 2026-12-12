@@ -43,6 +43,7 @@ function makeSubmissionIntent(overrides = {}) {
         positionId: purpose === "RECOVERY_SELL"
           ? "position:lpr:test"
           : "position:cg:test",
+        ...(purpose === "RECOVERY_SELL" ? { cycleId: "cycle:lpr:test" } : {}),
       }
     : {}
   return {
@@ -71,6 +72,7 @@ function makeSubmissionOutcome(overrides = {}) {
         positionId: purpose === "RECOVERY_SELL"
           ? "position:lpr:test"
           : "position:cg:test",
+        ...(purpose === "RECOVERY_SELL" ? { cycleId: "cycle:lpr:test" } : {}),
       }
     : {}
   return {
