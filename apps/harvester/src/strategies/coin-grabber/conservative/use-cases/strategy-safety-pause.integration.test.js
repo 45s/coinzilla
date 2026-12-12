@@ -989,6 +989,12 @@ test("does not recursively retry a BUY cancellation when its failure raises the 
       pausedMarkets: harness.engine.getPausedMarkets(),
       snapshot,
       cancellationIds: harness.cancellationIds,
+      cancellationResultErrors: result.errors?.map((error) => ({
+        name: error.name,
+        message: error.message,
+        code: error.code,
+      })),
+      cancellationResultData: result.data,
       orders: harness.engine.getOrders().map((order) => ({
         clientOrderId: order.clientOrderId,
         status: order.status,
