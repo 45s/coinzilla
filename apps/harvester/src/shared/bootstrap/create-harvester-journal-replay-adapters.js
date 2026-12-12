@@ -41,7 +41,10 @@ export function createHarvesterJournalReplayAdapters() {
   return Object.freeze({
     assertLegacyPositionReducerJournalReplayDeferred,
     replayFill({ item, fill, sequence, market, state, sessions }) {
-      const strategyId = resolveLegacyJournalStrategyId({ item, sessions })
+      const strategyId = resolveLegacyJournalStrategyId({
+        item,
+        sessions,
+      })
       if (strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
         return replayLegacyPositionReducerFill({
           item,
