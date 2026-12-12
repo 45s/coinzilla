@@ -31,12 +31,22 @@ import { createSubmissionGate } from "../../../../src/shared/application/create-
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
-const recordIntent = (options) => recordOrderSubmissionIntent({
+const recordIntent = (options = {}) => recordOrderSubmissionIntent({
   ...options,
+  ownership: options.ownership ?? {
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:conservative-scenario",
+    purpose: options.purpose ?? null,
+  },
   validateStrategySubmissionOwnership,
 })
-const recordOutcome = (options) => recordOrderSubmissionOutcome({
+const recordOutcome = (options = {}) => recordOrderSubmissionOutcome({
   ...options,
+  ownership: options.ownership ?? {
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:conservative-scenario",
+    purpose: options.purpose ?? null,
+  },
   validateStrategySubmissionOwnership,
 })
 
