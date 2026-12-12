@@ -218,6 +218,7 @@
       "src/use-cases/record-order-submission-outcome.test.js",
       "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.test.js",
       "src/shared/application/restore-harvester-operational-state.test.js",
+      "src/shared/bootstrap/create-harvester-journal-replay-adapters.test.js",
       "src/strategies/legacy-position-reducer/bootstrap/runtime.integration.test.js",
       "src/infrastructure/persistence/trading-history-query-repository.test.js",
       "src/use-cases/trading-history/queries.test.js",
