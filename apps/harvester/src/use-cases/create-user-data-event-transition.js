@@ -370,6 +370,18 @@ async function handleDuplicateOrStaleUpdate({
       order,
       state,
     })
+    const reconciledOrder = getRegisteredOrder({
+      registry: state.registry,
+      order,
+    })
+    if (reconciledOrder?.status === "FILLED") {
+      return toResult({
+        data: {
+          ignored: true,
+          staleCancellationAfterFill: true,
+        },
+      })
+    }
   }
   const isUnprocessedFill = order.status === "FILLED" &&
     !state.completedOrderTransitions.has(order.clientOrderId)
