@@ -36,9 +36,18 @@ function makeSellOrder({
     market: orderMarket,
     side,
     type: "LIMIT",
-    limitPrice: new Money({ amount: "0.1", asset: orderMarket.quoteAsset }),
-    originalQuantity: new Quantity({ amount: "1", asset: orderMarket.baseAsset }),
-    executedQuantity: new Quantity({ amount: executedQuantity, asset: orderMarket.baseAsset }),
+    limitPrice: new Money({
+      amount: "0.1",
+      asset: orderMarket.quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "1",
+      asset: orderMarket.baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: executedQuantity,
+      asset: orderMarket.baseAsset,
+    }),
     status,
   })
 }
@@ -75,7 +84,10 @@ nodeTest("rejects a terminal SELL belonging to another market", () => {
   const otherMarket = new Market({
     venue: "binance",
     symbol: "BTCUSDT",
-    baseAsset: new Asset({ id: "btc", code: "BTC" }),
+    baseAsset: new Asset({
+      id: "btc",
+      code: "BTC",
+    }),
     quoteAsset,
   })
   assert.throws(
