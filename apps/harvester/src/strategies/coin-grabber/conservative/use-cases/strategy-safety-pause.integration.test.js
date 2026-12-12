@@ -530,11 +530,7 @@ async function assertSafetyPauseCancellationCompleted({
   assert.equal(
     harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyTwo.clientOrderId).status,
     "CANCELED",
-    `Second BUY cancellation must reconcile its cumulative execution quantity. cancellations=${JSON.stringify(harness.cancellationIds)} orders=${JSON.stringify(harness.engine.getOrders().map((order) => ({
-      clientOrderId: order.clientOrderId,
-      status: order.status,
-      executedQuantity: order.executedQuantity.amount,
-    })))}`,
+    `Second BUY cancellation must reconcile its cumulative execution quantity. details=${JSON.stringify(describeSafetyPauseCancellationFailure({ result, harness }))}`,
   )
   assert.equal(harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === recoverySell.clientOrderId).status, "OPEN")
   assert.equal(harness.accountedFills.length, 2)
