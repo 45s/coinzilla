@@ -935,6 +935,24 @@ test("passes the durable safety blocker callback through Harvester engine compos
   assert.equal(raisedBlockers[0].symbol, "DOGEUSDT", "The composed callback must retain the affected market identity.")
 })
 
+function describeStrategySafetyPauseFailure({ harness, result } = {}) {
+  return JSON.stringify({
+    pauseFacts: harness.pauseFacts,
+    pausedMarkets: harness.engine.getPausedMarkets(),
+    cancellationIds: harness.cancellationIds,
+    cancellationResultErrors: result.errors?.map((error) => ({
+      name: error.name,
+      message: error.message,
+      code: error.code,
+    })),
+    orders: harness.engine.getOrders().map((order) => ({
+      clientOrderId: order.clientOrderId,
+      status: order.status,
+    })),
+    raisedBlockers: harness.raisedBlockers,
+  })
+}
+
 test("does not recursively retry a BUY cancellation when its failure raises the strategy safety pause", async () => {
   const buyOrder = makeOrder({
     side: "BUY",
@@ -955,11 +973,7 @@ test("does not recursively retry a BUY cancellation when its failure raises the 
   assert.equal(
     result.ok,
     false,
-    `The original unconfirmed cancellation must remain a failure. cancellations=${JSON.stringify(harness.cancellationIds)} orders=${JSON.stringify(harness.engine.getOrders().map((order) => ({
-        clientOrderId: order.clientOrderId,
-        status: order.status,
-      })))}`,
-  )
+    describeStrategySafetyPauseFailure({ harness, result }),
   assert.deepEqual(
     harness.cancellationIds,
     [buyOrder.brokerOrderId],
@@ -984,6 +998,7 @@ test("does not recursively retry a BUY cancellation when its failure raises the 
   assert.equal(
     snapshot.safetyPauseCancellation?.status,
     "INCOMPLETE",
+    `The strategy safety pause must remain incomplete while the owned BUY is UNKNOWN. details=${describeStrategySafetyPauseFailure({ harness, result })}`,
     `The strategy safety pause must remain incomplete while the owned BUY is UNKNOWN. details=${JSON.stringify({
       pauseFacts: harness.pauseFacts,
       pausedMarkets: harness.engine.getPausedMarkets(),
