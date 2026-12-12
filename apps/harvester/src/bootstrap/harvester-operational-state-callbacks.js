@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 
 function createLegacyPositionReducerMixedSellReconciledCallback({ store,
   recordLegacyPositionReducerMixedSellReconciled } = {}) {
@@ -155,6 +156,9 @@ function createCancellationOutcomeCallback({ store,
 
 export function createOperationalStateCallbacks(dependencies = {}) {
   const { operationalStateStore: store } = dependencies
+  // Match production's fail-closed strategy ownership validation when a test adapter omits an explicit validator.
+  const validateStrategySubmissionOwnership =
+    dependencies.validateStrategySubmissionOwnership ?? createHarvesterStrategySubmissionOwnershipValidator()
   const sequence = { value: 0 }
   return {
     onOperationalStateExecutionFill: createExecutionFillCallback({ store,
@@ -169,7 +173,7 @@ export function createOperationalStateCallbacks(dependencies = {}) {
       recordRecoveryCycleNotCompleted: dependencies.recordRecoveryCycleNotCompleted }),
     onOperationalStateSubmissionIntent: createSubmissionIntentCallback({ store,
       recordOrderSubmissionIntent: dependencies.recordOrderSubmissionIntent,
-      validateStrategySubmissionOwnership: dependencies.validateStrategySubmissionOwnership }),
+      validateStrategySubmissionOwnership }),
     onOperationalStateSubmissionOutcome: createSubmissionOutcomeCallback({ store,
       recordOrderSubmissionOutcome: dependencies.recordOrderSubmissionOutcome,
       validateStrategySubmissionOwnership: dependencies.validateStrategySubmissionOwnership }),
