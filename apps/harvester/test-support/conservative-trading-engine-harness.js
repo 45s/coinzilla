@@ -376,8 +376,10 @@ function createGetFillsHandler({
   baseAsset,
   quoteAsset,
   acknowledgedFillsGate,
+  getFillsRequests,
 } = {}) {
-  return async ({ orderId }) => {
+  return async ({ orderId, symbol }) => {
+    getFillsRequests.push({ orderId, symbol })
     const hasAcknowledgedFills = acknowledgedFillsByOrder.has(orderId)
     if (hasAcknowledgedFills && acknowledgedFillsGate) {
       await acknowledgedFillsGate.promise
@@ -441,6 +443,7 @@ function createHarnessState({ placeOrderFailure, placeOrderFailureCount } = {}) 
     completedCycles: [],
     cancellationIds: [],
     canceledOrders: new Map(),
+    getFillsRequests: [],
     acknowledgedFillsByOrder: new Map(),
     acknowledgedOrdersById: new Map(),
     canonicalOrdersByClientId: new Map(),
