@@ -152,3 +152,62 @@ test("shared order-event orchestration delegates strategy policy through public 
     "The shared workflow must dispatch through an injected strategy-neutral adapter registry.",
   )
 })
+
+test("Conservative recovery and pause invariants remain inside the owning bounded context", async () => {
+  const ownedGuard = path.join(
+    sourceRoot,
+    "strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.js",
+  )
+  const genericGuard = path.join(sourceRoot, "domain/orders/assert-terminal-recovery-sell-order.js")
+  const ownedPauseError = path.join(
+    sourceRoot,
+    "strategies/coin-grabber/conservative/use-cases/errors/strategy-safety-pause-incomplete-error.js",
+  )
+  const genericPauseError = path.join(sourceRoot, "use-cases/errors/strategy-safety-pause-incomplete-error.js")
+  const ownedRecoveryValidator = path.join(
+    sourceRoot,
+    "strategies/coin-grabber/conservative/infrastructure/validate-recovery-cycle-facts.js",
+  )
+  const genericRecoveryValidator = path.join(
+    sourceRoot,
+    "infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.js",
+  )
+
+  await access(ownedGuard)
+  await access(ownedPauseError)
+  await access(ownedRecoveryValidator)
+  await assert.rejects(access(genericGuard), { code: "ENOENT" })
+  await assert.rejects(access(genericPauseError), { code: "ENOENT" })
+  await assert.rejects(access(genericRecoveryValidator), { code: "ENOENT" })
+
+  const sharedFactValidation = await readFile(
+    path.join(sourceRoot, "infrastructure/operational-state/fact-validation.js"),
+    "utf8",
+  )
+  assert.doesNotMatch(
+    sharedFactValidation,
+    /validateConservativeRecoveryCycle|validateRecoveryCycleCompletedFact|validateRecoveryCycleNotCompletedFact/,
+    "Generic Operational State validation must delegate Conservative recovery facts through strategy composition.",
+  )
+
+  const strategyFactValidators = await readFile(
+    path.join(sourceRoot, "shared/bootstrap/create-harvester-strategy-fact-validators.js"),
+    "utf8",
+  )
+  assert.match(
+    strategyFactValidators,
+    /strategies\/coin-grabber\/conservative\/index\.js/,
+    "The strategy fact registry must depend on the Conservative public API, not private implementation paths.",
+  )
+
+  const balanceContext = await readFile(
+    path.join(sourceRoot, "use-cases/strategy-account-balance-context.js"),
+    "utf8",
+  )
+  assert.doesNotMatch(
+    balanceContext,
+    /StrategyId\.COIN_GRABBER/,
+    "Shared portfolio balance context must not default to one strategy identity.",
+  )
+  assert.match(balanceContext, /dependencies\.strategyId/, "Shared balance context must require caller-supplied strategy ownership.")
+})
