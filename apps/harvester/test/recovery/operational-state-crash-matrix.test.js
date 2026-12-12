@@ -16,6 +16,7 @@ import { recordProcessStarted } from "../../src/use-cases/record-process-started
 import { recordOrderSubmissionIntent } from "../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../src/use-cases/record-order-submission-outcome.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../../src/shared/bootstrap/create-harvester-strategy-fact-validators.js"
 import { recordExecutionFill } from "../../src/use-cases/record-execution-fill.js"
 import { recordOrderCancellationIntent } from "../../src/use-cases/record-order-cancellation-intent.js"
 import { recordOrderCancellationOutcome } from "../../src/use-cases/record-order-cancellation-outcome.js"
@@ -25,6 +26,7 @@ import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../sr
 import { restoreHarvesterOperationalState } from "../../src/shared/application/restore-harvester-operational-state.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyFactValidators = createHarvesterStrategyFactValidators()
 const recordIntent = (options) => recordOrderSubmissionIntent({
   ...options,
   validateStrategySubmissionOwnership,
@@ -66,6 +68,8 @@ const createStore = (...storeArguments) => {
   return createFileOperationalStateStore({
     directory,
     runtimeSessionId,
+    validateStrategySubmissionOwnership,
+    strategyFactValidators,
   });
 }
 const initializeProcess = async (store) => {
