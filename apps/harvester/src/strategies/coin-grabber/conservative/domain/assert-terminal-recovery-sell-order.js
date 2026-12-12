@@ -16,13 +16,13 @@ import { compareDecimal } from "@coinzilla/utils"
  */
 export function assertTerminalRecoverySellOrder({ sellOrder, marketId } = {}) {
   if (!(sellOrder instanceof CanonicalOrder)) {
-    throw new TypeError("Recovery-cycle transition requires a canonical fully filled terminal SELL order")
+    throw new TypeError("Recovery-cycle transition requires a canonical SELL order that is fully filled and terminal")
   }
   if (sellOrder.side !== "SELL") {
     throw new TypeError("Recovery-cycle transition requires a canonical fully filled terminal SELL order with side SELL")
   }
   if (sellOrder.status !== "FILLED") {
-    throw new TypeError("Recovery-cycle transition requires a canonical fully filled terminal SELL order with status FILLED")
+    throw new TypeError("Recovery-cycle transition requires a fully filled SELL order with status FILLED")
   }
   if (typeof sellOrder.brokerOrderId !== "string" || !sellOrder.brokerOrderId.trim()) {
     throw new TypeError("Recovery-cycle transition requires a canonical fully filled terminal SELL order with broker identity")
@@ -35,7 +35,7 @@ export function assertTerminalRecoverySellOrder({ sellOrder, marketId } = {}) {
   }
 
   if (marketId !== undefined && sellOrder.market.id !== marketId) {
-    throw new TypeError("Recovery-cycle terminal SELL market must match the active Position and RecoveryLedger market")
+    throw new TypeError("Recovery-cycle terminal SELL belongs to a different market than the active Position and RecoveryLedger")
   }
 
   return sellOrder
