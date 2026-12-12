@@ -1192,50 +1192,34 @@ Pure deterministic support calculations are strategy-local under `src/strategies
 
 These helpers do not perform broker I/O, persistence, event publication, or mutable state commits. The coordinator retains ordering, serialization, durable barriers, and failure atomicity. This extraction changes code ownership only; it does not redefine strategy policy, financial formulas, decimal precision, order identity, idempotency, UNKNOWN handling, STOP behavior, or reservation semantics.
 
-
 Strategy-consumer migration: production scripts and tests now use the canonical shared application modules and public Conservative/LPR strategy entrypoints. Historical strategy identifiers remain only where persisted facts or scenario compatibility require them.
-
 
 LPR transition failures use the canonical `LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES` contract. Historical RS wording is retained only inside stable persisted diagnostic strings where changing it would break evidence compatibility.
 
-
 The offline evidence adapter maps commission entries with their original indices so canonical fact paths remain stable, while keeping helper and fill-construction functions within the strict ESLint function-length and parameter limits.
-
 
 LPR submission-gate consumers must register `createLegacyPositionReducerSubmissionPolicy()` under the canonical LPR strategy identity and provide the Position/cycle ownership for every purpose-tagged order; a missing policy must fail closed before broker placement.
 
-
 Order-event processing is a shared application orchestration boundary. Strategy-owned fill accounting and terminal-order reconciliation are supplied through public strategy adapters; the shared workflow owns only event validation, ordering, provider attribution, and result publication.
-
 
 Each strategy now exposes a public order-event adapter. Conservative owns its fill accounting and recovery-sell state cleanup; Aggressive owns grid BUY/SELL inventory allocation and terminal reconciliation; LPR owns staged mixed-SELL reconciliation and durable STOP behavior. Shared orchestration consumes only these adapter contracts.
 
-
 Shared order-event orchestration now resolves an injected adapter from registered strategy ownership. Strategy-specific fill accounting, grid reconciliation, mixed-SELL staging, and STOP handling are no longer selected or implemented by the shared use-case.
-
 
 `createHarvesterOrderEventContext` is the composition boundary for the three public order-event adapters. It binds strategy IDs to public entrypoints and passes only the resulting registry into the shared application workflow; the shared workflow does not import or inspect strategy implementations.
 
-
 Direct tests now cover Conservative fill identity/state cleanup, Aggressive originating-lot allocation and terminal reconciliation, LPR SELL staging and STOP-on-failure, and the shared bootstrap registry's canonical strategy mappings.
-
 
 The shared order-event unit tests now use the same public strategy-adapter registry as production bootstrap, so Conservative, Aggressive and LPR fill paths are verified through the composition contract rather than private policy branches in the shared workflow.
 
-
 Both the Recovery Seller scenario runtime and production simple-cycle executor now construct the same strategy-adapter registry used by Harvester bootstrap before invoking shared order-event orchestration.
-
 
 An order-event adapter that has no terminal reconciliation policy returns a neutral skipped result; this preserves the shared workflow's existing contract for ordinary Conservative orders while keeping strategy policy inside the owning adapter.
 
-
 Strict function-length and object-layout rules are preserved in the strategy order-event adapters by extracting terminal reconciliation and fill application helpers; the shared workflow likewise delegates adapter invocation through a bounded helper.
-
 
 The strategy-owned adapter registry and fact-validator registry are both strict-lint compliant; all strategy-specific selection remains in shared bootstrap composition, not in shared application policy.
 
-
 Adapter regression coverage includes fail-closed paths: failed Conservative accounting cannot advance fill identity or clear recovery state, and Aggressive SELL accounting cannot proceed without the originating-lot allocation capability.
-
 
 The Conservative safety-pause integration suite retains explicit regression coverage for durable safety-blocker callback composition and non-recursive UNKNOWN BUY cancellation, alongside the LPR recovery-SELL admission boundary.
