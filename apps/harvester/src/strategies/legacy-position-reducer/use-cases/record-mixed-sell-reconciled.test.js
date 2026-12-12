@@ -125,11 +125,13 @@ test("persists a durable reconciliation boundary for the exact terminal LPR SELL
     data: historicalFact.data,
     factId: historicalFact.factId,
     runtimeSessionId: "lpr-reconciliation-test-session",
+    strategyFactValidators,
   }), "Historical RS facts remain readable at the explicit persisted-fact boundary.")
   assert.throws(
     () => validateFactInput({
       fact: historicalFact,
       runtimeSessionId: "lpr-reconciliation-test-session",
+      strategyFactValidators,
     }),
     /read-only/,
     "New writes must not re-emit the historical RS fact type.",
