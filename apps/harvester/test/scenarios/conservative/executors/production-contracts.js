@@ -1197,8 +1197,46 @@ export async function executeConservativePersistenceBoundaryScenario({ runId,
   })
 }
 
-export async function executeConservativePersistenceScenario({ runId,
-  signal } = {}) {
+function createConservativePersistenceScenarioResult({ runId, projection, restored } = {}) {
+  const actual = {
+    projectionSucceeded: projection.ok === true,
+    candidateCreated: restored.ok === true,
+    candidateOnly: restored.data?.candidateOnly,
+    restorationEnabled: restored.data?.restorationEnabled,
+    requiresExchangeReconciliation: restored.data?.requiresExchangeReconciliation,
+    historyCoverageComplete: restored.data?.historyCoverageComplete,
+  }
+  const expected = {
+    projectionSucceeded: true,
+    candidateCreated: true,
+    candidateOnly: true,
+    restorationEnabled: false,
+    requiresExchangeReconciliation: true,
+    historyCoverageComplete: false,
+  }
+  return result({
+    runId,
+    output: { offlinePersistence: actual },
+    assertions: [assertion({
+      name: "durable operational facts create an offline candidate only and never restore a trading runtime",
+      actual,
+      expected,
+    })],
+    trace: [
+      {
+        source: "projectHarvesterOperationalState",
+        ok: projection.ok,
+      },
+      {
+        source: "restoreHarvesterOperationalState",
+        ok: restored.ok,
+        candidateOnly: restored.data?.candidateOnly,
+      },
+    ],
+  })
+}
+
+export async function executeConservativePersistenceScenario({ runId, signal } = {}) {
   checkSignal(signal)
   const directory = await mkdtemp(join(tmpdir(), "harvester-conservative-persistence-"))
   try {
@@ -1220,44 +1258,12 @@ export async function executeConservativePersistenceScenario({ runId,
       projectOperationalState,
       strategyReplayAdapters,
     })
-    const actual = {
-      projectionSucceeded: projection.ok === true,
-      candidateCreated: restored.ok === true,
-      candidateOnly: restored.data?.candidateOnly,
-      restorationEnabled: restored.data?.restorationEnabled,
-      requiresExchangeReconciliation: restored.data?.requiresExchangeReconciliation,
-      historyCoverageComplete: restored.data?.historyCoverageComplete,
-    }
-    const expected = {
-      projectionSucceeded: true,
-      candidateCreated: true,
-      candidateOnly: true,
-      restorationEnabled: false,
-      requiresExchangeReconciliation: true,
-      historyCoverageComplete: false,
-    }
-    return result({
-      runId,
-      output: { offlinePersistence: actual },
-      assertions: [assertion({
-        name: "durable operational facts create an offline candidate only and never restore a trading runtime",
-        actual,
-        expected,
-      })],
-      trace: [
-        {
-          source: "projectHarvesterOperationalState",
-          ok: projection.ok,
-        },
-        {
-          source: "restoreHarvesterOperationalState",
-          ok: restored.ok,
-          candidateOnly: restored.data?.candidateOnly,
-        },
-      ],
-    })
+    return createConservativePersistenceScenarioResult({ runId, projection, restored })
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   }
 }
 function createRecoveryBuyAccountingState() {
