@@ -512,6 +512,7 @@ function createOrderEventWorkflow({
   accounting,
   stopWorkflow,
   sharedState,
+  state: runtimeState,
   offlineBroker,
   initialBuyPrice,
   accountSnapshotRef,
@@ -519,7 +520,7 @@ function createOrderEventWorkflow({
   getAccountSnapshot,
 }) {
   const pauseCalls = []
-  const state = createOrderEventState({ sharedState })
+  const state = runtimeState ?? createOrderEventState({ sharedState })
   const dependencies = createOrderEventCallbacks({
     accounting,
     stopWorkflow,
@@ -717,6 +718,7 @@ function createIntegrationRuntime({
     accounting,
     stopWorkflow,
     sharedState,
+    state: executionState,
     offlineBroker,
     initialBuyPrice,
     accountSnapshotRef,
