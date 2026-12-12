@@ -35,14 +35,20 @@ function resolveLegacyJournalStrategyMode({ item, sessions }) {
 }
 
 function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
-  const matchingOrder = findOrderForJournalFill({ item, orders })
+  const matchingOrder = findOrderForJournalFill({
+    item,
+    orders,
+  })
   const strategyId = item?.strategyId ??
     matchingOrder?.strategyId ??
     matchingOrder?.ownership?.strategyId
   if (typeof strategyId === "string" && strategyId.trim()) {
     return normalizeStrategyId({ strategyId })
   }
-  const strategyMode = resolveLegacyJournalStrategyMode({ item, sessions })
+  const strategyMode = resolveLegacyJournalStrategyMode({
+    item,
+    sessions,
+  })
   if (strategyIdByLegacyMode[strategyMode]) {
     return strategyIdByLegacyMode[strategyMode]
   }
