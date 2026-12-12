@@ -1147,7 +1147,8 @@ function isRecoverySellCancellationTarget({
     brokerOrderId: order.brokerOrderId,
   })
   const sameStrategy = typeof ownership?.strategyId === "string" &&
-    normalizeStrategyId(ownership.strategyId) === normalizeStrategyId(strategyId)
+    normalizeStrategyId({ strategyId: ownership.strategyId }) ===
+      normalizeStrategyId({ strategyId })
   return sameStrategy &&
     ownership.positionId === positionId &&
     ownership.cycleId === cycleId
