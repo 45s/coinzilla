@@ -4,6 +4,7 @@ import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-name
 import { getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
 import { mapOrderCancellationRequestedData } from "../../../../application/events/lifecycle-event-dtos.js"
 import { logOrderLifecycle } from "../../../../application/logging/order-lifecycle-log.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
 async function persistCancellationIntent({ callback, order, reason }) {
   if (!callback) {
@@ -640,7 +641,7 @@ async function cancelOwnedBuyOrdersTransition({ context, options }) {
   const unresolvedUnknownBuyOrders = getUnknownOwnedBuyOrders({
     state: context.state,
     symbol: options.symbol,
-    strategyId: options.strategyId,
+    strategyId: options.strategyId ?? StrategyId.COIN_GRABBER,
   })
   if (unresolvedUnknownBuyOrders.length > 0) {
     return toResult({
