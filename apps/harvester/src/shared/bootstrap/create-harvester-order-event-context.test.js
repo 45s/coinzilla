@@ -77,8 +77,8 @@ function createContext({
   }
 }
 
-test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ownership accounting workflow", async () => {
-  const terminalOrder = new CanonicalOrder({
+function createTerminalLegacyPositionReducerSellOrder() {
+  return new CanonicalOrder({
     clientOrderId: "rs-terminal-sell-1",
     brokerOrderId: "broker-rs-terminal-sell-1",
     market,
@@ -102,6 +102,9 @@ test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ow
     updatedAt: 3,
     completedAt: 3,
   })
+}
+
+function createLegacyPositionReducerSellOrderRegistry(terminalOrder) {
   const ownership = createOrderOwnership({
     ownership: {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
@@ -112,10 +115,27 @@ test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ow
     clientOrderId: terminalOrder.clientOrderId,
     brokerOrderId: terminalOrder.brokerOrderId,
   })
-  const orderRegistry = new OrderRegistry({
+  return new OrderRegistry({
     orders: [terminalOrder],
     ownerships: [ownership],
   })
+}
+
+function installDurableStopRecorder(context) {
+  const stopCalls = []
+  context.dependencies.latchLegacyPositionReducerSubmissionFailure = async (input) => {
+    stopCalls.push(input)
+    return {
+      ok: true,
+      data: { durable: true },
+    }
+  }
+  return stopCalls
+}
+
+test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ownership accounting workflow", async () => {
+  const terminalOrder = createTerminalLegacyPositionReducerSellOrder()
+  const orderRegistry = createLegacyPositionReducerSellOrderRegistry(terminalOrder)
   let reconciled
   const context = createContext({
     orderRegistry,
@@ -127,14 +147,7 @@ test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ow
       }
     },
   })
-  const stopCalls = []
-  context.dependencies.latchLegacyPositionReducerSubmissionFailure = async (input) => {
-    stopCalls.push(input)
-    return {
-      ok: true,
-      data: { durable: true },
-    }
-  }
+  const stopCalls = installDurableStopRecorder(context)
   createHarvesterOrderEventContext({
     context,
     createOwnedOrderManagementHandlers,
@@ -149,7 +162,6 @@ test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ow
   assert.equal(reconciled?.order?.clientOrderId, terminalOrder.clientOrderId)
   assert.deepEqual(reconciled?.canonicalFills, [])
 })
-
 
 function createConservativeBuyOrder() {
   return new CanonicalOrder({
