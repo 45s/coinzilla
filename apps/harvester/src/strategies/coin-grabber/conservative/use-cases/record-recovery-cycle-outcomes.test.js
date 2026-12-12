@@ -10,6 +10,7 @@ import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { createFileOperationalStateStore } from "../../../../infrastructure/operational-state/create-file-store.js"
 import { recordRecoveryCycleCompleted } from "./record-recovery-cycle-completed.js"
 import { recordRecoveryCycleNotCompleted } from "./record-recovery-cycle-not-completed.js"
+import { createHarvesterStrategyFactValidators } from "../../../../shared/bootstrap/create-harvester-strategy-fact-validators.js"
 
 const baseAsset = new Asset({ id: "asset:BTC",
 code: "BTC" })
@@ -57,6 +58,7 @@ force: true }))
   const store = createFileOperationalStateStore({
     directory,
     runtimeSessionId: "recovery-cycle-outcomes-test",
+    strategyFactValidators: createHarvesterStrategyFactValidators(),
     now: () => new Date("2026-11-12T00:00:00.000Z"),
   })
   await store.initialize()
