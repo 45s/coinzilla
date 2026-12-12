@@ -52,22 +52,45 @@ function resolveLegacyJournalStrategyIdFromPurpose({ purpose, cycleId } = {}) {
   return undefined
 }
 
+function getExplicitJournalStrategyId({ item, matchingOrder } = {}) {
+  return item?.strategyId ??
+    matchingOrder?.strategyId ??
+    matchingOrder?.ownership?.strategyId
+}
+
+function getJournalOrderPurpose({ item, matchingOrder } = {}) {
+  return item?.purpose ?? matchingOrder?.purpose
+}
+
+function getJournalOrderCycleId({ item, matchingOrder } = {}) {
+  return item?.cycleId ??
+    matchingOrder?.cycleId ??
+    matchingOrder?.ownership?.cycleId
+}
+
 function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
   const matchingOrder = findOrderForJournalFill({
     item,
     orders,
   })
-  const explicitStrategyId = item?.strategyId ??
-    matchingOrder?.strategyId ??
-    matchingOrder?.ownership?.strategyId
+  const explicitStrategyId = getExplicitJournalStrategyId({
+    item,
+    matchingOrder,
+  })
   if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
     return normalizeStrategyId({
       strategyId: explicitStrategyId,
     })
   }
   const purposeStrategyId = resolveLegacyJournalStrategyIdFromPurpose({
-    purpose: item?.purpose ?? matchingOrder?.purpose,
-    cycleId: item?.cycleId ?? matchingOrder?.cycleId ?? matchingOrder?.ownership?.cycleId,
+    purpose: getJournalOrderPurpose({
+      item,
+      matchingOrder,
+    }),
+    cycleId: getJournalOrderCycleId({
+      item,
+      matchingOrder,
+    }),
   })
   if (purposeStrategyId) {
     return purposeStrategyId
@@ -104,59 +127,70 @@ import {
   createLegacyPositionReducerOrderOwnership,
 } from "../../strategies/legacy-position-reducer/index.js"
 
+function createLegacyPositionReducerReplayItem({ item, matchingOrder, strategyId } = {}) {
+  return {
+    ...item,
+    strategyId,
+    purpose: item.purpose ?? matchingOrder?.purpose,
+    positionId: item.positionId ??
+      matchingOrder?.positionId ??
+      matchingOrder?.ownership?.positionId,
+    cycleId: item.cycleId ??
+      matchingOrder?.cycleId ??
+      matchingOrder?.ownership?.cycleId,
+  }
+}
+
+function replayJournalFill({
+  item,
+  fill,
+  sequence,
+  market,
+  state,
+  sessions,
+  orders,
+} = {}) {
+  const matchingOrder = findOrderForJournalFill({
+    item,
+    orders,
+  })
+  const strategyId = resolveLegacyJournalStrategyId({
+    item,
+    sessions,
+    orders,
+  })
+  if (strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
+    return replayLegacyPositionReducerFill({
+      item: createLegacyPositionReducerReplayItem({
+        item,
+        matchingOrder,
+        strategyId,
+      }),
+      fill,
+      market,
+      sequence,
+      state,
+    })
+  }
+  if (strategyId === StrategyId.COIN_GRABBER) {
+    return replayConservativeFill({
+      item,
+      fill,
+      market,
+      sequence,
+      state,
+    })
+  }
+  if (strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE) {
+    throw new Error("Aggressive journal replay is not supported by the Conservative recovery adapter")
+  }
+  throw new Error(`No strategy journal replay adapter for ${strategyId}`)
+}
+
 export function createHarvesterJournalReplayAdapters() {
   return Object.freeze({
     assertLegacyPositionReducerJournalReplayDeferred,
-    replayFill({ item, fill, sequence, market, state, sessions, orders }) {
-      if (typeof item.purpose === "string" && /AGGRESSIVE|GRID/.test(item.purpose)) {
-        throw new Error("Aggressive journal replay is not supported by the Conservative recovery adapter")
-      }
-      const matchingOrder = findOrderForJournalFill({
-        item,
-        orders,
-      })
-      const strategyId = resolveLegacyJournalStrategyId({
-        item,
-        sessions,
-        orders,
-      })
-      if (strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
-        const replayItem = {
-          ...item,
-          strategyId,
-          purpose: item.purpose ?? matchingOrder?.purpose,
-          positionId: item.positionId ??
-            matchingOrder?.positionId ??
-            matchingOrder?.ownership?.positionId,
-          cycleId: item.cycleId ??
-            matchingOrder?.cycleId ??
-            matchingOrder?.ownership?.cycleId,
-        }
-        return replayLegacyPositionReducerFill({
-          item: replayItem,
-          fill,
-          market,
-          sequence,
-          state,
-        })
-      }
-      if (strategyId === StrategyId.COIN_GRABBER) {
-        if (typeof item.purpose === "string" && /AGGRESSIVE|GRID/.test(item.purpose)) {
-          throw new Error("Aggressive journal replay is not supported by the Conservative recovery adapter")
-        }
-        return replayConservativeFill({
-          item,
-          fill,
-          market,
-          sequence,
-          state,
-        })
-      }
-      if (strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE) {
-        throw new Error("Aggressive journal replay is not supported by the Conservative recovery adapter")
-      }
-      throw new Error(`No strategy journal replay adapter for ${strategyId}`)
-    },
+    replayFill: replayJournalFill,
     replayRecoveryCycle: replayConservativeRecoveryCycle,
     createLegacyPositionReducerOrderOwnership,
     createTrailingBuySymbols: createConservativeTrailingBuySymbols,

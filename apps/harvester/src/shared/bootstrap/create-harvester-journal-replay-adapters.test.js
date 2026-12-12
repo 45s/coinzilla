@@ -141,8 +141,14 @@ test("resolves legacy journal ownership from an exact Conservative order purpose
     market: fixture.market,
     state: fixture.state,
     sessions: [
-      { sessionId: "process-1", strategyMode: "unknown-mode" },
-      { sessionId: "process-2", strategyMode: "another-unknown-mode" },
+      {
+        sessionId: "process-1",
+        strategyMode: "unknown-mode",
+      },
+      {
+        sessionId: "process-2",
+        strategyMode: "another-unknown-mode",
+      },
     ],
     orders: [{
       fillIds: [fixture.fill.id],
@@ -176,13 +182,18 @@ test("resolves LPR journal ownership from the cycle-scoped recovery order purpos
     market: fixture.market,
     state: fixture.state,
     sessions: [
-      { sessionId: "process-1", strategyMode: "conservative" },
-      { sessionId: "process-2", strategyMode: "aggressive" },
+      {
+        sessionId: "process-1",
+        strategyMode: "conservative",
+      },
+      {
+        sessionId: "process-2",
+        strategyMode: "aggressive",
+      },
     ],
     orders: [{
       fillIds: [fixture.fill.id],
       purpose: "RECOVERY_BUY",
-      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "lpr-position-1",
       cycleId: "lpr-cycle-1",
       clientOrderId: "client-order-1",
