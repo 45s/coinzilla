@@ -1,5 +1,10 @@
 ## Strategy-first DDD bounded-context migration — 2026-12-11 (PR #2120)
 
+## 2026-12-12 — Conservative recovery and persistence ownership (#2106 / PR #2120)
+
+The current PR moves the terminal recovery SELL invariant into the Conservative domain, incomplete safety-pause errors into the Conservative use-case boundary, and recovery-cycle durable-fact validation into Conservative infrastructure. Shared Operational State validation delegates strategy-owned facts through the composed strategy validator registry. The shared portfolio balance context now requires an explicit `strategyId`, supplied by the Conservative evaluator at its composition boundary. Focused regression tests cover the recovery SELL guard, strategy fact routing, and missing strategy identity. This is an implementation checkpoint, not completion of issue #2106; exact-head Linux, Windows Scenario Runner, coverage, and all required CI checks remain mandatory before review readiness.
+
+
 **Status: IN PROGRESS.** The prior DDD-06 layer-direction and broker-capability work delivered by PR #2119 is a foundation, not completion of the owner's strategy-isolation architecture.
 
 The required target is strategy-first under `src/strategies/`: Coin Grabber Aggressive, Coin Grabber Conservative, and Legacy Position Reducer each own their domain, application, use cases, strategy-specific infrastructure, bootstrap composition, public `index.js`, and direct tests. Genuinely neutral contracts and technical capabilities belong under `src/shared/`. Root `src/index.js` and shared bootstrap are the only cross-context composition roots. No strategy imports another strategy's private implementation; shared code never owns strategy policy.

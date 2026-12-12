@@ -599,7 +599,9 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-portfolio-capabilities.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-recovery-cycle-workflow.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-trading-accounting-workflow.js",
-        "src/use-cases/create-portfolio-workflow.js"
+        "src/use-cases/create-portfolio-workflow.js",
+        "src/strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.js",
+        "src/use-cases/strategy-account-balance-context.js"
       ],
       "tests": [
         {
@@ -726,6 +728,16 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-recovery-cycle-workflow.test.js",
           "name": "exposes account-serialized Conservative recovery-cycle completion",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.test.js",
+          "name": "accepts only a broker-acknowledged, fully filled canonical SELL for the expected market",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategy-account-balance-context.test.js",
+          "name": "portfolio balance context requires an explicit strategy identity",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1450,7 +1462,7 @@
         "src/infrastructure/operational-state/record-validation.js",
         "src/infrastructure/operational-state/resolve-directory.js",
         "src/infrastructure/operational-state/helpers/validate-operational-state-account-facts.js",
-        "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.js",
+        "src/strategies/coin-grabber/conservative/infrastructure/validate-recovery-cycle-facts.js",
         "src/shared/application/restore-harvester-journal-state.js",
         "src/shared/bootstrap/create-harvester-journal-replay-adapters.js",
         "src/shared/bootstrap/create-harvester-strategy-fact-validators.js",
@@ -1522,17 +1534,17 @@
           "kind": "integration"
         },
         {
-          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.test.js",
+          "path": "src/strategies/coin-grabber/conservative/infrastructure/validate-recovery-cycle-facts.test.js",
           "name": "accepts completed recovery facts with no dust and each supported dust evidence reason",
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.test.js",
+          "path": "src/strategies/coin-grabber/conservative/infrastructure/validate-recovery-cycle-facts.test.js",
           "name": "rejects completed recovery identity, field allowlist, and applied-fill violations",
           "kind": "failure"
         },
         {
-          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.test.js",
+          "path": "src/strategies/coin-grabber/conservative/infrastructure/validate-recovery-cycle-facts.test.js",
           "name": "rejects recovery dust evidence that does not prove its limiting exchange filter",
           "kind": "failure"
         },
@@ -1595,6 +1607,11 @@
           "path": "src/use-cases/reconcile-harvester-operational-state-candidate.test.js",
           "name": "uses the injected Operational State projector before any reconciliation reads",
           "kind": "integration"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-strategy-fact-validators.test.js",
+          "name": "routes Conservative recovery-cycle facts through their owning strategy validators",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -1858,7 +1875,8 @@
       "sourceModules": [
         "src/shared/bootstrap/create-harvester-trading-engine.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-strategy-safety-pause-workflow.js",
-        "src/shared/bootstrap/create-harvester-order-event-context.js"
+        "src/shared/bootstrap/create-harvester-order-event-context.js",
+        "src/strategies/coin-grabber/conservative/use-cases/errors/strategy-safety-pause-incomplete-error.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1898,7 +1916,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/errors/strategy-safety-pause-incomplete-error.test.js",
+          "path": "src/strategies/coin-grabber/conservative/use-cases/errors/strategy-safety-pause-incomplete-error.test.js",
           "name": "exposes a stable code and safe context while preserving the original cause",
           "kind": "failure"
         },
@@ -5932,7 +5950,7 @@
       }
     },
     {
-      "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.js",
+      "path": "src/strategies/coin-grabber/conservative/infrastructure/validate-recovery-cycle-facts.js",
       "baseline": {
         "lines": 96.48,
         "branches": 91.58,

@@ -46,7 +46,7 @@ The P0 gate is resolved; secondary work may proceed according to its owning issu
 | Reliability engineering baseline | [#1639](https://github.com/45s/coinzilla/issues/1639) | R0 baseline and incident triage; use the dated report for findings and evidence gaps. |
 | Volatility protection calibration | [#1016](https://github.com/45s/coinzilla/issues/1016) | Multi-symbol synthetic CLI regression is in PR #1871; historical threshold calibration remains outstanding. |
 
-The #2106 umbrella issue is being completed in [PR #2119](https://github.com/45s/coinzilla/pull/2119): the remaining 1,713-line LPR accounting coordinator is decomposed into BUY accounting, terminal mixed-SELL transaction, SELL reservation, cycle-state, and transition-snapshot modules, alongside DDD-06 dependency-direction enforcement and the broker capability matrix. The account-wide accounting queue and durable commit barriers remain intact. Keep #2106 open until exact-head verification passes and the owner merges the complete PR.
+The #2106 umbrella issue's final strategy-isolation and recovery/persistence follow-up is being completed in [PR #2120](https://github.com/45s/coinzilla/pull/2120), building on merged [PR #2119](https://github.com/45s/coinzilla/pull/2119): the remaining 1,713-line LPR accounting coordinator is decomposed into BUY accounting, terminal mixed-SELL transaction, SELL reservation, cycle-state, and transition-snapshot modules, alongside DDD-06 dependency-direction enforcement and the broker capability matrix. The account-wide accounting queue and durable commit barriers remain intact. Keep #2106 open until exact-head verification passes and the owner merges the complete PR.
 
 ## Harvester Scenario Runner — issue #2076
 
@@ -498,3 +498,12 @@ The bounded HSR proof is not TESTNET/LIVE acceptance. Final PR-head coverage, re
 - No trading behavior or strategy specification changed. The helper modules are registered in the critical-behavior inventory.
 - **Verification:** all six required workflows passed on synchronized exact PR #2118 head `8fb94d46f6648142634b746678a84b99a891fcdd`. Harvester coverage passed for all 173 critical modules (91.59% lines / 85.38% branches / 96.54% functions); all four new helper modules retain measured non-zero floors. The branch is based on #2117 merge `6847f46e1b89dc68b04812edcf00b9cdc84e937f`. No LIVE/TESTNET exchange writes.
 - **Implemented in PR #2119:** the remaining LPR accounting coordinator is decomposed into BUY-fill, terminal mixed-SELL, SELL reservation, cycle-state, and transition-snapshot responsibilities while retaining one account-wide queue and durable commit barriers. DDD-06 now has executable inward layer-direction and external broker-SDK guards, offline capability/adapter contract evidence, accounting/engine serialization regressions, and explicit process-local versus durable documentation. Exact-head CI is the remaining delivery gate; keep #2106 open until the final PR head passes and the owner merges it.
+
+
+### 2026-12-12 — PR #2120 Conservative recovery/persistence ownership
+
+- Moved recovery-cycle SELL validation into the Conservative domain and recovery-cycle durable-fact validation into Conservative infrastructure.
+- Moved incomplete safety-pause error ownership into the Conservative use-case boundary.
+- Routed Conservative recovery fact types through the composed strategy validator registry rather than generic Operational State validation.
+- Removed the implicit Coin Grabber default from the shared portfolio balance context; Conservative composition now supplies strategy identity explicitly.
+- Added direct regression coverage and updated the critical behavior/test inventory. PR #2120 remains in progress until exact-head CI, including Windows Scenario Runner and coverage, is green.

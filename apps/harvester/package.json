@@ -171,7 +171,7 @@
       "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.test.js",
       "src/bootstrap/user-data/create-user-data-event-safety-halt.test.js",
       "src/strategies/coin-grabber/conservative/bootstrap/create-conservative-shutdown-participant.test.js",
-      "src/use-cases/errors/strategy-safety-pause-incomplete-error.test.js",
+      "src/strategies/coin-grabber/conservative/use-cases/errors/strategy-safety-pause-incomplete-error.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/trading-engine.multi-market.test.js",
       "src/application/operator/create-harvester-operator.test.js",
@@ -182,7 +182,7 @@
       "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
       "src/infrastructure/operational-state/operational-state-record-validation.test.js",
       "src/infrastructure/operational-state/helpers/operational-state-decimal-validation.test.js",
-      "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.test.js",
+      "src/strategies/coin-grabber/conservative/infrastructure/validate-recovery-cycle-facts.test.js",
       "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.test.js",
       "src/infrastructure/operational-state/helpers/validate-operational-state-execution-facts.test.js",
       "src/strategies/legacy-position-reducer/infrastructure/validate-mixed-sell-reconciled-fact.test.js",
@@ -322,7 +322,10 @@
       "src/strategies/legacy-position-reducer/use-cases/terminal-mixed-sell-accounting.test.js",
       "src/strategies/legacy-position-reducer/use-cases/sell-cycle-reservations.test.js",
       "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.test.js",
-      "src/strategies/legacy-position-reducer/use-cases/cycle-state.test.js"
+      "src/strategies/legacy-position-reducer/use-cases/cycle-state.test.js",
+      "src/strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.test.js",
+      "src/shared/bootstrap/create-harvester-strategy-fact-validators.test.js",
+      "src/use-cases/strategy-account-balance-context.test.js"
     ]
   },
   "scripts": {
