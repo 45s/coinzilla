@@ -10,6 +10,9 @@ const strategyIdByLegacyMode = Object.freeze({
 function findOrderForJournalFill({ item, orders }) {
   return (Array.isArray(orders) ? orders : []).find(
     (order) =>
+      (typeof item?.fillId === "string" &&
+        Array.isArray(order?.fillIds) &&
+        order.fillIds.includes(item.fillId)) ||
       (typeof item?.clientOrderId === "string" &&
         order?.clientOrderId === item.clientOrderId) ||
       (typeof item?.brokerOrderId === "string" &&
