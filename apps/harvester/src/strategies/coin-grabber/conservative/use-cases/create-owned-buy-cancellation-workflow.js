@@ -633,26 +633,13 @@ async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix,
 }
 
 
-async function cancelOwnedBuyOrdersTransition({ context, options }) {
-  const reason = options.reason === undefined ? "PROCESS_SHUTDOWN" : options.reason
-  const reasonPrefix = getBuyCancellationReasonPrefix({
-    reason,
-  })
-  const unresolvedUnknownBuyOrders = getUnknownOwnedBuyOrders({
-    state: context.state,
-    symbol: options.symbol,
-    strategyId: options.strategyId ?? StrategyId.COIN_GRABBER,
-  })
-  if (unresolvedUnknownBuyOrders.length > 0) {
-    return toResult({
-      errors: [new Error("Owned BUY cancellation remains unresolved; authoritative reconciliation is required")],
-    })
-  }
-  const activeBuyOrders = getActiveBuyOrdersToCancel({
-    state: context.state,
-    onlySymbol: options.symbol,
-    strategyId: options.strategyId,
-  })
+async function cancelActiveOwnedBuyOrders({
+  context,
+  activeBuyOrders,
+  reason,
+  reasonPrefix,
+  pauseOnFailure,
+}) {
   const errors = []
   let canceled = 0
   let reconciled = 0
@@ -662,7 +649,7 @@ async function cancelOwnedBuyOrdersTransition({ context, options }) {
       order,
       reason,
       reasonPrefix,
-      pauseOnFailure: options.pauseOnFailure === undefined ? true : options.pauseOnFailure,
+      pauseOnFailure,
     })
     if (!result?.ok) {
       errors.push(...(result.errors ?? [new Error("Owned BUY cancellation failed")]))
@@ -689,6 +676,35 @@ async function cancelOwnedBuyOrdersTransition({ context, options }) {
       canceled,
       reconciled,
     },
+  })
+}
+
+async function cancelOwnedBuyOrdersTransition({ context, options }) {
+  const reason = options.reason === undefined ? "PROCESS_SHUTDOWN" : options.reason
+  const reasonPrefix = getBuyCancellationReasonPrefix({
+    reason,
+  })
+  const unresolvedUnknownBuyOrders = getUnknownOwnedBuyOrders({
+    state: context.state,
+    symbol: options.symbol,
+    strategyId: options.strategyId ?? StrategyId.COIN_GRABBER,
+  })
+  if (unresolvedUnknownBuyOrders.length > 0) {
+    return toResult({
+      errors: [new Error("Owned BUY cancellation remains unresolved; authoritative reconciliation is required")],
+    })
+  }
+  const activeBuyOrders = getActiveBuyOrdersToCancel({
+    state: context.state,
+    onlySymbol: options.symbol,
+    strategyId: options.strategyId,
+  })
+  return cancelActiveOwnedBuyOrders({
+    context,
+    activeBuyOrders,
+    reason,
+    reasonPrefix,
+    pauseOnFailure: options.pauseOnFailure === undefined ? true : options.pauseOnFailure,
   })
 }
 
