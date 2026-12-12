@@ -1,5 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
+import { Portfolio } from "../../domain/portfolio/portfolio.js"
+import { StrategyId } from "../domain/strategy-ids.js"
 import { createHarvesterJournalReplayAdapters } from "./create-harvester-journal-replay-adapters.js"
 
 test("rejects Aggressive journal facts from the Conservative recovery replay adapter", () => {
@@ -29,4 +32,62 @@ test("defers LPR SELL replay unless its mixed-allocation evidence is persisted",
     },
     state: {},
   }), /SELL fill cannot be restored without persisted mixed-sell allocation evidence|Journal replay is deferred/)
+})
+
+
+test("attributes a legacy fill through its exact projected order fill identity", () => {
+  const baseAsset = new Asset({ id: "asset:BTC", code: "BTC" })
+  const quoteAsset = new Asset({ id: "asset:USDT", code: "USDT" })
+  const market = new Market({
+    venue: "binance",
+    symbol: "BTCUSDT",
+    baseAsset,
+    quoteAsset,
+  })
+  const fill = new Fill({
+    tradeId: "trade-1",
+    brokerOrderId: "broker-order-1",
+    clientOrderId: "client-order-1",
+    market,
+    side: "BUY",
+    price: new Money({ amount: "100", asset: quoteAsset }),
+    quantity: new Quantity({ amount: "0.1", asset: baseAsset }),
+    quoteQuantity: new Money({ amount: "10", asset: quoteAsset }),
+    executedAt: 1,
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })
+  const state = {
+    portfolio: new Portfolio(),
+    recoveryLedgers: new Map(),
+    trailingBuySequenceBySymbol: new Map(),
+    completedCycleSequenceBySymbol: new Map(),
+    completedOrderClientIds: new Set(),
+    legacyPositionReducerBuyExecutionByCycle: new Map(),
+  }
+  const adapters = createHarvesterJournalReplayAdapters()
+
+  adapters.replayFill({
+    item: {
+      fillId: fill.id,
+      symbol: market.symbol,
+    },
+    fill,
+    sequence: 1,
+    market,
+    state,
+    sessions: [{ sessionId: "process-1", strategyMode: "Harvester" }],
+    orders: [{
+      fillIds: [fill.id],
+      strategyId: StrategyId.COIN_GRABBER,
+      clientOrderId: "client-order-1",
+      brokerOrderId: "broker-order-1",
+    }],
+  })
+
+  assert.equal(
+    state.portfolio.getPosition({ marketId: market.id, strategyId: StrategyId.COIN_GRABBER }).baseQuantity.amount,
+    "0.1",
+    "A fill must inherit the strategy of the exact projected order that records its fill ID, even when the fill event omits order IDs and process strategy mode is not a strategy identity.",
+  )
 })
