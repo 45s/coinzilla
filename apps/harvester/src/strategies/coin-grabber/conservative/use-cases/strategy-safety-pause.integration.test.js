@@ -513,6 +513,13 @@ function describeSafetyPauseCancellationFailure({ result, harness }) {
       quantity: fill.quantity.amount,
     })),
     cancellations: harness.cancellationIds,
+    fillHistoryRequests: harness.getFillsRequests,
+    canceledOrders: [...harness.canceledOrders.entries()].map(([brokerOrderId, order]) => ({
+      brokerOrderId,
+      clientOrderId: order.clientOrderId,
+      status: order.status,
+      executedQuantity: order.executedQuantity.amount,
+    })),
     orders: harness.engine.getOrders().map((order) => ({
       clientOrderId: order.clientOrderId,
       status: order.status,
