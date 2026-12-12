@@ -492,7 +492,6 @@ function createWorkflowOrderEventPorts({
   dependencies,
   strategyAdapters,
   dispatch,
-  sharedState,
   getAccountSnapshot,
 } = {}) {
   return {
@@ -555,7 +554,6 @@ function createOrderEventWorkflow({
       dependencies,
       strategyAdapters,
       dispatch,
-      sharedState,
       getAccountSnapshot,
     }),
   })
