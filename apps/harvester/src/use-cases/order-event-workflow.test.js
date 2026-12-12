@@ -306,7 +306,11 @@ function createWorkflowDependencies({
 } = {}) {
   return {
     state,
-    ...createWorkflowCoreDependencies({ calls, terminalFills, externalOrdersPolicy }),
+    ...createWorkflowCoreDependencies({
+      calls,
+      terminalFills,
+      externalOrdersPolicy,
+    }),
     updateTradingAccounting: createWorkflowAccountingRecorder({
       calls,
       accountedFillIds: new Set(),

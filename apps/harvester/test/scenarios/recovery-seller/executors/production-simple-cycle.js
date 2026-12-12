@@ -546,15 +546,13 @@ function createOrderEventWorkflow({
       error() {},
     },
     ...dependencies,
-    strategyOrderEventAdapters: strategyAdapters.byStrategyId,
-    defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
-    handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
-    refreshAccountSnapshot: async () => toResult({
-      data: { accountSnapshot: getAccountSnapshot() },
+    ...createWorkflowOrderEventPorts({
+      dependencies,
+      strategyAdapters,
+      dispatch,
+      sharedState,
+      getAccountSnapshot,
     }),
-    getLegacyPositionReducerSellPlan: ({ symbol }) => dispatch.getSellPlan({ state: sharedState, symbol }),
-    reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
-    latchStrategyStop: dependencies.latchLegacyPositionReducerStop,
   })
   const events = []
   return {
