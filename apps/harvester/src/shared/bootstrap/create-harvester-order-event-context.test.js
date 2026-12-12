@@ -145,7 +145,7 @@ test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ow
   assert.equal(result.ok, false, "A non-FILLED terminal Legacy Position Reducer SELL must fail closed after STOP.")
   assert.equal(stopCalls.length, 1, "The composed LPR adapter must receive the durable STOP capability.")
   assert.equal(stopCalls[0].order.clientOrderId, terminalOrder.clientOrderId)
-  assert.equal(stopCalls[0].reason, "TERMINAL_SELL_RECONCILIATION_FAILED")
+  assert.equal(stopCalls[0].reason, "RS_TERMINAL_SELL_NOT_FILLED_STOP")
   assert.equal(reconciled?.order?.clientOrderId, terminalOrder.clientOrderId)
   assert.deepEqual(reconciled?.canonicalFills, [])
 })
