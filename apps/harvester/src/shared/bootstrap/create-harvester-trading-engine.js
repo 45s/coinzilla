@@ -40,9 +40,8 @@ function createLegacyPositionReducerEvaluator({
   })
   const legacyPositionReducerPairs =
     canonicalOptions.legacyPositionReducerPairs ?? canonicalOptions.recoverySellerPairs
-  if (Object.keys(legacyPositionReducerPairs ?? {}).length === 0 ||
-      (typeof suppliedEvaluator === "function" &&
-        typeof suppliedEvaluator.getSellPlan === "function")) {
+  if (typeof suppliedEvaluator === "function" ||
+      Object.keys(legacyPositionReducerPairs ?? {}).length === 0) {
     return suppliedEvaluator
   }
   return createLegacyPositionReducerRuntimeDispatch({
