@@ -23,6 +23,13 @@ const sessionId = "process-session-restore"
 const fingerprint = "f".repeat(64)
 const blockerId = "b".repeat(64)
 
+const conservativeBuyOwnership = Object.freeze({
+  strategyId: StrategyId.COIN_GRABBER,
+  positionId: "position:coin-grabber:BTCUSDT",
+  purpose: "CONSERVATIVE_BUY",
+})
+
+
 const record = (...[sequence, factType, data, factId = `${factType  }:${  sequence}`, runtimeSessionId = sessionId]) => ({
   sequence: String(sequence),
   factId,
@@ -322,7 +329,7 @@ function createFirstCycleBuyExecutionRecords({
       type: "LIMIT_MAKER",
       price: "100",
       quantity: "0.41",
-      ...secondSessionBuyOwnership,
+      ...conservativeBuyOwnership,
     }, `order-submission-intent:${clientOrderId}`),
     record(6, "ORDER_SUBMISSION_OUTCOME", {
       clientOrderId,
@@ -336,7 +343,7 @@ function createFirstCycleBuyExecutionRecords({
       price: "100",
       quantity: "0.41",
       executedQuantity: "0.41",
-      ...secondSessionBuyOwnership,
+      ...conservativeBuyOwnership,
       outcome: "ACKNOWLEDGED",
       brokerOrderId: "broker-cycle-one-buy",
       status: "FILLED",
@@ -521,12 +528,6 @@ function createSecondSessionOrderIds() {
   }
 }
 
-const secondSessionBuyOwnership = Object.freeze({
-  strategyId: StrategyId.COIN_GRABBER,
-  positionId: "position:coin-grabber:BTCUSDT",
-  purpose: "CONSERVATIVE_BUY",
-})
-
 function createSecondSessionRecords({ secondSessionId, fillId, firstSequence }) {
   const { clientOrderId, brokerOrderId } = createSecondSessionOrderIds()
   return [
@@ -547,7 +548,7 @@ function createSecondSessionRecords({ secondSessionId, fillId, firstSequence }) 
       type: "LIMIT_MAKER",
       price: "100",
       quantity: "0.2",
-      ...secondSessionBuyOwnership,
+      ...conservativeBuyOwnership,
     }, `order-submission-intent:${clientOrderId}`, secondSessionId),
     record(firstSequence + 2, "ORDER_SUBMISSION_OUTCOME", {
       clientOrderId,
@@ -561,7 +562,7 @@ function createSecondSessionRecords({ secondSessionId, fillId, firstSequence }) 
       price: "100",
       quantity: "0.2",
       executedQuantity: "0.2",
-      ...secondSessionBuyOwnership,
+      ...conservativeBuyOwnership,
       outcome: "ACKNOWLEDGED",
       brokerOrderId,
       status: "FILLED",
