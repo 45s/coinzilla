@@ -51,7 +51,7 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies, ord
   }
 
   const buyStatusResult = await handleLegacyPositionReducerBuyOrderStatus({
-    legacyPositionReducerDependencies,
+    dependencies: legacyPositionReducerDependencies,
     order,
     symbol,
     recoveryMode,
@@ -61,7 +61,7 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies, ord
   }
 
   const deferredSellRecalculation = await completeDeferredLegacyPositionReducerSellRecalculation({
-    legacyPositionReducerDependencies,
+    dependencies: legacyPositionReducerDependencies,
     order,
     symbol,
   })
