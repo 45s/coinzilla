@@ -53,7 +53,7 @@ test("preserves the live account OrderRegistry accessor in the Conservative engi
   })
 
   const engineOptions = createHarvesterTradingEngine({
-    makeConservativeTradingEngine: (options) => options,
+    createHarvesterTradingEngine: (options) => options,
     recoveredState,
     candleHistoryService: {
       getSnapshot: () => undefined,
@@ -88,7 +88,7 @@ test("preserves the live account OrderRegistry accessor in the Conservative engi
 test("forwards the public LPR action-authorizer factory into the Conservative engine composition", () => {
   const createLegacyPositionReducerActionAuthorizer = () => () => ({ ok: true })
   const engineOptions = createHarvesterTradingEngine({
-    makeConservativeTradingEngine: (options) => options,
+    createHarvesterTradingEngine: (options) => options,
     createLegacyPositionReducerActionAuthorizer,
     recoveredState: {},
     candleHistoryService: { getSnapshot: () => undefined },
@@ -101,7 +101,7 @@ test("forwards the public LPR action-authorizer factory into the Conservative en
 test("forwards the public LPR order-submitter factory into the Conservative engine composition", () => {
   const createLegacyPositionReducerOrderSubmitter = () => async () => ({ ok: true })
   const engineOptions = createHarvesterTradingEngine({
-    makeConservativeTradingEngine: (options) => options,
+    createHarvesterTradingEngine: (options) => options,
     createLegacyPositionReducerOrderSubmitter,
     recoveredState: {},
     candleHistoryService: { getSnapshot: () => undefined },
@@ -114,7 +114,7 @@ test("forwards the public LPR order-submitter factory into the Conservative engi
 test("forwards the injected runtime clock to the Conservative engine", () => {
   const now = () => 1_800_000_000_000
   const engineOptions = createHarvesterTradingEngine({
-    makeConservativeTradingEngine: (options) => options,
+    createHarvesterTradingEngine: (options) => options,
     recoveredState: {},
     now,
     candleHistoryService: {
@@ -160,7 +160,7 @@ test("forwards the GC accounting workflow into the composed trading engine", () 
   const updateAggressiveTradingAccounting = async () => ({ ok: true })
   const transitionAggressiveGridState = async () => ({})
   const engine = createHarvesterTradingEngine({
-    makeConservativeTradingEngine: (options) => options,
+    createHarvesterTradingEngine: (options) => options,
     updateAggressiveTradingAccounting,
     transitionAggressiveGridState,
     userDataState: {
@@ -224,7 +224,7 @@ test("allows GC composition only after explicit acceptance", () => {
 test("blocks the composed trading engine before broker composition when GC acceptance is incomplete", () => {
   let engineCreated = false
   assert.throws(() => createHarvesterTradingEngine({
-    makeConservativeTradingEngine: () => {
+    createHarvesterTradingEngine: () => {
       engineCreated = true
       return {}
     },
