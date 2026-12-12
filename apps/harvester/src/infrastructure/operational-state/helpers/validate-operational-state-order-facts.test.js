@@ -35,10 +35,14 @@ const COMMON_ORDER_FIELDS = {
 function makeSubmissionIntent(overrides = {}) {
   const clientOrderId = "client-order-1"
   const purpose = overrides.purpose ?? null
-  const ownership = purpose === "RECOVERY_SELL" && overrides.strategyId === undefined
+  const ownership = overrides.strategyId === undefined
     ? {
-        strategyId: StrategyId.COIN_GRABBER,
-        positionId: "position:cg:test",
+        strategyId: purpose === "RECOVERY_SELL"
+          ? StrategyId.LEGACY_POSITION_REDUCER
+          : StrategyId.COIN_GRABBER,
+        positionId: purpose === "RECOVERY_SELL"
+          ? "position:lpr:test"
+          : "position:cg:test",
       }
     : {}
   return {
@@ -59,10 +63,14 @@ function makeSubmissionIntent(overrides = {}) {
 function makeSubmissionOutcome(overrides = {}) {
   const clientOrderId = "client-order-1"
   const purpose = overrides.purpose ?? null
-  const ownership = purpose === "RECOVERY_SELL" && overrides.strategyId === undefined
+  const ownership = overrides.strategyId === undefined
     ? {
-        strategyId: StrategyId.COIN_GRABBER,
-        positionId: "position:cg:test",
+        strategyId: purpose === "RECOVERY_SELL"
+          ? StrategyId.LEGACY_POSITION_REDUCER
+          : StrategyId.COIN_GRABBER,
+        positionId: purpose === "RECOVERY_SELL"
+          ? "position:lpr:test"
+          : "position:cg:test",
       }
     : {}
   return {
