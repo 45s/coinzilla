@@ -312,6 +312,61 @@ function getUniqueFillQuantity({ fills } = {}) {
   }, "0")
 }
 
+function createCancellationFillHistory({
+  orderId,
+  canceledOrder,
+  cancelExecutedQuantity,
+  cancelWithFill,
+  accountedFills,
+  getTerminalFills,
+  market,
+  baseAsset,
+  quoteAsset,
+}) {
+  const accountedOrderFills = accountedFills.filter((fill) => fill.brokerOrderId === orderId)
+  const terminalFills = getTerminalFills({ orderId })
+  const knownFills = [...new Map(
+    [...accountedOrderFills, ...terminalFills].map((fill) => [fill.id, fill]),
+  ).values()]
+  const accountedExecutedQuantity = getUniqueFillQuantity({
+    fills: knownFills,
+  })
+  const originalExecutedQuantity = canceledOrder?.executedQuantity.amount ?? "0"
+  const previousExecutedQuantity = compareDecimal({
+    left: accountedExecutedQuantity,
+    right: originalExecutedQuantity,
+  }) > 0
+    ? accountedExecutedQuantity
+    : originalExecutedQuantity
+  const terminalExecutedQuantity = canceledOrder && (
+    typeof cancelExecutedQuantity === "function"
+      ? cancelExecutedQuantity({ order: canceledOrder })
+      : cancelExecutedQuantity ?? canceledOrder.executedQuantity.amount
+  )
+  const incrementalExecutedQuantity = terminalExecutedQuantity !== undefined &&
+    compareDecimal({
+      left: terminalExecutedQuantity,
+      right: previousExecutedQuantity,
+    }) > 0
+    ? subtractDecimal({
+      left: terminalExecutedQuantity,
+      right: previousExecutedQuantity,
+    })
+    : "0"
+  const cancelFill = createCancellationFill({
+    cancelWithFill,
+    canceledOrder,
+    orderId,
+    incrementalExecutedQuantity,
+    market,
+    baseAsset,
+    quoteAsset,
+  })
+  return [...new Map(
+    [...knownFills, ...cancelFill].map((fill) => [fill.id, fill]),
+  ).values()]
+}
+
 function createGetFillsHandler({
   acknowledgedFillsByOrder,
   canceledOrders,
@@ -336,50 +391,19 @@ function createGetFillsHandler({
       }
     }
     const canceledOrder = canceledOrders.get(orderId)
-    const accountedOrderFills = accountedFills.filter((fill) => fill.brokerOrderId === orderId)
-    const terminalFills = getTerminalFills({ orderId })
-    const knownFills = [...new Map(
-      [...accountedOrderFills, ...terminalFills].map((fill) => [fill.id, fill]),
-    ).values()]
-    const accountedExecutedQuantity = getUniqueFillQuantity({
-      fills: knownFills,
-    })
-    const originalExecutedQuantity = canceledOrder?.executedQuantity.amount ?? "0"
-    const previousExecutedQuantity = compareDecimal({
-      left: accountedExecutedQuantity,
-      right: originalExecutedQuantity,
-    }) > 0
-      ? accountedExecutedQuantity
-      : originalExecutedQuantity
-    const terminalExecutedQuantity = canceledOrder && (
-      typeof cancelExecutedQuantity === "function"
-        ? cancelExecutedQuantity({ order: canceledOrder })
-        : cancelExecutedQuantity ?? canceledOrder.executedQuantity.amount
-    )
-    const incrementalExecutedQuantity = terminalExecutedQuantity !== undefined &&
-      compareDecimal({
-        left: terminalExecutedQuantity,
-        right: previousExecutedQuantity,
-      }) > 0
-      ? subtractDecimal({
-        left: terminalExecutedQuantity,
-        right: previousExecutedQuantity,
-      })
-      : "0"
-    const cancelFill = createCancellationFill({
-      cancelWithFill,
-      canceledOrder,
-      orderId,
-      incrementalExecutedQuantity,
-      market,
-      baseAsset,
-      quoteAsset,
-    })
     return {
       ok: true,
-      data: [...new Map(
-        [...knownFills, ...cancelFill].map((fill) => [fill.id, fill]),
-      ).values()],
+      data: createCancellationFillHistory({
+        orderId,
+        canceledOrder,
+        cancelExecutedQuantity,
+        cancelWithFill,
+        accountedFills,
+        getTerminalFills,
+        market,
+        baseAsset,
+        quoteAsset,
+      }),
     }
   }
 }
