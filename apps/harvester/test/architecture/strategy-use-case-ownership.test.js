@@ -209,5 +209,5 @@ test("Conservative recovery and pause invariants remain inside the owning bounde
     /StrategyId\.COIN_GRABBER/,
     "Shared portfolio balance context must not default to one strategy identity.",
   )
-  assert.match(balanceContext, /dependencies\.strategyId/, "Shared balance context must require caller-supplied strategy ownership.")
+  assert.match(balanceContext, /const\s+\{\s*strategyId\s*\}\s*=\s*dependencies/, "Shared balance context must require caller-supplied strategy ownership.")
 })
