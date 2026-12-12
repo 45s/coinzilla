@@ -335,7 +335,7 @@ test("RS-002-020-B: counts an owned pending BUY commitment exactly once at the p
   assert.equal(belowCapRuntime.getLatchCount(), 0, "A pair investment limit deferral must not latch STOP.")
 })
 
-test("legacy action-authorizer factory and dependency names remain a compatibility boundary", () => {
+test("canonical LPR action-authorizer factory accepts its durable STOP and strategy dependencies", () => {
   const authorize = createLegacyPositionReducerActionAuthorizer({
     legacyPositionReducerPairs: {
       [symbol]: {
