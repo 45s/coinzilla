@@ -1,6 +1,4 @@
 import { addDecimal, assertDecimalString, compareDecimal, subtractDecimal, multiplyDecimal, ensure } from "@coinzilla/utils"
-import { StrategyId } from "../shared/domain/strategy-ids.js"
-
 function sumDecimalValues({ items, getValue } = {}) {
   let total = "0"
   for (const item of items) {
@@ -187,13 +185,17 @@ function getPortfolioBaseBalanceContext({ dependencies, accountSnapshot, portfol
 }
 
 export function getPortfolioBalanceContext({ dependencies, context } = {}) {
+  const strategyId = dependencies.strategyId
+  if (typeof strategyId !== "string" || strategyId.trim().length === 0) {
+    throw new TypeError("getPortfolioBalanceContext requires an explicit strategyId")
+  }
   const { metadata, portfolioBefore, activeOrdersBefore, excludedActiveOrderClientId } = context
   const accountSnapshot = dependencies.getAccountSnapshot()
   if (!accountSnapshot) {
     throw new Error("Current account snapshot is unavailable")
   }
   const position = portfolioBefore.getPosition({
-    strategyId: dependencies.strategyId ?? StrategyId.COIN_GRABBER,
+    strategyId,
     marketId: metadata.market.id,
     ...(context.positionId === undefined ? {} : { positionId: context.positionId }),
   })

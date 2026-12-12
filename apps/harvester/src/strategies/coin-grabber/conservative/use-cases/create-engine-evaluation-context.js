@@ -1,3 +1,4 @@
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { allocateOrderCommitments } from "../../../../domain/orders/allocate-order-commitments.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "../../../../use-cases/create-market-price-transition-handler.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
@@ -99,6 +100,7 @@ function createLatestTransitionEvaluatorDependencies({
 } = {}) {
   const actionAuthorizer = authorizeLegacyPositionReducerAction
   return {
+    strategyId: StrategyId.COIN_GRABBER,
     state: context.state,
     getCurrentMarketMetadata: context.getCurrentMarketMetadata,
     hasBlockingOpenOrdersForSymbol: context.hasBlockingOpenOrdersForSymbol,
