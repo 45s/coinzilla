@@ -239,7 +239,7 @@ test("evaluates Legacy Position Reducer-owned symbols through the shared transit
 
   assert.equal(legacyPositionReducerCalls, 1)
   assert.equal(result.ok, true)
-  assert.equal(result.data?.submitted, true)
+  assert.equal(result.data?.legacyPositionReducer?.submitted, true)
 })
 
 test("does not dispatch Legacy Position Reducer for a market without a Legacy Position Reducer execution route", async () => {

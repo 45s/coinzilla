@@ -182,6 +182,7 @@ test("resolves LPR journal ownership from the cycle-scoped recovery order purpos
     orders: [{
       fillIds: [fixture.fill.id],
       purpose: "RECOVERY_BUY",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "lpr-position-1",
       cycleId: "lpr-cycle-1",
       clientOrderId: "client-order-1",

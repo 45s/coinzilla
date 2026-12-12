@@ -103,14 +103,25 @@ export function createHarvesterJournalReplayAdapters() {
       if (typeof item.purpose === "string" && /AGGRESSIVE|GRID/.test(item.purpose)) {
         throw new Error("Aggressive journal replay is not supported by the Conservative recovery adapter")
       }
+      const matchingOrder = findOrderForJournalFill({
+        item,
+        orders,
+      })
       const strategyId = resolveLegacyJournalStrategyId({
         item,
         sessions,
         orders,
       })
       if (strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
+        const replayItem = {
+          ...item,
+          strategyId,
+          purpose: item.purpose ?? matchingOrder?.purpose,
+          positionId: item.positionId ?? matchingOrder?.positionId ?? matchingOrder?.ownership?.positionId,
+          cycleId: item.cycleId ?? matchingOrder?.cycleId ?? matchingOrder?.ownership?.cycleId,
+        }
         return replayLegacyPositionReducerFill({
-          item,
+          item: replayItem,
           fill,
           market,
           sequence,
