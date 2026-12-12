@@ -974,6 +974,7 @@ test("does not recursively retry a BUY cancellation when its failure raises the 
     result.ok,
     false,
     describeStrategySafetyPauseFailure({ harness, result }),
+  )
   assert.deepEqual(
     harness.cancellationIds,
     [buyOrder.brokerOrderId],
@@ -999,22 +1000,5 @@ test("does not recursively retry a BUY cancellation when its failure raises the 
     snapshot.safetyPauseCancellation?.status,
     "INCOMPLETE",
     `The strategy safety pause must remain incomplete while the owned BUY is UNKNOWN. details=${describeStrategySafetyPauseFailure({ harness, result })}`,
-    `The strategy safety pause must remain incomplete while the owned BUY is UNKNOWN. details=${JSON.stringify({
-      pauseFacts: harness.pauseFacts,
-      pausedMarkets: harness.engine.getPausedMarkets(),
-      snapshot,
-      cancellationIds: harness.cancellationIds,
-      cancellationResultErrors: result.errors?.map((error) => ({
-        name: error.name,
-        message: error.message,
-        code: error.code,
-      })),
-      cancellationResultData: result.data,
-      orders: harness.engine.getOrders().map((order) => ({
-        clientOrderId: order.clientOrderId,
-        status: order.status,
-      })),
-      raisedBlockers,
-    })}`,
   )
 })
