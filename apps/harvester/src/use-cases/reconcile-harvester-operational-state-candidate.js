@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { toResult } from "@coinzilla/utils"
 import { recordSafetyBlockerResolved } from "./record-safety-control-facts.js"
 import { reconcileRecoveredMarketState } from "./reconcile-recovered-market-state.js"
-import { restoreHarvesterJournalState } from "./restore-harvester-journal-state.js"
+import { restoreHarvesterJournalState } from "../shared/application/restore-harvester-journal-state.js"
 
 function canonicalizeEvidence(value) {
   if (Array.isArray(value)) {

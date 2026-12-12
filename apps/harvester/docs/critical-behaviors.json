@@ -8549,6 +8549,15 @@
         "branches": 95,
         "functions": 95
       }
+    },
+    {
+      "path": "src/use-cases/reconcile-harvester-operational-state-candidate.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     }
   ],
   "runtimeScope": {

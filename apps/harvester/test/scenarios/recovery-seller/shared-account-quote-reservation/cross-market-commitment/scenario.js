@@ -115,7 +115,7 @@ export const recoverySellerSharedQuoteReservationScenario = defineScenario({
     evidence: null,
   }],
   implementation: [
-    "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.js",
+    "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js",
     "apps/harvester/src/domain/orders/order-registry.js",
   ],
   test: {

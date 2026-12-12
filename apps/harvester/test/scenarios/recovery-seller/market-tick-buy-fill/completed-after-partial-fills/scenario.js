@@ -125,7 +125,7 @@ export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
     "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-sell-repricing-workflow.js",
     "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
     "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
-    "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-recovery-sell-cancellation-workflow.js",
+    "apps/harvester/src/shared/application/create-recovery-sell-cancellation-workflow.js",
     "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-owned-order-management.js",
   ],
   test: {

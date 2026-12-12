@@ -1,4 +1,7 @@
 import { isDeepStrictEqual } from "node:util"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import {
   Asset,
   CanonicalOrder,
@@ -18,12 +21,14 @@ import { createMarketPriceTransitionHandler } from "../../../../src/use-cases/cr
 import { classifySubmissionFailure } from "../../../../src/use-cases/submission-failure-handling.js"
 import { createHarvesterReadinessReport } from "../../../../src/application/operator/create-harvester-readiness-report.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
+import { createFileOperationalStateStore } from "../../../../src/infrastructure/operational-state/create-file-store.js"
 import { restoreHarvesterOperationalState } from "../../../../src/shared/application/restore-harvester-operational-state.js"
 import { makeReconcileTerminalOrderFills } from "../../../../src/use-cases/reconcile-terminal-order-fills.js"
 import { executeAdaFullRecoveryCycleScenario } from "./ada-full-cycle.js"
 import { recordOrderSubmissionIntent } from "../../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../../src/use-cases/record-order-submission-outcome.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../../../../src/shared/bootstrap/create-harvester-strategy-fact-validators.js"
 import { createSubmissionGate } from "../../../../src/shared/application/create-submission-gate.js"
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
 import {
@@ -35,6 +40,7 @@ import {
 import { createHarvesterJournalReplayAdapters } from "../../../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyFactValidators = createHarvesterStrategyFactValidators()
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({
   records,
@@ -1194,58 +1200,59 @@ export async function executeConservativePersistenceBoundaryScenario({ runId,
 export async function executeConservativePersistenceScenario({ runId,
   signal } = {}) {
   checkSignal(signal)
-  const store = {
-    async readAll() {
-      return {
-        ok: true,
-  data: {
-          durableWriteSupported: true,
-  records: [],
-  lastCommittedSequence: 0,
-  lastCommittedDigest: "0".repeat(64),
-        },
-      }
-    },
+  const directory = await mkdtemp(join(tmpdir(), "harvester-conservative-persistence-"))
+  try {
+    const store = createFileOperationalStateStore({
+      directory,
+      runtimeSessionId: `conservative-persistence-${String(runId ?? "offline")}`,
+      now: () => new Date("2026-12-12T00:00:00.000Z"),
+      validateStrategySubmissionOwnership,
+      strategyFactValidators,
+    })
+    const initialized = await store.initialize()
+    if (!initialized.ok) {
+      throw new Error(initialized.errors?.map(({ message }) => message).join("; ") ?? "Operational State store initialization failed")
+    }
+    const projection = projectOperationalState({ records: [] })
+    const restored = await restoreHarvesterOperationalState({
+      operationalStateStore: store,
+      marketMetadata: new Map([[MARKET.symbol, MARKET]]),
+      projectOperationalState,
+      strategyReplayAdapters,
+    })
+    const actual = {
+      projectionSucceeded: projection.ok === true,
+      candidateCreated: restored.ok === true,
+      candidateOnly: restored.data?.candidateOnly,
+      restorationEnabled: restored.data?.restorationEnabled,
+      requiresExchangeReconciliation: restored.data?.requiresExchangeReconciliation,
+      historyCoverageComplete: restored.data?.historyCoverageComplete,
+    }
+    const expected = {
+      projectionSucceeded: true,
+      candidateCreated: true,
+      candidateOnly: true,
+      restorationEnabled: false,
+      requiresExchangeReconciliation: true,
+      historyCoverageComplete: false,
+    }
+    return result({
+      runId,
+      output: { offlinePersistence: actual },
+      assertions: [assertion({
+        name: "durable operational facts create an offline candidate only and never restore a trading runtime",
+        actual,
+        expected,
+      })],
+      trace: [
+        { source: "projectHarvesterOperationalState", ok: projection.ok },
+        { source: "restoreHarvesterOperationalState", ok: restored.ok, candidateOnly: restored.data?.candidateOnly },
+      ],
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
   }
-  const projection = projectOperationalState({ records: [] })
-  const restored = await restoreHarvesterOperationalState({
-    operationalStateStore: store,
-    marketMetadata: new Map([[MARKET.symbol, MARKET]]),
-    projectOperationalState,
-    strategyReplayAdapters,
-  })
-  const actual = {
-    projectionSucceeded: projection.ok === true,
-  candidateCreated: restored.ok === true,
-  candidateOnly: restored.data?.candidateOnly,
-  restorationEnabled: restored.data?.restorationEnabled,
-  requiresExchangeReconciliation: restored.data?.requiresExchangeReconciliation,
-  historyCoverageComplete: restored.data?.historyCoverageComplete,
-  }
-  const expected = {
-    projectionSucceeded: true,
-  candidateCreated: true,
-  candidateOnly: true,
-  restorationEnabled: false,
-  requiresExchangeReconciliation: true,
-  historyCoverageComplete: false,
-  }
-  return result({
-    runId,
-  output: { offlinePersistence: actual },
-  assertions: [assertion({ name: "durable operational facts create an offline candidate only and never restore a trading runtime",
-  actual,
-  expected })],
-  trace: [
-      { source: "projectHarvesterOperationalState",
-  ok: projection.ok },
-      { source: "restoreHarvesterOperationalState",
-  ok: restored.ok,
-  candidateOnly: restored.data?.candidateOnly },
-    ],
-  })
 }
-
 function createRecoveryBuyAccountingState() {
   const fills = [
     createFill({
