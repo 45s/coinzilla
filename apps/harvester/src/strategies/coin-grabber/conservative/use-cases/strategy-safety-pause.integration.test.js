@@ -486,6 +486,31 @@ async function getMarketSnapshot(engine) {
 }
 
 
+function describeSafetyPauseCancellationFailure({ result, harness }) {
+  return {
+    errors: result.errors?.map((error) => ({
+      name: error.name,
+      message: error.message,
+      code: error.code,
+    })),
+    pauses: harness.pauses.map((pause) => ({
+      reason: pause.reason,
+      message: pause.error?.message,
+    })),
+    accountedFills: harness.accountedFills.map((fill) => ({
+      id: fill.id,
+      brokerOrderId: fill.brokerOrderId,
+      quantity: fill.quantity.amount,
+    })),
+    cancellations: harness.cancellationIds,
+    orders: harness.engine.getOrders().map((order) => ({
+      clientOrderId: order.clientOrderId,
+      status: order.status,
+      executedQuantity: order.executedQuantity.amount,
+    })),
+  }
+}
+
 async function assertSafetyPauseCancellationCompleted({
   harness,
   buyOne,
@@ -500,11 +525,7 @@ async function assertSafetyPauseCancellationCompleted({
   assert.equal(
     harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyOne.clientOrderId).status,
     "CANCELED",
-    `First BUY cancellation must reconcile its cumulative execution quantity. errors=${JSON.stringify(result.errors?.map((error) => ({ name: error.name, message: error.message, code: error.code })))} pauses=${JSON.stringify(harness.pauses.map((pause) => ({ reason: pause.reason, message: pause.error?.message })))} accountedFills=${JSON.stringify(harness.accountedFills.map((fill) => ({ id: fill.id, brokerOrderId: fill.brokerOrderId, quantity: fill.quantity.amount })))} cancellations=${JSON.stringify(harness.cancellationIds)} orders=${JSON.stringify(harness.engine.getOrders().map((order) => ({
-      clientOrderId: order.clientOrderId,
-      status: order.status,
-      executedQuantity: order.executedQuantity.amount,
-    })))}`,
+    `First BUY cancellation must reconcile its cumulative execution quantity. details=${JSON.stringify(describeSafetyPauseCancellationFailure({ result, harness }))}`,
   )
   assert.equal(
     harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyTwo.clientOrderId).status,
