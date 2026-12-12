@@ -24,7 +24,6 @@ import { executeAdaFullRecoveryCycleScenario } from "./ada-full-cycle.js"
 import { recordOrderSubmissionIntent } from "../../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../../src/use-cases/record-order-submission-outcome.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterStrategyFactValidators } from "../../../../src/shared/bootstrap/create-harvester-strategy-fact-validators.js"
 import { createSubmissionGate } from "../../../../src/shared/application/create-submission-gate.js"
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
 import {
@@ -36,7 +35,6 @@ import {
 import { createHarvesterJournalReplayAdapters } from "../../../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
-const strategyFactValidators = createHarvesterStrategyFactValidators()
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({
   records,
