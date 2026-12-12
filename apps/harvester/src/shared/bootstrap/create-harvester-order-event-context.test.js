@@ -140,31 +140,42 @@ test("wires terminal Legacy Position Reducer SELL reconciliation to the mixed ow
 })
 
 
-test("forwards Conservative execution-fill recorders through production order-event composition", async () => {
-  const order = new CanonicalOrder({
+function createConservativeBuyOrder() {
+  return new CanonicalOrder({
     clientOrderId: "conservative-buy-1",
     brokerOrderId: "broker-conservative-buy-1",
     market,
     side: "BUY",
     type: "LIMIT",
-    limitPrice: new Money({
-      amount: "100",
-      asset: quoteAsset,
-    }),
-    originalQuantity: new Quantity({
-      amount: "1",
-      asset: baseAsset,
-    }),
-    executedQuantity: new Quantity({
-      amount: "1",
-      asset: baseAsset,
-    }),
+    limitPrice: new Money({ amount: "100", asset: quoteAsset }),
+    originalQuantity: new Quantity({ amount: "1", asset: baseAsset }),
+    executedQuantity: new Quantity({ amount: "1", asset: baseAsset }),
     status: "FILLED",
     createdAt: 1,
     acknowledgedAt: 2,
     updatedAt: 3,
     completedAt: 3,
   })
+}
+
+function createConservativeBuyFill({ order } = {}) {
+  return new Fill({
+    tradeId: "conservative-trade-1",
+    brokerOrderId: order.brokerOrderId,
+    clientOrderId: order.clientOrderId,
+    market,
+    side: "BUY",
+    price: new Money({ amount: "100", asset: quoteAsset }),
+    quantity: new Quantity({ amount: "1", asset: baseAsset }),
+    quoteQuantity: new Money({ amount: "100", asset: quoteAsset }),
+    executedAt: 4,
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })
+}
+
+test("forwards Conservative execution-fill recorders through production order-event composition", async () => {
+  const order = createConservativeBuyOrder()
   const ownership = createOrderOwnership({
     ownership: {
       strategyId: StrategyId.COIN_GRABBER,
@@ -174,54 +185,21 @@ test("forwards Conservative execution-fill recorders through production order-ev
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
-  const orderRegistry = new OrderRegistry({
-    orders: [order],
-    ownerships: [ownership],
-  })
+  const orderRegistry = new OrderRegistry({ orders: [order], ownerships: [ownership] })
   const recordedBuyFills = []
-  const fill = new Fill({
-    tradeId: "conservative-trade-1",
-    brokerOrderId: order.brokerOrderId,
-    clientOrderId: order.clientOrderId,
-    market,
-    side: "BUY",
-    price: new Money({
-      amount: "100",
-      asset: quoteAsset,
-    }),
-    quantity: new Quantity({
-      amount: "1",
-      asset: baseAsset,
-    }),
-    quoteQuantity: new Money({
-      amount: "100",
-      asset: quoteAsset,
-    }),
-    executedAt: 4,
-    commissions: [],
-    commissionStatus: "COMPLETE",
-  })
+  const fill = createConservativeBuyFill({ order })
   const context = createContext({
     orderRegistry,
     updateTradingAccounting: async () => ({
       ok: true,
-      data: {
-        applied: true,
-        duplicate: false,
-      },
+      data: { applied: true, duplicate: false },
     }),
     recordBuyExecutionFill: ({ fill: recordedFill }) => recordedBuyFills.push(recordedFill),
     recordSellExecutionFill: () => assert.fail("A BUY fill must not update SELL execution totals."),
   })
-  createHarvesterOrderEventContext({
-    context,
-    createOwnedOrderManagementHandlers,
-  })
+  createHarvesterOrderEventContext({ context, createOwnedOrderManagementHandlers })
 
-  const result = await context.processExecutionFillTransition({
-    order,
-    fill,
-  })
+  const result = await context.processExecutionFillTransition({ order, fill })
 
   assert.equal(result.ok, true, "A valid Conservative BUY fill must complete through the composed strategy adapter.")
   assert.deepEqual(recordedBuyFills, [fill], "The composed adapter must record the canonical BUY fill exactly once.")
