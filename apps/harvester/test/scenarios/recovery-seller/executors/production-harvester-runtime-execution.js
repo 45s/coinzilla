@@ -839,7 +839,7 @@ function createAssertion({ name, actual, expected }) {
     name,
     actual,
     expected,
-    passed: Object.is(actual, expected),
+    passed: isDeepStrictEqual(actual, expected),
   })
 }
 
