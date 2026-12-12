@@ -27,6 +27,34 @@ import {
 } from "../../strategies/legacy-position-reducer/index.js"
 import { createHarvesterOrderEventContext } from "./create-harvester-order-event-context.js"
 
+function createLegacyPositionReducerEvaluator({
+  canonicalOptions,
+  historicalEvaluateRecoverySellerTransition,
+  logger,
+} = {}) {
+  const suppliedEvaluator = resolveLegacyPositionReducerTransitionEvaluator({
+    canonical: canonicalOptions.evaluateLegacyPositionReducerTransition,
+    historical: historicalEvaluateRecoverySellerTransition,
+  })
+  const legacyPositionReducerPairs =
+    canonicalOptions.legacyPositionReducerPairs ?? canonicalOptions.recoverySellerPairs
+  if (Object.keys(legacyPositionReducerPairs ?? {}).length === 0 ||
+      (typeof suppliedEvaluator === "function" &&
+        typeof suppliedEvaluator.getSellPlan === "function")) {
+    return suppliedEvaluator
+  }
+  return createLegacyPositionReducerRuntimeDispatch({
+    legacyPositionReducerWorkflow: canonicalOptions.legacyPositionReducerWorkflow,
+    legacyPositionReducerStopWorkflow:
+      canonicalOptions.legacyPositionReducerStopWorkflow ?? canonicalOptions.recoverySellerStopWorkflow,
+    legacyPositionReducerPairs,
+    getLegacyPositionReducerMarketMetadata: canonicalOptions.getLegacyPositionReducerMarketMetadata,
+    getAccountSnapshot: canonicalOptions.getAccountSnapshot,
+    getPortfolio: canonicalOptions.getPortfolio,
+    logger: canonicalOptions.legacyPositionReducerLogger ?? logger,
+  })
+}
+
 function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
   const {
     evaluateRecoverySellerTransition: historicalEvaluateRecoverySellerTransition,
@@ -42,30 +70,11 @@ function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
     volatilityLogger = logger,
     initialState = {},
   } = canonicalOptions
-  const suppliedLegacyPositionReducerEvaluator = resolveLegacyPositionReducerTransitionEvaluator({
-    canonical: canonicalOptions.evaluateLegacyPositionReducerTransition,
-    historical: historicalEvaluateRecoverySellerTransition,
+  const evaluateLegacyPositionReducerTransition = createLegacyPositionReducerEvaluator({
+    canonicalOptions,
+    historicalEvaluateRecoverySellerTransition,
+    logger,
   })
-  const legacyPositionReducerPairs =
-    canonicalOptions.legacyPositionReducerPairs ?? canonicalOptions.recoverySellerPairs
-  const needsCanonicalRuntimeDispatch =
-    Object.keys(legacyPositionReducerPairs ?? {}).length > 0 &&
-    (typeof suppliedLegacyPositionReducerEvaluator !== "function" ||
-      typeof suppliedLegacyPositionReducerEvaluator.getSellPlan !== "function")
-  const legacyPositionReducerRuntimeDispatch = needsCanonicalRuntimeDispatch
-    ? createLegacyPositionReducerRuntimeDispatch({
-      legacyPositionReducerWorkflow: canonicalOptions.legacyPositionReducerWorkflow,
-      legacyPositionReducerStopWorkflow:
-        canonicalOptions.legacyPositionReducerStopWorkflow ?? canonicalOptions.recoverySellerStopWorkflow,
-      legacyPositionReducerPairs,
-      getLegacyPositionReducerMarketMetadata: canonicalOptions.getLegacyPositionReducerMarketMetadata,
-      getAccountSnapshot: canonicalOptions.getAccountSnapshot,
-      getPortfolio: canonicalOptions.getPortfolio,
-      logger: canonicalOptions.legacyPositionReducerLogger ?? logger,
-    })
-    : undefined
-  const evaluateLegacyPositionReducerTransition =
-    legacyPositionReducerRuntimeDispatch ?? suppliedLegacyPositionReducerEvaluator
   const getLegacyPositionReducerSellPlan =
     canonicalOptions.getLegacyPositionReducerSellPlan ??
     evaluateLegacyPositionReducerTransition?.getSellPlan
