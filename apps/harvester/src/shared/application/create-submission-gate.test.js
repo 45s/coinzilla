@@ -696,8 +696,8 @@ test("fails closed when Conservative recovery admission accounting contains an i
 
 test("blocks Legacy Position Reducer BUY spending while its STOP is durably active", () => {
   const dependencies = createVolatilityProtectedDependencies()
-  dependencies.isRecoverySellerBuyAdmissionBlocked = () => true
-  dependencies.isRecoverySellerSellAdmissionBlocked = () => false
+  dependencies.isLegacyPositionReducerBuyAdmissionBlocked = () => true
+  dependencies.isLegacyPositionReducerSellAdmissionBlocked = () => false
   const result = createSubmissionGate(dependencies)({
     order: createOrder({ side: "BUY" }),
     purpose: "RECOVERY_BUY",
@@ -716,8 +716,8 @@ test("blocks Legacy Position Reducer BUY spending while its STOP is durably acti
 
 test("allows the first owned Legacy Position Reducer SELL while durable STOP blocks BUYs", () => {
   const dependencies = createVolatilityProtectedDependencies()
-  dependencies.isRecoverySellerBuyAdmissionBlocked = () => true
-  dependencies.isRecoverySellerSellAdmissionBlocked = () => false
+  dependencies.isLegacyPositionReducerBuyAdmissionBlocked = () => true
+  dependencies.isLegacyPositionReducerSellAdmissionBlocked = () => false
   const result = createSubmissionGate(dependencies)({
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
@@ -734,8 +734,8 @@ test("allows the first owned Legacy Position Reducer SELL while durable STOP blo
 
 test("blocks Legacy Position Reducer SELL while STOP persistence is unverified", () => {
   const dependencies = createVolatilityProtectedDependencies()
-  dependencies.isRecoverySellerBuyAdmissionBlocked = () => true
-  dependencies.isRecoverySellerSellAdmissionBlocked = () => true
+  dependencies.isLegacyPositionReducerBuyAdmissionBlocked = () => true
+  dependencies.isLegacyPositionReducerSellAdmissionBlocked = () => true
   const result = createSubmissionGate(dependencies)({
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
@@ -754,8 +754,8 @@ test("blocks Legacy Position Reducer SELL while STOP persistence is unverified",
 
 test("blocks Legacy Position Reducer submission while SELL persistence gate is active even if BUY gate is clear", () => {
   const dependencies = createVolatilityProtectedDependencies()
-  dependencies.isRecoverySellerBuyAdmissionBlocked = () => false
-  dependencies.isRecoverySellerSellAdmissionBlocked = () => true
+  dependencies.isLegacyPositionReducerBuyAdmissionBlocked = () => false
+  dependencies.isLegacyPositionReducerSellAdmissionBlocked = () => true
   const result = createSubmissionGate(dependencies)({
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
@@ -773,7 +773,7 @@ test("blocks Legacy Position Reducer submission while SELL persistence gate is a
 
 test("fails closed when Legacy Position Reducer STOP BUY gate is active but SELL persistence gate is unavailable", () => {
   const dependencies = createVolatilityProtectedDependencies()
-  dependencies.isRecoverySellerBuyAdmissionBlocked = () => true
+  dependencies.isLegacyPositionReducerBuyAdmissionBlocked = () => true
   const result = createSubmissionGate(dependencies)({
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
@@ -796,8 +796,8 @@ test("generic ACCOUNT blockers still block a Legacy Position Reducer recovery SE
     reason: "USER_DATA_RECONCILIATION_REQUIRED",
     blockerId: "account-blocker-1",
   })
-  dependencies.isRecoverySellerBuyAdmissionBlocked = () => true
-  dependencies.isRecoverySellerSellAdmissionBlocked = () => false
+  dependencies.isLegacyPositionReducerBuyAdmissionBlocked = () => true
+  dependencies.isLegacyPositionReducerSellAdmissionBlocked = () => false
   const result = createSubmissionGate(dependencies)({
     order: createOrder({ side: "SELL" }),
     purpose: "RECOVERY_SELL",
@@ -815,8 +815,8 @@ test("generic ACCOUNT blockers still block a Legacy Position Reducer recovery SE
 
 test("Legacy Position Reducer STOP does not block Conservative orders", () => {
   const dependencies = createVolatilityProtectedDependencies()
-  dependencies.isRecoverySellerBuyAdmissionBlocked = () => true
-  dependencies.isRecoverySellerSellAdmissionBlocked = () => false
+  dependencies.isLegacyPositionReducerBuyAdmissionBlocked = () => true
+  dependencies.isLegacyPositionReducerSellAdmissionBlocked = () => false
   dependencies.isVolatilityProtectionEnabledForSymbol = () => false
   const result = createSubmissionGate(dependencies)({
     order: createOrder({ side: "BUY" }),
