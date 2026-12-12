@@ -185,7 +185,7 @@ function getPortfolioBaseBalanceContext({ dependencies, accountSnapshot, portfol
 }
 
 export function getPortfolioBalanceContext({ dependencies, context } = {}) {
-  const strategyId = dependencies.strategyId
+  const { strategyId } = dependencies
   if (typeof strategyId !== "string" || strategyId.trim().length === 0) {
     throw new TypeError("getPortfolioBalanceContext requires an explicit strategyId")
   }
