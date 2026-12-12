@@ -499,7 +499,6 @@ The bounded HSR proof is not TESTNET/LIVE acceptance. Final PR-head coverage, re
 - **Verification:** all six required workflows passed on synchronized exact PR #2118 head `8fb94d46f6648142634b746678a84b99a891fcdd`. Harvester coverage passed for all 173 critical modules (91.59% lines / 85.38% branches / 96.54% functions); all four new helper modules retain measured non-zero floors. The branch is based on #2117 merge `6847f46e1b89dc68b04812edcf00b9cdc84e937f`. No LIVE/TESTNET exchange writes.
 - **Implemented in PR #2119:** the remaining LPR accounting coordinator is decomposed into BUY-fill, terminal mixed-SELL, SELL reservation, cycle-state, and transition-snapshot responsibilities while retaining one account-wide queue and durable commit barriers. DDD-06 now has executable inward layer-direction and external broker-SDK guards, offline capability/adapter contract evidence, accounting/engine serialization regressions, and explicit process-local versus durable documentation. Exact-head CI is the remaining delivery gate; keep #2106 open until the final PR head passes and the owner merges it.
 
-
 ### 2026-12-12 — PR #2120 Conservative recovery/persistence ownership
 
 - Moved recovery-cycle SELL validation into the Conservative domain and recovery-cycle durable-fact validation into Conservative infrastructure.

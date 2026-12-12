@@ -1228,7 +1228,6 @@ Adapter regression coverage includes fail-closed paths: failed Conservative acco
 
 The Conservative safety-pause integration suite retains explicit regression coverage for durable safety-blocker callback composition and non-recursive UNKNOWN BUY cancellation, alongside the LPR recovery-SELL admission boundary.
 
-
 ### Strategy-owned Conservative recovery and pause contracts
 
 Conservative recovery-cycle SELL validation lives in `src/strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.js`; recovery-cycle durable-fact validation lives in `src/strategies/coin-grabber/conservative/infrastructure/validate-recovery-cycle-facts.js`. Shared Operational State validation dispatches these strategy-owned facts through `create-harvester-strategy-fact-validators.js` instead of importing Conservative policy directly. The incomplete safety-pause error is owned by the Conservative use-case boundary. Shared portfolio balance context requires callers to provide an explicit strategy ID, which the Conservative evaluator supplies at composition.

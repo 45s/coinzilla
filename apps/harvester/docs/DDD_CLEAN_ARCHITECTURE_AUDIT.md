@@ -381,6 +381,7 @@ This is more than editorial polish: stale claims can lead future contributors to
 **Recommended direction**
 
 Mark implementation snapshots with a date/revision and link to the roadmap for current status. Separate:
+
 1. stable architectural rules;
 2. verified current implementation;
 3. planned/target behavior;
