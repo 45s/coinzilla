@@ -2322,7 +2322,7 @@ function createVolatilityCancellationOrder({ market, clientOrderId, brokerOrderI
   })
 }
 
-export function createRecoverySellerSharedQuoteReservationRegistry() {
+export function createLegacyPositionReducerSharedQuoteReservationRegistry() {
   const market = marketsBySymbol.get("DOGEUSDT")
   const order = createVolatilityCancellationOrder({
     market,
@@ -2334,7 +2334,7 @@ export function createRecoverySellerSharedQuoteReservationRegistry() {
     orders: [order],
     ownerships: [{
       clientOrderId: order.clientOrderId,
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-shared-quote-position",
       purpose: "RECOVERY_BUY",
     }],
@@ -2342,7 +2342,7 @@ export function createRecoverySellerSharedQuoteReservationRegistry() {
 }
 
 test("RS-008-018-A: RS-owned quote reservation blocks CG BUY across markets", async () => {
-  const orderRegistry = createRecoverySellerSharedQuoteReservationRegistry()
+  const orderRegistry = createLegacyPositionReducerSharedQuoteReservationRegistry()
   const harness = await createHarness({
     quoteFreeBalance: "150",
     initialState: { orderRegistry },
@@ -2366,12 +2366,12 @@ test("RS-008-018-A: RS-owned quote reservation blocks CG BUY across markets", as
     "No CG BUY may be submitted while the RS commitment leaves insufficient free quote.")
   assert.equal(
     orderRegistry.getOwnership({ clientOrderId: "rs-shared-quote-reservation" }).strategyId,
-    StrategyId.RECOVERY_SELLER,
+    StrategyId.LEGACY_POSITION_REDUCER,
     "The account-wide reservation must retain RS order ownership without transferring it to CG.",
   )
 })
 
-function createRecoverySellerSharedBaseReservationRegistry() {
+function createLegacyPositionReducerSharedBaseReservationRegistry() {
   const market = marketsBySymbol.get("DOGEUSDT")
   const order = createVolatilityCancellationOrder({
     market,
@@ -2383,7 +2383,7 @@ function createRecoverySellerSharedBaseReservationRegistry() {
     orders: [order],
     ownerships: [{
       clientOrderId: order.clientOrderId,
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-shared-base-position",
       purpose: "RECOVERY_SELL",
     }],
@@ -2393,7 +2393,7 @@ function createRecoverySellerSharedBaseReservationRegistry() {
 test("RS-008-018-F: runtime CG SELL is rejected when an RS SELL reserves all shared free base", async () => {
   const market = marketsBySymbol.get("DOGEUSDT")
   const { portfolio, recoveryLedger } = createOperatorPauseRecoveryPosition({ market })
-  const orderRegistry = createRecoverySellerSharedBaseReservationRegistry()
+  const orderRegistry = createLegacyPositionReducerSharedBaseReservationRegistry()
   const initialState = { orderRegistry }
   const harness = await createHarness({
     baseFreeBalance: "0",
@@ -2426,12 +2426,12 @@ test("RS-008-018-F: runtime CG SELL is rejected when an RS SELL reserves all sha
   "The existing RS reservation must remain active and unchanged.")
   assert.equal(initialState.orderRegistry.getOwnership({
     clientOrderId: "rs-shared-base-reservation",
-  }).strategyId, StrategyId.RECOVERY_SELLER,
+  }).strategyId, StrategyId.LEGACY_POSITION_REDUCER,
   "The reservation must retain RS ownership; CG must not adopt it.")
 })
 
 test("RS-008-018-E: concurrent CG BUY intents serialize against a shared RS quote reservation", async () => {
-  const orderRegistry = createRecoverySellerSharedQuoteReservationRegistry()
+  const orderRegistry = createLegacyPositionReducerSharedQuoteReservationRegistry()
   const harness = await createHarness({
     quoteFreeBalance: "250",
     initialState: { orderRegistry },
@@ -2511,7 +2511,7 @@ function createVolatilityCancellationOrderRegistry() {
       },
       {
         clientOrderId: "owned-rs-buy",
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         positionId: "rs-position",
         purpose: "RECOVERY_BUY",
       },
