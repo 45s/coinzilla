@@ -380,10 +380,11 @@ async function handleDuplicateOrStaleUpdate({
     registry: state.registry,
     order,
   }) ?? order
-  if (event.executionType === "TRADE") {
+  const terminalOrder = ["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status)
+  if (event.executionType === "TRADE" || terminalOrder) {
     const fillResult = await reconcileEventFills({
       dependencies,
-      order: registeredOrder,
+      order: terminalOrder ? order : registeredOrder,
       event,
       terminalFillsReconciled: false,
     })

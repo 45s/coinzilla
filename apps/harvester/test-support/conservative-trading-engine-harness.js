@@ -318,6 +318,7 @@ function createCancellationFillHistory({
   cancelExecutedQuantity,
   cancelWithFill,
   accountedFills,
+  acknowledgedFills = [],
   getTerminalFills,
   market,
   baseAsset,
@@ -325,9 +326,11 @@ function createCancellationFillHistory({
 }) {
   const accountedOrderFills = accountedFills.filter((fill) => fill.brokerOrderId === orderId)
   const terminalFills = getTerminalFills({ orderId })
-  const knownFills = [...new Map(
-    [...accountedOrderFills, ...terminalFills].map((fill) => [fill.id, fill]),
-  ).values()]
+  const knownFills = [
+    ...accountedOrderFills,
+    ...acknowledgedFills,
+    ...terminalFills,
+  ]
   const accountedExecutedQuantity = getUniqueFillQuantity({
     fills: knownFills,
   })
@@ -362,9 +365,7 @@ function createCancellationFillHistory({
     baseAsset,
     quoteAsset,
   })
-  return [...new Map(
-    [...knownFills, ...cancelFill].map((fill) => [fill.id, fill]),
-  ).values()]
+  return [...knownFills, ...cancelFill]
 }
 
 function createGetFillsHandler({
@@ -380,16 +381,16 @@ function createGetFillsHandler({
   acknowledgedFillsGate,
 } = {}) {
   return async ({ orderId }) => {
-    if (acknowledgedFillsByOrder.has(orderId)) {
-      if (acknowledgedFillsGate) {
-        await acknowledgedFillsGate.promise
-      }
-      const fills = acknowledgedFillsByOrder.get(orderId)
-      return {
-        ok: true,
-        data: typeof fills === "function" ? fills() : fills,
-      }
+    const hasAcknowledgedFills = acknowledgedFillsByOrder.has(orderId)
+    if (hasAcknowledgedFills && acknowledgedFillsGate) {
+      await acknowledgedFillsGate.promise
     }
+    const storedFills = hasAcknowledgedFills
+      ? acknowledgedFillsByOrder.get(orderId)
+      : []
+    const acknowledgedFills = typeof storedFills === "function"
+      ? storedFills()
+      : storedFills
     const canceledOrder = canceledOrders.get(orderId)
     return {
       ok: true,
@@ -399,6 +400,7 @@ function createGetFillsHandler({
         cancelExecutedQuantity,
         cancelWithFill,
         accountedFills,
+        acknowledgedFills,
         getTerminalFills,
         market,
         baseAsset,

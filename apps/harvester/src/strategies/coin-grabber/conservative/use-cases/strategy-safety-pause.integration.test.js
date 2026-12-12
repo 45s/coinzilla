@@ -422,6 +422,7 @@ function makeEventPublisher({ events, publish = () => ({ ok: true }) } = {}) {
 }
 
 async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
+  const pauseFacts = []
   const harness = await createSafetyPauseHarness({
     initialState: {
       orderRegistry: createOwnedOrderRegistry({
@@ -435,10 +436,13 @@ async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
       },
     },
     cancelThrow: true,
-    onOperationalStateStrategyMarketPaused: async () => ({
-      ok: true,
-      data: { durable: true },
-    }),
+    onOperationalStateStrategyMarketPaused: async ({ symbol, reason }) => {
+      pauseFacts.push({ symbol, reason })
+      return {
+        ok: true,
+        data: { durable: true },
+      }
+    },
     onSafetyBlockerRaised: async (blocker) => {
       raisedBlockers.push(blocker)
       return {
@@ -465,7 +469,10 @@ async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
     [buyOrder.clientOrderId],
     "The owned BUY must be visible to the Conservative cancellation workflow before the failure is injected.",
   )
-  return harness
+  return {
+    ...harness,
+    pauseFacts,
+  }
 }
 
 async function triggerStrategySafetyPause(harness) {
@@ -968,8 +975,18 @@ test("does not recursively retry a BUY cancellation when its failure raises the 
   )
   const snapshot = await getMarketSnapshot(harness.engine)
   assert.equal(
-    snapshot.safetyPauseCancellation.status,
+    snapshot.safetyPauseCancellation?.status,
     "INCOMPLETE",
-    "The strategy safety pause must remain incomplete while the owned BUY is UNKNOWN.",
+    `The strategy safety pause must remain incomplete while the owned BUY is UNKNOWN. details=${JSON.stringify({
+      pauseFacts: harness.pauseFacts,
+      pausedMarkets: harness.engine.getPausedMarkets(),
+      snapshot,
+      cancellationIds: harness.cancellationIds,
+      orders: harness.engine.getOrders().map((order) => ({
+        clientOrderId: order.clientOrderId,
+        status: order.status,
+      })),
+      raisedBlockers,
+    })}`,
   )
 })
