@@ -164,7 +164,10 @@ function handleNoExecutableActions({ dependencies, context, allocation } = {}) {
 
 async function prepareConservativeTransitionAllocation({ dependencies, context, excludedActiveOrderClientId } = {}) {
   const balances = getPortfolioBalanceContext({
-    dependencies,
+    dependencies: {
+      ...dependencies,
+      strategyId: StrategyId.COIN_GRABBER,
+    },
     context: {
       ...context,
       excludedActiveOrderClientId,
