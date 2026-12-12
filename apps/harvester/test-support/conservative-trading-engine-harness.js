@@ -1,5 +1,5 @@
 import { CanonicalOrder, Fill, Money, Quantity } from "@coinzilla/entities"
-import { multiplyDecimal } from "@coinzilla/utils"
+import { compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 
 function resolvePlaceOrderFailure({
   placeOrderThrow,
@@ -237,7 +237,7 @@ function createCancelOrderHandler({
     canceledOrders.set(order.brokerOrderId, order)
     const executedQuantity = typeof cancelExecutedQuantity === "function"
       ? cancelExecutedQuantity({ order })
-      : cancelExecutedQuantity
+      : cancelExecutedQuantity ?? order.executedQuantity.amount
     const resolvedStatus = typeof cancelOrderStatus === "function"
       ? cancelOrderStatus({ order })
       : cancelOrderStatus
@@ -278,10 +278,25 @@ function createGetFillsHandler({
         data: typeof fills === "function" ? fills() : fills }
     }
     const canceledOrder = canceledOrders.get(orderId)
-    const executedQuantity = canceledOrder && (typeof cancelExecutedQuantity === "function"
+    const terminalExecutedQuantity = canceledOrder && (typeof cancelExecutedQuantity === "function"
       ? cancelExecutedQuantity({ order: canceledOrder })
-      : cancelExecutedQuantity)
-    const cancelFill = cancelWithFill && canceledOrder
+      : cancelExecutedQuantity ?? canceledOrder.executedQuantity.amount)
+    const previousExecutedQuantity = canceledOrder?.executedQuantity.amount ?? "0"
+    const incrementalExecutedQuantity = terminalExecutedQuantity !== undefined &&
+      compareDecimal({
+        left: terminalExecutedQuantity,
+        right: previousExecutedQuantity,
+      }) > 0
+      ? subtractDecimal({
+        left: terminalExecutedQuantity,
+        right: previousExecutedQuantity,
+      })
+      : "0"
+    const cancelFill = cancelWithFill && canceledOrder &&
+      compareDecimal({
+        left: incrementalExecutedQuantity,
+        right: "0",
+      }) > 0
       ? [new Fill({
         tradeId: `recovery-cancel-fill-${canceledOrder.side.toLowerCase()}-${orderId}`,
         brokerOrderId: orderId,

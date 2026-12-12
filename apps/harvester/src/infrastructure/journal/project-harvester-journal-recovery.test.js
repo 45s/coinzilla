@@ -38,28 +38,40 @@ lineNumber: 1 },
   }
 }
 
-const submissionRequested = (overrides = {}) => record("order.submission_requested", {
-  clientOrderId: "h-BTCUSDT-1",
-  symbol: "BTCUSDT",
-  side: "BUY",
-  type: "LIMIT",
-  price: "100",
-  quantity: "1",
-  status: "PENDING",
-  ...overrides,
-})
+const submissionRequested = (overrides = {}) => {
+  const side = overrides.side ?? "BUY"
+  return record("order.submission_requested", {
+    clientOrderId: "h-BTCUSDT-1",
+    symbol: "BTCUSDT",
+    side,
+    type: "LIMIT",
+    price: "100",
+    quantity: "1",
+    status: "PENDING",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL",
+    ...overrides,
+  })
+}
 
-const submitted = (overrides = {}) => record("order.submitted", {
-  clientOrderId: "h-BTCUSDT-1",
-  brokerOrderId: "9001",
-  symbol: "BTCUSDT",
-  side: "BUY",
-  type: "LIMIT",
-  price: "100",
-  quantity: "1",
-  status: "NEW",
-  ...overrides,
-})
+const submitted = (overrides = {}) => {
+  const side = overrides.side ?? "BUY"
+  return record("order.submitted", {
+    clientOrderId: "h-BTCUSDT-1",
+    brokerOrderId: "9001",
+    symbol: "BTCUSDT",
+    side,
+    type: "LIMIT",
+    price: "100",
+    quantity: "1",
+    status: "NEW",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL",
+    ...overrides,
+  })
+}
 
 const fill = (overrides = {}) => record("execution.fill_applied", {
   fillId: "binance:BTCUSDT:trade-1",
@@ -1066,6 +1078,9 @@ const completedCycleRecords = Object.freeze([
     price: "100",
     quantity: "0.5",
     status: "PENDING",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: "CONSERVATIVE_BUY",
   }),
   record("order.submitted", {
     clientOrderId: "h-BTCUSDT-buy-1",
@@ -1076,6 +1091,9 @@ const completedCycleRecords = Object.freeze([
     price: "100",
     quantity: "0.5",
     status: "FILLED",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: "CONSERVATIVE_BUY",
   }),
   record("execution.fill_applied", {
     fillId: "binance:BTCUSDT:trade-1",
@@ -1101,6 +1119,9 @@ asset: "BTC" }],
     price: "102.757352941176470588",
     quantity: "0.4896",
     status: "PENDING",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: "CONSERVATIVE_SELL",
   }),
   record("order.submitted", {
     clientOrderId: "h-BTCUSDT-sell-1",
@@ -1111,6 +1132,9 @@ asset: "BTC" }],
     price: "102.757352941176470588",
     quantity: "0.4896",
     status: "FILLED",
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:coin-grabber:BTCUSDT",
+    purpose: "CONSERVATIVE_SELL",
   }),
   record("execution.fill_applied", {
     fillId: "binance:BTCUSDT:trade-2",

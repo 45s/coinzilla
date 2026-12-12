@@ -154,6 +154,13 @@ function replayJournalFill({
     item,
     orders,
   })
+  const purpose = getJournalOrderPurpose({
+    item,
+    matchingOrder,
+  })
+  if (purpose === "GRID_BUY" || purpose === "GRID_SELL") {
+    throw new Error("Aggressive journal replay is not supported by the Conservative recovery adapter")
+  }
   const strategyId = resolveLegacyJournalStrategyId({
     item,
     sessions,

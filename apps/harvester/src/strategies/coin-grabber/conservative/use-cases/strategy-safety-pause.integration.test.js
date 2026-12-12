@@ -422,7 +422,7 @@ function makeEventPublisher({ events, publish = () => ({ ok: true }) } = {}) {
 }
 
 async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
-  return createSafetyPauseHarness({
+  const harness = await createSafetyPauseHarness({
     initialState: {
       orderRegistry: createOwnedOrderRegistry({
         orders: [buyOrder],
@@ -455,6 +455,17 @@ async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
     },
     eventPublisher: makeEventPublisher({ events: [] }),
   })
+  assert.equal(
+    harness.engine.getOrderOwnership({ clientOrderId: buyOrder.clientOrderId })?.strategyId,
+    StrategyId.COIN_GRABBER,
+    "The cancellation fixture must preserve canonical Conservative ownership.",
+  )
+  assert.deepEqual(
+    harness.engine.getActiveOrders().map((order) => order.clientOrderId),
+    [buyOrder.clientOrderId],
+    "The owned BUY must be visible to the Conservative cancellation workflow before the failure is injected.",
+  )
+  return harness
 }
 
 async function triggerStrategySafetyPause(harness) {
@@ -485,8 +496,16 @@ async function assertSafetyPauseCancellationCompleted({
   const result = await triggerStrategySafetyPause(harness)
   assert.equal(result.ok, false)
   assert.deepEqual(harness.cancellationIds, [buyOne.brokerOrderId, buyTwo.brokerOrderId])
-  assert.equal(harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyOne.clientOrderId).status, "CANCELED")
-  assert.equal(harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyTwo.clientOrderId).status, "CANCELED")
+  assert.equal(
+    harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyOne.clientOrderId).status,
+    "CANCELED",
+    `First BUY cancellation must reconcile its cumulative execution quantity. cancellations=${JSON.stringify(harness.cancellationIds)} orders=${JSON.stringify(harness.engine.getOrders().map((order) => ({ clientOrderId: order.clientOrderId, status: order.status, executedQuantity: order.executedQuantity.amount })))}`,
+  )
+  assert.equal(
+    harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyTwo.clientOrderId).status,
+    "CANCELED",
+    `Second BUY cancellation must reconcile its cumulative execution quantity. cancellations=${JSON.stringify(harness.cancellationIds)} orders=${JSON.stringify(harness.engine.getOrders().map((order) => ({ clientOrderId: order.clientOrderId, status: order.status, executedQuantity: order.executedQuantity.amount })))}`,
+  )
   assert.equal(harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === recoverySell.clientOrderId).status, "OPEN")
   assert.equal(harness.accountedFills.length, 2)
   assert.deepEqual(pauseFacts, [{
@@ -892,7 +911,11 @@ test("does not recursively retry a BUY cancellation when its failure raises the 
     reason: "PROCESS_SHUTDOWN",
   })
 
-  assert.equal(result.ok, false, "The original unconfirmed cancellation must remain a failure.")
+  assert.equal(
+    result.ok,
+    false,
+    `The original unconfirmed cancellation must remain a failure. cancellations=${JSON.stringify(harness.cancellationIds)} orders=${JSON.stringify(harness.engine.getOrders().map((order) => ({ clientOrderId: order.clientOrderId, status: order.status })))}`,
+  )
   assert.deepEqual(
     harness.cancellationIds,
     [buyOrder.brokerOrderId],
