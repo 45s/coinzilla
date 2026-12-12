@@ -3,7 +3,6 @@ import { addDecimal, compareDecimal, toResult } from "@coinzilla/utils"
 import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { mapOrderCancellationRequestedData } from "../../../../application/events/lifecycle-event-dtos.js"
 import { logOrderLifecycle } from "../../../../application/logging/order-lifecycle-log.js"
-import { getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
 
 async function persistCancellationIntent({ callback, order, reason }) {
   if (!callback) {
@@ -219,23 +218,31 @@ function getBuyCancellationReasonPrefix({ reason }) {
   return "ACCOUNT_INTEGRITY_HALT"
 }
 
+function getUnknownOwnedBuyOrders({ state, symbol } = {}) {
+  return state.registry.orders.filter((order) => {
+    const ownership = state.registry.getOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    return order.side === "BUY" &&
+      order.status === "UNKNOWN" &&
+      ownership?.strategyId === StrategyId.COIN_GRABBER &&
+      (symbol === undefined || order.market?.symbol === symbol)
+  })
+}
+
 function getActiveBuyOrdersToCancel({ state, onlySymbol, strategyId }) {
-  const activeOrders = strategyId
-    ? state.registry.getActiveOrders().filter((order) => {
-      const ownership = state.registry.getOwnership({
-        clientOrderId: order.clientOrderId,
-        brokerOrderId: order.brokerOrderId,
-      })
-      return ownership?.strategyId === strategyId &&
-        (onlySymbol === undefined || order.market?.symbol === onlySymbol)
+  const targetStrategyId = strategyId ?? StrategyId.COIN_GRABBER
+  return state.registry.getActiveOrders().filter((order) => {
+    const ownership = state.registry.getOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
     })
-    : getConservativeOwnedActiveOrders({
-      state,
-      symbol: onlySymbol,
-    })
-  return activeOrders.filter((order) =>
-    order.side === "BUY" &&
-    ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
+    return order.side === "BUY" &&
+      ownership?.strategyId === targetStrategyId &&
+      (onlySymbol === undefined || order.market?.symbol === onlySymbol) &&
+      ["OPEN", "PARTIALLY_FILLED"].includes(order.status)
+  })
 }
 
 function createBuyCancellationFailure({ error, errors }) {
@@ -538,6 +545,8 @@ async function reconcileOwnedBuyCancellationFills({ context, order, cancellation
   })
 }
 
+const RESOLVED_TERMINAL_BUY_STATUSES = new Set(["FILLED", "EXPIRED", "REJECTED"])
+
 function publishOwnedBuyCancellationResult({ context, reconciledOrder, fills, reasonPrefix }) {
   if (reconciledOrder.status === "CANCELED") {
     context.publishOrderCancelled({ order: reconciledOrder })
@@ -559,7 +568,7 @@ function publishOwnedBuyCancellationResult({ context, reconciledOrder, fills, re
       canceled: 0,
       reconciled: fills.data?.reconciled ?? 0,
     },
-    error,
+    ...(RESOLVED_TERMINAL_BUY_STATUSES.has(reconciledOrder.status) ? {} : { error }),
   })
 }
 

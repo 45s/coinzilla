@@ -1000,6 +1000,16 @@ test("does not recursively retry a BUY cancellation when its failure raises the 
     "UNKNOWN",
     "The original unresolved broker outcome must remain explicitly UNKNOWN.",
   )
+  const retryResult = await harness.engine.cancelOwnedBuyOrdersForShutdown({
+    symbol: "DOGEUSDT",
+    reason: "PROCESS_SHUTDOWN",
+  })
+  assert.equal(retryResult.ok, false, "An unresolved UNKNOWN BUY must remain fail-closed on subsequent shutdown attempts.")
+  assert.deepEqual(
+    harness.cancellationIds,
+    [buyOrder.brokerOrderId],
+    "An UNKNOWN BUY must not be submitted for cancellation again without authoritative reconciliation.",
+  )
   const snapshot = await getMarketSnapshot(harness.engine)
   assert.equal(
     snapshot.safetyPauseCancellation.status,

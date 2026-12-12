@@ -9,7 +9,8 @@ export function getConservativeOwnedActiveOrders({ state, marketId, symbol } = {
       const strategyId = state.registry.getOwnership({
         clientOrderId: order.clientOrderId,
       })?.strategyId
-      return strategyId === StrategyId.COIN_GRABBER
+      return strategyId === StrategyId.COIN_GRABBER ||
+        strategyId === StrategyId.RECOVERY_SELLER
     })
 }
 
@@ -18,7 +19,13 @@ function readActiveStrategySafetyPauseBuyOrders({ state, symbol }) {
     state,
     symbol,
   })
-    .filter((order) => order.side === "BUY")
+    .filter((order) => {
+      const strategyId = state.registry.getOwnership({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })?.strategyId
+      return order.side === "BUY" && strategyId === StrategyId.COIN_GRABBER
+    })
     .map((order) => Object.freeze({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId ?? null,
