@@ -12,6 +12,11 @@ import { toResult } from "@coinzilla/utils"
 import { AccountSnapshot } from "../src/domain/account/account-snapshot.js"
 import { projectHarvesterJournalRecovery } from "../src/infrastructure/journal/project-harvester-journal-recovery-with-deferrals.js"
 import { restoreHarvesterJournalState } from "../src/shared/application/restore-harvester-journal-state.js"
+import { createHarvesterJournalReplayAdapters } from "../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 
 function requireObject({ value, field }) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -144,13 +149,17 @@ function createCanonicalAssetLookup({ assetsById, assetsByCode }) {
 }
 
 function restoreCanonicalJournalState({ records, markets }) {
-  const projection = projectHarvesterJournalRecovery({ records })
+  const projection = projectHarvesterJournalRecovery({
+    records,
+    validateStrategySubmissionOwnership,
+  })
   if (projection?.ok !== true) {
     return toResult({ errors: projection?.errors ?? [new Error("Journal recovery projection failed")] })
   }
   const restored = restoreHarvesterJournalState({
     projection,
     marketMetadata: markets,
+    strategyReplayAdapters,
   })
   if (restored?.ok !== true) {
     return toResult({ errors: restored?.errors ?? [new Error("Journal recovery state restoration failed")] })
