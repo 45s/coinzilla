@@ -495,13 +495,18 @@ function createWorkflowOrderEventPorts({
   getAccountSnapshot,
 } = {}) {
   return {
-    ...createWorkflowOrderEventPorts({
-      dependencies,
-      strategyAdapters,
-      dispatch,
-      sharedState,
-      getAccountSnapshot,
+    strategyOrderEventAdapters: strategyAdapters.byStrategyId,
+    defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
+    handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
+    refreshAccountSnapshot: async () => toResult({
+      data: { accountSnapshot: getAccountSnapshot() },
     }),
+    getLegacyPositionReducerSellPlan: ({ symbol }) => dispatch.getSellPlan({
+      state: sharedState,
+      symbol,
+    }),
+    reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
+    latchStrategyStop: dependencies.latchLegacyPositionReducerStop,
   }
 }
 
