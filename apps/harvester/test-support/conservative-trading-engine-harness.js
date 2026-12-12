@@ -1,5 +1,5 @@
 import { CanonicalOrder, Fill, Money, Quantity } from "@coinzilla/entities"
-import { compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
+import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 
 function resolvePlaceOrderFailure({
   placeOrderThrow,
@@ -301,6 +301,17 @@ function createCancellationFill({
   })]
 }
 
+function getUniqueFillQuantity({ fills } = {}) {
+  const uniqueFills = new Map(fills.map((fill) => [fill.id, fill]))
+  return [...uniqueFills.values()].reduce((...entries) => {
+    const [total, fill] = entries
+    return addDecimal({
+      left: total,
+      right: fill.quantity.amount,
+    })
+  }, "0")
+}
+
 function createGetFillsHandler({
   acknowledgedFillsByOrder,
   canceledOrders,
@@ -325,12 +336,26 @@ function createGetFillsHandler({
       }
     }
     const canceledOrder = canceledOrders.get(orderId)
+    const accountedOrderFills = accountedFills.filter((fill) => fill.brokerOrderId === orderId)
+    const terminalFills = getTerminalFills({ orderId })
+    const knownFills = [...new Map(
+      [...accountedOrderFills, ...terminalFills].map((fill) => [fill.id, fill]),
+    ).values()]
+    const accountedExecutedQuantity = getUniqueFillQuantity({
+      fills: knownFills,
+    })
+    const originalExecutedQuantity = canceledOrder?.executedQuantity.amount ?? "0"
+    const previousExecutedQuantity = compareDecimal({
+      left: accountedExecutedQuantity,
+      right: originalExecutedQuantity,
+    }) > 0
+      ? accountedExecutedQuantity
+      : originalExecutedQuantity
     const terminalExecutedQuantity = canceledOrder && (
       typeof cancelExecutedQuantity === "function"
         ? cancelExecutedQuantity({ order: canceledOrder })
         : cancelExecutedQuantity ?? canceledOrder.executedQuantity.amount
     )
-    const previousExecutedQuantity = canceledOrder?.executedQuantity.amount ?? "0"
     const incrementalExecutedQuantity = terminalExecutedQuantity !== undefined &&
       compareDecimal({
         left: terminalExecutedQuantity,
@@ -352,11 +377,9 @@ function createGetFillsHandler({
     })
     return {
       ok: true,
-      data: [
-        ...accountedFills.filter((fill) => fill.brokerOrderId === orderId),
-        ...cancelFill,
-        ...getTerminalFills({ orderId }),
-      ],
+      data: [...new Map(
+        [...knownFills, ...cancelFill].map((fill) => [fill.id, fill]),
+      ).values()],
     }
   }
 }
