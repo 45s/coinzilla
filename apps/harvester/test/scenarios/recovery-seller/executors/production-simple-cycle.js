@@ -15,7 +15,7 @@ import { createSubmissionGate } from "../../../../src/shared/application/create-
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
 import { createLegacyPositionReducerActionAuthorizer } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js"
 import { isPostOnlyOrderCrossing } from "../../../../src/strategies/coin-grabber/conservative/index.js"
-import { createLegacyPositionReducerSubmissionPolicy } from "../../../../src/strategies/legacy-position-reducer/index.js"
+import { createLegacyPositionReducerSubmissionPolicy, handleLegacyPositionReducerOrderStatus } from "../../../../src/strategies/legacy-position-reducer/index.js"
 import { createHarvesterOrderEventAdapters } from "../../../../src/shared/bootstrap/create-harvester-order-event-adapters.js"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
@@ -477,6 +477,8 @@ function createOrderEventWorkflow({
   offlineBroker,
   initialBuyPrice,
   accountSnapshotRef,
+  dispatch,
+  getAccountSnapshot,
 }) {
   const pauseCalls = []
   const state = createOrderEventState({ sharedState })
@@ -517,6 +519,11 @@ function createOrderEventWorkflow({
     ...dependencies,
     strategyOrderEventAdapters: strategyAdapters.byStrategyId,
     defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
+    handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
+    refreshAccountSnapshot: async () => toResult({
+      data: { accountSnapshot: getAccountSnapshot() },
+    }),
+    getRecoverySellPlan: dispatch.getSellPlan,
     reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
     latchStrategyStop: dependencies.latchLegacyPositionReducerStop,
   })
@@ -682,6 +689,8 @@ function createIntegrationRuntime({
     offlineBroker,
     initialBuyPrice,
     accountSnapshotRef,
+    dispatch,
+    getAccountSnapshot: gates.getAccountSnapshot,
   })
   return {
     offlineBroker,
