@@ -55,6 +55,15 @@ function createLegacyPositionReducerEvaluator({
   })
 }
 
+function createHarvesterStrategyLoggers({ logger, volatilityLogger = logger } = {}) {
+  return {
+    ...createHarvesterStrategyLoggers({
+      logger,
+      volatilityLogger: canonicalOptions.volatilityLogger,
+    }),
+  }
+}
+
 function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
   const {
     evaluateRecoverySellerTransition: historicalEvaluateRecoverySellerTransition,
@@ -67,7 +76,6 @@ function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
     isMarketBookFresh = () => false,
     now = Date.now,
     logger,
-    volatilityLogger = logger,
     initialState = {},
   } = canonicalOptions
   const evaluateLegacyPositionReducerTransition = createLegacyPositionReducerEvaluator({
