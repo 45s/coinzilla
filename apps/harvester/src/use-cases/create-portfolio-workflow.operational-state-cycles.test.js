@@ -6,6 +6,7 @@ import { RecoveryLedger, recordRecoveryCycleCompleted } from "../strategies/coin
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { createFileOperationalStateStore } from "../infrastructure/operational-state/create-file-store.js"
 import { createConservativePortfolioWorkflow } from "../../test-support/conservative-portfolio-workflow.js"
+import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
 import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
@@ -75,6 +76,7 @@ force: true }))
   const store = createFileOperationalStateStore({
     directory,
     runtimeSessionId: "recovery-cycle-test",
+    strategyFactValidators: createHarvesterStrategyFactValidators(),
     now: () => new Date("2026-11-12T00:00:00.000Z"),
   })
   await store.initialize()
