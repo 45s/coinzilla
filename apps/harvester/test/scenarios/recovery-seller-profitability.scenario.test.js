@@ -1,11 +1,11 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { calculateRecoverySellerProfitability } from "../../src/strategies/legacy-position-reducer/domain/calculate-profitability.js"
+import { calculateLegacyPositionReducerProfitability } from "../../src/strategies/legacy-position-reducer/domain/calculate-profitability.js"
 import {
-  createRecoverySellerCycleState,
-  recordRecoverySellerCycleSellSubmission,
-  reconcileRecoverySellerCycleSell,
-  startNextRecoverySellerCycle,
+  createLegacyPositionReducerCycleState,
+  recordLegacyPositionReducerCycleSellSubmission,
+  reconcileLegacyPositionReducerCycleSell,
+  startNextLegacyPositionReducerCycle,
 } from "../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
 
 const cycleOrderIdentity = {
@@ -17,7 +17,7 @@ function reconcileFilledCycle({
   legacyNetQuoteProceeds,
   legacyBaseDebit = "0.1",
 }) {
-  const profitability = calculateRecoverySellerProfitability({
+  const profitability = calculateLegacyPositionReducerProfitability({
     recoveryCostBasis: "10",
     recoveryNetQuoteProceeds,
     minProfit: "0.01",
@@ -25,14 +25,14 @@ function reconcileFilledCycle({
     legacyBaseDebit,
     legacyNetQuoteProceeds,
   })
-  const submitted = recordRecoverySellerCycleSellSubmission({
-    state: createRecoverySellerCycleState({
+  const submitted = recordLegacyPositionReducerCycleSellSubmission({
+    state: createLegacyPositionReducerCycleState({
       cycleId: "rs-scenario-cycle-001",
       positionId: "rs-scenario-position-001",
     }),
     orderIdentity: cycleOrderIdentity,
   })
-  const reconciled = reconcileRecoverySellerCycleSell({
+  const reconciled = reconcileLegacyPositionReducerCycleSell({
     state: submitted,
     orderIdentity: cycleOrderIdentity,
     terminalOrderStatus: "FILLED",
@@ -75,7 +75,7 @@ test("a profitable recovery allocation cannot subsidize a legacy loss", () => {
   assert.equal(result.cycle.sellOrderIdentity.clientOrderId, cycleOrderIdentity.clientOrderId,
     "The unresolved cycle must retain the identity of the one SELL that actually filled.")
   assert.throws(
-    () => startNextRecoverySellerCycle({
+    () => startNextLegacyPositionReducerCycle({
       previousState: result.cycle,
       nextCycleId: "rs-scenario-cycle-002",
     }),
@@ -109,7 +109,7 @@ test("profitable legacy proceeds cannot subsidize a recovery loss", () => {
   assert.equal(result.cycle.status, "UNRESOLVED",
     "A FILLED SELL with a failed recovery gate must remain unresolved after complete reconciliation.")
   assert.throws(
-    () => recordRecoverySellerCycleSellSubmission({
+    () => recordLegacyPositionReducerCycleSellSubmission({
       state: result.cycle,
       orderIdentity: {
         clientOrderId: "rs-scenario-mixed-sell-002",
@@ -142,7 +142,7 @@ test("a mixed recovery and legacy cycle closes at exact profitability thresholds
     "A mixed SELL is eligible only because recovery, legacy, and combined gates all pass.")
   assert.equal(result.cycle.status, "CLOSED",
     "A FILLED and fully reconciled cycle may close when every applicable profitability gate passes.")
-  const nextCycle = startNextRecoverySellerCycle({
+  const nextCycle = startNextLegacyPositionReducerCycle({
     previousState: result.cycle,
     nextCycleId: "rs-scenario-cycle-002",
   })

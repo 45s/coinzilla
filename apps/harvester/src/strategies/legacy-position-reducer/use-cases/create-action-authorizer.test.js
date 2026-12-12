@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { allocateOrderCommitments } from "../../../domain/orders/allocate-order-commitments.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { createLegacyPositionReducerActionAuthorizer, createRecoverySellerActionAuthorizer } from "./create-action-authorizer.js"
+import { createLegacyPositionReducerActionAuthorizer } from "./create-action-authorizer.js"
 
 const symbol = "ZROUSDT"
 const action = Object.freeze({
@@ -336,7 +336,7 @@ test("RS-002-020-B: counts an owned pending BUY commitment exactly once at the p
 })
 
 test("legacy action-authorizer factory and dependency names remain a compatibility boundary", () => {
-  const authorize = createRecoverySellerActionAuthorizer({
+  const authorize = createLegacyPositionReducerActionAuthorizer({
     recoverySellerPairs: {
       [symbol]: {
         enabled: true,
