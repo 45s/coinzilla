@@ -141,6 +141,7 @@ function createWorkflowCalls() {
     evaluations: [],
     buyExecutionPriceReads: [],
     legacyPositionReducerStops: [],
+    accountSnapshotRefreshes: [],
   }
 }
 
@@ -304,7 +305,10 @@ function createWorkflowDependencies({
     updateLegacyPositionReducerAccounting,
     reconcileLegacyPositionReducerMixedSell,
     latchLegacyPositionReducerStop,
-    refreshAccountSnapshot,
+    refreshAccountSnapshot: refreshAccountSnapshot ?? (async (input) => {
+      calls.accountSnapshotRefreshes.push(input)
+      return toResult({ data: { refreshed: true } })
+    }),
     getLegacyPositionReducerSellPlan,
     handleStrategyOrderStatus,
     ...createWorkflowEventOperations({ calls }),
