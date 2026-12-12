@@ -40,8 +40,8 @@ function combineStrategyTransitionResults({ conservativeResult, legacyPositionRe
   if (legacyPositionReducerResult.data?.skipped === true) {
     return conservativeResult
   }
-  if (conservativeResult?.ok !== true || conservativeResult.data?.skipped === true) {
-    return legacyPositionReducerResult
+  if (conservativeResult?.ok !== true) {
+    return conservativeResult
   }
   return toResult({
     data: {
