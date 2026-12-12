@@ -485,6 +485,24 @@ async function getMarketSnapshot(engine) {
   return result.data.markets.find(({ symbol }) => symbol === "DOGEUSDT")
 }
 
+async function assertCancellationFillEvidence({ harness, order }) {
+  const history = await harness.broker.getFills({
+    symbol: "DOGEUSDT",
+    orderId: order.brokerOrderId,
+  })
+  assert.equal(history.ok, true)
+  const uniqueFills = new Map(history.data.map((fill) => [fill.id, fill]))
+  const quantity = [...uniqueFills.values()].reduce((...entries) => {
+    const [total, fill] = entries
+    return total + Number(fill.quantity.amount)
+  }, 0)
+  assert.equal(
+    quantity,
+    0.5,
+    "The broker fixture must expose the cancellation-racing BUY fill as cumulative execution evidence.",
+  )
+}
+
 async function assertSafetyPauseCancellationCompleted({
   harness,
   buyOne,
@@ -494,19 +512,10 @@ async function assertSafetyPauseCancellationCompleted({
   pauseError,
 }) {
   const result = await triggerStrategySafetyPause(harness)
-  const firstBuyHistory = await harness.broker.getFills({
-    symbol: "DOGEUSDT",
-    orderId: buyOne.brokerOrderId,
+  await assertCancellationFillEvidence({
+    harness,
+    order: buyOne,
   })
-  assert.equal(firstBuyHistory.ok, true)
-  const uniqueFirstBuyFills = new Map(
-    firstBuyHistory.data.map((fill) => [fill.id, fill]),
-  )
-  assert.equal(
-    [...uniqueFirstBuyFills.values()].reduce((total, fill) => total + Number(fill.quantity.amount), 0),
-    0.5,
-    "The broker fixture must expose the cancellation-racing BUY fill as cumulative execution evidence.",
-  )
   assert.equal(result.ok, false)
   assert.deepEqual(harness.cancellationIds, [buyOne.brokerOrderId, buyTwo.brokerOrderId])
   assert.equal(
