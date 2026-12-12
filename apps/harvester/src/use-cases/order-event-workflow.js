@@ -244,6 +244,7 @@ function createWorkflowUserDataEventTransition({
   reconcileTerminalOrderFills,
   reconcileMixedSell,
   latchStrategyStop,
+  latchLegacyPositionReducerStop,
 }) {
   return createUserDataEventTransition({
     state,
@@ -268,6 +269,7 @@ function createWorkflowUserDataEventTransition({
     reconcileTerminalOrderFills,
     reconcileMixedSell,
     latchStrategyStop,
+    latchLegacyPositionReducerStop,
   })
 }
 
