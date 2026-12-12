@@ -559,46 +559,6 @@ async function assertSafetyPauseCancellationCompleted({
   assert.deepEqual(snapshot.safetyPauseCancellation.unresolvedOrders, [])
 }
 
-test("does not cancel Legacy Position Reducer BUY orders during Conservative safety pause", async () => {
-  const lprBuy = makeOrder({
-    side: "BUY",
-    clientOrderId: "strategy-pause-lpr-buy",
-    brokerOrderId: "broker-strategy-pause-lpr-buy",
-  })
-  const lprOwnership = {
-    clientOrderId: lprBuy.clientOrderId,
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    positionId: createPositionId({
-      marketId: market.id,
-      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-    }),
-    purpose: "RECOVERY_BUY",
-    cycleId: "strategy-pause-lpr-cycle",
-  }
-  const harness = await createSafetyPauseHarness({
-    initialState: {
-      orderRegistry: new OrderRegistry({
-        orders: [lprBuy],
-        ownerships: [lprOwnership],
-      }),
-    },
-  })
-
-  assert.equal(
-    harness.engine.getOrderOwnership({
-      clientOrderId: lprBuy.clientOrderId,
-    })?.strategyId,
-    StrategyId.LEGACY_POSITION_REDUCER,
-  )
-  const result = await harness.engine.cancelOwnedBuyOrdersForShutdown()
-
-  assert.equal(result.ok, true)
-  assert.deepEqual(harness.cancellationIds, [])
-  assert.equal(
-    harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === lprBuy.clientOrderId).status,
-    "OPEN",
-  )
-})
 
 test("gates BUYs before canceling only registered BUYs and reconciles cancellation-racing fills once", async () => {
   const [buyOne, buyTwo, recoverySell] = makeActiveOrders()

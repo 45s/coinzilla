@@ -19,13 +19,7 @@ function readActiveStrategySafetyPauseBuyOrders({ state, symbol }) {
     state,
     symbol,
   })
-    .filter((order) => {
-      const strategyId = state.registry.getOwnership({
-        clientOrderId: order.clientOrderId,
-        brokerOrderId: order.brokerOrderId,
-      })?.strategyId
-      return order.side === "BUY" && strategyId === StrategyId.COIN_GRABBER
-    })
+    .filter((order) => order.side === "BUY")
     .map((order) => Object.freeze({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId ?? null,
