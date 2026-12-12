@@ -313,6 +313,7 @@ function replayFillEvent({
         state,
         strategyReplayAdapters,
         sessions,
+        orders,
       }) {
   const fill = restoreFill({
     data: item,
@@ -341,7 +342,7 @@ function replayRecoveryCycleEvent({
     state,
   })
 }
-function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters, sessions }) {
+function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters, sessions, orders }) {
   const state = {
     portfolio: new Portfolio(),
     recoveryLedgers: new Map(),
@@ -364,6 +365,7 @@ function replayPortfolioEvents({ events, marketMetadata, strategyReplayAdapters,
         state,
         strategyReplayAdapters,
         sessions,
+        orders,
       })
       continue
     }
@@ -611,6 +613,7 @@ function createRestoredJournalState({
     marketMetadata,
     strategyReplayAdapters,
     sessions: data.sessions,
+    orders: data.orders,
   })
   const { durablePausedMarkets, pausedMarkets } = createPausedMarketState({
     data,

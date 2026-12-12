@@ -289,7 +289,7 @@ test("rejects strategy-owned outcome when the public ownership validator is not 
     brokerOrderId: "broker-order-outcome",
     status: "OPEN",
   })
-  const result = await recordOutcome({
+  const result = await recordOrderSubmissionOutcome({
     operationalStateStore,
     order: acknowledgedOrder,
     outcome: "ACKNOWLEDGED",

@@ -1626,19 +1626,19 @@ async function persistSubmissionLifecycle({ store,
   const intent = await recordIntent({
     operationalStateStore: store,
     order: pendingOrder,
-    purpose: null,
+    purpose: "STANDING_BUY",
   })
   const afterIntent = await store.readAll()
   const replayedIntent = await recordIntent({
     operationalStateStore: store,
     order: pendingOrder,
-    purpose: null,
+    purpose: "STANDING_BUY",
   })
   const outcome = await recordOutcome({
     operationalStateStore: store,
     order: acknowledgedOrder,
     outcome: "ACKNOWLEDGED",
-    purpose: null,
+    purpose: "STANDING_BUY",
   })
   const finalState = await store.readAll()
   return { intent,
