@@ -57,10 +57,19 @@ function createLegacyPositionReducerEvaluator({
 
 function createHarvesterStrategyLoggers({ logger, volatilityLogger = logger } = {}) {
   return {
-    ...createHarvesterStrategyLoggers({
-      logger,
-      volatilityLogger: canonicalOptions.volatilityLogger,
-    }),
+    volatilityLogger,
+    logger: logger
+      ? createStrategyLogger({
+        logger,
+        strategyId: StrategyId.COIN_GRABBER,
+      })
+      : logger,
+    legacyPositionReducerLogger: logger
+      ? createStrategyLogger({
+        logger,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      })
+      : logger,
   }
 }
 
@@ -120,19 +129,10 @@ function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
     hasUnownedOpenOrdersForSymbol,
     isMarketBookFresh,
     now,
-    volatilityLogger,
-    logger: logger
-      ? createStrategyLogger({
-        logger,
-        strategyId: StrategyId.COIN_GRABBER,
-      })
-      : logger,
-    legacyPositionReducerLogger: logger
-      ? createStrategyLogger({
-        logger,
-        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      })
-      : logger,
+    ...createHarvesterStrategyLoggers({
+      logger,
+      volatilityLogger: canonicalOptions.volatilityLogger,
+    }),
     initialState,
   }
 }
