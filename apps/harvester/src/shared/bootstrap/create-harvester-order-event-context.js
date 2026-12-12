@@ -18,11 +18,13 @@ function createLegacyPositionReducerStopLatch({ dependencies } = {}) {
 
 export function createHarvesterOrderEventContext({ context, createOwnedOrderManagementHandlers } = {}) {
   const { dependencies } = context
+  const latchLegacyPositionReducerStop = createLegacyPositionReducerStopLatch({ dependencies })
   const strategyAdapters = createHarvesterOrderEventAdapters({
     state: context.state,
     dependencies,
     recordBuyExecutionFill: context.recordBuyExecutionFill,
     recordSellExecutionFill: context.recordSellExecutionFill,
+    latchLegacyPositionReducerStop,
     pause: context.pause,
   })
   const orderEventWorkflow = makeOrderEventWorkflow({
@@ -42,7 +44,7 @@ export function createHarvesterOrderEventContext({ context, createOwnedOrderMana
     refreshAccountSnapshot: dependencies.refreshAccountSnapshot,
     getStrategySellPlan: dependencies.getLegacyPositionReducerSellPlan,
     reconcileMixedSell: dependencies.legacyPositionReducerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder,
-    latchStrategyStop: createLegacyPositionReducerStopLatch({ dependencies }),
+    latchStrategyStop: latchLegacyPositionReducerStop,
     evaluateLatestTransition: context.evaluateLatestTransition,
     getReconciledBuyExecutionPrice: context.getReconciledBuyExecutionPrice,
     assertReconciledSellExecution: context.assertReconciledSellExecution,
@@ -51,7 +53,7 @@ export function createHarvesterOrderEventContext({ context, createOwnedOrderMana
     isStopping: dependencies.isStopping,
     onUnownedExternalOrderObserved: dependencies.onUnownedExternalOrderObserved,
     isCurrentProcessClientOrderId: context.submit?.isCurrentProcessClientOrderId,
-    latchLegacyPositionReducerStop: createLegacyPositionReducerStopLatch({ dependencies }),
+    latchLegacyPositionReducerStop,
   })
   Object.assign(context, orderEventWorkflow)
   const ownedOrderManagement = createOwnedOrderManagementHandlers({
