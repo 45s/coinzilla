@@ -1,7 +1,4 @@
 import { isDeepStrictEqual } from "node:util"
-import { mkdtemp, rm } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
 import {
   Asset,
   CanonicalOrder,
@@ -21,7 +18,6 @@ import { createMarketPriceTransitionHandler } from "../../../../src/use-cases/cr
 import { classifySubmissionFailure } from "../../../../src/use-cases/submission-failure-handling.js"
 import { createHarvesterReadinessReport } from "../../../../src/application/operator/create-harvester-readiness-report.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
-import { createFileOperationalStateStore } from "../../../../src/infrastructure/operational-state/create-file-store.js"
 import { restoreHarvesterOperationalState } from "../../../../src/shared/application/restore-harvester-operational-state.js"
 import { makeReconcileTerminalOrderFills } from "../../../../src/use-cases/reconcile-terminal-order-fills.js"
 import { executeAdaFullRecoveryCycleScenario } from "./ada-full-cycle.js"
@@ -1218,7 +1214,7 @@ function createConservativePersistenceScenarioResult({ runId, projection, restor
     runId,
     output: { offlinePersistence: actual },
     assertions: [assertion({
-      name: "durable operational facts create an offline candidate only and never restore a trading runtime",
+      name: "a verified durable-fact read creates an offline candidate only and never restores a trading runtime",
       actual,
       expected,
     })],
@@ -1238,37 +1234,33 @@ function createConservativePersistenceScenarioResult({ runId, projection, restor
 
 export async function executeConservativePersistenceScenario({ runId, signal } = {}) {
   checkSignal(signal)
-  const directory = await mkdtemp(join(tmpdir(), "harvester-conservative-persistence-"))
-  try {
-    const store = createFileOperationalStateStore({
-      directory,
-      runtimeSessionId: `conservative-persistence-${String(runId ?? "offline")}`,
-      now: () => new Date("2026-12-12T00:00:00.000Z"),
-      validateStrategySubmissionOwnership,
-      strategyFactValidators,
-    })
-    const initialized = await store.initialize()
-    if (!initialized.ok) {
-      throw new Error(initialized.errors?.map(({ message }) => message).join("; ") ?? "Operational State store initialization failed")
-    }
-    const projection = projectOperationalState({ records: [] })
-    const restored = await restoreHarvesterOperationalState({
-      operationalStateStore: store,
-      marketMetadata: new Map([[MARKET.symbol, MARKET]]),
-      projectOperationalState,
-      strategyReplayAdapters,
-    })
-    return createConservativePersistenceScenarioResult({
-      runId,
-      projection,
-      restored,
-    })
-  } finally {
-    await rm(directory, {
-      recursive: true,
-      force: true,
-    })
-  }
+  // HSR deliberately denies filesystem access. The real append-only file store
+  // and crash boundaries are exercised by the direct Operational State tests;
+  // this scenario verifies the production offline-restoration use case through
+  // its already-verified durable-read port.
+  const operationalStateStore = Object.freeze({
+    readAll: async () => ({
+      ok: true,
+      data: {
+        records: Object.freeze([]),
+        durableWriteSupported: true,
+        lastCommittedSequence: 0,
+        lastCommittedDigest: "0".repeat(64),
+      },
+    }),
+  })
+  const projection = projectOperationalState({ records: [] })
+  const restored = await restoreHarvesterOperationalState({
+    operationalStateStore,
+    marketMetadata: new Map([[MARKET.symbol, MARKET]]),
+    projectOperationalState,
+    strategyReplayAdapters,
+  })
+  return createConservativePersistenceScenarioResult({
+    runId,
+    projection,
+    restored,
+  })
 }
 function createRecoveryBuyAccountingState() {
   const fills = [
