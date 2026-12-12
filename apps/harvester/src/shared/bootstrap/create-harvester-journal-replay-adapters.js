@@ -37,6 +37,21 @@ function resolveLegacyJournalStrategyMode({ item, sessions }) {
   return strategyModes.size === 1 ? [...strategyModes][0] : undefined
 }
 
+
+function resolveLegacyJournalStrategyIdFromPurpose({ purpose, cycleId } = {}) {
+  if (purpose === "GRID_BUY" || purpose === "GRID_SELL") {
+    return StrategyId.COIN_GRABBER_AGGRESSIVE
+  }
+  if (purpose === "CONSERVATIVE_BUY" || purpose === "CONSERVATIVE_SELL") {
+    return StrategyId.COIN_GRABBER
+  }
+  if (purpose === "RECOVERY_BUY" ||
+      (purpose === "RECOVERY_SELL" && typeof cycleId === "string" && cycleId.trim())) {
+    return StrategyId.LEGACY_POSITION_REDUCER
+  }
+  return undefined
+}
+
 function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
   const matchingOrder = findOrderForJournalFill({
     item,
@@ -47,6 +62,15 @@ function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
     matchingOrder?.ownership?.strategyId
   if (typeof strategyId === "string" && strategyId.trim()) {
     return normalizeStrategyId({ strategyId })
+  }
+  const purpose = item?.purpose ?? matchingOrder?.purpose
+  const cycleId = item?.cycleId ?? matchingOrder?.cycleId ?? matchingOrder?.ownership?.cycleId
+  const purposeStrategyId = resolveLegacyJournalStrategyIdFromPurpose({
+    purpose,
+    cycleId,
+  })
+  if (purposeStrategyId) {
+    return purposeStrategyId
   }
   const strategyMode = resolveLegacyJournalStrategyMode({
     item,

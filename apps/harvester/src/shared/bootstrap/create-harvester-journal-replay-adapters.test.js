@@ -127,3 +127,75 @@ test("attributes a legacy fill through its exact projected order fill identity",
     "A fill must inherit the strategy of the exact projected order that records its fill ID, even when the fill event omits order IDs and process strategy mode is not a strategy identity.",
   )
 })
+
+
+test("resolves legacy journal ownership from an exact Conservative order purpose when session modes are ambiguous", () => {
+  const fixture = createLegacyFillReplayFixture()
+  fixture.adapters.replayFill({
+    item: {
+      fillId: fixture.fill.id,
+      symbol: fixture.market.symbol,
+    },
+    fill: fixture.fill,
+    sequence: 1,
+    market: fixture.market,
+    state: fixture.state,
+    sessions: [
+      { sessionId: "process-1", strategyMode: "unknown-mode" },
+      { sessionId: "process-2", strategyMode: "another-unknown-mode" },
+    ],
+    orders: [{
+      fillIds: [fixture.fill.id],
+      purpose: "CONSERVATIVE_BUY",
+      positionId: "conservative-position-1",
+      clientOrderId: "client-order-1",
+      brokerOrderId: "broker-order-1",
+    }],
+  })
+
+  const position = fixture.state.portfolio.getPosition({
+    marketId: fixture.market.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  assert.equal(
+    position.baseQuantity.amount,
+    "0.1",
+    "An exact Conservative-owned order purpose must identify its strategy without relying on an ambiguous process session.",
+  )
+})
+
+test("resolves LPR journal ownership from the cycle-scoped recovery order purpose", () => {
+  const fixture = createLegacyFillReplayFixture()
+  fixture.adapters.replayFill({
+    item: {
+      fillId: fixture.fill.id,
+      symbol: fixture.market.symbol,
+    },
+    fill: fixture.fill,
+    sequence: 1,
+    market: fixture.market,
+    state: fixture.state,
+    sessions: [
+      { sessionId: "process-1", strategyMode: "conservative" },
+      { sessionId: "process-2", strategyMode: "aggressive" },
+    ],
+    orders: [{
+      fillIds: [fixture.fill.id],
+      purpose: "RECOVERY_BUY",
+      positionId: "lpr-position-1",
+      cycleId: "lpr-cycle-1",
+      clientOrderId: "client-order-1",
+      brokerOrderId: "broker-order-1",
+    }],
+  })
+
+  const position = fixture.state.portfolio.getPosition({
+    marketId: fixture.market.id,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  })
+  assert.equal(
+    position.baseQuantity.amount,
+    "0.1",
+    "A cycle-scoped RECOVERY_BUY must replay through the LPR adapter even when process sessions contain mixed strategies.",
+  )
+})
