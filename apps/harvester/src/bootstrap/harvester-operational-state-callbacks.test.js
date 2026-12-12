@@ -58,11 +58,21 @@ test("uses one fail-closed strategy ownership validator for both submission call
     operationalStateStore: {},
     recordOrderSubmissionIntent: async (input) => {
       recorded.push(input)
-      return { ok: true, data: { durable: true } }
+      return {
+        ok: true,
+        data: {
+          durable: true,
+        },
+      }
     },
     recordOrderSubmissionOutcome: async (input) => {
       recorded.push(input)
-      return { ok: true, data: { durable: true } }
+      return {
+        ok: true,
+        data: {
+          durable: true,
+        },
+      }
     },
   })
   const order = {
