@@ -494,6 +494,16 @@ async function assertSafetyPauseCancellationCompleted({
   pauseError,
 }) {
   const result = await triggerStrategySafetyPause(harness)
+  const firstBuyHistory = await harness.broker.getFills({
+    symbol: "DOGEUSDT",
+    orderId: buyOne.brokerOrderId,
+  })
+  assert.equal(firstBuyHistory.ok, true)
+  assert.equal(
+    firstBuyHistory.data.reduce((total, fill) => total + Number(fill.quantity.amount), 0),
+    0.5,
+    "The broker fixture must expose the cancellation-racing BUY fill as cumulative execution evidence.",
+  )
   assert.equal(result.ok, false)
   assert.deepEqual(harness.cancellationIds, [buyOne.brokerOrderId, buyTwo.brokerOrderId])
   assert.equal(

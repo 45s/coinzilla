@@ -236,8 +236,19 @@ async function recordCrashBoundaryIntentAndAcknowledgement({ directory, store })
     quantity: "0.05",
     price: "100",
   })
-  const intent = await recordIntent({ operationalStateStore: store,
-    order: pending })
+  const ownership = {
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: createPositionId({
+      marketId: market.id,
+      strategyId: StrategyId.COIN_GRABBER,
+    }),
+    purpose: "CONSERVATIVE_BUY",
+  }
+  const intent = await recordIntent({
+    operationalStateStore: store,
+    order: pending,
+    ...ownership,
+  })
   assert.equal(intent.ok, true, intent.errors?.map(({ message }) => message).join("; "))
   const afterIntent = await readCandidate(directory, "crash-reader-after-intent")
   assert.equal(afterIntent.ok, true, afterIntent.errors?.map(({ message }) => message).join("; "))
@@ -260,6 +271,7 @@ async function recordCrashBoundaryIntentAndAcknowledgement({ directory, store })
     operationalStateStore: store,
     order: acknowledged,
     outcome: "ACKNOWLEDGED",
+    ...ownership,
   })
   assert.equal(outcome.ok, true, outcome.errors?.map(({ message }) => message).join("; "))
   const afterAcknowledgement = await readCandidate(directory, "crash-reader-after-ack")

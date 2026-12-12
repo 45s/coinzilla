@@ -548,16 +548,18 @@ function publishOwnedBuyCancellationResult({ context, reconciledOrder, fills, re
       },
     })
   }
+  const error = new Error(`The BUY order reached ${reconciledOrder.status} before ${reasonPrefix} cancellation completed`)
   context.publishOrderCancelFailed({
     order: reconciledOrder,
-    outcome: `${reconciledOrder.status  }_DURING_${  reasonPrefix}`,
-    error: new Error(`The BUY order reached ${  reconciledOrder.status  } before ${  reasonPrefix  } cancellation completed`),
+    outcome: `${reconciledOrder.status}_DURING_${reasonPrefix}`,
+    error,
   })
   return toResult({
     data: {
       canceled: 0,
       reconciled: fills.data?.reconciled ?? 0,
     },
+    error,
   })
 }
 

@@ -278,6 +278,9 @@ function createCancellationFill({
     tradeId: `recovery-cancel-fill-${canceledOrder.side.toLowerCase()}-${orderId}`,
     brokerOrderId: orderId,
     clientOrderId: canceledOrder.clientOrderId,
+    providerInstanceId: canceledOrder.providerInstanceId,
+    providerType: canceledOrder.providerType,
+    accountId: canceledOrder.accountId,
     market,
     side: canceledOrder.side,
     price: canceledOrder.limitPrice,
@@ -292,6 +295,7 @@ function createCancellationFill({
       }),
       asset: quoteAsset,
     }),
+    executedAt: canceledOrder.updatedAt,
     commissions: [],
     commissionStatus: "COMPLETE",
   })]

@@ -9,8 +9,7 @@ export function getConservativeOwnedActiveOrders({ state, marketId, symbol } = {
       const strategyId = state.registry.getOwnership({
         clientOrderId: order.clientOrderId,
       })?.strategyId
-      return strategyId === StrategyId.COIN_GRABBER ||
-        strategyId === StrategyId.RECOVERY_SELLER
+      return strategyId === StrategyId.COIN_GRABBER
     })
 }
 
