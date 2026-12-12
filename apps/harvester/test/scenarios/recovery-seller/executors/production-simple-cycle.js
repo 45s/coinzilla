@@ -470,6 +470,23 @@ function createOrderEventCallbacks({
   }
 }
 
+function createWorkflowStrategyAdapters({ state, dependencies } = {}) {
+  return createHarvesterOrderEventAdapters({
+    state,
+    dependencies,
+    recordBuyExecutionFill: dependencies.recordBuyExecutionFill,
+    recordSellExecutionFill: dependencies.recordSellExecutionFill,
+    latchLegacyPositionReducerStop: dependencies.latchLegacyPositionReducerStop,
+  })
+}
+
+function createWorkflowEventPublisher() {
+  return {
+    publish: async () => toResult({ data: { published: true } }),
+    flush: async () => toResult({ data: { flushed: true } }),
+  }
+}
+
 function createOrderEventWorkflow({
   accounting,
   stopWorkflow,
@@ -490,20 +507,11 @@ function createOrderEventWorkflow({
     initialBuyPrice,
     accountSnapshotRef,
   })
-  const strategyAdapters = createHarvesterOrderEventAdapters({
-    state,
-    dependencies,
-    recordBuyExecutionFill: dependencies.recordBuyExecutionFill,
-    recordSellExecutionFill: dependencies.recordSellExecutionFill,
-    latchLegacyPositionReducerStop: dependencies.latchLegacyPositionReducerStop,
-  })
+  const strategyAdapters = createWorkflowStrategyAdapters({ state, dependencies })
   const workflow = makeOrderEventWorkflow({
     state,
     broker: offlineBroker.broker,
-    eventPublisher: {
-      publish: async () => toResult({ data: { published: true } }),
-      flush: async () => toResult({ data: { flushed: true } }),
-    },
+    eventPublisher: createWorkflowEventPublisher(),
     requireProviderProvenance: true,
     pairs: {
       [market.symbol]: {

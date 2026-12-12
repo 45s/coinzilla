@@ -312,7 +312,10 @@ function createWorkflowDependencies({
     updateLegacyPositionReducerAccounting,
     reconcileLegacyPositionReducerMixedSell,
     latchLegacyPositionReducerStop,
-    refreshAccountSnapshot: createWorkflowAccountSnapshotRefresh({ calls, refreshAccountSnapshot }),
+    refreshAccountSnapshot: createWorkflowAccountSnapshotRefresh({
+      calls,
+      refreshAccountSnapshot,
+    }),
     getLegacyPositionReducerSellPlan,
     handleStrategyOrderStatus,
     ...createWorkflowEventOperations({ calls }),
