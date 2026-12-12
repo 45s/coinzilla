@@ -147,9 +147,18 @@ function createConservativeBuyOrder() {
     market,
     side: "BUY",
     type: "LIMIT",
-    limitPrice: new Money({ amount: "100", asset: quoteAsset }),
-    originalQuantity: new Quantity({ amount: "1", asset: baseAsset }),
-    executedQuantity: new Quantity({ amount: "1", asset: baseAsset }),
+    limitPrice: new Money({
+      amount: "100",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "1",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "1",
+      asset: baseAsset,
+    }),
     status: "FILLED",
     createdAt: 1,
     acknowledgedAt: 2,
@@ -165,9 +174,18 @@ function createConservativeBuyFill({ order } = {}) {
     clientOrderId: order.clientOrderId,
     market,
     side: "BUY",
-    price: new Money({ amount: "100", asset: quoteAsset }),
-    quantity: new Quantity({ amount: "1", asset: baseAsset }),
-    quoteQuantity: new Money({ amount: "100", asset: quoteAsset }),
+    price: new Money({
+      amount: "100",
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "1",
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "100",
+      asset: quoteAsset,
+    }),
     executedAt: 4,
     commissions: [],
     commissionStatus: "COMPLETE",
@@ -185,7 +203,10 @@ test("forwards Conservative execution-fill recorders through production order-ev
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
-  const orderRegistry = new OrderRegistry({ orders: [order], ownerships: [ownership] })
+  const orderRegistry = new OrderRegistry({
+    orders: [order],
+    ownerships: [ownership],
+  })
   const recordedBuyFills = []
   const fill = createConservativeBuyFill({ order })
   const context = createContext({
@@ -194,12 +215,20 @@ test("forwards Conservative execution-fill recorders through production order-ev
       ok: true,
       data: { applied: true, duplicate: false },
     }),
-    recordBuyExecutionFill: ({ fill: recordedFill }) => recordedBuyFills.push(recordedFill),
-    recordSellExecutionFill: () => assert.fail("A BUY fill must not update SELL execution totals."),
+    recordBuyExecutionFill: ({ fill: recordedFill }) =>
+      recordedBuyFills.push(recordedFill),
+    recordSellExecutionFill: () =>
+      assert.fail("A BUY fill must not update SELL execution totals."),
   })
-  createHarvesterOrderEventContext({ context, createOwnedOrderManagementHandlers })
+  createHarvesterOrderEventContext({
+    context,
+    createOwnedOrderManagementHandlers,
+  })
 
-  const result = await context.processExecutionFillTransition({ order, fill })
+  const result = await context.processExecutionFillTransition({
+    order,
+    fill,
+  })
 
   assert.equal(result.ok, true, "A valid Conservative BUY fill must complete through the composed strategy adapter.")
   assert.deepEqual(recordedBuyFills, [fill], "The composed adapter must record the canonical BUY fill exactly once.")
