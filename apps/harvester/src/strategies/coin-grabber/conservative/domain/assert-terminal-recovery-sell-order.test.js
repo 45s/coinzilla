@@ -54,12 +54,23 @@ function makeSellOrder({
 
 nodeTest("accepts only a broker-acknowledged, fully filled canonical SELL for the expected market", () => {
   const sellOrder = makeSellOrder()
-  assert.equal(assertTerminalRecoverySellOrder({ sellOrder, marketId: market.id }), sellOrder)
+  assert.equal(
+    assertTerminalRecoverySellOrder({
+      sellOrder,
+      marketId: market.id,
+    }),
+    sellOrder,
+  )
 })
 
 nodeTest("rejects non-canonical recovery SELL orders", () => {
   assert.throws(
-    () => assertTerminalRecoverySellOrder({ sellOrder: { side: "SELL", status: "FILLED" } }),
+    () => assertTerminalRecoverySellOrder({
+      sellOrder: {
+        side: "SELL",
+        status: "FILLED",
+      },
+    }),
     /canonical SELL order/,
   )
 })
@@ -74,7 +85,10 @@ nodeTest("rejects BUY orders as recovery-cycle completion", () => {
 nodeTest("rejects cancelled or partially executed SELL orders", () => {
   assert.throws(
     () => assertTerminalRecoverySellOrder({
-      sellOrder: makeSellOrder({ status: "CANCELED", executedQuantity: "0.5" }),
+      sellOrder: makeSellOrder({
+        status: "CANCELED",
+        executedQuantity: "0.5",
+      }),
     }),
     /FILLED SELL order/,
   )
