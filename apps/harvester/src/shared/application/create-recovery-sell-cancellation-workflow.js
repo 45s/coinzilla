@@ -13,7 +13,7 @@ import {
   RecoverySellCancellationError,
 } from "../domain/orders/recovery-sell-cancellation-error.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { isLegacyPositionReducerStrategyId } from "../domain/strategy-ids.js"
+import { normalizeStrategyId } from "../domain/strategy-ids.js"
 import { failureResult, withFailure } from "../../use-cases/recovery-failure.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import {
@@ -824,7 +824,7 @@ async function reconcileUnknownRecoverySellOrder({ context, order, symbol } = {}
       symbol,
       error: lookup.errors?.[0] ??
         new RecoverySellCancellationError({
-          message: "Broker did not return the identity-matching canonical Legacy Position Reducer SELL state",
+          message: "Broker did not return the identity-matching canonical Recovery SELL state",
           code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_IDENTITY_MISMATCH,
           symbol,
           order,
@@ -1069,7 +1069,7 @@ async function processRecoverySellReconciliation({ context, order, symbol, strat
       order: currentOrder,
       symbol,
       error: new RecoverySellCancellationError({
-      message: "Canonical Legacy Position Reducer SELL did not resolve to an active or reconciled terminal state",
+      message: "Canonical Recovery SELL did not resolve to an active or reconciled terminal state",
       code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.UNKNOWN_ORDER_STATUS,
       symbol,
       order: currentOrder,
@@ -1095,7 +1095,7 @@ async function reconcileRecoverySellsWithoutCancellation({
   const reconciledOrders = []
   for (const order of activeSells) {
     context.logger?.info?.({
-      message: "Harvester Legacy Position Reducer SELL reconciliation requested",
+      message: "Harvester Recovery SELL reconciliation requested",
       reason: "UNKNOWN_SELL_CANONICAL_RECONCILIATION",
       symbol,
       clientOrderId: order.clientOrderId,
@@ -1146,9 +1146,8 @@ function isRecoverySellCancellationTarget({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
-  const sameStrategy = isLegacyPositionReducerStrategyId(strategyId)
-    ? isLegacyPositionReducerStrategyId(ownership?.strategyId)
-    : ownership?.strategyId === strategyId
+  const sameStrategy = typeof ownership?.strategyId === "string" &&
+    normalizeStrategyId(ownership.strategyId) === normalizeStrategyId(strategyId)
   return sameStrategy &&
     ownership.positionId === positionId &&
     ownership.cycleId === cycleId
