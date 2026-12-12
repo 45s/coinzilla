@@ -501,7 +501,10 @@ function createWorkflowOrderEventPorts({
     refreshAccountSnapshot: async () => toResult({
       data: { accountSnapshot: getAccountSnapshot() },
     }),
-    getLegacyPositionReducerSellPlan: ({ symbol }) => dispatch.getSellPlan({ state, symbol }),
+    getLegacyPositionReducerSellPlan: ({ symbol }) => dispatch.getSellPlan({
+      state,
+      symbol,
+    }),
     reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
     latchStrategyStop: dependencies.latchLegacyPositionReducerStop,
   }
@@ -894,6 +897,7 @@ function describeResultErrors(result) {
     name: error?.name ?? null,
     code: error?.code ?? null,
     message: error?.message ?? String(error),
+    stack: error?.stack ?? null,
     cause: error?.cause?.message ?? null,
     nested: error?.errors?.map((cause) => cause?.message ?? String(cause)) ?? [],
   }))
