@@ -23,3 +23,6 @@ export { createOwnedOrderManagementHandlers } from "./use-cases/create-owned-ord
 export { createMarketBook, createMarketBookTransitionHandler, isPostOnlyOrderCrossing } from "./use-cases/create-market-book.js"
 export { validateConservativeTradingEngineOptions } from "./use-cases/validate-trading-engine-options.js"
 export { createConservativeOrderEventAdapter } from "./use-cases/create-order-event-adapter.js"
+export { calculateRecoveryFillAccounting } from "./domain/recovery-fill-accounting.js"
+export { evaluateConservativeStrategy } from "./domain/strategy.js"
+export { evaluateTrailingBuyRepricing } from "./domain/trailing-buy-repricing.js"

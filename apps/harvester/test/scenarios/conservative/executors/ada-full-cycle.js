@@ -10,9 +10,13 @@ import {
 } from "@coinzilla/entities"
 import { compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
-import { conservativeStrategyPolicy, recordRecoveryCycleCompleted, recordRecoveryCycleNotCompleted } from "../../../../src/strategies/coin-grabber/conservative/index.js"
+import {
+  conservativeStrategyPolicy,
+  evaluateConservativeStrategy,
+  recordRecoveryCycleCompleted,
+  recordRecoveryCycleNotCompleted,
+} from "../../../../src/strategies/coin-grabber/conservative/index.js"
 import { createHarvesterTradingEngine as createHarvesterTradingEngineFactory } from "../../../../src/shared/bootstrap/create-harvester-trading-engine.js"
-import { evaluateConservativeStrategy } from "../../../../src/strategies/coin-grabber/conservative/domain/strategy.js"
 import { resolveBinanceProviderIdentity } from "../../../../src/domain/provider-identity.js"
 import { createAccountRuntimeRegistry } from "../../../../src/application/providers/account-runtime-registry.js"
 import { createConservativePortfolioWorkflow } from "../../../../test-support/conservative-portfolio-workflow.js"
@@ -54,6 +58,7 @@ const MARKET = new Market({
   quoteAsset: QUOTE_ASSET,
 })
 const NOW = 1_800_000_000_000
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const MIN_PROFIT = "0.05"
 const PAIR_CONFIG = Object.freeze({
   enabled: true,
@@ -329,7 +334,7 @@ function createEventPublisher() {
 function createRuntimeCallbacks({ store }) {
   return createOperationalStateCallbacks({
     operationalStateStore: store,
-    validateStrategySubmissionOwnership: createHarvesterStrategySubmissionOwnershipValidator(),
+    validateStrategySubmissionOwnership,
     recordExecutionFill,
     recordRecoveryCycleCompleted,
     recordRecoveryCycleNotCompleted,
@@ -1071,7 +1076,10 @@ async function calculateCompletionProjection({ store, buyFill, sellFill }) {
   }
   const restartedStore = createScenarioOperationalStateStore({ backing: store.backing })
   const restartedRecords = await readOperationalStateRecords({ store: restartedStore })
-  const projected = projectHarvesterOperationalState({ records: restartedRecords })
+  const projected = projectHarvesterOperationalState({
+    records: restartedRecords,
+    validateStrategySubmissionOwnership,
+  })
   if (projected?.ok !== true) {
     throw projected?.errors?.[0] ?? new Error("Fresh production projection rejected the ADA recovery facts")
   }

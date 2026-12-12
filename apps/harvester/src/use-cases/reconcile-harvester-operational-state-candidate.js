@@ -217,6 +217,9 @@ function validateCandidateReconciliationInput(options) {
   if (typeof reconcileOwnedOrders !== "function" || typeof getRecoveredState !== "function") {
     throw new TypeError("Durable-fact candidate reconciliation requires a candidate-bound owned-order reconciler and state reader")
   }
+  if (typeof options.strategyReplayAdapters?.replayFill !== "function") {
+    throw new TypeError("Durable-fact candidate reconciliation requires complete strategy-owned journal replay adapters")
+  }
   return options
 }
 
@@ -331,6 +334,7 @@ export async function reconcileHarvesterOperationalStateCandidate(options = {}) 
     const candidate = restoreHarvesterJournalState({
       projection,
       marketMetadata: input.marketMetadata,
+      strategyReplayAdapters: input.strategyReplayAdapters,
     })
     if (candidate?.ok !== true) {
       return candidate

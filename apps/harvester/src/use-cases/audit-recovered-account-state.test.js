@@ -7,6 +7,8 @@ import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { projectHarvesterJournalRecovery } from "../infrastructure/journal/project-harvester-journal-recovery-with-deferrals.js"
 import { restoreHarvesterJournalState } from "./restore-harvester-journal-state.js"
 import { auditRecoveredAccountState } from "./audit-recovered-account-state.js"
+import { createHarvesterJournalReplayAdapters } from "../shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 
 const market = new Market({
   venue: "binance",
@@ -18,6 +20,8 @@ code: "USDT" }),
 })
 const feeAsset = new Asset({ id: "binance:BNB",
 code: "BNB" })
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
 const record = (...[name, data, lineNumber]) => {
   const id = `record-${lineNumber}-${name}-${data.clientOrderId ?? data.fillId ?? data.phase ?? "event"}`
@@ -572,6 +576,7 @@ function createEthAccountSnapshot({ ethAsset }) {
   })
 }
 const recoveryProjection = (options = {}) => projectHarvesterJournalRecovery({
+  validateStrategySubmissionOwnership,
   records: createRecoveryProjectionRecords({
     includeCommissionBaseline: true,
     ...options,
@@ -583,6 +588,7 @@ const restoreState = (options) => {
   const restored = restoreHarvesterJournalState({
     projection,
     marketMetadata: new Map([["BTCUSDT", market]]),
+    strategyReplayAdapters,
   })
   assert.equal(restored.ok, true, restored.errors?.map(({ message }) => message).join('; '))
   return { projection,
@@ -653,6 +659,7 @@ test("rejects a journal completion projection that leaves active sellable invent
   const restored = restoreHarvesterJournalState({
     projection,
     marketMetadata: new Map([["BTCUSDT", market]]),
+    strategyReplayAdapters,
   })
 
   assert.equal(restored.ok, false)
@@ -750,6 +757,7 @@ test("keeps Legacy Position Reducer SELL fill replay deferred without mixed-sell
   const restored = restoreHarvesterJournalState({
     projection,
     marketMetadata: new Map([["BTCUSDT", market]]),
+    strategyReplayAdapters,
   })
 
   assert.equal(restored.ok, false)
@@ -766,6 +774,7 @@ test("keeps an unresolved Legacy Position Reducer BUY order deferred until canon
   const restored = restoreHarvesterJournalState({
     projection,
     marketMetadata: new Map([["BTCUSDT", market]]),
+    strategyReplayAdapters,
   })
 
   assert.equal(restored.ok, false)
@@ -782,6 +791,7 @@ test("defers a FILLED Legacy Position Reducer BUY when Journal fill evidence is 
   const restored = restoreHarvesterJournalState({
     projection,
     marketMetadata: new Map([["BTCUSDT", market]]),
+    strategyReplayAdapters,
   })
   assert.equal(restored.ok, false)
   assert.match(restored.errors?.[0]?.message ?? "", /Legacy Position Reducer Journal replay is deferred/)

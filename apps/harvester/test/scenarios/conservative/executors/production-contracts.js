@@ -12,25 +12,34 @@ import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate
 import { selectPairsForTradingMode,
   resolveRuntimeConfig,
   validateAppConfig } from "../../../../src/domain/app-config.js"
-import { calculateRecoveryFillAccounting } from "../../../../src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.js"
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
-import { RecoveryLedger } from "../../../../src/strategies/coin-grabber/conservative/domain/recovery-ledger.js"
 import { createMarketPriceTransitionHandler } from "../../../../src/use-cases/create-market-price-transition-handler.js"
 import { classifySubmissionFailure } from "../../../../src/use-cases/submission-failure-handling.js"
 import { createHarvesterReadinessReport } from "../../../../src/application/operator/create-harvester-readiness-report.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
 import { restoreHarvesterOperationalState } from "../../../../src/shared/application/restore-harvester-operational-state.js"
 import { makeReconcileTerminalOrderFills } from "../../../../src/use-cases/reconcile-terminal-order-fills.js"
-import { evaluateConservativeStrategy } from "../../../../src/strategies/coin-grabber/conservative/domain/strategy.js"
 import { executeAdaFullRecoveryCycleScenario } from "./ada-full-cycle.js"
 import { recordOrderSubmissionIntent } from "../../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../../src/use-cases/record-order-submission-outcome.js"
 import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { createSubmissionGate } from "../../../../src/shared/application/create-submission-gate.js"
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
+import {
+  calculateRecoveryFillAccounting,
+  createConservativeSubmissionPolicy,
+  evaluateConservativeStrategy,
+  RecoveryLedger,
+} from "../../../../src/strategies/coin-grabber/conservative/index.js"
+import { createHarvesterJournalReplayAdapters } from "../../../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({
+  records,
+  validateStrategySubmissionOwnership,
+})
 const recordIntent = (options = {}) => recordOrderSubmissionIntent({
   ...options,
   ownership: options.ownership ?? {
@@ -842,6 +851,9 @@ function createAdmissionGate({ portfolio,
   }
   return createSubmissionGate({
     state,
+    strategySubmissionPolicies: {
+      [StrategyId.COIN_GRABBER]: createConservativeSubmissionPolicy(),
+    },
   getAccountSafetyBlocker: () => accountBlocker,
   isShutdownRecoverySubmissionAllowed: () => false,
   isStopping: () => false,
@@ -1195,12 +1207,12 @@ export async function executeConservativePersistenceScenario({ runId,
       }
     },
   }
-  const projection = await projectHarvesterOperationalState({ records: [] })
+  const projection = projectOperationalState({ records: [] })
   const restored = await restoreHarvesterOperationalState({
     operationalStateStore: store,
-  marketMetadata: new Map([[MARKET.symbol,
-    MARKET]]),
-  projectOperationalState: projectHarvesterOperationalState,
+    marketMetadata: new Map([[MARKET.symbol, MARKET]]),
+    projectOperationalState,
+    strategyReplayAdapters,
   })
   const actual = {
     projectionSucceeded: projection.ok === true,
@@ -1477,7 +1489,7 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
 export async function executeConservativeSessionIsolationScenario({ runId,
   signal } = {}) {
   checkSignal(signal)
-  const projection = await projectHarvesterOperationalState({ records: [] })
+  const projection = await projectOperationalState({ records: [] })
   const portfolio = new Portfolio()
   const ledger = RecoveryLedger.empty({ market: MARKET })
   const gate = createAdmissionGate({ portfolio,
