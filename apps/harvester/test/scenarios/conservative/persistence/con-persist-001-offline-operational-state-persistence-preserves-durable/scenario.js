@@ -11,19 +11,19 @@ export const scenario = defineScenario({
         additionalProperties: false,
       },
       input: {},
-      execution: { executorId: "conservative.offline-persistence-candidate" },
+      execution: { executorId: "conservative.durable-submission-intent" },
       executable: true,
-      title: "Offline operational-state evidence remains a candidate and never restores a runtime",
+      title: "Offline operational-state persistence preserves durable intent and crash-boundary integrity",
       category: "persistence-restart-recovery",
       priority: "P1",
-      description: "Verify that a previously validated durable-fact read can produce an offline candidate only. Append-only file-store durability, idempotent fact handling, and crash boundaries are exercised by direct Operational State integration tests.",
+      description: "Cover durable submission intent/outcome records, idempotent fact handling, offline crash-matrix projections, and persistence failure boundaries.",
       tags: ["persistence", "durability", "crash-matrix", "offline"],
       preconditions: [
       "Persistence tests use deterministic local stores and no exchange credentials.",
       "The active runtime's state-restoration boundary is kept distinct from offline projection tests.",
     ],
       initialState: {
-      operationalStateStore: "verified durable-fact read port",
+      operationalStateStore: "empty or containing durable intent/outcome facts",
       runtimeRestoration: "disabled by the active Conservative contract",
     },
       inputEvents: [
@@ -41,7 +41,7 @@ export const scenario = defineScenario({
       },
     ],
       expectedState: {
-      durableFacts: "validated by the Operational State integration and crash-matrix tests",
+      durableFacts: "idempotent and validated",
       offlineProjection: "candidateOnly remains true, restorationEnabled remains false, and exchange reconciliation is required before any readiness decision",
       incompleteOrConflictingFacts: "fail closed",
       runtime: "does not infer that offline replay enables process restart restoration",
@@ -51,7 +51,7 @@ export const scenario = defineScenario({
       inferredRuntimeRestoration: false,
     },
       invariants: [
-      "A verified durable-fact read can create an offline candidate without enabling runtime restoration.",
+      "Durable intent and outcome facts are validated independently of exchange side effects.",
       "Offline crash-matrix evidence is not presented as runtime restoration evidence.",
     ],
       relatedRequirements: ["CON-SPEC-6.2"],
