@@ -1202,6 +1202,8 @@ LPR submission-gate consumers must register `createLegacyPositionReducerSubmissi
 
 Order-event processing is a shared application orchestration boundary. Strategy-owned fill accounting and terminal-order reconciliation are supplied through public strategy adapters; the shared workflow owns only event validation, ordering, provider attribution, and result publication.
 
+The shared bootstrap supplies each public order-event adapter with the Conservative engine's canonical BUY/SELL execution-fill recorders. These recorders update per-order fill identity and quantity totals only after strategy accounting succeeds; the same recorder instances are retained by the engine for complete-order reconciliation. Adapter composition must pass these callbacks explicitly rather than relying on optional defaults.
+
 Each strategy now exposes a public order-event adapter. Conservative owns its fill accounting and recovery-sell state cleanup; Aggressive owns grid BUY/SELL inventory allocation and terminal reconciliation; LPR owns staged mixed-SELL reconciliation and durable STOP behavior. Shared orchestration consumes only these adapter contracts.
 
 Shared order-event orchestration now resolves an injected adapter from registered strategy ownership. Strategy-specific fill accounting, grid reconciliation, mixed-SELL staging, and STOP handling are no longer selected or implemented by the shared use-case.
