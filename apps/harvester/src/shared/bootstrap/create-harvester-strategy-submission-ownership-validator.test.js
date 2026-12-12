@@ -162,7 +162,7 @@ test("rejects an LPR owner using a Conservative-only purpose", () => {
         purpose: "CONSERVATIVE_BUY",
       },
     }),
-    /supported strategy and purpose/,
+    /Legacy Position Reducer submission purpose must match its canonical order side/,
     "A valid LPR cycle must not be accepted as a Conservative BUY.",
   )
 })
