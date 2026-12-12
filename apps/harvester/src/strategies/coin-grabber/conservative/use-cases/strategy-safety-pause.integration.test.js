@@ -437,7 +437,10 @@ async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
     },
     cancelThrow: true,
     onOperationalStateStrategyMarketPaused: async ({ symbol, reason }) => {
-      pauseFacts.push({ symbol, reason })
+      pauseFacts.push({
+        symbol,
+        reason,
+      })
       return {
         ok: true,
         data: { durable: true },
@@ -527,12 +530,16 @@ async function assertSafetyPauseCancellationCompleted({
   pauseError,
 }) {
   const result = await triggerStrategySafetyPause(harness)
+  const cancellationDiagnostics = describeSafetyPauseCancellationFailure({
+    result,
+    harness,
+  })
   assert.equal(result.ok, false)
   assert.deepEqual(harness.cancellationIds, [buyOne.brokerOrderId, buyTwo.brokerOrderId])
   assert.equal(
     harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyOne.clientOrderId).status,
     "CANCELED",
-    `First BUY cancellation must reconcile its cumulative execution quantity. details=${JSON.stringify(describeSafetyPauseCancellationFailure({ result, harness }))}`,
+    `First BUY cancellation must reconcile its cumulative execution quantity. details=${JSON.stringify(cancellationDiagnostics)}`,
   )
   assert.equal(
     harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyTwo.clientOrderId).status,
