@@ -57,27 +57,35 @@ function resolveLegacyJournalStrategyId({ item, sessions, orders } = {}) {
     item,
     orders,
   })
-  const strategyId = item?.strategyId ??
+  const explicitStrategyId = item?.strategyId ??
     matchingOrder?.strategyId ??
     matchingOrder?.ownership?.strategyId
-  if (typeof strategyId === "string" && strategyId.trim()) {
-    return normalizeStrategyId({ strategyId })
+  if (typeof explicitStrategyId === "string" && explicitStrategyId.trim()) {
+    return normalizeStrategyId({
+      strategyId: explicitStrategyId,
+    })
   }
-  const purpose = item?.purpose ?? matchingOrder?.purpose
-  const cycleId = item?.cycleId ?? matchingOrder?.cycleId ?? matchingOrder?.ownership?.cycleId
   const purposeStrategyId = resolveLegacyJournalStrategyIdFromPurpose({
-    purpose,
-    cycleId,
+    purpose: item?.purpose ?? matchingOrder?.purpose,
+    cycleId: item?.cycleId ?? matchingOrder?.cycleId ?? matchingOrder?.ownership?.cycleId,
   })
   if (purposeStrategyId) {
     return purposeStrategyId
   }
+  return resolveLegacyJournalStrategyIdFromSession({
+    item,
+    sessions,
+  })
+}
+
+function resolveLegacyJournalStrategyIdFromSession({ item, sessions } = {}) {
   const strategyMode = resolveLegacyJournalStrategyMode({
     item,
     sessions,
   })
-  if (strategyIdByLegacyMode[strategyMode]) {
-    return strategyIdByLegacyMode[strategyMode]
+  const strategyId = strategyIdByLegacyMode[strategyMode]
+  if (strategyId) {
+    return strategyId
   }
   if (strategyMode) {
     throw new Error(`Legacy Journal replay cannot infer a strategy identity from mode ${strategyMode}`)
@@ -117,8 +125,12 @@ export function createHarvesterJournalReplayAdapters() {
           ...item,
           strategyId,
           purpose: item.purpose ?? matchingOrder?.purpose,
-          positionId: item.positionId ?? matchingOrder?.positionId ?? matchingOrder?.ownership?.positionId,
-          cycleId: item.cycleId ?? matchingOrder?.cycleId ?? matchingOrder?.ownership?.cycleId,
+          positionId: item.positionId ??
+            matchingOrder?.positionId ??
+            matchingOrder?.ownership?.positionId,
+          cycleId: item.cycleId ??
+            matchingOrder?.cycleId ??
+            matchingOrder?.ownership?.cycleId,
         }
         return replayLegacyPositionReducerFill({
           item: replayItem,
