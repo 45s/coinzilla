@@ -22,7 +22,7 @@ export function assertTerminalRecoverySellOrder({ sellOrder, marketId } = {}) {
     throw new TypeError("Recovery-cycle transition requires a canonical fully filled terminal SELL order with side SELL")
   }
   if (sellOrder.status !== "FILLED") {
-    throw new TypeError("Recovery-cycle transition requires a FILLED SELL order with exact terminal status")
+    throw new TypeError("Recovery-cycle transition requires a terminal fully filled SELL order")
   }
   if (typeof sellOrder.brokerOrderId !== "string" || !sellOrder.brokerOrderId.trim()) {
     throw new TypeError("Recovery-cycle transition requires a canonical fully filled terminal SELL order with broker identity")
