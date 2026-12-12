@@ -417,7 +417,7 @@ function makeWorkflow(options = {}) {
     ...dependencies,
     strategyOrderEventAdapters: strategyAdapters.byStrategyId,
     defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
-    getRecoverySellPlan: dependencies.getLegacyPositionReducerSellPlan,
+    getStrategySellPlan: dependencies.getLegacyPositionReducerSellPlan,
     reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
     latchStrategyStop: dependencies.latchLegacyPositionReducerStop,
     logger,
