@@ -52,6 +52,50 @@ test("assigns monotonic runtime-scoped transition identities to market pause cal
 })
 
 
+test("uses one fail-closed strategy ownership validator for both submission callbacks by default", async () => {
+  const recorded = []
+  const callbacks = createOperationalStateCallbacks({
+    operationalStateStore: {},
+    recordOrderSubmissionIntent: async (input) => {
+      recorded.push(input)
+      return { ok: true, data: { durable: true } }
+    },
+    recordOrderSubmissionOutcome: async (input) => {
+      recorded.push(input)
+      return { ok: true, data: { durable: true } }
+    },
+  })
+  const order = {
+    side: "BUY",
+    clientOrderId: "owned-buy-1",
+  }
+  const ownership = {
+    strategyId: "coin-grabber",
+    positionId: "position:owned-buy-1",
+  }
+
+  await callbacks.onOperationalStateSubmissionIntent({
+    order,
+    purpose: null,
+    ownership,
+  })
+  await callbacks.onOperationalStateSubmissionOutcome({
+    order,
+    outcome: "UNKNOWN",
+    purpose: null,
+    ownership,
+  })
+
+  assert.equal(recorded.length, 2, "Both durable submission callbacks must be invoked.")
+  assert.equal(typeof recorded[0].validateStrategySubmissionOwnership, "function", "Submission-intent persistence must receive the default validator.")
+  assert.equal(typeof recorded[1].validateStrategySubmissionOwnership, "function", "Submission-outcome persistence must receive the default validator.")
+  assert.equal(
+    recorded[0].validateStrategySubmissionOwnership,
+    recorded[1].validateStrategySubmissionOwnership,
+    "Both callbacks must share the same composed ownership validator.",
+  )
+})
+
 test("forwards the composed strategy ownership validator to durable submission outcome recording", async () => {
   const recorded = []
   const validateStrategySubmissionOwnership = ({ order, purpose, ownership }) => ({
