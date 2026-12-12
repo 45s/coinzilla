@@ -27,6 +27,11 @@ import {
  */
 export async function handleLegacyPositionReducerOrderStatus({ dependencies, order, symbol, recoveryMode } = {}) {
   const { state, pause } = dependencies
+  const legacyPositionReducerDependencies = {
+    ...dependencies,
+    getLegacyPositionReducerSellPlan:
+      dependencies.getLegacyPositionReducerSellPlan ?? dependencies.getStrategySellPlan,
+  }
   const ownership = state.registry.getOwnership?.({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
@@ -46,7 +51,7 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies, ord
   }
 
   const buyStatusResult = await handleLegacyPositionReducerBuyOrderStatus({
-    dependencies,
+    legacyPositionReducerDependencies,
     order,
     symbol,
     recoveryMode,
@@ -56,7 +61,7 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies, ord
   }
 
   const deferredSellRecalculation = await completeDeferredLegacyPositionReducerSellRecalculation({
-    dependencies,
+    legacyPositionReducerDependencies,
     order,
     symbol,
   })
