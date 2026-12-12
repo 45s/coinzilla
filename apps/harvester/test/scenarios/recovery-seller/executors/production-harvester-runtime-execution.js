@@ -191,6 +191,7 @@ function createRuntimeErrorDiagnostic(error) {
   return {
     name: error?.name ?? "Error",
     message: error?.message ?? String(error),
+    stack: error?.stack ?? null,
   }
 }
 
