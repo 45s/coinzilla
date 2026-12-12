@@ -29,6 +29,7 @@ import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-or
 import { createLegacyPositionReducerActionAuthorizer } from "../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js"
 import { createLegacyPositionReducerOrderSubmitter } from "../../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js"
 import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workflow.js"
+import { createLegacyPositionReducerOrderEventAdapter } from "../../../src/strategies/legacy-position-reducer/index.js"
 import { createLegacyPositionReducerStopWorkflow } from "../../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
 import { handleLegacyPositionReducerOrderStatus } from "../../../src/strategies/legacy-position-reducer/index.js"
 import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
@@ -1050,6 +1051,11 @@ function createRSOrderEventWorkflowOptions({
         applied: true,
       },
     }),
+    strategyOrderEventAdapters: {
+      [StrategyId.LEGACY_POSITION_REDUCER]: createLegacyPositionReducerOrderEventAdapter({
+        updateLegacyPositionReducerAccounting: onAccounting,
+      }),
+    },
     updateLegacyPositionReducerAccounting: onAccounting,
     handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
     recordBuyExecutionFill: () => {},

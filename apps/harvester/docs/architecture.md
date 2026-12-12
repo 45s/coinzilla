@@ -1210,7 +1210,7 @@ Shared order-event orchestration now resolves an injected adapter from registere
 
 Direct tests now cover Conservative fill identity/state cleanup, Aggressive originating-lot allocation and terminal reconciliation, LPR SELL staging and STOP-on-failure, and the shared bootstrap registry's canonical strategy mappings.
 
-The shared order-event unit tests now use the same public strategy-adapter registry as production bootstrap, so Conservative, Aggressive and LPR fill paths are verified through the composition contract rather than private policy branches in the shared workflow.
+The shared order-event unit tests now use the same public strategy-adapter registry as production bootstrap, so Conservative, Aggressive and LPR fill paths are verified through the composition contract rather than private policy branches in the shared workflow. The Legacy Position Reducer BUY-accounting scenario harness likewise supplies the public LPR order-event adapter when exercising shared event orchestration directly; a raw accounting callback alone is not a strategy registration.
 
 Both the Recovery Seller scenario runtime and production simple-cycle executor now construct the same strategy-adapter registry used by Harvester bootstrap before invoking shared order-event orchestration.
 
