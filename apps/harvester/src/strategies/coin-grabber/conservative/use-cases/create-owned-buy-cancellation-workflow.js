@@ -1,6 +1,7 @@
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import { addDecimal, compareDecimal, toResult } from "@coinzilla/utils"
 import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { mapOrderCancellationRequestedData } from "../../../../application/events/lifecycle-event-dtos.js"
 import { logOrderLifecycle } from "../../../../application/logging/order-lifecycle-log.js"
 
@@ -218,7 +219,8 @@ function getBuyCancellationReasonPrefix({ reason }) {
   return "ACCOUNT_INTEGRITY_HALT"
 }
 
-function getUnknownOwnedBuyOrders({ state, symbol } = {}) {
+function getUnknownOwnedBuyOrders({ state, symbol, strategyId } = {}) {
+  const targetStrategyId = strategyId ?? StrategyId.COIN_GRABBER
   return state.registry.orders.filter((order) => {
     const ownership = state.registry.getOwnership({
       clientOrderId: order.clientOrderId,
@@ -226,7 +228,7 @@ function getUnknownOwnedBuyOrders({ state, symbol } = {}) {
     })
     return order.side === "BUY" &&
       order.status === "UNKNOWN" &&
-      ownership?.strategyId === StrategyId.COIN_GRABBER &&
+      ownership?.strategyId === targetStrategyId &&
       (symbol === undefined || order.market?.symbol === symbol)
   })
 }
@@ -545,8 +547,6 @@ async function reconcileOwnedBuyCancellationFills({ context, order, cancellation
   })
 }
 
-const RESOLVED_TERMINAL_BUY_STATUSES = new Set(["FILLED", "EXPIRED", "REJECTED"])
-
 function publishOwnedBuyCancellationResult({ context, reconciledOrder, fills, reasonPrefix }) {
   if (reconciledOrder.status === "CANCELED") {
     context.publishOrderCancelled({ order: reconciledOrder })
@@ -568,7 +568,6 @@ function publishOwnedBuyCancellationResult({ context, reconciledOrder, fills, re
       canceled: 0,
       reconciled: fills.data?.reconciled ?? 0,
     },
-    ...(RESOLVED_TERMINAL_BUY_STATUSES.has(reconciledOrder.status) ? {} : { error }),
   })
 }
 
@@ -634,6 +633,16 @@ async function cancelOwnedBuyOrdersTransition({ context, options }) {
   const reasonPrefix = getBuyCancellationReasonPrefix({
     reason,
   })
+  const unresolvedUnknownBuyOrders = getUnknownOwnedBuyOrders({
+    state: context.state,
+    symbol: options.symbol,
+    strategyId: options.strategyId,
+  })
+  if (unresolvedUnknownBuyOrders.length > 0) {
+    return toResult({
+      errors: [new Error("Owned BUY cancellation remains unresolved; authoritative reconciliation is required")],
+    })
+  }
   const activeBuyOrders = getActiveBuyOrdersToCancel({
     state: context.state,
     onlySymbol: options.symbol,
@@ -652,6 +661,14 @@ async function cancelOwnedBuyOrdersTransition({ context, options }) {
     })
     if (!result?.ok) {
       errors.push(...(result.errors ?? [new Error("Owned BUY cancellation failed")]))
+      continue
+    }
+    const reconciledOrder = context.state.registry.getOrder({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    if (reconciledOrder?.status === "UNKNOWN") {
+      errors.push(new Error("Owned BUY cancellation outcome remains UNKNOWN"))
       continue
     }
     canceled += result.data?.canceled ?? 0
