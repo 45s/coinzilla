@@ -247,7 +247,8 @@ async function recordCrashBoundaryIntentAndAcknowledgement({ directory, store })
   const intent = await recordIntent({
     operationalStateStore: store,
     order: pending,
-    ...ownership,
+    purpose: ownership.purpose,
+    ownership,
   })
   assert.equal(intent.ok, true, intent.errors?.map(({ message }) => message).join("; "))
   const afterIntent = await readCandidate(directory, "crash-reader-after-intent")
@@ -271,7 +272,8 @@ async function recordCrashBoundaryIntentAndAcknowledgement({ directory, store })
     operationalStateStore: store,
     order: acknowledged,
     outcome: "ACKNOWLEDGED",
-    ...ownership,
+    purpose: ownership.purpose,
+    ownership,
   })
   assert.equal(outcome.ok, true, outcome.errors?.map(({ message }) => message).join("; "))
   const afterAcknowledgement = await readCandidate(directory, "crash-reader-after-ack")
