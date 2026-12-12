@@ -334,13 +334,10 @@ function createCancellationFillHistory({
   const accountedExecutedQuantity = getUniqueFillQuantity({
     fills: knownFills,
   })
-  const originalExecutedQuantity = canceledOrder?.executedQuantity.amount ?? "0"
-  const previousExecutedQuantity = compareDecimal({
-    left: accountedExecutedQuantity,
-    right: originalExecutedQuantity,
-  }) > 0
-    ? accountedExecutedQuantity
-    : originalExecutedQuantity
+  // Only authoritative fill facts establish the already-accounted quantity.
+  // The cancellation snapshot is the target cumulative quantity, not evidence
+  // that its executions are already represented in fill history.
+  const previousExecutedQuantity = accountedExecutedQuantity
   const terminalExecutedQuantity = canceledOrder && (
     typeof cancelExecutedQuantity === "function"
       ? cancelExecutedQuantity({ order: canceledOrder })
