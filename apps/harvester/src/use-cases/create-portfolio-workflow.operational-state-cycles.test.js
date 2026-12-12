@@ -226,6 +226,7 @@ force: true }))
     directory,
     runtimeSessionId: "recovery-cycle-dust-workflow-test",
     strategyFactValidators: createHarvesterStrategyFactValidators(),
+    strategyFactValidators: createHarvesterStrategyFactValidators(),
     now: () => new Date("2026-11-28T00:00:00.000Z"),
   })
   await operationalStateStore.initialize()
@@ -274,6 +275,7 @@ async function readCompletedRecoveryCycleAfterRestart({ directory }) {
   const restartedStore = createFileOperationalStateStore({
     directory,
     runtimeSessionId: "recovery-cycle-dust-workflow-test",
+    strategyFactValidators: createHarvesterStrategyFactValidators(),
     now: () => new Date("2026-11-28T00:00:01.000Z"),
   })
   const verification = await restartedStore.verify()
