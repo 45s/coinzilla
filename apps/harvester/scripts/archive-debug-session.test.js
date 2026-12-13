@@ -413,7 +413,7 @@ test("retains recovery-facts records without runtime IDs as uncorrelated evidenc
   }))
   const filename = path.join(fixture.packageDirectory, "recovery-facts/facts.jsonl")
   const facts = (await readFile(filename, "utf8")).trim().split("\n").map((line) => JSON.parse(line))
-  delete facts[17].runtimeSessionId
+  delete facts[0].runtimeSessionId
   await writeFile(filename, jsonLines(facts), "utf8")
   const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
     fixture,
@@ -421,8 +421,8 @@ test("retains recovery-facts records without runtime IDs as uncorrelated evidenc
       const manifest = await readArchiveManifest(directory)
       assert.equal(manifest.runtimeCorrelation.status, "unverifiable")
       assert.deepEqual(manifest.runtimeCorrelation.recoveryFacts.runtimeSessionIds, [RUNTIME_SESSION_ID])
-      assert.deepEqual(manifest.runtimeCorrelation.recoveryFacts.unattributedRecordSequences, ["17"])
-      assert.ok(manifest.runtimeCorrelation.unmatchedEvidence.some(({ evidenceType, sequence }) => evidenceType === "recovery-fact-record" && sequence === "17"))
+      assert.deepEqual(manifest.runtimeCorrelation.recoveryFacts.unattributedRecordSequences, ["0"])
+      assert.ok(manifest.runtimeCorrelation.unmatchedEvidence.some(({ evidenceType, sequence }) => evidenceType === "recovery-fact-record" && sequence === "0"))
       assert.equal(manifest.evidenceIntegrity.status, "unverifiable")
       assert.equal(manifest.evidenceIntegrity.validForPublication, false)
       assert.equal(manifest.matchingTradingLogsAvailable, true, "The independently identified primary runtime's log streams remain matched.")
