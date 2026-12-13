@@ -53,6 +53,8 @@ function createFakeEngineOrderOperations({ calls } = {}) {
   const orderOperationInputs = []
   return {
     orderOperationInputs,
+    getOrders: () => [],
+    getOrderOwnership: () => undefined,
     async cancelOwnedBuyOrdersForShutdown(options = {}) {
       orderOperationInputs.push({
         operation: "cancel",
@@ -1184,4 +1186,50 @@ test("retries every market after an unknown initial cancellation and accepts onl
   assert.equal(participant.isSafeToShutdown(), true)
   assert.ok(calls.includes("cancel:DOGEUSDT"))
   assert.ok(calls.includes("cancel:SOLUSDT"))
+})
+
+
+test("cancels BUY orders through each registered strategy owner's scoped workflow", async () => {
+  const calls = []
+  const engine = createFakeEngine({ calls })
+  const orders = [
+    { clientOrderId: "cg-buy", side: "BUY", status: "OPEN", market: { symbol: "DOGEUSDT" } },
+    { clientOrderId: "lpr-buy", side: "BUY", status: "PARTIALLY_FILLED", market: { symbol: "DOGEUSDT" } },
+    { clientOrderId: "aggressive-buy", side: "BUY", status: "OPEN", market: { symbol: "DOGEUSDT" } },
+  ]
+  const owners = new Map([
+    ["cg-buy", StrategyId.COIN_GRABBER],
+    ["lpr-buy", StrategyId.LEGACY_POSITION_REDUCER],
+    ["aggressive-buy", StrategyId.COIN_GRABBER_AGGRESSIVE],
+  ])
+  engine.getOrders = () => orders
+  engine.getOrderOwnership = ({ clientOrderId }) => ({
+    strategyId: owners.get(clientOrderId),
+  })
+  engine.cancelOwnedBuyOrdersForShutdown = async ({ symbol, strategyId } = {}) => {
+    calls.push(`cancel-owner:${strategyId}`)
+    for (const order of orders) {
+      if ((symbol === undefined || order.market.symbol === symbol) &&
+          owners.get(order.clientOrderId) === strategyId) {
+        order.status = "CANCELED"
+      }
+    }
+    return { ok: true }
+  }
+  engine.reconcileOwnedOrders = async ({ symbol, strategyId } = {}) => {
+    calls.push(`reconcile-owner:${strategyId}:${symbol ?? "all"}`)
+    return { ok: true }
+  }
+  const participant = createParticipant({ engine, calls })
+
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.ok(calls.includes(`cancel-owner:${StrategyId.COIN_GRABBER}`))
+  assert.ok(calls.includes(`cancel-owner:${StrategyId.LEGACY_POSITION_REDUCER}`))
+  assert.ok(calls.includes(`cancel-owner:${StrategyId.COIN_GRABBER_AGGRESSIVE}`))
+  assert.ok(calls.includes(`reconcile-owner:${StrategyId.LEGACY_POSITION_REDUCER}:DOGEUSDT`))
+  assert.ok(calls.includes(`reconcile-owner:${StrategyId.COIN_GRABBER_AGGRESSIVE}:DOGEUSDT`))
+  assert.equal(orders.every((order) => order.status === "CANCELED"), true)
+  assert.equal(participant.isSafeToShutdown(), true)
 })
