@@ -1,6 +1,6 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
 
-const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-sell-buy/production-simple-cycle/execution.test.js"
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/buy-sell-buy/production-simple-cycle/execution.test.js"
 const testTitle = "RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation"
 
 const simpleCycleInput = Object.freeze({
@@ -113,7 +113,7 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
     evidence: null,
   }],
   implementation: [
-    "apps/harvester/test/scenarios/recovery-seller/executors/production-simple-cycle.js",
+    "apps/harvester/test/scenarios/legacy-position-reducer/executors/production-simple-cycle.js",
     "apps/harvester/src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
     "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js",
     "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js",

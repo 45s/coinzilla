@@ -46,7 +46,7 @@ const RETRY_MARKET_TICK = Object.freeze({
   type: "MARKET_TICK",
   price: "12.4",
 })
-const GRAPH_TEST_FILE = "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js"
+const GRAPH_TEST_FILE = "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js"
 const GRAPH_TEST_TITLE = "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR"
 
 function createGraphSubcase({ id, description, input, graphSteps, then }) {
@@ -901,12 +901,12 @@ export const scenario = defineScenario({
     }),
   ],
   implementation: [
-    "apps/harvester/test/scenarios/recovery-seller/executors/production-harvester-runtime.js",
-    "apps/harvester/test/scenarios/recovery-seller/executors/production-harvester-runtime-execution.js",
-    "apps/harvester/test/scenarios/recovery-seller/executors/production-harvester-runtime-ports.js",
+    "apps/harvester/test/scenarios/legacy-position-reducer/executors/production-harvester-runtime.js",
+    "apps/harvester/test/scenarios/legacy-position-reducer/executors/production-harvester-runtime-execution.js",
+    "apps/harvester/test/scenarios/legacy-position-reducer/executors/production-harvester-runtime-ports.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
     title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
   },
   status: "PARTIAL",

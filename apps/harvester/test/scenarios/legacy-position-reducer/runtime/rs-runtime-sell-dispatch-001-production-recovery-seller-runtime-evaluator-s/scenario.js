@@ -36,9 +36,9 @@ export const scenario = defineScenario({
       "persist to a real account or durable operational store",
     ],
     subcases: [],
-    implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
+    implementation: ["apps/harvester/test/scenarios/legacy-position-reducer/runtime-scenario.js"],
     test: {
-      file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
+      file: "apps/harvester/test/scenarios/legacy-position-reducer/runner-adapter.scenario.test.js",
       title: "internal RS runtime fixture exercises the production SELL dispatch with a deterministic simulation broker",
     },
     status: "PARTIAL",

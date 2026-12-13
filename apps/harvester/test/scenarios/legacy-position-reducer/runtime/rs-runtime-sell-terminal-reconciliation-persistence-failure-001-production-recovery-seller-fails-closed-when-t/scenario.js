@@ -46,9 +46,9 @@ export const scenario = defineScenario({
       "persist to a real account or durable operational store",
     ],
     subcases: [],
-    implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
+    implementation: ["apps/harvester/test/scenarios/legacy-position-reducer/runtime-scenario.js"],
     test: {
-      file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
+      file: "apps/harvester/test/scenarios/legacy-position-reducer/runner-adapter.scenario.test.js",
       title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
     },
     status: "PARTIAL",
