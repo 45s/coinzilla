@@ -1,11 +1,11 @@
 import { toResult } from "@coinzilla/utils"
 import { failureResult } from "../../use-cases/recovery-failure.js"
+import { normalizeStrategyId } from "../domain/strategy-ids.js"
 
 function createOwnedOrderShutdownError({ code, message } = {}) {
   return Object.assign(new Error(message), { code })
 }
 
-import { normalizeStrategyId } from "../domain/strategy-ids.js"
 
 const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED", "REJECTED"])
 const SHUTDOWN_SELL_CANCELLATION_MAX_ATTEMPTS = 3
