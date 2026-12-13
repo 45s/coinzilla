@@ -59,6 +59,7 @@ export function createHarvesterOrderEventContext({ context, createOwnedOrderMana
   const ownedOrderManagement = createOwnedOrderManagementHandlers({
     state: context.state,
     broker: dependencies.broker,
+    eventPublisher: dependencies.eventPublisher,
     processExecutionFillTransition: context.processExecutionFillTransition,
     processUserDataEventTransition: context.processUserDataEventTransition,
     pause: context.pause,
