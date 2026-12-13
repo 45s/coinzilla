@@ -1146,3 +1146,36 @@ nodeTest("reconciles a filled aggressive grid SELL without completing a Conserva
     "The terminal exchange fill must still be reconciled through the shared execution path.",
   )
 })
+
+
+nodeTest("reconciles partial SELL fills and remaining quantity when cancellation races with execution", async () => {
+  const runtimeFixture = createOpenRecoverySellerRuntimeFixture({
+    canceledExecutedQuantity: "4",
+  })
+  let reconciledTerminalOrder
+  runtimeFixture.context.reconcileTerminalOrderFills = async ({ order }) => {
+    reconciledTerminalOrder = order
+    return { ok: true }
+  }
+
+  const result = await runtimeFixture.workflow({
+    context: runtimeFixture.context,
+    symbol: "ADAUSDT",
+    marketId: runtimeFixture.orderFixture.market.id,
+    strategyId: runtimeFixture.orderFixture.ownership.strategyId,
+    positionId: runtimeFixture.orderFixture.ownership.positionId,
+    cycleId: runtimeFixture.orderFixture.ownership.cycleId,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(reconciledTerminalOrder.status, "CANCELED")
+  assert.equal(reconciledTerminalOrder.executedQuantity, "4")
+  assert.equal(reconciledTerminalOrder.remainingQuantity, "6")
+  assert.equal(
+    runtimeFixture.state.reconciledTerminalOrderClientIds.has(
+      runtimeFixture.orderFixture.canonicalOpenOrder.clientOrderId,
+    ),
+    true,
+    "Partial execution must be reconciled before shutdown treats the cancellation as terminal.",
+  )
+})
