@@ -546,20 +546,35 @@ function hasCompleteLoggerCompletion({ identity, loggerCompletion } = {}) {
 
 const ACTIVE_PROCESS_LOCK_START_TOLERANCE_MS = 30_000
 
-function isMatchingActiveProcessOwner({ identity, processId, activeProcessOwner } = {}) {
+function resolveActiveProcessId({ identity, processId, recoveryCheckpoint } = {}) {
+  const durableIdentity = recoveryCheckpoint?.processIdentity
+  const durableIdentityMatchesSession = identity?.runtimeSessionId === recoveryCheckpoint?.runtimeSessionId
+    && identity?.startedAt === durableIdentity?.startedAt
+  if (
+    processId !== durableIdentity?.processId
+    && durableIdentityMatchesSession
+    && Number.isSafeInteger(durableIdentity?.processId)
+    && durableIdentity.processId > 0
+  ) {
+    return durableIdentity.processId
+  }
+  return processId
+}
+
+function isMatchingActiveProcessOwner({ identity, processId, activeProcessOwner, recoveryCheckpoint } = {}) {
   if (
     !activeProcessOwner
-    || activeProcessOwner.status === "conflict"
-    || activeProcessOwner.status === "unverified"
+    || activeProcessOwner.status !== "matched"
     || !Number.isSafeInteger(processId)
   ) {
     return false
   }
+  const expectedProcessId = resolveActiveProcessId({ identity, processId, recoveryCheckpoint })
   const identityStartedAt = Date.parse(identity?.startedAt)
   const lockOwners = activeProcessOwner.lockOwners ?? [activeProcessOwner]
   return Number.isFinite(identityStartedAt) && lockOwners.length > 0 && lockOwners.every((owner) => {
     const lockStartedAt = Date.parse(owner.startedAt)
-    return owner.pid === processId
+    return owner.pid === expectedProcessId
       && Number.isFinite(lockStartedAt)
       && Math.abs(identityStartedAt - lockStartedAt) <= ACTIVE_PROCESS_LOCK_START_TOLERANCE_MS
   })
@@ -636,6 +651,7 @@ function resolveArchiveSessionCompletionStatus({
     identity,
     processId,
     activeProcessOwner,
+    recoveryCheckpoint,
   })) {
     return "active"
   }
@@ -654,6 +670,7 @@ function resolveArchiveSessionLoggerCompletionStatus({
   isHarvesterSession,
   processId,
   activeProcessOwner,
+  recoveryCheckpoint,
   completionStatus,
 } = {}) {
   if (hasCompleteLoggerCompletion({
@@ -669,6 +686,7 @@ function resolveArchiveSessionLoggerCompletionStatus({
     identity,
     processId,
     activeProcessOwner,
+    recoveryCheckpoint,
   })
     ? "active"
     : "incomplete"
@@ -738,16 +756,32 @@ function createArchiveSessionLifecycleFields({ sessionName, identity, completion
   }
 }
 
+function createArchiveSessionSourceFields(identity) {
+  return {
+    sourceRevision: identity?.source?.commit ?? null,
+    workingTreeState: identity?.source?.workingTree ?? "unknown",
+  }
+}
+
+function resolveArchiveSessionIdentityEnvironment({ identity, environment } = {}) {
+  if (environment) {
+    return environment
+  }
+  if (identity?.environment) {
+    return identity.environment
+  }
+  return "unknown"
+}
+
 function createArchiveSessionIdentityFields({ identity, processId, environment } = {}) {
   return {
     application: identity?.application ?? null,
     formatVersion: identity?.formatVersion ?? null,
     identityEnvironment: identity?.environment ?? null,
-    environment: environment ?? identity?.environment ?? "unknown",
+    environment: resolveArchiveSessionIdentityEnvironment({ identity, environment }),
     runtimeSessionId: resolveArchiveSessionRuntimeSessionId(identity),
     processId,
-    sourceRevision: identity?.source?.commit ?? null,
-    workingTreeState: identity?.source?.workingTree ?? "unknown",
+    ...createArchiveSessionSourceFields(identity),
   }
 }
 
@@ -782,6 +816,7 @@ function createArchiveSessionEvidenceRecord({
     isHarvesterSession,
     processId,
     activeProcessOwner,
+    recoveryCheckpoint,
     completionStatus,
   })
   return {
@@ -1308,7 +1343,6 @@ function createArchiveLogSelectionResult({
   const matchingTradingLogsAvailable = Boolean(runtimeSelection.primarySelectedRuntime)
     && status === "matched"
     && runtimeSelection.conflicts.length === 0
-    && (!activeProcessOwner || activeProcessOwner.status === "matched")
   assignArchiveSessionSelectionReasons({
     sessions,
     primarySelectedRuntime: runtimeSelection.primarySelectedRuntime,
@@ -2616,69 +2650,83 @@ function resolveHarvesterProcessLockNamespace(lockName) {
 }
 
 
+async function readActiveProcessLockEntry({ entry, lockDirectory, hostname, isProcessAlive } = {}) {
+  const filename = path.join(lockDirectory, entry.name)
+  const owner = await readHarvesterProcessLockOwner({ filename, hostname })
+  if (!isProcessAlive(owner.pid)) {
+    return null
+  }
+  const lockNamespace = resolveHarvesterProcessLockNamespace(entry.name)
+  if (!lockNamespace) {
+    throw new Error(`Cannot snapshot Harvester: unsupported active process lock namespace ${entry.name}.`)
+  }
+  return {
+    ...lockNamespace,
+    lockName: entry.name,
+    pid: owner.pid,
+    hostname: owner.hostname,
+    startedAt: owner.startedAt,
+    token: owner.token,
+  }
+}
+
+function groupActiveProcessLockOwners(owners) {
+  const groups = new Map()
+  for (const owner of owners) {
+    const key = `${owner.pid}:${owner.fingerprint ?? "unknown"}`
+    const group = groups.get(key) ?? []
+    group.push(owner)
+    groups.set(key, group)
+  }
+  return [...groups.values()].map((group) => {
+    const [owner] = group
+    const namespaces = new Set(group.map((entry) => entry.namespace))
+    return {
+      ...owner,
+      completePair: namespaces.has("host")
+        && namespaces.has("application")
+        && group.length === 2,
+    }
+  })
+}
+
+function createActiveProcessOwnerSummary(owners) {
+  if (owners.length === 0) {
+    return null
+  }
+  const groupedOwners = groupActiveProcessLockOwners(owners)
+  let status = "unverified"
+  if (groupedOwners.length > 1) {
+    status = "conflict"
+  } else if (groupedOwners[0].completePair) {
+    status = "matched"
+  }
+  return {
+    ...groupedOwners[0],
+    status,
+    owners: groupedOwners,
+    lockOwners: owners,
+  }
+}
+
 async function readActiveHarvesterProcessOwner({ lockDirectory, hostname = os.hostname(), isProcessAlive = isHarvesterProcessAlive } = {}) {
   const entries = await readHarvesterProcessLockEntries({ lockDirectory })
   const owners = []
   const lockEntries = entries
     .filter((candidate) => candidate.name.endsWith(".lock"))
-    .sort((...sortArguments) => sortArguments[0].name.localeCompare(sortArguments[1].name))
+    .sort((left, right) => left.name.localeCompare(right.name))
   for (const entry of lockEntries) {
-    const filename = path.join(lockDirectory, entry.name)
-    const owner = await readHarvesterProcessLockOwner({
-      filename,
+    const owner = await readActiveProcessLockEntry({
+      entry,
+      lockDirectory,
       hostname,
+      isProcessAlive,
     })
-    if (isProcessAlive(owner.pid)) {
-      const lockNamespace = resolveHarvesterProcessLockNamespace(entry.name)
-      if (!lockNamespace) {
-        throw new Error(`Cannot snapshot Harvester: unsupported active process lock namespace ${entry.name}.`)
-      }
-      owners.push({
-        ...lockNamespace,
-        lockName: entry.name,
-        pid: owner.pid,
-        hostname: owner.hostname,
-        startedAt: owner.startedAt,
-        token: owner.token,
-      })
+    if (owner) {
+      owners.push(owner)
     }
   }
-  if (owners.length === 0) {
-    return null
-  }
-  const ownerGroups = new Map()
-  for (const owner of owners) {
-    const key = `${owner.pid}:${owner.fingerprint ?? "unknown"}`
-    const group = ownerGroups.get(key) ?? []
-    group.push(owner)
-    ownerGroups.set(key, group)
-  }
-  const groupedOwners = [...ownerGroups.values()].map((group) => {
-    const [owner] = group
-    const namespaces = new Set(group.map((entry) => entry.namespace))
-    const completePair = namespaces.has("host")
-      && namespaces.has("application")
-      && group.length === 2
-    return {
-      pid: owner.pid,
-      startedAt: owner.startedAt,
-      hostname: owner.hostname,
-      fingerprint: owner.fingerprint ?? null,
-      completePair,
-    }
-  })
-  const status = groupedOwners.length > 1
-    ? "conflict"
-    : groupedOwners[0].completePair
-      ? "matched"
-      : "unverified"
-  const [singleOwner] = groupedOwners
-  return {
-    ...(status === "matched" ? owners.find((owner) => owner.pid === singleOwner.pid) : {}),
-    status,
-    owners: groupedOwners,
-    lockOwners: owners,
-  }
+  return createActiveProcessOwnerSummary(owners)
 }
 
 function createActiveProcessSnapshotMarker({ session, streams, activeProcessOwner, recoveryCheckpoint } = {}) {
@@ -2918,6 +2966,84 @@ async function assertActiveSnapshotOwnershipStable({
   })
 }
 
+async function writeActiveRuntimeSnapshotMarker({
+  localArchive,
+  logSelection,
+  activeProcessOwner,
+  recoveryCheckpoint,
+  lockDirectory,
+  isProcessAlive,
+} = {}) {
+  if (activeProcessOwner.status !== "matched") {
+    logSelection.warnings.push({
+      code: "ACTIVE_SNAPSHOT_MARKER_OMITTED",
+      message: "The active process lock evidence is conflicting or incomplete; logs are retained without an active-process snapshot marker.",
+    })
+    return
+  }
+  await assertActiveSnapshotOwnershipStable({
+    localArchive,
+    activeProcessOwner,
+    lockDirectory,
+    isProcessAlive,
+    logSelection,
+    recoveryCheckpoint,
+  })
+  const activeSessionMatches = logSelection.sessions.some((session) =>
+    session.runtimeSessionId === logSelection.primaryRuntimeSessionId
+      && session.completionStatus === "active"
+  )
+  if (!activeSessionMatches) {
+    return
+  }
+  await writeActiveProcessSnapshotMarker({
+    localArchive,
+    logSelection,
+    activeProcessOwner,
+    recoveryCheckpoint,
+  })
+}
+
+async function writeStoppedRuntimeSnapshotMarker({
+  localArchive,
+  logSelection,
+  recoveryCheckpoint,
+  lockDirectory,
+  isProcessAlive,
+} = {}) {
+  const stoppedSession = logSelection.sessions.find((session) =>
+    session.runtimeSessionId === logSelection.primaryRuntimeSessionId
+      && session.completionStatus === "stopped-unconfirmed"
+  )
+  if (!stoppedSession) {
+    return
+  }
+  const requiredStreamsAvailable = ["harvesterLog", "traceLog"].every((streamName) => {
+    const stream = logSelection.evidenceIntegrity?.streams?.[streamName]
+    return stream?.status === "matched" && stream.fileCount > 0
+  })
+  if (!requiredStreamsAvailable) {
+    stoppedSession.completionStatus = "incomplete"
+    stoppedSession.stoppedSnapshotPath = null
+    stoppedSession.missingFieldWarnings.push("REQUIRED_LOG_STREAMS_INCOMPLETE")
+    logSelection.warnings.push({
+      code: "STOPPED_SNAPSHOT_MARKER_OMITTED",
+      sessionName: stoppedSession.sessionName,
+      runtimeSessionId: stoppedSession.runtimeSessionId,
+      message: "The stopped-process marker was omitted because the primary runtime is missing one or more required DEBUG/TRACE streams.",
+    })
+    return
+  }
+  await writeStoppedProcessSnapshotMarker({
+    localArchive,
+    session: stoppedSession,
+    logSelection,
+    recoveryCheckpoint,
+    lockDirectory,
+    isProcessAlive,
+  })
+}
+
 async function writeRuntimeSnapshotMarker({
   localArchive,
   logSelection,
@@ -2927,58 +3053,23 @@ async function writeRuntimeSnapshotMarker({
   isProcessAlive,
 } = {}) {
   if (activeProcessOwner) {
-    await assertActiveSnapshotOwnershipStable({
+    await writeActiveRuntimeSnapshotMarker({
       localArchive,
+      logSelection,
       activeProcessOwner,
+      recoveryCheckpoint,
       lockDirectory,
       isProcessAlive,
-      logSelection,
-      recoveryCheckpoint,
     })
-    const activeSessionMatches = logSelection.sessions.some((session) =>
-      session.runtimeSessionId === logSelection.primaryRuntimeSessionId
-        && session.completionStatus === "active"
-    )
-    if (activeSessionMatches) {
-      await writeActiveProcessSnapshotMarker({
-        localArchive,
-        logSelection,
-        activeProcessOwner,
-        recoveryCheckpoint,
-      })
-    }
     return
   }
-  const stoppedSession = logSelection.sessions.find((session) =>
-    session.runtimeSessionId === logSelection.primaryRuntimeSessionId
-      && session.completionStatus === "stopped-unconfirmed"
-  )
-  if (stoppedSession) {
-    const requiredStreamsAvailable = ["harvesterLog", "traceLog"].every((streamName) => {
-      const stream = logSelection.evidenceIntegrity?.streams?.[streamName]
-      return stream?.status === "matched" && stream.fileCount > 0
-    })
-    if (!requiredStreamsAvailable) {
-      stoppedSession.completionStatus = "incomplete"
-      stoppedSession.stoppedSnapshotPath = null
-      stoppedSession.missingFieldWarnings.push("REQUIRED_LOG_STREAMS_INCOMPLETE")
-      logSelection.warnings.push({
-        code: "STOPPED_SNAPSHOT_MARKER_OMITTED",
-        sessionName: stoppedSession.sessionName,
-        runtimeSessionId: stoppedSession.runtimeSessionId,
-        message: "The stopped-process marker was omitted because the primary runtime is missing one or more required DEBUG/TRACE streams.",
-      })
-      return
-    }
-    await writeStoppedProcessSnapshotMarker({
-      localArchive,
-      session: stoppedSession,
-      logSelection,
-      recoveryCheckpoint,
-      lockDirectory,
-      isProcessAlive,
-    })
-  }
+  await writeStoppedRuntimeSnapshotMarker({
+    localArchive,
+    logSelection,
+    recoveryCheckpoint,
+    lockDirectory,
+    isProcessAlive,
+  })
 }
 
 async function copyArchiveEvidence({
