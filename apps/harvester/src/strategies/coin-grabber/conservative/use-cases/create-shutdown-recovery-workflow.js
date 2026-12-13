@@ -793,7 +793,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
   let lastObservedOrders = unresolvedOrders.map((order) =>
     snapshotOwnedSellOrder({ state, order, symbol }))
   if (unresolvedOrders.length === 0) {
-    return { ok: true, data: { symbol, canceled: 0, attempts } }
+    return { ok: true, data: { symbol, processedOrders: 0, attempts } }
   }
   if (!metadata?.market?.id) {
     return {
