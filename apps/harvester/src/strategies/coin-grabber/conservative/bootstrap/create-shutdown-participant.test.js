@@ -1147,3 +1147,41 @@ test("does not lose a failed initial owned-BUY cancellation when the market safe
     "A failed global cancellation sweep must cause a fresh per-market cancellation/reconciliation attempt.",
   )
 })
+
+
+test("retries every market after an unknown initial cancellation and accepts only the later proven result", async () => {
+  const calls = []
+  const engine = createFakeEngine({ calls })
+  engine.cancelOwnedBuyOrdersForShutdown = async (options = {}) => {
+    const scope = options.symbol ?? "all"
+    calls.push(`cancel:${scope}`)
+    if (scope === "all") {
+      return {
+        ok: false,
+        cancellationOutcome: "OUTCOME_UNKNOWN",
+        errors: [Object.assign(new Error("Initial sweep outcome unknown"), {
+          code: "CANCELLATION_OUTCOME_UNKNOWN",
+        })],
+      }
+    }
+    return { ok: true }
+  }
+  const participant = createParticipant({ engine, calls })
+
+  participant.beginShutdown()
+  for (const symbol of ["DOGEUSDT", "SOLUSDT"]) {
+    await engine.auditShutdownSafety({
+      symbol,
+      reconciliationComplete: true,
+      journalDurable: true,
+      coverageResult: { ok: true, data: { covered: true } },
+      externalBlockers: [],
+    })
+  }
+
+  await participant.waitUntilSafe()
+
+  assert.equal(participant.isSafeToShutdown(), true)
+  assert.ok(calls.includes("cancel:DOGEUSDT"))
+  assert.ok(calls.includes("cancel:SOLUSDT"))
+})
