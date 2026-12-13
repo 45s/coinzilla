@@ -345,7 +345,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
 
 
 async function cancelOwnedSellsForShutdown({ dependencies, symbols: requestedSymbols } = {}) {
-  const { pairs, isStopping } = dependencies
+  const { pairs, state, isStopping } = dependencies
   if (isStopping?.() !== true) {
     return toResult({ error: createOwnedOrderShutdownError({
       code: "SHUTDOWN_OWNED_SELL_CANCELLATION_REQUIRES_STOPPING_STATE",
