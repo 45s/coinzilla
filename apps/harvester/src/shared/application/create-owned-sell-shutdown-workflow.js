@@ -352,9 +352,18 @@ async function cancelOwnedSellsForShutdown({ dependencies, symbols: requestedSym
       message: "Owned SELL cancellation requires the stopping state",
     }) })
   }
+  const registeredSymbols = state.registry.orders
+    .filter((order) =>
+      order.side === "SELL" &&
+      !TERMINAL_ORDER_STATUSES.has(order.status) &&
+      typeof order.market?.symbol === "string")
+    .map((order) => order.market.symbol)
+  const configuredSymbols = Object.entries(pairs)
+    .filter(([, config]) => config.enabled === true)
+    .map(([symbol]) => symbol)
   const symbols = Array.isArray(requestedSymbols)
-    ? requestedSymbols
-    : Object.entries(pairs).filter(([, config]) => config.enabled === true).map(([symbol]) => symbol)
+    ? [...new Set(requestedSymbols)]
+    : [...new Set([...configuredSymbols, ...registeredSymbols])]
   const results = []
   const failures = []
   for (const symbol of symbols) {
