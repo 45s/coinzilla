@@ -147,6 +147,9 @@ function createFakeEngineOrderOperations({ calls } = {}) {
     orderOperationInputs,
     getOrders: () => [],
     getOrderOwnership: () => undefined,
+    async cancelOwnedSellsForShutdown() {
+      return { ok: true }
+    },
     async reconcileRecoverySellsForShutdown({ symbols } = {}) {
       calls.push(`recovery:${symbols[0]}`)
       return { ok: true }
