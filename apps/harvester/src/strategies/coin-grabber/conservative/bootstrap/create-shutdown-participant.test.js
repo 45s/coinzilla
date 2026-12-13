@@ -1240,7 +1240,8 @@ test("preserves an Error abort reason before starting shutdown safety", async ()
 })
 
 
-test("does not lose a failed initial owned-BUY cancellation when the market safety snapshot was already safe", async () => {
+
+function createFailedInitialOwnedBuyCancellationFixture() {
   const calls = []
   const engine = createFakeEngine({ calls })
   const unresolvedBuy = {
@@ -1250,7 +1251,9 @@ test("does not lose a failed initial owned-BUY cancellation when the market safe
     market: { symbol: "DOGEUSDT" },
   }
   engine.getOrders = () => [unresolvedBuy]
-  engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
+  engine.getOrderOwnership = () => ({
+    strategyId: StrategyId.COIN_GRABBER,
+  })
   const cancellationError = Object.assign(
     new Error("Initial owned BUY cancellation outcome is unknown"),
     { code: "CANCELLATION_OUTCOME_UNKNOWN" },
@@ -1263,17 +1266,28 @@ test("does not lose a failed initial owned-BUY cancellation when the market safe
       errors: [cancellationError],
     }
   }
-  const participant = createParticipant({ engine,
-    calls })
+  return {
+    calls,
+    engine,
+    participant: createParticipant({
+      engine,
+      calls,
+    }),
+  }
+}
 
+test("does not lose a failed initial owned-BUY cancellation when the market safety snapshot was already safe", async () => {
+  const { calls, engine, participant } = createFailedInitialOwnedBuyCancellationFixture()
   participant.beginShutdown()
   for (const symbol of ["DOGEUSDT", "SOLUSDT"]) {
     await engine.auditShutdownSafety({
       symbol,
       reconciliationComplete: true,
       journalDurable: true,
-      coverageResult: { ok: true,
-        data: { covered: true } },
+      coverageResult: {
+        ok: true,
+        data: { covered: true },
+      },
       externalBlockers: [],
     })
   }
@@ -1286,26 +1300,15 @@ test("does not lose a failed initial owned-BUY cancellation when the market safe
         error,
         symbol: "DOGEUSDT",
       })
-      assert.ok(
-        hasShutdownBlockerContaining({
-          market,
-          text: "SHUTDOWN_OWNED_BUY_CANCELLATION_UNRESOLVED",
-        }),
-        "The unconfirmed owned BUY must force per-market retry/reconciliation rather than disappear behind a stale SAFE marker.",
-      )
-      assert.ok(
-        error.message.includes("CANCELLATION_OUTCOME_UNKNOWN"),
-        "The unresolved-order report must retain the original exchange cancellation outcome code.",
-      )
+      assert.ok(hasShutdownBlockerContaining({
+        market,
+        text: "SHUTDOWN_OWNED_BUY_CANCELLATION_UNRESOLVED",
+      }))
+      assert.ok(error.message.includes("CANCELLATION_OUTCOME_UNKNOWN"))
       return true
     },
-    "A failed initial cancellation must never be hidden by an already-safe market snapshot.",
   )
-
-  assert.ok(
-    calls.includes("cancel:DOGEUSDT"),
-    "A failed global cancellation sweep must cause a fresh per-market cancellation/reconciliation attempt.",
-  )
+  assert.ok(calls.includes("cancel:DOGEUSDT"))
 })
 
 
