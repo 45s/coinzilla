@@ -20,11 +20,7 @@ async function persistCancellationIntent({ callback, order, reason }) {
       reason,
     })
   } catch (error) {
-    return {
-      ok: false,
-      cancellationOutcome: "NOT_SENT",
-      errors: [error],
-    }
+    return createPauseBoundaryNotSentResult(error)
   }
   if (intentResult?.ok !== true || intentResult.data?.durable !== true) {
     return {
@@ -151,6 +147,14 @@ async function persistCancellationClassification({
   return cancelResult
 }
 
+function createPauseBoundaryNotSentResult(errors) {
+  return {
+    ok: false,
+    cancellationOutcome: "NOT_SENT",
+    errors: Array.isArray(errors) ? errors : [errors],
+  }
+}
+
 async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher, order, reason }) {
   if (reason !== "STRATEGY_SAFETY_PAUSE") {
     return undefined
@@ -160,32 +164,20 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher
   state.durablePausedMarkets.add(symbol)
   const status = state.strategySafetyPauseStatuses.get(symbol)
   if (status?.pauseFactPersisted !== true) {
-    return {
-      ok: false,
-      cancellationOutcome: "NOT_SENT",
-      errors: [new Error("Strategy safety pause fact is not durably committed at the BUY cancellation boundary")],
-    }
+    return createPauseBoundaryNotSentResult(new Error("Strategy safety pause fact is not durably committed at the BUY cancellation boundary"))
   }
   if (status.pauseEventPublished === true) {
     return undefined
   }
   if (typeof eventPublisher?.publish !== "function") {
-    return {
-      ok: false,
-      cancellationOutcome: "NOT_SENT",
-      errors: [new Error("Strategy safety pause event publisher is unavailable at the broker cancellation boundary")],
-    }
+    return createPauseBoundaryNotSentResult(new Error("Strategy safety pause event publisher is unavailable at the broker cancellation boundary"))
   }
   const dataResult = mapStrategyPausedData({
     symbol,
     reason: status.reason,
   })
   if (!dataResult.ok) {
-    return {
-      ok: false,
-      cancellationOutcome: "NOT_SENT",
-      errors: dataResult.errors,
-    }
+    return createPauseBoundaryNotSentResult(dataResult.errors)
   }
   try {
     const publication = await eventPublisher.publish({
@@ -194,11 +186,7 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher
       data: dataResult.data,
     })
     if (publication?.ok !== true) {
-      return {
-        ok: false,
-        cancellationOutcome: "NOT_SENT",
-        errors: publication?.errors ?? [new Error("Strategy safety pause event was not acknowledged before BUY cancellation")],
-      }
+      return createPauseBoundaryNotSentResult(publication?.errors ?? new Error("Strategy safety pause event was not acknowledged before BUY cancellation"))
     }
     state.strategySafetyPauseStatuses.set(symbol, Object.freeze({
       ...status,
