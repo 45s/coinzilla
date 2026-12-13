@@ -91,8 +91,11 @@ async function reconcileOwnedOrdersForShutdown({ dependencies,
   for (const strategyId of strategyIds) {
     let result
     try {
-      result = await reconcileOwnedOrders({ ...(symbol === undefined ? {} : { symbol }),
-        strategyId })
+      result = await reconcileOwnedOrders({
+        ...(symbol === undefined ? {} : { symbol }),
+        strategyId,
+        activeOnly: true,
+      })
     } catch (error) {
       result = { ok: false,
         errors: [error] }
@@ -190,7 +193,10 @@ async function runOwnedBuyCancellationAttempt({
 
   const reconciliation = await invokeOwnedBuyShutdownOperation({
     operation: reconcileOwnedOrders,
-    input: cancellationInput,
+    input: {
+      ...cancellationInput,
+      activeOnly: true,
+    },
   })
   const lastAttempt = attempts[attempts.length - 1]
   lastAttempt.reconciliationOk = reconciliation?.ok === true
