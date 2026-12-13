@@ -13,6 +13,8 @@ export function createConservativeEnginePublicApi({ context } = {}) {
     reconcileOwnedOrders: context.reconcileOwnedOrders,
     reconcileRecoverySellsForShutdown: context.reconcileRecoverySellsForShutdown,
     auditShutdownRecoverySellCoverage: context.auditShutdownRecoverySellCoverage,
+    cancelOwnedBuysForShutdown: context.cancelOwnedBuysForShutdown,
+    reconcileOwnedOrdersForShutdown: context.reconcileOwnedOrdersForShutdown,
     cancelOwnedSellsForShutdown: context.cancelOwnedSellsForShutdown,
     auditOwnedSellTerminality: context.auditOwnedSellTerminality,
     cancelOwnedBuyOrdersForShutdown: context.cancelOwnedBuyOrdersForShutdown,
