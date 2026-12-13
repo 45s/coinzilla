@@ -1527,7 +1527,11 @@ function resolveOverallEvidenceStatus({ selection, recoveryProcessIdentityStatus
     return "unverifiable"
   }
   if (selection.status === "matched") {
-    return Object.values(streams).every((stream) => stream.status === "matched") ? "matched" : "incomplete"
+    return LOG_STREAM_DEFINITIONS
+      .filter((streamDefinition) => streamDefinition.requiredForPublication)
+      .every((streamDefinition) => streams[streamDefinition.key].status === "matched")
+      ? "matched"
+      : "incomplete"
   }
   if (selection.status === "incomplete") {
     return "incomplete"
@@ -1679,8 +1683,9 @@ async function copySelectedLogs({ sourceDirectory, destinationDirectory, recover
     selection: selectionWithRuntime,
     artifactProvenance,
   })
-  const matchingStreamsAvailable = Object.values(evidenceIntegrity.streams)
-    .every((stream) => stream.status === "matched")
+  const matchingStreamsAvailable = LOG_STREAM_DEFINITIONS
+    .filter((streamDefinition) => streamDefinition.requiredForPublication)
+    .every((streamDefinition) => evidenceIntegrity.streams[streamDefinition.key].status === "matched")
   const matchingTradingLogsAvailable = selectionWithRuntime.matchingTradingLogsAvailable
     && matchingStreamsAvailable
   return {
@@ -2947,6 +2952,22 @@ async function writeRuntimeSnapshotMarker({
       && session.completionStatus === "stopped-unconfirmed"
   )
   if (stoppedSession) {
+    const requiredStreamsAvailable = ["harvesterLog", "traceLog"].every((streamName) => {
+      const stream = logSelection.evidenceIntegrity?.streams?.[streamName]
+      return stream?.status === "matched" && stream.fileCount > 0
+    })
+    if (!requiredStreamsAvailable) {
+      stoppedSession.completionStatus = "incomplete"
+      stoppedSession.stoppedSnapshotPath = null
+      stoppedSession.missingFieldWarnings.push("REQUIRED_LOG_STREAMS_INCOMPLETE")
+      logSelection.warnings.push({
+        code: "STOPPED_SNAPSHOT_MARKER_OMITTED",
+        sessionName: stoppedSession.sessionName,
+        runtimeSessionId: stoppedSession.runtimeSessionId,
+        message: "The stopped-process marker was omitted because the primary runtime is missing one or more required DEBUG/TRACE streams.",
+      })
+      return
+    }
     await writeStoppedProcessSnapshotMarker({
       localArchive,
       session: stoppedSession,
