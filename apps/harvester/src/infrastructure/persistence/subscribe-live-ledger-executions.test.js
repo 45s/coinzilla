@@ -3,7 +3,7 @@ import { it } from "node:test"
 import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { subscribeLiveLedgerExecutions } from "./subscribe-live-ledger-executions.js"
 
-function createLiveFillFixture() {
+function createMarketFixture() {
   const baseAsset = new Asset({
     id: "asset:DOGE",
     code: "DOGE",
@@ -18,18 +18,15 @@ function createLiveFillFixture() {
     baseAsset,
     quoteAsset,
   })
-  const providerIdentity = {
-    providerType: "binance",
-    providerInstanceId: "binance-primary",
-    accountId: "account-one",
+  return {
+    baseAsset,
+    quoteAsset,
+    market,
   }
-  const account = {
-    environment: "testnet",
-    providerIdentity,
-    symbols: ["DOGEUSDT"],
-    getMarketMetadata: () => ({ market }),
-  }
-  const referenceFill = new Fill({
+}
+
+function createReferenceFill({ market, baseAsset, quoteAsset, providerIdentity } = {}) {
+  return new Fill({
     tradeId: "trade-456",
     brokerOrderId: "order-789",
     ...providerIdentity,
@@ -50,6 +47,27 @@ function createLiveFillFixture() {
     executedAt: 1765668000000,
     commissions: [],
     commissionStatus: "COMPLETE",
+  })
+}
+
+function createLiveFillFixture() {
+  const { baseAsset, quoteAsset, market } = createMarketFixture()
+  const providerIdentity = {
+    providerType: "binance",
+    providerInstanceId: "binance-primary",
+    accountId: "account-one",
+  }
+  const account = {
+    environment: "testnet",
+    providerIdentity,
+    symbols: ["DOGEUSDT"],
+    getMarketMetadata: () => ({ market }),
+  }
+  const referenceFill = createReferenceFill({
+    market,
+    baseAsset,
+    quoteAsset,
+    providerIdentity,
   })
   return {
     account,
