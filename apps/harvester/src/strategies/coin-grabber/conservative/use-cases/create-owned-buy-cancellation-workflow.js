@@ -225,7 +225,13 @@ async function cancelOrderWithOperationalStateTransition({ dependencies, order, 
     reason,
   })
   if (pauseGate) {
-    return pauseGate
+    const recordedOutcome = await persistCancellationOutcome({
+      callback: onOperationalStateCancellationOutcome,
+      order,
+      reason,
+      outcome: "NOT_SENT",
+    })
+    return recordedOutcome ?? pauseGate
   }
   logOrderLifecycle({
     logger,
