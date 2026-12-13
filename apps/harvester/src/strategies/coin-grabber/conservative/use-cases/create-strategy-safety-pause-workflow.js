@@ -29,6 +29,7 @@ function readActiveStrategySafetyPauseBuyOrders({ state, symbol }) {
         strategyId === StrategyId.LEGACY_POSITION_REDUCER
     })
     .filter((order) => [
+      "PENDING",
       "OPEN",
       "PARTIALLY_FILLED",
       "UNKNOWN",
