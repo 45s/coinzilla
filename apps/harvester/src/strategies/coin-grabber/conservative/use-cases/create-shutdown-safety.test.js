@@ -201,3 +201,44 @@ test("drains in-flight transitions before clearing deferred evaluations for shut
     "shutdown must clear deferred work after the transition that could add it has drained",
   )
 })
+
+
+test("treats every open or partially filled owned SELL as unsafe at process shutdown", async () => {
+  const state = createState()
+  const openSell = {
+    clientOrderId: "owned-recovery-sell",
+    side: "SELL",
+    status: "OPEN",
+    market: { symbol: "BTCUSDT" },
+  }
+  state.registry.orders.push(openSell)
+  state.registry.getActiveOrders = () => [openSell]
+  const safety = createConservativeShutdownSafety({
+    state,
+    pairs: {
+      BTCUSDT: { enabled: true },
+    },
+    runTransition: ({ task }) => task(),
+  })
+
+  safety.beginShutdown()
+  const result = await safety.auditShutdownSafety({
+    symbol: "BTCUSDT",
+    reconciliationComplete: true,
+    journalDurable: true,
+    coverageResult: {
+      ok: true,
+      data: {
+        covered: true,
+        symbols: ["BTCUSDT"],
+        findings: [],
+      },
+    },
+  })
+
+  assert.equal(result.data.markets[0].status, "UNSAFE")
+  assert.ok(
+    result.data.markets[0].blockers.includes("OWNED_SELL_ORDER_UNRESOLVED"),
+    "Recovery coverage does not make an OPEN owned exchange order terminal or safe to stop.",
+  )
+})
