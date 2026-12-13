@@ -576,19 +576,19 @@ async function reconcileCanceledRecoverySell({ context, order } = {}) {
   return undefined
 }
 
-function isAggressiveGridSell({ context, order } = {}) {
+function isConservativeRecoverySell({ context, order } = {}) {
   const strategyId = context.state.registry.getOwnership({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })?.strategyId
-  return strategyId !== undefined &&
+  return strategyId === undefined ||
     normalizeStrategyId({ strategyId }) ===
-      normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
+      normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER })
 }
 
 async function completeFilledRecoverySell({ context, order, symbol } = {}) {
   context.state.completedOrderTransitions.add(order.clientOrderId)
-  if (isAggressiveGridSell({ context, order })) {
+  if (!isConservativeRecoverySell({ context, order })) {
     return toResult({
       data: {
         filled: true,
@@ -996,7 +996,7 @@ async function cancelOpenRecoverySellOrder({ context,
 
 
 function deferPendingRecoverySell({ context, order, symbol } = {}) {
-  if (!isAggressiveGridSell({ context, order })) {
+  if (isConservativeRecoverySell({ context, order })) {
     context.state.replacementIntents.add(symbol)
   }
   return toResult({
