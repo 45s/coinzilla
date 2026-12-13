@@ -375,7 +375,10 @@ async function validateOwnedBuyCancellationResponse({ context, order, result, re
     })
   }
   const cancellation = result.data
-  if (!matchesOwnedBuyCancellationIdentity({ cancellation, order })) {
+  if (!matchesOwnedBuyCancellationIdentity({
+    cancellation,
+    order,
+  })) {
     return markOwnedBuyCancellationFailure({
       context,
       order,

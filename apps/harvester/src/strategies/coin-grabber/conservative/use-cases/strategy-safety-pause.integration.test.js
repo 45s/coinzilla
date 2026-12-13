@@ -648,6 +648,7 @@ async function createStrategyEvaluationFailurePauseHarness() {
     buyTwo,
     recoverySell,
     pauseFacts,
+    pauseError: failure,
   }
 }
 
@@ -658,6 +659,7 @@ test("gates BUYs before canceling only registered BUYs and reconciles cancellati
     buyTwo,
     recoverySell,
     pauseFacts,
+    pauseError,
   } = await createStrategyEvaluationFailurePauseHarness()
 
   await assertSafetyPauseCancellationCompleted({
@@ -666,6 +668,7 @@ test("gates BUYs before canceling only registered BUYs and reconciles cancellati
     buyTwo,
     recoverySell,
     pauseFacts,
+    pauseError,
   })
   const snapshot = await getMarketSnapshot(harness.engine)
   assert.equal(snapshot.safetyPauseCancellation.status, "COMPLETE")
@@ -674,6 +677,26 @@ test("gates BUYs before canceling only registered BUYs and reconciles cancellati
   assert.equal(harness.accountedFills.length, 2)
   assert.equal(harness.canceledOrders.size, 2)
 })
+function createLateRecoverySellEvent({ recoverySell }) {
+  const filledSell = makeOrder({
+    side: "SELL",
+    clientOrderId: recoverySell.clientOrderId,
+    brokerOrderId: recoverySell.brokerOrderId,
+    status: "FILLED",
+    quantity: "1",
+    executedQuantity: "1",
+  })
+  return {
+    eventType: "executionReport",
+    executionType: "TRADE",
+    executedOrder: filledSell,
+    fill: makeLateSellFill({
+      order: filledSell,
+      tradeId: "late-recovery-sell-fill",
+    }),
+  }
+}
+
 test("accounts a late Legacy Position Reducer SELL fill exactly once after safety pause without reopening BUYs", async () => {
   const [buyOne, buyTwo, recoverySell] = makeActiveOrders()
   const reconciledSellFills = []
