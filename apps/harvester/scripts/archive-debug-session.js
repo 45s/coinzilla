@@ -808,6 +808,7 @@ function hasSupportedSessionEvidenceFiles(entries) {
   return entries.some((entry) =>
     /^(terminal|harvester|trace)\.log(?:\.\d+)*$/i.test(entry)
     || /\.jsonl$/i.test(entry)
+    || /^(process-identity|process-completed|logger-flush-completed|log-streams-completed)\.json$/i.test(entry)
   )
 }
 
@@ -1345,7 +1346,7 @@ async function findArchiveLogSessionSelection({
   })
   let status = resolveArchiveLogSelectionStatus({
     sessions,
-    matchingRuntimeSessions,
+    matchingRuntimeSessions: runtimeSelection.primarySelectedRuntime ? matchingRuntimeSessions : [],
     actualLatestRuntime: runtimeSelection.actualLatestRuntime,
   })
   if (runtimeSelection.conflicts.length > 0 && !runtimeSelection.primarySelectedRuntime) {
@@ -1560,7 +1561,7 @@ function formatStreamCollectionFailure({ stream, integrity, streamKey } = {}) {
 }
 
 function createEvidenceIntegrityFailureMessage(integrity) {
-  const summary = `DEBUG ARCHIVE EVIDENCE INTEGRITY FAILED: expected runtime=${integrity.expectedRuntimeId}; status=${integrity.status}; recovery process identity=${integrity.recoveryProcessIdentityStatus}; unverifiable session paths=${integrity.unverifiableSessions.join(", ") || "none"}.`
+  const summary = `ARCHIVE EVIDENCE INTEGRITY INCOMPLETE: expected runtime=${integrity.expectedRuntimeId}; status=${integrity.status}; recovery process identity=${integrity.recoveryProcessIdentityStatus}; unverifiable session paths=${integrity.unverifiableSessions.join(", ") || "none"}.`
   const streamReports = LOG_STREAM_DEFINITIONS.map((definition) => formatStreamCollectionFailure({
     stream: integrity.streams[definition.key],
     integrity,
