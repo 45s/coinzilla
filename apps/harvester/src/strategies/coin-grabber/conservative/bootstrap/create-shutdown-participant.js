@@ -470,15 +470,15 @@ async function reconcileOwnedOrders({
   const stages = [
     {
       stage: "OWNED_ORDER_RECONCILIATION",
-      operation: () => reconcileOwnedOrdersForShutdown({ engine, symbol }),
+      operation: () => engine.reconcileOwnedOrdersForShutdown({ symbol }),
     },
     {
       stage: "OWNED_BUY_CANCELLATION",
-      operation: () => cancelOwnedBuysForShutdown({ engine, symbol }),
+      operation: () => engine.cancelOwnedBuysForShutdown({ symbol }),
     },
     {
       stage: "FINAL_OWNED_ORDER_RECONCILIATION",
-      operation: () => reconcileOwnedOrdersForShutdown({ engine, symbol }),
+      operation: () => engine.reconcileOwnedOrdersForShutdown({ symbol }),
     },
   ]
   for (const { stage, operation } of stages) {
@@ -1015,165 +1015,6 @@ function createSafetyReevaluationLimitFailures({ snapshot } = {}) {
 }
 
 
-const TERMINAL_SHUTDOWN_ORDER_STATUSES = new Set([
-  "FILLED",
-  "CANCELED",
-  "EXPIRED",
-  "REJECTED",
-])
-const OWNED_BUY_SHUTDOWN_MAX_ATTEMPTS = 3
-
-function getOwnedStrategyIdsForShutdown({ engine, symbol, side, includeTerminal = false } = {}) {
-  const orders = typeof engine.getOrders === "function" ? engine.getOrders() : []
-  if (!Array.isArray(orders)) {
-    return []
-  }
-  const strategyIds = new Set()
-  for (const order of orders) {
-    if ((side !== undefined && order.side !== side) ||
-        (symbol !== undefined && order.market?.symbol !== symbol) ||
-        (!includeTerminal && TERMINAL_SHUTDOWN_ORDER_STATUSES.has(order.status))) {
-      continue
-    }
-    const ownership = engine.getOrderOwnership?.({
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: order.brokerOrderId,
-    })
-    if (typeof ownership?.strategyId === "string") {
-      strategyIds.add(ownership.strategyId)
-    }
-  }
-  return [...strategyIds].sort()
-}
-
-function getUnresolvedOwnedBuysForShutdown({ engine, symbol, strategyId } = {}) {
-  const orders = engine.getOrders()
-  return orders.filter((order) => {
-    if (order.side !== "BUY" ||
-        (symbol !== undefined && order.market?.symbol !== symbol) ||
-        TERMINAL_SHUTDOWN_ORDER_STATUSES.has(order.status)) {
-      return false
-    }
-    const ownership = engine.getOrderOwnership?.({
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: order.brokerOrderId,
-    })
-    return ownership?.strategyId === strategyId
-  })
-}
-
-function createOwnedBuyShutdownFailure({ symbol, strategyId, unresolvedOrders, attempts } = {}) {
-  const report = unresolvedOrders.map((order) => ({
-    strategyId,
-    market: order.market?.symbol ?? symbol ?? null,
-    side: order.side,
-    clientOrderId: order.clientOrderId ?? null,
-    brokerOrderId: order.brokerOrderId ?? null,
-    status: order.status ?? null,
-  }))
-  const error = Object.assign(
-    new Error(`Owned BUY orders for strategy ${strategyId} did not reach an authoritative terminal state during shutdown: ${JSON.stringify(report)}`),
-    { code: "SHUTDOWN_OWNED_BUY_CANCELLATION_UNRESOLVED" },
-  )
-  error.unresolvedOrders = Object.freeze(report.map((order) => Object.freeze(order)))
-  error.cancellationAttempts = Object.freeze([...attempts])
-  return error
-}
-
-async function reconcileOwnedOrdersForShutdown({ engine, symbol } = {}) {
-  const strategyIds = getOwnedStrategyIdsForShutdown({
-    engine,
-    symbol,
-    includeTerminal: true,
-  })
-  const owners = strategyIds.length > 0 ? strategyIds : [StrategyId.COIN_GRABBER]
-  const errors = []
-  for (const strategyId of owners) {
-    const result = await engine.reconcileOwnedOrders({
-      ...(symbol === undefined ? {} : { symbol }),
-      strategyId,
-    })
-    if (result?.ok !== true) {
-      errors.push(...(result?.errors ?? [new Error(`Owned-order reconciliation failed for ${strategyId}`)]))
-    }
-  }
-  return errors.length > 0 ? { ok: false, errors } : { ok: true }
-}
-
-async function cancelOwnedBuysForShutdown({ engine, symbol } = {}) {
-  const strategyIds = getOwnedStrategyIdsForShutdown({ engine, symbol, side: "BUY" })
-  const owners = strategyIds.length > 0 ? strategyIds : [StrategyId.COIN_GRABBER]
-  const failures = []
-  for (const strategyId of owners) {
-    const attempts = []
-    let unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
-      engine,
-      symbol,
-      strategyId,
-    })
-    for (let attempt = 1; attempt <= OWNED_BUY_SHUTDOWN_MAX_ATTEMPTS; attempt += 1) {
-      let cancellation
-      try {
-        cancellation = await engine.cancelOwnedBuyOrdersForShutdown({
-          ...(symbol === undefined ? {} : { symbol }),
-          strategyId,
-        })
-      } catch (error) {
-        cancellation = { ok: false, errors: [error] }
-      }
-      attempts.push({
-        attempt,
-        operation: "cancelOwnedBuyOrdersForShutdown",
-        ok: cancellation?.ok === true,
-        error: cancellation?.errors?.[0]?.message ?? null,
-        unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
-      })
-      unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
-        engine,
-        symbol,
-        strategyId,
-      })
-      if (cancellation?.ok === true && unresolvedOrders.length === 0) {
-        break
-      }
-      let reconciliation
-      try {
-        reconciliation = await engine.reconcileOwnedOrders({
-          ...(symbol === undefined ? {} : { symbol }),
-          strategyId,
-        })
-      } catch (error) {
-        reconciliation = { ok: false, errors: [error] }
-      }
-      attempts[attempts.length - 1].reconciliationOk = reconciliation?.ok === true
-      attempts[attempts.length - 1].reconciliationError =
-        reconciliation?.errors?.[0]?.message ?? null
-      unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
-        engine,
-        symbol,
-        strategyId,
-      })
-      if (reconciliation?.ok === true && unresolvedOrders.length === 0) {
-        break
-      }
-    }
-    unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
-      engine,
-      symbol,
-      strategyId,
-    })
-    if (unresolvedOrders.length > 0) {
-      failures.push(createOwnedBuyShutdownFailure({
-        symbol,
-        strategyId,
-        unresolvedOrders,
-        attempts,
-      }))
-    }
-  }
-  return failures.length > 0 ? { ok: false, errors: failures } : { ok: true }
-}
-
 async function prepareConservativeShutdown({
   engine,
   drainUserDataEvents,
@@ -1183,7 +1024,7 @@ async function prepareConservativeShutdown({
   throwIfShutdownAborted(signal)
   const initialCancellationBlockers = await runStage({
     stage: "INITIAL_OWNED_BUY_CANCELLATION",
-    operation: () => cancelOwnedBuysForShutdown({ engine }),
+    operation: () => engine.cancelOwnedBuysForShutdown(),
     signal,
     symbol: "*",
     stageDiagnostics,
