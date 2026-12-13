@@ -1118,9 +1118,14 @@ test("does not lose a failed initial owned-BUY cancellation when the market safe
   const participant = createParticipant({ engine, calls })
 
   participant.beginShutdown()
-  for (const market of engine.markets.values()) {
-    market.status = "SAFE_TO_SHUTDOWN"
-    market.blockers = []
+  for (const symbol of ["DOGEUSDT", "SOLUSDT"]) {
+    await engine.auditShutdownSafety({
+      symbol,
+      reconciliationComplete: true,
+      journalDurable: true,
+      coverageResult: { ok: true, data: { covered: true } },
+      externalBlockers: [],
+    })
   }
 
   await assert.rejects(
