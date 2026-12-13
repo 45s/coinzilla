@@ -7,6 +7,8 @@ function createShutdownSafetyOperations({ context } = {}) {
     reconcileOwnedOrders,
     cancelOwnedBuyOrdersForShutdown,
     reconcileRecoverySellsForShutdown,
+    cancelOwnedSellsForShutdown,
+    auditOwnedSellTerminality,
   } = context
   context.reconcileOwnedOrders = (options = {}) => {
     context.invalidateShutdownSafety({
@@ -30,6 +32,14 @@ function createShutdownSafetyOperations({ context } = {}) {
     })
     return reconcileRecoverySellsForShutdown(options)
   }
+  context.cancelOwnedSellsForShutdown = (options = {}) => {
+    context.invalidateShutdownSafety({
+      ...(Array.isArray(options.symbols) ? { symbols: options.symbols } : {}),
+      reason: "OWNED_SELL_CANCELLATION",
+    })
+    return cancelOwnedSellsForShutdown(options)
+  }
+  context.auditOwnedSellTerminality = (options = {}) => auditOwnedSellTerminality(options)
   context.resumeDeferredEvaluations = () => context.runTransition({
     task: async () => {
       if (context.state.shutdownBuyGate === true) {
