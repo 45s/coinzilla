@@ -278,3 +278,58 @@ nodeTest("processes every owned SELL across all requested markets without touchi
   assert.equal(orders[2].status, "CANCELED")
   assert.equal(orders[3].status, "OPEN", "An order without proven Harvester ownership must never be cancelled.")
 })
+
+
+nodeTest("cancels owned SELLs through each strategy's owner-scoped cancellation path", async () => {
+  const orders = [
+    { clientOrderId: "cg-sell", side: "SELL", status: "OPEN", market: { id: "ada", symbol: "ADAUSDT" } },
+    { clientOrderId: "lpr-sell", side: "SELL", status: "PARTIALLY_FILLED", market: { id: "ada", symbol: "ADAUSDT" } },
+    { clientOrderId: "aggressive-sell", side: "SELL", status: "OPEN", market: { id: "ada", symbol: "ADAUSDT" } },
+  ]
+  const owners = new Map([
+    ["cg-sell", { strategyId: "CG_coinGrabber" }],
+    ["lpr-sell", { strategyId: "legacy-position-reducer", positionId: "lpr-position", cycleId: "lpr-cycle" }],
+    ["aggressive-sell", { strategyId: "GC-aggressive", positionId: "grid-lot", cycleId: "grid-cycle" }],
+  ])
+  const calls = []
+  const workflow = createShutdownRecoveryWorkflow({
+    state: {
+      registry: {
+        orders,
+        getOwnership: ({ clientOrderId }) => owners.get(clientOrderId),
+      },
+    },
+    pairs: { ADAUSDT: { enabled: true } },
+    isStopping: () => true,
+    getCurrentMarketMetadata: () => ({ market: { id: "ada" } }),
+    runTransition: ({ task }) => task(),
+    cancelAndReconcileRecoverySells: async ({ strategyId, positionId, cycleId }) => {
+      calls.push({ strategyId, positionId, cycleId })
+      for (const order of orders) {
+        const owner = owners.get(order.clientOrderId)
+        if (owner.strategyId === strategyId &&
+            owner.positionId === positionId &&
+            owner.cycleId === cycleId) {
+          order.status = "CANCELED"
+        }
+      }
+      return { ok: true, data: { canceled: 1 } }
+    },
+    reconcileOwnedOrders: async () => ({ ok: true }),
+  })
+
+  const result = await workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+  const audit = await workflow.auditOwnedSellTerminality({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(
+    calls.map(({ strategyId }) => strategyId).sort(),
+    ["CG_coinGrabber", "GC-aggressive", "legacy-position-reducer"],
+  )
+  assert.equal(orders.every((order) => order.status === "CANCELED"), true)
+  assert.equal(audit.data.terminal, true)
+})
