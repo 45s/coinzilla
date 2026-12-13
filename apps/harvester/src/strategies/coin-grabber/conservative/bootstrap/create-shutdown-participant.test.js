@@ -874,6 +874,27 @@ test("rechecks recovery safety when the refreshed price becomes stale before rec
   assert.equal(refreshAttempts, 1, "A market may receive only one bounded refresh wait per safety attempt.")
 })
 
+
+function createPreviouslySafeDrainFailureAudit({ calls, market } = {}) {
+  return async ({ symbol, reconciliationComplete, externalBlockers }) => {
+    calls.push(`audit:${symbol}`)
+    const blockers = [...externalBlockers]
+    if (!reconciliationComplete) {
+      blockers.push("ORDER_OR_FILL_RECONCILIATION_INCOMPLETE")
+    }
+    market.status = blockers.length === 0 ? "SAFE_TO_SHUTDOWN" : "UNSAFE"
+    market.blockers = blockers
+    market.revision += 1
+    return {
+      ok: true,
+      data: {
+        markets: [market],
+        revision: market.revision,
+      },
+    }
+  }
+}
+
 function createPreviouslySafeDrainFailureEngine({ calls } = {}) {
   const market = {
     symbol: "DOGEUSDT",
@@ -915,25 +936,10 @@ function createPreviouslySafeDrainFailureEngine({ calls } = {}) {
         },
       }
     },
-    async auditShutdownSafety({ symbol,
-      reconciliationComplete,
-      externalBlockers }) {
-      calls.push(`audit:${symbol}`)
-      const blockers = [...externalBlockers]
-      if (!reconciliationComplete) {
-        blockers.push("ORDER_OR_FILL_RECONCILIATION_INCOMPLETE")
-      }
-      market.status = blockers.length === 0 ? "SAFE_TO_SHUTDOWN" : "UNSAFE"
-      market.blockers = blockers
-      market.revision += 1
-      return {
-        ok: true,
-        data: {
-          markets: [market],
-          revision: market.revision,
-        },
-      }
-    },
+    auditShutdownSafety: createPreviouslySafeDrainFailureAudit({
+      calls,
+      market,
+    }),
     getShutdownSafetySnapshot() {
       return {
         markets: [market],
