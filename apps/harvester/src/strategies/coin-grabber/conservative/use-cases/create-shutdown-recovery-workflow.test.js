@@ -224,3 +224,57 @@ nodeTest("keeps an UNKNOWN owned SELL unresolved and does not issue a blind canc
   assert.equal(result.errors[0].code, "SHUTDOWN_OWNED_SELL_CANCELLATION_UNRESOLVED")
   assert.equal(result.errors[0].unresolvedOrders[0].status, "UNKNOWN")
 })
+
+
+nodeTest("processes every owned SELL across all requested markets without touching unknown-owner orders", async () => {
+  const orders = [
+    { clientOrderId: "ada-sell-1", side: "SELL", status: "OPEN", market: { id: "ada", symbol: "ADAUSDT" } },
+    { clientOrderId: "ada-sell-2", side: "SELL", status: "PARTIALLY_FILLED", market: { id: "ada", symbol: "ADAUSDT" } },
+    { clientOrderId: "doge-sell-1", side: "SELL", status: "OPEN", market: { id: "doge", symbol: "DOGEUSDT" } },
+    { clientOrderId: "manual-or-unknown", side: "SELL", status: "OPEN", market: { id: "doge", symbol: "DOGEUSDT" } },
+  ]
+  const owners = new Map([
+    ["ada-sell-1", { strategyId: "CG_coinGrabber" }],
+    ["ada-sell-2", { strategyId: "CG_coinGrabber" }],
+    ["doge-sell-1", { strategyId: "CG_coinGrabber" }],
+  ])
+  const calls = []
+  const workflow = createShutdownRecoveryWorkflow({
+    state: {
+      registry: {
+        orders,
+        getOwnership: ({ clientOrderId }) => owners.get(clientOrderId),
+      },
+    },
+    pairs: {
+      ADAUSDT: { enabled: true },
+      DOGEUSDT: { enabled: true },
+    },
+    isStopping: () => true,
+    getCurrentMarketMetadata: ({ symbol }) => ({
+      market: { id: symbol === "ADAUSDT" ? "ada" : "doge" },
+    }),
+    runTransition: ({ task }) => task(),
+    cancelAndReconcileRecoverySells: async ({ symbol }) => {
+      calls.push(symbol)
+      for (const order of orders) {
+        if (order.market.symbol === symbol && owners.get(order.clientOrderId)?.strategyId === "CG_coinGrabber") {
+          order.status = "CANCELED"
+        }
+      }
+      return { ok: true, data: { canceled: true } }
+    },
+    reconcileOwnedOrders: async () => ({ ok: true }),
+  })
+
+  const result = await workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT", "DOGEUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(calls, ["ADAUSDT", "DOGEUSDT"])
+  assert.equal(orders[0].status, "CANCELED")
+  assert.equal(orders[1].status, "CANCELED")
+  assert.equal(orders[2].status, "CANCELED")
+  assert.equal(orders[3].status, "OPEN", "An order without proven Harvester ownership must never be cancelled.")
+})
