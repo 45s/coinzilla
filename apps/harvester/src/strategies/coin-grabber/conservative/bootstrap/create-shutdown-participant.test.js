@@ -107,9 +107,10 @@ function createFakeOwnedOrderCancellationOperations({ calls, orderOperationInput
   }
 }
 
-function createFakeOwnerWideShutdownOperations({ engine } = {}) {
+function createFakeOwnerWideShutdownOperations() {
   return {
     async cancelOwnedBuysForShutdown(options = {}) {
+      const engine = this
       const strategyIds = getFakeOwnedStrategyIds({
         engine,
         options,
@@ -124,6 +125,7 @@ function createFakeOwnerWideShutdownOperations({ engine } = {}) {
       })
     },
     async reconcileOwnedOrdersForShutdown(options = {}) {
+      const engine = this
       const strategyIds = getFakeOwnedStrategyIds({
         engine,
         options,
@@ -163,8 +165,8 @@ function createFakeEngineOrderOperations({ calls } = {}) {
       calls,
       orderOperationInputs,
     }),
+    ...createFakeOwnerWideShutdownOperations(),
   }
-  Object.assign(engine, createFakeOwnerWideShutdownOperations({ engine }))
   return engine
 }
 
