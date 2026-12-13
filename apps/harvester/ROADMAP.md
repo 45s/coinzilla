@@ -507,7 +507,6 @@ The bounded HSR proof is not TESTNET/LIVE acceptance. Final PR-head coverage, re
 - Removed the implicit Coin Grabber default from the shared portfolio balance context; Conservative composition now supplies strategy identity explicitly.
 - Added direct regression coverage and updated the critical behavior/test inventory. PR #2120 remains in progress until exact-head CI, including Windows Scenario Runner and coverage, is green.
 
-
 ### 2026-12-13 — PR #2120 recovery-cycle fixture corrections
 
 - Exact-head CI exposed two invalid regression fixtures: the purported foreign-market SELL reused the same default market identity, and the empty-fill non-completion case retained a profit value from the replaced RecoveryLedger. The tests now use a distinct canonical ETHUSDT market and align completion accounting with the empty-fill ledger, so each test reaches its intended validation boundary.
