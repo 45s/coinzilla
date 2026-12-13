@@ -6,7 +6,7 @@ import {
   calculateRemainingLegacyPositionReducerSellReservationQuantity,
   normalizeReservedLegacyPositionReducerSellPlan,
   sumLegacyPositionReducerCanonicalFillQuantities,
-} from "./legacy-position-reducer-order-commitments.js"
+} from "./order-commitments.js"
 
 function createOrder({
   originalQuantity = "10",

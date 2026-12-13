@@ -4,7 +4,7 @@ import {
   assertCanonicalLegacyPositionReducerBuyFillQuantities,
   calculateLegacyPositionReducerBuyExecutionVwap,
   isLegacyPositionReducerBuyExecutionIdentityCompatible,
-} from "./legacy-position-reducer-buy-execution-calculations.js"
+} from "./buy-execution-calculations.js"
 
 const baseAsset = { id: "asset:BTC" }
 const quoteAsset = { id: "asset:USDT" }

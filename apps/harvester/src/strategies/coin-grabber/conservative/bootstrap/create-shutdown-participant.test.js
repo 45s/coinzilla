@@ -3,7 +3,7 @@ import nodeTest from "node:test"
 
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
-import { createConservativeShutdownParticipant } from "./create-conservative-shutdown-participant.js"
+import { createConservativeShutdownParticipant } from "./create-shutdown-participant.js"
 
 const test = (...args) => {
   const [name, ...testArgs] = args

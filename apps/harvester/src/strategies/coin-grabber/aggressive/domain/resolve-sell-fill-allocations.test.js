@@ -8,7 +8,7 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { resolveAggressiveSellFillAllocations } from "./resolve-aggressive-sell-fill-allocations.js"
+import { resolveAggressiveSellFillAllocations } from "./resolve-sell-fill-allocations.js"
 
 const baseAsset = new Asset({
   id: "doge",
