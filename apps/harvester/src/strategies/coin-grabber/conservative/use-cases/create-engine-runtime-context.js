@@ -1,4 +1,3 @@
-import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { createMarketVolatilityProtectionEligibility } from "../../../../domain/market/create-market-volatility-protection-eligibility.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../../../domain/external-orders-policy.js"
@@ -12,8 +11,6 @@ import { createConservativeShutdownSafety } from "./create-shutdown-safety.js"
 import { createMarketMetadataCache } from "../../../../use-cases/create-market-metadata-cache.js"
 import { validateMarketTradingReadiness } from "../../../../domain/market/validate-market-trading-readiness.js"
 import { createDurableIntentPublisher, createRecoveryCycleNotCompletedPublisher } from "./create-durable-lifecycle-publishers.js"
-import { HARVESTER_EVENT_NAMES, HARVESTER_EVENT_SOURCE } from "../../../../application/events/event-names.js"
-import { mapStrategyPausedData } from "../../../../application/events/lifecycle-event-dtos.js"
 import { validateCancellationEligibility } from "../../../../domain/orders/validate-cancellation-eligibility.js"
 import { createSubmissionGate } from "../../../../shared/application/create-submission-gate.js"
 import { createConservativeSubmissionPolicy } from "./create-submission-policy.js"
@@ -107,37 +104,6 @@ function createConservativeEngineBaseContext({ dependencies } = {}) {
   }
 }
 
-export function createStrategyPausedPublisher({ eventPublisher } = {}) {
-  return async ({ symbol, reason, error } = {}) => {
-    const dataResult = mapStrategyPausedData({
-      symbol,
-      reason,
-      error,
-    })
-    if (!dataResult.ok) {
-      return dataResult
-    }
-    if (typeof eventPublisher?.publish !== "function") {
-      return toResult({ skipped: true })
-    }
-    try {
-      const publication = await eventPublisher.publish({
-        name: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
-        source: HARVESTER_EVENT_SOURCE,
-        data: dataResult.data,
-      })
-      if (publication?.ok === true || publication?.ok === false) {
-        return publication
-      }
-      return toResult({
-        error: new Error("Strategy safety-pause event publication was not acknowledged"),
-      })
-    } catch (publicationError) {
-      return toResult({ error: publicationError })
-    }
-  }
-}
-
 function createConservativeEnginePublishingContext({ context } = {}) {
   const {
     eventPublisher, getPortfolio, getRecoveryLedger, logger, onPause,
@@ -152,14 +118,12 @@ function createConservativeEnginePublishingContext({ context } = {}) {
     getRecoveryLedger,
     pairs: context.pairs,
   })
-  const publishStrategyPaused = createStrategyPausedPublisher({ eventPublisher })
   context.pause = createPauseHandler({
     state: context.state,
     onOperationalStateStrategyMarketPaused,
     onSafetyBlockerRaised,
     logger,
     eventPublisher,
-    publishStrategyPaused,
     onPause,
     cancelOwnedBuyOrdersWithinTransition: (options = {}) =>
       context.cancelOwnedBuyOrdersWithinTransition(options),
