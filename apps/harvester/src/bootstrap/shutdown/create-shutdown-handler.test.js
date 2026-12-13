@@ -107,6 +107,9 @@ function createShutdownDefaults() {
     getTradingEngine: () => ({
       getOrders: () => [],
       getOrderOwnership: () => undefined,
+      cancelOwnedBuysForShutdown: async () => ({ ok: true }),
+      cancelOwnedSellsForShutdown: async () => ({ ok: true }),
+      reconcileOwnedOrdersForShutdown: async () => ({ ok: true }),
     }),
   }
 }
