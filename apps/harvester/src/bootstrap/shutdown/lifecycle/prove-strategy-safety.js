@@ -125,6 +125,7 @@ async function runFinalOwnedOrderSweep(context) {
           unresolvedOrders,
         })
         error.failures = Object.freeze(report.map((failure) => Object.freeze(failure)))
+        error.unresolvedOrders = Object.freeze([...unresolvedOrders])
         error.cancellationAttempts = Object.freeze(attempts)
         throw error
       }
