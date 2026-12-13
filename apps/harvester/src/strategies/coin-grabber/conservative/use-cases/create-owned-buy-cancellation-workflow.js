@@ -527,7 +527,7 @@ async function reconcileOwnedBuyCancellationFills({
     if (pauseOnFailure) {
       await context.pause({
         symbol: order.market.symbol,
-        reason: validation.reason ?? reasonPrefix + "_BUY_FILL_RECONCILIATION_FAILED",
+        reason: validation.reason ?? `${reasonPrefix}_BUY_FILL_RECONCILIATION_FAILED`,
         error: validation.error,
       })
     }
@@ -542,11 +542,11 @@ async function reconcileOwnedBuyCancellationFills({
     left: reconciledQuantity,
     right: cancellation.executedQuantity.amount,
   }) !== 0) {
-    const error = new Error("BUY execution history does not match the terminal order executed quantity during " + reasonPrefix)
+    const error = new Error(`BUY execution history does not match the terminal order executed quantity during ${reasonPrefix}`)
     if (pauseOnFailure) {
       await context.pause({
         symbol: order.market.symbol,
-        reason: reasonPrefix + "_BUY_EXECUTED_QUANTITY_MISMATCH",
+        reason: `${reasonPrefix}_BUY_EXECUTED_QUANTITY_MISMATCH`,
         error,
       })
     }
