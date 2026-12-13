@@ -125,6 +125,28 @@ message. Include only fields that help identify or diagnose the event, such as
 `symbol`, `side`, `price`, `quantity`, `action`, `status`, or a concise
 `reason`. Use stable field names and machine-readable values.
 
+### Ledger live-fill persistence outcomes
+
+The asynchronous live-fill Ledger observer reports persistence as structured
+fields, not as a conclusion inferred from message text:
+
+- `persistenceStatus` is `succeeded` only after the execution repository
+  resolves, `failed` when the execution upsert rejects, and `not-persisted`
+  when event validation, provider-account resolution, or canonical-fill
+  validation prevents an upsert.
+- `persistenceStage` identifies the operation boundary, such as
+  `VALIDATE_EVENT`, `RESOLVE_ACCOUNT`, `CANONICALIZE_FILL`, or
+  `UPSERT_EXECUTION`.
+- `operationIdentity` retains the fill, trade, and broker-order identifiers.
+- `errorCode` is present only when an error exists. The stable
+  `LEDGER_LIVE_FILL_PERSISTENCE_FAILED` fallback is used only when the
+  execution upsert throws without its own code.
+
+A resolved idempotent upsert (`inserted: false`) is still a successful
+persistence outcome. These diagnostics do not change repository behavior or
+prove the contents of a database independently of its returned operation
+result.
+
 ### INFO versus DEBUG
 
 INFO is the operator-facing event stream. Use it for:
