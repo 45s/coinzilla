@@ -847,6 +847,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
   const failures = []
   let processedOrders = 0
   for (const scope of scopes) {
+    let terminalityProven = false
     for (let attempt = 1; attempt <= SHUTDOWN_SELL_CANCELLATION_MAX_ATTEMPTS; attempt += 1) {
       unresolvedOrders = getUnresolvedOwnedSellOrders({
         state,
@@ -856,7 +857,35 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
         cycleId: scope.cycleId,
       })
       if (unresolvedOrders.length === 0) {
-        break
+        let reconciliation
+        try {
+          reconciliation = await reconcileOwnedOrders({
+            symbol,
+            strategyId: scope.strategyId,
+            recoveryMode: true,
+          })
+        } catch (error) {
+          reconciliation = { ok: false, errors: [error] }
+        }
+        attempts.push({
+          attempt,
+          strategyId: scope.strategyId,
+          operation: "authoritativeReconciliation",
+          ok: reconciliation?.ok === true,
+          error: reconciliation?.errors?.[0]?.message ?? null,
+        })
+        terminalityProven = reconciliation?.ok === true &&
+          getUnresolvedOwnedSellOrders({
+            state,
+            symbol,
+            strategyId: scope.strategyId,
+            positionId: scope.positionId,
+            cycleId: scope.cycleId,
+          }).length === 0
+        if (terminalityProven) {
+          break
+        }
+        continue
       }
       const activeOrders = unresolvedOrders.filter((order) =>
         ["OPEN", "NEW", "PARTIALLY_FILLED", "PARTIAL"].includes(order.status))
@@ -898,6 +927,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
         if (cancellation?.ok === true &&
             cancellation.data?.deferred !== true &&
             unresolvedOrders.length === 0) {
+          terminalityProven = true
           break
         }
       } else {
@@ -934,6 +964,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
         cycleId: scope.cycleId,
       })
       if (reconciliation?.ok === true && unresolvedOrders.length === 0) {
+        terminalityProven = true
         break
       }
       if (unresolvedOrders.length > 0) {
@@ -948,11 +979,13 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
       positionId: scope.positionId,
       cycleId: scope.cycleId,
     })
-    if (unresolvedOrders.length > 0) {
+    if (!terminalityProven) {
+      const reportOrders = unresolvedOrders.length > 0
+        ? unresolvedOrders.map((order) => snapshotOwnedSellOrder({ state, order, symbol }))
+        : lastObservedOrders.filter((order) => order.strategyId === scope.strategyId)
       failures.push(createOwnedSellShutdownFailure({
         symbol,
-        unresolvedOrders: unresolvedOrders.map((order) =>
-          snapshotOwnedSellOrder({ state, order, symbol })),
+        unresolvedOrders: reportOrders,
         attempts,
       }))
     }
