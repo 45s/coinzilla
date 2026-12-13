@@ -155,9 +155,13 @@ function createPauseBoundaryNotSentResult(errors) {
   }
 }
 
-async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher, order }) {
+async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher, order, reason }) {
   const { symbol } = order.market
-  if (!state.strategySafetyPauseCancellationInProgress.has(symbol)) {
+  const pauseInProgress = state.strategySafetyPauseCancellationInProgress.has(symbol)
+  // An explicit safety-pause cancellation must reassert the pause boundary even
+  // if a caller's outer pause marker has already unwound. Other cancellations
+  // use this gate only while a safety-pause transition is actively in progress.
+  if (reason !== "STRATEGY_SAFETY_PAUSE" && !pauseInProgress) {
     return undefined
   }
   state.paused.add(symbol)
@@ -222,6 +226,7 @@ async function cancelOrderWithOperationalStateTransition({ dependencies, order, 
     state,
     eventPublisher: dependencies.eventPublisher,
     order,
+    reason,
   })
   if (pauseGate) {
     const recordedOutcome = await persistCancellationOutcome({
