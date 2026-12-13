@@ -1148,6 +1148,39 @@ nodeTest("reconciles a filled aggressive grid SELL without completing a Conserva
 })
 
 
+
+nodeTest("reconciles a filled Legacy Position Reducer SELL without completing a Conservative recovery cycle", async () => {
+  const runtimeFixture = createOpenRecoverySellerRuntimeFixture({
+    canceledExecutedQuantity: "10",
+    strategyId: "legacy-position-reducer",
+  })
+  let conservativeCycleCompletions = 0
+  runtimeFixture.context.assertReconciledSellExecution = () => {}
+  runtimeFixture.context.completeRecoveryCycle = async () => {
+    conservativeCycleCompletions += 1
+    return { ok: true }
+  }
+
+  const result = await runtimeFixture.workflow({
+    context: runtimeFixture.context,
+    symbol: "ADAUSDT",
+    marketId: runtimeFixture.orderFixture.market.id,
+    strategyId: "legacy-position-reducer",
+    positionId: runtimeFixture.orderFixture.ownership.positionId,
+    cycleId: runtimeFixture.orderFixture.ownership.cycleId,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(conservativeCycleCompletions, 0)
+  assert.equal(
+    runtimeFixture.state.reconciledTerminalOrderClientIds.has(
+      runtimeFixture.orderFixture.canonicalOpenOrder.clientOrderId,
+    ),
+    true,
+  )
+})
+
+
 nodeTest("reconciles partial SELL fills and remaining quantity when cancellation races with execution", async () => {
   const runtimeFixture = createOpenRecoverySellerRuntimeFixture({
     canceledExecutedQuantity: "4",
