@@ -1999,6 +1999,15 @@ function createArchiveManifestWarnings({ logSelection, matchingTradingLogsAvaila
   return warnings
 }
 
+function createRuntimeIdentityManifest(status) {
+  return {
+    status,
+    correlation: status === "matched"
+      ? "same-runtime-session"
+      : "independent-evidence-do-not-correlate",
+  }
+}
+
 async function createArchiveManifest({
   directory,
   createdAt,
@@ -2048,12 +2057,7 @@ async function createArchiveManifest({
     recoveryFactsOwnerRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
     matchingTradingLogsAvailable,
     matchingSessionCandidates: logSelection.matchingSessionCandidates,
-    runtimeIdentity: {
-      status: runtimeIdentityStatus,
-      correlation: runtimeIdentityStatus === "matched"
-        ? "same-runtime-session"
-        : "independent-evidence-do-not-correlate",
-    },
+    runtimeIdentity: createRuntimeIdentityManifest(runtimeIdentityStatus),
     runtimeCorrelation,
     tradingRuntime: createTradingRuntimeManifestEntry({ primarySelectedRuntime: primaryRuntime }),
     sessionInventory: logSelection.sessions.map((session) => createArchiveSessionManifestEntry({ session })),
