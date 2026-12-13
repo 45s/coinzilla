@@ -196,6 +196,57 @@ async function runOwnedBuyCancellationAttempt({
   }
 }
 
+
+async function cancelOwnedBuysForStrategy({
+  state,
+  symbol,
+  strategyId,
+  cancelOwnedBuyOrdersForShutdown,
+  reconcileOwnedOrders,
+} = {}) {
+  const attempts = []
+  let unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
+    state,
+    symbol,
+    strategyId,
+  })
+  let lastObservedOrders = snapshotOwnedBuyOrders({
+    orders: unresolvedOrders,
+    strategyId,
+    symbol,
+  })
+  for (let attempt = 1; attempt <= OWNED_BUY_SHUTDOWN_MAX_ATTEMPTS; attempt += 1) {
+    const result = await runOwnedBuyCancellationAttempt({
+      state,
+      symbol,
+      strategyId,
+      attempt,
+      cancelOwnedBuyOrdersForShutdown,
+      reconcileOwnedOrders,
+      attempts,
+    })
+    unresolvedOrders = result.unresolvedOrders
+    if (unresolvedOrders.length > 0) {
+      lastObservedOrders = snapshotOwnedBuyOrders({
+        orders: unresolvedOrders,
+        strategyId,
+        symbol,
+      })
+    }
+    if (result.terminal) {
+      return undefined
+    }
+  }
+  return createOwnedBuyShutdownFailure({
+    symbol,
+    strategyId,
+    unresolvedOrders: unresolvedOrders.length > 0
+      ? unresolvedOrders
+      : lastObservedOrders,
+    attempts,
+  })
+}
+
 async function cancelOwnedBuysForShutdown({ dependencies, symbol } = {}) {
   const {
     state,
@@ -218,50 +269,15 @@ async function cancelOwnedBuysForShutdown({ dependencies, symbol } = {}) {
   })
   const failures = []
   for (const strategyId of strategyIds) {
-    const attempts = []
-    let unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
+    const failure = await cancelOwnedBuysForStrategy({
       state,
       symbol,
       strategyId,
+      cancelOwnedBuyOrdersForShutdown,
+      reconcileOwnedOrders,
     })
-    let lastObservedOrders = snapshotOwnedBuyOrders({
-      orders: unresolvedOrders,
-      strategyId,
-      symbol,
-    })
-    let terminalityProven = false
-    for (let attempt = 1; attempt <= OWNED_BUY_SHUTDOWN_MAX_ATTEMPTS; attempt += 1) {
-      const result = await runOwnedBuyCancellationAttempt({
-        state,
-        symbol,
-        strategyId,
-        attempt,
-        cancelOwnedBuyOrdersForShutdown,
-        reconcileOwnedOrders,
-        attempts,
-      })
-      unresolvedOrders = result.unresolvedOrders
-      if (unresolvedOrders.length > 0) {
-        lastObservedOrders = snapshotOwnedBuyOrders({
-          orders: unresolvedOrders,
-          strategyId,
-          symbol,
-        })
-      }
-      if (result.terminal) {
-        terminalityProven = true
-        break
-      }
-    }
-    if (!terminalityProven) {
-      failures.push(createOwnedBuyShutdownFailure({
-        symbol,
-        strategyId,
-        unresolvedOrders: unresolvedOrders.length > 0
-          ? unresolvedOrders
-          : lastObservedOrders,
-        attempts,
-      }))
+    if (failure) {
+      failures.push(failure)
     }
   }
   if (failures.length > 0) {
