@@ -296,34 +296,17 @@ nodeTest("cancels owned SELLs through each strategy's owner-scoped cancellation 
 })
 
 
-function createOwnedBuyShutdownHarness({ cancel,
-  reconcile,
-  orders: suppliedOrders } = {}) {
-  const orders = suppliedOrders ?? [
-    { clientOrderId: "cg-buy",
-      brokerOrderId: "cg-broker",
-      side: "BUY",
-      status: "OPEN",
-      market: { symbol: "ADAUSDT" } },
-    { clientOrderId: "lpr-buy",
-      brokerOrderId: "lpr-broker",
-      side: "BUY",
-      status: "PARTIALLY_FILLED",
-      market: { symbol: "ADAUSDT" } },
-    { clientOrderId: "aggressive-buy",
-      brokerOrderId: "aggressive-broker",
-      side: "BUY",
-      status: "OPEN",
-      market: { symbol: "ADAUSDT" } },
+
+function createDefaultOwnedBuyOrders() {
+  return [
+    { clientOrderId: "cg-buy", brokerOrderId: "cg-broker", side: "BUY", status: "OPEN", market: { symbol: "ADAUSDT" } },
+    { clientOrderId: "lpr-buy", brokerOrderId: "lpr-broker", side: "BUY", status: "PARTIALLY_FILLED", market: { symbol: "ADAUSDT" } },
+    { clientOrderId: "aggressive-buy", brokerOrderId: "aggressive-broker", side: "BUY", status: "OPEN", market: { symbol: "ADAUSDT" } },
   ]
-  const owners = new Map([
-    ["cg-buy", { strategyId: "CG_coinGrabber" }],
-    ["lpr-buy", { strategyId: "legacy-position-reducer" }],
-    ["aggressive-buy", { strategyId: "GC-aggressive" }],
-  ])
-  const calls = { cancel: [],
-    reconcile: [] }
-  const workflow = createOwnedOrderShutdownWorkflow({
+}
+
+function createOwnedBuyShutdownDependencies({ orders, owners, calls, cancel, reconcile } = {}) {
+  return {
     state: {
       registry: {
         orders,
@@ -331,44 +314,57 @@ function createOwnedBuyShutdownHarness({ cancel,
       },
     },
     isStopping: () => true,
-    cancelOwnedBuyOrdersForShutdown: async ({ strategyId,
-      symbol } = {}) => {
+    cancelOwnedBuyOrdersForShutdown: async ({ strategyId, symbol } = {}) => {
       calls.cancel.push(strategyId)
-      return cancel
-        ? cancel({ strategyId,
-          symbol,
-          orders,
-          owners,
-          calls })
-        : (() => {
-          for (const order of orders) {
-            if (owners.get(order.clientOrderId)?.strategyId === strategyId &&
-                (symbol === undefined || order.market.symbol === symbol)) {
-              order.status = "CANCELED"
-            }
-          }
-          return { ok: true }
-        })()
+      if (cancel) {
+        return cancel({ strategyId, symbol, orders, owners, calls })
+      }
+      for (const order of orders) {
+        if (owners.get(order.clientOrderId)?.strategyId === strategyId &&
+            (symbol === undefined || order.market.symbol === symbol)) {
+          order.status = "CANCELED"
+        }
+      }
+      return { ok: true }
     },
-    reconcileOwnedOrders: async ({ strategyId,
-      symbol } = {}) => {
+    reconcileOwnedOrders: async ({ strategyId, symbol } = {}) => {
       calls.reconcile.push(strategyId)
       return reconcile
-        ? reconcile({ strategyId,
-          symbol,
-          orders,
-          owners,
-          calls })
+        ? reconcile({ strategyId, symbol, orders, owners, calls })
         : { ok: true }
     },
     cancelAndReconcileRecoverySells: async () => ({ ok: true }),
     getCurrentMarketMetadata: () => ({ market: { id: "ADAUSDT" } }),
     runTransition: ({ task }) => task(),
-  })
-  return { workflow,
+  }
+}
+
+function createOwnedBuyShutdownHarness({ cancel, reconcile, orders: suppliedOrders } = {}) {
+  const orders = suppliedOrders ?? createDefaultOwnedBuyOrders()
+  const owners = new Map([
+    ["cg-buy", { strategyId: "CG_coinGrabber" }],
+    ["lpr-buy", { strategyId: "legacy-position-reducer" }],
+    ["aggressive-buy", { strategyId: "GC-aggressive" }],
+  ])
+  const calls = {
+    cancel: [],
+    reconcile: [],
+  }
+  const workflow = createOwnedOrderShutdownWorkflow(
+    createOwnedBuyShutdownDependencies({
+      orders,
+      owners,
+      calls,
+      cancel,
+      reconcile,
+    }),
+  )
+  return {
+    workflow,
     orders,
     owners,
-    calls }
+    calls,
+  }
 }
 
 nodeTest("cancels BUYs for every registered strategy owner through owner-scoped workflows", async () => {
