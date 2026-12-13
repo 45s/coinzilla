@@ -69,7 +69,7 @@ function createOwnedSellShutdownFailure({ symbol, unresolvedOrders, attempts } =
       ? "OWNED_ORDER_NOT_TERMINAL"
       : "ORDER_OWNERSHIP_UNPROVEN",
   }))
-  const error = shutdownRecoveryError({
+  const error = createOwnedOrderShutdownError({
     code: "SHUTDOWN_OWNED_SELL_CANCELLATION_UNRESOLVED",
     message: `Harvester-owned SELL terminality could not be authoritatively proven after ${attempts.length} bounded cancellation/reconciliation attempt(s) for ${symbol}: ${JSON.stringify(report)}`,
   })
