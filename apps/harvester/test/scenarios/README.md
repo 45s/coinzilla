@@ -256,7 +256,7 @@ The current canonical inventory is migrated to the per-business-case layout: 77 
 The full Legacy Position Reducer simple cycle is organized at:
 
 ```text
-recovery-seller/
+legacy-position-reducer/
   buy-sell-buy/
     production-simple-cycle/
       scenario.js
@@ -310,7 +310,7 @@ If a graph definition lacks an executor binding with production options, event i
 The cross-strategy case is defined at:
 
 ```text
-recovery-seller/
+legacy-position-reducer/
   runtime/
     rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/
       scenario.js

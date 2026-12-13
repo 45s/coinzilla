@@ -1,12 +1,12 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { calculateLegacyPositionReducerProfitability } from "../../src/strategies/legacy-position-reducer/domain/calculate-profitability.js"
+import { calculateLegacyPositionReducerProfitability } from "../../../src/strategies/legacy-position-reducer/domain/calculate-profitability.js"
 import {
   createLegacyPositionReducerCycleState,
   recordLegacyPositionReducerCycleSellSubmission,
   reconcileLegacyPositionReducerCycleSell,
   startNextLegacyPositionReducerCycle,
-} from "../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
+} from "../../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
 
 const cycleOrderIdentity = {
   clientOrderId: "rs-scenario-mixed-sell-001",
