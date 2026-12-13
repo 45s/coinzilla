@@ -582,6 +582,25 @@ async function assertSafetyPauseCancellationCompleted({
 }
 
 
+function assertSafetyPausePublishedBeforeCancellation({ harnessRef, events, diagnostics }) {
+  const engine = harnessRef.current?.engine
+  const diagnostic = {
+    engineAvailable: engine !== undefined,
+    pausedMarkets: engine?.getPausedMarkets() ?? null,
+    events: events.map((event) => event.name),
+  }
+  diagnostics.push(diagnostic)
+  assert.deepEqual(
+    diagnostic.pausedMarkets,
+    ["DOGEUSDT"],
+    `The market must be paused before the broker cancellation starts. details=${JSON.stringify(diagnostic)}`,
+  )
+  assert.ok(
+    diagnostic.events.includes(HARVESTER_EVENT_NAMES.STRATEGY_PAUSED),
+    `The pause event must be published before the broker cancellation starts. details=${JSON.stringify(diagnostic)}`,
+  )
+}
+
 test("gates BUYs before canceling only registered BUYs and reconciles cancellation-racing fills once", async () => {
   const [buyOne, buyTwo, recoverySell] = makeActiveOrders()
   const events = []
@@ -613,24 +632,11 @@ test("gates BUYs before canceling only registered BUYs and reconciles cancellati
         data: { durable: true },
       }
     },
-    onCancelOrderStarted: () => {
-      const engine = harnessRef.current?.engine
-      const diagnostic = {
-        engineAvailable: engine !== undefined,
-        pausedMarkets: engine?.getPausedMarkets() ?? null,
-        events: events.map((event) => event.name),
-      }
-      cancellationStartDiagnostics.push(diagnostic)
-      assert.deepEqual(
-        diagnostic.pausedMarkets,
-        ["DOGEUSDT"],
-        `The market must be paused before the broker cancellation starts. details=${JSON.stringify(diagnostic)}`,
-      )
-      assert.ok(
-        diagnostic.events.includes(HARVESTER_EVENT_NAMES.STRATEGY_PAUSED),
-        `The pause event must be published before the broker cancellation starts. details=${JSON.stringify(diagnostic)}`,
-      )
-    },
+    onCancelOrderStarted: () => assertSafetyPausePublishedBeforeCancellation({
+      harnessRef,
+      events,
+      diagnostics: cancellationStartDiagnostics,
+    }),
     eventPublisher: makeEventPublisher({ events }),
   })
   harness.cancellationStartDiagnostics = cancellationStartDiagnostics
