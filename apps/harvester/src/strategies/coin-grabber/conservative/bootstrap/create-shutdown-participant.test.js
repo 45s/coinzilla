@@ -49,61 +49,43 @@ function createFakeEngineState({ symbols = ["DOGEUSDT", "SOLUSDT"] } = {}) {
   }
 }
 
+
+function getFakeOwnedStrategyIds({ engine, options, side } = {}) {
+  const orders = engine.getOrders().filter((order) =>
+    (side === undefined || order.side === side) &&
+    (options.symbol === undefined || order.market?.symbol === options.symbol) &&
+    !["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status))
+  return [...new Set(orders.map((order) => engine.getOrderOwnership({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })?.strategyId).filter((strategyId) => typeof strategyId === "string"))]
+}
+
+async function runFakeOwnerOperations({ strategyIds, operation } = {}) {
+  const results = []
+  for (const strategyId of strategyIds) {
+    results.push(await operation(strategyId))
+  }
+  return results.some((result) => result?.ok === false)
+    ? {
+      ok: false,
+      errors: results.flatMap((result) => result.errors ?? []),
+    }
+    : { ok: true }
+}
+
 function createFakeEngineOrderOperations({ calls } = {}) {
   const orderOperationInputs = []
-  return {
+  const engine = {
     orderOperationInputs,
     getOrders: () => [],
     getOrderOwnership: () => undefined,
-    async cancelOwnedBuysForShutdown(options = {}) {
-      const strategyIds = [...new Set(this.getOrders()
-        .filter((order) => order.side === "BUY" &&
-          !["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status) &&
-          (options.symbol === undefined || order.market?.symbol === options.symbol))
-        .map((order) => this.getOrderOwnership({
-          clientOrderId: order.clientOrderId,
-          brokerOrderId: order.brokerOrderId,
-        })?.strategyId)
-        .filter((strategyId) => typeof strategyId === "string"))]
-      const results = []
-      for (const strategyId of strategyIds) {
-        results.push(await this.cancelOwnedBuyOrdersForShutdown({
-          ...options,
-          strategyId,
-        }))
-      }
-      return results.some((result) => result?.ok === false)
-        ? { ok: false,
-          errors: results.flatMap((result) => result.errors ?? []) }
-        : { ok: true }
-    },
-    async reconcileOwnedOrdersForShutdown(options = {}) {
-      const strategyIds = [...new Set(this.getOrders()
-        .filter((order) => options.symbol === undefined || order.market?.symbol === options.symbol)
-        .map((order) => this.getOrderOwnership({
-          clientOrderId: order.clientOrderId,
-          brokerOrderId: order.brokerOrderId,
-        })?.strategyId)
-        .filter((strategyId) => typeof strategyId === "string"))]
-      const results = []
-      for (const strategyId of strategyIds) {
-        results.push(await this.reconcileOwnedOrders({
-          ...(options.symbol === undefined ? {} : { symbol: options.symbol }),
-          strategyId,
-        }))
-      }
-      return results.some((result) => result?.ok === false)
-        ? { ok: false,
-          errors: results.flatMap((result) => result.errors ?? []) }
-        : { ok: true }
-    },
     async cancelOwnedBuyOrdersForShutdown(options = {}) {
       orderOperationInputs.push({
         operation: "cancel",
         ...options,
       })
-      const scope = options.symbol ? options.symbol : "all"
-      calls.push(`cancel:${scope}`)
+      calls.push(`cancel:${options.symbol ?? "all"}`)
       for (const order of this.getOrders()) {
         const ownership = this.getOrderOwnership({
           clientOrderId: order.clientOrderId,
@@ -140,6 +122,30 @@ function createFakeEngineOrderOperations({ calls } = {}) {
       }
     },
   }
+  engine.cancelOwnedBuysForShutdown = async (options = {}) =>
+    runFakeOwnerOperations({
+      strategyIds: getFakeOwnedStrategyIds({
+        engine,
+        options,
+        side: "BUY",
+      }),
+      operation: (strategyId) => engine.cancelOwnedBuyOrdersForShutdown({
+        ...options,
+        strategyId,
+      }),
+    })
+  engine.reconcileOwnedOrdersForShutdown = async (options = {}) =>
+    runFakeOwnerOperations({
+      strategyIds: getFakeOwnedStrategyIds({
+        engine,
+        options,
+      }),
+      operation: (strategyId) => engine.reconcileOwnedOrders({
+        ...(options.symbol === undefined ? {} : { symbol: options.symbol }),
+        strategyId,
+      }),
+    })
+  return engine
 }
 
 function getFakeExternalBlockerReasons(externalBlockers = []) {
