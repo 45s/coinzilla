@@ -383,7 +383,7 @@ function getUnresolvedOwnedBuysForShutdown({ state, symbol, strategyId } = {}) {
 function createOwnedBuyShutdownFailure({ symbol, strategyId, unresolvedOrders, attempts } = {}) {
   const report = unresolvedOrders.map((order) => ({
     strategyId,
-    market: order.market?.symbol ?? symbol ?? null,
+    market: typeof order.market === "string" ? order.market : order.market?.symbol ?? symbol ?? null,
     side: order.side,
     clientOrderId: order.clientOrderId ?? null,
     brokerOrderId: order.brokerOrderId ?? null,
