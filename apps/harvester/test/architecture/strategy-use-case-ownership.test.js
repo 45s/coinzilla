@@ -112,31 +112,27 @@ test("every production module in a strategy use-case folder has a colocated dire
 })
 
 test("strategy-owned filenames rely on their bounded-context folder for strategy identity", async () => {
-  const redundantNameByStrategy = new Map([
-    ["coin-grabber-aggressive", /aggressive/],
-    ["coin-grabber-conservative", /conservative/],
-    ["legacy-position-reducer", /legacy-position-reducer|recovery-seller/],
+  const redundantPrefixByStrategy = new Map([
+    ["coin-grabber-aggressive", /^(?:aggressive-|create-aggressive-)/],
+    ["coin-grabber-conservative", /^(?:conservative-|create-conservative-)/],
+    ["legacy-position-reducer", /^(?:legacy-position-reducer-|recovery-seller-)/],
   ])
   const redundantNames = []
   for (const strategy of strategyContexts) {
-    const directory = path.join(strategy.root, "use-cases")
-    const entries = await listDirectoryNames(directory)
-    if (entries === null) {
-      continue
-    }
-    for (const entry of entries) {
-      if (redundantNameByStrategy.get(strategy.name).test(entry)) {
-        redundantNames.push(path.relative(harvesterRoot, path.join(directory, entry)).replaceAll("\\", "/"))
+    const files = await listFilesRecursively(strategy.root)
+    for (const file of files) {
+      const filename = path.basename(file)
+      if (filename.endsWith(".js") && redundantPrefixByStrategy.get(strategy.name).test(filename)) {
+        redundantNames.push(path.relative(harvesterRoot, file).replaceAll("\\\\", "/"))
       }
     }
   }
   assert.deepEqual(
     redundantNames.sort(),
     [],
-    "The bounded-context folder supplies strategy identity; strategy-specific filenames describe responsibility without repeating it.",
+    "Every strategy folder supplies its identity; domain, use-case, bootstrap and infrastructure filenames must describe responsibility without repeating the strategy name.",
   )
 })
-
 test("shared Portfolio workflow delegates strategy capabilities without owning strategy implementation", async () => {
   const source = await readFile(path.join(sourceRoot, "use-cases/create-portfolio-workflow.js"), "utf8")
   assert.equal(
