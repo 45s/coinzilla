@@ -33,6 +33,20 @@ async function listDirectoryNames(directory) {
   }
 }
 
+async function listFilesRecursively(directory) {
+  const entries = await readdir(directory, { withFileTypes: true })
+  const nestedFiles = await Promise.all(
+    entries.map(async (entry) => {
+      const entryPath = path.join(directory, entry.name)
+      if (entry.isDirectory()) {
+        return listFilesRecursively(entryPath)
+      }
+      return entry.isFile() ? [entryPath] : []
+    }),
+  )
+  return nestedFiles.flat()
+}
+
 test("strategy-owned domain and use-case modules do not remain in generic roots", async () => {
   const legacyDomainEntries = await listDirectoryNames(path.join(sourceRoot, "domain/strategies"))
   const legacyUseCaseEntries = await listDirectoryNames(path.join(sourceRoot, "use-cases/strategies"))

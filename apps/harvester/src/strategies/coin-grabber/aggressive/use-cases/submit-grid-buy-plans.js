@@ -5,7 +5,7 @@ import {
   markAggressiveGridBuySubmitted,
   releaseAggressiveGridBuyReservation,
   reserveAggressiveGridBuy,
-} from "../domain/aggressive-grid-runtime-state.js"
+} from "../domain/grid-runtime-state.js"
 
 const RECONCILED_TERMINAL_ORDER_STATUSES = new Set([
   "CANCELED",

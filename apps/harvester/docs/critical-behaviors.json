@@ -14,14 +14,14 @@
     "src/domain/orders/",
     "src/domain/orders/order-ownership.js",
     "src/domain/portfolio/",
-    "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js",
-    "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.js",
-    "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js",
-    "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js",
-    "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.js",
-    "src/strategies/coin-grabber/aggressive/domain/aggressive-sell-plan.js",
-    "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-mode.js",
-    "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.js",
+    "src/strategies/coin-grabber/aggressive/domain/strategy.js",
+    "src/strategies/coin-grabber/aggressive/domain/grid-buy-plan.js",
+    "src/strategies/coin-grabber/aggressive/domain/grid-runtime-state.js",
+    "src/strategies/coin-grabber/aggressive/domain/inventory-basis.js",
+    "src/strategies/coin-grabber/aggressive/domain/recovery-sell-plan.js",
+    "src/strategies/coin-grabber/aggressive/domain/sell-plan.js",
+    "src/strategies/coin-grabber/aggressive/domain/resolve-mode.js",
+    "src/strategies/coin-grabber/aggressive/domain/resolve-sell-fill-allocations.js",
     "src/strategies/coin-grabber/conservative/domain/",
     "src/strategies/legacy-position-reducer/domain/",
     "src/shared/domain/strategy-ids.js",
@@ -2364,7 +2364,7 @@
         "src/infrastructure/process-lock/acquire-harvester-process-lock.js",
         "src/infrastructure/process/harvester-process-shutdown.js",
         "src/bootstrap/shutdown/create-shutdown-handler.js",
-        "src/strategies/coin-grabber/conservative/bootstrap/create-conservative-shutdown-participant.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js",
         "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.js",
         "src/infrastructure/process/create-harvester-process-identity.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
@@ -2754,7 +2754,7 @@
         "src/infrastructure/operational-state/project-harvester.js",
         "src/shared/bootstrap/create-harvester-order-event-context.js",
         "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
-        "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.js",
+        "src/strategies/legacy-position-reducer/domain/transition-error.js",
         "src/strategies/legacy-position-reducer/use-cases/create-submission-policy.js",
         "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js"
       ],
@@ -3031,11 +3031,11 @@
       "id": "AGGRESSIVE_PER_BUY_SELL_PLANNING",
       "title": "Aggressive per-BUY inventory basis, Conservative-equivalent SELL economics and recovery planning",
       "sourceModules": [
-        "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-mode.js",
-        "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js",
-        "src/strategies/coin-grabber/aggressive/domain/aggressive-sell-plan.js",
-        "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js",
-        "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.js",
+        "src/strategies/coin-grabber/aggressive/domain/resolve-mode.js",
+        "src/strategies/coin-grabber/aggressive/domain/inventory-basis.js",
+        "src/strategies/coin-grabber/aggressive/domain/sell-plan.js",
+        "src/strategies/coin-grabber/aggressive/domain/strategy.js",
+        "src/strategies/coin-grabber/aggressive/domain/recovery-sell-plan.js",
         "src/domain/orders/sell-price.js"
       ],
       "tests": [
@@ -3180,9 +3180,9 @@
       "id": "AGGRESSIVE_RECOVERY_SELL_PLAN",
       "title": "GC-aggressive consolidated recovery SELL economics and dust gate",
       "sourceModules": [
-        "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js",
-        "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.js",
-        "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js"
+        "src/strategies/coin-grabber/aggressive/domain/inventory-basis.js",
+        "src/strategies/coin-grabber/aggressive/domain/recovery-sell-plan.js",
+        "src/strategies/coin-grabber/aggressive/domain/strategy.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -3245,8 +3245,8 @@
       "id": "AGGRESSIVE_GRID_BUY_PLANNING",
       "title": "GC-aggressive bounded fixed-anchor GRID BUY planning",
       "sourceModules": [
-        "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.js",
-        "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js"
+        "src/strategies/coin-grabber/aggressive/domain/grid-buy-plan.js",
+        "src/strategies/coin-grabber/aggressive/domain/strategy.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -3359,8 +3359,8 @@
         "src/application/providers/account-runtime-registry.js",
         "src/bootstrap/harvester-trading-engine-composition.js",
         "src/domain/orders/order-ownership.js",
-        "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js",
-        "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.js",
+        "src/strategies/coin-grabber/aggressive/domain/inventory-basis.js",
+        "src/strategies/coin-grabber/aggressive/domain/resolve-sell-fill-allocations.js",
         "src/strategies/coin-grabber/aggressive/domain/submission-ownership.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-fill-accounting-workflow.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-state-workflow.js",
@@ -3512,7 +3512,7 @@
       "id": "AGGRESSIVE_GRID_RUNTIME_STATE",
       "title": "GC-aggressive immutable in-process grid state, reservations and reconciliation",
       "sourceModules": [
-        "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js",
+        "src/strategies/coin-grabber/aggressive/domain/grid-runtime-state.js",
         "src/bootstrap/start-harvester.js",
         "src/shared/bootstrap/create-latest-transition-evaluator.js",
         "src/shared/bootstrap/create-harvester-trading-engine.js",
@@ -3520,9 +3520,9 @@
         "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-buy-plans.js",
         "src/use-cases/order-event-workflow.js",
         "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-sell-plans.js",
-        "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js",
+        "src/strategies/coin-grabber/aggressive/domain/strategy.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.js",
-        "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.js",
+        "src/strategies/coin-grabber/aggressive/bootstrap/create-shutdown-participant.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-latest-transition-evaluator.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-portfolio-capabilities.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-grid-fill-accounting-workflow.js",
@@ -4326,8 +4326,8 @@
         "src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js",
         "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.js",
         "src/strategies/legacy-position-reducer/use-cases/helpers/calculate-terminal-mixed-sell-profitability.js",
-        "src/strategies/legacy-position-reducer/use-cases/helpers/legacy-position-reducer-buy-execution-calculations.js",
-        "src/strategies/legacy-position-reducer/use-cases/helpers/legacy-position-reducer-order-commitments.js",
+        "src/strategies/legacy-position-reducer/use-cases/helpers/buy-execution-calculations.js",
+        "src/strategies/legacy-position-reducer/use-cases/helpers/order-commitments.js",
         "src/strategies/legacy-position-reducer/use-cases/helpers/stage-terminal-mixed-sell-allocations.js",
         "src/strategies/legacy-position-reducer/use-cases/buy-fill-accounting.js",
         "src/strategies/legacy-position-reducer/use-cases/cycle-state.js",
@@ -4686,8 +4686,8 @@
         "src/shared/domain/orders/recovery-sell-cancellation-error.js",
         "src/strategies/legacy-position-reducer/domain/cycle-state.js",
         "src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js",
-        "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-accounting-error.js",
-        "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.js",
+        "src/strategies/legacy-position-reducer/domain/accounting-error.js",
+        "src/strategies/legacy-position-reducer/domain/transition-error.js",
         "src/use-cases/create-user-data-event-transition.js",
         "src/use-cases/order-event-workflow.js",
         "src/use-cases/reconcile-owned-orders.js",
@@ -5046,7 +5046,7 @@
         "src/shared/bootstrap/create-latest-transition-evaluator.js",
         "src/shared/bootstrap/create-strategy-portfolio-capabilities-factory.js",
         "src/shared/bootstrap/start-harvester-runtime-contexts.js",
-        "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.js",
+        "src/strategies/coin-grabber/aggressive/bootstrap/create-shutdown-participant.js",
         "src/strategies/coin-grabber/aggressive/index.js",
         "src/strategies/coin-grabber/conservative/index.js",
         "src/strategies/legacy-position-reducer/index.js"
@@ -5131,7 +5131,7 @@
       "branches": 83.22,
       "functions": 96
     },
-    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Legacy Position Reducer STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Legacy Position Reducer BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: aggressive-strategy.js 95.05/89.61/100; aggressive-inventory-basis.js 90.76/71.11/96.97; aggressive-sell-plan.js 100/100/100; resolve-aggressive-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors. The eight modules now owned by Legacy Position Reducer (introduced under the historical Recovery Seller name by PR #2105) are baselined from exact implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); their measured module values and policy floors are recorded individually in moduleCoverage because they do not exist in the develop baseline."
+    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Legacy Position Reducer STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Legacy Position Reducer BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: strategy.js 95.05/89.61/100; inventory-basis.js 90.76/71.11/96.97; sell-plan.js 100/100/100; resolve-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors. The eight modules now owned by Legacy Position Reducer (introduced under the historical Recovery Seller name by PR #2105) are baselined from exact implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); their measured module values and policy floors are recorded individually in moduleCoverage because they do not exist in the develop baseline."
   },
   "moduleCoverage": [
     {
@@ -6394,7 +6394,7 @@
       }
     },
     {
-      "path": "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.js",
+      "path": "src/strategies/coin-grabber/aggressive/bootstrap/create-shutdown-participant.js",
       "baseline": {
         "lines": 93.18,
         "branches": 75,
@@ -6412,7 +6412,7 @@
       }
     },
     {
-      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-buy-plan.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/grid-buy-plan.js",
       "baseline": {
         "lines": 99.23,
         "branches": 96.39,
@@ -6425,7 +6425,7 @@
       }
     },
     {
-      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/grid-runtime-state.js",
       "baseline": {
         "lines": 90,
         "branches": 80,
@@ -6438,7 +6438,7 @@
       }
     },
     {
-      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-inventory-basis.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/inventory-basis.js",
       "baseline": {
         "lines": 90.76,
         "branches": 71.11,
@@ -6456,7 +6456,7 @@
       }
     },
     {
-      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-recovery-sell-plan.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/recovery-sell-plan.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -6469,7 +6469,7 @@
       }
     },
     {
-      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-sell-plan.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/sell-plan.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -6487,7 +6487,7 @@
       }
     },
     {
-      "path": "src/strategies/coin-grabber/aggressive/domain/aggressive-strategy.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/strategy.js",
       "baseline": {
         "lines": 95.05,
         "branches": 89.61,
@@ -6505,7 +6505,7 @@
       }
     },
     {
-      "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-mode.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/resolve-mode.js",
       "baseline": {
         "lines": 97.53,
         "branches": 94.12,
@@ -6523,7 +6523,7 @@
       }
     },
     {
-      "path": "src/strategies/coin-grabber/aggressive/domain/resolve-aggressive-sell-fill-allocations.js",
+      "path": "src/strategies/coin-grabber/aggressive/domain/resolve-sell-fill-allocations.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -6744,7 +6744,7 @@
       }
     },
     {
-      "path": "src/strategies/coin-grabber/conservative/bootstrap/create-conservative-shutdown-participant.js",
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js",
       "baseline": {
         "lines": 88.36,
         "branches": 83.82,
@@ -7605,7 +7605,7 @@
       "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage run 48600254680, Harvester job 149344472508; module was not present in the existing measured module inventory."
     },
     {
-      "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-accounting-error.js",
+      "path": "src/strategies/legacy-position-reducer/domain/accounting-error.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -7625,7 +7625,7 @@
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
-      "path": "src/strategies/legacy-position-reducer/domain/legacy-position-reducer-transition-error.js",
+      "path": "src/strategies/legacy-position-reducer/domain/transition-error.js",
       "baseline": {
         "lines": 100,
         "branches": 81.82,
@@ -8080,7 +8080,7 @@
       "baselineSource": "Measured on the exact PR #2118 implementation head in Test Coverage workflow run 48701643861, Harvester job 149702589701. These new pure helper modules have no develop-source predecessor; floors apply the measured-baseline policy."
     },
     {
-      "path": "src/strategies/legacy-position-reducer/use-cases/helpers/legacy-position-reducer-buy-execution-calculations.js",
+      "path": "src/strategies/legacy-position-reducer/use-cases/helpers/buy-execution-calculations.js",
       "baseline": {
         "lines": 100,
         "branches": 100,
@@ -8100,7 +8100,7 @@
       "baselineSource": "Measured on the exact PR #2118 implementation head in Test Coverage workflow run 48701643861, Harvester job 149702589701. These new pure helper modules have no develop-source predecessor; floors apply the measured-baseline policy."
     },
     {
-      "path": "src/strategies/legacy-position-reducer/use-cases/helpers/legacy-position-reducer-order-commitments.js",
+      "path": "src/strategies/legacy-position-reducer/use-cases/helpers/order-commitments.js",
       "baseline": {
         "lines": 100,
         "branches": 97.22,

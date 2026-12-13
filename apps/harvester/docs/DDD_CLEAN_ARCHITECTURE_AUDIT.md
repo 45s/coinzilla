@@ -1211,3 +1211,7 @@ Critical-behavior source and test mappings now follow the Conservative shutdown 
 ## 2026-12-11 Conservative integration fixture completion
 
 The strategy safety-pause and submission-durability integration harnesses now inject the shared public transition evaluator required by the Conservative engine contract. Their existing failure-path assertions, reservation semantics, and durable-intent/outcome barriers are unchanged.
+
+## 2026-12-13 — strategy-local filename context
+
+Merged PR #2120 completed the strategy-isolated DDD source migration. A follow-up review found that several domain/bootstrap modules still repeated the owning strategy name in their basenames even though the parent strategy directory already supplies that context. Issue #2121 removes those redundant prefixes across Aggressive, Conservative and Legacy Position Reducer, updates direct tests/imports/critical-behavior paths, and extends the architecture regression from use-case folders to every strategy layer. This is a path-only cleanup: public identifiers, strategy IDs, persisted facts, scenario IDs and trading behavior remain unchanged.
