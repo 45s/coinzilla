@@ -512,6 +512,11 @@ async function reconcileOwnedOrders({
 }
 
 async function reconcileRecoverySellsWithFreshPrice({ engine, symbol, signal } = {}) {
+  if (typeof engine.cancelOwnedSellsForShutdown === "function") {
+    return engine.cancelOwnedSellsForShutdown({
+      symbols: [symbol],
+    })
+  }
   const result = await engine.reconcileRecoverySellsForShutdown({
     symbols: [symbol],
   })
@@ -556,7 +561,7 @@ async function reconcileRecoverySells({
     return
   }
   const recoveryBlockers = await runStage({
-    stage: "RECOVERY_SELL_RECONCILIATION",
+    stage: "OWNED_SELL_CANCELLATION",
     signal,
     symbol,
     stageDiagnostics,
@@ -621,12 +626,12 @@ function recordRecoverySellCoverageResult({
     symbol,
     stage,
     status: "FAILED",
-    error: result?.errors?.[0] ?? new Error("Recovery SELL coverage was not confirmed"),
+    error: result?.errors?.[0] ?? new Error("Owned SELL terminality was not confirmed"),
   })
   const findings = result?.data?.findings ?? []
   blockers.push(...(findings.length > 0
-    ? findings.map((finding) => `RECOVERY_SELL_COVERAGE:${finding.reason}`)
-    : ["RECOVERY_SELL_COVERAGE_UNVERIFIED"]))
+    ? findings.map((finding) => `OWNED_SELL_TERMINALITY:${finding.reason}`)
+    : ["OWNED_SELL_TERMINALITY_UNVERIFIED"]))
   return result
 }
 
@@ -685,7 +690,7 @@ async function auditRecoverySellCoverage({
   signal,
   stageDiagnostics,
 } = {}) {
-  const stage = "RECOVERY_SELL_COVERAGE"
+  const stage = "OWNED_SELL_TERMINALITY"
   updateStageDiagnostics({
     stageDiagnostics,
     symbol,
@@ -702,9 +707,9 @@ async function auditRecoverySellCoverage({
   try {
     throwIfShutdownAborted(signal)
     const result = await awaitWithShutdownSignal({
-      operation: () => engine.auditShutdownRecoverySellCoverage({
-        symbols: [symbol],
-      }),
+      operation: () => typeof engine.auditOwnedSellTerminality === "function"
+        ? engine.auditOwnedSellTerminality({ symbols: [symbol] })
+        : engine.auditShutdownRecoverySellCoverage({ symbols: [symbol] }),
       signal,
     })
     throwIfShutdownAborted(signal)
