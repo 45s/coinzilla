@@ -259,7 +259,11 @@ function configureCanonicalSellCancellationContext({
   context.reconcileTerminalOrderFills = async () => ({ ok: true })
 }
 
-function createUnknownRecoverySellerOrderFixture({ canceledStatus = "CANCELED", canceledExecutedQuantity = "0" } = {}) {
+function createUnknownRecoverySellerOrderFixture({
+  canceledStatus = "CANCELED",
+  canceledExecutedQuantity = "0",
+  strategyId = "RS_recoverySeller",
+} = {}) {
   const baseAsset = new Asset({
     id: "asset:ADA",
     code: "ADA",
@@ -294,7 +298,7 @@ function createUnknownRecoverySellerOrderFixture({ canceledStatus = "CANCELED", 
     executedQuantity: canceledExecutedQuantity,
   })
   const ownership = {
-    strategyId: "RS_recoverySeller",
+    strategyId,
     positionId: "position-1",
     cycleId: "cycle-1",
   }
@@ -399,10 +403,14 @@ function createUnknownRecoverySellerRuntimeFixture({
 }
 
 
-function createOpenRecoverySellerRuntimeFixture({ canceledExecutedQuantity = "0" } = {}) {
+function createOpenRecoverySellerRuntimeFixture({
+  canceledExecutedQuantity = "0",
+  strategyId = "RS_recoverySeller",
+} = {}) {
   const orderFixture = createUnknownRecoverySellerOrderFixture({
     canceledStatus: "CANCELED",
     canceledExecutedQuantity,
+    strategyId,
   })
   const registryFixture = createRecoverySellerOrderRegistry({
     initialOrder: orderFixture.canonicalOpenOrder,
@@ -1110,8 +1118,8 @@ nodeTest("rejects a broker cancellation response that is not a canonical order",
 nodeTest("reconciles a filled aggressive grid SELL without completing a Conservative recovery cycle", async () => {
   const runtimeFixture = createOpenRecoverySellerRuntimeFixture({
     canceledExecutedQuantity: "10",
+    strategyId: "GC-aggressive",
   })
-  runtimeFixture.orderFixture.ownership.strategyId = "GC-aggressive"
   let conservativeCycleCompletions = 0
   runtimeFixture.context.assertReconciledSellExecution = () => {}
   runtimeFixture.context.completeRecoveryCycle = async () => {
