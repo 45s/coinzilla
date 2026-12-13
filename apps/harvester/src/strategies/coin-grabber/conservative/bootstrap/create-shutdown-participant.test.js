@@ -1109,14 +1109,11 @@ test("does not lose a failed initial owned-BUY cancellation when the market safe
   )
   engine.cancelOwnedBuyOrdersForShutdown = async (options = {}) => {
     calls.push(`cancel:${options.symbol ?? "all"}`)
-    if (!options.symbol) {
-      return {
-        ok: false,
-        cancellationOutcome: "OUTCOME_UNKNOWN",
-        errors: [cancellationError],
-      }
+    return {
+      ok: false,
+      cancellationOutcome: "OUTCOME_UNKNOWN",
+      errors: [cancellationError],
     }
-    return { ok: true }
   }
   const participant = createParticipant({ engine, calls })
 
