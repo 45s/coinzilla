@@ -8,12 +8,12 @@ function createOwnedOrderShutdownError({ code, message } = {}) {
 const TERMINAL_BUY_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED", "REJECTED"])
 const OWNED_BUY_SHUTDOWN_MAX_ATTEMPTS = 3
 
-function getOwnedStrategyIdsForShutdown({ state, symbol, side, includeTerminal = false } = {}) {
+function getOwnedStrategyIdsForShutdown({ state, symbol, side } = {}) {
   const strategyIds = new Set()
   for (const order of state.registry.orders) {
     if ((side !== undefined && order.side !== side) ||
         (symbol !== undefined && order.market?.symbol !== symbol) ||
-        (!includeTerminal && TERMINAL_BUY_ORDER_STATUSES.has(order.status))) {
+        TERMINAL_BUY_ORDER_STATUSES.has(order.status)) {
       continue
     }
     const ownership = state.registry.getOwnership({
