@@ -511,3 +511,8 @@ The bounded HSR proof is not TESTNET/LIVE acceptance. Final PR-head coverage, re
 
 - Exact-head CI exposed two invalid regression fixtures: the purported foreign-market SELL reused the same default market identity, and the empty-fill non-completion case retained a profit value from the replaced RecoveryLedger. The tests now use a distinct canonical ETHUSDT market and align completion accounting with the empty-fill ledger, so each test reaches its intended validation boundary.
 - These are test-fixture corrections only; production trading and accounting behavior are unchanged. Re-run all required workflows on the resulting exact PR head before marking the PR ready.
+
+### 2026-12-13 — PR #2120 runtime-composition coverage
+
+- Exact-head critical-module coverage identified unexercised LPR runtime-dispatch fallback and cancellation-scope composition branches in the shared trading-engine composition module. Added focused tests for configured runtime-dispatch composition, non-LPR bypass, incomplete LPR ownership fail-closed pause, and complete LPR ownership acceptance.
+- Exported the cancellation-scope composition adapter only from its implementation module for direct colocated testing; it is not added to a strategy or application public entrypoint. No production trading behavior or coverage thresholds changed.

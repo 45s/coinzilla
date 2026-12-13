@@ -74,7 +74,7 @@ function createHarvesterStrategyLoggers({ logger, volatilityLogger = logger } = 
   }
 }
 
-function validateLegacyPositionReducerCancellationScope({
+export function validateLegacyPositionReducerCancellationScope({
   context,
   symbol,
   strategyId,

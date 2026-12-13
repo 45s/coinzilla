@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createHarvesterTradingEngine } from "./create-harvester-trading-engine.js"
+import { createHarvesterTradingEngine, validateLegacyPositionReducerCancellationScope } from "./create-harvester-trading-engine.js"
+import { StrategyId } from "../domain/strategy-ids.js"
 
 test("builds strategy loggers before validating a shared logger-backed engine composition", () => {
   assert.throws(
@@ -33,5 +34,104 @@ test("accepts the canonical LPR evaluator input path before validating the rest 
     }),
     /strategyPolicy must provide/,
     "A supplied canonical LPR evaluator must be selected without requiring a historical evaluator alias.",
+  )
+})
+
+
+test("composes the configured LPR runtime dispatch when no transition evaluator is injected", () => {
+  assert.throws(
+    () => createHarvesterTradingEngine({
+      legacyPositionReducerPairs: {
+        ADAUSDT: {},
+      },
+      legacyPositionReducerWorkflow: {
+        getTransitionSnapshot: () => ({}),
+      },
+      legacyPositionReducerStopWorkflow: {
+        getState: () => ({}),
+        latch: async () => ({
+          ok: true,
+          data: {
+            durable: true,
+          },
+        }),
+      },
+      getLegacyPositionReducerMarketMetadata: () => ({}),
+      getAccountSnapshot: () => ({}),
+      logger: {},
+    }),
+    /strategyPolicy must provide/,
+    "Configured LPR markets without an injected evaluator must compose the public runtime-dispatch fallback before shared engine validation.",
+  )
+})
+
+test("does not apply the LPR cancellation ownership guard to other strategies", async () => {
+  const pauses = []
+  const result = await validateLegacyPositionReducerCancellationScope({
+    context: {
+      pause: async (input) => pauses.push(input),
+    },
+    symbol: "ADAUSDT",
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  assert.equal(
+    result,
+    undefined,
+    "A Conservative recovery SELL must not be subjected to the LPR Position/cycle cancellation guard.",
+  )
+  assert.equal(
+    pauses.length,
+    0,
+    "A non-LPR cancellation must not trigger an LPR safety pause.",
+  )
+})
+
+test("fails closed when LPR recovery cancellation lacks cycle ownership", async () => {
+  const pauses = []
+  const result = await validateLegacyPositionReducerCancellationScope({
+    context: {
+      pause: async (input) => pauses.push(input),
+    },
+    symbol: "ADAUSDT",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "position-1",
+  })
+  assert.equal(
+    result.ok,
+    false,
+    "An LPR cancellation without complete Position and cycle identity must be rejected.",
+  )
+  assert.equal(
+    pauses.length,
+    1,
+    "An incomplete LPR cancellation identity must durably enter the strategy pause workflow.",
+  )
+  assert.equal(
+    pauses[0].reason,
+    "LEGACY_POSITION_REDUCER_RECOVERY_SELL_CANCELLATION_OWNERSHIP_UNAVAILABLE",
+    "The pause must identify the missing LPR cancellation ownership.",
+  )
+})
+
+test("accepts LPR recovery cancellation with complete Position and cycle ownership", async () => {
+  const pauses = []
+  const result = await validateLegacyPositionReducerCancellationScope({
+    context: {
+      pause: async (input) => pauses.push(input),
+    },
+    symbol: "ADAUSDT",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "position-1",
+    cycleId: "cycle-1",
+  })
+  assert.equal(
+    result,
+    undefined,
+    "A cancellation scoped to a canonical LPR Position and cycle must pass the composition guard.",
+  )
+  assert.equal(
+    pauses.length,
+    0,
+    "Complete LPR cancellation ownership must not pause the strategy.",
   )
 })
