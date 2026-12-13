@@ -240,6 +240,20 @@ async function cancelOwnedSellScopeAndRecord({
   }
 }
 
+
+function recordNoActiveSellState({ attempts, attempt, scope, unresolvedOrders } = {}) {
+  attempts.push({
+    attempt,
+    strategyId: scope.strategyId,
+    positionId: scope.positionId ?? null,
+    cycleId: scope.cycleId ?? null,
+    operation: "authoritativeReconciliation",
+    ok: false,
+    reason: "NO_AUTHORITATIVE_ACTIVE_SELL_STATE",
+    unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
+  })
+}
+
 async function processOwnedSellCancellationAttempt({
   dependencies,
   symbol,
@@ -267,15 +281,11 @@ async function processOwnedSellCancellationAttempt({
   const activeOrders = unresolvedOrders.filter((order) =>
     ["OPEN", "NEW", "PARTIALLY_FILLED", "PARTIAL"].includes(order.status))
   if (activeOrders.length === 0) {
-    attempts.push({
+    recordNoActiveSellState({
+      attempts,
       attempt,
-      strategyId: scope.strategyId,
-      positionId: scope.positionId ?? null,
-      cycleId: scope.cycleId ?? null,
-      operation: "authoritativeReconciliation",
-      ok: false,
-      reason: "NO_AUTHORITATIVE_ACTIVE_SELL_STATE",
-      unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
+      scope,
+      unresolvedOrders,
     })
   } else {
     const cancellation = await cancelOwnedSellScopeAndRecord({
@@ -373,7 +383,6 @@ function getUnownedSellOrders({ state, orders } = {}) {
 }
 
 function getOwnedSellShutdownMarketId({
-  state,
   symbol,
   unresolvedOrders,
   getCurrentMarketMetadata,
