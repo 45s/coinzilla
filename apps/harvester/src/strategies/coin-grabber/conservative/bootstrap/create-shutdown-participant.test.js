@@ -875,6 +875,15 @@ test("rechecks recovery safety when the refreshed price becomes stale before rec
 })
 
 
+
+function getShutdownDiagnosticMarket({ error, symbol } = {}) {
+  return error.shutdownDiagnostics.markets.find((market) => market.symbol === symbol)
+}
+
+function hasShutdownBlockerContaining({ market, text } = {}) {
+  return market?.blockers.some((blocker) => blocker.includes(text)) === true
+}
+
 function createPreviouslySafeDrainFailureAudit({ calls, market } = {}) {
   return async ({ symbol, reconciliationComplete, externalBlockers }) => {
     calls.push(`audit:${symbol}`)
@@ -1253,9 +1262,15 @@ test("does not lose a failed initial owned-BUY cancellation when the market safe
     participant.waitUntilSafe(),
     (error) => {
       assert.equal(error.code, "CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN")
-      const market = error.shutdownDiagnostics.markets.find(({ symbol }) => symbol === "DOGEUSDT")
+      const market = getShutdownDiagnosticMarket({
+        error,
+        symbol: "DOGEUSDT",
+      })
       assert.ok(
-        market?.blockers.some((blocker) => blocker.includes("SHUTDOWN_OWNED_BUY_CANCELLATION_UNRESOLVED")),
+        hasShutdownBlockerContaining({
+          market,
+          text: "SHUTDOWN_OWNED_BUY_CANCELLATION_UNRESOLVED",
+        }),
         "The unconfirmed owned BUY must force per-market retry/reconciliation rather than disappear behind a stale SAFE marker.",
       )
       assert.ok(
