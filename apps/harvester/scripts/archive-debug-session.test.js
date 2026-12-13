@@ -30,6 +30,13 @@ const REMOTE_COMMIT = "a".repeat(40)
 const DATA_COMMIT_HASH = "154720ef4b575e5a189fc6aa78fd9575917537d02e808403593ab4c09c8dd4b8"
 const RUNTIME_SESSION_ID = "ebe7c1d3-ff7d-47db-b2fe-2e5ec9594c1c"
 const OTHER_SESSION_ID = "a1e2c3d4-e5f6-4789-8123-123456789abc"
+const NOVEMBER_30_RUNTIME_ID = "9f69f3b2-6973-47de-8104-2971d29117f0"
+const DECEMBER_13_RUNTIME_ID = "b524b547-5c62-4145-97e4-ff414dc3e6fa"
+const NOVEMBER_30_PROCESS_ID = 14700
+const DECEMBER_13_PROCESS_ID = 16232
+const NOVEMBER_30_COMMIT = "10ac51ca0fd801984a7337c2bc06014adff0d0fb"
+const DECEMBER_13_COMMIT = "c6ec55acc11f9e57de8744911dbcecb89a322220"
+const DECEMBER_13_STARTED_AT = "2026-12-13T20:49:35.761Z"
 
 function jsonLines(records) {
   return `${records.map((record) => JSON.stringify(record)).join("\n")}\n`
@@ -770,6 +777,124 @@ async function writeTestnetSession({
   return sessionDirectory
 }
 
+async function writeSessionProcessIdentity({
+  sessionDirectory,
+  runtimeSessionId,
+  processId,
+  startedAt,
+  environment,
+  sourceCommit,
+} = {}) {
+  const filename = path.join(sessionDirectory, "process-identity.json")
+  const identity = JSON.parse(await readFile(filename, "utf8"))
+  identity.runtimeSessionId = runtimeSessionId
+  identity.processId = processId
+  identity.startedAt = startedAt
+  identity.environment = environment
+  identity.source.commit = sourceCommit
+  identity.source.shortCommit = sourceCommit.slice(0, 8)
+  await writeFile(filename, JSON.stringify(identity, null, 2), "utf8")
+}
+
+async function writeIncompleteSessionMarkers({ sessionDirectory, runtimeSessionId, endedAt } = {}) {
+  await writeFile(path.join(sessionDirectory, "log-streams-completed.json"), JSON.stringify({
+    runtimeSessionId,
+    endedAt,
+    logStreamsComplete: false,
+    streams: {
+      harvesterLog: false,
+      traceLog: false,
+    },
+  }), "utf8")
+  await writeFile(path.join(sessionDirectory, "process-completed.json"), JSON.stringify({
+    runtimeSessionId,
+    endedAt,
+    exitCode: null,
+    signal: null,
+    logStreamsComplete: false,
+  }), "utf8")
+}
+
+async function writeNovember30RecoveryFacts({ fixture } = {}) {
+  const processIdentity = {
+    application: "harvester",
+    version: "1.0.001",
+    runtimeSessionId: NOVEMBER_30_RUNTIME_ID,
+    processId: NOVEMBER_30_PROCESS_ID,
+    startedAt: "2026-11-30T14:00:00.000Z",
+    source: {
+      branch: "develop",
+      commit: NOVEMBER_30_COMMIT,
+      workingTree: "clean",
+      metadataSource: "git",
+    },
+  }
+  const facts = Array.from({ length: 181 }, (_, index) => ({
+    sequence: String(index),
+    digest: index === 180
+      ? DATA_COMMIT_HASH
+      : createHash("sha256").update(`november-30-fixture-fact-${index}`).digest("hex"),
+    factId: index === 0 ? `process-started:${NOVEMBER_30_RUNTIME_ID}` : `fixture-fact:${index}`,
+    factType: index === 0 ? "PROCESS_STARTED" : "FIXTURE_FACT",
+    runtimeSessionId: NOVEMBER_30_RUNTIME_ID,
+    timestamp: index === 180 ? "2026-11-30T14:39:50.008Z" : "2026-11-30T14:00:00.000Z",
+    data: index === 0 ? { processIdentity } : {},
+  }))
+  const manifest = facts.map((fact, index) => ({
+    sequence: fact.sequence,
+    recordCount: String(index + 1),
+    lastCommittedDigest: fact.digest,
+  }))
+  await writeFile(path.join(fixture.packageDirectory, "recovery-facts/facts.jsonl"), jsonLines(facts), "utf8")
+  await writeFile(path.join(fixture.packageDirectory, "recovery-facts/manifest.jsonl"), jsonLines(manifest), "utf8")
+}
+
+async function prepareDecember13RuntimeFixture({ fixture } = {}) {
+  const sessionsDirectory = path.join(fixture.packageDirectory, "logs/sessions")
+  await rm(path.join(sessionsDirectory, "2026-11-24_testnet"), { recursive: true, force: true })
+  await rm(path.join(sessionsDirectory, "2026-11-25_live"), { recursive: true, force: true })
+  const novemberSessionDirectory = await writeTestnetSession({
+    fixture,
+    sessionName: "2026-11-30_previous-runtime",
+    runtimeSessionId: NOVEMBER_30_RUNTIME_ID,
+    terminalContent: "November 30 runtime terminal evidence",
+  })
+  await writeSessionProcessIdentity({
+    sessionDirectory: novemberSessionDirectory,
+    runtimeSessionId: NOVEMBER_30_RUNTIME_ID,
+    processId: NOVEMBER_30_PROCESS_ID,
+    startedAt: "2026-11-30T14:00:00.000Z",
+    environment: "testnet",
+    sourceCommit: NOVEMBER_30_COMMIT,
+  })
+  const decemberSessionDirectory = await writeTestnetSession({
+    fixture,
+    sessionName: "2026-12-13_latest-runtime",
+    runtimeSessionId: DECEMBER_13_RUNTIME_ID,
+    terminalContent: "December 13 runtime terminal evidence",
+  })
+  await writeSessionProcessIdentity({
+    sessionDirectory: decemberSessionDirectory,
+    runtimeSessionId: DECEMBER_13_RUNTIME_ID,
+    processId: DECEMBER_13_PROCESS_ID,
+    startedAt: DECEMBER_13_STARTED_AT,
+    environment: "live",
+    sourceCommit: DECEMBER_13_COMMIT,
+  })
+  await writeIncompleteSessionMarkers({
+    sessionDirectory: decemberSessionDirectory,
+    runtimeSessionId: DECEMBER_13_RUNTIME_ID,
+    endedAt: "2026-12-13T20:59:35.761Z",
+  })
+  const journalTimestamp = DECEMBER_13_STARTED_AT.slice(0, 19).replace("T", "_").replaceAll(":", "-")
+  await writeFile(
+    path.join(decemberSessionDirectory, `${journalTimestamp}-${DECEMBER_13_RUNTIME_ID}.jsonl`),
+    jsonLines([{ runtimeSessionId: DECEMBER_13_RUNTIME_ID, eventId: "journal-event-1" }]),
+    "utf8",
+  )
+  await writeNovember30RecoveryFacts({ fixture })
+}
+
 async function readArchiveManifest(directory) {
   return JSON.parse(await readFile(path.join(directory, "manifest.json"), "utf8"))
 }
@@ -1329,3 +1454,45 @@ test("collects matching log files when logger-flush metadata is absent", async (
   }))
   assert.equal(result.matchingTradingLogsAvailable, false, "Unproven logger flush must not be represented as fully verified logs.")
 })
+
+test("selects the December 13 process runtime independently of stale November 30 recovery facts", async (t) => {
+  const fixture = await createFixture()
+  t.after(() => rm(fixture.packageDirectory, {
+    recursive: true,
+    force: true,
+  }))
+  await prepareDecember13RuntimeFixture({ fixture })
+  let archivedManifest
+
+  await assert.rejects(
+    runHarvesterDebugArchive({
+      ...archiveDependencies({
+        fixture,
+        overrides: {
+          TRADING_MODE: "live",
+        },
+      }),
+      onArchiveCreatedFn: async ({ directory }) => {
+        archivedManifest = await readArchiveManifest(directory)
+        assert.equal(archivedManifest.tradingRuntime.runtimeSessionId, DECEMBER_13_RUNTIME_ID, "The trading runtime must come from the latest validated process session, not the last recovery fact.")
+        assert.equal(archivedManifest.recoveryRuntimeSessionId, NOVEMBER_30_RUNTIME_ID, "The recovery checkpoint owner must remain the November 30 runtime.")
+        assert.equal(archivedManifest.runtimeCorrelation.actualLatestRuntime.runtimeSessionId, DECEMBER_13_RUNTIME_ID, "The manifest must identify the actual latest runtime independently.")
+        assert.equal(archivedManifest.runtimeCorrelation.primarySelectedRuntime.runtimeSessionId, DECEMBER_13_RUNTIME_ID, "The primary selected runtime must be the December 13 process.")
+        assert.equal(archivedManifest.runtimeCorrelation.recoveryFacts.ownerRuntimeSessionId, NOVEMBER_30_RUNTIME_ID, "Recovery facts must retain their original November 30 ownership.")
+        assert.equal(archivedManifest.runtimeCorrelation.recoveryFacts.recordCount, 181, "The manifest must retain the full stale recovery-facts record count.")
+        assert.equal(archivedManifest.runtimeCorrelation.recoveryFacts.latestTimestamp, "2026-11-30T14:39:50.008Z", "The stale checkpoint timestamp must remain visible without replacing runtime recency.")
+        assert.equal(archivedManifest.runtimeCorrelation.recoveryFacts.status, "stale", "Recovery facts from an older runtime must be labelled stale.")
+        assert.equal(archivedManifest.runtimeCorrelation.sessionCompletion.status, "incomplete", "The December 13 session must remain incomplete.")
+        for (const streamName of ["terminalLog", "journal", "harvesterLog", "traceLog"]) {
+          assert.equal(archivedManifest.runtimeCorrelation.streams[streamName].runtimeSessionId, DECEMBER_13_RUNTIME_ID, `${streamName} evidence must retain the December 13 owner.`)
+        }
+        assert.ok(archivedManifest.runtimeCorrelation.missingEvidence.some(({ evidenceType, runtimeSessionId }) => evidenceType === "recovery-facts" && runtimeSessionId === DECEMBER_13_RUNTIME_ID), "Missing December 13 recovery facts must be explicit.")
+        assert.ok(archivedManifest.runtimeCorrelation.staleEvidence.some(({ runtimeSessionId }) => runtimeSessionId === NOVEMBER_30_RUNTIME_ID), "November 30 recovery facts must remain visible as stale evidence.")
+      },
+    }),
+    /incomplete|evidence integrity/i,
+    "An incomplete latest session must be preserved as diagnostic evidence, not published as a completed session",
+  )
+  assert.ok(archivedManifest, "The local diagnostic archive must retain its manifest even when incomplete evidence blocks publication.")
+})
+
