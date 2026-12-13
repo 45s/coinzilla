@@ -1,0 +1,271 @@
+import assert from "node:assert/strict"
+import { test as nodeTest } from "node:test"
+
+import { createOwnedOrderShutdownWorkflow } from "./create-owned-order-shutdown-workflow.js"
+
+function createOwnedSellShutdownHarness({ cancel, reconcile } = {}) {
+  const order = {
+    clientOrderId: "shutdown-sell-client",
+    brokerOrderId: "shutdown-sell-broker",
+    side: "SELL",
+    status: "OPEN",
+    market: { id: "market-ada", symbol: "ADAUSDT" },
+  }
+  const state = {
+    registry: {
+      orders: [order],
+      getOwnership: () => ({ strategyId: "CG_coinGrabber" }),
+    },
+  }
+  const calls = { cancel: 0, reconcile: 0 }
+  const workflow = createOwnedOrderShutdownWorkflow({
+    state,
+    pairs: { ADAUSDT: { enabled: true } },
+    isStopping: () => true,
+    getCurrentMarketMetadata: () => ({ market: { id: "market-ada" } }),
+    runTransition: ({ task }) => task(),
+    cancelAndReconcileRecoverySells: async () => {
+      calls.cancel += 1
+      return cancel
+        ? cancel({ order, calls })
+        : { ok: true, data: { canceled: 1 } }
+    },
+    reconcileOwnedOrders: async () => {
+      calls.reconcile += 1
+      return reconcile
+        ? reconcile({ order, calls })
+        : { ok: true }
+    },
+  })
+  return { workflow, order, calls }
+}
+
+nodeTest("cancels an owned open SELL and verifies terminality before shutdown can pass", async () => {
+  const harness = createOwnedSellShutdownHarness({
+    cancel: async ({ order }) => {
+      order.status = "CANCELED"
+      return { ok: true, data: { canceled: 1 } }
+    },
+  })
+
+  const result = await harness.workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+  const audit = await harness.workflow.auditOwnedSellTerminality({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(harness.calls.cancel, 1)
+  assert.equal(harness.order.status, "CANCELED")
+  assert.equal(audit.ok, true)
+  assert.equal(audit.data.terminal, true)
+  assert.deepEqual(audit.data.findings, [])
+})
+
+nodeTest("retries a transient owned SELL cancellation failure and succeeds after terminal reconciliation", async () => {
+  const harness = createOwnedSellShutdownHarness({
+    cancel: async ({ order, calls }) => {
+      if (calls.cancel === 1) {
+        return { ok: false, errors: [new Error("temporary exchange failure")] }
+      }
+      order.status = "CANCELED"
+      return { ok: true, data: { canceled: 1 } }
+    },
+  })
+
+  const result = await harness.workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(harness.calls.cancel, 2)
+  assert.equal(harness.calls.reconcile, 1)
+  assert.equal(harness.order.status, "CANCELED")
+})
+
+nodeTest("keeps shutdown incomplete after bounded persistent cancellation failures", async () => {
+  const harness = createOwnedSellShutdownHarness({
+    cancel: async () => ({
+      ok: false,
+      errors: [new Error("exchange unavailable")],
+    }),
+  })
+
+  const result = await harness.workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(harness.calls.cancel, 3)
+  assert.equal(harness.calls.reconcile, 3)
+  assert.equal(result.errors[0].code, "SHUTDOWN_OWNED_SELL_CANCELLATION_UNRESOLVED")
+  assert.equal(result.errors[0].unresolvedOrders[0].clientOrderId, "shutdown-sell-client")
+  assert.equal(harness.order.status, "OPEN")
+})
+
+nodeTest("reconciles a fill racing SELL cancellation as terminal rather than treating the cancel response as proof", async () => {
+  const harness = createOwnedSellShutdownHarness({
+    cancel: async ({ order }) => {
+      order.status = "FILLED"
+      return { ok: false, cancellationOutcome: "OUTCOME_UNKNOWN" }
+    },
+  })
+
+  const result = await harness.workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(harness.calls.cancel, 1)
+  assert.equal(harness.calls.reconcile, 1)
+  assert.equal(harness.order.status, "FILLED")
+})
+
+
+nodeTest("does not treat a successful cancellation API response as terminal while the order remains OPEN", async () => {
+  const harness = createOwnedSellShutdownHarness({
+    cancel: async () => ({ ok: true, data: { canceled: 1 } }),
+  })
+
+  const result = await harness.workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(harness.calls.cancel, 3)
+  assert.equal(harness.calls.reconcile, 3)
+  assert.equal(result.errors[0].code, "SHUTDOWN_OWNED_SELL_CANCELLATION_UNRESOLVED")
+  assert.equal(harness.order.status, "OPEN")
+})
+
+nodeTest("keeps an UNKNOWN owned SELL unresolved and does not issue a blind cancellation", async () => {
+  const harness = createOwnedSellShutdownHarness({
+    cancel: async () => {
+      throw new Error("An UNKNOWN order must not be canceled without authoritative reconciliation")
+    },
+  })
+  harness.order.status = "UNKNOWN"
+
+  const result = await harness.workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(harness.calls.cancel, 0)
+  assert.equal(harness.calls.reconcile, 3)
+  assert.equal(result.errors[0].code, "SHUTDOWN_OWNED_SELL_CANCELLATION_UNRESOLVED")
+  assert.equal(result.errors[0].unresolvedOrders[0].status, "UNKNOWN")
+})
+
+
+nodeTest("processes proven-owned SELLs across markets without cancelling unknown-owner orders", async () => {
+  const orders = [
+    { clientOrderId: "ada-sell-1", side: "SELL", status: "OPEN", market: { id: "ada", symbol: "ADAUSDT" } },
+    { clientOrderId: "ada-sell-2", side: "SELL", status: "PARTIALLY_FILLED", market: { id: "ada", symbol: "ADAUSDT" } },
+    { clientOrderId: "doge-sell-1", side: "SELL", status: "OPEN", market: { id: "doge", symbol: "DOGEUSDT" } },
+    { clientOrderId: "manual-or-unknown", side: "SELL", status: "OPEN", market: { id: "doge", symbol: "DOGEUSDT" } },
+  ]
+  const owners = new Map([
+    ["ada-sell-1", { strategyId: "CG_coinGrabber" }],
+    ["ada-sell-2", { strategyId: "CG_coinGrabber" }],
+    ["doge-sell-1", { strategyId: "CG_coinGrabber" }],
+  ])
+  const calls = []
+  const workflow = createOwnedOrderShutdownWorkflow({
+    state: {
+      registry: {
+        orders,
+        getOwnership: ({ clientOrderId }) => owners.get(clientOrderId),
+      },
+    },
+    pairs: {
+      ADAUSDT: { enabled: true },
+      DOGEUSDT: { enabled: true },
+    },
+    isStopping: () => true,
+    getCurrentMarketMetadata: ({ symbol }) => ({
+      market: { id: symbol === "ADAUSDT" ? "ada" : "doge" },
+    }),
+    runTransition: ({ task }) => task(),
+    cancelAndReconcileRecoverySells: async ({ symbol }) => {
+      calls.push(symbol)
+      for (const order of orders) {
+        if (order.market.symbol === symbol && owners.get(order.clientOrderId)?.strategyId === "CG_coinGrabber") {
+          order.status = "CANCELED"
+        }
+      }
+      return { ok: true, data: { canceled: true } }
+    },
+    reconcileOwnedOrders: async () => ({ ok: true }),
+  })
+
+  const result = await workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT", "DOGEUSDT"],
+  })
+
+  assert.equal(result.ok, false, "An order with unproven ownership must keep shutdown incomplete.")
+  assert.deepEqual(calls, ["ADAUSDT", "DOGEUSDT"])
+  assert.equal(orders[0].status, "CANCELED")
+  assert.equal(orders[1].status, "CANCELED")
+  assert.equal(orders[2].status, "CANCELED")
+  assert.equal(orders[3].status, "OPEN", "An order without proven Harvester ownership must never be cancelled.")
+  assert.equal(result.errors[0].unresolvedOrders[0].reason, "ORDER_OWNERSHIP_UNPROVEN")
+  const audit = await workflow.auditOwnedSellTerminality({ symbols: ["ADAUSDT", "DOGEUSDT"] })
+  assert.equal(audit.data.terminal, false)
+})
+
+
+nodeTest("cancels owned SELLs through each strategy's owner-scoped cancellation path", async () => {
+  const orders = [
+    { clientOrderId: "cg-sell", side: "SELL", status: "OPEN", market: { id: "ada", symbol: "ADAUSDT" } },
+    { clientOrderId: "lpr-sell", side: "SELL", status: "PARTIALLY_FILLED", market: { id: "ada", symbol: "ADAUSDT" } },
+    { clientOrderId: "aggressive-sell", side: "SELL", status: "OPEN", market: { id: "ada", symbol: "ADAUSDT" } },
+  ]
+  const owners = new Map([
+    ["cg-sell", { strategyId: "CG_coinGrabber" }],
+    ["lpr-sell", { strategyId: "legacy-position-reducer", positionId: "lpr-position", cycleId: "lpr-cycle" }],
+    ["aggressive-sell", { strategyId: "GC-aggressive", positionId: "grid-lot", cycleId: "grid-cycle" }],
+  ])
+  const calls = []
+  const workflow = createOwnedOrderShutdownWorkflow({
+    state: {
+      registry: {
+        orders,
+        getOwnership: ({ clientOrderId }) => owners.get(clientOrderId),
+      },
+    },
+    pairs: { ADAUSDT: { enabled: true } },
+    isStopping: () => true,
+    getCurrentMarketMetadata: () => ({ market: { id: "ada" } }),
+    runTransition: ({ task }) => task(),
+    cancelAndReconcileRecoverySells: async ({ strategyId, positionId, cycleId }) => {
+      calls.push({ strategyId, positionId, cycleId })
+      for (const order of orders) {
+        const owner = owners.get(order.clientOrderId)
+        if (owner.strategyId === strategyId &&
+            owner.positionId === positionId &&
+            owner.cycleId === cycleId) {
+          order.status = "CANCELED"
+        }
+      }
+      return { ok: true, data: { canceled: 1 } }
+    },
+    reconcileOwnedOrders: async () => ({ ok: true }),
+  })
+
+  const result = await workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+  const audit = await workflow.auditOwnedSellTerminality({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(
+    calls.map(({ strategyId }) => strategyId).sort(),
+    ["CG_coinGrabber", "GC-aggressive", "legacy-position-reducer"],
+  )
+  assert.equal(orders.every((order) => order.status === "CANCELED"), true)
+  assert.equal(audit.data.terminal, true)
+})
