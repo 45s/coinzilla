@@ -238,3 +238,51 @@ test("does not downgrade a failed final cancellation sweep to successful shutdow
     },
   )
 })
+
+
+test("retains unresolved order identity after an incomplete shutdown and retries it on the next attempt", async () => {
+  const order = {
+    clientOrderId: "retry-owned-buy",
+    brokerOrderId: "retry-exchange-buy",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "LINKUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[
+      order.clientOrderId,
+      { strategyId: "CG_coinGrabber" },
+    ]]),
+  })
+  let cancellationAttempts = 0
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
+    cancellationAttempts += 1
+    if (cancellationAttempts === 1) {
+      return {
+        ok: false,
+        errors: [Object.assign(new Error("Cancellation outcome unknown"), {
+          code: "CANCELLATION_OUTCOME_UNKNOWN",
+          unresolvedOrders: [{
+            clientOrderId: order.clientOrderId,
+            brokerOrderId: order.brokerOrderId,
+            status: order.status,
+          }],
+        })],
+      }
+    }
+    order.status = "CANCELED"
+    return { ok: true }
+  }
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => error.code === "FINAL_OWNED_ORDER_SWEEP_FAILED",
+  )
+  assert.equal(context.tradingEngine.getOrders()[0].clientOrderId, "retry-owned-buy")
+  assert.equal(order.status, "OPEN")
+
+  await assert.doesNotReject(proveStrategySafety(context))
+  assert.equal(cancellationAttempts, 2)
+  assert.equal(order.status, "CANCELED")
+})
