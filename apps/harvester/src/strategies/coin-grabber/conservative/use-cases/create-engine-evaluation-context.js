@@ -199,6 +199,8 @@ function createConservativeEngineEvaluationContext({ context } = {}) {
     reconcileOwnedOrders: (options = {}) => context.reconcileOwnedOrders(options),
     runTransition: context.runTransition,
   })
+  context.cancelOwnedBuysForShutdown = ownedOrderShutdownWorkflow.cancelOwnedBuysForShutdown
+  context.reconcileOwnedOrdersForShutdown = ownedOrderShutdownWorkflow.reconcileOwnedOrdersForShutdown
   context.cancelOwnedSellsForShutdown = ownedOrderShutdownWorkflow.cancelOwnedSellsForShutdown
   context.auditOwnedSellTerminality = ownedOrderShutdownWorkflow.auditOwnedSellTerminality
 }
