@@ -2235,7 +2235,7 @@ async function createArchiveManifest({
     recoveryCheckpoint,
   })
   const runtimeIdentityStatus = resolveManifestRuntimeIdentityStatus(runtimeCorrelation.status)
-  const matchingTradingLogsAvailable = logSelection.matchingTradingLogsAvailable
+  const { matchingTradingLogsAvailable } = logSelection
   const warnings = createArchiveManifestWarnings({
     logSelection,
     matchingTradingLogsAvailable,
