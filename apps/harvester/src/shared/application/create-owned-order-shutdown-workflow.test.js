@@ -507,3 +507,35 @@ nodeTest("does not replay historical terminal BUY orders during the final shutdo
   assert.deepEqual(harness.calls.reconcile, [],
     "The owning cancellation/fill workflow already reconciles terminal transitions; shutdown must not replay every historical terminal order.")
 })
+
+
+nodeTest("retries active owner reconciliation after a concurrent registry change", async () => {
+  const orders = [{
+    clientOrderId: "cg-buy",
+    brokerOrderId: "cg-broker",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "ADAUSDT" },
+  }]
+  let attempts = 0
+  const harness = createOwnedBuyShutdownHarness({
+    orders,
+    reconcile: async () => {
+      attempts += 1
+      if (attempts === 1) {
+        return {
+          ok: false,
+          errors: [new Error("Order registry changed while REST reconciliation was in progress")],
+        }
+      }
+      orders[0].status = "CANCELED"
+      return { ok: true }
+    },
+  })
+
+  const result = await harness.workflow.reconcileOwnedOrdersForShutdown()
+
+  assert.equal(result.ok, true)
+  assert.equal(attempts, 2)
+  assert.equal(orders[0].status, "CANCELED")
+})
