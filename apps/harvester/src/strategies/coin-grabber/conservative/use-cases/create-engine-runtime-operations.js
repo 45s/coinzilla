@@ -6,6 +6,8 @@ function createShutdownSafetyOperations({ context } = {}) {
   const {
     reconcileOwnedOrders,
     cancelOwnedBuyOrdersForShutdown,
+    cancelOwnedBuysForShutdown,
+    reconcileOwnedOrdersForShutdown,
     reconcileRecoverySellsForShutdown,
     cancelOwnedSellsForShutdown,
     auditOwnedSellTerminality,
@@ -31,6 +33,20 @@ function createShutdownSafetyOperations({ context } = {}) {
       reason: "RECOVERY_SELL_RECONCILIATION",
     })
     return reconcileRecoverySellsForShutdown(options)
+  }
+  context.cancelOwnedBuysForShutdown = (options = {}) => {
+    context.invalidateShutdownSafety({
+      ...(typeof options.symbol === "string" ? { symbols: [options.symbol] } : {}),
+      reason: "ALL_OWNED_BUY_CANCELLATION",
+    })
+    return cancelOwnedBuysForShutdown(options)
+  }
+  context.reconcileOwnedOrdersForShutdown = (options = {}) => {
+    context.invalidateShutdownSafety({
+      ...(typeof options.symbol === "string" ? { symbols: [options.symbol] } : {}),
+      reason: "ALL_OWNED_ORDER_RECONCILIATION",
+    })
+    return reconcileOwnedOrdersForShutdown(options)
   }
   context.cancelOwnedSellsForShutdown = (options = {}) => {
     context.invalidateShutdownSafety({
