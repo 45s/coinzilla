@@ -726,6 +726,13 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
     attempts.push({ operation: "getCurrentMarketMetadata", error: error?.message ?? String(error) })
   }
   let unresolvedOrders = getUnresolvedOwnedRecoverySells({ state, symbol })
+  let lastObservedOrders = unresolvedOrders.map((order) => ({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId ?? null,
+    status: order.status,
+    side: order.side,
+    market: order.market?.symbol ?? symbol,
+  }))
   if (unresolvedOrders.length === 0) {
     return { ok: true, data: { symbol, canceled: 0, attempts } }
   }
@@ -750,7 +757,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
   for (let attempt = 1; attempt <= SHUTDOWN_SELL_CANCELLATION_MAX_ATTEMPTS; attempt += 1) {
     unresolvedOrders = getUnresolvedOwnedRecoverySells({ state, symbol })
     if (unresolvedOrders.length === 0) {
-      return { ok: true, data: { symbol, canceled: attempts.length, attempts } }
+      return { ok: true, data: { symbol, canceled: attempts.filter((item) => item.operation === "cancelAndReconcileRecoverySells").length, attempts } }
     }
     const activeOrders = unresolvedOrders.filter((order) =>
       ["OPEN", "NEW", "PARTIALLY_FILLED", "PARTIAL"].includes(order.status))
@@ -803,8 +810,17 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
     attempts[attempts.length - 1].reconciliationError =
       reconciliation?.errors?.[0]?.message ?? null
     unresolvedOrders = getUnresolvedOwnedRecoverySells({ state, symbol })
+    if (unresolvedOrders.length > 0) {
+      lastObservedOrders = unresolvedOrders.map((order) => ({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId ?? null,
+        status: order.status,
+        side: order.side,
+        market: order.market?.symbol ?? symbol,
+      }))
+    }
     if (reconciliation?.ok === true && unresolvedOrders.length === 0) {
-      return { ok: true, data: { symbol, canceled: attempts.length, attempts } }
+      return { ok: true, data: { symbol, canceled: attempts.filter((item) => item.operation === "cancelAndReconcileRecoverySells").length, attempts } }
     }
   }
 
@@ -812,7 +828,9 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
     ok: false,
     error: createOwnedSellShutdownFailure({
       symbol,
-      unresolvedOrders,
+      unresolvedOrders: unresolvedOrders.length > 0
+        ? unresolvedOrders
+        : lastObservedOrders,
       attempts,
     }),
   }
