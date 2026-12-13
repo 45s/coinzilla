@@ -532,3 +532,53 @@ test("returns the second serialized transition failure after pending-order recon
   assert.equal(result, failure, "The second serialized transition failure must be returned unchanged.")
   assert.equal(transitionCalls, 2, "Both serialized registry snapshots must be requested before returning the second failure.")
 })
+
+
+test("active-only owner reconciliation excludes historical terminal orders", async () => {
+  const terminalOrder = makeOrder({
+    status: "CANCELED",
+  })
+  terminalOrder.clientOrderId = "historical-terminal"
+  const activeOrder = makeOrder({
+    status: "OPEN",
+  })
+  activeOrder.clientOrderId = "active-order"
+  const orders = [terminalOrder, activeOrder]
+  const collectedClientOrderIds = []
+  const context = {
+    state: {
+      registry: {
+        orders,
+        getOwnership: () => ({
+          strategyId: "legacy-position-reducer",
+        }),
+      },
+    },
+    runTransition: ({ task }) => task(),
+    collectOwnedOrderSnapshots: async ({ ownedOrders }) => {
+      collectedClientOrderIds.push(...ownedOrders.map((order) => order.clientOrderId))
+      return {
+        symbols: ["ADAUSDT"],
+        snapshots: [],
+      }
+    },
+    applyOwnedOrderSnapshotsTransition: async () => ({
+      ok: true,
+      data: {
+        reconciled: 0,
+      },
+    }),
+    pause: async () => {},
+  }
+
+  const result = await reconcileOwnedOrdersTransition({
+    context,
+    options: {
+      strategyId: "legacy-position-reducer",
+      activeOnly: true,
+    },
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(collectedClientOrderIds, ["active-order"])
+})
