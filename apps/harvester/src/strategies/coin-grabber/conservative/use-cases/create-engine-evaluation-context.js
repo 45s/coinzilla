@@ -8,6 +8,20 @@ import { createTrailingBuyCancellationWorkflow } from "./create-trailing-buy-can
 import { createConservativeTrailingBuyReplacementWorkflow } from "./create-trailing-buy-replacement-workflow.js"
 import { matchesOwnedBuyExecutionIdentity } from "./create-owned-buy-cancellation-workflow.js"
 
+
+function canReconcileUnknownOwnedSell({ context, strategyId, order } = {}) {
+  if (typeof strategyId !== "string" || !order?.clientOrderId) {
+    return false
+  }
+  const ownership = context.state.registry.getOwnership({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  return typeof ownership?.strategyId === "string" &&
+    normalizeStrategyId({ strategyId: ownership.strategyId }) ===
+      normalizeStrategyId({ strategyId })
+}
+
 function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
   const workflow = createRecoverySellCancellationWorkflow({
     getOwnedActiveOrders: ({ state, marketId, strategyId }) => {
@@ -22,7 +36,11 @@ function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
             normalizeStrategyId({ strategyId: expectedStrategyId })
       })
     },
-    allowUnknownOrderReconciliation: dependencies.allowUnknownOrderReconciliation,
+    allowUnknownOrderReconciliation: dependencies.allowUnknownOrderReconciliation ??
+      ((options = {}) => canReconcileUnknownOwnedSell({
+        context,
+        ...options,
+      })),
     validateCancellationScope: dependencies.validateRecoverySellCancellationScope,
   })
   return (options = {}) => workflow({
