@@ -94,7 +94,8 @@ async function runFinalOwnedOrderSweep(context) {
         try {
           operationResult = await operation.call(context.tradingEngine)
         } catch (error) {
-          failures.push({ operation: operationName, error })
+          failures.push({ operation: operationName,
+            error })
           continue
         }
         if (operationResult?.ok !== true) {
@@ -102,7 +103,8 @@ async function runFinalOwnedOrderSweep(context) {
             ? operationResult.errors
             : [new Error("No authoritative success result")]
           for (const error of errors) {
-            failures.push({ operation: operationName, error })
+            failures.push({ operation: operationName,
+              error })
           }
         }
       }
@@ -111,7 +113,8 @@ async function runFinalOwnedOrderSweep(context) {
           Array.isArray(error?.unresolvedOrders) ? error.unresolvedOrders : [])
         const attempts = failures.flatMap(({ error }) =>
           Array.isArray(error?.cancellationAttempts) ? error.cancellationAttempts : [])
-        const report = failures.map(({ operation, error }) => ({
+        const report = failures.map(({ operation,
+          error }) => ({
           operation,
           code: error?.code ?? "UNKNOWN_FAILURE",
           message: error?.message ?? String(error),
