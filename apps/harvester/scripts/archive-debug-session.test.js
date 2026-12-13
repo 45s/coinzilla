@@ -829,7 +829,7 @@ async function writeNovember30RecoveryFacts({ fixture } = {}) {
       metadataSource: "git",
     },
   }
-  const facts = Array.from({ length: 181 }, (_, index) => ({
+  const facts = [...Array(181).keys()].map((index) => ({
     sequence: String(index),
     digest: index === 180
       ? DATA_COMMIT_HASH
@@ -840,9 +840,9 @@ async function writeNovember30RecoveryFacts({ fixture } = {}) {
     timestamp: index === 180 ? "2026-11-30T14:39:50.008Z" : "2026-11-30T14:00:00.000Z",
     data: index === 0 ? { processIdentity } : {},
   }))
-  const manifest = facts.map((fact, index) => ({
+  const manifest = facts.map((fact) => ({
     sequence: fact.sequence,
-    recordCount: String(index + 1),
+    recordCount: String(Number(fact.sequence) + 1),
     lastCommittedDigest: fact.digest,
   }))
   await writeFile(path.join(fixture.packageDirectory, "recovery-facts/facts.jsonl"), jsonLines(facts), "utf8")
@@ -851,8 +851,14 @@ async function writeNovember30RecoveryFacts({ fixture } = {}) {
 
 async function prepareDecember13RuntimeFixture({ fixture } = {}) {
   const sessionsDirectory = path.join(fixture.packageDirectory, "logs/sessions")
-  await rm(path.join(sessionsDirectory, "2026-11-24_testnet"), { recursive: true, force: true })
-  await rm(path.join(sessionsDirectory, "2026-11-25_live"), { recursive: true, force: true })
+  await rm(path.join(sessionsDirectory, "2026-11-24_testnet"), {
+    recursive: true,
+    force: true,
+  })
+  await rm(path.join(sessionsDirectory, "2026-11-25_live"), {
+    recursive: true,
+    force: true,
+  })
   const novemberSessionDirectory = await writeTestnetSession({
     fixture,
     sessionName: "2026-11-30_previous-runtime",
@@ -889,7 +895,10 @@ async function prepareDecember13RuntimeFixture({ fixture } = {}) {
   const journalTimestamp = DECEMBER_13_STARTED_AT.slice(0, 19).replace("T", "_").replaceAll(":", "-")
   await writeFile(
     path.join(decemberSessionDirectory, `${journalTimestamp}-${DECEMBER_13_RUNTIME_ID}.jsonl`),
-    jsonLines([{ runtimeSessionId: DECEMBER_13_RUNTIME_ID, eventId: "journal-event-1" }]),
+    jsonLines([{
+      runtimeSessionId: DECEMBER_13_RUNTIME_ID,
+      eventId: "journal-event-1",
+    }]),
     "utf8",
   )
   await writeNovember30RecoveryFacts({ fixture })
