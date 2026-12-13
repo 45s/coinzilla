@@ -314,9 +314,18 @@ async function createSafetyPauseHarness(options = {}) {
     brokerState,
     state,
   })
-  options.onEngineCreated?.({ engine, state, brokerState })
+  options.onEngineCreated?.({
+    engine,
+    state,
+    brokerState,
+  })
   const setupBookResult = options.skipInitialBookTicker
-    ? { ok: true, data: { skipped: true } }
+    ? {
+      ok: true,
+      data: {
+        skipped: true,
+      },
+    }
     : await engine.processBookTicker({
       symbol: "DOGEUSDT",
       bookTicker: {
