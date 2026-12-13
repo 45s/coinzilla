@@ -286,3 +286,47 @@ test("retains unresolved order identity after an incomplete shutdown and retries
   assert.equal(cancellationAttempts, 2)
   assert.equal(order.status, "CANCELED")
 })
+
+
+test("attempts every owned-order cancellation and reconciliation operation even when an earlier operation fails", async () => {
+  const calls = []
+  const context = createContext()
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
+    calls.push("cancel-buys")
+    return {
+      ok: false,
+      errors: [Object.assign(new Error("BUY cancellation outcome unknown"), {
+        code: "CANCELLATION_OUTCOME_UNKNOWN",
+        unresolvedOrders: [{
+          clientOrderId: "unresolved-buy",
+          brokerOrderId: "exchange-buy-1",
+          status: "OPEN",
+        }],
+      })],
+    }
+  }
+  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
+    calls.push("cancel-sells")
+    return { ok: true }
+  }
+  context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
+    calls.push("reconcile")
+    return { ok: true }
+  }
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.deepEqual(error.unresolvedOrders, [{
+        clientOrderId: "unresolved-buy",
+        brokerOrderId: "exchange-buy-1",
+        status: "OPEN",
+      }])
+      assert.equal(error.failures[0].code, "CANCELLATION_OUTCOME_UNKNOWN")
+      return true
+    },
+  )
+
+  assert.deepEqual(calls, ["cancel-buys", "cancel-sells", "reconcile"])
+})
