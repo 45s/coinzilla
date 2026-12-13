@@ -291,7 +291,7 @@
       "test/scenarios/conservative/sell/ada-recovery.scenario.test.js",
       "test/scenarios/conservative/sell/ada-recovery-dsr.scenario.test.js",
       "test/scenarios/conservative/sell/ada-full-cycle-dsr.scenario.test.js",
-      "src/strategies/coin-grabber/aggressive/bootstrap/create-aggressive-shutdown-participant.test.js",
+      "src/strategies/coin-grabber/aggressive/bootstrap/create-shutdown-participant.test.js",
       "src/strategies/coin-grabber/aggressive/domain/grid-runtime-state.test.js",
       "src/strategies/coin-grabber/aggressive/domain/resolve-sell-fill-allocations.test.js",
       "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.test.js",
