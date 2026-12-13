@@ -345,7 +345,7 @@ function getUnownedSellOrders({ state, orders } = {}) {
   })
 }
 
-async function getOwnedSellShutdownMarketId({
+function getOwnedSellShutdownMarketId({
   state,
   symbol,
   unresolvedOrders,
@@ -439,6 +439,101 @@ async function cancelOwnedSellScopes({ dependencies, symbol, marketId, attempts 
   }
 }
 
+
+function createOwnedSellSetupFailure({ state, symbol, unresolvedOrders, attempts, missingPort } = {}) {
+  return createOwnedSellShutdownFailure({
+    symbol,
+    unresolvedOrders: unresolvedOrders.map((order) =>
+      snapshotOwnedSellOrder({
+        state,
+        order,
+        symbol,
+      })),
+    attempts: [
+      ...attempts,
+      {
+        operation: missingPort ? "cancellationPortsUnavailable" : "marketMetadataUnavailable",
+        reason: missingPort
+          ? "OWNED_SELL_CANCELLATION_UNAVAILABLE"
+          : "OWNED_SELL_MARKET_METADATA_UNAVAILABLE",
+      },
+    ],
+  })
+}
+
+function createUnownedSellFailure({ state, symbol, unownedOrders } = {}) {
+  return createOwnedSellShutdownFailure({
+    symbol,
+    unresolvedOrders: unownedOrders.map((order) =>
+      snapshotOwnedSellOrder({
+        state,
+        order,
+        symbol,
+      })),
+    attempts: [{
+      operation: "ownershipResolution",
+      reason: "ORDER_OWNERSHIP_UNPROVEN",
+    }],
+  })
+}
+
+function createRemainingSellFailure({ state, symbol, remaining, attempts } = {}) {
+  return createOwnedSellShutdownFailure({
+    symbol,
+    unresolvedOrders: remaining.map((order) =>
+      snapshotOwnedSellOrder({
+        state,
+        order,
+        symbol,
+      })),
+    attempts,
+  })
+}
+
+async function completeOwnedSellShutdown({ dependencies, symbol, marketId, attempts, unownedOrders } = {}) {
+  const { state } = dependencies
+  const failures = unownedOrders.length > 0
+    ? [createUnownedSellFailure({
+      state,
+      symbol,
+      unownedOrders,
+    })]
+    : []
+  const scopeResult = await cancelOwnedSellScopes({
+    dependencies,
+    symbol,
+    marketId,
+    attempts,
+  })
+  failures.push(...scopeResult.failures)
+  const remaining = getUnresolvedOwnedSellOrders({
+    state,
+    symbol,
+  })
+  if (remaining.length > 0 && failures.length === 0) {
+    failures.push(createRemainingSellFailure({
+      state,
+      symbol,
+      remaining,
+      attempts,
+    }))
+  }
+  if (failures.length > 0) {
+    return {
+      ok: false,
+      error: failures[0],
+    }
+  }
+  return {
+    ok: true,
+    data: {
+      symbol,
+      processedOrders: scopeResult.processedOrders,
+      attempts,
+    },
+  }
+}
+
 async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol } = {}) {
   const {
     state,
@@ -462,78 +557,22 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
   if (!marketId || missingPort) {
     return {
       ok: false,
-      error: createOwnedSellShutdownFailure({
+      error: createOwnedSellSetupFailure({
+        state,
         symbol,
-        unresolvedOrders: unresolvedOrders.map((order) =>
-          snapshotOwnedSellOrder({
-            state,
-            order,
-            symbol,
-          })),
-        attempts: [
-          ...attempts,
-          {
-            operation: missingPort ? "cancellationPortsUnavailable" : "marketMetadataUnavailable",
-            reason: missingPort
-              ? "OWNED_SELL_CANCELLATION_UNAVAILABLE"
-              : "OWNED_SELL_MARKET_METADATA_UNAVAILABLE",
-          },
-        ],
+        unresolvedOrders,
+        attempts,
+        missingPort,
       }),
     }
   }
-  const failures = unownedOrders.length > 0
-    ? [createOwnedSellShutdownFailure({
-      symbol,
-      unresolvedOrders: unownedOrders.map((order) =>
-        snapshotOwnedSellOrder({
-          state,
-          order,
-          symbol,
-        })),
-      attempts: [{
-        operation: "ownershipResolution",
-        reason: "ORDER_OWNERSHIP_UNPROVEN",
-      }],
-    })]
-    : []
-  const scopeResult = await cancelOwnedSellScopes({
+  return completeOwnedSellShutdown({
     dependencies,
     symbol,
     marketId,
     attempts,
+    unownedOrders,
   })
-  failures.push(...scopeResult.failures)
-  const remaining = getUnresolvedOwnedSellOrders({
-    state,
-    symbol,
-  })
-  if (remaining.length > 0 && failures.length === 0) {
-    failures.push(createOwnedSellShutdownFailure({
-      symbol,
-      unresolvedOrders: remaining.map((order) =>
-        snapshotOwnedSellOrder({
-          state,
-          order,
-          symbol,
-        })),
-      attempts,
-    }))
-  }
-  if (failures.length > 0) {
-    return {
-      ok: false,
-      error: failures[0],
-    }
-  }
-  return {
-    ok: true,
-    data: {
-      symbol,
-      processedOrders: scopeResult.processedOrders,
-      attempts,
-    },
-  }
 }
 
 async function cancelOwnedSellsForShutdown({ dependencies,
