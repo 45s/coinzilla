@@ -968,7 +968,10 @@ test("keeps the BUY gate active when pause fact persistence and publication fail
   assert.deepEqual(harness.engine.getPausedMarkets(), ["DOGEUSDT"])
   assert.deepEqual(harness.cancellationIds, [])
   assert.equal(raisedBlockers.length, 1)
-  await assertUnacknowledgedSafetyPauseSnapshot({ harness, buyOrder })
+  await assertUnacknowledgedSafetyPauseSnapshot({
+    harness,
+    buyOrder,
+  })
 })
 
 test("continues Legacy Position Reducer evaluation when the Conservative strategy is safety-paused", async () => {
