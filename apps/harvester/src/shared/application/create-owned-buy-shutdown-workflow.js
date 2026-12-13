@@ -254,7 +254,7 @@ async function cancelOwnedBuysForStrategy({
       reconcileOwnedOrders,
       attempts,
     })
-    unresolvedOrders = result.unresolvedOrders
+    ({ unresolvedOrders } = result)
     if (unresolvedOrders.length > 0) {
       lastObservedOrders = snapshotOwnedBuyOrders({
         orders: unresolvedOrders,
