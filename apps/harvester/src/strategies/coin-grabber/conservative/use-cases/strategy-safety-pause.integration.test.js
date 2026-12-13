@@ -314,17 +314,20 @@ async function createSafetyPauseHarness(options = {}) {
     brokerState,
     state,
   })
-  const setupBookResult = await engine.processBookTicker({
-    symbol: "DOGEUSDT",
-    bookTicker: {
+  options.onEngineCreated?.({ engine, state, brokerState })
+  const setupBookResult = options.skipInitialBookTicker
+    ? { ok: true, data: { skipped: true } }
+    : await engine.processBookTicker({
       symbol: "DOGEUSDT",
-      bestBidPrice: "0.01",
-      bestBidQuantity: "1",
-      bestAskPrice: "1000",
-      bestAskQuantity: "1",
-      timestamp: 1,
-    },
-  })
+      bookTicker: {
+        symbol: "DOGEUSDT",
+        bestBidPrice: "0.01",
+        bestBidQuantity: "1",
+        bestAskPrice: "1000",
+        bestAskQuantity: "1",
+        timestamp: 1,
+      },
+    })
   return {
     ...brokerState,
     engine,
@@ -430,12 +433,7 @@ async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
         orders: [buyOrder],
       }),
     },
-    strategyPolicy: {
-      ...conservativeStrategyPolicy,
-      evaluate: () => {
-        throw new Error("forced strategy evaluation failure")
-      },
-    },
+    skipInitialBookTicker: true,
     cancelThrow: true,
     onOperationalStateStrategyMarketPaused: async ({ symbol, reason }) => {
       pauseFacts.push({
@@ -637,6 +635,9 @@ async function createStrategyEvaluationFailurePauseHarness() {
       events,
       diagnostics: cancellationStartDiagnostics,
     }),
+    onEngineCreated: ({ engine }) => {
+      harnessRef.current = { engine }
+    },
     eventPublisher: makeEventPublisher({ events }),
   })
   harness.cancellationStartDiagnostics = cancellationStartDiagnostics
