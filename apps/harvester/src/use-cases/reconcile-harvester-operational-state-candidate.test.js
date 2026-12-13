@@ -318,8 +318,16 @@ test("rejects each missing candidate-reconciliation capability before reading du
       records: factRecords,
       validateStrategySubmissionOwnership,
     }),
-    reconcileOwnedOrders: async () => ({ ok: true, data: { ready: true } }),
-    getRecoveredState: async () => ({ ok: true, data: {} }),
+    reconcileOwnedOrders: async () => ({
+      ok: true,
+      data: {
+        ready: true,
+      },
+    }),
+    getRecoveredState: async () => ({
+      ok: true,
+      data: {},
+    }),
     strategyReplayAdapters,
   }
   const invalidOptions = [

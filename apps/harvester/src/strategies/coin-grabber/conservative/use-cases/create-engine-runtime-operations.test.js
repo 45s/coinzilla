@@ -143,10 +143,32 @@ nodeTest("invalidates shutdown safety for BUY cancellation and recovery SELL rec
   assert.deepEqual(
     calls,
     [
-      ["invalidate", { symbol: "ADAUSDT", reason: "OWNED_BUY_CANCELLATION" }],
-      ["cancel", { symbol: "ADAUSDT" }],
-      ["invalidate", { symbols: ["DOGEUSDT"], reason: "RECOVERY_SELL_RECONCILIATION" }],
-      ["recovery-sell", { symbols: ["DOGEUSDT"] }],
+      [
+        "invalidate",
+        {
+          symbol: "ADAUSDT",
+          reason: "OWNED_BUY_CANCELLATION",
+        },
+      ],
+      [
+        "cancel",
+        {
+          symbol: "ADAUSDT",
+        },
+      ],
+      [
+        "invalidate",
+        {
+          symbols: ["DOGEUSDT"],
+          reason: "RECOVERY_SELL_RECONCILIATION",
+        },
+      ],
+      [
+        "recovery-sell",
+        {
+          symbols: ["DOGEUSDT"],
+        },
+      ],
     ],
     "Each shutdown mutation must invalidate its matching safety proof before it runs.",
   )

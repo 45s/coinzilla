@@ -74,9 +74,14 @@ test("accounts Aggressive SELL allocations and records the execution only after 
     recordSellExecutionFill: ({ fill }) => calls.push(["record-sell", fill.id]),
   })
   const result = await adapter.applyExecutionFill({
-    fill: { side: "SELL", id: "sell-fill-1" },
+    fill: {
+      side: "SELL",
+      id: "sell-fill-1",
+    },
     order: {},
-    ownership: { inventoryLotId: "lot-1" },
+    ownership: {
+      inventoryLotId: "lot-1",
+    },
   })
   assert.equal(result.ok, true, "The SELL accounting commit must be returned unchanged.")
   assert.deepEqual(calls, [["account", [{ inventoryLotId: "lot-1" }]], ["record-sell", "sell-fill-1"]],
