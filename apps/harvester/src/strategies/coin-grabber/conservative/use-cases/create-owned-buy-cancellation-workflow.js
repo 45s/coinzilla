@@ -332,7 +332,9 @@ async function validateOwnedBuyCancellationResponse({ context, order, result, re
     })
     return {
       ...failure,
-      pauseReason: result?.cancellationOutcome === "NOT_SENT"
+      pauseReason: result?.cancellationOutcome === "NOT_SENT" ||
+        result?.outcome === "NOT_SENT" ||
+        result?.data?.outcome === "NOT_SENT"
         ? `${reasonPrefix}_BUY_CANCELLATION_NOT_SENT`
         : `${reasonPrefix}_BUY_CANCELLATION_UNCONFIRMED`,
     }
