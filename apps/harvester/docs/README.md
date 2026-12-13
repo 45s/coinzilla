@@ -14,6 +14,8 @@ This is the entry point for Harvester-specific documentation. Repository-wide ru
 
 ## Start here
 
+- [Persistence architecture](persistence/architecture.md) — provider profiles, capability matrix, data ownership, degraded states and safe Ledger provider migration.
+
 - [Harvester test-support layout](../test-support/README.md) — ownership and location rules for shared test helpers and scenario-runner worker fixtures.
 
 - [Repository test scenario catalog](../../../docs/testing/SCENARIO_CATALOG.md) — cross-workspace human-readable scenarios with business inputs/outputs, subcases, implementation links, and named test mappings.

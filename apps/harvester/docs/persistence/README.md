@@ -1,12 +1,14 @@
 # Harvester ordinary persistence
 
-## Trading-session history input boundary
+> Provider selection, capability requirements, bounded-context inventory and Ledger provider migration are documented in the [persistence architecture guide](./architecture.md).
+
+## Dormant trading-session history input boundary
 
 The createTradingSession use case is the application boundary for creating the ordinary process-session history record. It validates and canonicalizes buildProvenance through the application-owned mapTradingSessionInput mapper before the domain record is sent to the repository port.
 
 The mapper accepts only the bounded provenance contract: application/version/process identity and the allowlisted Git source fields. It canonicalizes Git SHAs, validates canonical UTC commit timestamps and metadata-source states, and drops unknown or secret-bearing properties such as API keys and free-form commit messages. The domain factory remains responsible for session identity, configured markets and lifecycle invariants; it receives provenance that has already crossed the application validation boundary.
 
-The repository record remains schema version 1 with the same buildProvenance field shape. This responsibility move requires no database migration and does not change the observer's best-effort history role or trading-readiness authority. The application mapper unit tests and use-case persistence-port tests cover normalization, unavailable Git metadata, malformed input rejection before writes, and secret-field exclusion.
+The repository record remains schema version 1 with the same buildProvenance field shape. The repository and observer are not currently wired into runtime startup; this is a dormant, tested application boundary, not an active persistence profile. Any reactivation must go through the central persistence composition and capability registry. The application mapper unit tests and use-case persistence-port tests cover normalization, unavailable Git metadata, malformed input rejection before writes, and secret-field exclusion.
 
 ## Session-scoped runtime errors (#1650) — COMPLETE
 
@@ -24,11 +26,11 @@ Merged [PR #1650](https://github.com/45s/coinzilla/pull/1650) adds the versioned
 
 **Relational implementation:** Phases 1/2 are complete in merged [PR #1555](https://github.com/45s/coinzilla/pull/1555); Phase 3 is complete in merged [PR #1557](https://github.com/45s/coinzilla/pull/1557). The merged implementation and its documented coverage limitations are described below.
 
-## MongoDB-backed Ledger execution history
+## Provider-neutral Ledger execution history
 
-The separate [Ledger persistence contract](./ledger.md) documents the optional MongoDB collections, account/environment identity, immutable execution facts, idempotent broker-history import, fee-aware weighted-average accounting, and operational failure behavior. Configure it with `HARVESTER_LEDGER_MONGODB_URI`; the default database is `coinzilla_ledger`. It uses the provider-neutral `@coinzilla/db` CRUD API and the existing MongoDB provider. Application schemas and Ledger repositories remain owned by Harvester; `packages/db` contains no trading or Ledger concepts.
+The separate [Ledger persistence contract](./ledger.md) documents the optional provider-neutral collections, account/environment identity, immutable execution facts, idempotent broker-history import, fee-aware weighted-average accounting, and operational failure behavior. MongoDB remains the default provider; configure it with `HARVESTER_LEDGER_MONGODB_URI` and the default database `coinzilla_ledger`. SQLite is an explicit alternative selected with `HARVESTER_LEDGER_PERSISTENCE_PROVIDER=sqlite`; it uses an isolated `ledger.db` beside (not inside or instead of) the trading-history `harvester.db`. Both providers use the same `@coinzilla/db` CRUD API and Harvester-owned Ledger repositories.
 
-MongoDB is optional to trading startup. If it is missing or unavailable, the local Ledger endpoints return HTTP 503 and do not present an empty result as a successful import. The Ledger import is a read-only history scan and does not submit or cancel orders. The independent storage-health endpoint verifies CRUD against a disposable record in `ledger_health_probes`, removes that record, then checks business-collection presence; failures include structured, redacted Harvester logs and never expose raw driver details to the Dashboard. Synchronization outcomes, unexpected broker-history exceptions, failure-status persistence errors, accounting projection failures and valuation failures also emit structured diagnostics. The health probe does not write to Ledger business collections or alter trading readiness. This is independent of the existing SQLite order/fill projection and of the current-process trading P0.
+Ledger persistence is optional to trading startup. If the selected provider is not configured or unavailable, the local Ledger endpoints return HTTP 503 and do not present an empty result as a successful import. The Ledger import is a read-only history scan and does not submit or cancel orders. The independent storage-health endpoint verifies CRUD against a disposable record in `ledger_health_probes`, removes that record, then checks business-collection presence; failures include structured, redacted Harvester logs and never expose raw driver details to the Dashboard. Synchronization outcomes, unexpected broker-history exceptions, failure-status persistence errors, accounting projection failures and valuation failures also emit structured diagnostics. The health probe does not write to Ledger business collections or alter trading readiness. Provider switching and the offline migration/rollback procedure are documented in the [persistence architecture guide](./architecture.md#data-migration-and-provider-switching).
 
 ## Relational history startup failure diagnostics — issue #1854
 
@@ -46,7 +48,7 @@ The relational preparation failure is logged once at its owning fallback boundar
 
 The exact cause of an individual startup failure must be established from that run's original diagnostic; a synthetic duplicate-identity migration failure is not proof that another database failed for the same reason.
 
-## 0. Export the complete SQLite database as JSON
+## 0. Export the complete trading-history SQLite database as JSON
 
 Use the read-only maintenance command when you need to inspect every stored record outside the database viewer.
 
@@ -59,7 +61,7 @@ pnpm run db:export live
 
 Pass exactly one environment argument: `testnet` or `live`. The command uses Harvester's existing database-path resolver, including the optional `HARVESTER_DATABASE_DIRECTORY` override. It never infers the environment from `NODE_ENV` or silently defaults to either database.
 
-The output is written beside the selected database as `database-dump.json`:
+The output is written beside the selected trading-history database as `database-dump.json`. This export covers `harvester.db`; it does not include the separate Ledger SQLite file `ledger.db`:
 
 - TESTNET: `apps/harvester/data/testnet/database-dump.json`
 - LIVE: `apps/harvester/data/production/database-dump.json`
@@ -200,7 +202,7 @@ The sync runs after market metadata initialization and before trading-engine act
 
 Explicit exclusions remain: account-wide/delisted-market completeness, account snapshots as a history source, strategy-cycle lifecycle, PnL/analytics, equity snapshots, drawdown, process-restart restoration/adoption, Journal replay, new providers, a `sessions` table, or a trading-authoritative error ledger. The separate `runtime_errors` table is diagnostic-only. No broker order mutation, TESTNET/LIVE trading activity, Journal semantics, ADR-0001, or `packages/db` changes are part of this phase.
 
-## 7. Persistence lifecycle
+## 7. Relational trading-history persistence lifecycle (SQLite)
 
 The flow below is illustrative; source code and the contracts above remain authoritative.
 

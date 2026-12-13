@@ -1,4 +1,5 @@
 import { OrderHistoryPersistenceError } from "./order-history-persistence-error.js"
+import { createPersistenceLifecycle } from "./architecture/persistence-lifecycle.js"
 
 function reportCloseFailure({ logger, error, stage } = {}) {
   try {
@@ -72,36 +73,54 @@ export async function closeHarvesterPersistence({
   relationalDatabase,
   logger,
 } = {}) {
-  const errors = []
-  errors.push(...await closeObserver({
-    observer,
-    logger,
-    stage: "legacy-observer-close",
-  }))
-  errors.push(...await closeObserver({
-    observer: relationalOrderObserver,
-    logger,
-    stage: "relational-order-observer-close",
-  }))
-  errors.push(...await closeObserver({
-    observer: fillObserver,
-    logger,
-    stage: "fill-observer-close",
-  }))
-  errors.push(...await closeObserver({
-    observer: runtimeErrorObserver,
-    logger,
-    stage: "runtime-error-observer-close",
-  }))
-  errors.push(...await closeDatabase({
-    database,
-    logger,
-    stage: "legacy-database-close",
-  }))
-  errors.push(...await closeDatabase({
-    database: relationalDatabase,
-    logger,
-    stage: "relational-database-close",
-  }))
-  return errors
+  const lifecycle = createPersistenceLifecycle()
+  lifecycle.register({
+    name: "relational-database",
+    close: () => closeDatabase({
+      database: relationalDatabase,
+      logger,
+      stage: "relational-database-close",
+    }),
+  })
+  lifecycle.register({
+    name: "legacy-database",
+    close: () => closeDatabase({
+      database,
+      logger,
+      stage: "legacy-database-close",
+    }),
+  })
+  lifecycle.register({
+    name: "runtime-error-observer",
+    close: () => closeObserver({
+      observer: runtimeErrorObserver,
+      logger,
+      stage: "runtime-error-observer-close",
+    }),
+  })
+  lifecycle.register({
+    name: "fill-observer",
+    close: () => closeObserver({
+      observer: fillObserver,
+      logger,
+      stage: "fill-observer-close",
+    }),
+  })
+  lifecycle.register({
+    name: "relational-order-observer",
+    close: () => closeObserver({
+      observer: relationalOrderObserver,
+      logger,
+      stage: "relational-order-observer-close",
+    }),
+  })
+  lifecycle.register({
+    name: "legacy-order-observer",
+    close: () => closeObserver({
+      observer,
+      logger,
+      stage: "legacy-observer-close",
+    }),
+  })
+  return lifecycle.closeAll()
 }

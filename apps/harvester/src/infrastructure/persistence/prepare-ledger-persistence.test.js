@@ -133,7 +133,7 @@ it("keeps Harvester startup available when MongoDB connection fails", async () =
   assert.equal(result.code, "LEDGER_MONGODB_UNAVAILABLE", "The persistence failure must expose a stable safe Ledger error code instead of the provider-specific driver code.")
   assert.equal(database.calls.closed, true, "A failed MongoDB connection must close its partial resource.")
   const status = await result.getStorageStatus()
-  assert.equal(status.state, "unavailable", "A failed initial connection must remain explicitly unavailable.")
+  assert.equal(status.state, "initialization_failed", "A failed initial connection must remain explicitly uninitialized.")
   assert.equal(status.errorCode, "LEDGER_MONGODB_UNAVAILABLE", "A safe stable code must be returned instead of the raw driver error.")
 })
 
@@ -447,4 +447,28 @@ it("allows bounded MongoDB cleanup to complete when Atlas write latency exceeds 
   assert.equal(status.state, "connected", "A successful delete taking longer than the old 500ms cleanup limit must not be misreported as a MongoDB outage.")
   assert.equal(records.size, 0, "The delayed cleanup must still remove the disposable health record.")
   assert.equal(operations.at(-1)[0], "delete", "The successful probe must finish by deleting its disposable record.")
+})
+
+it("closes a partially initialized Ledger database through the persistence lifecycle", async () => {
+  const calls = { connected: false, closed: false }
+  const database = {
+    state: "open",
+    async connect() {
+      calls.connected = true
+    },
+    async close() {
+      calls.closed = true
+      this.state = "closed"
+    },
+  }
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+    logger: { info() {}, error() {} },
+  })
+  assert.equal(calls.connected, true)
+  assert.equal(calls.closed, true)
+  assert.equal(result.available, false)
+  assert.equal(result.state, "initialization_failed")
 })

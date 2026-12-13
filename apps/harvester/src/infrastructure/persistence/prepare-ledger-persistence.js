@@ -1,8 +1,17 @@
 import { randomUUID } from "node:crypto"
-import { createDatabase, createMongoProvider } from "@coinzilla/db"
+import { basename } from "node:path"
+import { createDatabase, createMongoProvider, createSqliteProvider } from "@coinzilla/db"
 import { defaultLogger, SystemCustomError } from "@coinzilla/utils"
 import { createLedgerExecutionRepository } from "./ledger-execution-repository.js"
 import { createLedgerHistoryRepositories } from "./ledger-history-repositories.js"
+import { assertLedgerExecutionRepository } from "../../application/ports/ledger-execution-repository.js"
+import { assertLedgerOrderHistoryRepository } from "../../application/ports/ledger-order-history-repository.js"
+import { assertLedgerHistoryCursorRepository } from "../../application/ports/ledger-history-cursor-repository.js"
+import { resolveLedgerSqliteFilename } from "./resolve-ledger-sqlite-filename.js"
+import { resolveHarvesterPersistenceConfig } from "./architecture/persistence-config.js"
+import { createHarvesterPersistenceProvider } from "./architecture/persistence-registry.js"
+import { createPersistenceLifecycle } from "./architecture/persistence-lifecycle.js"
+import { createPersistenceHealthStatus } from "./architecture/persistence-health.js"
 
 const HEALTH_COLLECTION = "ledger_health_probes"
 const HEALTH_CLEANUP_TIMEOUT_MS = 4_000
@@ -13,26 +22,28 @@ const LEDGER_COLLECTIONS = Object.freeze([
   ["syncStatuses", "ledger_sync_status"],
 ])
 
-function resolveHealthProbeErrorCode({ operation, code } = {}) {
+function resolveHealthProbeErrorCode({ operation, code, providerName = "mongodb" } = {}) {
   if (code) {
     return code
   }
   if (operation === "delete") {
-    return "LEDGER_MONGODB_HEALTH_PROBE_CLEANUP_FAILED"
+    return `LEDGER_${providerName.toUpperCase()}_HEALTH_PROBE_CLEANUP_FAILED`
   }
-  return "LEDGER_MONGODB_HEALTH_PROBE_FAILED"
+  return `LEDGER_${providerName.toUpperCase()}_HEALTH_PROBE_FAILED`
 }
 
-class LedgerMongoHealthProbeError extends SystemCustomError {
-  constructor({ operation, cause, code } = {}) {
-    super(`Ledger MongoDB health probe ${operation} operation failed.`, {
+class LedgerStorageHealthProbeError extends SystemCustomError {
+  constructor({ operation, cause, code, providerName = "mongodb" } = {}) {
+    super(`Ledger ${providerName === "mongodb" ? "MongoDB" : "SQLite"} health probe ${operation} operation failed.`, {
       code: resolveHealthProbeErrorCode({
         operation,
         code,
+        providerName,
       }),
       context: {
         operation,
         collection: HEALTH_COLLECTION,
+        providerName,
       },
       cause,
     })
@@ -40,14 +51,37 @@ class LedgerMongoHealthProbeError extends SystemCustomError {
   }
 }
 
-function unavailable({ code, state, databaseName = null, cause } = {}) {
+function unavailable({
+  code,
+  state,
+  databaseName = null,
+  cause,
+  providerName = null,
+  persistenceComposition,
+  required = false,
+} = {}) {
+  const health = persistenceComposition?.reportHealth("ledger", {
+    state,
+    code,
+    databaseName,
+  }) ?? createPersistenceHealthStatus({
+    profile: "ledger",
+    provider: providerName ?? "mongodb",
+    state,
+    required,
+    code,
+    databaseName,
+  })
   return Object.freeze({
     available: false,
     code,
+    provider: providerName,
+    state,
+    health,
     ...(cause === undefined ? {} : { cause }),
     getStorageStatus: async () => Object.freeze({
-      state,
-      configured: state !== "not_configured",
+      ...health,
+      configured: !["not_configured", "disabled"].includes(state),
       databaseName,
       checkedAt: new Date().toISOString(),
       latencyMs: null,
@@ -59,7 +93,7 @@ function unavailable({ code, state, databaseName = null, cause } = {}) {
 }
 
 function redactDiagnosticText(value) {
-  return String(value ?? "Unknown MongoDB error")
+  return String(value ?? "Unknown Ledger provider error")
     .replace(/mongodb(?:\+srv)?:\/\/[^\s"'<>]+/gi, "[REDACTED_MONGODB_URI]")
     .replace(/((?:password|passwd|pwd|token|secret)=)[^&\s]+/gi, "$1[REDACTED]")
 }
@@ -87,16 +121,16 @@ function describeErrorChain(error) {
   return Object.freeze(chain)
 }
 
-function logHealthFailure({ logger, error, operation, databaseName, latencyMs } = {}) {
+function logHealthFailure({ logger, error, operation, databaseName, latencyMs, providerName = "mongodb" } = {}) {
   try {
     logger?.error?.({
-      message: "Ledger MongoDB CRUD health probe failed",
-      component: "ledger-mongodb-health",
+      message: `Ledger ${providerName === "mongodb" ? "MongoDB" : "SQLite"} CRUD health probe failed`,
+      component: `ledger-${providerName}-health`,
       operation: error?.operation ?? operation,
       databaseName,
       latencyMs,
       errorName: error?.name ?? "Error",
-      errorCode: error?.code ?? "LEDGER_MONGODB_HEALTH_CHECK_FAILED",
+      errorCode: error?.code ?? `LEDGER_${providerName.toUpperCase()}_HEALTH_CHECK_FAILED`,
       causeChain: describeErrorChain(error),
     })
   } catch {
@@ -104,11 +138,11 @@ function logHealthFailure({ logger, error, operation, databaseName, latencyMs } 
   }
 }
 
-function logHealthSuccess({ logger, databaseName, latencyMs, collections } = {}) {
+function logHealthSuccess({ logger, databaseName, latencyMs, collections, providerName = "mongodb" } = {}) {
   try {
     logger?.info?.({
-      message: "Ledger MongoDB CRUD health probe succeeded",
-      component: "ledger-mongodb-health",
+      message: `Ledger ${providerName === "mongodb" ? "MongoDB" : "SQLite"} CRUD health probe succeeded`,
+      component: `ledger-${providerName}-health`,
       operation: "create-read-update-read-delete",
       databaseName,
       latencyMs,
@@ -120,10 +154,10 @@ function logHealthSuccess({ logger, databaseName, latencyMs, collections } = {})
   }
 }
 
-function createHealthProbeRecord({ id } = {}) {
+function createHealthProbeRecord({ id, providerName = "mongodb" } = {}) {
   return {
     id,
-    kind: "ledger-mongodb-health-probe",
+    kind: `ledger-${providerName}-health-probe`,
     status: "created",
     createdAt: new Date().toISOString(),
   }
@@ -142,7 +176,7 @@ async function verifyCreatedHealthProbeRecord({ database, id } = {}) {
     id,
   })
   if (stored?.id !== id || stored.status !== "created") {
-    throw new TypeError("MongoDB health probe could not read its created record")
+    throw new TypeError("Ledger storage health probe could not read its created record")
   }
 }
 
@@ -156,7 +190,7 @@ async function updateHealthProbeRecord({ database, id } = {}) {
     },
   })
   if (updated?.id !== id || updated.status !== "updated") {
-    throw new TypeError("MongoDB health probe update returned an invalid record")
+    throw new TypeError("Ledger storage health probe update returned an invalid record")
   }
 }
 
@@ -166,12 +200,12 @@ async function verifyUpdatedHealthProbeRecord({ database, id } = {}) {
     id,
   })
   if (stored?.id !== id || stored.status !== "updated") {
-    throw new TypeError("MongoDB health probe could not verify its updated record")
+    throw new TypeError("Ledger storage health probe could not verify its updated record")
   }
 }
 
 function createHealthOperationTimeoutError(operation) {
-  const error = new Error(`Ledger MongoDB health probe ${operation} operation timed out`)
+  const error = new Error(`Ledger storage health probe ${operation} operation timed out`)
   error.operation = operation
   return error
 }
@@ -204,22 +238,23 @@ async function deleteHealthProbeRecord({ database, id, created } = {}) {
     id,
   })
   if (created && deleted !== true) {
-    throw new Error("MongoDB health probe record was not removed during cleanup")
+    throw new Error("Ledger storage health probe record was not removed during cleanup")
   }
 }
 
-function createCleanupFailure({ probeError, cleanupError } = {}) {
+function createCleanupFailure({ probeError, cleanupError, providerName = "mongodb" } = {}) {
   if (!probeError) {
     return cleanupError
   }
   if (!cleanupError) {
     return probeError
   }
-  return new LedgerMongoHealthProbeError({
+  return new LedgerStorageHealthProbeError({
     operation: "delete",
+    providerName,
     cause: new AggregateError(
       [probeError, cleanupError],
-      "MongoDB health probe and disposable record cleanup both failed",
+      "Ledger storage health probe and disposable record cleanup both failed",
       { cause: probeError },
     ),
   })
@@ -270,7 +305,7 @@ async function cleanupHealthProbeRecord({ database, id, created } = {}) {
   })
 }
 
-async function runCrudProbe({ database, deadline, onOperation } = {}) {
+async function runCrudProbe({ database, deadline, onOperation, providerName = "mongodb" } = {}) {
   const id = `ledger-health-${randomUUID()}`
   let created = false
   let probeError
@@ -287,12 +322,12 @@ async function runCrudProbe({ database, deadline, onOperation } = {}) {
       deadline,
       action: () => createHealthProbeRecordInDatabase({
         database,
-        record: createHealthProbeRecord({ id }),
+        record: createHealthProbeRecord({ id, providerName }),
       }),
     })
     created = true
     if (createdRecord?.id !== id || createdRecord.status !== "created") {
-      throw new TypeError("MongoDB health probe create returned an invalid record")
+      throw new TypeError("Ledger storage health probe create returned an invalid record")
     }
     await executeRemainingCrudProbeSteps({
       database,
@@ -301,9 +336,10 @@ async function runCrudProbe({ database, deadline, onOperation } = {}) {
       onOperation: reportOperation,
     })
   } catch (cause) {
-    probeError = new LedgerMongoHealthProbeError({
+    probeError = new LedgerStorageHealthProbeError({
       operation: cause?.operation ?? operation,
       cause,
+      providerName,
     })
   } finally {
     try {
@@ -314,15 +350,17 @@ async function runCrudProbe({ database, deadline, onOperation } = {}) {
         created,
       })
     } catch (cause) {
-      cleanupError = new LedgerMongoHealthProbeError({
+      cleanupError = new LedgerStorageHealthProbeError({
         operation: "delete",
         cause,
+        providerName,
       })
     }
   }
   const error = createCleanupFailure({
     probeError,
     cleanupError,
+    providerName,
   })
   if (error) {
     throw error
@@ -343,14 +381,14 @@ async function readLedgerCollectionPresence({ database, deadline, onOperation } 
       }),
     })
     if (!Array.isArray(records)) {
-      throw new TypeError("Ledger MongoDB health probe returned an invalid collection result")
+      throw new TypeError("Ledger storage health probe returned an invalid collection result")
     }
     collections.push([name, records.length > 0])
   }
   return Object.freeze(Object.fromEntries(collections))
 }
 
-function createStorageStatusReader({ database, databaseName, timeoutMs, logger } = {}) {
+function createStorageStatusReader({ database, databaseName, timeoutMs, logger, providerName = "mongodb", persistenceComposition, required = false } = {}) {
   return async function getStorageStatus() {
     const checkedAt = new Date().toISOString()
     const startedAt = Date.now()
@@ -360,6 +398,7 @@ function createStorageStatusReader({ database, databaseName, timeoutMs, logger }
       await runCrudProbe({
         database,
         deadline,
+        providerName,
         onOperation: (nextOperation) => {
           operation = nextOperation
         },
@@ -377,9 +416,26 @@ function createStorageStatusReader({ database, databaseName, timeoutMs, logger }
         databaseName,
         latencyMs,
         collections,
+        providerName,
+      })
+      const health = persistenceComposition?.reportHealth("ledger", {
+        state: "connected",
+        checkedAt,
+        latencyMs,
+        databaseName,
+        collections,
+      }) ?? createPersistenceHealthStatus({
+        profile: "ledger",
+        provider: providerName,
+        required,
+        state: "connected",
+        checkedAt,
+        latencyMs,
+        databaseName,
+        collections,
       })
       return Object.freeze({
-        state: "connected",
+        ...health,
         configured: true,
         databaseName,
         checkedAt,
@@ -395,81 +451,215 @@ function createStorageStatusReader({ database, databaseName, timeoutMs, logger }
         operation,
         databaseName,
         latencyMs,
+        providerName,
+      })
+      const errorCode = `LEDGER_${providerName.toUpperCase()}_HEALTH_CHECK_FAILED`
+      const health = persistenceComposition?.reportHealth("ledger", {
+        state: "unavailable",
+        code: errorCode,
+        checkedAt,
+        latencyMs,
+        databaseName,
+      }) ?? createPersistenceHealthStatus({
+        profile: "ledger",
+        provider: providerName,
+        required,
+        state: "unavailable",
+        code: errorCode,
+        checkedAt,
+        latencyMs,
+        databaseName,
       })
       return Object.freeze({
-        state: "unavailable",
+        ...health,
         configured: true,
         databaseName,
         checkedAt,
         latencyMs,
         collections: null,
-        errorCode: "LEDGER_MONGODB_HEALTH_CHECK_FAILED",
+        errorCode,
       })
     }
   }
 }
 
 /**
- * Prepare the optional MongoDB-backed Ledger persistence resources.
+ * Prepare the optional provider-backed Ledger persistence resources.
  *
- * MongoDB is deliberately optional to Harvester trading startup. If it is
- * unavailable, Ledger endpoints can report the exact unavailable state while
+ * The selected adapter is optional to Harvester trading startup. If it is
+ * unavailable, Ledger endpoints report the exact unavailable state while
  * existing trading runtime and persistence continue independently.
  */
 export async function prepareLedgerPersistence({
   env = process.env,
+  tradingMode = env.TRADING_MODE,
+  persistenceConfig,
+  persistenceComposition,
   createDatabase: createDatabaseFactory = createDatabase,
   createMongoProvider: createMongoProviderFactory = createMongoProvider,
+  createSqliteProvider: createSqliteProviderFactory = createSqliteProvider,
   healthCheckTimeoutMs = 4_000,
   logger = defaultLogger,
 } = {}) {
-  const uri = env.HARVESTER_LEDGER_MONGODB_URI
-  if (typeof uri !== "string" || uri.trim() === "") {
+  const profile = persistenceComposition?.profiles.ledger
+    ?? persistenceConfig?.ledger
+    ?? resolveHarvesterPersistenceConfig({ env }).ledger
+  if (!profile.enabled) {
     return unavailable({
-      code: "LEDGER_MONGODB_NOT_CONFIGURED",
-      state: "not_configured",
+      code: "LEDGER_PERSISTENCE_DISABLED",
+      state: "disabled",
+      providerName: profile.provider,
+      persistenceComposition,
+      required: profile.required,
     })
   }
-  const databaseName = env.HARVESTER_LEDGER_MONGODB_DATABASE ?? "coinzilla_ledger"
+
+  const providerName = profile.provider
+  let databaseName
   let database
+  const lifecycle = createPersistenceLifecycle()
   try {
-    const provider = createMongoProviderFactory({
-      uri,
-      databaseName,
-    })
+    let provider
+    if (providerName === "mongodb") {
+      const uri = env.HARVESTER_LEDGER_MONGODB_URI
+      if (typeof uri !== "string" || uri.trim() === "") {
+        return unavailable({
+          code: "LEDGER_MONGODB_NOT_CONFIGURED",
+          state: "not_configured",
+          providerName,
+          persistenceComposition,
+          required: profile.required,
+        })
+      }
+      databaseName = env.HARVESTER_LEDGER_MONGODB_DATABASE ?? "coinzilla_ledger"
+      const providerFactory = persistenceComposition?.createProvider
+        ?? ((input) => createHarvesterPersistenceProvider({
+          ...input,
+          profile,
+        }))
+      provider = providerFactory({
+        profileName: "ledger",
+        factories: {
+          mongodb: () => createMongoProviderFactory({
+            uri,
+            databaseName,
+          }),
+        },
+      })
+    } else if (providerName === "sqlite") {
+      if (tradingMode !== "testnet" && tradingMode !== "live") {
+        throw Object.assign(
+          new TypeError("TRADING_MODE must be explicitly testnet or live for Ledger SQLite persistence"),
+          { code: "LEDGER_SQLITE_TRADING_MODE_INVALID" },
+        )
+      }
+      const filename = await resolveLedgerSqliteFilename({
+        tradingMode,
+        env,
+      })
+      databaseName = basename(filename)
+      const providerFactory = persistenceComposition?.createProvider
+        ?? ((input) => createHarvesterPersistenceProvider({
+          ...input,
+          profile,
+        }))
+      provider = providerFactory({
+        profileName: "ledger",
+        factories: {
+          sqlite: () => createSqliteProviderFactory({
+            filename,
+            timeout: 5_000,
+          }),
+        },
+      })
+    } else {
+      throw Object.assign(
+        new TypeError(`Unsupported Ledger persistence provider: ${providerName}`),
+        { code: "HARVESTER_PERSISTENCE_PROVIDER_UNSUPPORTED" },
+      )
+    }
+
     database = createDatabaseFactory({ provider })
-    await database.connect()
-    const executionRepository = createLedgerExecutionRepository({
-      database,
+    lifecycle.register({
+      name: "ledger-database",
+      close: async () => {
+        if (database.state !== "closed") {
+          await database.close()
+        }
+      },
     })
-    const repositories = createLedgerHistoryRepositories({
-      database,
+    await database.connect()
+    const executionRepository = assertLedgerExecutionRepository({
+      repository: createLedgerExecutionRepository({ database }),
+    })
+    const repositories = createLedgerHistoryRepositories({ database })
+    const orderRepository = assertLedgerOrderHistoryRepository({
+      repository: repositories.orderRepository,
+    })
+    const cursorRepository = assertLedgerHistoryCursorRepository({
+      repository: repositories.cursorRepository,
     })
     const getStorageStatus = createStorageStatusReader({
       database,
       databaseName,
       timeoutMs: healthCheckTimeoutMs,
       logger,
+      providerName,
+      persistenceComposition,
+      required: profile.required,
+    })
+    const health = persistenceComposition?.reportHealth("ledger", {
+      state: "initializing",
+      databaseName,
+    }) ?? createPersistenceHealthStatus({
+      profile: "ledger",
+      provider: providerName,
+      required: profile.required,
+      state: "initializing",
+      databaseName,
     })
     return Object.freeze({
       available: true,
+      provider: providerName,
+      state: health.state,
+      health,
       executionRepository,
-      orderRepository: repositories.orderRepository,
-      cursorRepository: repositories.cursorRepository,
+      orderRepository,
+      cursorRepository,
       getStorageStatus,
-      close: async () => database.close(),
+      close: async () => {
+        const errors = await lifecycle.closeAll()
+        if (errors.length > 0) {
+          throw new AggregateError(errors, "Ledger persistence cleanup failed")
+        }
+      },
     })
   } catch (error) {
-    try {
-      await database?.close()
-    } catch {
-      // Preserve the original MongoDB preparation failure.
+    const cleanupErrors = await lifecycle.closeAll()
+    for (const cleanupError of cleanupErrors) {
+      logger?.error?.({
+        message: "Ledger persistence cleanup failed after provider preparation error.",
+        component: "ledger-persistence",
+        stage: "PREPARATION_CLEANUP",
+        error: describeProcessError(cleanupError),
+      })
     }
+    const stableCode = typeof error?.code === "string" &&
+      (error.code.startsWith("LEDGER_") || error.code.startsWith("HARVESTER_PERSISTENCE_"))
+      ? error.code
+      : `LEDGER_${providerName.toUpperCase()}_UNAVAILABLE`
+    const failureState = error?.code === "LEDGER_SQLITE_TRADING_MODE_INVALID"
+      || error?.code?.startsWith("HARVESTER_PERSISTENCE_")
+      ? "misconfigured"
+      : "initialization_failed"
     return unavailable({
-      code: "LEDGER_MONGODB_UNAVAILABLE",
-      state: "unavailable",
-      databaseName,
+      code: stableCode,
+      state: failureState,
+      databaseName: databaseName ?? null,
       cause: error,
+      providerName,
+      persistenceComposition,
+      required: profile.required,
     })
   }
 }
