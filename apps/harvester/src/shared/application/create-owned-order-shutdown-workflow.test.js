@@ -173,6 +173,41 @@ nodeTest("keeps an UNKNOWN owned SELL unresolved and does not issue a blind canc
 })
 
 
+
+function cancelMultiMarketOwnedSells({ orders, owners, calls } = {}) {
+  return async ({ symbol }) => {
+    calls.push(symbol)
+    for (const order of orders) {
+      if (order.market.symbol === symbol &&
+          owners.get(order.clientOrderId)?.strategyId === "CG_coinGrabber") {
+        order.status = "CANCELED"
+      }
+    }
+    return {
+      ok: true,
+      data: { canceled: true },
+    }
+  }
+}
+
+function cancelMultiStrategyOwnedSells({ orders, owners, calls } = {}) {
+  return async ({ strategyId, positionId, cycleId }) => {
+    calls.push({ strategyId, positionId, cycleId })
+    for (const order of orders) {
+      const owner = owners.get(order.clientOrderId)
+      if (owner.strategyId === strategyId &&
+          owner.positionId === positionId &&
+          owner.cycleId === cycleId) {
+        order.status = "CANCELED"
+      }
+    }
+    return {
+      ok: true,
+      data: { canceled: 1 },
+    }
+  }
+}
+
 function createMultiMarketOwnedSellFixture() {
   const orders = [
     { clientOrderId: "ada-sell-1",
@@ -218,17 +253,11 @@ function createMultiMarketOwnedSellFixture() {
       market: { id: symbol === "ADAUSDT" ? "ada" : "doge" },
     }),
     runTransition: ({ task }) => task(),
-    cancelAndReconcileRecoverySells: async ({ symbol }) => {
-      calls.push(symbol)
-      for (const order of orders) {
-        if (order.market.symbol === symbol &&
-            owners.get(order.clientOrderId)?.strategyId === "CG_coinGrabber") {
-          order.status = "CANCELED"
-        }
-      }
-      return { ok: true,
-        data: { canceled: true } }
-    },
+    cancelAndReconcileRecoverySells: cancelMultiMarketOwnedSells({
+      orders,
+      owners,
+      calls,
+    }),
     reconcileOwnedOrders: async () => ({ ok: true }),
   })
   return { orders,
@@ -275,23 +304,11 @@ function createMultiStrategyOwnedSellFixture() {
     isStopping: () => true,
     getCurrentMarketMetadata: () => ({ market: { id: "ada" } }),
     runTransition: ({ task }) => task(),
-    cancelAndReconcileRecoverySells: async ({ strategyId,
-      positionId,
-      cycleId }) => {
-      calls.push({ strategyId,
-        positionId,
-        cycleId })
-      for (const order of orders) {
-        const owner = owners.get(order.clientOrderId)
-        if (owner.strategyId === strategyId &&
-            owner.positionId === positionId &&
-            owner.cycleId === cycleId) {
-          order.status = "CANCELED"
-        }
-      }
-      return { ok: true,
-        data: { canceled: 1 } }
-    },
+    cancelAndReconcileRecoverySells: cancelMultiStrategyOwnedSells({
+      orders,
+      owners,
+      calls,
+    }),
     reconcileOwnedOrders: async () => ({ ok: true }),
   })
   return { orders,
