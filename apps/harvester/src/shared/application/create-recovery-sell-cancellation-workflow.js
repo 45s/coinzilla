@@ -8,6 +8,7 @@
  */
 
 import { CanonicalOrder } from "@coinzilla/entities"
+import { normalizeStrategyId, StrategyId } from "../domain/strategy-ids.js"
 import {
   RECOVERY_SELL_CANCELLATION_ERROR_CODES,
   RecoverySellCancellationError,
@@ -560,6 +561,22 @@ async function applyRecoverySellCancellation({ context, order, canceledOrder, sy
   context.state.reconciledTerminalOrderClientIds.add(effectiveCanceledOrder.clientOrderId)
   if (effectiveCanceledOrder.status === "FILLED") {
     context.state.completedOrderTransitions.add(effectiveCanceledOrder.clientOrderId)
+    const ownerStrategyId = context.state.registry.getOwnership({
+      clientOrderId: effectiveCanceledOrder.clientOrderId,
+      brokerOrderId: effectiveCanceledOrder.brokerOrderId,
+    })?.strategyId
+    const isConservativeRecoverySell = ownerStrategyId === undefined ||
+      normalizeStrategyId({ strategyId: ownerStrategyId }) ===
+        normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER })
+    if (!isConservativeRecoverySell) {
+      return toResult({
+        data: {
+          filled: true,
+          canceled: false,
+          terminalReconciled: true,
+        },
+      })
+    }
     context.state.completedRecoverySellSymbols.add(symbol)
     context.state.completedRecoverySellOrdersBySymbol.set(symbol, effectiveCanceledOrder)
     return finishFilledRecoverySell({
@@ -913,7 +930,15 @@ async function processRecoverySellCancellation({
   }
   const { order: currentOrder } = resolution.data
   if (currentOrder.status === "PENDING") {
-    context.state.replacementIntents.add(symbol)
+    const ownerStrategyId = context.state.registry.getOwnership({
+      clientOrderId: currentOrder.clientOrderId,
+      brokerOrderId: currentOrder.brokerOrderId,
+    })?.strategyId
+    if (ownerStrategyId === undefined ||
+        normalizeStrategyId({ strategyId: ownerStrategyId }) ===
+          normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER })) {
+      context.state.replacementIntents.add(symbol)
+    }
     return toResult({
       data: {
         deferred: true,
@@ -1214,6 +1239,7 @@ async function cancelRecoverySells({
   const activeSells = getOwnedActiveOrders({
     state: context.state,
     marketId,
+    strategyId,
   }).filter((order) => isRecoverySellCancellationTarget({
     context,
     order,
