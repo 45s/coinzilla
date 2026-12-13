@@ -892,19 +892,27 @@ test("keeps the BUY gate active when pause fact persistence and publication fail
   const pauseSnapshot = await getMarketSnapshot(harness.engine)
   assert.deepEqual(
     harness.cancellationIds,
-    [buyOrder.brokerOrderId],
-    `Failed pause persistence must not skip owned BUY cancellation. diagnostics=${JSON.stringify({
-      pauseErrors: pauseResult.errors?.map(({ name, message, code }) => ({ name, message, code })),
-      activeOrders: harness.engine.getActiveOrders().map(({ clientOrderId, status }) => ({ clientOrderId, status })),
-      allOrders: harness.engine.getOrders().map(({ clientOrderId, status }) => ({ clientOrderId, status })),
-      pause: pauseSnapshot.safetyPauseCancellation,
-    })}`,
+    [],
+    "A BUY cancellation must remain NOT_SENT when durable pause persistence or event publication is not acknowledged.",
   )
   assert.equal(raisedBlockers.length, 1)
   const snapshot = await getMarketSnapshot(harness.engine)
   assert.equal(snapshot.safetyPauseCancellation.status, "INCOMPLETE")
   assert.equal(snapshot.safetyPauseCancellation.pauseFactPersisted, false)
   assert.equal(snapshot.safetyPauseCancellation.pauseEventPublished, false)
+  assert.equal(snapshot.safetyPauseCancellation.canceled, 0)
+  assert.deepEqual(
+    snapshot.safetyPauseCancellation.unresolvedOrders.map(({ clientOrderId, status }) => ({
+      clientOrderId,
+      status,
+    })),
+    [{ clientOrderId: buyOrder.clientOrderId, status: "OPEN" }],
+    "The owned BUY remains unresolved because the durable pause boundary correctly prevented broker cancellation.",
+  )
+  assert.equal(
+    harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === buyOrder.clientOrderId).status,
+    "OPEN",
+  )
   assert.ok(snapshot.blockers.includes("STRATEGY_PAUSE_CANCELLATION_INCOMPLETE"))
 })
 
