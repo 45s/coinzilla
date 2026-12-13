@@ -55,6 +55,46 @@ function createFakeEngineOrderOperations({ calls } = {}) {
     orderOperationInputs,
     getOrders: () => [],
     getOrderOwnership: () => undefined,
+    async cancelOwnedBuysForShutdown(options = {}) {
+      const strategyIds = [...new Set(this.getOrders()
+        .filter((order) => order.side === "BUY" &&
+          !["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status) &&
+          (options.symbol === undefined || order.market?.symbol === options.symbol))
+        .map((order) => this.getOrderOwnership({
+          clientOrderId: order.clientOrderId,
+          brokerOrderId: order.brokerOrderId,
+        })?.strategyId)
+        .filter((strategyId) => typeof strategyId === "string"))]
+      const results = []
+      for (const strategyId of strategyIds) {
+        results.push(await this.cancelOwnedBuyOrdersForShutdown({
+          ...options,
+          strategyId,
+        }))
+      }
+      return results.some((result) => result?.ok === false)
+        ? { ok: false, errors: results.flatMap((result) => result.errors ?? []) }
+        : { ok: true }
+    },
+    async reconcileOwnedOrdersForShutdown(options = {}) {
+      const strategyIds = [...new Set(this.getOrders()
+        .filter((order) => options.symbol === undefined || order.market?.symbol === options.symbol)
+        .map((order) => this.getOrderOwnership({
+          clientOrderId: order.clientOrderId,
+          brokerOrderId: order.brokerOrderId,
+        })?.strategyId)
+        .filter((strategyId) => typeof strategyId === "string"))]
+      const results = []
+      for (const strategyId of strategyIds) {
+        results.push(await this.reconcileOwnedOrders({
+          ...(options.symbol === undefined ? {} : { symbol: options.symbol }),
+          strategyId,
+        }))
+      }
+      return results.some((result) => result?.ok === false)
+        ? { ok: false, errors: results.flatMap((result) => result.errors ?? []) }
+        : { ok: true }
+    },
     async cancelOwnedBuyOrdersForShutdown(options = {}) {
       orderOperationInputs.push({
         operation: "cancel",
