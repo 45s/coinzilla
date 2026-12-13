@@ -470,24 +470,15 @@ async function reconcileOwnedOrders({
   const stages = [
     {
       stage: "OWNED_ORDER_RECONCILIATION",
-      operation: () => engine.reconcileOwnedOrders({
-        symbol,
-        strategyId: StrategyId.COIN_GRABBER,
-      }),
+      operation: () => engine.reconcileOwnedOrders({ symbol }),
     },
     {
       stage: "OWNED_BUY_CANCELLATION",
-      operation: () => engine.cancelOwnedBuyOrdersForShutdown({
-        symbol,
-        strategyId: StrategyId.COIN_GRABBER,
-      }),
+      operation: () => engine.cancelOwnedBuyOrdersForShutdown({ symbol }),
     },
     {
       stage: "FINAL_OWNED_ORDER_RECONCILIATION",
-      operation: () => engine.reconcileOwnedOrders({
-        symbol,
-        strategyId: StrategyId.COIN_GRABBER,
-      }),
+      operation: () => engine.reconcileOwnedOrders({ symbol }),
     },
   ]
   for (const { stage, operation } of stages) {
@@ -1032,9 +1023,7 @@ async function prepareConservativeShutdown({
   throwIfShutdownAborted(signal)
   const initialCancellationBlockers = await runStage({
     stage: "INITIAL_OWNED_BUY_CANCELLATION",
-    operation: () => engine.cancelOwnedBuyOrdersForShutdown({
-      strategyId: StrategyId.COIN_GRABBER,
-    }),
+    operation: () => engine.cancelOwnedBuyOrdersForShutdown(),
     signal,
     symbol: "*",
     stageDiagnostics,
