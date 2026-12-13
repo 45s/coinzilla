@@ -160,7 +160,16 @@ test("rejects missing append, invalid completion shape and empty applied-fill id
     appliedFillIds: [],
     appliedFillFingerprints: [],
   })
+  noFills.completion.realizedNetProfit = noFills.recoveryLedger.realizedNetProfit
   const result = await recordRecoveryCycleNotCompleted(noFills)
-  assert.equal(result.ok, false)
-  assert.match(result.errors?.[0]?.message ?? "", /at least one applied execution fill/)
+  assert.equal(
+    result.ok,
+    false,
+    "A non-completion fact without an applied execution fill must be rejected.",
+  )
+  assert.match(
+    result.errors?.[0]?.message ?? "",
+    /at least one applied execution fill/,
+    "The rejection must identify the missing canonical execution-fill evidence.",
+  )
 })

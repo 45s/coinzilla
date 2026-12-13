@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { Asset, CanonicalOrder, Market, Quantity } from "@coinzilla/entities"
 import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { createRecoveryCycleRecorderFixture } from "../../../../../test/support/recovery-cycle-recorder-fixture.js"
 import { recordRecoveryCycleCompleted } from "./record-recovery-cycle-completed.js"
@@ -64,11 +65,42 @@ test("rejects missing append, non-eligible, foreign-market and empty-fill comple
   const ineligible = createRecoveryCycleRecorderFixture({
     eligible: false,
   })
-  assert.equal((await recordRecoveryCycleCompleted(ineligible)).ok, false)
+  assert.equal(
+    (await recordRecoveryCycleCompleted(ineligible)).ok,
+    false,
+    "An ineligible recovery cycle must not be recorded as completed.",
+  )
 
   const foreignMarket = createRecoveryCycleRecorderFixture()
-  foreignMarket.sellOrder = createRecoveryCycleRecorderFixture().sellOrder
-  assert.equal((await recordRecoveryCycleCompleted(foreignMarket)).ok, false)
+  const foreignBaseAsset = new Asset({
+    id: "asset:ETH",
+    code: "ETH",
+  })
+  const foreignMarketEntity = new Market({
+    venue: "binance",
+    symbol: "ETHUSDT",
+    baseAsset: foreignBaseAsset,
+    quoteAsset: foreignMarket.market.quoteAsset,
+  })
+  const foreignQuantity = new Quantity({
+    amount: "1",
+    asset: foreignBaseAsset,
+  })
+  foreignMarket.sellOrder = new CanonicalOrder({
+    clientOrderId: "foreign-market-sell",
+    brokerOrderId: "broker-foreign-market-sell",
+    market: foreignMarketEntity,
+    side: "SELL",
+    type: "MARKET",
+    originalQuantity: foreignQuantity,
+    executedQuantity: foreignQuantity,
+    status: "FILLED",
+  })
+  assert.equal(
+    (await recordRecoveryCycleCompleted(foreignMarket)).ok,
+    false,
+    "A terminal SELL from another market must not close this market's recovery cycle.",
+  )
 
   const noFills = createRecoveryCycleRecorderFixture()
   noFills.recoveryLedger = new RecoveryLedger({
