@@ -88,7 +88,7 @@ function createHarvesterTradingEngineSafetyCallbacks({
     isStopping: () => userDataState.stopped || userDataState.shutdownRequested,
     onPause: async (pause = {}) => {
       const { symbol, reason, error } = pause
-      logger.error?.({
+      logger?.error?.({
         message: "paused a trading pair",
         symbol,
         reason,
