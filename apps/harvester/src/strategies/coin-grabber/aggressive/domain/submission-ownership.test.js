@@ -39,24 +39,34 @@ test("rejects LPR cycle ownership from Aggressive grid submissions", () => {
   }), /must not contain an LPR cycleId/)
 })
 
+function assertInvalidOwnership({ order, purpose, ownership, pattern, message }) {
+  assert.throws(
+    () => validateAggressiveSubmissionOwnership({
+      order,
+      purpose,
+      ownership,
+    }),
+    pattern,
+    message,
+  )
+}
+
 test("rejects missing, mismatched and malformed Aggressive ownership", () => {
   const valid = {
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
     purpose: "GRID_BUY",
     positionId: "position-1",
   }
-  assert.throws(
-    () => validateAggressiveSubmissionOwnership({
+  const invalidCases = [
+    {
       order: {
         side: "BUY",
       },
       purpose: "GRID_BUY",
-    }),
-    /explicit strategy and Position ownership/,
-    "Missing ownership must fail closed.",
-  )
-  assert.throws(
-    () => validateAggressiveSubmissionOwnership({
+      pattern: /explicit strategy and Position ownership/,
+      message: "Missing ownership must fail closed.",
+    },
+    {
       order: {
         side: "BUY",
       },
@@ -65,23 +75,19 @@ test("rejects missing, mismatched and malformed Aggressive ownership", () => {
         ...valid,
         strategyId: StrategyId.COIN_GRABBER,
       },
-    }),
-    /strategy and purpose must match/,
-    "A foreign strategy identity must be rejected.",
-  )
-  assert.throws(
-    () => validateAggressiveSubmissionOwnership({
+      pattern: /strategy and purpose must match/,
+      message: "A foreign strategy identity must be rejected.",
+    },
+    {
       order: {
         side: "SELL",
       },
       purpose: "GRID_BUY",
       ownership: valid,
-    }),
-    /purpose must match its canonical order side/,
-    "BUY ownership cannot authorize a SELL.",
-  )
-  assert.throws(
-    () => validateAggressiveSubmissionOwnership({
+      pattern: /purpose must match its canonical order side/,
+      message: "BUY ownership cannot authorize a SELL.",
+    },
+    {
       order: {
         side: "BUY",
       },
@@ -90,12 +96,10 @@ test("rejects missing, mismatched and malformed Aggressive ownership", () => {
         ...valid,
         positionId: " ",
       },
-    }),
-    /valid positionId/,
-    "Blank Position identities must be rejected.",
-  )
-  assert.throws(
-    () => validateAggressiveSubmissionOwnership({
+      pattern: /valid positionId/,
+      message: "Blank Position identities must be rejected.",
+    },
+    {
       order: {
         side: "BUY",
       },
@@ -104,8 +108,11 @@ test("rejects missing, mismatched and malformed Aggressive ownership", () => {
         ...valid,
         inventoryLotId: "lot-1",
       },
-    }),
-    /must not contain an originating inventoryLotId/,
-    "A GRID_BUY cannot claim an originating inventory lot.",
-  )
+      pattern: /must not contain an originating inventoryLotId/,
+      message: "A GRID_BUY cannot claim an originating inventory lot.",
+    },
+  ]
+  for (const invalidCase of invalidCases) {
+    assertInvalidOwnership(invalidCase)
+  }
 })

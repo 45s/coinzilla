@@ -66,7 +66,11 @@ test("accounts Aggressive SELL allocations and records the execution only after 
       calls.push(["account", input.allocations])
       return { ok: true }
     },
-    resolveAggressiveSellFillAllocations: ({ inventoryLotId }) => [{ inventoryLotId }],
+    resolveAggressiveSellFillAllocations: ({ inventoryLotId }) => [
+      {
+        inventoryLotId,
+      },
+    ],
     recordSellExecutionFill: ({ fill }) => calls.push(["record-sell", fill.id]),
   })
   const result = await adapter.applyExecutionFill({
