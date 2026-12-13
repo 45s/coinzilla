@@ -104,9 +104,12 @@ function createConservativeEngineBaseContext({ dependencies } = {}) {
   }
 }
 
-function createConservativeEnginePublishingContext({ context } = {}) {
+function createConservativeEnginePublishingContext({
+  context,
+  eventPublisher = context?.dependencies?.eventPublisher,
+} = {}) {
   const {
-    eventPublisher, getPortfolio, getRecoveryLedger, logger, onPause,
+    getPortfolio, getRecoveryLedger, logger, onPause,
     onOperationalStateStrategyMarketPaused, onSafetyBlockerRaised,
   } = context.dependencies
   context.publishDurableIntent = createDurableIntentPublisher({
