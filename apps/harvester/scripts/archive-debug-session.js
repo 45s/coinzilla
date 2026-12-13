@@ -860,9 +860,132 @@ async function readArchiveSessionInventory({ sessionsDirectory, recoveryCheckpoi
 }
 
 
-function findMatchingArchiveSessions({ sessions, recoveryCheckpoint } = {}) {
+function isValidArchiveRuntimeSession(session) {
+  return session.include
+    && UUID_PATTERN.test(session.runtimeSessionId ?? "")
+    && Number.isFinite(Date.parse(session.startedAt ?? ""))
+    && /^[a-f0-9]{40,64}$/i.test(session.sourceRevision ?? "")
+    && ["testnet", "live"].includes(String(session.environment ?? "").toLowerCase())
+}
+
+function selectLatestRuntimeCandidate({ candidates, role, conflicts } = {}) {
+  if (candidates.length === 0) {
+    return null
+  }
+  const latestStartedAt = Math.max(...candidates.map((session) => Date.parse(session.startedAt)))
+  const latestCandidates = candidates.filter((session) => Date.parse(session.startedAt) === latestStartedAt)
+  if (latestCandidates.length !== 1) {
+    conflicts.push({
+      code: "MULTIPLE_LATEST_RUNTIME_SESSIONS",
+      role,
+      runtimeSessionIds: [...new Set(latestCandidates.map((session) => session.runtimeSessionId))].sort(),
+      sessionNames: latestCandidates.map((session) => session.sessionName).sort(),
+    })
+    return null
+  }
+  return latestCandidates[0]
+}
+
+function collectRuntimeIdentityConflicts(identitySessions) {
+  const conflicts = []
+  const conflictingRuntimeIds = new Set()
+  const identitiesByRuntimeId = new Map()
+  const processOwners = new Map()
+  for (const session of identitySessions) {
+    const existingIdentity = identitiesByRuntimeId.get(session.runtimeSessionId)
+    if (existingIdentity) {
+      conflictingRuntimeIds.add(session.runtimeSessionId)
+      conflicts.push({
+        code: "DUPLICATE_RUNTIME_SESSION_IDENTITY",
+        runtimeSessionId: session.runtimeSessionId,
+        sessionNames: [existingIdentity.sessionName, session.sessionName].sort(),
+      })
+    } else {
+      identitiesByRuntimeId.set(session.runtimeSessionId, {
+        sessionName: session.sessionName,
+      })
+    }
+    if (Number.isSafeInteger(session.processId) && session.processId > 0) {
+      const processKey = `${session.processId}:${session.startedAt}`
+      const existingProcessOwner = processOwners.get(processKey)
+      if (existingProcessOwner && existingProcessOwner.runtimeSessionId !== session.runtimeSessionId) {
+        conflictingRuntimeIds.add(session.runtimeSessionId)
+        conflictingRuntimeIds.add(existingProcessOwner.runtimeSessionId)
+        conflicts.push({
+          code: "CONFLICTING_RUNTIME_IDS_FOR_PROCESS_START",
+          processId: session.processId,
+          startedAt: session.startedAt,
+          runtimeSessionIds: [existingProcessOwner.runtimeSessionId, session.runtimeSessionId].sort(),
+        })
+      } else {
+        processOwners.set(processKey, {
+          runtimeSessionId: session.runtimeSessionId,
+        })
+      }
+    }
+  }
+  return {
+    conflicts,
+    conflictingRuntimeIds,
+  }
+}
+
+function normalizeArchiveTradingMode(tradingMode) {
+  const normalized = String(tradingMode ?? "").toLowerCase()
+  return ["testnet", "live"].includes(normalized) ? normalized : null
+}
+
+function resolveArchiveRuntimeSelection({ sessions, tradingMode } = {}) {
+  const identitySessions = sessions.filter(isValidArchiveRuntimeSession)
+  const { conflicts, conflictingRuntimeIds } = collectRuntimeIdentityConflicts(identitySessions)
+  const unconflictedSessions = identitySessions.filter((session) => !conflictingRuntimeIds.has(session.runtimeSessionId))
+  let actualLatestRuntime = null
+  let primarySelectedRuntime = null
+  if (conflicts.length === 0) {
+    actualLatestRuntime = selectLatestRuntimeCandidate({
+      candidates: unconflictedSessions,
+      role: "actual-latest-runtime",
+      conflicts,
+    })
+  }
+  const normalizedTradingMode = normalizeArchiveTradingMode(tradingMode)
+  const primaryCandidates = unconflictedSessions.filter((session) => {
+    const processSucceededOrIncomplete = session.processOutcome?.status !== "failed"
+    const hasValidatedPid = Number.isSafeInteger(session.processId) && session.processId > 0
+    const matchesTradingMode = !normalizedTradingMode || session.environment === normalizedTradingMode
+    return processSucceededOrIncomplete && hasValidatedPid && matchesTradingMode
+  })
+  if (conflicts.length === 0) {
+    primarySelectedRuntime = selectLatestRuntimeCandidate({
+      candidates: primaryCandidates,
+      role: "primary-selected-runtime",
+      conflicts,
+    })
+  }
+  let status = "missing"
+  if (conflicts.length > 0) {
+    status = "conflict"
+  } else if (primarySelectedRuntime) {
+    status = "matched"
+  }
+  return {
+    actualLatestRuntime,
+    primarySelectedRuntime,
+    conflicts,
+    unverifiableSessions: sessions
+      .filter((session) => session.include && !isValidArchiveRuntimeSession(session))
+      .map((session) => session.relativePath),
+    status,
+    tradingMode: normalizedTradingMode,
+  }
+}
+
+function findMatchingArchiveSessions({ sessions, primarySelectedRuntime } = {}) {
+  if (!primarySelectedRuntime) {
+    return []
+  }
   return sessions.filter((session) =>
-    session.include && session.runtimeSessionId === recoveryCheckpoint.runtimeSessionId
+    session.include && session.runtimeSessionId === primarySelectedRuntime.runtimeSessionId
   )
 }
 
@@ -885,18 +1008,34 @@ function resolveArchiveLogSelectionStatus({ sessions, matchingRuntimeSessions } 
 
 function resolveArchiveLogSelectionReason({ status } = {}) {
   if (status === "matched") {
-    return "exact-runtime-id-match"
+    return "validated-primary-runtime-match"
   }
   if (status === "ambiguous") {
-    return "multiple-exact-runtime-candidates"
+    return "conflicting-runtime-identities"
   }
   if (status === "incomplete") {
-    return "matching-runtime-session-incomplete"
+    return "primary-runtime-session-incomplete"
   }
-  return "no-exact-runtime-session"
+  return "no-validated-primary-runtime-session"
 }
 
-function assignArchiveSessionSelectionReasons({ sessions, recoveryCheckpoint, status, matchingTradingLogsAvailable } = {}) {
+function resolveSelectedRuntimeSessionReason(status) {
+  if (status === "matched") {
+    return "validated-primary-runtime-match"
+  }
+  if (status === "ambiguous") {
+    return "ambiguous-primary-runtime-candidate"
+  }
+  return "primary-runtime-session-incomplete"
+}
+
+function assignArchiveSessionSelectionReasons({
+  sessions,
+  primarySelectedRuntime,
+  recoveryCheckpoint,
+  status,
+  matchingTradingLogsAvailable,
+} = {}) {
   for (const session of sessions) {
     if (!session.include) {
       session.selectionReason = session.completionStatus === "identity-missing"
@@ -904,38 +1043,67 @@ function assignArchiveSessionSelectionReasons({ sessions, recoveryCheckpoint, st
         : "excluded-unsupported-environment"
       continue
     }
-    if (session.runtimeSessionId === recoveryCheckpoint.runtimeSessionId) {
-      if (status === "matched") {
-        session.selectionReason = "exact-runtime-id-match"
-      } else if (status === "ambiguous") {
-        session.selectionReason = "ambiguous-runtime-id-candidate"
-      } else {
-        session.selectionReason = "matching-runtime-session-incomplete"
-      }
+    if (session.runtimeSessionId === primarySelectedRuntime?.runtimeSessionId) {
+      session.selectionReason = resolveSelectedRuntimeSessionReason(status)
       continue
     }
-    session.selectionReason = matchingTradingLogsAvailable
-      ? "independent-evidence-not-selected"
-      : "independent-evidence-no-runtime-match"
+    if (session.runtimeSessionId === recoveryCheckpoint.runtimeSessionId) {
+      session.selectionReason = "recovery-facts-owner-retained-independently"
+    } else if (matchingTradingLogsAvailable) {
+      session.selectionReason = "independent-evidence-not-selected"
+    } else {
+      session.selectionReason = "independent-evidence-no-primary-runtime-match"
+    }
   }
 }
 
-function createArchiveLogSelectionWarnings({ sessions, recoveryCheckpoint, status } = {}) {
+function createRuntimeCorrelationWarnings({
+  recoveryCheckpoint,
+  primarySelectedRuntime,
+  runtimeCorrelationStatus,
+  runtimeCorrelationConflicts,
+} = {}) {
   const warnings = [...recoveryCheckpoint.processIdentityWarnings]
+  if (runtimeCorrelationStatus === "stale") {
+    warnings.push({
+      code: "RECOVERY_FACTS_RUNTIME_STALE",
+      runtimeSessionId: recoveryCheckpoint.runtimeSessionId,
+      primaryRuntimeSessionId: primarySelectedRuntime?.runtimeSessionId ?? null,
+      message: "The latest durable recovery facts belong to a different runtime; they remain attached to their original runtime and are not used to select trading logs.",
+    })
+  } else if (runtimeCorrelationStatus === "missing") {
+    warnings.push({
+      code: "RECOVERY_FACTS_MISSING_FOR_PRIMARY_RUNTIME",
+      runtimeSessionId: primarySelectedRuntime?.runtimeSessionId ?? null,
+      message: "No durable recovery facts are available for the primary selected runtime.",
+    })
+  }
+  for (const conflict of runtimeCorrelationConflicts) {
+    warnings.push({
+      code: conflict.code,
+      ...conflict,
+      message: "Runtime identity provenance conflicts; no evidence is merged across the conflicting identities.",
+    })
+  }
+  return warnings
+}
+
+function createSessionEvidenceWarnings({ sessions, primarySelectedRuntime, status } = {}) {
+  const warnings = []
   if (status === "ambiguous") {
     warnings.push({
       code: "MULTIPLE_MATCHING_LOG_SESSIONS",
-      message: "Multiple Harvester log sessions carry the recovery-facts runtime ID; none is selected as the unique matching session.",
+      message: "Multiple Harvester log sessions carry the primary selected runtime ID; none is selected as the unique matching session.",
     })
   } else if (status === "incomplete") {
     warnings.push({
       code: "MATCHING_LOG_SESSION_INCOMPLETE",
-      message: "A log session has the recovery-facts runtime ID, but its completion record does not prove complete log streams.",
+      message: "A log session has the primary selected runtime ID, but its completion record does not prove complete log streams.",
     })
   } else if (status !== "matched") {
     warnings.push({
       code: "NO_MATCHING_TRADING_LOG_SESSION",
-      message: `No unique complete Harvester log session matches recovery runtime ${recoveryCheckpoint.runtimeSessionId}.`,
+      message: `No unique complete Harvester log session matches primary runtime ${primarySelectedRuntime?.runtimeSessionId ?? "unknown"}.`,
     })
   }
   for (const session of sessions) {
@@ -959,59 +1127,162 @@ function createArchiveLogSelectionWarnings({ sessions, recoveryCheckpoint, statu
   return warnings
 }
 
-async function findArchiveLogSessionSelection({ sessionsDirectory, recoveryCheckpoint, activeProcessOwner, isProcessAlive } = {}) {
+function createArchiveLogSelectionWarnings({
+  sessions,
+  recoveryCheckpoint,
+  primarySelectedRuntime,
+  runtimeCorrelationStatus,
+  runtimeCorrelationConflicts,
+  status,
+} = {}) {
+  return [
+    ...createRuntimeCorrelationWarnings({
+      recoveryCheckpoint,
+      primarySelectedRuntime,
+      runtimeCorrelationStatus,
+      runtimeCorrelationConflicts,
+    }),
+    ...createSessionEvidenceWarnings({
+      sessions,
+      primarySelectedRuntime,
+      status,
+    }),
+  ]
+}
+
+function resolveRuntimeCorrelationStatus({ runtimeSelection, recoveryCheckpoint } = {}) {
+  if (runtimeSelection.status === "conflict") {
+    return "conflict"
+  }
+  if (!runtimeSelection.primarySelectedRuntime) {
+    return "missing"
+  }
+  if (runtimeSelection.primarySelectedRuntime.runtimeSessionId === recoveryCheckpoint.runtimeSessionId) {
+    return "matched"
+  }
+  return "stale"
+}
+
+function createArchiveLogSelectionResult({
+  sessions,
+  runtimeSelection,
+  recoveryCheckpoint,
+  activeProcessOwner,
+  status,
+  matchingRuntimeSessions,
+} = {}) {
+  const runtimeCorrelationStatus = resolveRuntimeCorrelationStatus({
+    runtimeSelection,
+    recoveryCheckpoint,
+  })
+  const matchingTradingLogsAvailable = status === "matched" && runtimeSelection.conflicts.length === 0
+  assignArchiveSessionSelectionReasons({
+    sessions,
+    primarySelectedRuntime: runtimeSelection.primarySelectedRuntime,
+    recoveryCheckpoint,
+    status,
+    matchingTradingLogsAvailable,
+  })
+  const primaryRuntimeSessionId = runtimeSelection.primarySelectedRuntime?.runtimeSessionId ?? null
+  const actualLatestRuntimeSessionId = runtimeSelection.actualLatestRuntime?.runtimeSessionId ?? null
+  const logRuntimeSessionId = matchingTradingLogsAvailable ? primaryRuntimeSessionId : null
+  const unmatchedRuntimeSessionId = matchingTradingLogsAvailable
+    ? null
+    : primaryRuntimeSessionId ?? recoveryCheckpoint.runtimeSessionId
+  const warnings = createArchiveLogSelectionWarnings({
+    sessions,
+    recoveryCheckpoint,
+    primarySelectedRuntime: runtimeSelection.primarySelectedRuntime,
+    runtimeCorrelationStatus,
+    runtimeCorrelationConflicts: runtimeSelection.conflicts,
+    status,
+  })
+  return {
+    sessions,
+    actualLatestRuntime: runtimeSelection.actualLatestRuntime,
+    primarySelectedRuntime: runtimeSelection.primarySelectedRuntime,
+    actualLatestRuntimeSessionId,
+    primaryRuntimeSessionId,
+    recoveryRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
+    recoveryProcessIdentity: recoveryCheckpoint.processIdentity,
+    runtimeCorrelationStatus,
+    runtimeCorrelationConflicts: runtimeSelection.conflicts,
+    runtimeCorrelationUnverifiableSessions: runtimeSelection.unverifiableSessions,
+    tradingMode: runtimeSelection.tradingMode,
+    matchingSessionCandidates: matchingRuntimeSessions.map(({ sessionName }) => sessionName),
+    runtimeTradingMode: runtimeSelection.primarySelectedRuntime?.environment ?? "unknown",
+    matchingTradingLogsAvailable,
+    logRuntimeSessionId,
+    status,
+    selectionReason: resolveArchiveLogSelectionReason({ status }),
+    warnings,
+    activeProcessOwner,
+    unmatchedRuntimeSessionId,
+  }
+}
+
+async function findArchiveLogSessionSelection({
+  sessionsDirectory,
+  recoveryCheckpoint,
+  activeProcessOwner,
+  isProcessAlive,
+  tradingMode,
+} = {}) {
   const sessions = await readArchiveSessionInventory({
     sessionsDirectory,
     recoveryCheckpoint,
     activeProcessOwner,
     isProcessAlive,
   })
+  const runtimeSelection = resolveArchiveRuntimeSelection({
+    sessions,
+    tradingMode,
+  })
   const matchingRuntimeSessions = findMatchingArchiveSessions({
     sessions,
-    recoveryCheckpoint,
+    primarySelectedRuntime: runtimeSelection.primarySelectedRuntime,
   })
-  const status = resolveArchiveLogSelectionStatus({
+  let status = resolveArchiveLogSelectionStatus({
     sessions,
     matchingRuntimeSessions,
   })
-  const matchingTradingLogsAvailable = status === "matched"
-  assignArchiveSessionSelectionReasons({
-    sessions,
-    recoveryCheckpoint,
-    status,
-    matchingTradingLogsAvailable,
-  })
-  return {
-    sessions,
-    matchingSessionCandidates: matchingRuntimeSessions.map(({ sessionName }) => sessionName),
-    runtimeTradingMode: matchingRuntimeSessions.length === 1
-      ? matchingRuntimeSessions[0].environment
-      : "unknown",
-    matchingTradingLogsAvailable,
-    logRuntimeSessionId: matchingTradingLogsAvailable ? recoveryCheckpoint.runtimeSessionId : null,
-    status,
-    selectionReason: resolveArchiveLogSelectionReason({ status }),
-    warnings: createArchiveLogSelectionWarnings({
-      sessions,
-      recoveryCheckpoint,
-      status,
-    }),
-    activeProcessOwner,
-    unmatchedRuntimeSessionId: matchingTradingLogsAvailable ? null : recoveryCheckpoint.runtimeSessionId,
+  if (runtimeSelection.conflicts.length > 0 && !runtimeSelection.primarySelectedRuntime) {
+    status = "ambiguous"
   }
+  return createArchiveLogSelectionResult({
+    sessions,
+    runtimeSelection,
+    recoveryCheckpoint,
+    activeProcessOwner,
+    status,
+    matchingRuntimeSessions,
+  })
 }
 
-
 const LOG_STREAM_DEFINITIONS = Object.freeze([
+  {
+    key: "terminalLog",
+    label: "TERMINAL LOG",
+    pattern: /^terminal\.log(?:\.\d+)*$/i,
+    requiredForPublication: false,
+  },
+  {
+    key: "journal",
+    label: "JOURNAL",
+    pattern: /\.jsonl$/i,
+    requiredForPublication: false,
+  },
   {
     key: "harvesterLog",
     label: "HARVESTER LOG",
     pattern: /^harvester\.log(?:\.\d+)*$/i,
+    requiredForPublication: true,
   },
   {
     key: "traceLog",
     label: "TRACE LOG",
     pattern: /^trace\.log(?:\.\d+)*$/i,
+    requiredForPublication: true,
   },
 ])
 
@@ -1049,7 +1320,7 @@ function createSessionStreamFileInventory({ selection, artifactProvenance, strea
       }
     })
   allFiles.sort(compareStreamFiles)
-  const expectedRuntimeId = selection.recoveryRuntimeSessionId
+  const expectedRuntimeId = selection.primaryRuntimeSessionId
   const matchingFiles = allFiles.filter((file) => file.actualRuntimeId === expectedRuntimeId)
   const mismatchedFiles = allFiles.filter((file) => file.actualRuntimeId !== expectedRuntimeId)
   const selectedFiles = matchingFiles.length > 0 ? matchingFiles : allFiles
@@ -1072,6 +1343,7 @@ function createSessionStreamFileInventory({ selection, artifactProvenance, strea
   return {
     status,
     expectedRuntimeId,
+    runtimeSessionId: expectedRuntimeId,
     actualRuntimeIds: [...new Set(selectedFiles.map((file) => file.actualRuntimeId).filter(Boolean))].sort(),
     sourcePaths: selectedFiles.map((file) => file.sourcePath),
     searchedDirectories: selection.sessions.map((session) => session.relativePath),
@@ -1084,20 +1356,30 @@ function createSessionStreamFileInventory({ selection, artifactProvenance, strea
 }
 
 function resolveRecoveryProcessIdentityStatus(selection) {
-  if (!selection.recoveryProcessIdentity) {
+  const identity = selection.recoveryProcessIdentity
+  if (!identity) {
     return "missing"
   }
-  if (selection.recoveryProcessIdentity.runtimeSessionId !== selection.recoveryRuntimeSessionId) {
+  if (identity.runtimeSessionId !== selection.recoveryRuntimeSessionId) {
     return "mismatched"
   }
   const matchingSessions = selection.sessions.filter((session) =>
     session.runtimeSessionId === selection.recoveryRuntimeSessionId
   )
-  if (
-    matchingSessions.length === 1
-    && Number.isSafeInteger(selection.recoveryProcessIdentity.processId)
-    && matchingSessions[0].processId !== selection.recoveryProcessIdentity.processId
-  ) {
+  if (matchingSessions.length === 0) {
+    return "unverifiable"
+  }
+  if (matchingSessions.length > 1) {
+    return "mismatched"
+  }
+  const [session] = matchingSessions
+  if (Number.isSafeInteger(identity.processId) && session.processId !== identity.processId) {
+    return "mismatched"
+  }
+  if (identity.startedAt && session.startedAt !== identity.startedAt) {
+    return "mismatched"
+  }
+  if (identity.source?.commit && session.sourceRevision !== identity.source.commit) {
     return "mismatched"
   }
   return "matched"
@@ -1110,7 +1392,7 @@ function resolveOverallEvidenceStatus({ selection, recoveryProcessIdentityStatus
   if (selection.status === "mismatched" || recoveryProcessIdentityStatus === "mismatched") {
     return "mismatched"
   }
-  if (recoveryProcessIdentityStatus === "missing") {
+  if (["missing", "unverifiable"].includes(recoveryProcessIdentityStatus)) {
     return "unverifiable"
   }
   if (selection.status === "matched") {
@@ -1144,18 +1426,19 @@ function createEvidenceIntegrity({ selection, artifactProvenance } = {}) {
     unverifiableSessions,
     streams,
   })
-  const mismatches = Object.values(streams).flatMap((stream) => stream.files
-    .filter((file) => file.actualRuntimeId !== selection.recoveryRuntimeSessionId)
-    .map((file) => ({
-      expectedRuntimeId: selection.recoveryRuntimeSessionId,
-      actualRuntimeId: file.actualRuntimeId,
-      sourcePath: file.sourcePath,
-      streamStatus: stream.status,
-    })))
+  const mismatches = Object.values(streams).flatMap((stream) =>
+    [...stream.files, ...(stream.independentFiles ?? [])]
+      .filter((file) => file.actualRuntimeId !== selection.primaryRuntimeSessionId)
+      .map((file) => ({
+        expectedRuntimeId: selection.primaryRuntimeSessionId,
+        actualRuntimeId: file.actualRuntimeId,
+        sourcePath: file.sourcePath,
+        streamStatus: stream.status,
+      })))
   return {
     status,
-    validForPublication: status === "matched",
-    expectedRuntimeId: selection.recoveryRuntimeSessionId,
+    validForPublication: status === "matched" && selection.runtimeCorrelationConflicts.length === 0,
+    expectedRuntimeId: selection.primaryRuntimeSessionId,
     recoveryProcessIdentityStatus,
     unverifiableSessions,
     streams,
@@ -1165,11 +1448,12 @@ function createEvidenceIntegrity({ selection, artifactProvenance } = {}) {
 
 function formatStreamCollectionFailure({ stream, integrity, streamKey } = {}) {
   const matchingFiles = stream.files.filter((file) => file.actualRuntimeId === integrity.expectedRuntimeId)
-  const mismatchedFiles = stream.files.filter((file) => file.actualRuntimeId !== integrity.expectedRuntimeId)
+  const mismatchedFiles = [...stream.files, ...(stream.independentFiles ?? [])]
+    .filter((file) => file.actualRuntimeId !== integrity.expectedRuntimeId)
   const discoveredRuntimeIds = [...new Set(mismatchedFiles.map((file) => file.actualRuntimeId).filter(Boolean))]
   const missing = stream.status === "missing" ? "missing stream; " : ""
   const sources = stream.files.map((file) => file.sourcePath).join(", ") || stream.searchedDirectories.join(", ") || "logs/sessions/"
-  const label = streamKey === "traceLog" ? "TRACE LOG" : "HARVESTER LOG"
+  const label = stream.label ?? streamKey
   return `${label} COLLECTION FAILED: expected runtime=${integrity.expectedRuntimeId}; discovered runtime=${discoveredRuntimeIds.join(",") || "none"}; matching files=${matchingFiles.length}; mismatched files=${mismatchedFiles.length}; ${missing}looked at: ${sources}; reason=${stream.reason ?? stream.status}`
 }
 
@@ -1177,7 +1461,7 @@ function assertDebugStreamsWereCopied(integrity) {
   if (integrity.recoveryProcessIdentityStatus !== "matched") {
     throw new Error("Debug archive recovery process identity is not matched.")
   }
-  const missingStream = LOG_STREAM_DEFINITIONS.find(({ key }) => {
+  const missingStream = LOG_STREAM_DEFINITIONS.filter(({ requiredForPublication }) => requiredForPublication).find(({ key }) => {
     const stream = integrity.streams[key]
     return !stream || stream.fileCount < 1 || stream.totalBytes < 1
       || !Array.isArray(stream.files)
@@ -1225,7 +1509,7 @@ async function copyIdentifiedSessionEvidence({ sourceDirectory, destinationDirec
   return artifactProvenance
 }
 
-async function validateLogRootAndSelectSessions({ sourceDirectory, destinationDirectory, recoveryCheckpoint, activeProcessOwner, isProcessAlive } = {}) {
+async function validateLogRootAndSelectSessions({ sourceDirectory, destinationDirectory, recoveryCheckpoint, activeProcessOwner, isProcessAlive, tradingMode } = {}) {
   await mkdir(destinationDirectory, {
     recursive: true,
     mode: 0o700,
@@ -1250,16 +1534,18 @@ async function validateLogRootAndSelectSessions({ sourceDirectory, destinationDi
     recoveryCheckpoint,
     activeProcessOwner,
     isProcessAlive,
+    tradingMode,
   })
 }
 
-async function copySelectedLogs({ sourceDirectory, destinationDirectory, recoveryCheckpoint, activeProcessOwner, isProcessAlive, onFileCopied } = {}) {
+async function copySelectedLogs({ sourceDirectory, destinationDirectory, recoveryCheckpoint, activeProcessOwner, isProcessAlive, onFileCopied, tradingMode } = {}) {
   const selection = await validateLogRootAndSelectSessions({
     sourceDirectory,
     destinationDirectory,
     recoveryCheckpoint,
     activeProcessOwner,
     isProcessAlive,
+    tradingMode,
   })
   const artifactProvenance = await copyIdentifiedSessionEvidence({
     sourceDirectory,
@@ -1419,6 +1705,9 @@ async function readLatestRecoveryCheckpoint(recoveryFactsDirectory) {
     dataCommitHash,
     runtimeSessionId: latestFact.runtimeSessionId,
     sequence: String(latestFact.sequence),
+    recordCount: facts.length,
+    latestTimestamp: latestFact.timestamp ?? latestFact.recordedAt ?? null,
+    latestFactId: latestFact.factId ?? null,
     processIdentity,
     processIdentityWarnings,
   }
@@ -1515,16 +1804,219 @@ function createArchiveSessionManifestEntry({ session } = {}) {
   }
 }
 
-function createTradingRuntimeManifestEntry({ recoveryCheckpoint } = {}) {
-  const { processIdentity } = recoveryCheckpoint
+function createRuntimeSessionManifestEntry(session) {
+  if (!session) {
+    return null
+  }
   return {
-    runtimeSessionId: recoveryCheckpoint.runtimeSessionId,
-    processIdentity,
-    processId: processIdentity?.processId ?? null,
-    startedAt: processIdentity?.startedAt ?? null,
-    sourceRevision: processIdentity?.source?.commit ?? null,
-    workingTreeState: processIdentity?.source?.workingTree ?? "unknown",
-    missingFieldWarnings: recoveryCheckpoint.processIdentityWarnings.map(({ code }) => code),
+    runtimeSessionId: session.runtimeSessionId,
+    environment: session.environment,
+    processId: session.processId ?? null,
+    startedAt: session.startedAt ?? null,
+    sourceRevision: session.sourceRevision ?? null,
+    workingTreeState: session.workingTreeState ?? "unknown",
+    completionStatus: session.completionStatus,
+    processOutcome: session.processOutcome?.status ?? "unknown",
+    missingFieldWarnings: [...session.missingFieldWarnings],
+  }
+}
+
+function createTradingRuntimeManifestEntry({ primarySelectedRuntime } = {}) {
+  if (!primarySelectedRuntime) {
+    return {
+      runtimeSessionId: null,
+      processIdentity: null,
+      processId: null,
+      startedAt: null,
+      sourceRevision: null,
+      workingTreeState: "unknown",
+      missingFieldWarnings: ["PRIMARY_RUNTIME_UNAVAILABLE"],
+    }
+  }
+  return {
+    runtimeSessionId: primarySelectedRuntime.runtimeSessionId,
+    processIdentity: {
+      application: "harvester",
+      runtimeSessionId: primarySelectedRuntime.runtimeSessionId,
+      processId: primarySelectedRuntime.processId ?? null,
+      startedAt: primarySelectedRuntime.startedAt ?? null,
+      source: {
+        commit: primarySelectedRuntime.sourceRevision ?? null,
+        workingTree: primarySelectedRuntime.workingTreeState ?? "unknown",
+      },
+    },
+    processId: primarySelectedRuntime.processId ?? null,
+    startedAt: primarySelectedRuntime.startedAt ?? null,
+    sourceRevision: primarySelectedRuntime.sourceRevision ?? null,
+    workingTreeState: primarySelectedRuntime.workingTreeState ?? "unknown",
+    missingFieldWarnings: [...primarySelectedRuntime.missingFieldWarnings],
+  }
+}
+
+function createArchiveStreamEvidenceManifest(streams) {
+  return Object.fromEntries(Object.entries(streams).map(([streamName, stream]) => [
+    streamName,
+    {
+      status: stream.status,
+      runtimeSessionId: stream.expectedRuntimeId,
+      fileCount: stream.fileCount,
+      totalBytes: stream.totalBytes,
+      reason: stream.reason,
+      files: stream.files.map((file) => ({
+        sourcePath: file.sourcePath,
+        archivePath: file.archivePath,
+        runtimeSessionId: file.actualRuntimeId,
+        sourceSize: file.sourceSize,
+        sourceSha256: file.sourceSha256,
+        archiveSha256: file.archiveSha256,
+      })),
+    },
+  ]))
+}
+
+function createArchiveCorrelationEvidenceLists({
+  streams,
+  recoveryFactsStatus,
+  recoveryCheckpoint,
+  primaryRuntime,
+  primaryRuntimeSessionId,
+  unverifiableSessions,
+} = {}) {
+  const staleEvidence = Object.values(streams).flatMap((stream) =>
+    (stream.independentFiles ?? []).map((file) => ({
+      evidenceType: "log-stream",
+      runtimeSessionId: file.actualRuntimeId,
+      sourcePath: file.sourcePath,
+      expectedRuntimeSessionId: primaryRuntimeSessionId,
+    }))
+  )
+  if (recoveryFactsStatus === "stale") {
+    staleEvidence.push({
+      evidenceType: "recovery-facts",
+      runtimeSessionId: recoveryCheckpoint.runtimeSessionId,
+      recordCount: recoveryCheckpoint.recordCount,
+      latestTimestamp: recoveryCheckpoint.latestTimestamp,
+    })
+  }
+  const missingEvidence = []
+  if (["stale", "missing"].includes(recoveryFactsStatus)) {
+    let reason = "recovery-facts-owner-unavailable"
+    if (recoveryFactsStatus === "stale") {
+      reason = "no-recovery-facts-for-primary-runtime"
+    }
+    missingEvidence.push({
+      evidenceType: "recovery-facts",
+      runtimeSessionId: primaryRuntime?.runtimeSessionId ?? null,
+      reason,
+    })
+  }
+  for (const [streamName, stream] of Object.entries(streams)) {
+    if (["missing", "mismatched"].includes(stream.status)) {
+      missingEvidence.push({
+        evidenceType: "log-stream",
+        streamName,
+        runtimeSessionId: primaryRuntimeSessionId,
+        reason: stream.reason ?? stream.status,
+      })
+    }
+  }
+  const unmatchedEvidence = unverifiableSessions.map((sessionPath) => ({
+    evidenceType: "unattributed-session",
+    sourcePath: sessionPath,
+    runtimeSessionId: null,
+  }))
+  unmatchedEvidence.push(...staleEvidence.filter((evidence) => evidence.evidenceType === "log-stream"))
+  return {
+    staleEvidence,
+    missingEvidence,
+    unmatchedEvidence,
+  }
+}
+
+function createArchiveRuntimeCorrelationManifest({ logSelection, recoveryCheckpoint } = {}) {
+  const primaryRuntime = logSelection.primarySelectedRuntime
+  const recoveryFactsStatus = logSelection.runtimeCorrelationStatus
+  const streams = createArchiveStreamEvidenceManifest(logSelection.evidenceIntegrity.streams)
+  const evidenceLists = createArchiveCorrelationEvidenceLists({
+    streams: logSelection.evidenceIntegrity.streams,
+    recoveryFactsStatus,
+    recoveryCheckpoint,
+    primaryRuntime,
+    primaryRuntimeSessionId: logSelection.primaryRuntimeSessionId,
+    unverifiableSessions: logSelection.runtimeCorrelationUnverifiableSessions,
+  })
+  return {
+    status: recoveryFactsStatus,
+    actualLatestRuntime: createRuntimeSessionManifestEntry(logSelection.actualLatestRuntime),
+    primarySelectedRuntime: createRuntimeSessionManifestEntry(primaryRuntime),
+    recoveryFacts: {
+      ownerRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
+      recordCount: recoveryCheckpoint.recordCount,
+      latestTimestamp: recoveryCheckpoint.latestTimestamp,
+      latestFactId: recoveryCheckpoint.latestFactId,
+      sequence: recoveryCheckpoint.sequence,
+      dataCommitHash: recoveryCheckpoint.dataCommitHash,
+      status: recoveryFactsStatus,
+    },
+    streams,
+    ...evidenceLists,
+    correlationConflicts: logSelection.runtimeCorrelationConflicts,
+    sessionCompletion: {
+      runtimeSessionId: primaryRuntime?.runtimeSessionId ?? null,
+      status: primaryRuntime?.completionStatus ?? "missing",
+      processOutcome: primaryRuntime?.processOutcome?.status ?? "unknown",
+    },
+  }
+}
+
+function resolveManifestRuntimeIdentityStatus(runtimeCorrelationStatus) {
+  if (runtimeCorrelationStatus === "stale") {
+    return "mismatched"
+  }
+  if (runtimeCorrelationStatus === "matched") {
+    return "matched"
+  }
+  return runtimeCorrelationStatus
+}
+
+async function createArchiveManifestFileEntries({ directory, artifactProvenance, onFileHashed } = {}) {
+  const files = await listRegularFiles({ directory })
+  const { totalBytes } = await getTreeSize(directory)
+  return createArchiveFileEntries({
+    directory,
+    files,
+    artifactProvenance,
+    totalBytes,
+    onFileHashed,
+  })
+}
+
+function createArchiveManifestWarnings({ logSelection, matchingTradingLogsAvailable } = {}) {
+  const warnings = [...logSelection.warnings]
+  if (!matchingTradingLogsAvailable) {
+    warnings.push({
+      code: "DEBUG_TRACE_STREAM_INTEGRITY_FAILED",
+      message: createEvidenceIntegrityFailureMessage(logSelection.evidenceIntegrity),
+    })
+  }
+  return warnings
+}
+
+async function readArchiveManifestRecoveryMetadata(directory) {
+  const recoveryCheckpoint = await readLatestRecoveryCheckpoint(path.join(directory, "recovery-facts"))
+  const dataCommitHash = (await readFile(path.join(directory, "data_commit_hash"), "utf8")).trim()
+  return {
+    recoveryCheckpoint,
+    dataCommitHash,
+  }
+}
+
+function createRuntimeIdentityManifest(status) {
+  return {
+    status,
+    correlation: status === "matched"
+      ? "same-runtime-session"
+      : "independent-evidence-do-not-correlate",
   }
 }
 
@@ -1535,19 +2027,27 @@ async function createArchiveManifest({
   artifactProvenance = [],
   onFileHashed,
 } = {}) {
-  const files = await listRegularFiles({ directory })
-  const { totalBytes } = await getTreeSize(directory)
-  const entries = await createArchiveFileEntries({
+  const entries = await createArchiveManifestFileEntries({
     directory,
-    files,
     artifactProvenance,
-    totalBytes,
     onFileHashed,
   })
-  const recoveryCheckpoint = await readLatestRecoveryCheckpoint(path.join(directory, "recovery-facts"))
-  const dataCommitHash = (await readFile(path.join(directory, "data_commit_hash"), "utf8")).trim()
+  const {
+    recoveryCheckpoint,
+    dataCommitHash,
+  } = await readArchiveManifestRecoveryMetadata(directory)
+  const runtimeCorrelation = createArchiveRuntimeCorrelationManifest({
+    logSelection,
+    recoveryCheckpoint,
+  })
+  const runtimeIdentityStatus = resolveManifestRuntimeIdentityStatus(logSelection.runtimeCorrelationStatus)
+  const matchingTradingLogsAvailable = logSelection.evidenceIntegrity.validForPublication
+  const warnings = createArchiveManifestWarnings({
+    logSelection,
+    matchingTradingLogsAvailable,
+  })
   return {
-    formatVersion: 2,
+    formatVersion: 3,
     application: "harvester",
     runtimeTradingMode: logSelection.runtimeTradingMode ?? "unknown",
     snapshotType: "runtime-correlated-log-evidence",
@@ -1556,36 +2056,28 @@ async function createArchiveManifest({
     excludedPaths: [...EXCLUDED_ARCHIVE_PATHS],
     logSelection: {
       cumulative: "excluded",
-      sessions: "identified-Harvester-sessions-preserved-independently; exact-runtime-id-match-required; completed sessions, active-process snapshots, or stopped-process snapshots with unconfirmed completion; gzip-compressed",
-      selectionReason: logSelection.evidenceIntegrity.status === "matched" ? logSelection.selectionReason : logSelection.evidenceIntegrity.status,
+      sessions: "all identified Harvester sessions are preserved independently; primary runtime selected from validated process identity, PID, start time, source commit and trading mode; terminal, journal, DEBUG and TRACE streams retain per-runtime provenance; gzip-compressed",
+      selectionReason: logSelection.selectionReason,
     },
     dataCommitHash,
-    logRuntimeSessionId: logSelection.evidenceIntegrity.validForPublication ? recoveryCheckpoint.runtimeSessionId : null,
+    actualLatestRuntime: runtimeCorrelation.actualLatestRuntime,
+    primarySelectedRuntime: runtimeCorrelation.primarySelectedRuntime,
+    logRuntimeSessionId: matchingTradingLogsAvailable ? logSelection.primaryRuntimeSessionId : null,
     recoveryRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
-    matchingTradingLogsAvailable: logSelection.evidenceIntegrity.validForPublication,
+    recoveryFactsOwnerRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
+    matchingTradingLogsAvailable,
     matchingSessionCandidates: logSelection.matchingSessionCandidates,
-    runtimeIdentity: {
-      status: logSelection.evidenceIntegrity.status,
-      correlation: logSelection.evidenceIntegrity.status === "matched"
-        ? "same-runtime-session"
-        : "independent-evidence-do-not-correlate",
-    },
-    tradingRuntime: createTradingRuntimeManifestEntry({ recoveryCheckpoint }),
+    runtimeIdentity: createRuntimeIdentityManifest(runtimeIdentityStatus),
+    runtimeCorrelation,
+    tradingRuntime: createTradingRuntimeManifestEntry({ primarySelectedRuntime: logSelection.primarySelectedRuntime }),
     sessionInventory: logSelection.sessions.map((session) => createArchiveSessionManifestEntry({ session })),
-    warnings: [
-      ...logSelection.warnings,
-      ...(logSelection.evidenceIntegrity.validForPublication ? [] : [{
-        code: "DEBUG_TRACE_STREAM_INTEGRITY_FAILED",
-        message: createEvidenceIntegrityFailureMessage(logSelection.evidenceIntegrity),
-      }]),
-    ],
+    warnings,
     duplicateArtifacts: createDuplicateArchiveArtifactGroups({ artifactProvenance }),
     evidenceIntegrity: logSelection.evidenceIntegrity,
     recoveryFactSequence: recoveryCheckpoint.sequence,
     files: entries,
   }
 }
-
 
 async function assertReadableGzipFile({ filename } = {}) {
   const discardStream = new Writable({
@@ -1967,7 +2459,8 @@ function createActiveProcessSnapshotMarker({ session, streams, activeProcessOwne
   return {
     formatVersion: 1,
     snapshotType: "active-harvester-process",
-    runtimeSessionId: recoveryCheckpoint.runtimeSessionId,
+    runtimeSessionId: session.runtimeSessionId,
+    recoveryFactsRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
     processId: activeProcessOwner.pid,
     hostname: activeProcessOwner.hostname,
     lockStartedAt: activeProcessOwner.startedAt,
@@ -1991,10 +2484,13 @@ function createActiveProcessSnapshotMarker({ session, streams, activeProcessOwne
 
 async function writeActiveProcessSnapshotMarker({ localArchive, logSelection, activeProcessOwner, recoveryCheckpoint } = {}) {
   const session = logSelection.sessions.find((candidate) =>
-    candidate.runtimeSessionId === recoveryCheckpoint.runtimeSessionId && candidate.completionStatus === "active"
+    candidate.runtimeSessionId === logSelection.primaryRuntimeSessionId && candidate.completionStatus === "active"
   )
   if (!session?.activeSnapshotPath) {
-    throw new Error(`Cannot create an active snapshot marker without one uniquely matched active session for ${recoveryCheckpoint.runtimeSessionId}.`)
+    throw new Error(`Cannot create an active snapshot marker without one uniquely matched active session for ${logSelection.primaryRuntimeSessionId}.`)
+  }
+  if (session.processId !== activeProcessOwner.pid || session.startedAt !== activeProcessOwner.startedAt) {
+    throw new Error(`Active process lock provenance conflicts with primary runtime ${session.runtimeSessionId}.`)
   }
   const marker = createActiveProcessSnapshotMarker({
     session,
@@ -2003,7 +2499,7 @@ async function writeActiveProcessSnapshotMarker({ localArchive, logSelection, ac
     recoveryCheckpoint,
   })
   if (!marker.streams.harvesterLog || !marker.streams.traceLog) {
-    throw new Error(`Cannot create an active snapshot marker without both runtime-matched log streams for ${recoveryCheckpoint.runtimeSessionId}.`)
+    throw new Error(`Cannot create an active snapshot marker without both runtime-matched log streams for ${session.runtimeSessionId}.`)
   }
   const markerPath = path.join(localArchive, session.activeSnapshotPath)
   await mkdir(path.dirname(markerPath), {
@@ -2046,7 +2542,8 @@ async function writeStoppedProcessSnapshotMarker({
     formatVersion: 1,
     status: "stopped-unconfirmed",
     snapshotType: "stopped-harvester-process",
-    runtimeSessionId: recoveryCheckpoint.runtimeSessionId,
+    runtimeSessionId: session.runtimeSessionId,
+    recoveryFactsRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
     processId: session.processId,
     processStartedAt: session.startedAt,
     processAliveAtCapture: false,
@@ -2067,7 +2564,7 @@ async function writeStoppedProcessSnapshotMarker({
   }
   if (!marker.streams.harvesterLog || !marker.streams.traceLog) {
     throw new Error(
-      `Cannot create stopped-process snapshot marker without both runtime-matched log streams for ${recoveryCheckpoint.runtimeSessionId}.`,
+      `Cannot create stopped-process snapshot marker without both runtime-matched log streams for ${session.runtimeSessionId}.`,
     )
   }
   const markerPath = path.join(localArchive, session.stoppedSnapshotPath)
@@ -2112,6 +2609,7 @@ function areActiveProcessLockOwnersUnchanged({ initialOwner, currentOwner } = {}
 async function writeIncompleteActiveSnapshotMarker({
   localArchive,
   activeProcessOwner,
+  logSelection,
   recoveryCheckpoint,
   reason,
 } = {}) {
@@ -2120,7 +2618,8 @@ async function writeIncompleteActiveSnapshotMarker({
     formatVersion: 1,
     status: "incomplete",
     snapshotType: "active-harvester-process",
-    runtimeSessionId: recoveryCheckpoint.runtimeSessionId,
+    runtimeSessionId: logSelection.primaryRuntimeSessionId,
+    recoveryFactsRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
     processId: activeProcessOwner.pid,
     hostname: activeProcessOwner.hostname,
     capturedAt: new Date().toISOString(),
@@ -2151,6 +2650,7 @@ async function assertActiveSnapshotOwnershipStable({
   activeProcessOwner,
   lockDirectory,
   isProcessAlive,
+  logSelection,
   recoveryCheckpoint,
 } = {}) {
   let currentOwner
@@ -2182,6 +2682,7 @@ async function assertActiveSnapshotOwnershipStable({
   await writeIncompleteActiveSnapshotMarker({
     localArchive,
     activeProcessOwner,
+    logSelection,
     recoveryCheckpoint,
     reason,
   })
@@ -2204,10 +2705,11 @@ async function writeRuntimeSnapshotMarker({
       activeProcessOwner,
       lockDirectory,
       isProcessAlive,
+      logSelection,
       recoveryCheckpoint,
     })
     const activeSessionMatches = logSelection.sessions.some((session) =>
-      session.runtimeSessionId === recoveryCheckpoint.runtimeSessionId
+      session.runtimeSessionId === logSelection.primaryRuntimeSessionId
         && session.completionStatus === "active"
     )
     if (activeSessionMatches) {
@@ -2221,7 +2723,7 @@ async function writeRuntimeSnapshotMarker({
     return
   }
   const stoppedSession = logSelection.sessions.find((session) =>
-    session.runtimeSessionId === recoveryCheckpoint.runtimeSessionId
+    session.runtimeSessionId === logSelection.primaryRuntimeSessionId
       && session.completionStatus === "stopped-unconfirmed"
   )
   if (stoppedSession) {
@@ -2238,7 +2740,7 @@ async function writeRuntimeSnapshotMarker({
 
 async function copyArchiveEvidence({
   sourcePaths, packageDirectory, localArchive, activeProcessOwner,
-  lockDirectory, isProcessAlive, onProgress,
+  lockDirectory, isProcessAlive, onProgress, tradingMode,
 } = {}) {
   const recoverySource = sourcePaths.find((source) => source.directoryName === "recovery-facts")
   const recoverySize = await getTreeSize(recoverySource.sourceDirectory)
@@ -2266,6 +2768,7 @@ async function copyArchiveEvidence({
     activeProcessOwner,
     isProcessAlive,
     onFileCopied,
+    tradingMode,
   })
   if (!logSelection.matchingTradingLogsAvailable) {
     reportProgress(
@@ -2360,6 +2863,7 @@ async function collectPreparedArchive({
   activeProcessOwner,
   lockDirectory,
   isProcessAlive,
+  tradingMode,
 }) {
   try {
     await mkdir(localArchive, {
@@ -2374,6 +2878,7 @@ async function collectPreparedArchive({
       lockDirectory,
       isProcessAlive,
       onProgress,
+      tradingMode,
     })
     await writeAndVerifyLocalArchive({
       localArchive,
@@ -2450,6 +2955,7 @@ export async function runHarvesterDebugArchive({
     activeProcessOwner,
     lockDirectory,
     isProcessAlive,
+    tradingMode: env.TRADING_MODE,
   })
 }
 
