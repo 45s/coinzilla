@@ -6,7 +6,9 @@ export class ShutdownSafetyProofError extends SystemCustomError {
       code,
       context: {
         phase: "STRATEGY_SHUTDOWN_SAFETY",
-        ...(unresolvedOrders.length > 0 ? { unresolvedOrders } : {}),
+        ...(unresolvedOrders.length > 0
+          ? { unresolvedOrdersJson: JSON.stringify(unresolvedOrders) }
+          : {}),
       },
     })
     this.phase = "STRATEGY_SHUTDOWN_SAFETY"
