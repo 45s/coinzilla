@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
 import { createConservativeTrailingBuyReplacementWorkflow } from "./create-trailing-buy-replacement-workflow.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
 nodeTest("does not replace a trailing BUY after the shutdown BUY gate is latched", async () => {
   const calls = []
@@ -118,6 +119,10 @@ function createActiveTrailingBuyOrder() {
     clientOrderId: "trailing-buy-1",
     brokerOrderId: "broker-trailing-buy-1",
     side: "BUY",
+    market: {
+      id: "binance:spot:ADAUSDT",
+      symbol: "ADAUSDT",
+    },
     value: {
       clientOrderId: "trailing-buy-1",
     },
@@ -132,7 +137,7 @@ function createActiveTrailingBuyState(activeBuy) {
     registry: {
       getActiveOrders: () => [activeBuy],
       getOwnership: () => ({
-        strategyId: "coin-grabber",
+        strategyId: StrategyId.COIN_GRABBER,
         purpose: "TRAILING_BUY",
       }),
     },
