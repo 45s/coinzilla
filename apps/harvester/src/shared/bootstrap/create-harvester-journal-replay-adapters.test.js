@@ -214,37 +214,57 @@ test("resolves LPR journal ownership from the cycle-scoped recovery order purpos
 
 test("rejects Aggressive strategy facts instead of replaying them through the Conservative adapter", () => {
   const adapters = createHarvesterJournalReplayAdapters()
-  assert.throws(() => adapters.replayFill({
-    item: {
-      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
-      purpose: "UNCLASSIFIED",
-    },
-    fill: { side: "BUY" },
-    state: {},
-  }), /Aggressive journal replay is not supported/, "An explicit Aggressive identity must never fall through to Conservative replay.")
+  assert.throws(
+    () => adapters.replayFill({
+      item: {
+        strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+        purpose: "UNCLASSIFIED",
+      },
+      fill: {
+        side: "BUY",
+      },
+      state: {},
+    }),
+    /Aggressive journal replay is not supported/,
+    "An explicit Aggressive identity must never fall through to Conservative replay.",
+  )
 })
 
 test("resolves the canonical Legacy Position Reducer journal mode", () => {
   const fixture = createLegacyFillReplayFixture()
   fixture.adapters.replayFill({
-    item: { fillId: fixture.fill.id, symbol: fixture.market.symbol },
+    item: {
+      fillId: fixture.fill.id,
+      symbol: fixture.market.symbol,
+    },
     fill: fixture.fill,
     sequence: 1,
     market: fixture.market,
     state: fixture.state,
-    sessions: [{ sessionId: "process-1", strategyMode: "legacy-position-reducer" }],
+    sessions: [
+      {
+        sessionId: "process-1",
+        strategyMode: "legacy-position-reducer",
+      },
+    ],
     orders: [],
   })
-  assert.ok(fixture.state.portfolio.getPosition({
-    marketId: fixture.market.id,
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-  }), "A single canonical legacy strategy session must restore fills to its owning Position.")
+  assert.ok(
+    fixture.state.portfolio.getPosition({
+      marketId: fixture.market.id,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    }),
+    "A single canonical legacy strategy session must restore fills to its owning Position.",
+  )
 })
 
 test("rejects unknown and mixed legacy journal strategy modes", () => {
   const fixture = createLegacyFillReplayFixture()
   const replay = (sessions) => fixture.adapters.replayFill({
-    item: { fillId: fixture.fill.id, symbol: fixture.market.symbol },
+    item: {
+      fillId: fixture.fill.id,
+      symbol: fixture.market.symbol,
+    },
     fill: fixture.fill,
     sequence: 1,
     market: fixture.market,
@@ -252,12 +272,28 @@ test("rejects unknown and mixed legacy journal strategy modes", () => {
     sessions,
     orders: [],
   })
-  assert.throws(() => replay([{ sessionId: "process-1", strategyMode: "unknown-mode" }]),
+  assert.throws(
+    () => replay([
+      {
+        sessionId: "process-1",
+        strategyMode: "unknown-mode",
+      },
+    ]),
     /cannot infer a strategy identity from mode unknown-mode/,
-    "An unsupported legacy mode must not be guessed.")
-  assert.throws(() => replay([
-    { sessionId: "process-1", strategyMode: "conservative" },
-    { sessionId: "process-2", strategyMode: "aggressive" },
-  ]), /requires an explicit strategy identity/,
-  "Mixed legacy modes require explicit per-fill strategy ownership.")
+    "An unsupported legacy mode must not be guessed.",
+  )
+  assert.throws(
+    () => replay([
+      {
+        sessionId: "process-1",
+        strategyMode: "conservative",
+      },
+      {
+        sessionId: "process-2",
+        strategyMode: "aggressive",
+      },
+    ]),
+    /requires an explicit strategy identity/,
+    "Mixed legacy modes require explicit per-fill strategy ownership.",
+  )
 })

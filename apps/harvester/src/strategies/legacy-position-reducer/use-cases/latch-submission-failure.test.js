@@ -46,11 +46,21 @@ test("preserves non-Error diagnostics and omits incomplete order identity", asyn
   const calls = []
   const result = await latchLegacyPositionReducerSubmissionFailure({
     legacyPositionReducerStopWorkflow: {
-      latch: async (input) => { calls.push(input); return { ok: true } },
+      latch: async (input) => {
+        calls.push(input)
+        return {
+          ok: true,
+        }
+      },
     },
-    order: { clientOrderId: "  ", brokerOrderId: "broker-without-client" },
+    order: {
+      clientOrderId: "  ",
+      brokerOrderId: "broker-without-client",
+    },
     reason: "SUBMISSION_UNKNOWN",
-    error: { code: "NETWORK_UNKNOWN" },
+    error: {
+      code: "NETWORK_UNKNOWN",
+    },
   })
   assert.equal(result.ok, true, "The durable STOP result must be returned.")
   assert.equal(calls[0].orderIdentity, undefined, "A broker ID without a client correlation key must not form partial order identity.")
@@ -58,13 +68,19 @@ test("preserves non-Error diagnostics and omits incomplete order identity", asyn
 })
 
 test("uses the outcome as the fallback diagnostic reason", async () => {
-  let explanation
+  let latchedInput
   await latchLegacyPositionReducerSubmissionFailure({
     legacyPositionReducerStopWorkflow: {
-      latch: async (input) => { explanation = input.explanation; return { ok: true } },
+      latch: async (input) => {
+        latchedInput = input
+        return {
+          ok: true,
+        }
+      },
     },
     order: {},
     outcome: "UNKNOWN",
   })
+  const { explanation } = latchedInput
   assert.match(explanation, /\(UNKNOWN\)/, "The submission outcome must identify the STOP cause when no explicit reason is supplied.")
 })

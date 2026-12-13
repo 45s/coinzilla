@@ -45,20 +45,67 @@ test("rejects missing, mismatched and malformed Aggressive ownership", () => {
     purpose: "GRID_BUY",
     positionId: "position-1",
   }
-  assert.throws(() => validateAggressiveSubmissionOwnership({
-    order: { side: "BUY" }, purpose: "GRID_BUY",
-  }), /explicit strategy and Position ownership/, "Missing ownership must fail closed.")
-  assert.throws(() => validateAggressiveSubmissionOwnership({
-    order: { side: "BUY" }, purpose: "GRID_BUY",
-    ownership: { ...valid, strategyId: StrategyId.COIN_GRABBER },
-  }), /strategy and purpose must match/, "A foreign strategy identity must be rejected.")
-  assert.throws(() => validateAggressiveSubmissionOwnership({
-    order: { side: "SELL" }, purpose: "GRID_BUY", ownership: valid,
-  }), /purpose must match its canonical order side/, "BUY ownership cannot authorize a SELL.")
-  assert.throws(() => validateAggressiveSubmissionOwnership({
-    order: { side: "BUY" }, purpose: "GRID_BUY", ownership: { ...valid, positionId: " " },
-  }), /valid positionId/, "Blank Position identities must be rejected.")
-  assert.throws(() => validateAggressiveSubmissionOwnership({
-    order: { side: "BUY" }, purpose: "GRID_BUY", ownership: { ...valid, inventoryLotId: "lot-1" },
-  }), /must not contain an originating inventoryLotId/, "A GRID_BUY cannot claim an originating inventory lot.")
+  assert.throws(
+    () => validateAggressiveSubmissionOwnership({
+      order: {
+        side: "BUY",
+      },
+      purpose: "GRID_BUY",
+    }),
+    /explicit strategy and Position ownership/,
+    "Missing ownership must fail closed.",
+  )
+  assert.throws(
+    () => validateAggressiveSubmissionOwnership({
+      order: {
+        side: "BUY",
+      },
+      purpose: "GRID_BUY",
+      ownership: {
+        ...valid,
+        strategyId: StrategyId.COIN_GRABBER,
+      },
+    }),
+    /strategy and purpose must match/,
+    "A foreign strategy identity must be rejected.",
+  )
+  assert.throws(
+    () => validateAggressiveSubmissionOwnership({
+      order: {
+        side: "SELL",
+      },
+      purpose: "GRID_BUY",
+      ownership: valid,
+    }),
+    /purpose must match its canonical order side/,
+    "BUY ownership cannot authorize a SELL.",
+  )
+  assert.throws(
+    () => validateAggressiveSubmissionOwnership({
+      order: {
+        side: "BUY",
+      },
+      purpose: "GRID_BUY",
+      ownership: {
+        ...valid,
+        positionId: " ",
+      },
+    }),
+    /valid positionId/,
+    "Blank Position identities must be rejected.",
+  )
+  assert.throws(
+    () => validateAggressiveSubmissionOwnership({
+      order: {
+        side: "BUY",
+      },
+      purpose: "GRID_BUY",
+      ownership: {
+        ...valid,
+        inventoryLotId: "lot-1",
+      },
+    }),
+    /must not contain an originating inventoryLotId/,
+    "A GRID_BUY cannot claim an originating inventory lot.",
+  )
 })

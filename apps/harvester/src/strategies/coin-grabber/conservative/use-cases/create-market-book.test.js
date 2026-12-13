@@ -109,27 +109,81 @@ nodeTest("stores a fresh market book and resumes only a deferred unpaused market
   assert.deepEqual(calls, [{ symbol: "ADAUSDT" }], "A deferred unpaused market must be reevaluated.")
 })
 
-test("rejects malformed ticker fields and non-positive book quantities", () => {
-  assert.throws(() => createMarketBook({ bookTicker: [] }), /normalized bookTicker object/,
-    "An array is not a normalized market book.")
-  assert.throws(() => createMarketBook({ bookTicker: createBookTicker({ symbol: "ada-usdt" }) }), /uppercase symbol/,
-    "Market symbols must use the canonical uppercase exchange form.")
-  assert.throws(() => createMarketBook({ bookTicker: createBookTicker({ bestBidQuantity: "0" }) }), /bestBidQuantity must be positive/,
-    "A zero best-bid quantity is not valid book liquidity.")
-  assert.throws(() => createMarketBook({ bookTicker: createBookTicker({ bestAskPrice: "not-decimal" }) }), /decimal/,
-    "Malformed exchange prices must be rejected.")
+nodeTest("rejects malformed ticker fields and non-positive book quantities", () => {
+  assert.throws(
+    () => createMarketBook({
+      bookTicker: [],
+    }),
+    /normalized bookTicker object/,
+    "An array is not a normalized market book.",
+  )
+  assert.throws(
+    () => createMarketBook({
+      bookTicker: createBookTicker({
+        symbol: "ada-usdt",
+      }),
+    }),
+    /uppercase symbol/,
+    "Market symbols must use the canonical uppercase exchange form.",
+  )
+  assert.throws(
+    () => createMarketBook({
+      bookTicker: createBookTicker({
+        bestBidQuantity: "0",
+      }),
+    }),
+    /bestBidQuantity must be positive/,
+    "A zero best-bid quantity is not valid book liquidity.",
+  )
+  assert.throws(
+    () => createMarketBook({
+      bookTicker: createBookTicker({
+        bestAskPrice: "not-decimal",
+      }),
+    }),
+    /decimal/,
+    "Malformed exchange prices must be rejected.",
+  )
 })
 
-test("rejects post-only orders with a mismatched book or unsupported side", () => {
-  const marketBook = createMarketBook({ bookTicker: createBookTicker() })
-  assert.throws(() => isPostOnlyOrderCrossing({
-    order: { type: "LIMIT_MAKER", market: { symbol: "BTCUSDT" }, side: "BUY", limitPrice: { amount: "0.5" } },
-    marketBook,
-  }), /same symbol/, "A market book from another symbol cannot authorize a post-only order.")
-  assert.throws(() => isPostOnlyOrderCrossing({
-    order: { type: "LIMIT_MAKER", market: { symbol: "ADAUSDT" }, side: "HOLD", limitPrice: { amount: "0.5" } },
-    marketBook,
-  }), /side must be BUY or SELL/, "Only BUY and SELL orders have valid post-only crossing semantics.")
+nodeTest("rejects post-only orders with a mismatched book or unsupported side", () => {
+  const marketBook = createMarketBook({
+    bookTicker: createBookTicker(),
+  })
+  assert.throws(
+    () => isPostOnlyOrderCrossing({
+      order: {
+        type: "LIMIT_MAKER",
+        market: {
+          symbol: "BTCUSDT",
+        },
+        side: "BUY",
+        limitPrice: {
+          amount: "0.5",
+        },
+      },
+      marketBook,
+    }),
+    /same symbol/,
+    "A market book from another symbol cannot authorize a post-only order.",
+  )
+  assert.throws(
+    () => isPostOnlyOrderCrossing({
+      order: {
+        type: "LIMIT_MAKER",
+        market: {
+          symbol: "ADAUSDT",
+        },
+        side: "HOLD",
+        limitPrice: {
+          amount: "0.5",
+        },
+      },
+      marketBook,
+    }),
+    /side must be BUY or SELL/,
+    "Only BUY and SELL orders have valid post-only crossing semantics.",
+  )
 })
 
 nodeTest("skips stale books and does not resume paused markets", async () => {
@@ -142,9 +196,17 @@ nodeTest("skips stale books and does not resume paused markets", async () => {
   const processBookTicker = createMarketBookTransitionHandler({
     state,
     isMarketBookFresh: () => false,
-    evaluateLatestTransition: async () => { evaluations += 1; return { ok: true } },
+    evaluateLatestTransition: async () => {
+      evaluations += 1
+      return {
+        ok: true,
+      }
+    },
   })
-  const stale = await processBookTicker({ symbol: "ADAUSDT", bookTicker: createBookTicker() })
+  const stale = await processBookTicker({
+    symbol: "ADAUSDT",
+    bookTicker: createBookTicker(),
+  })
   assert.equal(stale.data.skipped, true, "A stale market book must be ignored.")
   assert.equal(stale.data.reason, "STALE_MARKET_BOOK")
   assert.equal(evaluations, 0, "Stale data must never trigger strategy evaluation.")
