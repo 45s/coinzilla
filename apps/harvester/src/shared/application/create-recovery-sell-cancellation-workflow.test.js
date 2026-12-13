@@ -1105,3 +1105,36 @@ nodeTest("rejects a broker cancellation response that is not a canonical order",
   assert.equal(result.errors[0], responseError, "The operational cancellation failure must be preserved.")
   assert.equal(failureCalls, 1, "The cancellation failure must be durably classified exactly once.")
 })
+
+
+nodeTest("reconciles a filled aggressive grid SELL without completing a Conservative recovery cycle", async () => {
+  const runtimeFixture = createOpenRecoverySellerRuntimeFixture({
+    canceledExecutedQuantity: "10",
+  })
+  runtimeFixture.orderFixture.ownership.strategyId = "GC-aggressive"
+  let conservativeCycleCompletions = 0
+  runtimeFixture.context.assertReconciledSellExecution = () => {}
+  runtimeFixture.context.completeRecoveryCycle = async () => {
+    conservativeCycleCompletions += 1
+    return { ok: true }
+  }
+
+  const result = await runtimeFixture.workflow({
+    context: runtimeFixture.context,
+    symbol: "ADAUSDT",
+    marketId: runtimeFixture.orderFixture.market.id,
+    strategyId: "GC-aggressive",
+    positionId: runtimeFixture.orderFixture.ownership.positionId,
+    cycleId: runtimeFixture.orderFixture.ownership.cycleId,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(conservativeCycleCompletions, 0)
+  assert.equal(
+    runtimeFixture.state.reconciledTerminalOrderClientIds.has(
+      runtimeFixture.orderFixture.canonicalOpenOrder.clientOrderId,
+    ),
+    true,
+    "The terminal exchange fill must still be reconciled through the shared execution path.",
+  )
+})
