@@ -162,10 +162,12 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
     }
   }
   let registryUnresolvedOrders
+  let registryReadSucceeded = false
   try {
     registryUnresolvedOrders = getUnresolvedOwnedOrders({
       tradingEngine,
     })
+    registryReadSucceeded = true
   } catch (error) {
     failures.push({
       operation: "finalOwnedOrderRegistryRead",
@@ -178,7 +180,9 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
   }
   // A later successful authoritative reconciliation can supersede a transient
   // cancellation error only when the final shared registry is entirely terminal.
-  if (finalReconciliationSucceeded && registryUnresolvedOrders.length === 0) {
+  if (finalReconciliationSucceeded &&
+      registryReadSucceeded &&
+      registryUnresolvedOrders.length === 0) {
     return
   }
   throw createFinalOwnedOrderSweepError({
