@@ -48,7 +48,10 @@ function createMatchingTestnetFixtureFiles() {
     "logs/sessions/2026-11-24_testnet/terminal.log": "selected runtime session evidence",
     "logs/sessions/2026-11-24_testnet/harvester.log": "matching debug stream",
     "logs/sessions/2026-11-24_testnet/trace.log": "matching trace stream",
-    "logs/sessions/2026-11-24_testnet/journal.jsonl": jsonLines([{ runtimeSessionId: RUNTIME_SESSION_ID, eventId: "testnet-journal-1" }]),
+    "logs/sessions/2026-11-24_testnet/journal.jsonl": jsonLines([{
+      runtimeSessionId: RUNTIME_SESSION_ID,
+      eventId: "testnet-journal-1",
+    }]),
     "logs/sessions/2026-11-24_testnet/process-identity.json": JSON.stringify({
       formatVersion: 1,
       application: "harvester",
@@ -88,7 +91,10 @@ function createMatchingTestnetFixtureFiles() {
 function createIndependentSessionFixtureFiles() {
   return {
     "logs/sessions/2026-11-25_live/terminal.log": "independent LIVE session evidence",
-    "logs/sessions/2026-11-25_live/journal.jsonl": jsonLines([{ runtimeSessionId: OTHER_SESSION_ID, eventId: "live-journal-1" }]),
+    "logs/sessions/2026-11-25_live/journal.jsonl": jsonLines([{
+      runtimeSessionId: OTHER_SESSION_ID,
+      eventId: "live-journal-1",
+    }]),
     "logs/sessions/2026-11-25_live/process-identity.json": JSON.stringify({
       formatVersion: 1,
       application: "harvester",
