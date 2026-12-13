@@ -14,6 +14,9 @@ function createContext({ orders = [], ownershipByClientId = new Map() } = {}) {
     tradingEngine: {
       getOrders: () => orders,
       getOrderOwnership: ({ clientOrderId }) => ownershipByClientId.get(clientOrderId),
+      cancelOwnedBuysForShutdown: async () => ({ ok: true }),
+      cancelOwnedSellsForShutdown: async () => ({ ok: true }),
+      reconcileOwnedOrdersForShutdown: async () => ({ ok: true }),
     },
     strategyShutdownCoordinator: {
       getSafetySnapshot: () => [{ strategyId: "CONSERVATIVE", status: "SAFE_TO_SHUTDOWN" }],
@@ -170,6 +173,67 @@ test("LINK-like and ADA-like open BUYs remain in the final report without cancel
           },
         ],
       )
+      return true
+    },
+  )
+})
+
+
+test("runs the final owner-wide order sweep and re-proves participants before the last registry read", async () => {
+  const calls = []
+  const context = createContext()
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
+    calls.push("cancel-buys")
+    return { ok: true }
+  }
+  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
+    calls.push("cancel-sells")
+    return { ok: true }
+  }
+  context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
+    calls.push("reconcile")
+    return { ok: true }
+  }
+  context.strategyShutdownCoordinator.waitUntilSafe = async () => {
+    calls.push("participant-proof")
+    return { ok: true }
+  }
+
+  await proveStrategySafety(context)
+
+  assert.deepEqual(calls, [
+    "participant-proof",
+    "cancel-buys",
+    "cancel-sells",
+    "reconcile",
+    "participant-proof",
+  ])
+})
+
+test("does not downgrade a failed final cancellation sweep to successful shutdown", async () => {
+  const context = createContext()
+  context.tradingEngine.cancelOwnedSellsForShutdown = async () => ({
+    ok: false,
+    errors: [Object.assign(new Error("Exchange cancellation outcome unknown"), {
+      code: "CANCELLATION_OUTCOME_UNKNOWN",
+      unresolvedOrders: [{
+        clientOrderId: "unknown-sell",
+        brokerOrderId: "exchange-unknown-sell",
+        status: "OPEN",
+      }],
+    })],
+  })
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.ok(error.message.includes("CANCELLATION_OUTCOME_UNKNOWN"))
+      assert.deepEqual(error.unresolvedOrders, [{
+        clientOrderId: "unknown-sell",
+        brokerOrderId: "exchange-unknown-sell",
+        status: "OPEN",
+      }])
       return true
     },
   )
