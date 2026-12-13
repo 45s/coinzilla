@@ -155,10 +155,9 @@ function createPauseBoundaryNotSentResult(errors) {
   }
 }
 
-async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher, order, reason }) {
+async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher, order }) {
   const { symbol } = order.market
-  const pauseInProgress = state.strategySafetyPauseCancellationInProgress.has(symbol)
-  if (reason !== "STRATEGY_SAFETY_PAUSE" && !pauseInProgress) {
+  if (!state.strategySafetyPauseCancellationInProgress.has(symbol)) {
     return undefined
   }
   state.paused.add(symbol)
@@ -223,7 +222,6 @@ async function cancelOrderWithOperationalStateTransition({ dependencies, order, 
     state,
     eventPublisher: dependencies.eventPublisher,
     order,
-    reason,
   })
   if (pauseGate) {
     const recordedOutcome = await persistCancellationOutcome({
