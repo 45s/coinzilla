@@ -166,7 +166,11 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher
   const status = state.strategySafetyPauseStatuses.get(symbol)
   // Explicit safety-pause cancellations and durable CANCELLING status both
   // require the pause boundary, even if the in-memory marker has unwound.
-  if (!requiresStrategySafetyPauseBoundary({ state, symbol, reason })) {
+  if (!requiresStrategySafetyPauseBoundary({
+    state,
+    symbol,
+    reason,
+  })) {
     return undefined
   }
   state.paused.add(symbol)
