@@ -1,5 +1,5 @@
-import { getLegacyPositionReducerRunnerCatalog } from "../recovery-seller/runner-adapter.js"
-import { legacyPositionReducerScenarioRegistry } from "../recovery-seller/registry/index.js"
+import { getLegacyPositionReducerRunnerCatalog } from "../legacy-position-reducer/runner-adapter.js"
+import { legacyPositionReducerScenarioRegistry } from "../legacy-position-reducer/registry/index.js"
 import { getCgConservativeScenarioRegistration } from "../conservative/registry/dsr-catalog.js"
 
 const STRATEGY_REGISTRATIONS = Object.freeze([

@@ -8,7 +8,7 @@ created: 2026-11-24
 
 # Legacy Position Reducer (LPR) domain scenario testing playbook
 
-**Identity compatibility:** DSR and all user-facing strategy metadata use `Legacy Position Reducer` / `LPR` with strategy ID `legacy-position-reducer`. The internal scenario source directory remains `test/scenarios/recovery-seller/`, and existing `RS-...` scenario IDs and previously published `recovery-seller.*` executor IDs remain stable as historical references; new executors use the canonical `legacy-position-reducer.*` prefix.
+**Identity compatibility:** DSR and all user-facing strategy metadata use `Legacy Position Reducer` / `LPR` with strategy ID `legacy-position-reducer`. The canonical scenario source directory is `test/scenarios/legacy-position-reducer/`, and existing `RS-...` scenario IDs and previously published `recovery-seller.*` executor IDs remain stable as historical references; new executors use the canonical `legacy-position-reducer.*` prefix.
 
 **Scenario-suite PR provenance:** [PR #1823](https://github.com/45s/coinzilla/pull/1823) was closed unmerged after its scenario-suite content was transferred into [merged PR #1852](https://github.com/45s/coinzilla/pull/1852), merge commit `ef5f5e25b0994f244eb6b29b62f5d48235df4544`. Any later references below to the #1823 working tree or its open-review state are historical checkpoints, not current PR status. The merged suite remains PARTIAL by family; no scenario is promoted to VERIFIED by PR merge or CI alone.
 
@@ -117,7 +117,7 @@ apps/harvester/
     ├── domain/
     │   ├── app-config.js
     │   └── strategies/
-    │       └── recovery-seller/
+    │       └── legacy-position-reducer/
     │           ├── calculate-profitability.js
     │           ├── calculate-sell-plan.js
     │           ├── cycle-state.js
@@ -198,11 +198,11 @@ apps/harvester/test/
 
 PR #1823 adds five nested scenario files:
 
-- `recovery-seller/registry-and-runner.scenario.test.js` — registry and runner contract tests.
-- `recovery-seller/authorization-custody.scenario.test.js` — RS-001 authorization/custody.
-- `recovery-seller/buy-accounting.scenario.test.js` — RS-002 BUY accounting.
-- `recovery-seller/mixed-sell-planning.scenario.test.js` — RS-003-001…008 planner/custody/reservation and Fill-allocation cases, plus RS-003-009-A (tiny exponent-notation quantity/price-step boundary) and RS-003-009-B (post-snapshot CG SELL commitment), both TEST-MAPPED. The exponent case exercises the exact shared decimal parser and planner; it does not claim full exchange-filter coverage. RS-003-010-A additionally maps a real supported MIN_NOTIONAL violation through the production SELL evaluator and asserts BLOCK, sticky STOP and no order intent. RS-003-011-A maps missing required MIN_NOTIONAL metadata to the same fail-closed result; these are narrow filter cases, not full exchange-filter verification.
-- `recovery-seller/mixed-sell-fill-allocation.scenario.test.js` — RS-003-008 exact canonical SELL Fill recovery/legacy split and base, quote-proceeds and quote-commission conservation.
+- `legacy-position-reducer/registry-and-runner.scenario.test.js` — registry and runner contract tests.
+- `legacy-position-reducer/authorization-custody.scenario.test.js` — RS-001 authorization/custody.
+- `legacy-position-reducer/buy-accounting.scenario.test.js` — RS-002 BUY accounting.
+- `legacy-position-reducer/mixed-sell-planning.scenario.test.js` — RS-003-001…008 planner/custody/reservation and Fill-allocation cases, plus RS-003-009-A (tiny exponent-notation quantity/price-step boundary) and RS-003-009-B (post-snapshot CG SELL commitment), both TEST-MAPPED. The exponent case exercises the exact shared decimal parser and planner; it does not claim full exchange-filter coverage. RS-003-010-A additionally maps a real supported MIN_NOTIONAL violation through the production SELL evaluator and asserts BLOCK, sticky STOP and no order intent. RS-003-011-A maps missing required MIN_NOTIONAL metadata to the same fail-closed result; these are narrow filter cases, not full exchange-filter verification.
+- `legacy-position-reducer/mixed-sell-fill-allocation.scenario.test.js` — RS-003-008 exact canonical SELL Fill recovery/legacy split and base, quote-proceeds and quote-commission conservation.
 
 **Exact named-test mapping is mandatory.** A scenario's `test.file` and `test.title` (and every subcase mapping) must point to a real test declaration in the current tree. Path existence alone is insufficient. The registry-and-runner test suite checks every mapping by reading the referenced file and requiring either the exact literal title or an explicit `test(scenario.test.title)` registration that consumes scenario-owned title records. When tests move or are renamed, update the scenario registry in the same change; never leave a plausible but nonexistent title in a `TEST-MAPPED` record.
 
@@ -216,7 +216,7 @@ The following is the target structure for the first framework PR and later famil
 
 ~~~text
 apps/harvester/test/scenarios/
-├── recovery-seller/                         # New LPR framework
+├── legacy-position-reducer/                         # New LPR framework
 │   ├── registry/
 │   │   ├── index.js                         # Stable scenario registry export
 │   │   ├── define-scenario.js               # Scenario record validation/factory
@@ -1787,7 +1787,7 @@ Owner-approved contract, recorded in [#1780](https://github.com/45s/coinzilla/is
 
 **Forbidden while STOP is active:** new BUYs, additional investment, blind retries, duplicate/second/replacement SELLs, automatic clearing, and implicit resume.
 
-**Tests:** the first from-scratch DOMAIN scenario is `RS-009-001`, registered in `test/scenarios/recovery-seller/scenarios/stop-admission.js` and executed by `test/scenarios/recovery-seller/stop-admission.scenario.test.js`. It proves, in one shared sticky-STOP sequence, that a new BUY is blocked, an owned UNKNOWN BUY remains eligible for identity-preserving reconciliation, and an otherwise-eligible first SELL is submitted with the STOP latch unchanged. Its exact SELL oracle is 1 DOGE at 10.01 USDT, zero reserved maker/base fee, and 1 DOGE recovery debit. This is DOMAIN evidence only: it does not prove runtime dispatch, broker call counts, durable STOP persistence, terminal-fill reconciliation, or administrator resolution. Existing STOP unit/use-case tests remain regression evidence only and do not receive #1780 scenario credit.
+**Tests:** the first from-scratch DOMAIN scenario is `RS-009-001`, registered in `test/scenarios/legacy-position-reducer/scenarios/stop-admission.js` and executed by `test/scenarios/legacy-position-reducer/stop-admission.scenario.test.js`. It proves, in one shared sticky-STOP sequence, that a new BUY is blocked, an owned UNKNOWN BUY remains eligible for identity-preserving reconciliation, and an otherwise-eligible first SELL is submitted with the STOP latch unchanged. Its exact SELL oracle is 1 DOGE at 10.01 USDT, zero reserved maker/base fee, and 1 DOGE recovery debit. This is DOMAIN evidence only: it does not prove runtime dispatch, broker call counts, durable STOP persistence, terminal-fill reconciliation, or administrator resolution. Existing STOP unit/use-case tests remain regression evidence only and do not receive #1780 scenario credit.
 
 **Remaining implementation/evidence:** prove the BUY block and SELL allowance at the real runtime boundary; prove authorized durable administrator resolution and unauthorized rejection; cover partial/terminal/unknown order histories, exact-once fills, persistence failure, reconciliation failure, accounting failure, duplicate/out-of-order events and restart boundaries. Full process restart/replay remains unsupported under RS-010.
 
@@ -1887,7 +1887,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | 16. Failure cases | Insufficient Spot; stale snapshot; missing filters; tick/step/min/max/min-notional violation; invalid fee; precision ambiguity; active reservation; incomplete reconciliation. |
 | 17. Duplicate/replay cases | Repeated evaluation cannot create another SELL; duplicate planner invocation is side-effect-free; stale prior-cycle facts cannot change a new cycle. |
 | 18. Required assertions | Exact plan fields, allocation split, fee reserve, net-proceeds target, filter result, no Portfolio mutation and zero broker calls for blocked cases. |
-| 19. Existing regression tests | calculate-sell-plan.test.js; legacy-spot-allocation.test.js; mixed-sell-fill-allocation.test.js; legacy-position-reducer-sell-planner.scenario.test.js. New scenario evidence is registered in `test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js` and remains PARTIAL. |
+| 19. Existing regression tests | calculate-sell-plan.test.js; legacy-spot-allocation.test.js; mixed-sell-fill-allocation.test.js; legacy-position-reducer-sell-planner.scenario.test.js. New scenario evidence is registered in `test/scenarios/legacy-position-reducer/mixed-sell-planning.scenario.test.js` and remains PARTIAL. |
 | 20. Missing scenario tests | Concurrent reservation changes between snapshot and allocation, full workflow/custody composition for legacy exhaustion, partial/multiple fills, fee-asset boundaries, TradingRules tick/step/min/max boundaries, durable reservation and complete dust/filter subcases. |
 | 21. Blocked decisions | The #1809 production fix is merged in PR #1815 at `cbf07da54fd2e14fbeb3f96d4d9f8efe48d597c2`; all six workflows passed on its exact PR head `20963617c9d9d73c31b47865e0aa34c4a966cc8e`. The workflow-to-default-evaluator prerequisite is therefore unblocked. Third-asset valuation and standalone final-residual liquidation remain blocked/unsupported. |
 | 22. Acceptance criteria | All #1780 sections C/H/I planner cases have stable IDs; exact intent and no-submit assertions pass; the real workflow/default-evaluator prerequisite is proved by merged PR #1815 and exact merged-head checks. Remaining planner, reservation, fee, filter, dust and atomicity cases stay PARTIAL until separately mapped and verified. |
@@ -2392,7 +2392,7 @@ This is the approved test-only implementation sequence. Deliver one focused PR p
 
 - **Objective:** prove the framework with one real LPR domain scenario before expanding the matrix.
 - **Scope:** implement stable family/case records, schema validation, rule/decision/state/invariant catalogs, ordered Given/When/Then steps, a thin DOMAIN runner, evidence output, and one registered `RS-004-011` all-gates-pass scenario.
-- **Files:** add only the necessary planned files: `test/scenarios/recovery-seller/registry/{index,define-scenario,validate-registry,config-fields,domain-rules,decisions,states,transitions,invariants}.js`; `runners/{execute-scenario-steps,run-domain-scenario}.js`; `scenarios/profitability.js`; `registry-and-runner.scenario.test.js`. Update `apps/harvester/package.json` targeted-test registration, this playbook, #1780 and the Harvester roadmap.
+- **Files:** add only the necessary planned files: `test/scenarios/legacy-position-reducer/registry/{index,define-scenario,validate-registry,config-fields,domain-rules,decisions,states,transitions,invariants}.js`; `runners/{execute-scenario-steps,run-domain-scenario}.js`; `scenarios/profitability.js`; `registry-and-runner.scenario.test.js`. Update `apps/harvester/package.json` targeted-test registration, this playbook, #1780 and the Harvester roadmap.
 - **Tests:** duplicate/unknown IDs, broken references, malformed records, missing fields, invalid status/ownership; run the real `calculateLegacyPositionReducerProfitability()` for RS-004-011 and assert all applicable gates using an independent exact-decimal oracle.
 - **Acceptance:** the real domain path runs; detailed assertion messages exist; the execution report names the case, exact test mapping, status, evidence and result; the runner does not auto-promote status; no production/config/runtime behavior changes.
 - **Dependencies:** merged #1779 methodology, #1780 matrix/case IDs, existing Harvester Node test conventions and exact-decimal utilities.
@@ -2816,8 +2816,8 @@ PR #2019 merged into `develop` at `f679eceda59942c1aede96341c09ca14c60e8083` fro
 
 ## 2026-11-30 — RS-005-016 full simple-cycle application scenario
 
-- Registered **RS-005-016** in `test/scenarios/recovery-seller/scenarios/production-simple-cycle.js` and the Legacy Position Reducer scenario registry.
-- The exact test lives in `test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js` and runs through `runLegacyPositionReducerApplicationScenario()`; scenario definitions and executable scenario tests stay in the Legacy Position Reducer scenario suite, never in bootstrap or scenario-runner infrastructure. It does not replace the production BUY/SELL evaluators with synthetic decisions.
+- Registered **RS-005-016** in `test/scenarios/legacy-position-reducer/scenarios/production-simple-cycle.js` and the Legacy Position Reducer scenario registry.
+- The exact test lives in `test/scenarios/legacy-position-reducer/production-simple-cycle.scenario.test.js` and runs through `runLegacyPositionReducerApplicationScenario()`; scenario definitions and executable scenario tests stay in the Legacy Position Reducer scenario suite, never in bootstrap or scenario-runner infrastructure. It does not replace the production BUY/SELL evaluators with synthetic decisions.
 - Deterministic offline sequence: initial BUY decision/submission and canonical BUY Fill; market at the planned profitability threshold produces one mixed recovery/legacy SELL; a canonical SELL Fill is allocated and reconciled through the production accounting workflow; the durable mixed-SELL fact commits, the sole-SELL reservation releases, the cycle closes, and a distinct next cycle submits its initial BUY.
 - This is an APPLICATION scenario and remains **TEST-MAPPED** until the exact PR head passes CI and owner review. It does not make RS-005 or any broader LPR family VERIFIED.
 - Explicit boundaries: terminal order snapshots are applied directly to the shared OrderRegistry rather than exercising production user-data stream/REST delivery; restart/replay remains unsupported; third-asset commission quote valuation remains blocked; the historical 7,000 LINEA incident is not reconstructed without authoritative historical market/filter/order facts.
@@ -2851,8 +2851,8 @@ The owner has directed that each canonical business scenario be navigable by its
 
 First migrated APPLICATION case:
 
-- **RS-005-016** — `test/scenarios/recovery-seller/buy-sell-buy/production-simple-cycle/scenario.js`
-- HSR proof — `test/scenarios/recovery-seller/buy-sell-buy/production-simple-cycle/execution.test.js`
+- **RS-005-016** — `test/scenarios/legacy-position-reducer/buy-sell-buy/production-simple-cycle/scenario.js`
+- HSR proof — `test/scenarios/legacy-position-reducer/buy-sell-buy/production-simple-cycle/execution.test.js`
 - Ordered business sequence: confirmed BUY Fill → mixed recovery/legacy SELL → terminal reconciliation and durable accounting → next-cycle BUY.
 - The DSR registry imports this same canonical definition. The HSR test imports its sibling definition and executes it through the process-backed HSR host.
 - This is a file-layout migration of existing RS-005-016 coverage, not a new trading-policy decision or a claim that RS-005 is fully VERIFIED.

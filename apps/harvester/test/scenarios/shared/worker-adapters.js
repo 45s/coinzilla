@@ -2,7 +2,7 @@ const STRATEGY_BINDINGS = Object.freeze([
   Object.freeze({
     strategyId: "legacy-position-reducer",
     execute: async (input = {}) => {
-      const { executeLegacyPositionReducerRunnerScenario } = await import("../recovery-seller/runner-adapter.js")
+      const { executeLegacyPositionReducerRunnerScenario } = await import("../legacy-position-reducer/runner-adapter.js")
       return executeLegacyPositionReducerRunnerScenario(input)
     },
   }),
