@@ -1,6 +1,6 @@
 # Harvester strategy-first DDD architecture
 
-> **Current target architecture for issue [#2106](https://github.com/45s/coinzilla/issues/2106).** This section supersedes the older use-case-only strategy-folder guidance below. The previous DDD PR sequence is a foundation, not completion of this strategy-isolation goal.
+> **Delivered architecture for issue [#2106](https://github.com/45s/coinzilla/issues/2106), completed in merged [PR #2120](https://github.com/45s/coinzilla/pull/2120).** This section is the canonical current strategy-isolation architecture; the earlier DDD PR sequence is retained as implementation history.
 
 ## Ownership boundary
 
