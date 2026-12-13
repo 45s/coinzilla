@@ -126,7 +126,7 @@ nodeTest("cancels an owned open SELL and verifies terminality before shutdown ca
   assert.equal(harness.calls.cancel, 1)
   assert.equal(harness.order.status, "CANCELED")
   assert.equal(audit.ok, true)
-  assert.equal(audit.data.terminal, false)
+  assert.equal(audit.data.terminal, true)
   assert.deepEqual(audit.data.findings, [])
 })
 
@@ -278,6 +278,8 @@ nodeTest("processes proven-owned SELLs across markets without cancelling unknown
   assert.equal(orders[2].status, "CANCELED")
   assert.equal(orders[3].status, "OPEN", "An order without proven Harvester ownership must never be cancelled.")
   assert.equal(result.errors[0].unresolvedOrders[0].reason, "ORDER_OWNERSHIP_UNPROVEN")
+  const audit = await workflow.auditOwnedSellTerminality({ symbols: ["ADAUSDT", "DOGEUSDT"] })
+  assert.equal(audit.data.terminal, false)
 })
 
 
