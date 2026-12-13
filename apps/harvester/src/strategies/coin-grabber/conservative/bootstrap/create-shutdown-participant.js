@@ -979,10 +979,11 @@ async function secureUnsafeMarkets({
   getShutdownBlockers,
   logger,
   initialDrainBlockers,
+  forceAllMarkets = false,
   signal,
   stageDiagnostics,
 } = {}) {
-  const unsafeMarkets = initialDrainBlockers.length > 0
+  const unsafeMarkets = initialDrainBlockers.length > 0 || forceAllMarkets
     ? snapshot.markets
     : snapshot.markets.filter((market) => market.status !== "SAFE_TO_SHUTDOWN")
   const results = await Promise.all(unsafeMarkets.map(({ symbol }) => secureUnsafeMarket({
@@ -1024,7 +1025,7 @@ async function prepareConservativeShutdown({
   stageDiagnostics,
 } = {}) {
   throwIfShutdownAborted(signal)
-  await runStage({
+  const initialCancellationBlockers = await runStage({
     stage: "INITIAL_OWNED_BUY_CANCELLATION",
     operation: () => engine.cancelOwnedBuyOrdersForShutdown({
       strategyId: StrategyId.COIN_GRABBER,
@@ -1040,7 +1041,10 @@ async function prepareConservativeShutdown({
     stageDiagnostics,
   })
   throwIfShutdownAborted(signal)
-  return initialDrainBlockers
+  return {
+    initialCancellationBlockers,
+    initialDrainBlockers,
+  }
 }
 
 async function waitForConservativeMarkets({
@@ -1052,7 +1056,10 @@ async function waitForConservativeMarkets({
   signal,
   stageDiagnostics = new Map(),
 } = {}) {
-  const initialDrainBlockers = await prepareConservativeShutdown({
+  const {
+    initialCancellationBlockers,
+    initialDrainBlockers,
+  } = await prepareConservativeShutdown({
     engine,
     drainUserDataEvents,
     signal,
@@ -1069,6 +1076,7 @@ async function waitForConservativeMarkets({
       getShutdownBlockers,
       logger,
       initialDrainBlockers,
+      forceAllMarkets: initialCancellationBlockers.length > 0,
       signal,
       stageDiagnostics,
     })
