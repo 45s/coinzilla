@@ -121,12 +121,20 @@ test("LINK-like and ADA-like open BUYs remain in the final report without cancel
       status: "OPEN",
       market: { symbol: "ADAUSDT" },
     },
+    {
+      clientOrderId: "gc-aggressive-sell-client",
+      brokerOrderId: "gc-aggressive-sell-777",
+      side: "SELL",
+      status: "PARTIALLY_FILLED",
+      market: { symbol: "ZROUSDT" },
+    },
   ]
   const context = createContext({
     orders,
     ownershipByClientId: new Map([
       [orders[0].clientOrderId, { strategyId: "CG_coinGrabber" }],
       [orders[1].clientOrderId, { strategyId: "legacy-position-reducer" }],
+      [orders[2].clientOrderId, { strategyId: "GC-aggressive" }],
     ]),
   })
 
@@ -153,6 +161,12 @@ test("LINK-like and ADA-like open BUYs remain in the final report without cancel
             brokerOrderId: "202333",
             market: "ADAUSDT",
             status: "OPEN",
+          },
+          {
+            clientOrderId: "gc-aggressive-sell-client",
+            brokerOrderId: "gc-aggressive-sell-777",
+            market: "ZROUSDT",
+            status: "PARTIALLY_FILLED",
           },
         ],
       )
