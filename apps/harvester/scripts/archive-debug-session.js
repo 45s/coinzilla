@@ -1190,21 +1190,16 @@ function createArchiveLogSelectionWarnings({
 function resolveRuntimeCorrelationStatus({
   runtimeSelection,
   recoveryCheckpoint,
-  sessions,
+  recoveryProcessIdentityStatus,
   runtimeCorrelationConflicts,
 } = {}) {
   if (runtimeCorrelationConflicts.length > 0 || runtimeSelection.status === "conflict") {
     return "conflict"
   }
-  const recoveryIdentityStatus = resolveRecoveryProcessIdentityStatus({
-    sessions,
-    recoveryProcessIdentity: recoveryCheckpoint.processIdentity,
-    recoveryRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
-  })
-  if (recoveryIdentityStatus === "mismatched") {
+  if (recoveryProcessIdentityStatus === "mismatched") {
     return "conflict"
   }
-  if (recoveryIdentityStatus !== "matched") {
+  if (recoveryProcessIdentityStatus !== "matched") {
     return "unverifiable"
   }
   if (!runtimeSelection.primarySelectedRuntime) {
@@ -1238,10 +1233,22 @@ function createArchiveLogSelectionResult({
       owners: activeLockOwners.map(({ pid, startedAt, hostname }) => ({ pid, startedAt, hostname })),
     })
   }
+  const recoveryProcessIdentityStatus = resolveRecoveryProcessIdentityStatus({
+    sessions,
+    recoveryProcessIdentity: recoveryCheckpoint.processIdentity,
+    recoveryRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
+  })
+  if (recoveryProcessIdentityStatus === "mismatched") {
+    runtimeCorrelationConflicts.push({
+      code: "RECOVERY_PROCESS_IDENTITY_MISMATCH",
+      runtimeSessionId: recoveryCheckpoint.runtimeSessionId,
+      processIdentity: recoveryCheckpoint.processIdentity,
+    })
+  }
   const runtimeCorrelationStatus = resolveRuntimeCorrelationStatus({
     runtimeSelection,
     recoveryCheckpoint,
-    sessions,
+    recoveryProcessIdentityStatus,
     runtimeCorrelationConflicts,
   })
   const matchingTradingLogsAvailable = Boolean(runtimeSelection.primarySelectedRuntime)
@@ -1261,11 +1268,6 @@ function createArchiveLogSelectionResult({
   const unmatchedRuntimeSessionId = matchingTradingLogsAvailable
     ? null
     : primaryRuntimeSessionId ?? recoveryCheckpoint.runtimeSessionId
-  const recoveryProcessIdentityStatus = resolveRecoveryProcessIdentityStatus({
-    sessions,
-    recoveryProcessIdentity: recoveryCheckpoint.processIdentity,
-    recoveryRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
-  })
   const warnings = createArchiveLogSelectionWarnings({
     sessions,
     recoveryCheckpoint,
@@ -2165,7 +2167,7 @@ async function createArchiveManifest({
     excludedPaths: [...EXCLUDED_ARCHIVE_PATHS],
     logSelection: {
       cumulative: "excluded",
-      sessions: "all identified Harvester sessions are preserved independently; primary runtime selected from validated process identity, PID, start time, source commit and trading mode; terminal, journal, DEBUG and TRACE streams retain per-runtime provenance; gzip-compressed",
+      sessions: "all eligible Harvester session directories, including log-only sessions without runtime identity, are preserved independently; primary runtime selected from validated process identity, PID, start time, source commit and trading mode; terminal, journal, DEBUG and TRACE streams retain per-runtime provenance; gzip-compressed",
       selectionReason: logSelection.selectionReason,
     },
     dataCommitHash,
