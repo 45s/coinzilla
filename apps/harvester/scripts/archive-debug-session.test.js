@@ -1489,6 +1489,29 @@ test("collects matching log files when logger-flush metadata is absent", async (
   assert.equal(result.matchingTradingLogsAvailable, false, "Unproven logger flush must not be represented as fully verified logs.")
 })
 
+test("does not promote a session with an unsupported identity environment from its directory name", async (t) => {
+  const fixture = await createFixture()
+  t.after(() => rm(fixture.packageDirectory, {
+    recursive: true,
+    force: true,
+  }))
+  const identityPath = path.join(fixture.packageDirectory, "logs/sessions/2026-11-24_testnet/process-identity.json")
+  const identity = JSON.parse(await readFile(identityPath, "utf8"))
+  identity.environment = "production"
+  await writeFile(identityPath, JSON.stringify(identity), "utf8")
+
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
+    inspectArchive: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.primarySelectedRuntime, null, "A directory suffix must not override an unsupported process identity environment.")
+      assert.equal(manifest.matchingTradingLogsAvailable, false)
+    },
+  }))
+
+  assert.equal(result.matchingTradingLogsAvailable, false)
+})
+
 test("selects the December 13 process runtime independently of stale November 30 recovery facts", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
