@@ -1150,22 +1150,8 @@ async function reconcileActiveRecoverySellFills({ context,
   })
 }
 
-async function processRecoverySellReconciliation({ context,
-  order,
-  symbol,
-  strategyId,
-  allowUnknownOrderReconciliation }) {
-  const resolution = await resolveRecoverySellOrderBeforeCancellation({
-    context,
-    order,
-    symbol,
-    strategyId,
-    allowUnknownOrderReconciliation,
-  })
-  if (resolution?.ok !== true) {
-    return resolution
-  }
-  const { order: currentOrder } = resolution.data
+
+async function processResolvedRecoverySellReconciliation({ context, currentOrder, symbol } = {}) {
   if (currentOrder.status === "PENDING") {
     return toResult({
       data: {
@@ -1191,12 +1177,18 @@ async function processRecoverySellReconciliation({ context,
       },
     })
   }
-  if (!["OPEN", "PARTIALLY_FILLED"].includes(currentOrder.status)) {
-    return rejectUnknownRecoverySellOrder({
+  if (["OPEN", "PARTIALLY_FILLED"].includes(currentOrder.status)) {
+    return reconcileActiveRecoverySellFills({
       context,
       order: currentOrder,
       symbol,
-      error: new RecoverySellCancellationError({
+    })
+  }
+  return rejectUnknownRecoverySellOrder({
+    context,
+    order: currentOrder,
+    symbol,
+    error: new RecoverySellCancellationError({
       message: "Canonical Recovery SELL did not resolve to an active or reconciled terminal state",
       code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.UNKNOWN_ORDER_STATUS,
       symbol,
@@ -1204,11 +1196,29 @@ async function processRecoverySellReconciliation({ context,
       stage: "RECOVERY_SELL_UNKNOWN_STATUS",
       operation: "resolveRecoverySellOrderBeforeCancellation",
     }),
-    })
-  }
-  return reconcileActiveRecoverySellFills({
+  })
+}
+
+async function processRecoverySellReconciliation({
+  context,
+  order,
+  symbol,
+  strategyId,
+  allowUnknownOrderReconciliation,
+}) {
+  const resolution = await resolveRecoverySellOrderBeforeCancellation({
     context,
-    order: currentOrder,
+    order,
+    symbol,
+    strategyId,
+    allowUnknownOrderReconciliation,
+  })
+  if (resolution?.ok !== true) {
+    return resolution
+  }
+  return processResolvedRecoverySellReconciliation({
+    context,
+    currentOrder: resolution.data.order,
     symbol,
   })
 }
