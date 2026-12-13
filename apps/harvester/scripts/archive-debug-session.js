@@ -828,7 +828,7 @@ async function readArchiveSessionEvidence({
   isProcessAlive,
 } = {}) {
   const sessionDirectory = path.join(sessionsDirectory, sessionName)
-  const identity = await readOptionalJson(path.join(sessionDirectory, "process-identity.json"))
+  const identity = await readOptionalSessionJson(path.join(sessionDirectory, "process-identity.json"))
   const sessionEntries = await readdir(sessionDirectory)
   const environment = resolveArchiveSessionEnvironment({ identity, sessionName })
   const isHarvesterSession = isHarvesterRuntimeSession({ identity })
@@ -1214,26 +1214,24 @@ function resolveRuntimeCorrelationStatus({
   return "stale"
 }
 
-function createArchiveLogSelectionResult({
+function createArchiveLogSelectionCorrelation({
   sessions,
   runtimeSelection,
   recoveryCheckpoint,
   activeProcessOwner,
-  status,
-  matchingRuntimeSessions,
 } = {}) {
-  const runtimeCorrelationConflicts = [...runtimeSelection.conflicts]
+  const conflicts = [...runtimeSelection.conflicts]
   if (recoveryCheckpoint.runtimeSessionIds.length > 1) {
-    runtimeCorrelationConflicts.push({
+    conflicts.push({
       code: "MULTIPLE_RECOVERY_FACTS_RUNTIME_OWNERS",
       runtimeSessionIds: recoveryCheckpoint.runtimeSessionIds,
     })
   }
-  const activeLockOwners = activeProcessOwner?.lockOwners ?? (activeProcessOwner ? [activeProcessOwner] : [])
-  if (activeLockOwners.length > 1) {
-    runtimeCorrelationConflicts.push({
+  const lockOwners = activeProcessOwner?.lockOwners ?? (activeProcessOwner ? [activeProcessOwner] : [])
+  if (lockOwners.length > 1) {
+    conflicts.push({
       code: "MULTIPLE_ACTIVE_PROCESS_LOCK_OWNERS",
-      owners: activeLockOwners.map(({ pid, startedAt, hostname }) => ({ pid, startedAt, hostname })),
+      owners: lockOwners.map(({ pid, startedAt, hostname }) => ({ pid, startedAt, hostname })),
     })
   }
   const recoveryProcessIdentityStatus = resolveRecoveryProcessIdentityStatus({
@@ -1242,7 +1240,7 @@ function createArchiveLogSelectionResult({
     recoveryRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
   })
   if (recoveryProcessIdentityStatus === "mismatched") {
-    runtimeCorrelationConflicts.push({
+    conflicts.push({
       code: "RECOVERY_PROCESS_IDENTITY_MISMATCH",
       runtimeSessionId: recoveryCheckpoint.runtimeSessionId,
       processIdentity: recoveryCheckpoint.processIdentity,
@@ -1252,12 +1250,34 @@ function createArchiveLogSelectionResult({
     runtimeSelection,
     recoveryCheckpoint,
     recoveryProcessIdentityStatus,
-    runtimeCorrelationConflicts,
+    runtimeCorrelationConflicts: conflicts,
+  })
+  return {
+    conflicts,
+    lockOwners,
+    recoveryProcessIdentityStatus,
+    runtimeCorrelationStatus,
+  }
+}
+
+function createArchiveLogSelectionResult({
+  sessions,
+  runtimeSelection,
+  recoveryCheckpoint,
+  activeProcessOwner,
+  status,
+  matchingRuntimeSessions,
+} = {}) {
+  const correlation = createArchiveLogSelectionCorrelation({
+    sessions,
+    runtimeSelection,
+    recoveryCheckpoint,
+    activeProcessOwner,
   })
   const matchingTradingLogsAvailable = Boolean(runtimeSelection.primarySelectedRuntime)
     && status === "matched"
     && runtimeSelection.conflicts.length === 0
-    && activeLockOwners.length <= 1
+    && correlation.lockOwners.length <= 1
   assignArchiveSessionSelectionReasons({
     sessions,
     primarySelectedRuntime: runtimeSelection.primarySelectedRuntime,
@@ -1265,42 +1285,39 @@ function createArchiveLogSelectionResult({
     status,
     matchingTradingLogsAvailable,
   })
-  const primaryRuntimeSessionId = runtimeSelection.primarySelectedRuntime?.runtimeSessionId ?? null
-  const actualLatestRuntimeSessionId = runtimeSelection.actualLatestRuntime?.runtimeSessionId ?? null
-  const logRuntimeSessionId = matchingTradingLogsAvailable ? primaryRuntimeSessionId : null
-  const unmatchedRuntimeSessionId = matchingTradingLogsAvailable
-    ? null
-    : primaryRuntimeSessionId ?? recoveryCheckpoint.runtimeSessionId
   const warnings = createArchiveLogSelectionWarnings({
     sessions,
     recoveryCheckpoint,
     primarySelectedRuntime: runtimeSelection.primarySelectedRuntime,
-    runtimeCorrelationStatus,
-    runtimeCorrelationConflicts,
+    runtimeCorrelationStatus: correlation.runtimeCorrelationStatus,
+    runtimeCorrelationConflicts: correlation.conflicts,
     status,
   })
+  const primaryRuntimeSessionId = runtimeSelection.primarySelectedRuntime?.runtimeSessionId ?? null
   return {
     sessions,
     actualLatestRuntime: runtimeSelection.actualLatestRuntime,
     primarySelectedRuntime: runtimeSelection.primarySelectedRuntime,
-    actualLatestRuntimeSessionId,
+    actualLatestRuntimeSessionId: runtimeSelection.actualLatestRuntime?.runtimeSessionId ?? null,
     primaryRuntimeSessionId,
     recoveryRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
     recoveryProcessIdentity: recoveryCheckpoint.processIdentity,
-    recoveryProcessIdentityStatus,
-    runtimeCorrelationStatus,
-    runtimeCorrelationConflicts,
+    recoveryProcessIdentityStatus: correlation.recoveryProcessIdentityStatus,
+    runtimeCorrelationStatus: correlation.runtimeCorrelationStatus,
+    runtimeCorrelationConflicts: correlation.conflicts,
     runtimeCorrelationUnverifiableSessions: runtimeSelection.unverifiableSessions,
     tradingMode: runtimeSelection.tradingMode,
     matchingSessionCandidates: matchingRuntimeSessions.map(({ sessionName }) => sessionName),
     runtimeTradingMode: runtimeSelection.primarySelectedRuntime?.environment ?? "unknown",
     matchingTradingLogsAvailable,
-    logRuntimeSessionId,
+    logRuntimeSessionId: matchingTradingLogsAvailable ? primaryRuntimeSessionId : null,
     status,
     selectionReason: resolveArchiveLogSelectionReason({ status }),
     warnings,
     activeProcessOwner,
-    unmatchedRuntimeSessionId,
+    unmatchedRuntimeSessionId: matchingTradingLogsAvailable
+      ? null
+      : primaryRuntimeSessionId ?? recoveryCheckpoint.runtimeSessionId,
   }
 }
 
@@ -1771,6 +1788,12 @@ async function readLatestRecoveryCheckpoint(recoveryFactsDirectory) {
     facts,
     runtimeSessionId: latestFact.runtimeSessionId,
   })
+  const runtimeSessionIds = [...new Set(facts
+    .map((fact) => fact.runtimeSessionId)
+    .filter((runtimeSessionId) => UUID_PATTERN.test(runtimeSessionId ?? "")))].sort()
+  const unattributedRecordSequences = facts
+    .filter((fact) => !UUID_PATTERN.test(fact.runtimeSessionId ?? ""))
+    .map((fact) => String(fact.sequence))
   return {
     dataCommitHash,
     runtimeSessionId: latestFact.runtimeSessionId,
@@ -1948,14 +1971,7 @@ function createArchiveStreamEvidenceManifest(streams) {
   ]))
 }
 
-function createArchiveCorrelationEvidenceLists({
-  streams,
-  recoveryFactsStatus,
-  recoveryCheckpoint,
-  primaryRuntime,
-  primaryRuntimeSessionId,
-  unverifiableSessions,
-} = {}) {
+function createArchiveStreamCorrelationEvidence({ streams, primaryRuntimeSessionId, unverifiableSessions } = {}) {
   const streamFiles = Object.values(streams).flatMap((stream) => [
     ...stream.files,
     ...(stream.independentFiles ?? []),
@@ -1982,6 +1998,17 @@ function createArchiveCorrelationEvidenceLists({
       })
     }
   }
+  return { staleEvidence, unmatchedEvidence }
+}
+
+function createRecoveryFactsCorrelationEvidence({
+  recoveryFactsStatus,
+  recoveryCheckpoint,
+  primaryRuntime,
+} = {}) {
+  const staleEvidence = []
+  const missingEvidence = []
+  const unmatchedEvidence = []
   if (recoveryFactsStatus === "stale") {
     staleEvidence.push({
       evidenceType: "recovery-facts",
@@ -1990,7 +2017,6 @@ function createArchiveCorrelationEvidenceLists({
       latestTimestamp: recoveryCheckpoint.latestTimestamp,
     })
   }
-  const missingEvidence = []
   if (["stale", "missing", "unverifiable"].includes(recoveryFactsStatus)) {
     let reason = "recovery-facts-owner-unavailable"
     if (recoveryFactsStatus === "stale") {
@@ -2011,20 +2037,45 @@ function createArchiveCorrelationEvidenceLists({
       runtimeSessionId: null,
     })
   }
-  for (const [streamName, stream] of Object.entries(streams)) {
-    if (["missing", "mismatched"].includes(stream.status)) {
-      missingEvidence.push({
-        evidenceType: "log-stream",
-        streamName,
-        runtimeSessionId: primaryRuntimeSessionId,
-        reason: stream.reason ?? stream.status,
-      })
-    }
-  }
+  return { staleEvidence, missingEvidence, unmatchedEvidence }
+}
+
+function createMissingArchiveStreamEvidence({ streams, primaryRuntimeSessionId } = {}) {
+  return Object.entries(streams)
+    .filter(([, stream]) => ["missing", "mismatched"].includes(stream.status))
+    .map(([streamName, stream]) => ({
+      evidenceType: "log-stream",
+      streamName,
+      runtimeSessionId: primaryRuntimeSessionId,
+      reason: stream.reason ?? stream.status,
+    }))
+}
+
+function createArchiveCorrelationEvidenceLists({
+  streams,
+  recoveryFactsStatus,
+  recoveryCheckpoint,
+  primaryRuntime,
+  primaryRuntimeSessionId,
+  unverifiableSessions,
+} = {}) {
+  const streamEvidence = createArchiveStreamCorrelationEvidence({
+    streams,
+    primaryRuntimeSessionId,
+    unverifiableSessions,
+  })
+  const recoveryEvidence = createRecoveryFactsCorrelationEvidence({
+    recoveryFactsStatus,
+    recoveryCheckpoint,
+    primaryRuntime,
+  })
   return {
-    staleEvidence,
-    missingEvidence,
-    unmatchedEvidence,
+    staleEvidence: [...streamEvidence.staleEvidence, ...recoveryEvidence.staleEvidence],
+    missingEvidence: [
+      ...recoveryEvidence.missingEvidence,
+      ...createMissingArchiveStreamEvidence({ streams, primaryRuntimeSessionId }),
+    ],
+    unmatchedEvidence: [...streamEvidence.unmatchedEvidence, ...recoveryEvidence.unmatchedEvidence],
   }
 }
 
