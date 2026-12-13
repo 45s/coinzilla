@@ -29,5 +29,5 @@ test("omits the cause when no underlying failure is supplied", () => {
     reason: "STRATEGY_EVALUATION_FAILED",
   })
 
-  assert.equal(error.cause, undefined)
+  assert.equal(error.cause, undefined, "an omitted underlying failure must not create a cause")
 })

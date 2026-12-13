@@ -349,7 +349,7 @@ nodeTest("does not raise a second safety pause when the caller owns pause finali
     pauseOnFailure: false,
   })
 
-  assert.equal(result.ok, false)
-  assert.deepEqual(harness.calls.pauses, [])
-  assert.deepEqual(harness.calls.brokerCancels, ["conservative-owned-buy"])
+  assert.equal(result.ok, false, "failed broker fill-history reconciliation must remain a failed cancellation result")
+  assert.deepEqual(harness.calls.pauses, [], "the safety-pause caller owns the single pause finalization")
+  assert.deepEqual(harness.calls.brokerCancels, ["conservative-owned-buy"], "the owned BUY is canceled only once")
 })

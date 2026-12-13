@@ -585,13 +585,13 @@ function publishOwnedBuyCancellationResult({ context, reconciledOrder, fills, re
   })
 }
 
-async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix, pauseOnFailure }) {
+async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix }) {
   const prepared = await prepareOwnedBuyCancellation({
     context,
     order,
     reason,
     reasonPrefix,
-    pauseOnFailure,
+    pauseOnFailure: false,
   })
   if (prepared) {
     return prepared
@@ -601,14 +601,14 @@ async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix,
     order,
     reason,
     reasonPrefix,
-    pauseOnFailure,
+    pauseOnFailure: false,
   })
   const validated = await validateOwnedBuyCancellationResponse({
     context,
     order,
     result,
     reasonPrefix,
-    pauseOnFailure,
+    pauseOnFailure: false,
   })
   if (!validated?.ok) {
     return validated
@@ -618,14 +618,14 @@ async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix,
     order,
     cancellation: validated.data,
     reasonPrefix,
-    pauseOnFailure,
+    pauseOnFailure: false,
   })
   const registryResult = await applyOwnedBuyCancellationToRegistry({
     context,
     order,
     cancellation: validated.data,
     reasonPrefix,
-    pauseOnFailure,
+    pauseOnFailure: false,
   })
   if (!registryResult?.ok) {
     return registryResult
@@ -641,7 +641,6 @@ async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix,
     reasonPrefix,
   })
 }
-
 
 async function cancelActiveOwnedBuyOrders({
   context,
@@ -659,7 +658,6 @@ async function cancelActiveOwnedBuyOrders({
       order,
       reason,
       reasonPrefix,
-      pauseOnFailure,
     })
     if (!result?.ok) {
       errors.push(...(result.errors ?? [new Error("Owned BUY cancellation failed")]))
