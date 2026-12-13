@@ -784,7 +784,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
       if (cancellation?.ok === true &&
           cancellation.data?.deferred !== true &&
           unresolvedOrders.length === 0) {
-        return { ok: true, data: { symbol, canceled: attempts.length, attempts } }
+        return { ok: true, data: { symbol, canceled: attempts.filter((item) => item.operation === "cancelAndReconcileRecoverySells").length, attempts } }
       }
     } else {
       attempts.push({
