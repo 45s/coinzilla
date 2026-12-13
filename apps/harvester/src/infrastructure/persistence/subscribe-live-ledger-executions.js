@@ -118,12 +118,15 @@ function createLiveFillPersistenceErrorFields({ error, persistenceStage } = {}) 
   if (!error) {
     return {}
   }
-  return {
+  const fields = {
     errorName: error.name,
-    errorCode: error.code ?? (persistenceStage === "UPSERT_EXECUTION"
-      ? "LEDGER_LIVE_FILL_PERSISTENCE_FAILED"
-      : undefined),
   }
+  if (error.code) {
+    fields.errorCode = error.code
+  } else if (persistenceStage === "UPSERT_EXECUTION") {
+    fields.errorCode = "LEDGER_LIVE_FILL_PERSISTENCE_FAILED"
+  }
+  return fields
 }
 
 function createLiveFillPersistenceOperationIdentity(data = {}) {
@@ -175,11 +178,11 @@ function logLiveFillPersistence({
   persistenceStatus,
   persistenceStage,
 } = {}) {
-  const log = logger?.[level]
-  if (typeof log !== "function") {
-    return
-  }
   try {
+    const log = logger?.[level]
+    if (typeof log !== "function") {
+      return
+    }
     log.call(logger, createLiveFillPersistenceRecord({
       message,
       account,
