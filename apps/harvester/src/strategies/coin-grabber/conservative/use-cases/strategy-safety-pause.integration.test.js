@@ -424,7 +424,6 @@ function makeEventPublisher({ events, publish = () => ({ ok: true }) } = {}) {
 
 async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
   const pauseFacts = []
-  const cancellationStartDiagnostics = []
   const harness = await createSafetyPauseHarness({
     initialState: {
       orderRegistry: createOwnedOrderRegistry({
@@ -587,6 +586,7 @@ test("gates BUYs before canceling only registered BUYs and reconciles cancellati
   const [buyOne, buyTwo, recoverySell] = makeActiveOrders()
   const events = []
   const pauseFacts = []
+  const cancellationStartDiagnostics = []
   const harnessRef = { current: null }
   const failure = new Error("forced strategy evaluation failure")
   const harness = await createSafetyPauseHarness({
