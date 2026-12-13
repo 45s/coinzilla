@@ -549,6 +549,7 @@ const ACTIVE_PROCESS_LOCK_START_TOLERANCE_MS = 30_000
 function resolveActiveProcessId({ identity, processId, recoveryCheckpoint } = {}) {
   const durableIdentity = recoveryCheckpoint?.processIdentity
   const durableIdentityMatchesSession = identity?.runtimeSessionId === recoveryCheckpoint?.runtimeSessionId
+    && durableIdentity?.runtimeSessionId === recoveryCheckpoint?.runtimeSessionId
     && identity?.startedAt === durableIdentity?.startedAt
   if (
     processId !== durableIdentity?.processId
