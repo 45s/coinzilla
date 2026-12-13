@@ -516,3 +516,7 @@ The bounded HSR proof is not TESTNET/LIVE acceptance. Final PR-head coverage, re
 
 - Exact-head critical-module coverage identified unexercised LPR runtime-dispatch fallback and cancellation-scope composition branches in the shared trading-engine composition module. Added focused tests for configured runtime-dispatch composition, non-LPR bypass, incomplete LPR ownership fail-closed pause, and complete LPR ownership acceptance.
 - Exported the cancellation-scope composition adapter only from its implementation module for direct colocated testing; it is not added to a strategy or application public entrypoint. No production trading behavior or coverage thresholds changed.
+
+### 2026-12-13 — PR #2120 critical coverage completion
+
+- The exact-head coverage report identified three remaining threshold gaps: an unexercised default engine dependency callback, the absent-free-balance diagnostics fallback in Conservative submission, and the full configured LPR legacy-slice branch. Added focused tests for each path without changing production trading behavior or lowering any critical-module coverage floor.

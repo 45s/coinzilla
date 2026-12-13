@@ -458,3 +458,20 @@ nodeTest("uses the current market price when no BUY reference has been recorded"
   assert.equal(harness.state.lastAdjustmentPrices.get("ADAUSDT"), "0.5")
   assert.equal(harness.state.buyReferenceOverrides.has("ADAUSDT"), false)
 })
+
+
+nodeTest("logs missing free balances as null without blocking a valid transition", async () => {
+  const harness = createHarness()
+  harness.balances.accountSnapshot.getFreeBalance = () => undefined
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result.ok, true, "Absent free-balance entries must not block an otherwise valid transition.")
+  assert.equal(harness.calls.submit.length, 1, "The diagnostics fallback must not prevent the executable decision from reaching submission.")
+  assert.equal(harness.state.lastAdjustmentPrices.get("ADAUSDT"), "0.48", "A successful BUY must retain the existing reference-selection behavior.")
+})

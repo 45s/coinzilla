@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createHarvesterTradingEngine, validateLegacyPositionReducerCancellationScope } from "./create-harvester-trading-engine.js"
+import {
+  createHarvesterTradingEngine,
+  createHarvesterTradingEngineDependencies,
+  validateLegacyPositionReducerCancellationScope,
+} from "./create-harvester-trading-engine.js"
 import { StrategyId } from "../domain/strategy-ids.js"
 
 test("builds strategy loggers before validating a shared logger-backed engine composition", () => {
@@ -133,5 +137,31 @@ test("accepts LPR recovery cancellation with complete Position and cycle ownersh
     pauses.length,
     0,
     "Complete LPR cancellation ownership must not pause the strategy.",
+  )
+})
+
+
+test("provides fail-closed defaults for optional account and market capabilities", () => {
+  const dependencies = createHarvesterTradingEngineDependencies()
+
+  assert.deepEqual(
+    dependencies.getAdditionalTrackedBaseQuantity({ symbol: "ADAUSDT" }),
+    [],
+    "Missing strategy-specific base reservations must default to an empty contribution.",
+  )
+  assert.deepEqual(
+    dependencies.getAdditionalTrackedQuoteCashFlow({ symbol: "ADAUSDT" }),
+    [],
+    "Missing strategy-specific quote cash flow must default to an empty contribution.",
+  )
+  assert.equal(
+    dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }),
+    false,
+    "Missing external-order observations must not invent unowned open orders.",
+  )
+  assert.equal(
+    dependencies.isMarketBookFresh({ symbol: "ADAUSDT" }),
+    false,
+    "Missing market-book freshness must remain fail-closed.",
   )
 })

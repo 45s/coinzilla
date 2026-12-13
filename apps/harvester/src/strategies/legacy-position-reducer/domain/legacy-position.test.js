@@ -422,3 +422,15 @@ test("records recovery-only SELL fills without changing exhausted legacy invento
   assert.equal(result.accounting.realizedProfit, "0", "A recovery-only SELL must not change legacy realized P&L.")
   assert.ok(result.accounting.appliedFillIds.includes(fill.id), "The zero legacy allocation must still bind the canonical Fill against later reallocation.")
 })
+
+
+test("uses the configured legacy sell quantity when enough inventory remains", () => {
+  assert.equal(
+    legacyPosition.calculateLegacySellQuantity({
+      remainingQuantity: "50",
+      sellQuantity: "0.01",
+    }),
+    "0.01",
+    "A cycle with sufficient remaining legacy inventory must use the configured sell quantity.",
+  )
+})

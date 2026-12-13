@@ -93,7 +93,12 @@ export function validateLegacyPositionReducerCancellationScope({
   })
 }
 
-function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
+/**
+ * Build strategy-aware dependencies before validating the public engine options.
+ * @param {object} input Composition options.
+ * @returns {object} Dependencies for the account-wide trading engine.
+ */
+export function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
   const {
     evaluateRecoverySellerTransition: historicalEvaluateRecoverySellerTransition,
     ...canonicalOptions
