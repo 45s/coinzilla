@@ -68,6 +68,64 @@ nodeTest("awaits strategy-paused event acknowledgement before allowing BUY cance
   assert.equal(publicationCompleted, true, "The pause workflow may continue only after acknowledgement.")
 })
 
+nodeTest("fails closed when strategy-paused event publication is unavailable or unacknowledged", async () => {
+  const missingPublisher = createStrategyPausedPublisher({
+    eventPublisher: {},
+  })
+  const skipped = await missingPublisher({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+  })
+  assert.equal(skipped.ok, true, "An absent optional event publisher must retain the documented skip behavior.")
+  assert.equal(skipped.skipped, true, "A missing publisher must be reported as skipped, not acknowledged.")
+
+  const invalidInput = await createStrategyPausedPublisher({
+    eventPublisher: {
+      publish: () => ({ ok: true }),
+    },
+  })({
+    symbol: "",
+    reason: "STRATEGY_EVALUATION_FAILED",
+  })
+  assert.equal(invalidInput.ok, false, "Invalid pause-event data must not be published.")
+
+  const rejected = await createStrategyPausedPublisher({
+    eventPublisher: {
+      publish: () => ({
+        ok: false,
+        errors: [new Error("event publication rejected")],
+      }),
+    },
+  })({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+  })
+  assert.equal(rejected.ok, false, "An explicit EventBus rejection must remain a failed publication.")
+
+  const unacknowledged = await createStrategyPausedPublisher({
+    eventPublisher: {
+      publish: () => undefined,
+    },
+  })({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+  })
+  assert.equal(unacknowledged.ok, false, "A missing publication acknowledgement must fail closed.")
+
+  const thrown = await createStrategyPausedPublisher({
+    eventPublisher: {
+      publish: () => {
+        throw new Error("event publisher unavailable")
+      },
+    },
+  })({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+  })
+  assert.equal(thrown.ok, false, "A thrown publication failure must be converted to a failed result.")
+  assert.match(thrown.errors[0].message, /event publisher unavailable/)
+})
+
 nodeTest("serializes concurrent transition tasks and continues after a rejected task", async () => {
   const runTransition = createSerializedTransitionQueue()
   const calls = []
