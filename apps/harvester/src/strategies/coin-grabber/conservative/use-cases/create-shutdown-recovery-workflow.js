@@ -695,7 +695,7 @@ function getUnresolvedOwnedRecoverySells({ state, symbol } = {}) {
 function createOwnedSellShutdownFailure({ symbol, unresolvedOrders, attempts } = {}) {
   const error = shutdownRecoveryError({
     code: "SHUTDOWN_OWNED_SELL_CANCELLATION_UNRESOLVED",
-    message: `Harvester-owned SELL orders remain non-terminal after ${attempts.length} bounded cancellation/reconciliation attempt(s) for ${symbol}: ${JSON.stringify(unresolvedOrders.map((order) => ({
+    message: `Harvester-owned SELL terminality could not be authoritatively proven after ${attempts.length} bounded cancellation/reconciliation attempt(s) for ${symbol}: ${JSON.stringify(unresolvedOrders.map((order) => ({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId ?? null,
       status: order.status,
@@ -754,8 +754,8 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
     }
     const activeOrders = unresolvedOrders.filter((order) =>
       ["OPEN", "NEW", "PARTIALLY_FILLED", "PARTIAL"].includes(order.status))
+    let cancellation
     if (activeOrders.length > 0) {
-      let cancellation
       try {
         cancellation = await runTransition({
           task: () => cancelAndReconcileRecoverySells({
@@ -773,6 +773,12 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
         error: cancellation?.errors?.[0]?.message ?? null,
         unresolvedClientOrderIds: activeOrders.map((order) => order.clientOrderId),
       })
+      unresolvedOrders = getUnresolvedOwnedRecoverySells({ state, symbol })
+      if (cancellation?.ok === true &&
+          cancellation.data?.deferred !== true &&
+          unresolvedOrders.length === 0) {
+        return { ok: true, data: { symbol, canceled: attempts.length, attempts } }
+      }
     } else {
       attempts.push({
         attempt,
@@ -797,7 +803,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
     attempts[attempts.length - 1].reconciliationError =
       reconciliation?.errors?.[0]?.message ?? null
     unresolvedOrders = getUnresolvedOwnedRecoverySells({ state, symbol })
-    if (unresolvedOrders.length === 0) {
+    if (reconciliation?.ok === true && unresolvedOrders.length === 0) {
       return { ok: true, data: { symbol, canceled: attempts.length, attempts } }
     }
   }
@@ -852,31 +858,35 @@ async function cancelOwnedSellsForShutdown({ dependencies, symbols: requestedSym
 }
 
 async function auditOwnedSellTerminality({ dependencies, symbols: requestedSymbols } = {}) {
-  const { pairs, state } = dependencies
+  const { pairs, state, runTransition } = dependencies
   const symbols = Array.isArray(requestedSymbols)
     ? requestedSymbols
     : Object.entries(pairs).filter(([, config]) => config.enabled === true).map(([symbol]) => symbol)
-  const findings = []
-  for (const symbol of symbols) {
-    for (const order of getUnresolvedOwnedRecoverySells({ state, symbol })) {
-      findings.push(Object.freeze({
-        symbol,
-        strategyId: StrategyId.COIN_GRABBER,
-        clientOrderId: order.clientOrderId,
-        brokerOrderId: order.brokerOrderId ?? null,
-        side: order.side,
-        status: order.status,
-        reason: "OWNED_SELL_ORDER_NOT_TERMINAL",
-      }))
-    }
-  }
-  return toResult({
-    data: Object.freeze({
-      terminal: findings.length === 0,
-      covered: findings.length === 0,
-      findings: Object.freeze(findings),
-      symbols: Object.freeze([...symbols]),
-    }),
+  return runTransition({
+    task: async () => {
+      const findings = []
+      for (const symbol of symbols) {
+        for (const order of getUnresolvedOwnedRecoverySells({ state, symbol })) {
+          findings.push(Object.freeze({
+            symbol,
+            strategyId: StrategyId.COIN_GRABBER,
+            clientOrderId: order.clientOrderId,
+            brokerOrderId: order.brokerOrderId ?? null,
+            side: order.side,
+            status: order.status,
+            reason: "OWNED_SELL_ORDER_NOT_TERMINAL",
+          }))
+        }
+      }
+      return toResult({
+        data: Object.freeze({
+          terminal: findings.length === 0,
+          covered: findings.length === 0,
+          findings: Object.freeze(findings),
+          symbols: Object.freeze([...symbols]),
+        }),
+      })
+    },
   })
 }
 
