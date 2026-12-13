@@ -742,6 +742,7 @@ function createArchiveSessionIdentityFields({ identity, processId, environment }
   return {
     application: identity?.application ?? null,
     formatVersion: identity?.formatVersion ?? null,
+    identityEnvironment: identity?.environment ?? null,
     environment: environment ?? identity?.environment ?? "unknown",
     runtimeSessionId: resolveArchiveSessionRuntimeSessionId(identity),
     processId,
@@ -909,6 +910,7 @@ function isValidArchiveRuntimeSession(session) {
   return session.include
     && session.application === "harvester"
     && session.formatVersion === 1
+    && ["testnet", "live"].includes(String(session.identityEnvironment ?? "").toLowerCase())
     && UUID_PATTERN.test(session.runtimeSessionId ?? "")
     && Number.isFinite(Date.parse(session.startedAt ?? ""))
     && /^[a-f0-9]{40,64}$/i.test(session.sourceRevision ?? "")
