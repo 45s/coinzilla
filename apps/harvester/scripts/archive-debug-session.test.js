@@ -48,6 +48,7 @@ function createMatchingTestnetFixtureFiles() {
     "logs/sessions/2026-11-24_testnet/terminal.log": "selected runtime session evidence",
     "logs/sessions/2026-11-24_testnet/harvester.log": "matching debug stream",
     "logs/sessions/2026-11-24_testnet/trace.log": "matching trace stream",
+    "logs/sessions/2026-11-24_testnet/journal.jsonl": jsonLines([{ runtimeSessionId: RUNTIME_SESSION_ID, eventId: "testnet-journal-1" }]),
     "logs/sessions/2026-11-24_testnet/process-identity.json": JSON.stringify({
       formatVersion: 1,
       application: "harvester",
@@ -87,6 +88,7 @@ function createMatchingTestnetFixtureFiles() {
 function createIndependentSessionFixtureFiles() {
   return {
     "logs/sessions/2026-11-25_live/terminal.log": "independent LIVE session evidence",
+    "logs/sessions/2026-11-25_live/journal.jsonl": jsonLines([{ runtimeSessionId: OTHER_SESSION_ID, eventId: "live-journal-1" }]),
     "logs/sessions/2026-11-25_live/process-identity.json": JSON.stringify({
       formatVersion: 1,
       application: "harvester",
@@ -1473,14 +1475,14 @@ test("selects the December 13 process runtime independently of stale November 30
   await prepareDecember13RuntimeFixture({ fixture })
   let archivedManifest
 
-  await assert.rejects(
-    runHarvesterDebugArchive({
+  const result = await runHarvesterDebugArchive({
       ...archiveDependencies({
         fixture,
         overrides: {
           TRADING_MODE: "live",
         },
       }),
+      isProcessAlive: () => true,
       onArchiveCreatedFn: async ({ directory }) => {
         archivedManifest = await readArchiveManifest(directory)
         assert.equal(archivedManifest.tradingRuntime.runtimeSessionId, DECEMBER_13_RUNTIME_ID, "The trading runtime must come from the latest validated process session, not the last recovery fact.")
@@ -1498,10 +1500,9 @@ test("selects the December 13 process runtime independently of stale November 30
         assert.ok(archivedManifest.runtimeCorrelation.missingEvidence.some(({ evidenceType, runtimeSessionId }) => evidenceType === "recovery-facts" && runtimeSessionId === DECEMBER_13_RUNTIME_ID), "Missing December 13 recovery facts must be explicit.")
         assert.ok(archivedManifest.runtimeCorrelation.staleEvidence.some(({ runtimeSessionId }) => runtimeSessionId === NOVEMBER_30_RUNTIME_ID), "November 30 recovery facts must remain visible as stale evidence.")
       },
-    }),
-    /incomplete|evidence integrity/i,
-    "An incomplete latest session must be preserved as diagnostic evidence, not published as a completed session",
-  )
-  assert.ok(archivedManifest, "The local diagnostic archive must retain its manifest even when incomplete evidence blocks publication.")
+    })
+  assert.ok(archivedManifest, "The local diagnostic archive must retain its manifest.")
+  assert.equal(result.matchingTradingLogsAvailable, false, "Incomplete primary-runtime evidence must not be represented as complete matching logs.")
+  assert.equal(result.runtimeIdentityStatus, "incomplete", "The collection result must preserve the incomplete primary session state.")
 })
 

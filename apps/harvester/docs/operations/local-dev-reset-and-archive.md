@@ -4,7 +4,7 @@ This runbook covers the local TESTNET development workflow. The debug archive co
 
 ## Required environment
 
-- Debug archive collection is read-only and does not require `TRADING_MODE`; it infers testnet/live mode from the exact matched process identity.
+- Debug archive collection is read-only and does not require `TRADING_MODE`. When supplied, `TRADING_MODE` constrains primary-runtime selection; otherwise the latest validated eligible runtime is selected from process-session provenance.
 - `HARVESTER_ARCHIVE_REMOTE=https://github.com/45s/coinzilla-archive.git` and Git access are required for `archive:push` and `archive:debug:publish`, not for local debug collection.
 - Run commands from `apps/harvester`.
 
@@ -54,9 +54,11 @@ Collect while Harvester is running or stopped:
 pnpm run archive:debug
 ```
 
-The archive includes available session folders, DEBUG/TRACE log files and rotations, process metadata, recovery facts, a file inventory and SHA-256 checksums. It excludes all of `data/` and `logs/cumulative/`. The collector requires the expected runtime's DEBUG and TRACE files to be present, but it does **not** require process-completion, logger-flush, or duplicated session-ownership proof before preserving the collected evidence.
+The archive includes every eligible identified session, including terminal output, Journal JSONL, DEBUG/Harvester logs and rotations, TRACE logs and rotations, process metadata, recovery facts, a file inventory and SHA-256 checksums. It excludes all of `data/` and `logs/cumulative/`. Each stream is inventoried independently and retains its owning runtime ID. The required DEBUG and TRACE streams must be present for the selected runtime; terminal and Journal evidence are included when available and otherwise recorded as missing.
 
-The manifest records runtime correlation honestly. If runtime ownership or completion cannot be established, it retains `matchingTradingLogsAvailable=false`, the relevant `evidenceIntegrity` status, and session warnings. Publishing does not upgrade those records or claim that the logs are proven to belong to the recovery runtime. Older sessions without identity metadata remain separate evidence.
+Runtime selection is independent of recovery-checkpoint recency. The manifest distinguishes the actual latest process runtime, the primary selected trading runtime, and the runtime that owns the latest recovery facts. Primary selection validates runtime ID, PID, process start timestamp, source commit, environment/mode and process outcome. Failed startup sessions remain independent evidence; conflicting or unverifiable identities are never guessed together.
+
+The manifest records per-stream provenance plus matching, unmatched, stale, missing and conflicting evidence. Recovery facts from an older runtime remain attached to that runtime and are marked stale relative to the primary runtime. Incomplete sessions remain explicitly incomplete; `matchingTradingLogsAvailable` is false when the primary session or required streams are incomplete. Archive collection does not upgrade those records or claim that logs from another session match the selected runtime.
 
 Publish the latest collected archive:
 
@@ -70,7 +72,7 @@ To publish a particular collection:
 pnpm run archive:debug:publish -- --archive ./archive-output/<archive-directory>
 ```
 
-The publisher checks that the archive is a regular directory, that its manifest and paths are safe, that the expected DEBUG and TRACE files are included, and that copied files match their recorded sizes and SHA-256 hashes. It does **not** require runtime ownership, process completion, logger flush, active/stopped snapshot markers, or matching session lifecycle records. It publishes collected evidence as recorded, including explicit uncertainty. Publication does not inspect or modify process locks.
+The publisher checks that the archive is a regular directory, that its manifest and paths are safe, that required DEBUG and TRACE files are included, and that copied files match their recorded sizes and SHA-256 hashes. It does **not** require a complete session lifecycle or matching recovery facts for the primary runtime. It publishes collected evidence as recorded, including explicit uncertainty and per-stream ownership. Publication does not inspect or modify process locks.
 
 ## Reset only local Operational State history
 
