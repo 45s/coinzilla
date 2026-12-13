@@ -223,7 +223,7 @@ async function prepareStrategySafetyPause({
   let pauseFactPersisted = previousStatus?.pauseFactPersisted ?? null
   let pauseEventPublished = previousStatus?.pauseEventPublished ?? null
   const failures = []
-  if (!wasPaused) {
+  if (!wasPaused && pauseFactPersisted !== true) {
     const fact = await persistStrategySafetyPauseFact({
       callback: onOperationalStateStrategyMarketPaused,
       symbol,
@@ -232,6 +232,11 @@ async function prepareStrategySafetyPause({
     })
     pauseFactPersisted = fact.persisted
     failures.push(...fact.errors)
+  }
+  // A recovered durable pause does not prove that its lifecycle event was
+  // published in this runtime. Publish unless the current pause status already
+  // carries an acknowledged publication, before any owned BUY cancellation.
+  if (pauseEventPublished !== true) {
     const publication = await publishStrategySafetyPauseEvent({
       eventPublisher,
       symbol,
