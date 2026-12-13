@@ -819,9 +819,9 @@ function hasSupportedSessionEvidenceFiles(entries) {
 }
 
 function resolveArchiveSessionEnvironment({ identity, sessionName } = {}) {
-  const identityEnvironment = String(identity?.environment ?? "").toLowerCase()
-  if (["live", "testnet"].includes(identityEnvironment)) {
-    return identityEnvironment
+  if (identity) {
+    const identityEnvironment = String(identity.environment ?? "").toLowerCase()
+    return ["live", "testnet"].includes(identityEnvironment) ? identityEnvironment : "unknown"
   }
   const directoryEnvironment = String(sessionName ?? "").match(/(?:^|[_-])(live|testnet)$/i)
   return directoryEnvironment?.[1]?.toLowerCase() ?? "unknown"
