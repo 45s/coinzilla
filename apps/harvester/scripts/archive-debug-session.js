@@ -1992,11 +1992,23 @@ async function createArchiveManifestFileEntries({ directory, artifactProvenance,
 }
 
 function createArchiveManifestWarnings({ logSelection, matchingTradingLogsAvailable } = {}) {
-  const warnings = createArchiveManifestWarnings({
-    logSelection,
-    matchingTradingLogsAvailable,
-  })
+  const warnings = [...logSelection.warnings]
+  if (!matchingTradingLogsAvailable) {
+    warnings.push({
+      code: "DEBUG_TRACE_STREAM_INTEGRITY_FAILED",
+      message: createEvidenceIntegrityFailureMessage(logSelection.evidenceIntegrity),
+    })
+  }
   return warnings
+}
+
+async function readArchiveManifestRecoveryMetadata(directory) {
+  const recoveryCheckpoint = await readLatestRecoveryCheckpoint(path.join(directory, "recovery-facts"))
+  const dataCommitHash = (await readFile(path.join(directory, "data_commit_hash"), "utf8")).trim()
+  return {
+    recoveryCheckpoint,
+    dataCommitHash,
+  }
 }
 
 function createRuntimeIdentityManifest(status) {
@@ -2020,22 +2032,20 @@ async function createArchiveManifest({
     artifactProvenance,
     onFileHashed,
   })
-  const recoveryCheckpoint = await readLatestRecoveryCheckpoint(path.join(directory, "recovery-facts"))
-  const dataCommitHash = (await readFile(path.join(directory, "data_commit_hash"), "utf8")).trim()
+  const {
+    recoveryCheckpoint,
+    dataCommitHash,
+  } = await readArchiveManifestRecoveryMetadata(directory)
   const runtimeCorrelation = createArchiveRuntimeCorrelationManifest({
     logSelection,
     recoveryCheckpoint,
   })
   const runtimeIdentityStatus = resolveManifestRuntimeIdentityStatus(logSelection.runtimeCorrelationStatus)
-  const primaryRuntime = logSelection.primarySelectedRuntime
   const matchingTradingLogsAvailable = logSelection.evidenceIntegrity.validForPublication
-  const warnings = [...logSelection.warnings]
-  if (!matchingTradingLogsAvailable) {
-    warnings.push({
-      code: "DEBUG_TRACE_STREAM_INTEGRITY_FAILED",
-      message: createEvidenceIntegrityFailureMessage(logSelection.evidenceIntegrity),
-    })
-  }
+  const warnings = createArchiveManifestWarnings({
+    logSelection,
+    matchingTradingLogsAvailable,
+  })
   return {
     formatVersion: 3,
     application: "harvester",
@@ -2059,7 +2069,7 @@ async function createArchiveManifest({
     matchingSessionCandidates: logSelection.matchingSessionCandidates,
     runtimeIdentity: createRuntimeIdentityManifest(runtimeIdentityStatus),
     runtimeCorrelation,
-    tradingRuntime: createTradingRuntimeManifestEntry({ primarySelectedRuntime: primaryRuntime }),
+    tradingRuntime: createTradingRuntimeManifestEntry({ primarySelectedRuntime: logSelection.primarySelectedRuntime }),
     sessionInventory: logSelection.sessions.map((session) => createArchiveSessionManifestEntry({ session })),
     warnings,
     duplicateArtifacts: createDuplicateArchiveArtifactGroups({ artifactProvenance }),
