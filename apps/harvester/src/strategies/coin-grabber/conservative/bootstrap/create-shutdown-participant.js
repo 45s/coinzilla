@@ -1035,9 +1035,19 @@ async function prepareConservativeShutdown({
     symbol: "*",
     stageDiagnostics,
   })
+  const initialSellCancellationBlockers = await runStage({
+    stage: "INITIAL_OWNED_SELL_CANCELLATION",
+    operation: () => engine.cancelOwnedSellsForShutdown(),
+    signal,
+    symbol: "*",
+    stageDiagnostics,
+  })
   throwIfShutdownAborted(signal)
   return {
-    initialCancellationBlockers,
+    initialCancellationBlockers: [
+      ...initialCancellationBlockers,
+      ...initialSellCancellationBlockers,
+    ],
     initialDrainBlockers,
   }
 }
