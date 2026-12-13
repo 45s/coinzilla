@@ -65,6 +65,13 @@ async function assertScenarioExecutionContract({ scenarioPath, executionPath, st
   )
 }
 
+test("LPR scenario definitions use the canonical strategy-owned directory", () => {
+  assert.equal(existsSync(join(scenarioRoot, "recovery-seller")), false,
+    "The obsolete Recovery Seller scenario namespace must not remain after the LPR migration.")
+  assert.equal(existsSync(join(scenarioRoot, "legacy-position-reducer")), true,
+    "Legacy Position Reducer scenarios must live under their canonical strategy namespace.")
+})
+
 test("every canonical business scenario has a sibling HSR execution or explicit blocked-readiness test", async () => {
   const strategyRoots = [
     {

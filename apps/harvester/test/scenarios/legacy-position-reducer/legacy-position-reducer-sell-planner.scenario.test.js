@@ -10,23 +10,23 @@ import {
   Quantity,
   TradingRules,
 } from "@coinzilla/entities"
-import { Portfolio } from "../../src/domain/portfolio/portfolio.js"
-import { OrderRegistry } from "../../src/domain/orders/order-registry.js"
-import { createOrderOwnership } from "../../src/domain/orders/order-ownership.js"
-import { StrategyId } from "../../src/shared/domain/strategy-ids.js"
+import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
+import { OrderRegistry } from "../../../src/domain/orders/order-registry.js"
+import { createOrderOwnership } from "../../../src/domain/orders/order-ownership.js"
+import { StrategyId } from "../../../src/shared/domain/strategy-ids.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../../src/strategies/legacy-position-reducer/domain/legacy-position.js"
+} from "../../../src/strategies/legacy-position-reducer/domain/legacy-position.js"
 import {
   createLegacyPositionReducerStopDecision,
   createLegacyPositionReducerStopState,
   latchLegacyPositionReducerStop,
-} from "../../src/strategies/legacy-position-reducer/domain/stop-decision.js"
-import { createLegacyPositionReducerCycleState } from "../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
-import { evaluateLegacyPositionReducerSellDecision } from "../../src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js"
-import { createLegacyPositionReducerAccountingWorkflow } from "../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
-import { createLegacyPositionReducerTransitionEvaluator } from "../../src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js"
+} from "../../../src/strategies/legacy-position-reducer/domain/stop-decision.js"
+import { createLegacyPositionReducerCycleState } from "../../../src/strategies/legacy-position-reducer/domain/cycle-state.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../../src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
+import { createLegacyPositionReducerTransitionEvaluator } from "../../../src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js"
 
 const symbol = "ZROUSDT"
 const cycleId = "rs-zro-planner-cycle-001"

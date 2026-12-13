@@ -427,7 +427,7 @@ Strict changed-file ESLint found the extracted `createCancellationRuntime` fixtu
 
 The first DDD decomposition is merged in [PR #2107](https://github.com/45s/coinzilla/pull/2107) at `c277c5802a23f55a323eea616c1f81110bcebb73`. Follow-up work continues under [#2106](https://github.com/45s/coinzilla/issues/2106) on branch `refactor/harvester/strategy-owned-use-cases-2110`.
 
-Phase 2 moves remaining strategy-owned application workflows and their direct tests out of the generic `src/use-cases/` root into `strategies/coin-grabber-aggressive/` and `strategies/recovery-seller/`. Shared execution, order ownership, commitment allocation, admission gates and generic event workflows remain shared only where their contracts are demonstrably strategy-neutral. The first increment adds an architecture regression for strategy-folder ownership and direct test colocation; it is intentionally RED until the identified workflows are migrated.
+Phase 2 moves remaining strategy-owned application workflows and their direct tests out of the generic `src/use-cases/` root into `strategies/coin-grabber/aggressive/` and `strategies/legacy-position-reducer/`. Shared execution, order ownership, commitment allocation, admission gates and generic event workflows remain shared only where their contracts are demonstrably strategy-neutral. The first increment adds an architecture regression for strategy-folder ownership and direct test colocation; it is intentionally RED until the identified workflows are migrated.
 
 No trading behavior, strategy policy, broker protocol or exchange operation is changed by this architecture migration. No LIVE or TESTNET exchange writes are authorized.
 
@@ -493,7 +493,7 @@ The bounded HSR proof is not TESTNET/LIVE acceptance. Final PR-head coverage, re
 
 ### 2026-12-11 — Legacy Position Reducer accounting decomposition (#2106)
 
-- **Implemented in PR #2118:** extracted pure profitability, BUY execution, order commitment, and terminal mixed-SELL allocation helpers into the Recovery Seller strategy's local `helpers/` boundary, each with a colocated test.
+- **Implemented in PR #2118:** extracted pure profitability, BUY execution, order commitment, and terminal mixed-SELL allocation helpers into the Legacy Position Reducer strategy's local `helpers/` boundary, each with a colocated test.
 - The accounting coordinator is now 1,713 lines (2,047 before extraction). Its single account-wide serialization and atomic accounting commit remain intact; do not split state-mutating projection, reservation, durability, or cycle-transition steps.
 - No trading behavior or strategy specification changed. The helper modules are registered in the critical-behavior inventory.
 - **Verification:** all six required workflows passed on synchronized exact PR #2118 head `8fb94d46f6648142634b746678a84b99a891fcdd`. Harvester coverage passed for all 173 critical modules (91.59% lines / 85.38% branches / 96.54% functions); all four new helper modules retain measured non-zero floors. The branch is based on #2117 merge `6847f46e1b89dc68b04812edcf00b9cdc84e937f`. No LIVE/TESTNET exchange writes.
