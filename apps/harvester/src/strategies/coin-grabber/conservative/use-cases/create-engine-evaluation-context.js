@@ -3,6 +3,7 @@ import { allocateOrderCommitments } from "../../../../domain/orders/allocate-ord
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "../../../../use-cases/create-market-price-transition-handler.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
 import { createRecoverySellCancellationWorkflow } from "../../../../shared/application/create-recovery-sell-cancellation-workflow.js"
+import { createOwnedOrderShutdownWorkflow } from "../../../../shared/application/create-owned-order-shutdown-workflow.js"
 import { createTrailingBuyCancellationWorkflow } from "./create-trailing-buy-cancellation-workflow.js"
 import { createConservativeTrailingBuyReplacementWorkflow } from "./create-trailing-buy-replacement-workflow.js"
 import { matchesOwnedBuyExecutionIdentity } from "./create-owned-buy-cancellation-workflow.js"
@@ -188,8 +189,17 @@ function createConservativeEngineEvaluationContext({ context } = {}) {
   })
   context.reconcileRecoverySellsForShutdown = workflow.reconcileRecoverySellsForShutdown
   context.auditShutdownRecoverySellCoverage = workflow.auditShutdownRecoverySellCoverage
-  context.cancelOwnedSellsForShutdown = workflow.cancelOwnedSellsForShutdown
-  context.auditOwnedSellTerminality = workflow.auditOwnedSellTerminality
+  const ownedOrderShutdownWorkflow = createOwnedOrderShutdownWorkflow({
+    state: context.state,
+    pairs: context.pairs,
+    isStopping: dependencies.isStopping,
+    getCurrentMarketMetadata: context.getCurrentMarketMetadata,
+    cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
+    reconcileOwnedOrders: (options = {}) => context.reconcileOwnedOrders(options),
+    runTransition: context.runTransition,
+  })
+  context.cancelOwnedSellsForShutdown = ownedOrderShutdownWorkflow.cancelOwnedSellsForShutdown
+  context.auditOwnedSellTerminality = ownedOrderShutdownWorkflow.auditOwnedSellTerminality
 }
 
 function createConservativeEngineMarketEventContext({ context, createMarketBookTransitionHandler } = {}) {
