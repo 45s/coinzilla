@@ -1023,7 +1023,7 @@ const TERMINAL_SHUTDOWN_ORDER_STATUSES = new Set([
 ])
 const OWNED_BUY_SHUTDOWN_MAX_ATTEMPTS = 3
 
-function getOwnedStrategyIdsForShutdown({ engine, symbol, side } = {}) {
+function getOwnedStrategyIdsForShutdown({ engine, symbol, side, includeTerminal = false } = {}) {
   const orders = typeof engine.getOrders === "function" ? engine.getOrders() : []
   if (!Array.isArray(orders)) {
     return []
@@ -1032,7 +1032,7 @@ function getOwnedStrategyIdsForShutdown({ engine, symbol, side } = {}) {
   for (const order of orders) {
     if ((side !== undefined && order.side !== side) ||
         (symbol !== undefined && order.market?.symbol !== symbol) ||
-        TERMINAL_SHUTDOWN_ORDER_STATUSES.has(order.status)) {
+        (!includeTerminal && TERMINAL_SHUTDOWN_ORDER_STATUSES.has(order.status))) {
       continue
     }
     const ownership = engine.getOrderOwnership?.({
@@ -1081,7 +1081,11 @@ function createOwnedBuyShutdownFailure({ symbol, strategyId, unresolvedOrders, a
 }
 
 async function reconcileOwnedOrdersForShutdown({ engine, symbol } = {}) {
-  const strategyIds = getOwnedStrategyIdsForShutdown({ engine, symbol })
+  const strategyIds = getOwnedStrategyIdsForShutdown({
+    engine,
+    symbol,
+    includeTerminal: true,
+  })
   const owners = strategyIds.length > 0 ? strategyIds : [StrategyId.COIN_GRABBER]
   const errors = []
   for (const strategyId of owners) {
