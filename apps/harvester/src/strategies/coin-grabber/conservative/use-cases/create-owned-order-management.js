@@ -45,13 +45,12 @@ function createOwnedOrderSnapshotHandlers({
 }
 
 function createOwnedOrderCancellationHandlers({
-  state, broker, eventPublisher, processExecutionFillTransition, pause, ensureCancellationEligible,
+  state, broker, processExecutionFillTransition, pause, ensureCancellationEligible,
   publishDurableIntent, cancelOrderWithOperationalState, markCancellationUnknown,
   markCancellationFailure, publishOrderCancelled, publishOrderCancelFailed, runTransition,
 } = {}) {
   const cancellationContext = {
     state,
-    eventPublisher,
     ensureCancellationEligible,
     publishDurableIntent,
     cancelOrderWithOperationalState,
