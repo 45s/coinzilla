@@ -19,7 +19,6 @@ function createPauseWorkflow({ state, factResult }) {
   return createPauseHandler({
     state,
     onOperationalStateStrategyMarketPaused: async () => factResult,
-    publishStrategyPaused: async () => ({ ok: true }),
     eventPublisher: {
       publish: () => ({ ok: true }),
     },
@@ -43,6 +42,59 @@ function createPauseWorkflow({ state, factResult }) {
     }),
   })
 }
+
+nodeTest("awaits the canonical pause event acknowledgement before canceling owned BUYs", async () => {
+  const state = createPauseState()
+  const events = []
+  let releasePublication
+  const publicationGate = new Promise((resolve) => {
+    releasePublication = resolve
+  })
+  let cancellationStarted = false
+  const pause = createPauseHandler({
+    state,
+    onOperationalStateStrategyMarketPaused: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    eventPublisher: {
+      publish: async (event) => {
+        events.push(event)
+        if (event.name === "strategy.paused") {
+          await publicationGate
+        }
+        return { ok: true }
+      },
+    },
+    cancelOwnedBuyOrdersWithinTransition: async () => {
+      cancellationStarted = true
+      return {
+        ok: true,
+        data: {
+          canceled: 0,
+          reconciled: 0,
+        },
+      }
+    },
+  })
+
+  const pendingPause = pause({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+    error: new Error("forced strategy evaluation failure"),
+  })
+  await Promise.resolve()
+  assert.equal(events.length, 1, "The canonical pause event must be submitted before cancellation.")
+  assert.equal(events[0].name, "strategy.paused", "The event must use the canonical strategy-paused name.")
+  assert.equal(cancellationStarted, false, "Owned BUY cancellation must wait for EventBus acknowledgement.")
+
+  releasePublication()
+  const result = await pendingPause
+  assert.equal(result.ok, true, "The pause completes after durable fact and EventBus publication succeed.")
+  assert.equal(cancellationStarted, true, "Owned BUY cancellation may start after pause publication is acknowledged.")
+  assert.deepEqual([...state.paused], ["ADAUSDT"], "The strategy pause remains latched throughout cancellation.")
+  assert.deepEqual([...state.durablePausedMarkets], ["ADAUSDT"], "The durable pause marker remains latched.")
+})
 
 nodeTest("strategy safety pause persists the pause before returning a completed status", async () => {
   const state = createPauseState()
