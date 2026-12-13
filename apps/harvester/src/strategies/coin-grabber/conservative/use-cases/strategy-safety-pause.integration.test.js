@@ -314,7 +314,7 @@ async function createSafetyPauseHarness(options = {}) {
     brokerState,
     state,
   })
-  await engine.processBookTicker({
+  const setupBookResult = await engine.processBookTicker({
     symbol: "DOGEUSDT",
     bookTicker: {
       symbol: "DOGEUSDT",
@@ -329,6 +329,7 @@ async function createSafetyPauseHarness(options = {}) {
     ...brokerState,
     engine,
     state,
+    setupBookResult,
   }
 }
 
@@ -423,6 +424,7 @@ function makeEventPublisher({ events, publish = () => ({ ok: true }) } = {}) {
 
 async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
   const pauseFacts = []
+  const cancellationStartDiagnostics = []
   const harness = await createSafetyPauseHarness({
     initialState: {
       orderRegistry: createOwnedOrderRegistry({
@@ -472,10 +474,8 @@ async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
     [buyOrder.clientOrderId],
     "The owned BUY must be visible to the Conservative cancellation workflow before the failure is injected.",
   )
-  return {
-    ...harness,
-    pauseFacts,
-  }
+  harness.pauseFacts = pauseFacts
+  return harness
 }
 
 async function triggerStrategySafetyPause(harness) {
@@ -507,6 +507,12 @@ function describeSafetyPauseCancellationFailure({ result, harness }) {
       reason: pause.reason,
       message: pause.error?.message,
     })),
+    pauseFacts: harness.pauseFacts ?? [],
+    setupBookResult: {
+      ok: harness.setupBookResult?.ok,
+      errors: harness.setupBookResult?.errors?.map((error) => error.message),
+    },
+    cancellationStartDiagnostics: harness.cancellationStartDiagnostics ?? [],
     accountedFills: harness.accountedFills.map((fill) => ({
       id: fill.id,
       brokerOrderId: fill.brokerOrderId,
@@ -608,11 +614,27 @@ test("gates BUYs before canceling only registered BUYs and reconciles cancellati
       }
     },
     onCancelOrderStarted: () => {
-      assert.deepEqual(harnessRef.current.engine.getPausedMarkets(), ["DOGEUSDT"])
-      assert.ok(events.some((event) => event.name === HARVESTER_EVENT_NAMES.STRATEGY_PAUSED))
+      const engine = harnessRef.current?.engine
+      const diagnostic = {
+        engineAvailable: engine !== undefined,
+        pausedMarkets: engine?.getPausedMarkets() ?? null,
+        events: events.map((event) => event.name),
+      }
+      cancellationStartDiagnostics.push(diagnostic)
+      assert.deepEqual(
+        diagnostic.pausedMarkets,
+        ["DOGEUSDT"],
+        `The market must be paused before the broker cancellation starts. details=${JSON.stringify(diagnostic)}`,
+      )
+      assert.ok(
+        diagnostic.events.includes(HARVESTER_EVENT_NAMES.STRATEGY_PAUSED),
+        `The pause event must be published before the broker cancellation starts. details=${JSON.stringify(diagnostic)}`,
+      )
     },
     eventPublisher: makeEventPublisher({ events }),
   })
+  harness.cancellationStartDiagnostics = cancellationStartDiagnostics
+  harness.pauseFacts = pauseFacts
   harnessRef.current = harness
 
   await assertSafetyPauseCancellationCompleted({
@@ -947,6 +969,11 @@ function describeStrategySafetyPauseFailure({ harness, result } = {}) {
     pauseFacts: harness.pauseFacts,
     pausedMarkets: harness.engine.getPausedMarkets(),
     cancellationIds: harness.cancellationIds,
+    pauseNotifications: harness.pauses,
+    setupBookResult: {
+      ok: harness.setupBookResult?.ok,
+      errors: harness.setupBookResult?.errors?.map((error) => error.message),
+    },
     cancellationResultErrors: result.errors?.map((error) => ({
       name: error.name,
       message: error.message,
