@@ -111,6 +111,56 @@ test("forwards the public LPR order-submitter factory into the Conservative engi
   assert.equal(engineOptions.createLegacyPositionReducerOrderSubmitter, createLegacyPositionReducerOrderSubmitter)
 })
 
+test("does not compose a volatility snapshot capability when candle history is unavailable", () => {
+  const engineOptions = createHarvesterTradingEngine({
+    createHarvesterTradingEngine: (options) => options,
+    recoveredState: {},
+    userDataState: {
+      ready: true,
+    },
+    accountSnapshotManagerRef: {
+      current: {
+        hasUnownedOpenOrdersForSymbol: () => false,
+      },
+    },
+  })
+
+  assert.equal(
+    engineOptions.getVolatilityData,
+    undefined,
+    "Without a candle-history service the engine must not advertise volatility protection as an available runtime capability.",
+  )
+})
+
+test("composes the volatility snapshot reader from the available candle-history service", () => {
+  const snapshots = []
+  const candleHistoryService = {
+    getSnapshot: ({ symbol }) => {
+      snapshots.push(symbol)
+      return { status: { isReady: true } }
+    },
+  }
+  const engineOptions = createHarvesterTradingEngine({
+    createHarvesterTradingEngine: (options) => options,
+    recoveredState: {},
+    candleHistoryService,
+    userDataState: {
+      ready: true,
+    },
+    accountSnapshotManagerRef: {
+      current: {
+        hasUnownedOpenOrdersForSymbol: () => false,
+      },
+    },
+  })
+
+  assert.deepEqual(
+    engineOptions.getVolatilityData({ symbol: "DOGEUSDT" }),
+    { status: { isReady: true } },
+  )
+  assert.deepEqual(snapshots, ["DOGEUSDT"])
+})
+
 test("forwards the injected runtime clock to the Conservative engine", () => {
   const now = () => 1_800_000_000_000
   const engineOptions = createHarvesterTradingEngine({
