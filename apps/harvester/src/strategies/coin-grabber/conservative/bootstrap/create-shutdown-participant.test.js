@@ -1098,3 +1098,50 @@ test("preserves an Error abort reason before starting shutdown safety", async ()
     "An already-aborted participant must not start any shutdown reconciliation work.",
   )
 })
+
+
+test("does not lose a failed initial owned-BUY cancellation when the market safety snapshot was already safe", async () => {
+  const calls = []
+  const engine = createFakeEngine({ calls })
+  const cancellationError = Object.assign(
+    new Error("Initial owned BUY cancellation outcome is unknown"),
+    { code: "CANCELLATION_OUTCOME_UNKNOWN" },
+  )
+  engine.cancelOwnedBuyOrdersForShutdown = async (options = {}) => {
+    calls.push(`cancel:${options.symbol ?? "all"}`)
+    if (!options.symbol) {
+      return {
+        ok: false,
+        cancellationOutcome: "OUTCOME_UNKNOWN",
+        errors: [cancellationError],
+      }
+    }
+    return { ok: true }
+  }
+  const participant = createParticipant({ engine, calls })
+
+  participant.beginShutdown()
+  for (const market of engine.markets.values()) {
+    market.status = "SAFE_TO_SHUTDOWN"
+    market.blockers = []
+  }
+
+  await assert.rejects(
+    participant.waitUntilSafe(),
+    (error) => {
+      assert.equal(error.code, "CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN")
+      const market = error.shutdownDiagnostics.markets.find(({ symbol }) => symbol === "DOGEUSDT")
+      assert.ok(
+        market?.blockers.some((blocker) => blocker.includes("CANCELLATION_OUTCOME_UNKNOWN")),
+        "The unconfirmed initial cancellation must force per-market retry/reconciliation rather than disappear behind a stale SAFE marker.",
+      )
+      return true
+    },
+    "A failed initial cancellation must never be hidden by an already-safe market snapshot.",
+  )
+
+  assert.ok(
+    calls.includes("cancel:DOGEUSDT"),
+    "A failed global cancellation sweep must cause a fresh per-market cancellation/reconciliation attempt.",
+  )
+})
