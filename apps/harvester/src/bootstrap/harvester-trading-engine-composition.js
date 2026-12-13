@@ -85,13 +85,15 @@ function createHarvesterTradingEngineSafetyCallbacks({
       return manager.observeExternalOrder({ symbol: order.market.symbol })
     },
     isStopping: () => userDataState.stopped || userDataState.shutdownRequested,
-    onPause: async ({ symbol, reason, error } = {}) => {
+    onPause: async (pause = {}) => {
+      const { symbol, reason, error } = pause
       logger.error?.({
         message: "paused a trading pair",
         symbol,
         reason,
         error,
       })
+      await options.onPause?.(pause)
     },
   }
 }
