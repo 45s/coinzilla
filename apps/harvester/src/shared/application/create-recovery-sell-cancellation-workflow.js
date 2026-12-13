@@ -564,10 +564,49 @@ function hasFullRecoverySellExecution({ order }) {
   }) === 0
 }
 
-async function applyRecoverySellCancellation({ context,
-  order,
-  canceledOrder,
-  symbol }) {
+
+async function reconcileCanceledRecoverySell({ context, order } = {}) {
+  const result = await context.reconcileTerminalOrderFills({
+    order,
+  })
+  if (!result?.ok) {
+    return result
+  }
+  context.state.reconciledTerminalOrderClientIds.add(order.clientOrderId)
+  return undefined
+}
+
+function isAggressiveGridSell({ context, order } = {}) {
+  const strategyId = context.state.registry.getOwnership({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })?.strategyId
+  return strategyId !== undefined &&
+    normalizeStrategyId({ strategyId }) ===
+      normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
+}
+
+async function completeFilledRecoverySell({ context, order, symbol } = {}) {
+  context.state.completedOrderTransitions.add(order.clientOrderId)
+  if (isAggressiveGridSell({ context, order })) {
+    return toResult({
+      data: {
+        filled: true,
+        canceled: false,
+        terminalReconciled: true,
+      },
+    })
+  }
+  context.state.completedRecoverySellSymbols.add(symbol)
+  context.state.completedRecoverySellOrdersBySymbol.set(symbol, order)
+  return finishFilledRecoverySell({
+    context,
+    order,
+    symbol,
+  })
+}
+
+async function applyRecoverySellCancellation({ context, order, canceledOrder, symbol } = {}) {
   const resolution = await resolveRecoverySellCancellationOrder({
     context,
     order,
@@ -591,34 +630,15 @@ async function applyRecoverySellCancellation({ context,
     canceledOrder: effectiveCanceledOrder,
     symbol,
   })
-  const terminalReconciliation = await context.reconcileTerminalOrderFills({
+  const reconciliation = await reconcileCanceledRecoverySell({
+    context,
     order: effectiveCanceledOrder,
   })
-  if (!terminalReconciliation?.ok) {
-    return terminalReconciliation
+  if (reconciliation) {
+    return reconciliation
   }
-  context.state.reconciledTerminalOrderClientIds.add(effectiveCanceledOrder.clientOrderId)
   if (effectiveCanceledOrder.status === "FILLED") {
-    context.state.completedOrderTransitions.add(effectiveCanceledOrder.clientOrderId)
-    const ownerStrategyId = context.state.registry.getOwnership({
-      clientOrderId: effectiveCanceledOrder.clientOrderId,
-      brokerOrderId: effectiveCanceledOrder.brokerOrderId,
-    })?.strategyId
-    const isAggressiveGridSell = ownerStrategyId !== undefined &&
-      normalizeStrategyId({ strategyId: ownerStrategyId }) ===
-        normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
-    if (isAggressiveGridSell) {
-      return toResult({
-        data: {
-          filled: true,
-          canceled: false,
-          terminalReconciled: true,
-        },
-      })
-    }
-    context.state.completedRecoverySellSymbols.add(symbol)
-    context.state.completedRecoverySellOrdersBySymbol.set(symbol, effectiveCanceledOrder)
-    return finishFilledRecoverySell({
+    return completeFilledRecoverySell({
       context,
       order: effectiveCanceledOrder,
       symbol,
@@ -974,6 +994,57 @@ async function cancelOpenRecoverySellOrder({ context,
   })
 }
 
+
+function deferPendingRecoverySell({ context, order, symbol } = {}) {
+  if (!isAggressiveGridSell({ context, order })) {
+    context.state.replacementIntents.add(symbol)
+  }
+  return toResult({
+    data: {
+      deferred: true,
+      reason: "RECOVERY_SELL_PENDING_ACKNOWLEDGEMENT",
+    },
+  })
+}
+
+async function processResolvedRecoverySellCancellation({ context, order, symbol } = {}) {
+  if (order.status === "PENDING") {
+    return deferPendingRecoverySell({
+      context,
+      order,
+      symbol,
+    })
+  }
+  if (["CANCELED", "FILLED", "EXPIRED", "REJECTED"].includes(order.status)) {
+    return applyRecoverySellCancellation({
+      context,
+      order,
+      canceledOrder: order,
+      symbol,
+    })
+  }
+  if (["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
+    return cancelOpenRecoverySellOrder({
+      context,
+      order,
+      symbol,
+    })
+  }
+  return rejectUnknownRecoverySellOrder({
+    context,
+    order,
+    symbol,
+    error: new RecoverySellCancellationError({
+      message: "Recovery SELL has no authoritative cancellable broker state",
+      code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_UNAVAILABLE,
+      symbol,
+      order,
+      stage: "RECOVERY_SELL_CANCEL_STATE",
+      operation: "cancelOrder",
+    }),
+  })
+}
+
 async function processRecoverySellCancellation({
   context,
   order,
@@ -991,54 +1062,13 @@ async function processRecoverySellCancellation({
   if (resolution?.ok !== true) {
     return resolution
   }
-  const { order: currentOrder } = resolution.data
-  if (currentOrder.status === "PENDING") {
-    const ownerStrategyId = context.state.registry.getOwnership({
-      clientOrderId: currentOrder.clientOrderId,
-      brokerOrderId: currentOrder.brokerOrderId,
-    })?.strategyId
-    const isAggressiveGridSell = ownerStrategyId !== undefined &&
-      normalizeStrategyId({ strategyId: ownerStrategyId }) ===
-        normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
-    if (!isAggressiveGridSell) {
-      context.state.replacementIntents.add(symbol)
-    }
-    return toResult({
-      data: {
-        deferred: true,
-        reason: "RECOVERY_SELL_PENDING_ACKNOWLEDGEMENT",
-      },
-    })
-  }
-  if (["CANCELED", "FILLED", "EXPIRED", "REJECTED"].includes(currentOrder.status)) {
-    return applyRecoverySellCancellation({
-      context,
-      order: currentOrder,
-      canceledOrder: currentOrder,
-      symbol,
-    })
-  }
-  if (!["OPEN", "PARTIALLY_FILLED"].includes(currentOrder.status)) {
-    return rejectUnknownRecoverySellOrder({
-      context,
-      order: currentOrder,
-      symbol,
-      error: new RecoverySellCancellationError({
-        message: "Recovery SELL has no authoritative cancellable broker state",
-        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_UNAVAILABLE,
-        symbol,
-        order: currentOrder,
-        stage: "RECOVERY_SELL_CANCEL_STATE",
-        operation: "cancelOrder",
-      }),
-    })
-  }
-  return cancelOpenRecoverySellOrder({
+  return processResolvedRecoverySellCancellation({
     context,
-    order: currentOrder,
+    order: resolution.data.order,
     symbol,
   })
 }
+
 
 function resolveReconciledActiveRecoverySellFills({ context,
   order,
