@@ -112,8 +112,9 @@ nodeTest("continues ordinary evaluation when no owned trailing BUY is active", a
 })
 
 
-function createActiveTrailingBuyContext({ canTrade = true, stopping = false } = {}) {
-  const activeBuy = {
+
+function createActiveTrailingBuyOrder() {
+  return {
     clientOrderId: "trailing-buy-1",
     brokerOrderId: "broker-trailing-buy-1",
     side: "BUY",
@@ -121,7 +122,10 @@ function createActiveTrailingBuyContext({ canTrade = true, stopping = false } = 
       clientOrderId: "trailing-buy-1",
     },
   }
-  const state = {
+}
+
+function createActiveTrailingBuyState(activeBuy) {
+  return {
     shutdownBuyGate: false,
     operatorAllBuysPaused: false,
     trailingBuy: new Map([["ADAUSDT", true]]),
@@ -137,50 +141,58 @@ function createActiveTrailingBuyContext({ canTrade = true, stopping = false } = 
     buyReferenceOverrides: new Map(),
     marketPriceEventIds: new Map(),
   }
+}
+
+function createActiveTrailingBuyContext({ canTrade = true, stopping = false } = {}) {
+  const activeBuy = createActiveTrailingBuyOrder()
+  const state = createActiveTrailingBuyState(activeBuy)
   const calls = []
+  const context = {
+    state,
+    pairs: {
+      ADAUSDT: {
+        enabled: true,
+        priceStepPercent: "1",
+      },
+    },
+    getCurrentMarketMetadata: () => ({
+      market: {
+        id: "binance:spot:ADAUSDT",
+      },
+    }),
+    getPortfolio: () => ({
+      getPosition: () => undefined,
+    }),
+    strategyPolicy: {
+      evaluateTrailingBuyRepricing: () => ({
+        shouldReplace: true,
+        adjustmentThreshold: "1",
+      }),
+    },
+    evaluateLatestTransition: async (input) => {
+      calls.push(["evaluate", input])
+      return {
+        ok: true,
+        data: {
+          preflightValid: true,
+          submittedOrders: [],
+        },
+      }
+    },
+    cancelAndReconcileTrailingBuy: async (input) => {
+      calls.push(["cancel", input])
+      return {
+        ok: true,
+      }
+    },
+    canTrade: () => canTrade,
+    isStopping: () => stopping,
+  }
   return {
     calls,
     state,
     activeBuy,
-    context: {
-      state,
-      pairs: {
-        ADAUSDT: {
-          enabled: true,
-          priceStepPercent: "1",
-        },
-      },
-      getCurrentMarketMetadata: () => ({
-        market: {
-          id: "binance:spot:ADAUSDT",
-        },
-      }),
-      getPortfolio: () => ({
-        getPosition: () => undefined,
-      }),
-      strategyPolicy: {
-        evaluateTrailingBuyRepricing: () => ({
-          shouldReplace: true,
-          adjustmentThreshold: "1",
-        }),
-      },
-      evaluateLatestTransition: async (input) => {
-        calls.push(["evaluate", input])
-        return {
-          ok: true,
-          data: {
-            preflightValid: true,
-            submittedOrders: [],
-          },
-        }
-      },
-      cancelAndReconcileTrailingBuy: async (input) => {
-        calls.push(["cancel", input])
-        return { ok: true }
-      },
-      canTrade: () => canTrade,
-      isStopping: () => stopping,
-    },
+    context,
   }
 }
 

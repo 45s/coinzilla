@@ -111,7 +111,8 @@ nodeTest("fails closed when Aggressive markets are configured without the inject
 })
 
 
-nodeTest("invalidates shutdown safety for BUY cancellation and recovery SELL reconciliation", async () => {
+
+function createShutdownSafetyOperationsHarness() {
   const calls = []
   const context = {
     invalidateShutdownSafety: (input) => calls.push(["invalidate", input]),
@@ -131,12 +132,26 @@ nodeTest("invalidates shutdown safety for BUY cancellation and recovery SELL rec
     },
     evaluateLatestTransition: async ({ symbol }) => ({
       ok: true,
-      data: { symbol },
+      data: {
+        symbol,
+      },
     }),
   }
   createShutdownSafetyOperations({ context })
-  await context.cancelOwnedBuyOrdersForShutdown({ symbol: "ADAUSDT" })
-  await context.reconcileRecoverySellsForShutdown({ symbols: ["DOGEUSDT"] })
+  return {
+    calls,
+    context,
+  }
+}
+
+nodeTest("invalidates shutdown safety for BUY cancellation and recovery SELL reconciliation", async () => {
+  const { calls, context } = createShutdownSafetyOperationsHarness()
+  await context.cancelOwnedBuyOrdersForShutdown({
+    symbol: "ADAUSDT",
+  })
+  await context.reconcileRecoverySellsForShutdown({
+    symbols: ["DOGEUSDT"],
+  })
   const resumed = await context.resumeDeferredEvaluations()
   assert.equal(resumed.ok, true, "Deferred evaluations must resume while the shutdown BUY gate is open.")
   assert.equal(resumed.data.results.length, 2, "Every deferred market must be evaluated.")

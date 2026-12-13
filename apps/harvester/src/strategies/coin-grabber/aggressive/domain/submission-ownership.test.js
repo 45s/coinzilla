@@ -51,68 +51,72 @@ function assertInvalidOwnership({ order, purpose, ownership, pattern, message })
   )
 }
 
-test("rejects missing, mismatched and malformed Aggressive ownership", () => {
+
+test("rejects missing and mismatched Aggressive strategy ownership", () => {
   const valid = {
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
     purpose: "GRID_BUY",
     positionId: "position-1",
   }
-  const invalidCases = [
-    {
-      order: {
-        side: "BUY",
-      },
-      purpose: "GRID_BUY",
-      pattern: /explicit strategy and Position ownership/,
-      message: "Missing ownership must fail closed.",
+  assertInvalidOwnership({
+    order: {
+      side: "BUY",
     },
-    {
-      order: {
-        side: "BUY",
-      },
-      purpose: "GRID_BUY",
-      ownership: {
-        ...valid,
-        strategyId: StrategyId.COIN_GRABBER,
-      },
-      pattern: /strategy and purpose must match/,
-      message: "A foreign strategy identity must be rejected.",
+    purpose: "GRID_BUY",
+    pattern: /explicit strategy and Position ownership/,
+    message: "Missing ownership must fail closed.",
+  })
+  assertInvalidOwnership({
+    order: {
+      side: "BUY",
     },
-    {
-      order: {
-        side: "SELL",
-      },
-      purpose: "GRID_BUY",
-      ownership: valid,
-      pattern: /purpose must match its canonical order side/,
-      message: "BUY ownership cannot authorize a SELL.",
+    purpose: "GRID_BUY",
+    ownership: {
+      ...valid,
+      strategyId: StrategyId.COIN_GRABBER,
     },
-    {
-      order: {
-        side: "BUY",
-      },
-      purpose: "GRID_BUY",
-      ownership: {
-        ...valid,
-        positionId: " ",
-      },
-      pattern: /valid positionId/,
-      message: "Blank Position identities must be rejected.",
+    pattern: /strategy and purpose must match/,
+    message: "A foreign strategy identity must be rejected.",
+  })
+  assertInvalidOwnership({
+    order: {
+      side: "SELL",
     },
-    {
-      order: {
-        side: "BUY",
-      },
-      purpose: "GRID_BUY",
-      ownership: {
-        ...valid,
-        inventoryLotId: "lot-1",
-      },
-      pattern: /must not contain an originating inventoryLotId/,
-      message: "A GRID_BUY cannot claim an originating inventory lot.",
-    },
-  ]
-  for (const invalidCase of invalidCases) {
-    assertInvalidOwnership(invalidCase)
+    purpose: "GRID_BUY",
+    ownership: valid,
+    pattern: /purpose must match its canonical order side/,
+    message: "BUY ownership cannot authorize a SELL.",
+  })
+})
+
+test("rejects malformed Position and inventory-lot ownership identifiers", () => {
+  const valid = {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    purpose: "GRID_BUY",
+    positionId: "position-1",
   }
+  assertInvalidOwnership({
+    order: {
+      side: "BUY",
+    },
+    purpose: "GRID_BUY",
+    ownership: {
+      ...valid,
+      positionId: " ",
+    },
+    pattern: /valid positionId/,
+    message: "Blank Position identities must be rejected.",
+  })
+  assertInvalidOwnership({
+    order: {
+      side: "BUY",
+    },
+    purpose: "GRID_BUY",
+    ownership: {
+      ...valid,
+      inventoryLotId: "lot-1",
+    },
+    pattern: /must not contain an originating inventoryLotId/,
+    message: "A GRID_BUY cannot claim an originating inventory lot.",
+  })
 })
