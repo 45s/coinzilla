@@ -366,7 +366,7 @@ function getOwnedSellShutdownMarketId({
     metadata?.market?.id
 }
 
-async function prepareOwnedSellShutdown({ dependencies, symbol, attempts } = {}) {
+function prepareOwnedSellShutdown({ dependencies, symbol, attempts } = {}) {
   const { state, getCurrentMarketMetadata } = dependencies
   const unresolvedOrders = getUnresolvedOwnedSellOrders({
     state,
@@ -384,8 +384,7 @@ async function prepareOwnedSellShutdown({ dependencies, symbol, attempts } = {})
       },
     }
   }
-  const marketId = await getOwnedSellShutdownMarketId({
-    state,
+  const marketId = getOwnedSellShutdownMarketId({
     symbol,
     unresolvedOrders,
     getCurrentMarketMetadata,
@@ -542,7 +541,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
     runTransition,
   } = dependencies
   const attempts = []
-  const setup = await prepareOwnedSellShutdown({
+  const setup = prepareOwnedSellShutdown({
     dependencies,
     symbol,
     attempts,
