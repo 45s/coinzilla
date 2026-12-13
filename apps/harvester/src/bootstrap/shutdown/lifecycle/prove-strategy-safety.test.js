@@ -8,7 +8,8 @@ const test = (...args) => {
   return nodeTest(`[prove-strategy-safety.test.js] ${name}`, ...testArgs)
 }
 
-function createContext({ orders = [], ownershipByClientId = new Map() } = {}) {
+function createContext({ orders = [],
+  ownershipByClientId = new Map() } = {}) {
   return {
     tradingEnabled: true,
     tradingEngine: {
@@ -19,7 +20,8 @@ function createContext({ orders = [], ownershipByClientId = new Map() } = {}) {
       reconcileOwnedOrdersForShutdown: async () => ({ ok: true }),
     },
     strategyShutdownCoordinator: {
-      getSafetySnapshot: () => [{ strategyId: "CONSERVATIVE", status: "SAFE_TO_SHUTDOWN" }],
+      getSafetySnapshot: () => [{ strategyId: "CONSERVATIVE",
+        status: "SAFE_TO_SHUTDOWN" }],
       waitUntilSafe: async () => ({ ok: true }),
       isSafeToShutdown: () => true,
     },
@@ -29,7 +31,8 @@ function createContext({ orders = [], ownershipByClientId = new Map() } = {}) {
           await operation()
           return { ok: true }
         } catch (error) {
-          return { ok: false, errors: [error] }
+          return { ok: false,
+            errors: [error] }
         }
       },
     },
@@ -48,7 +51,8 @@ test("rejects shutdown when any strategy-owned SELL remains OPEN after participa
     orders: [order],
     ownershipByClientId: new Map([[
       order.clientOrderId,
-      { strategyId: "LEGACY_POSITION_REDUCER", purpose: "RECOVERY_SELL" },
+      { strategyId: "LEGACY_POSITION_REDUCER",
+        purpose: "RECOVERY_SELL" },
     ]]),
   })
 
