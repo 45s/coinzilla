@@ -68,3 +68,123 @@ nodeTest("reconciles an empty market scope only while stopping", async () => {
   assert.equal(result.ok, true, "An empty requested market scope must reconcile successfully while stopping")
   assert.deepEqual(result.data.reconciledSymbols, [], "No market must be reported as changed when none was requested")
 })
+
+
+function createOwnedSellShutdownHarness({ cancel, reconcile } = {}) {
+  const order = {
+    clientOrderId: "shutdown-sell-client",
+    brokerOrderId: "shutdown-sell-broker",
+    side: "SELL",
+    status: "OPEN",
+    market: { id: "market-ada", symbol: "ADAUSDT" },
+  }
+  const state = {
+    registry: {
+      orders: [order],
+      getOwnership: () => ({ strategyId: "CONSERVATIVE" }),
+    },
+  }
+  const calls = { cancel: 0, reconcile: 0 }
+  const workflow = createShutdownRecoveryWorkflow({
+    state,
+    pairs: { ADAUSDT: { enabled: true } },
+    isStopping: () => true,
+    getCurrentMarketMetadata: () => ({ market: { id: "market-ada" } }),
+    runTransition: ({ task }) => task(),
+    cancelAndReconcileRecoverySells: async () => {
+      calls.cancel += 1
+      return cancel
+        ? cancel({ order, calls })
+        : { ok: true, data: { canceled: 1 } }
+    },
+    reconcileOwnedOrders: async () => {
+      calls.reconcile += 1
+      return reconcile
+        ? reconcile({ order, calls })
+        : { ok: true }
+    },
+  })
+  return { workflow, order, calls }
+}
+
+nodeTest("cancels an owned open SELL and verifies terminality before shutdown can pass", async () => {
+  const harness = createOwnedSellShutdownHarness({
+    cancel: async ({ order }) => {
+      order.status = "CANCELED"
+      return { ok: true, data: { canceled: 1 } }
+    },
+  })
+
+  const result = await harness.workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+  const audit = await harness.workflow.auditOwnedSellTerminality({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(harness.calls.cancel, 1)
+  assert.equal(harness.order.status, "CANCELED")
+  assert.equal(audit.ok, true)
+  assert.equal(audit.data.terminal, true)
+  assert.deepEqual(audit.data.findings, [])
+})
+
+nodeTest("retries a transient owned SELL cancellation failure and succeeds after terminal reconciliation", async () => {
+  const harness = createOwnedSellShutdownHarness({
+    cancel: async ({ order, calls }) => {
+      if (calls.cancel === 1) {
+        return { ok: false, errors: [new Error("temporary exchange failure")] }
+      }
+      order.status = "CANCELED"
+      return { ok: true, data: { canceled: 1 } }
+    },
+  })
+
+  const result = await harness.workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(harness.calls.cancel, 2)
+  assert.equal(harness.calls.reconcile, 2)
+  assert.equal(harness.order.status, "CANCELED")
+})
+
+nodeTest("keeps shutdown incomplete after bounded persistent cancellation failures", async () => {
+  const harness = createOwnedSellShutdownHarness({
+    cancel: async () => ({
+      ok: false,
+      errors: [new Error("exchange unavailable")],
+    }),
+  })
+
+  const result = await harness.workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(harness.calls.cancel, 3)
+  assert.equal(harness.calls.reconcile, 3)
+  assert.equal(result.errors[0].code, "SHUTDOWN_OWNED_SELL_CANCELLATION_UNRESOLVED")
+  assert.equal(result.errors[0].unresolvedOrders[0].clientOrderId, "shutdown-sell-client")
+  assert.equal(harness.order.status, "OPEN")
+})
+
+nodeTest("reconciles a fill racing SELL cancellation as terminal rather than treating the cancel response as proof", async () => {
+  const harness = createOwnedSellShutdownHarness({
+    cancel: async ({ order }) => {
+      order.status = "FILLED"
+      return { ok: false, cancellationOutcome: "OUTCOME_UNKNOWN" }
+    },
+  })
+
+  const result = await harness.workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(harness.calls.cancel, 1)
+  assert.equal(harness.calls.reconcile, 1)
+  assert.equal(harness.order.status, "FILLED")
+})
