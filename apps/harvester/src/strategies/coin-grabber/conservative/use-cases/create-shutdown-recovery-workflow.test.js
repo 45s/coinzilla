@@ -81,7 +81,7 @@ function createOwnedSellShutdownHarness({ cancel, reconcile } = {}) {
   const state = {
     registry: {
       orders: [order],
-      getOwnership: () => ({ strategyId: "CONSERVATIVE" }),
+      getOwnership: () => ({ strategyId: "CG_coinGrabber" }),
     },
   }
   const calls = { cancel: 0, reconcile: 0 }
