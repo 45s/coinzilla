@@ -1326,3 +1326,44 @@ test("cancels BUY orders through each registered strategy owner's scoped workflo
   assert.equal(orders.every((order) => order.status === "CANCELED"), true)
   assert.equal(participant.isSafeToShutdown(), true)
 })
+
+
+test("runs a global owned SELL cancellation sweep across strategy markets before safety assessment", async () => {
+  const calls = []
+  const engine = createFakeEngine({ calls })
+  const lprSell = {
+    clientOrderId: "lpr-arb-sell",
+    brokerOrderId: "lpr-arb-broker",
+    side: "SELL",
+    status: "OPEN",
+    market: { symbol: "ARBUSDT" },
+  }
+  engine.getOrders = () => [lprSell]
+  engine.getOrderOwnership = () => ({
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  })
+  engine.cancelOwnedSellsForShutdown = async ({ symbols } = {}) => {
+    calls.push(`cancel-sells:${symbols?.join(",") ?? "all"}`)
+    if (symbols === undefined) {
+      lprSell.status = "CANCELED"
+    }
+    return { ok: true }
+  }
+  engine.auditOwnedSellTerminality = async ({ symbols } = {}) => ({
+    ok: true,
+    data: {
+      terminal: true,
+      covered: true,
+      findings: [],
+      symbols,
+    },
+  })
+  const participant = createParticipant({ engine, calls })
+
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.ok(calls.indexOf("user-data-drain") < calls.indexOf("cancel-sells:all"))
+  assert.equal(lprSell.status, "CANCELED")
+  assert.equal(participant.isSafeToShutdown(), true)
+})
