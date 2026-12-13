@@ -70,6 +70,7 @@ function createHarvesterTradingEngineSafetyCallbacks({
   userDataState,
   accountSnapshotManagerRef,
   logger,
+  onPause,
 }) {
   return {
     canTrade: () => userDataState.ready,
@@ -93,7 +94,7 @@ function createHarvesterTradingEngineSafetyCallbacks({
         reason,
         error,
       })
-      await options.onPause?.(pause)
+      await onPause?.(pause)
     },
   }
 }
@@ -167,6 +168,7 @@ function createHarvesterTradingEngineOptions(options = {}) {
       userDataState: options.userDataState,
       accountSnapshotManagerRef: options.accountSnapshotManagerRef,
       logger: options.logger,
+      onPause: options.onPause,
     }),
     ...createHarvesterTradingEngineOperationalCallbacks(options),
   }
