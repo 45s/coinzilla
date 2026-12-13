@@ -1,14 +1,17 @@
 import { toResult } from "@coinzilla/utils"
 import { failureResult } from "../../use-cases/recovery-failure.js"
 
-function createOwnedOrderShutdownError({ code, message } = {}) {
+function createOwnedOrderShutdownError({ code,
+  message } = {}) {
   return Object.assign(new Error(message), { code })
 }
 
 const TERMINAL_BUY_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED", "REJECTED"])
 const OWNED_BUY_SHUTDOWN_MAX_ATTEMPTS = 3
 
-function getOwnedStrategyIdsForShutdown({ state, symbol, side } = {}) {
+function getOwnedStrategyIdsForShutdown({ state,
+  symbol,
+  side } = {}) {
   const strategyIds = new Set()
   for (const order of state.registry.orders) {
     if ((side !== undefined && order.side !== side) ||
@@ -27,7 +30,9 @@ function getOwnedStrategyIdsForShutdown({ state, symbol, side } = {}) {
   return [...strategyIds].sort()
 }
 
-function getUnresolvedOwnedBuysForShutdown({ state, symbol, strategyId } = {}) {
+function getUnresolvedOwnedBuysForShutdown({ state,
+  symbol,
+  strategyId } = {}) {
   return state.registry.orders.filter((order) => {
     if (order.side !== "BUY" ||
         (symbol !== undefined && order.market?.symbol !== symbol) ||
@@ -42,7 +47,10 @@ function getUnresolvedOwnedBuysForShutdown({ state, symbol, strategyId } = {}) {
   })
 }
 
-function createOwnedBuyShutdownFailure({ symbol, strategyId, unresolvedOrders, attempts } = {}) {
+function createOwnedBuyShutdownFailure({ symbol,
+  strategyId,
+  unresolvedOrders,
+  attempts } = {}) {
   const report = unresolvedOrders.map((order) => ({
     strategyId,
     market: typeof order.market === "string" ? order.market : order.market?.symbol ?? symbol ?? null,
@@ -60,8 +68,11 @@ function createOwnedBuyShutdownFailure({ symbol, strategyId, unresolvedOrders, a
   return error
 }
 
-async function reconcileOwnedOrdersForShutdown({ dependencies, symbol } = {}) {
-  const { state, reconcileOwnedOrders, isStopping } = dependencies
+async function reconcileOwnedOrdersForShutdown({ dependencies,
+  symbol } = {}) {
+  const { state,
+    reconcileOwnedOrders,
+    isStopping } = dependencies
   if (isStopping?.() !== true) {
     return toResult({ error: createOwnedOrderShutdownError({
       code: "SHUTDOWN_ORDER_RECONCILIATION_REQUIRES_STOPPING_STATE",
@@ -80,9 +91,11 @@ async function reconcileOwnedOrdersForShutdown({ dependencies, symbol } = {}) {
   for (const strategyId of strategyIds) {
     let result
     try {
-      result = await reconcileOwnedOrders({ ...(symbol === undefined ? {} : { symbol }), strategyId })
+      result = await reconcileOwnedOrders({ ...(symbol === undefined ? {} : { symbol }),
+        strategyId })
     } catch (error) {
-      result = { ok: false, errors: [error] }
+      result = { ok: false,
+        errors: [error] }
     }
     if (result?.ok !== true) {
       failures.push(...(result?.errors ?? [new Error(`Owned-order reconciliation failed for ${strategyId}`)]))
@@ -99,7 +112,8 @@ async function reconcileOwnedOrdersForShutdown({ dependencies, symbol } = {}) {
   return toResult({ data: { reconciledStrategyIds: strategyIds } })
 }
 
-async function cancelOwnedBuysForShutdown({ dependencies, symbol } = {}) {
+async function cancelOwnedBuysForShutdown({ dependencies,
+  symbol } = {}) {
   const {
     state,
     cancelOwnedBuyOrdersForShutdown,
@@ -142,7 +156,8 @@ async function cancelOwnedBuysForShutdown({ dependencies, symbol } = {}) {
           strategyId,
         })
       } catch (error) {
-        cancellation = { ok: false, errors: [error] }
+        cancellation = { ok: false,
+          errors: [error] }
       }
       attempts.push({
         attempt,
@@ -169,7 +184,8 @@ async function cancelOwnedBuysForShutdown({ dependencies, symbol } = {}) {
           strategyId,
         })
       } catch (error) {
-        reconciliation = { ok: false, errors: [error] }
+        reconciliation = { ok: false,
+          errors: [error] }
       }
       attempts[attempts.length - 1].reconciliationOk = reconciliation?.ok === true
       attempts[attempts.length - 1].reconciliationError =
