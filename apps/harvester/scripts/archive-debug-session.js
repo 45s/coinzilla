@@ -1196,6 +1196,9 @@ function resolveRuntimeCorrelationStatus({
   if (runtimeCorrelationConflicts.length > 0 || runtimeSelection.status === "conflict") {
     return "conflict"
   }
+  if (recoveryCheckpoint.unattributedRecordSequences.length > 0) {
+    return "unverifiable"
+  }
   if (recoveryProcessIdentityStatus === "mismatched") {
     return "conflict"
   }
@@ -1468,7 +1471,7 @@ function resolveRecoveryProcessIdentityStatus(selection) {
 }
 
 function resolveOverallEvidenceStatus({ selection, recoveryProcessIdentityStatus, unverifiableSessions, streams } = {}) {
-  if (selection.status === "ambiguous") {
+  if (selection.status === "ambiguous" || selection.runtimeCorrelationStatus === "unverifiable") {
     return "unverifiable"
   }
   if (selection.status === "mismatched" || recoveryProcessIdentityStatus === "mismatched") {

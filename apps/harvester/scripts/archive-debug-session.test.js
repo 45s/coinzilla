@@ -217,7 +217,7 @@ async function assertCollectedArchive({ directory, expectedIdentityStatus, expec
   assert.equal(manifest.dataCommitHash, DATA_COMMIT_HASH, "Archive manifest must preserve the latest committed recovery checkpoint digest")
   assert.deepEqual(manifest.logSelection, {
     cumulative: "excluded",
-    sessions: "all identified Harvester sessions are preserved independently; primary runtime selected from validated process identity, PID, start time, source commit and trading mode; terminal, journal, DEBUG and TRACE streams retain per-runtime provenance; gzip-compressed",
+    sessions: "all eligible Harvester session directories, including log-only sessions without runtime identity, are preserved independently; primary runtime selected from validated process identity, PID, start time, source commit and trading mode; terminal, journal, DEBUG and TRACE streams retain per-runtime provenance; gzip-compressed",
     selectionReason: "validated-primary-runtime-match",
   }, "The manifest must explain independent session preservation and primary-runtime selection.")
   assert.equal(
@@ -405,7 +405,7 @@ test("preserves testnet and live session inventory without changing source evide
   }
 })
 
-test("retains an unverifiable recovery checkpoint only as local diagnostic evidence", async (t) => {
+test("retains recovery-facts records without runtime IDs as uncorrelated evidence", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
     recursive: true,
@@ -413,25 +413,23 @@ test("retains an unverifiable recovery checkpoint only as local diagnostic evide
   }))
   const filename = path.join(fixture.packageDirectory, "recovery-facts/facts.jsonl")
   const facts = (await readFile(filename, "utf8")).trim().split("\n").map((line) => JSON.parse(line))
-  facts.at(-1).runtimeSessionId = OTHER_SESSION_ID
-  const mismatchedFactsContent = jsonLines(facts)
-  await writeFile(filename, mismatchedFactsContent, "utf8")
-  let diagnosticDirectory
-  await assert.rejects(
-    runHarvesterDebugArchive({
-      ...archiveDependencies({ fixture }),
-      onArchiveCreatedFn: async ({ directory }) => {
-        diagnosticDirectory = directory
-        const manifest = await readArchiveManifest(directory)
-        assert.equal(manifest.runtimeIdentity.status, "unverifiable", "The diagnostic archive must identify the inconsistent recovery checkpoint.")
-        assert.equal(manifest.evidenceIntegrity.validForPublication, false, "Mismatched evidence must not be publishable.")
-      },
-    }),
-    /unverifiable|evidence integrity|recovery process identity/i,
-    "An unverifiable recovery checkpoint must fail collection after retaining local diagnostics",
-  )
-  assert.ok(diagnosticDirectory, "The diagnostic archive must remain available locally.")
-  assert.equal(await readFile(filename, "utf8"), mismatchedFactsContent, "Collection must leave source recovery facts unchanged.")
+  delete facts[17].runtimeSessionId
+  await writeFile(filename, jsonLines(facts), "utf8")
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
+    inspectArchive: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.runtimeCorrelation.status, "unverifiable")
+      assert.deepEqual(manifest.runtimeCorrelation.recoveryFacts.runtimeSessionIds, [RUNTIME_SESSION_ID])
+      assert.deepEqual(manifest.runtimeCorrelation.recoveryFacts.unattributedRecordSequences, ["17"])
+      assert.ok(manifest.runtimeCorrelation.unmatchedEvidence.some(({ evidenceType, sequence }) => evidenceType === "recovery-fact-record" && sequence === "17"))
+      assert.equal(manifest.evidenceIntegrity.status, "unverifiable")
+      assert.equal(manifest.evidenceIntegrity.validForPublication, false)
+      assert.equal(manifest.matchingTradingLogsAvailable, true, "The independently identified primary runtime's log streams remain matched.")
+    },
+  }))
+  assert.equal(result.matchingTradingLogsAvailable, true)
+  assert.equal(await readFile(filename, "utf8"), jsonLines(facts), "Collection must not modify source recovery facts.")
 })
 
 test("still rejects an invalid recovery-facts checkpoint instead of publishing mismatched evidence", async (t) => {
@@ -530,15 +528,17 @@ test("does not replace an explicit session PID that conflicts with durable proce
   const sessionIdentity = JSON.parse(await readFile(identityPath, "utf8"))
   sessionIdentity.processId = process.pid + 1
   await writeFile(identityPath, JSON.stringify(sessionIdentity), "utf8")
-
-  await assert.rejects(
-    runHarvesterDebugArchive({
-      ...archiveDependencies({ fixture }),
-      onArchiveCreatedFn: undefined,
-    }),
-    /evidence integrity failed|mismatched|recovery process identity/i,
-    "An explicit session PID that conflicts with durable PROCESS_STARTED identity must remain an integrity failure.",
-  )
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
+    inspectArchive: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.runtimeCorrelation.status, "conflict")
+      assert.ok(manifest.runtimeCorrelation.correlationConflicts.some(({ code }) => code === "RECOVERY_PROCESS_IDENTITY_MISMATCH"))
+      assert.equal(manifest.tradingRuntime.processId, process.pid + 1, "The explicit session PID must not be overwritten by recovery metadata.")
+      assert.equal(manifest.evidenceIntegrity.validForPublication, false)
+    },
+  }))
+  assert.equal(result.matchingTradingLogsAvailable, true, "Log ownership remains tied to the session runtime ID even while process provenance is conflicting.")
 })
 
 test("does not borrow a durable PID when the session start timestamp differs", async (t) => {
@@ -553,15 +553,18 @@ test("does not borrow a durable PID when the session start timestamp differs", a
   delete sessionIdentity.processId
   sessionIdentity.startedAt = "2026-11-24T18:21:00.000Z"
   await writeFile(identityPath, JSON.stringify(sessionIdentity), "utf8")
-
-  await assert.rejects(
-    runHarvesterDebugArchive({
-      ...archiveDependencies({ fixture }),
-      onArchiveCreatedFn: undefined,
-    }),
-    /evidence integrity failed|incomplete|recovery process identity/i,
-    "A durable PID must not be borrowed unless the session's original start timestamp also matches exactly.",
-  )
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
+    inspectArchive: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.runtimeCorrelation.status, "conflict")
+      assert.equal(manifest.primarySelectedRuntime, null, "A PID must not be borrowed when the process start timestamp differs.")
+      assert.equal(manifest.tradingRuntime.processId, null)
+      assert.equal(manifest.matchingTradingLogsAvailable, false)
+      assert.equal(manifest.evidenceIntegrity.validForPublication, false)
+    },
+  }))
+  assert.equal(result.matchingTradingLogsAvailable, false)
 })
 
 test("collects and marks the exact active runtime without stopping or clearing its process lock", async (t) => {
