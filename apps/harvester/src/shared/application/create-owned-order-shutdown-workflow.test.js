@@ -4,7 +4,9 @@ import { test as nodeTest } from "node:test"
 import { createOwnedOrderShutdownWorkflow } from "./create-owned-order-shutdown-workflow.js"
 
 function createOwnedSellShutdownHarness({ cancel,
-  reconcile } = {}) {
+  reconcile,
+  reconcileUnknown,
+} = {}) {
   const order = {
     clientOrderId: "shutdown-sell-client",
     brokerOrderId: "shutdown-sell-broker",
@@ -19,21 +21,31 @@ function createOwnedSellShutdownHarness({ cancel,
       getOwnership: () => ({ strategyId: "CG_coinGrabber" }),
     },
   }
-  const calls = { cancel: 0,
-    reconcile: 0 }
+  const calls = {
+    cancel: 0,
+    reconcile: 0,
+    unknownReconcile: 0,
+  }
   const workflow = createOwnedOrderShutdownWorkflow({
     state,
     pairs: { ADAUSDT: { enabled: true } },
     isStopping: () => true,
     getCurrentMarketMetadata: () => ({ market: { id: "market-ada" } }),
     runTransition: ({ task }) => task(),
-    cancelAndReconcileRecoverySells: async () => {
+    cancelAndReconcileRecoverySells: async (options = {}) => {
+      if (options.reconcileOnly === true) {
+        calls.unknownReconcile += 1
+        return reconcileUnknown
+          ? reconcileUnknown({ order, calls })
+          : {
+            ok: false,
+            errors: [new Error("UNKNOWN order reconciliation unavailable")],
+          }
+      }
       calls.cancel += 1
       return cancel
-        ? cancel({ order,
-          calls })
-        : { ok: true,
-          data: { canceled: 1 } }
+        ? cancel({ order, calls })
+        : { ok: true, data: { canceled: 1 } }
     },
     reconcileOwnedOrders: async () => {
       calls.reconcile += 1
@@ -167,6 +179,7 @@ nodeTest("keeps an UNKNOWN owned SELL unresolved and does not issue a blind canc
 
   assert.equal(result.ok, false)
   assert.equal(harness.calls.cancel, 0)
+  assert.equal(harness.calls.unknownReconcile, 3)
   assert.equal(harness.calls.reconcile, 3)
   assert.equal(result.errors[0].code, "SHUTDOWN_OWNED_SELL_CANCELLATION_UNRESOLVED")
   assert.equal(result.errors[0].unresolvedOrders[0].status, "UNKNOWN")
@@ -315,6 +328,31 @@ function createMultiStrategyOwnedSellFixture() {
     calls,
     workflow }
 }
+
+
+nodeTest("resolves an UNKNOWN owned SELL before requesting cancellation", async () => {
+  const harness = createOwnedSellShutdownHarness({
+    reconcileUnknown: async ({ order }) => {
+      order.status = "OPEN"
+      return { ok: true, data: { reconciled: true } }
+    },
+    cancel: async ({ order }) => {
+      order.status = "CANCELED"
+      return { ok: true, data: { canceled: 1 } }
+    },
+  })
+  harness.order.status = "UNKNOWN"
+
+  const result = await harness.workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(harness.calls.unknownReconcile, 1)
+  assert.equal(harness.calls.cancel, 1)
+  assert.equal(harness.order.status, "CANCELED")
+})
+
 
 nodeTest("processes proven-owned SELLs across markets without cancelling unknown-owner orders", async () => {
   const { orders,
