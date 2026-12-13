@@ -1169,8 +1169,8 @@ nodeTest("reconciles partial SELL fills and remaining quantity when cancellation
 
   assert.equal(result.ok, true)
   assert.equal(reconciledTerminalOrder.status, "CANCELED")
-  assert.equal(reconciledTerminalOrder.executedQuantity, "4")
-  assert.equal(reconciledTerminalOrder.remainingQuantity, "6")
+  assert.equal(reconciledTerminalOrder.executedQuantity.amount, "4")
+  assert.equal(reconciledTerminalOrder.remainingQuantity.amount, "6")
   assert.equal(
     runtimeFixture.state.reconciledTerminalOrderClientIds.has(
       runtimeFixture.orderFixture.canonicalOpenOrder.clientOrderId,
