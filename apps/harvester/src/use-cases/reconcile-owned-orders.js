@@ -826,6 +826,7 @@ export async function reconcileOwnedOrdersTransition({ context, options }) {
           context,
           requestedSymbols,
           strategyId: options.strategyId,
+          activeOnly: options.activeOnly === true,
         }),
       },
     }),
