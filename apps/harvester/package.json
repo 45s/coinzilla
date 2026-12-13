@@ -61,6 +61,7 @@
       "src/shared/application/create-recovery-sell-cancellation-workflow.test.js",
       "src/strategies/coin-grabber/conservative/use-cases/create-strategy-safety-pause-workflow.test.js",
       "scripts/archive-debug-session.test.js",
+      "src/infrastructure/persistence/subscribe-live-ledger-executions.test.js",
       "scripts/archive-debug-publication.test.js",
       "scripts/assert-harvester-process-stopped.test.js",
       "test/scenarios/shared/define-scenario.test.js",
