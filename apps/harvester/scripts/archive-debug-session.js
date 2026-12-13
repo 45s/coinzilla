@@ -1234,7 +1234,10 @@ async function findArchiveLogSessionSelection({
     activeProcessOwner,
     isProcessAlive,
   })
-  const runtimeSelection = resolveArchiveRuntimeSelection({ sessions, tradingMode })
+  const runtimeSelection = resolveArchiveRuntimeSelection({
+    sessions,
+    tradingMode,
+  })
   const matchingRuntimeSessions = findMatchingArchiveSessions({
     sessions,
     primarySelectedRuntime: runtimeSelection.primarySelectedRuntime,
@@ -1976,6 +1979,26 @@ function resolveManifestRuntimeIdentityStatus(runtimeCorrelationStatus) {
   return runtimeCorrelationStatus
 }
 
+async function createArchiveManifestFileEntries({ directory, artifactProvenance, onFileHashed } = {}) {
+  const files = await listRegularFiles({ directory })
+  const { totalBytes } = await getTreeSize(directory)
+  return createArchiveFileEntries({
+    directory,
+    files,
+    artifactProvenance,
+    totalBytes,
+    onFileHashed,
+  })
+}
+
+function createArchiveManifestWarnings({ logSelection, matchingTradingLogsAvailable } = {}) {
+  const warnings = createArchiveManifestWarnings({
+    logSelection,
+    matchingTradingLogsAvailable,
+  })
+  return warnings
+}
+
 async function createArchiveManifest({
   directory,
   createdAt,
@@ -1983,13 +2006,9 @@ async function createArchiveManifest({
   artifactProvenance = [],
   onFileHashed,
 } = {}) {
-  const files = await listRegularFiles({ directory })
-  const { totalBytes } = await getTreeSize(directory)
-  const entries = await createArchiveFileEntries({
+  const entries = await createArchiveManifestFileEntries({
     directory,
-    files,
     artifactProvenance,
-    totalBytes,
     onFileHashed,
   })
   const recoveryCheckpoint = await readLatestRecoveryCheckpoint(path.join(directory, "recovery-facts"))
