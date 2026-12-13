@@ -126,6 +126,44 @@ function createLiveFillPersistenceErrorFields({ error, persistenceStage } = {}) 
   }
 }
 
+function createLiveFillPersistenceOperationIdentity(data = {}) {
+  return {
+    fillId: data.fillId ?? null,
+    tradeId: data.tradeId ?? null,
+    brokerOrderId: data.brokerOrderId ?? null,
+  }
+}
+
+function createLiveFillPersistenceRecord({
+  message,
+  account,
+  data,
+  error,
+  inserted,
+  persistenceStatus,
+  persistenceStage,
+} = {}) {
+  const safeAccount = account ?? {}
+  const safeData = data ?? {}
+  return {
+    message,
+    component: "ledger-live-fill-persistence",
+    environment: safeAccount.environment,
+    ...safeAccount.providerIdentity,
+    symbol: safeData.symbol,
+    tradeId: safeData.tradeId,
+    brokerOrderId: safeData.brokerOrderId,
+    operationIdentity: createLiveFillPersistenceOperationIdentity(safeData),
+    persistenceStatus,
+    persistenceStage,
+    inserted,
+    ...createLiveFillPersistenceErrorFields({
+      error,
+      persistenceStage,
+    }),
+  }
+}
+
 function logLiveFillPersistence({
   logger,
   level,
@@ -137,25 +175,20 @@ function logLiveFillPersistence({
   persistenceStatus,
   persistenceStage,
 } = {}) {
+  const log = logger?.[level]
+  if (typeof log !== "function") {
+    return
+  }
   try {
-    logger?.[level]?.({
+    log.call(logger, createLiveFillPersistenceRecord({
       message,
-      component: "ledger-live-fill-persistence",
-      environment: account?.environment,
-      ...account?.providerIdentity,
-      symbol: data?.symbol,
-      tradeId: data?.tradeId,
-      brokerOrderId: data?.brokerOrderId,
-      operationIdentity: {
-        fillId: data?.fillId ?? null,
-        tradeId: data?.tradeId ?? null,
-        brokerOrderId: data?.brokerOrderId ?? null,
-      },
+      account,
+      data,
+      error,
+      inserted,
       persistenceStatus,
       persistenceStage,
-      inserted,
-      ...createLiveFillPersistenceErrorFields({ error, persistenceStage }),
-    })
+    }))
   } catch {
     // Optional Ledger persistence diagnostics must not affect trading or EventBus delivery.
   }
