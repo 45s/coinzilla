@@ -233,19 +233,17 @@ async function prepareStrategySafetyPause({
     pauseFactPersisted = fact.persisted
     failures.push(...fact.errors)
   }
-  // A recovered durable pause does not prove that its lifecycle event was
-  // published in this runtime. Publish unless the current pause status already
-  // carries an acknowledged publication, before any owned BUY cancellation.
-  if (pauseEventPublished !== true) {
-    const publication = await publishStrategySafetyPauseEvent({
-      eventPublisher,
-      symbol,
-      reason,
-      error,
-    })
-    pauseEventPublished = publication.published
-    failures.push(...publication.errors)
-  }
+  // Every non-reentrant pause attempt publishes its reason before any
+  // cancellation starts. A recovered pause fact is not evidence that this
+  // runtime emitted the corresponding lifecycle event.
+  const publication = await publishStrategySafetyPauseEvent({
+    eventPublisher,
+    symbol,
+    reason,
+    error,
+  })
+  pauseEventPublished = publication.published
+  failures.push(...publication.errors)
   if (previousStatus?.status === "INCOMPLETE") {
     failures.push(new Error("Previous strategy safety-pause blocker requires explicit reconciliation"))
   }
