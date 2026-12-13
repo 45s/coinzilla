@@ -148,7 +148,10 @@ export function createHarvesterTradingEngine(options = {}) {
   const dependencies = createHarvesterTradingEngineDependencies({ options })
   validateConservativeTradingEngineOptions(dependencies)
   const context = createConservativeEngineBaseContext({ dependencies })
-  createConservativeEnginePublishingContext({ context })
+  createConservativeEnginePublishingContext({
+    context,
+    eventPublisher: dependencies.eventPublisher,
+  })
   createConservativeEngineCancellationContext({ context })
   createConservativeEngineSubmissionContext({
     context,
