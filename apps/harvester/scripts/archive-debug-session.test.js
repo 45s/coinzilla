@@ -184,24 +184,27 @@ async function createFixture() {
 }
 
 function assertArchiveRuntimeIdentity({ manifest, expectedIdentityStatus } = {}) {
-  assert.equal(manifest.matchingTradingLogsAvailable, expectedIdentityStatus === "matched", "The archive must report whether a unique complete log session matches the recovery-facts runtime.")
-  assert.equal(manifest.logRuntimeSessionId, expectedIdentityStatus === "matched" ? RUNTIME_SESSION_ID : null, "Only a unique exact runtime match may be labelled as the selected runtime logs.")
-  assert.equal(manifest.tradingRuntime.runtimeSessionId, manifest.recoveryRuntimeSessionId, "The trading-runtime inventory must be bound to the durable recovery-facts session identity.")
+  const primaryRuntimeSessionId = manifest.primarySelectedRuntime.runtimeSessionId
+  assert.equal(manifest.tradingRuntime.runtimeSessionId, primaryRuntimeSessionId, "The trading-runtime inventory must be bound to the primary selected process runtime.")
+  assert.equal(manifest.runtimeCorrelation.recoveryFacts.ownerRuntimeSessionId, manifest.recoveryRuntimeSessionId, "Recovery facts must retain their own runtime owner.")
+  assert.equal(manifest.runtimeIdentity.status, expectedIdentityStatus, "Archive manifest must explicitly state recovery/runtime provenance status.")
+  assert.equal(
+    manifest.runtimeIdentity.correlation,
+    expectedIdentityStatus === "matched" ? "same-runtime-session" : "independent-evidence-do-not-correlate",
+    "Mismatched, conflicting or unverifiable evidence must never be represented as one correlated runtime session.",
+  )
   if (expectedIdentityStatus === "matched") {
-    assert.equal(manifest.tradingRuntime.processIdentity.processId, 24680, "The durable process-start fact must preserve the original process ID.")
-    assert.equal(manifest.tradingRuntime.processIdentity.source.commit, "a".repeat(40), "The durable process-start fact must preserve the source revision.")
-    assert.equal(manifest.tradingRuntime.processIdentity.source.workingTree, "clean", "The durable process-start fact must preserve worktree state.")
-  } else {
-    assert.equal(manifest.tradingRuntime.processIdentity, null, "A process identity from a different runtime must not be borrowed for the selected recovery runtime.")
+    assert.equal(primaryRuntimeSessionId, RUNTIME_SESSION_ID)
+    assert.equal(manifest.recoveryRuntimeSessionId, RUNTIME_SESSION_ID)
+    assert.equal(manifest.tradingRuntime.processIdentity.processId, 24680, "The session process identity must preserve the original process ID.")
+    assert.equal(manifest.tradingRuntime.processIdentity.source.commit, "a".repeat(40), "The session process identity must preserve the source revision.")
+    assert.equal(manifest.tradingRuntime.processIdentity.source.workingTree, "clean", "The session process identity must preserve worktree state.")
   }
-  assert.equal(manifest.runtimeIdentity.status, expectedIdentityStatus, "Archive manifest must explicitly state whether the log and recovery evidence share a runtime identity")
-  assert.equal(manifest.runtimeIdentity.correlation, expectedIdentityStatus === "matched" ? "same-runtime-session" : "independent-evidence-do-not-correlate", "Mismatched evidence must never be represented as one correlated runtime session")
-  assert.equal(manifest.recoveryRuntimeSessionId, expectedIdentityStatus === "matched" ? RUNTIME_SESSION_ID : OTHER_SESSION_ID)
 }
-
+ 
 async function assertCollectedArchive({ directory, expectedIdentityStatus, expectedTradingMode = "testnet" } = {}) {
   const manifest = JSON.parse(await readFile(path.join(directory, "manifest.json"), "utf8"))
-  assert.equal(manifest.runtimeTradingMode, expectedTradingMode, "Runtime trading mode must be inferred from the exact matched session identity.")
+  assert.equal(manifest.runtimeTradingMode, expectedTradingMode, "Runtime trading mode must be inferred from the selected session identity.")
   assert.deepEqual(manifest.includedDirectories, ["logs", "recovery-facts"], "Debug archives must contain only logs and recovery facts")
   assert.deepEqual(manifest.excludedPaths, [
     "data/** (all databases and backups)",
@@ -214,9 +217,9 @@ async function assertCollectedArchive({ directory, expectedIdentityStatus, expec
   assert.equal(manifest.dataCommitHash, DATA_COMMIT_HASH, "Archive manifest must preserve the latest committed recovery checkpoint digest")
   assert.deepEqual(manifest.logSelection, {
     cumulative: "excluded",
-    sessions: "identified-Harvester-sessions-preserved-independently; exact-runtime-id-match-required; completed sessions, active-process snapshots, or stopped-process snapshots with unconfirmed completion; gzip-compressed",
-    selectionReason: expectedIdentityStatus === "matched" ? "exact-runtime-id-match" : expectedIdentityStatus,
-  }, "Debug archive manifest must preserve testnet and live sessions independently and require an exact runtime identity match.")
+    sessions: "all identified Harvester sessions are preserved independently; primary runtime selected from validated process identity, PID, start time, source commit and trading mode; terminal, journal, DEBUG and TRACE streams retain per-runtime provenance; gzip-compressed",
+    selectionReason: "validated-primary-runtime-match",
+  }, "The manifest must explain independent session preservation and primary-runtime selection.")
   assert.equal(
     await readFile(path.join(directory, "data_commit_hash"), "utf8"),
     `${DATA_COMMIT_HASH}\n`,
@@ -226,11 +229,16 @@ async function assertCollectedArchive({ directory, expectedIdentityStatus, expec
   assert.equal(
     gunzipSync(await readFile(path.join(directory, `logs/sessions/${selectedSessionName}/terminal.log.gz`))).toString("utf8"),
     "selected runtime session evidence",
-    "The selected runtime log must be preserved in gzip form",
+    "The selected runtime terminal output must be preserved in gzip form",
   )
-  await assert.rejects(readdir(path.join(directory, "logs/sessions/2026-11-20_old")), {
-    code: "ENOENT",
-  }, "Older sessions must not be copied into the debug archive")
+  assert.ok(
+    manifest.files.some(({ sourcePath }) => sourcePath === "logs/sessions/2026-11-20_old/terminal.log"),
+    "Legacy terminal evidence without runtime metadata must be preserved rather than silently omitted.",
+  )
+  assert.ok(
+    manifest.runtimeCorrelation.unmatchedEvidence.some(({ sourcePath }) => sourcePath === "logs/sessions/2026-11-20_old/terminal.log"),
+    "Legacy terminal evidence without runtime metadata must be explicitly marked uncorrelated.",
+  )
   assert.equal(
     gunzipSync(await readFile(path.join(directory, "logs/sessions/2026-11-25_live/terminal.log.gz"))).toString("utf8"),
     "independent LIVE session evidence",
@@ -242,6 +250,12 @@ async function assertCollectedArchive({ directory, expectedIdentityStatus, expec
   await assert.rejects(readdir(path.join(directory, "data")), {
     code: "ENOENT",
   }, "Database and backup data must be excluded from the debug archive")
+  assert.equal(manifest.matchingTradingLogsAvailable, true, "The primary runtime's complete streams must be reported independently of stale or uncorrelated evidence.")
+  assert.equal(manifest.logRuntimeSessionId, manifest.primarySelectedRuntime.runtimeSessionId)
+  for (const streamName of ["terminalLog", "journal", "harvesterLog", "traceLog"]) {
+    assert.equal(manifest.runtimeCorrelation.streams[streamName].status, "matched", `${streamName} must have explicit primary-runtime provenance.`)
+    assert.equal(manifest.runtimeCorrelation.streams[streamName].runtimeSessionId, manifest.primarySelectedRuntime.runtimeSessionId)
+  }
   return {
     commit: REMOTE_COMMIT,
     fileCount: manifest.files.length + 1,
@@ -944,7 +958,7 @@ test("selects the exact trading-runtime session instead of a newer unrelated TES
       assert.equal(manifest.matchingTradingLogsAvailable, true, "A unique complete session with the exact recovery runtime ID must be reported as available.")
       assert.equal(manifest.logRuntimeSessionId, RUNTIME_SESSION_ID, "A newer unrelated runtime must never replace the exact trading-runtime log match.")
       assert.equal(manifest.runtimeIdentity.status, "matched", "Exact runtime identity must be the only basis for a matched correlation status.")
-      assert.equal(manifest.logSelection.selectionReason, "exact-runtime-id-match", "The manifest must explain why the matching session was selected.")
+      assert.equal(manifest.logSelection.selectionReason, "validated-primary-runtime-match", "The manifest must explain why the matching session was selected.")
       assert.equal(
         gunzipSync(await readFile(path.join(directory, "logs/sessions/2026-11-24_testnet/terminal.log.gz"))).toString("utf8"),
         "selected runtime session evidence",
@@ -963,7 +977,7 @@ test("selects the exact trading-runtime session instead of a newer unrelated TES
   assert.equal(result.matchingTradingLogsAvailable, true, "The archive command result must expose exact runtime log coverage.")
 })
 
-test("fails collection when only an unrelated runtime's log streams are available", async (t) => {
+test("reports mixed recovery-facts ownership without reassigning matching log streams", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
     recursive: true,
@@ -973,19 +987,21 @@ test("fails collection when only an unrelated runtime's log streams are availabl
   const facts = (await readFile(factsPath, "utf8")).trim().split("\n").map((line) => JSON.parse(line))
   facts.at(-1).runtimeSessionId = OTHER_SESSION_ID
   await writeFile(factsPath, jsonLines(facts), "utf8")
-  await assert.rejects(
-    runHarvesterDebugArchive(archiveWithoutPublishing({
-      fixture,
-      inspectArchive: async ({ directory }) => {
-        const manifest = await readArchiveManifest(directory)
-        assert.equal(manifest.evidenceIntegrity.status, "mismatched", "The local diagnostic must distinguish mismatched from missing logs.")
-        assert.equal(manifest.evidenceIntegrity.expectedRuntimeId, OTHER_SESSION_ID, "Expected runtime must come from recovery facts.")
-        assert.ok(manifest.evidenceIntegrity.mismatches.some(({ actualRuntimeId }) => actualRuntimeId === RUNTIME_SESSION_ID), "Every unrelated stream owner must be identified.")
-      },
-    })),
-    /mismatched|evidence integrity/i,
-    "The collector must not complete an archive with another runtime's logs",
-  )
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
+    inspectArchive: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.runtimeCorrelation.status, "conflict", "Mixed record owners must be an explicit correlation conflict.")
+      assert.equal(manifest.runtimeIdentity.status, "conflict")
+      assert.equal(manifest.evidenceIntegrity.validForPublication, false)
+      assert.equal(manifest.evidenceIntegrity.expectedRuntimeId, RUNTIME_SESSION_ID, "Log evidence must be checked against the primary session, not the last recovery fact.")
+      assert.deepEqual(manifest.runtimeCorrelation.recoveryFacts.runtimeSessionIds, [OTHER_SESSION_ID, RUNTIME_SESSION_ID].sort())
+      assert.ok(manifest.runtimeCorrelation.correlationConflicts.some(({ code }) => code === "MULTIPLE_RECOVERY_FACTS_RUNTIME_OWNERS"))
+      assert.equal(manifest.matchingTradingLogsAvailable, true, "The primary runtime's own streams remain identifiable despite conflicting recovery facts.")
+      assert.ok(manifest.evidenceIntegrity.mismatches.some(({ actualRuntimeId }) => actualRuntimeId === OTHER_SESSION_ID), "Independent stream owners must remain visible.")
+    },
+  }))
+  assert.equal(result.matchingTradingLogsAvailable, true)
 })
 
 test("collects logs from ambiguous session ownership and records the uncertainty", async (t) => {
@@ -1003,8 +1019,9 @@ test("collects logs from ambiguous session ownership and records the uncertainty
     fixture,
     inspectArchive: async ({ directory }) => {
       const manifest = await readArchiveManifest(directory)
-      assert.equal(manifest.evidenceIntegrity.status, "unverifiable", "Ambiguous runtime ownership must remain explicitly unverifiable.")
+      assert.equal(manifest.runtimeCorrelation.status, "conflict", "Ambiguous runtime ownership must remain explicitly conflicting.")
       assert.equal(manifest.matchingSessionCandidates.length, 2, "Both competing owners must remain named in the manifest.")
+      assert.ok(manifest.runtimeCorrelation.correlationConflicts.some(({ code }) => code === "DUPLICATE_RUNTIME_SESSION_IDENTITY"))
       assert.equal(manifest.matchingTradingLogsAvailable, false, "Ambiguous ownership must not be represented as verified matching logs.")
     },
   }))
@@ -1048,7 +1065,7 @@ test("detects identical source log content while retaining every source path", a
   }))
 })
 
-test("reports missing durable process identity as unverifiable diagnostic evidence", async (t) => {
+test("reports missing recovery process identity while retaining session-derived runtime provenance", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
     recursive: true,
@@ -1058,18 +1075,19 @@ test("reports missing durable process identity as unverifiable diagnostic eviden
   const facts = (await readFile(factsPath, "utf8")).trim().split("\n").map((line) => JSON.parse(line))
   delete facts[0].data.processIdentity
   await writeFile(factsPath, jsonLines(facts), "utf8")
-  await assert.rejects(
-    runHarvesterDebugArchive(archiveWithoutPublishing({
-      fixture,
-      inspectArchive: async ({ directory }) => {
-        const manifest = await readArchiveManifest(directory)
-        assert.equal(manifest.evidenceIntegrity.status, "unverifiable", "Missing durable process identity must block publication.")
-        assert.equal(manifest.tradingRuntime.processIdentity, null, "No identity may be inferred from session metadata.")
-      },
-    })),
-    /unverifiable|evidence integrity|recovery process identity/i,
-    "Missing process identity must fail closed",
-  )
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
+    inspectArchive: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.runtimeCorrelation.status, "unverifiable")
+      assert.equal(manifest.runtimeCorrelation.recoveryFacts.provenanceStatus, "missing")
+      assert.equal(manifest.evidenceIntegrity.status, "unverifiable")
+      assert.equal(manifest.evidenceIntegrity.validForPublication, false)
+      assert.equal(manifest.tradingRuntime.runtimeSessionId, RUNTIME_SESSION_ID)
+      assert.equal(manifest.tradingRuntime.processIdentity.processId, 24680, "The primary process identity must come from its own session metadata.")
+    },
+  }))
+  assert.equal(result.matchingTradingLogsAvailable, true, "The primary runtime's own logs remain matched even when recovery process provenance is missing.")
 })
 
 test("collects incomplete failed-startup logs and preserves their incomplete status", async (t) => {
@@ -1092,11 +1110,15 @@ test("collects incomplete failed-startup logs and preserves their incomplete sta
       const manifest = await readArchiveManifest(directory)
       assert.equal(manifest.evidenceIntegrity.status, "incomplete", "Incomplete log stream closure must remain explicit.")
       assert.equal(manifest.evidenceIntegrity.validForPublication, false, "The manifest must not claim the logs are verified.")
+      assert.equal(manifest.primarySelectedRuntime, null, "A failed startup must not be selected as a completed trading runtime.")
+      assert.equal(manifest.actualLatestRuntime.runtimeSessionId, RUNTIME_SESSION_ID)
+      assert.equal(manifest.runtimeCorrelation.sessionCompletion.status, "incomplete")
+      assert.equal(manifest.runtimeCorrelation.sessionCompletion.processOutcome, "failed")
     },
   }))
   assert.equal(result.matchingTradingLogsAvailable, false, "An incomplete startup must remain labelled as unverified evidence.")
 })
-test("retains a mismatched runtime archive only as diagnostic evidence and fails collection", async (t) => {
+test("retains mixed-owner recovery facts as diagnostic conflict evidence", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
     recursive: true,
@@ -1107,24 +1129,21 @@ test("retains a mismatched runtime archive only as diagnostic evidence and fails
   facts.at(-1).runtimeSessionId = OTHER_SESSION_ID
   await writeFile(factsPath, jsonLines(facts), "utf8")
   let diagnosticDirectory
-
-  await assert.rejects(
-    runHarvesterDebugArchive({
-      ...archiveDependencies({ fixture }),
-      onArchiveCreatedFn: async ({ directory }) => {
-        diagnosticDirectory = directory
-        const manifest = await readArchiveManifest(directory)
-        assert.equal(manifest.evidenceIntegrity.status, "mismatched", "The diagnostic manifest must explicitly classify the runtime mismatch.")
-        assert.equal(manifest.evidenceIntegrity.validForPublication, false, "Mismatched evidence must never be marked publishable.")
-        assert.equal(manifest.evidenceIntegrity.expectedRuntimeId, OTHER_SESSION_ID, "The expected runtime must come from the recovery-facts checkpoint.")
-        assert.deepEqual([...new Set(manifest.evidenceIntegrity.mismatches.map(({ actualRuntimeId }) => actualRuntimeId))], [RUNTIME_SESSION_ID], "The manifest must identify the actual runtime owning the retained log files.")
-      },
-    }),
-    /TRACE LOG COLLECTION FAILED|runtime mismatch|evidence integrity/i,
-    "A runtime mismatch must produce a non-zero collection result after preserving a diagnostic archive",
-  )
-  assert.ok(diagnosticDirectory, "The failed collection must retain its local diagnostic archive.")
-  assert.equal(path.basename(diagnosticDirectory).endsWith("_debug"), true, "The diagnostic directory must remain distinguishable from an ordinary archive.")
+  const result = await runHarvesterDebugArchive({
+    ...archiveDependencies({ fixture }),
+    onArchiveCreatedFn: async ({ directory }) => {
+      diagnosticDirectory = directory
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.runtimeCorrelation.status, "conflict")
+      assert.equal(manifest.evidenceIntegrity.validForPublication, false)
+      assert.equal(manifest.evidenceIntegrity.expectedRuntimeId, RUNTIME_SESSION_ID)
+      assert.deepEqual(manifest.runtimeCorrelation.recoveryFacts.runtimeSessionIds, [OTHER_SESSION_ID, RUNTIME_SESSION_ID].sort())
+      assert.ok(manifest.runtimeCorrelation.correlationConflicts.some(({ code }) => code === "MULTIPLE_RECOVERY_FACTS_RUNTIME_OWNERS"))
+      assert.equal(manifest.matchingTradingLogsAvailable, true)
+    },
+  })
+  assert.ok(diagnosticDirectory, "The local diagnostic archive must be retained.")
+  assert.equal(result.matchingTradingLogsAvailable, true)
 })
 
 test("reports missing required log streams as incomplete instead of accepting files from another stream", async (t) => {
@@ -1136,25 +1155,22 @@ test("reports missing required log streams as incomplete instead of accepting fi
     force: true,
   }))
   let diagnosticDirectory
-  await assert.rejects(
-    runHarvesterDebugArchive({
-      ...archiveDependencies({ fixture }),
-      onArchiveCreatedFn: async ({ directory }) => {
-        diagnosticDirectory = directory
-        const manifest = await readArchiveManifest(directory)
-        assert.equal(manifest.evidenceIntegrity.status, "incomplete", "Missing required streams must make the evidence incomplete.")
-        assert.equal(manifest.evidenceIntegrity.validForPublication, false, "Incomplete evidence must not be publishable.")
-        assert.equal(manifest.evidenceIntegrity.streams.harvesterLog.status, "missing", "A missing Harvester log must be explicit.")
-        assert.equal(manifest.evidenceIntegrity.streams.traceLog.status, "missing", "A missing trace log must be explicit.")
-      },
-    }),
-    /missing copied HARVESTER LOG log files|missing copied TRACE LOG log files|evidence integrity/i,
-    "A session containing only terminal output must not be accepted as complete trading evidence",
-  )
+  const result = await runHarvesterDebugArchive({
+    ...archiveDependencies({ fixture }),
+    onArchiveCreatedFn: async ({ directory }) => {
+      diagnosticDirectory = directory
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.evidenceIntegrity.status, "incomplete", "Missing required streams must make the evidence incomplete.")
+      assert.equal(manifest.evidenceIntegrity.validForPublication, false, "Incomplete evidence must not be publishable.")
+      assert.equal(manifest.evidenceIntegrity.streams.harvesterLog.status, "missing", "A missing Harvester log must be explicit.")
+      assert.equal(manifest.evidenceIntegrity.streams.traceLog.status, "missing", "A missing trace log must be explicit.")
+      assert.equal(manifest.matchingTradingLogsAvailable, false)
+    },
+  })
   assert.ok(diagnosticDirectory, "An incomplete local diagnostic archive must be retained.")
+  assert.equal(result.matchingTradingLogsAvailable, false)
 })
 
- 
 test("collects every rotated and pre-compressed DEBUG and TRACE file for the exact runtime", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
