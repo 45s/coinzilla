@@ -43,22 +43,31 @@ function createPauseWorkflow({ state, factResult }) {
   })
 }
 
-nodeTest("awaits the canonical pause event acknowledgement before canceling owned BUYs", async () => {
-  const state = createPauseState()
-  const events = []
+function createGatedPauseEventPublisher(events) {
   let releasePublication
   let resolvePublicationStarted
-  let resolveCancellationStarted
   const publicationGate = new Promise((resolve) => {
     releasePublication = resolve
   })
   const publicationStarted = new Promise((resolve) => {
     resolvePublicationStarted = resolve
   })
+  return {
+    publicationStarted,
+    releasePublication: () => releasePublication(),
+    eventPublisher: gatedPublisher.eventPublisher,
+  }
+}
+
+nodeTest("awaits the canonical pause event acknowledgement before canceling owned BUYs", async () => {
+  const state = createPauseState()
+  const events = []
+  let resolveCancellationStarted
   const cancellationStartedSignal = new Promise((resolve) => {
     resolveCancellationStarted = resolve
   })
   let cancellationStarted = false
+  const gatedPublisher = createGatedPauseEventPublisher(events)
   const pause = createPauseHandler({
     state,
     onOperationalStateStrategyMarketPaused: async () => ({
@@ -94,7 +103,7 @@ nodeTest("awaits the canonical pause event acknowledgement before canceling owne
     error: new Error("forced strategy evaluation failure"),
   })
   const firstAction = await Promise.race([
-    publicationStarted.then(() => "pause-published"),
+    gatedPublisher.publicationStarted.then(() => "pause-published"),
     cancellationStartedSignal.then(() => "cancellation-started"),
   ])
   assert.equal(firstAction, "pause-published", "The canonical pause event must be submitted before cancellation.")
@@ -102,7 +111,7 @@ nodeTest("awaits the canonical pause event acknowledgement before canceling owne
   assert.equal(events[0].name, "strategy.paused", "The event must use the canonical strategy-paused name.")
   assert.equal(cancellationStarted, false, "Owned BUY cancellation must wait for EventBus acknowledgement.")
 
-  releasePublication()
+  gatedPublisher.releasePublication()
   const result = await pendingPause
   assert.equal(result.ok, true, "The pause completes after durable fact and EventBus publication succeed.")
   assert.equal(cancellationStarted, true, "Owned BUY cancellation may start after pause publication is acknowledged.")
