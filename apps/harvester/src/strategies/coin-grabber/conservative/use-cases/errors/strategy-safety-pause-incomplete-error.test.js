@@ -21,3 +21,13 @@ test("exposes a stable code and safe context while preserving the original cause
   assert.equal(error.cause, cause, "The original cancellation failure must remain the native cause.")
   assert.equal(error.retryable, false, "An incomplete safety pause must not be treated as automatically retryable.")
 })
+
+
+test("omits the cause when no underlying failure is supplied", () => {
+  const error = new StrategySafetyPauseIncompleteError({
+    symbol: "DOGEUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+  })
+
+  assert.equal(error.cause, undefined)
+})

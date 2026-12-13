@@ -6927,6 +6927,15 @@
       }
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/index.js",
       "baseline": {
         "lines": 100,
@@ -7472,6 +7481,15 @@
       },
       "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/errors/strategy-safety-pause-incomplete-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",

@@ -506,7 +506,13 @@ async function applyOwnedBuyExecutionFills({ context, order, fills, reasonPrefix
   }
 }
 
-async function reconcileOwnedBuyCancellationFills({ context, order, cancellation, reasonPrefix }) {
+async function reconcileOwnedBuyCancellationFills({
+  context,
+  order,
+  cancellation,
+  reasonPrefix,
+  pauseOnFailure,
+}) {
   const fillsResult = await readOwnedBuyExecutionHistory({
     context,
     order,
@@ -518,11 +524,13 @@ async function reconcileOwnedBuyCancellationFills({ context, order, cancellation
     reasonPrefix,
   })
   if (!validation.ok) {
-    await context.pause({
-      symbol: order.market.symbol,
-      reason: validation.reason ?? `${reasonPrefix  }_BUY_FILL_RECONCILIATION_FAILED`,
-      error: validation.error,
-    })
+    if (pauseOnFailure) {
+      await context.pause({
+        symbol: order.market.symbol,
+        reason: validation.reason ?? reasonPrefix + "_BUY_FILL_RECONCILIATION_FAILED",
+        error: validation.error,
+      })
+    }
     return createBuyCancellationFailure({
       error: validation.error,
     })
@@ -534,12 +542,14 @@ async function reconcileOwnedBuyCancellationFills({ context, order, cancellation
     left: reconciledQuantity,
     right: cancellation.executedQuantity.amount,
   }) !== 0) {
-    const error = new Error(`BUY execution history does not match the terminal order executed quantity during ${  reasonPrefix}`)
-    await context.pause({
-      symbol: order.market.symbol,
-      reason: `${reasonPrefix  }_BUY_EXECUTED_QUANTITY_MISMATCH`,
-      error,
-    })
+    const error = new Error("BUY execution history does not match the terminal order executed quantity during " + reasonPrefix)
+    if (pauseOnFailure) {
+      await context.pause({
+        symbol: order.market.symbol,
+        reason: reasonPrefix + "_BUY_EXECUTED_QUANTITY_MISMATCH",
+        error,
+      })
+    }
     return createBuyCancellationFailure({
       error,
     })
@@ -551,7 +561,6 @@ async function reconcileOwnedBuyCancellationFills({ context, order, cancellation
     reasonPrefix,
   })
 }
-
 function publishOwnedBuyCancellationResult({ context, reconciledOrder, fills, reasonPrefix }) {
   if (reconciledOrder.status === "CANCELED") {
     context.publishOrderCancelled({ order: reconciledOrder })
@@ -609,6 +618,7 @@ async function cancelSingleOwnedBuyOrder({ context, order, reason, reasonPrefix,
     order,
     cancellation: validated.data,
     reasonPrefix,
+    pauseOnFailure,
   })
   const registryResult = await applyOwnedBuyCancellationToRegistry({
     context,

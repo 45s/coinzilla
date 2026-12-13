@@ -845,7 +845,7 @@ strategyId: StrategyId.COIN_GRABBER }).ledger
   )
   assert.match(
     result.errors[0].message,
-    /canonical fully filled terminal SELL/,
+    /canonical SELL order that is fully filled and terminal/,
     "The failure must identify the missing terminal-order contract.",
   )
   assert.equal(workflow.getPortfolio(), initialPortfolio, "Missing terminal SELL evidence must not reset Portfolio.")
