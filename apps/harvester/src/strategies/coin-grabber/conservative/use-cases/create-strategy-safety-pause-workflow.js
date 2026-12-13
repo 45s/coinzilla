@@ -17,11 +17,22 @@ export function getConservativeOwnedActiveOrders({ state, marketId, symbol } = {
 }
 
 function readActiveStrategySafetyPauseBuyOrders({ state, symbol }) {
-  return getConservativeOwnedActiveOrders({
-    state,
-    symbol,
-  })
+  return (state.registry.orders ?? [])
     .filter((order) => order.side === "BUY")
+    .filter((order) => order.market?.symbol === symbol)
+    .filter((order) => {
+      const strategyId = state.registry.getOwnership({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })?.strategyId
+      return strategyId === StrategyId.COIN_GRABBER ||
+        strategyId === StrategyId.LEGACY_POSITION_REDUCER
+    })
+    .filter((order) => [
+      "OPEN",
+      "PARTIALLY_FILLED",
+      "UNKNOWN",
+    ].includes(order.status))
     .map((order) => Object.freeze({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId ?? null,
