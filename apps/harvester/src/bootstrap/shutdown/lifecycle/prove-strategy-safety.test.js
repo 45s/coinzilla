@@ -352,3 +352,35 @@ test("attempts every owned-order cancellation and reconciliation operation even 
 
   assert.deepEqual(calls, ["cancel-buys", "cancel-sells", "reconcile"])
 })
+
+
+test("accepts a transient cancellation failure only after final reconciliation proves every order terminal", async () => {
+  const order = {
+    clientOrderId: "transient-cancel-order",
+    brokerOrderId: "transient-exchange-order",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "LINKUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[
+      order.clientOrderId,
+      { strategyId: "CG_coinGrabber" },
+    ]]),
+  })
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
+    order.status = "CANCELED"
+    return {
+      ok: false,
+      errors: [Object.assign(new Error("Cancellation acknowledgement was delayed"), {
+        code: "CANCELLATION_OUTCOME_UNKNOWN",
+      })],
+    }
+  }
+  context.tradingEngine.cancelOwnedSellsForShutdown = async () => ({ ok: true })
+  context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => ({ ok: true })
+
+  await assert.doesNotReject(proveStrategySafety(context))
+  assert.equal(order.status, "CANCELED")
+})
