@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createAggressiveGridBuyPlan } from "./aggressive-grid-buy-plan.js"
+import { createAggressiveGridBuyPlan } from "./grid-buy-plan.js"
 
 const baseInput = {
   mode: "GRID",

@@ -3,11 +3,11 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
-import { evaluateAggressiveStrategy } from "./aggressive-strategy.js"
+import { evaluateAggressiveStrategy } from "./strategy.js"
 import {
   applyAggressiveInventoryFill,
   createAggressiveInventoryBasisLedger,
-} from "./aggressive-inventory-basis.js"
+} from "./inventory-basis.js"
 
 const marketPrice = {
   symbol: "BTCUSDT",

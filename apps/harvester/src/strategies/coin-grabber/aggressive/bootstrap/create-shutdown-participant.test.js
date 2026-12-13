@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
-import { createAggressiveShutdownParticipant } from "./create-aggressive-shutdown-participant.js"
+import { createAggressiveShutdownParticipant } from "./create-shutdown-participant.js"
 
 function createEngine({ results = [] } = {}) {
   const calls = []

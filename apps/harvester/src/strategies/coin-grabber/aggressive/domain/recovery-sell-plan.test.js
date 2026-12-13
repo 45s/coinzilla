@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { calculateAggressiveRecoverySellPlan } from "./aggressive-recovery-sell-plan.js"
+import { calculateAggressiveRecoverySellPlan } from "./recovery-sell-plan.js"
 
 const basePlan = {
   activeBaseQuantity: "2",
