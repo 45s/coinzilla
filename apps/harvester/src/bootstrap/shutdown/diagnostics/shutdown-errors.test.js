@@ -71,3 +71,28 @@ test("describes strategy safety proof failures with stable codes and safe contex
     }, "The custom error context must remain bounded and safe.")
   }
 })
+
+
+test("retains structured unresolved-order evidence using JSON-safe error context", () => {
+  const unresolvedOrders = [{
+    strategyId: "CG_coinGrabber",
+    market: "LINKUSDT",
+    side: "BUY",
+    clientOrderId: "link-client",
+    brokerOrderId: "631080",
+    status: "OPEN",
+    reason: "OWNED_ORDER_NOT_TERMINAL",
+  }]
+  const error = new ShutdownSafetyProofError({
+    code: "UNRESOLVED_OWNED_ORDERS_REMAIN",
+    message: "Owned orders remain unresolved",
+    unresolvedOrders,
+  })
+
+  assert.deepEqual(error.unresolvedOrders, unresolvedOrders)
+  assert.equal(
+    error.context.unresolvedOrdersJson,
+    JSON.stringify(unresolvedOrders),
+    "SystemCustomError context must contain a JSON-safe scalar while the error retains the structured report.",
+  )
+})
