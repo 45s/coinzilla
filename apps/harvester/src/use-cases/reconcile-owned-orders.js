@@ -788,6 +788,7 @@ function reconcileCollectedOwnedOrderSnapshots({
  * @param {object} options
  * @param {object} options.context - Shared registry, broker and recovery ports.
  * @param {object} options.options - Requested reconciliation scope and mode.
+ * @param {boolean} [options.options.activeOnly=false] - Exclude historical terminal orders from the reconciliation scope.
  * @returns {Promise<object>} The transition result after applying canonical owned-order snapshots.
  */
 export async function reconcileOwnedOrdersTransition({ context, options }) {
