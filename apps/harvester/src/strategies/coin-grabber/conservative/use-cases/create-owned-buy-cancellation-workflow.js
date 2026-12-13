@@ -156,10 +156,11 @@ function createPauseBoundaryNotSentResult(errors) {
 }
 
 async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher, order, reason }) {
-  if (reason !== "STRATEGY_SAFETY_PAUSE") {
+  const { symbol } = order.market
+  const pauseInProgress = state.strategySafetyPauseCancellationInProgress.has(symbol)
+  if (reason !== "STRATEGY_SAFETY_PAUSE" && !pauseInProgress) {
     return undefined
   }
-  const { symbol } = order.market
   state.paused.add(symbol)
   state.durablePausedMarkets.add(symbol)
   const status = state.strategySafetyPauseStatuses.get(symbol)
