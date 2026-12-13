@@ -115,6 +115,12 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
     runTransition,
   } = dependencies
   const attempts = []
+  let unresolvedOrders = getUnresolvedOwnedSellOrders({ state, symbol })
+  let lastObservedOrders = unresolvedOrders.map((order) =>
+    snapshotOwnedSellOrder({ state, order, symbol }))
+  if (unresolvedOrders.length === 0) {
+    return { ok: true, data: { symbol, processedOrders: 0, attempts } }
+  }
   let metadata
   try {
     metadata = getCurrentMarketMetadata({ symbol })
@@ -122,13 +128,10 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
     metadata = undefined
     attempts.push({ operation: "getCurrentMarketMetadata", error: error?.message ?? String(error) })
   }
-  let unresolvedOrders = getUnresolvedOwnedSellOrders({ state, symbol })
-  let lastObservedOrders = unresolvedOrders.map((order) =>
-    snapshotOwnedSellOrder({ state, order, symbol }))
-  if (unresolvedOrders.length === 0) {
-    return { ok: true, data: { symbol, processedOrders: 0, attempts } }
-  }
-  if (!metadata?.market?.id) {
+  const marketId = unresolvedOrders.find((order) =>
+    typeof order.market?.id === "string" && order.market.id.trim())?.market.id ??
+    metadata?.market?.id
+  if (!marketId) {
     return {
       ok: false,
       error: createOwnedSellShutdownFailure({
@@ -232,7 +235,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
           cancellation = await runTransition({
             task: () => cancelAndReconcileRecoverySells({
               symbol,
-              marketId: metadata.market.id,
+              marketId,
               strategyId: scope.strategyId,
               positionId: scope.positionId,
               cycleId: scope.cycleId,
