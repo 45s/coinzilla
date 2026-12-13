@@ -821,6 +821,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
     }
   }
 
+  const failures = []
   const unownedOrders = unresolvedOrders.filter((order) => {
     const ownership = state.registry.getOwnership({
       clientOrderId: order.clientOrderId,
@@ -829,22 +830,18 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
     return typeof ownership?.strategyId !== "string"
   })
   if (unownedOrders.length > 0) {
-    return {
-      ok: false,
-      error: createOwnedSellShutdownFailure({
-        symbol,
-        unresolvedOrders: unownedOrders.map((order) =>
-          snapshotOwnedSellOrder({ state, order, symbol })),
-        attempts: [{
-          operation: "ownershipResolution",
-          reason: "ORDER_OWNERSHIP_UNPROVEN",
-        }],
-      }),
-    }
+    failures.push(createOwnedSellShutdownFailure({
+      symbol,
+      unresolvedOrders: unownedOrders.map((order) =>
+        snapshotOwnedSellOrder({ state, order, symbol })),
+      attempts: [{
+        operation: "ownershipResolution",
+        reason: "ORDER_OWNERSHIP_UNPROVEN",
+      }],
+    }))
   }
 
   const scopes = getOwnedSellCancellationScopes({ state, symbol })
-  const failures = []
   let processedOrders = 0
   for (const scope of scopes) {
     let terminalityProven = false
