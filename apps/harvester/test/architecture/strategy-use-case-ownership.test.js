@@ -111,12 +111,30 @@ test("every production module in a strategy use-case folder has a colocated dire
   )
 })
 
+const redundantPrefixByStrategy = new Map([
+  ["coin-grabber-aggressive", /(?:^|-)aggressive-/],
+  ["coin-grabber-conservative", /(?:^|-)conservative-/],
+  ["legacy-position-reducer", /(?:^|-)legacy-position-reducer-|(?:^|-)recovery-seller-/],
+])
+
+test("strategy filename matcher catches identity after action prefixes", () => {
+  const examples = [
+    ["coin-grabber-aggressive", "resolve-aggressive-mode.js"],
+    ["coin-grabber-aggressive", "create-aggressive-shutdown-participant.js"],
+    ["coin-grabber-conservative", "create-conservative-shutdown-participant.js"],
+    ["legacy-position-reducer", "create-legacy-position-reducer-accounting-error.js"],
+    ["legacy-position-reducer", "resolve-recovery-seller-mode.js"],
+  ]
+  for (const [strategyName, filename] of examples) {
+    assert.equal(
+      redundantPrefixByStrategy.get(strategyName).test(filename),
+      true,
+      `The ${strategyName} filename matcher must reject ${filename}.`,
+    )
+  }
+})
+
 test("strategy-owned filenames rely on their bounded-context folder for strategy identity", async () => {
-  const redundantPrefixByStrategy = new Map([
-    ["coin-grabber-aggressive", /^(?:aggressive-|create-aggressive-)/],
-    ["coin-grabber-conservative", /^(?:conservative-|create-conservative-)/],
-    ["legacy-position-reducer", /^(?:legacy-position-reducer-|recovery-seller-)/],
-  ])
   const redundantNames = []
   for (const strategy of strategyContexts) {
     const files = await listFilesRecursively(strategy.root)
