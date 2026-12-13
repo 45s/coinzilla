@@ -48,3 +48,68 @@ test("fails closed when Aggressive SELL allocation capability is missing", async
   assert.equal(result.ok, false)
   assert.match(result.errors?.[0]?.message ?? "", /allocation capability/)
 })
+
+test("fails closed when Aggressive BUY accounting capability is missing", async () => {
+  const result = await createAggressiveOrderEventAdapter().applyExecutionFill({
+    fill: { side: "BUY" },
+    order: {},
+    ownership: {},
+  })
+  assert.equal(result.ok, false, "An Aggressive fill without its accounting workflow must not be acknowledged.")
+  assert.match(result.errors?.[0]?.message ?? "", /accounting workflow is unavailable/)
+})
+
+test("accounts Aggressive SELL allocations and records the execution only after commit", async () => {
+  const calls = []
+  const adapter = createAggressiveOrderEventAdapter({
+    updateAggressiveTradingAccounting: async (input) => {
+      calls.push(["account", input.allocations])
+      return { ok: true }
+    },
+    resolveAggressiveSellFillAllocations: ({ inventoryLotId }) => [{ inventoryLotId }],
+    recordSellExecutionFill: ({ fill }) => calls.push(["record-sell", fill.id]),
+  })
+  const result = await adapter.applyExecutionFill({
+    fill: { side: "SELL", id: "sell-fill-1" },
+    order: {},
+    ownership: { inventoryLotId: "lot-1" },
+  })
+  assert.equal(result.ok, true, "The SELL accounting commit must be returned unchanged.")
+  assert.deepEqual(calls, [["account", [{ inventoryLotId: "lot-1" }]], ["record-sell", "sell-fill-1"]],
+    "The SELL fill must be recorded only after its lot allocation is committed.")
+})
+
+test("pauses the Aggressive market when SELL allocation resolution throws", async () => {
+  const pauses = []
+  const adapter = createAggressiveOrderEventAdapter({
+    updateAggressiveTradingAccounting: async () => assert.fail("Accounting must not run without valid allocations."),
+    resolveAggressiveSellFillAllocations: () => { throw new Error("lot allocation conflict") },
+  })
+  const result = await adapter.applyExecutionFill({
+    fill: { side: "SELL" },
+    order: {},
+    ownership: { inventoryLotId: "lot-1" },
+  })
+  assert.equal(result.ok, false, "Invalid allocation evidence must fail the fill.")
+  assert.match(result.errors?.[0]?.message ?? "", /lot allocation conflict/)
+  assert.deepEqual(pauses, [], "Fill allocation errors are returned to the caller for the strategy-owned pause boundary.")
+})
+
+test("reconciles an Aggressive terminal BUY and pauses on a failed canonical reconciliation", async () => {
+  const pauses = []
+  const state = { reconciledTerminalOrderClientIds: new Set() }
+  const order = { side: "BUY", clientOrderId: "grid-buy-1", market: { symbol: "DOGEUSDT" } }
+  const adapter = createAggressiveOrderEventAdapter({
+    reconcileAggressiveGridBuyOrderTerminal: async () => ({ ok: false, errors: [new Error("fill history unavailable")] }),
+  })
+  const result = await adapter.reconcileTerminalOrder({
+    state,
+    order,
+    ownership: { purpose: "GRID_BUY" },
+    pause: async (input) => { pauses.push(input) },
+  })
+  assert.equal(result.ok, false, "A failed canonical terminal reconciliation must remain a failure.")
+  assert.equal(pauses.length, 1, "The strategy must pause after terminal reconciliation cannot be proven.")
+  assert.equal(pauses[0].reason, "AGGRESSIVE_GRID_BUY_TERMINAL_RECONCILIATION_FAILED")
+  assert.equal(state.reconciledTerminalOrderClientIds.size, 0, "Failed reconciliation must not mark the order as reconciled.")
+})

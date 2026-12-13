@@ -830,3 +830,17 @@ test("Legacy Position Reducer STOP does not block Conservative orders", () => {
   assert.deepEqual(result, { allowed: true },
     "An RS investment STOP must remain strategy-scoped and must not stop Conservative orders.")
 })
+
+test("blocks a BUY in a market-scoped operator buy pause", () => {
+  const dependencies = createDependencies()
+  dependencies.state.shutdownBuyGate = false
+  dependencies.state.operatorBuyPausedMarkets = new Set(["DOGEUSDT"])
+  dependencies.canTrade = () => true
+  dependencies.isStopping = () => false
+  const result = createSubmissionGate(dependencies)({
+    order: createOrder({ side: "BUY" }),
+    purpose: "STANDING_BUY",
+  })
+  assert.equal(result.allowed, false, "A market-scoped operator BUY pause must block the final BUY submission gate.")
+  assert.equal(result.reason, "OPERATOR_MARKET_BUYS_PAUSED", "The blocker must identify the market-scoped operator BUY pause.")
+})

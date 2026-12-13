@@ -61,3 +61,18 @@ test("registers stable ownership and reservation failure codes", () => {
     assert.equal(error.code, expected, `The accounting code ${expected} must be registered and constructible.`)
   }
 })
+
+test("constructs a canonical accounting error from a registered reason and rejects an unknown reason", async () => {
+  const { createLegacyPositionReducerAccountingError } = await import("./legacy-position-reducer-accounting-error.js")
+  const error = createLegacyPositionReducerAccountingError({
+    reason: "OWNERSHIP_MISSING",
+    message: "Legacy Position Reducer ownership is missing",
+  })
+  assert.equal(error.code, LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
+    "The reason factory must map registered reasons to stable component-owned codes.")
+  assert.throws(() => createLegacyPositionReducerAccountingError({
+    reason: "NOT_REGISTERED",
+    message: "Unknown reason",
+  }), /Unknown Legacy Position Reducer accounting error reason/,
+  "Unknown reasons must not create unregistered persisted error codes.")
+})
