@@ -151,7 +151,7 @@ async function reconcileOwnedStrategyForShutdown({
   })
 }
 
-async function reconcileOwnedOrdersForShutdown({ dependencies, symbol } = {}) {
+async function reconcileOwnedOrdersForShutdown({ dependencies, symbol, strategyId } = {}) {
   const { state, reconcileOwnedOrders, isStopping } = dependencies
   if (isStopping?.() !== true) {
     return toResult({
@@ -166,6 +166,7 @@ async function reconcileOwnedOrdersForShutdown({ dependencies, symbol } = {}) {
   const strategyIds = getOwnedStrategyIdsForShutdown({
     state,
     symbol,
+    strategyId,
   })
   const failures = []
   for (const strategyId of strategyIds) {
@@ -355,7 +356,7 @@ async function cancelOwnedBuysForStrategy({
   })
 }
 
-async function cancelOwnedBuysForShutdown({ dependencies, symbol } = {}) {
+async function cancelOwnedBuysForShutdown({ dependencies, symbol, strategyId } = {}) {
   const {
     state,
     cancelOwnedBuyOrdersForShutdown,
@@ -374,6 +375,7 @@ async function cancelOwnedBuysForShutdown({ dependencies, symbol } = {}) {
     state,
     symbol,
     side: "BUY",
+    strategyId,
   })
   const failures = []
   for (const strategyId of strategyIds) {
