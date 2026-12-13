@@ -68,10 +68,13 @@ async function reconcileOwnedOrdersForShutdown({ dependencies, symbol } = {}) {
       message: "Owned-order reconciliation requires the stopping state",
     }) })
   }
+  // Reconcile only orders that remain non-terminal after cancellation. Terminal
+  // orders have already passed their owner's cancellation/fill-accounting path;
+  // replaying every historical terminal order here can re-apply unrelated LPR
+  // accounting and turn a completed shutdown into a false failure.
   const strategyIds = getOwnedStrategyIdsForShutdown({
     state,
     symbol,
-    includeTerminal: true,
   })
   const failures = []
   for (const strategyId of strategyIds) {
