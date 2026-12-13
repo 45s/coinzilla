@@ -173,28 +173,12 @@ nodeTest("keeps an UNKNOWN owned SELL unresolved and does not issue a blind canc
 })
 
 
-nodeTest("processes proven-owned SELLs across markets without cancelling unknown-owner orders", async () => {
+function createMultiMarketOwnedSellFixture() {
   const orders = [
-    { clientOrderId: "ada-sell-1",
-      side: "SELL",
-      status: "OPEN",
-      market: { id: "ada",
-      symbol: "ADAUSDT" } },
-    { clientOrderId: "ada-sell-2",
-      side: "SELL",
-      status: "PARTIALLY_FILLED",
-      market: { id: "ada",
-      symbol: "ADAUSDT" } },
-    { clientOrderId: "doge-sell-1",
-      side: "SELL",
-      status: "OPEN",
-      market: { id: "doge",
-      symbol: "DOGEUSDT" } },
-    { clientOrderId: "manual-or-unknown",
-      side: "SELL",
-      status: "OPEN",
-      market: { id: "doge",
-      symbol: "DOGEUSDT" } },
+    { clientOrderId: "ada-sell-1", side: "SELL", status: "OPEN", market: { id: "ada", symbol: "ADAUSDT" } },
+    { clientOrderId: "ada-sell-2", side: "SELL", status: "PARTIALLY_FILLED", market: { id: "ada", symbol: "ADAUSDT" } },
+    { clientOrderId: "doge-sell-1", side: "SELL", status: "OPEN", market: { id: "doge", symbol: "DOGEUSDT" } },
+    { clientOrderId: "manual-or-unknown", side: "SELL", status: "OPEN", market: { id: "doge", symbol: "DOGEUSDT" } },
   ]
   const owners = new Map([
     ["ada-sell-1", { strategyId: "CG_coinGrabber" }],
@@ -221,58 +205,28 @@ nodeTest("processes proven-owned SELLs across markets without cancelling unknown
     cancelAndReconcileRecoverySells: async ({ symbol }) => {
       calls.push(symbol)
       for (const order of orders) {
-        if (order.market.symbol === symbol && owners.get(order.clientOrderId)?.strategyId === "CG_coinGrabber") {
+        if (order.market.symbol === symbol &&
+            owners.get(order.clientOrderId)?.strategyId === "CG_coinGrabber") {
           order.status = "CANCELED"
         }
       }
-      return { ok: true,
-        data: { canceled: true } }
+      return { ok: true, data: { canceled: true } }
     },
     reconcileOwnedOrders: async () => ({ ok: true }),
   })
+  return { orders, calls, workflow }
+}
 
-  const result = await workflow.cancelOwnedSellsForShutdown({
-    symbols: ["ADAUSDT", "DOGEUSDT"],
-  })
-
-  assert.equal(result.ok, false, "An order with unproven ownership must keep shutdown incomplete.")
-  assert.deepEqual(calls, ["ADAUSDT", "DOGEUSDT"])
-  assert.equal(orders[0].status, "CANCELED")
-  assert.equal(orders[1].status, "CANCELED")
-  assert.equal(orders[2].status, "CANCELED")
-  assert.equal(orders[3].status, "OPEN", "An order without proven Harvester ownership must never be cancelled.")
-  assert.equal(result.errors[0].unresolvedOrders[0].reason, "ORDER_OWNERSHIP_UNPROVEN")
-  const audit = await workflow.auditOwnedSellTerminality({ symbols: ["ADAUSDT", "DOGEUSDT"] })
-  assert.equal(audit.data.terminal, false)
-})
-
-
-nodeTest("cancels owned SELLs through each strategy's owner-scoped cancellation path", async () => {
+function createMultiStrategyOwnedSellFixture() {
   const orders = [
-    { clientOrderId: "cg-sell",
-      side: "SELL",
-      status: "OPEN",
-      market: { id: "ada",
-      symbol: "ADAUSDT" } },
-    { clientOrderId: "lpr-sell",
-      side: "SELL",
-      status: "PARTIALLY_FILLED",
-      market: { id: "ada",
-      symbol: "ADAUSDT" } },
-    { clientOrderId: "aggressive-sell",
-      side: "SELL",
-      status: "OPEN",
-      market: { id: "ada",
-      symbol: "ADAUSDT" } },
+    { clientOrderId: "cg-sell", side: "SELL", status: "OPEN", market: { id: "ada", symbol: "ADAUSDT" } },
+    { clientOrderId: "lpr-sell", side: "SELL", status: "PARTIALLY_FILLED", market: { id: "ada", symbol: "ADAUSDT" } },
+    { clientOrderId: "aggressive-sell", side: "SELL", status: "OPEN", market: { id: "ada", symbol: "ADAUSDT" } },
   ]
   const owners = new Map([
     ["cg-sell", { strategyId: "CG_coinGrabber" }],
-    ["lpr-sell", { strategyId: "legacy-position-reducer",
-      positionId: "lpr-position",
-      cycleId: "lpr-cycle" }],
-    ["aggressive-sell", { strategyId: "GC-aggressive",
-      positionId: "grid-lot",
-      cycleId: "grid-cycle" }],
+    ["lpr-sell", { strategyId: "legacy-position-reducer", positionId: "lpr-position", cycleId: "lpr-cycle" }],
+    ["aggressive-sell", { strategyId: "GC-aggressive", positionId: "grid-lot", cycleId: "grid-cycle" }],
   ])
   const calls = []
   const workflow = createOwnedOrderShutdownWorkflow({
@@ -286,12 +240,8 @@ nodeTest("cancels owned SELLs through each strategy's owner-scoped cancellation 
     isStopping: () => true,
     getCurrentMarketMetadata: () => ({ market: { id: "ada" } }),
     runTransition: ({ task }) => task(),
-    cancelAndReconcileRecoverySells: async ({ strategyId,
-      positionId,
-      cycleId }) => {
-      calls.push({ strategyId,
-        positionId,
-        cycleId })
+    cancelAndReconcileRecoverySells: async ({ strategyId, positionId, cycleId }) => {
+      calls.push({ strategyId, positionId, cycleId })
       for (const order of orders) {
         const owner = owners.get(order.clientOrderId)
         if (owner.strategyId === strategyId &&
@@ -300,12 +250,34 @@ nodeTest("cancels owned SELLs through each strategy's owner-scoped cancellation 
           order.status = "CANCELED"
         }
       }
-      return { ok: true,
-        data: { canceled: 1 } }
+      return { ok: true, data: { canceled: 1 } }
     },
     reconcileOwnedOrders: async () => ({ ok: true }),
   })
+  return { orders, calls, workflow }
+}
 
+nodeTest("processes proven-owned SELLs across markets without cancelling unknown-owner orders", async () => {
+  const { orders, calls, workflow } = createMultiMarketOwnedSellFixture()
+  const result = await workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT", "DOGEUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.deepEqual(calls, ["ADAUSDT", "DOGEUSDT"])
+  assert.equal(orders[0].status, "CANCELED")
+  assert.equal(orders[1].status, "CANCELED")
+  assert.equal(orders[2].status, "CANCELED")
+  assert.equal(orders[3].status, "OPEN")
+  assert.equal(result.errors[0].unresolvedOrders[0].reason, "ORDER_OWNERSHIP_UNPROVEN")
+  const audit = await workflow.auditOwnedSellTerminality({
+    symbols: ["ADAUSDT", "DOGEUSDT"],
+  })
+  assert.equal(audit.data.terminal, false)
+})
+
+nodeTest("cancels owned SELLs through each strategy's owner-scoped cancellation path", async () => {
+  const { orders, calls, workflow } = createMultiStrategyOwnedSellFixture()
   const result = await workflow.cancelOwnedSellsForShutdown({
     symbols: ["ADAUSDT"],
   })
@@ -314,10 +286,11 @@ nodeTest("cancels owned SELLs through each strategy's owner-scoped cancellation 
   })
 
   assert.equal(result.ok, true)
-  assert.deepEqual(
-    calls.map(({ strategyId }) => strategyId).sort(),
-    ["CG_coinGrabber", "GC-aggressive", "legacy-position-reducer"],
-  )
+  assert.deepEqual(calls.map(({ strategyId }) => strategyId).sort(), [
+    "CG_coinGrabber",
+    "GC-aggressive",
+    "legacy-position-reducer",
+  ])
   assert.equal(orders.every((order) => order.status === "CANCELED"), true)
   assert.equal(audit.data.terminal, true)
 })
