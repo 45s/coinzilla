@@ -449,7 +449,7 @@ async function cancelOwnedSellScopes({ dependencies, symbol, marketId, attempts 
       scope,
       attempts,
     })
-    if (scopeResult.terminal) {
+    if (scopeResult.terminalityProven) {
       processedOrders += initialScopeOrders.length
     } else {
       failures.push(createOwnedSellShutdownFailure({
