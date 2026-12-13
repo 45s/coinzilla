@@ -708,16 +708,22 @@ async function collectAndApplyOwnedOrderSnapshots({ context, ownedOrders, symbol
   })
 }
 
+const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED", "REJECTED"])
+
 function matchesRequestedReconciliationMarket({
   state,
   order,
   requestedSymbols,
   strategyId,
+  activeOnly = false,
 } = {}) {
   const matchesMarket = requestedSymbols === null ||
     requestedSymbols.has(order.market.symbol)
-  if (!matchesMarket || !strategyId) {
-    return matchesMarket
+  if (!matchesMarket || (activeOnly && TERMINAL_ORDER_STATUSES.has(order.status))) {
+    return false
+  }
+  if (!strategyId) {
+    return true
   }
   const ownership = state.registry.getOwnership({
     clientOrderId: order.clientOrderId,
@@ -730,6 +736,7 @@ function getRequestedOwnedOrders({
   context,
   requestedSymbols,
   strategyId,
+  activeOnly,
 } = {}) {
   return context.state.registry.orders.filter((order) =>
     matchesRequestedReconciliationMarket({
@@ -737,6 +744,7 @@ function getRequestedOwnedOrders({
       order,
       requestedSymbols,
       strategyId,
+      activeOnly,
     }))
 }
 
@@ -796,6 +804,7 @@ export async function reconcileOwnedOrdersTransition({ context, options }) {
           context,
           requestedSymbols,
           strategyId: options.strategyId,
+          activeOnly: options.activeOnly === true,
         }),
       },
     }),
