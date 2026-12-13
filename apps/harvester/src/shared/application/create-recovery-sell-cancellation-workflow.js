@@ -565,10 +565,10 @@ async function applyRecoverySellCancellation({ context, order, canceledOrder, sy
       clientOrderId: effectiveCanceledOrder.clientOrderId,
       brokerOrderId: effectiveCanceledOrder.brokerOrderId,
     })?.strategyId
-    const isConservativeRecoverySell = ownerStrategyId === undefined ||
+    const isAggressiveGridSell = ownerStrategyId !== undefined &&
       normalizeStrategyId({ strategyId: ownerStrategyId }) ===
-        normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER })
-    if (!isConservativeRecoverySell) {
+        normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
+    if (isAggressiveGridSell) {
       return toResult({
         data: {
           filled: true,
@@ -934,9 +934,10 @@ async function processRecoverySellCancellation({
       clientOrderId: currentOrder.clientOrderId,
       brokerOrderId: currentOrder.brokerOrderId,
     })?.strategyId
-    if (ownerStrategyId === undefined ||
-        normalizeStrategyId({ strategyId: ownerStrategyId }) ===
-          normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER })) {
+    const isAggressiveGridSell = ownerStrategyId !== undefined &&
+      normalizeStrategyId({ strategyId: ownerStrategyId }) ===
+        normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
+    if (!isAggressiveGridSell) {
       context.state.replacementIntents.add(symbol)
     }
     return toResult({
