@@ -733,9 +733,11 @@ function createArchiveSessionLifecycleFields({ sessionName, identity, completion
   }
 }
 
-function createArchiveSessionIdentityFields({ identity, processId } = {}) {
+function createArchiveSessionIdentityFields({ identity, processId, environment } = {}) {
   return {
-    environment: identity?.environment ?? "unknown",
+    application: identity?.application ?? null,
+    formatVersion: identity?.formatVersion ?? null,
+    environment: environment ?? identity?.environment ?? "unknown",
     runtimeSessionId: resolveArchiveSessionRuntimeSessionId(identity),
     processId,
     sourceRevision: identity?.source?.commit ?? null,
@@ -746,6 +748,8 @@ function createArchiveSessionIdentityFields({ identity, processId } = {}) {
 function createArchiveSessionEvidenceRecord({
   sessionName,
   identity,
+  environment,
+  includeEvidence,
   completion,
   loggerCompletion,
   processId,
@@ -1852,6 +1856,8 @@ function createArchiveSessionManifestEntry({ session } = {}) {
     logStreamsComplete: session.logStreamsComplete,
     loggerStreamsComplete: session.loggerStreamsComplete,
     loggerStreamsEndedAt: session.loggerStreamsEndedAt,
+    application: session.application,
+    formatVersion: session.formatVersion,
     environment: session.environment,
     runtimeSessionId: session.runtimeSessionId,
     processId: session.processId,
@@ -1949,16 +1955,28 @@ function createArchiveCorrelationEvidenceLists({
     ...stream.files,
     ...(stream.independentFiles ?? []),
   ])
-  const staleEvidence = primaryRuntimeSessionId
-    ? streamFiles
-      .filter((file) => file.actualRuntimeId && file.actualRuntimeId !== primaryRuntimeSessionId)
-      .map((file) => ({
+  const staleEvidence = []
+  const unmatchedEvidence = unverifiableSessions.map((sessionPath) => ({
+    evidenceType: "unattributed-session",
+    sourcePath: sessionPath,
+    runtimeSessionId: null,
+  }))
+  for (const file of streamFiles) {
+    if (!file.actualRuntimeId || !primaryRuntimeSessionId) {
+      unmatchedEvidence.push({
+        evidenceType: "unmatched-log-stream",
+        sourcePath: file.sourcePath,
+        runtimeSessionId: file.actualRuntimeId ?? null,
+      })
+    } else if (file.actualRuntimeId !== primaryRuntimeSessionId) {
+      staleEvidence.push({
         evidenceType: "log-stream",
         runtimeSessionId: file.actualRuntimeId,
         sourcePath: file.sourcePath,
         expectedRuntimeSessionId: primaryRuntimeSessionId,
-      }))
-    : []
+      })
+    }
+  }
   if (recoveryFactsStatus === "stale") {
     staleEvidence.push({
       evidenceType: "recovery-facts",
@@ -1968,15 +1986,24 @@ function createArchiveCorrelationEvidenceLists({
     })
   }
   const missingEvidence = []
-  if (["stale", "missing"].includes(recoveryFactsStatus)) {
+  if (["stale", "missing", "unverifiable"].includes(recoveryFactsStatus)) {
     let reason = "recovery-facts-owner-unavailable"
     if (recoveryFactsStatus === "stale") {
       reason = "no-recovery-facts-for-primary-runtime"
+    } else if (recoveryFactsStatus === "unverifiable") {
+      reason = "recovery-facts-process-provenance-unverifiable"
     }
     missingEvidence.push({
       evidenceType: "recovery-facts",
       runtimeSessionId: primaryRuntime?.runtimeSessionId ?? null,
       reason,
+    })
+  }
+  for (const sequence of recoveryCheckpoint.unattributedRecordSequences ?? []) {
+    unmatchedEvidence.push({
+      evidenceType: "recovery-fact-record",
+      sequence,
+      runtimeSessionId: null,
     })
   }
   for (const [streamName, stream] of Object.entries(streams)) {
@@ -1989,12 +2016,6 @@ function createArchiveCorrelationEvidenceLists({
       })
     }
   }
-  const unmatchedEvidence = unverifiableSessions.map((sessionPath) => ({
-    evidenceType: "unattributed-session",
-    sourcePath: sessionPath,
-    runtimeSessionId: null,
-  }))
-  unmatchedEvidence.push(...staleEvidence.filter((evidence) => evidence.evidenceType === "log-stream"))
   return {
     staleEvidence,
     missingEvidence,
@@ -2040,6 +2061,9 @@ function createArchiveRuntimeCorrelationManifest({ logSelection, recoveryCheckpo
       latestFactId: recoveryCheckpoint.latestFactId,
       sequence: recoveryCheckpoint.sequence,
       dataCommitHash: recoveryCheckpoint.dataCommitHash,
+      runtimeSessionIds: recoveryCheckpoint.runtimeSessionIds,
+      unattributedRecordSequences: recoveryCheckpoint.unattributedRecordSequences,
+      provenanceStatus: logSelection.recoveryProcessIdentityStatus,
       status: recoveryFactsStatus,
     },
     streams,
@@ -2125,7 +2149,7 @@ async function createArchiveManifest({
     logSelection,
     recoveryCheckpoint,
   })
-  const runtimeIdentityStatus = resolveManifestRuntimeIdentityStatus(logSelection.runtimeCorrelationStatus)
+  const runtimeIdentityStatus = resolveManifestRuntimeIdentityStatus(runtimeCorrelation.status)
   const matchingTradingLogsAvailable = logSelection.matchingTradingLogsAvailable
   const warnings = createArchiveManifestWarnings({
     logSelection,
@@ -2975,7 +2999,6 @@ async function collectPreparedArchive({
       directory: localArchive,
       archiveName,
     })
-    assertDebugStreamsWereCopied(logSelection.evidenceIntegrity)
     reportProgress(onProgress, "Local debug archive collected.")
     return {
       archiveName,
