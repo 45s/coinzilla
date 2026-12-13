@@ -74,12 +74,9 @@ async function runFakeOwnerOperations({ strategyIds, operation } = {}) {
     : { ok: true }
 }
 
-function createFakeEngineOrderOperations({ calls } = {}) {
-  const orderOperationInputs = []
-  const engine = {
-    orderOperationInputs,
-    getOrders: () => [],
-    getOrderOwnership: () => undefined,
+
+function createFakeOwnedOrderCancellationOperations({ calls, orderOperationInputs } = {}) {
+  return {
     async cancelOwnedBuyOrdersForShutdown(options = {}) {
       orderOperationInputs.push({
         operation: "cancel",
@@ -107,6 +104,47 @@ function createFakeEngineOrderOperations({ calls } = {}) {
       calls.push(`reconcile:${options.symbol}`)
       return { ok: true }
     },
+  }
+}
+
+function createFakeOwnerWideShutdownOperations({ engine } = {}) {
+  return {
+    async cancelOwnedBuysForShutdown(options = {}) {
+      const strategyIds = getFakeOwnedStrategyIds({
+        engine,
+        options,
+        side: "BUY",
+      })
+      return runFakeOwnerOperations({
+        strategyIds,
+        operation: (strategyId) => engine.cancelOwnedBuyOrdersForShutdown({
+          ...options,
+          strategyId,
+        }),
+      })
+    },
+    async reconcileOwnedOrdersForShutdown(options = {}) {
+      const strategyIds = getFakeOwnedStrategyIds({
+        engine,
+        options,
+      })
+      return runFakeOwnerOperations({
+        strategyIds,
+        operation: (strategyId) => engine.reconcileOwnedOrders({
+          ...(options.symbol === undefined ? {} : { symbol: options.symbol }),
+          strategyId,
+        }),
+      })
+    },
+  }
+}
+
+function createFakeEngineOrderOperations({ calls } = {}) {
+  const orderOperationInputs = []
+  const engine = {
+    orderOperationInputs,
+    getOrders: () => [],
+    getOrderOwnership: () => undefined,
     async reconcileRecoverySellsForShutdown({ symbols } = {}) {
       calls.push(`recovery:${symbols[0]}`)
       return { ok: true }
@@ -121,30 +159,12 @@ function createFakeEngineOrderOperations({ calls } = {}) {
         },
       }
     },
+    ...createFakeOwnedOrderCancellationOperations({
+      calls,
+      orderOperationInputs,
+    }),
   }
-  engine.cancelOwnedBuysForShutdown = async (options = {}) =>
-    runFakeOwnerOperations({
-      strategyIds: getFakeOwnedStrategyIds({
-        engine,
-        options,
-        side: "BUY",
-      }),
-      operation: (strategyId) => engine.cancelOwnedBuyOrdersForShutdown({
-        ...options,
-        strategyId,
-      }),
-    })
-  engine.reconcileOwnedOrdersForShutdown = async (options = {}) =>
-    runFakeOwnerOperations({
-      strategyIds: getFakeOwnedStrategyIds({
-        engine,
-        options,
-      }),
-      operation: (strategyId) => engine.reconcileOwnedOrders({
-        ...(options.symbol === undefined ? {} : { symbol: options.symbol }),
-        strategyId,
-      }),
-    })
+  Object.assign(engine, createFakeOwnerWideShutdownOperations({ engine }))
   return engine
 }
 
