@@ -11,7 +11,7 @@ import {
   recordAggressiveGridBuyFill,
   releaseAggressiveGridBuyReservation,
   reserveAggressiveGridBuy,
-} from "./aggressive-grid-runtime-state.js"
+} from "./grid-runtime-state.js"
 
 function createReconciledGridState() {
   const state = createAggressiveGridRuntimeState({

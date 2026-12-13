@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { compareDecimal } from "@coinzilla/utils"
-import { AGGRESSIVE_MODES, resolveAggressiveMode } from "./resolve-aggressive-mode.js"
+import { AGGRESSIVE_MODES, resolveAggressiveMode } from "./resolve-mode.js"
 
 test("keeps grid mode at exactly half of the configured investment budget", () => {
   const result = resolveAggressiveMode({

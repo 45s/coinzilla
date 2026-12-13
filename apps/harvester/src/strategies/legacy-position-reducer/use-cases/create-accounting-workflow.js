@@ -25,7 +25,7 @@ import {
 import {
   createLegacyPositionReducerExecutionCallbacks,
 } from "./order-callbacks.js"
-import { calculateLegacyPositionReducerBuyExecutionVwap } from "./helpers/legacy-position-reducer-buy-execution-calculations.js"
+import { calculateLegacyPositionReducerBuyExecutionVwap } from "./helpers/buy-execution-calculations.js"
 import { applyLegacyPositionReducerBuyFillTransition } from "./buy-fill-accounting.js"
 import { createLegacyPositionReducerCycleStateApi } from "./cycle-state.js"
 import { createLegacyPositionReducerSellReservationOperations } from "./sell-cycle-reservations.js"

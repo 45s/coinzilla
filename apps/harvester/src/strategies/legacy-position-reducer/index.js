@@ -3,7 +3,7 @@ export {
   createLegacyPositionReducerAccountingError,
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "./domain/legacy-position-reducer-accounting-error.js"
+} from "./domain/accounting-error.js"
 export {
   createLegacyPosition,
   createLegacyPositionAccounting,

@@ -5,11 +5,11 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "../domain/legacy-position-reducer-accounting-error.js"
+} from "../domain/accounting-error.js"
 import {
   assertCanonicalLegacyPositionReducerBuyFillQuantities,
   isLegacyPositionReducerBuyExecutionIdentityCompatible,
-} from "./helpers/legacy-position-reducer-buy-execution-calculations.js"
+} from "./helpers/buy-execution-calculations.js"
 import { createLegacyPositionReducerTransitionCycleState } from "./cycle-state.js"
 
 function resolveLegacyPositionReducerBuyOrderOwnership({ registry, fill }) {

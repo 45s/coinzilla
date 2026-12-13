@@ -7,7 +7,7 @@ import {
   createAggressiveInventoryBasisLedger,
   createAggressiveSellAllocationFingerprint,
   getAggressiveInventorySnapshot,
-} from "./aggressive-inventory-basis.js"
+} from "./inventory-basis.js"
 
 const baseAsset = new Asset({
   id: "asset:ADA",

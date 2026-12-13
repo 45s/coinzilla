@@ -6,14 +6,14 @@ import {
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "../domain/legacy-position-reducer-accounting-error.js"
+} from "../domain/accounting-error.js"
 import {
   getLegacyPositionRecord,
   createAdditionalTrackedBaseQuantity,
 } from "../domain/legacy-accounting-state.js"
 import { createLegacyPositionReducerSnapshotCycleState } from "./cycle-state.js"
-import { calculateLegacyPositionReducerBuyExecutionVwap } from "./helpers/legacy-position-reducer-buy-execution-calculations.js"
-import { calculateLegacyPositionReducerPendingBuyCommitment } from "./helpers/legacy-position-reducer-order-commitments.js"
+import { calculateLegacyPositionReducerBuyExecutionVwap } from "./helpers/buy-execution-calculations.js"
+import { calculateLegacyPositionReducerPendingBuyCommitment } from "./helpers/order-commitments.js"
 
 function createLegacyPositionReducerTransitionPlanInput({
   state,

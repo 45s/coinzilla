@@ -5,7 +5,7 @@ import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
-} from "./legacy-position-reducer-accounting-error.js"
+} from "./accounting-error.js"
 
 test("exposes a stable component-owned code, safe context and original cause", () => {
   const cause = new Error("storage append failed")
@@ -63,7 +63,7 @@ test("registers stable ownership and reservation failure codes", () => {
 })
 
 test("constructs a canonical accounting error from a registered reason and rejects an unknown reason", async () => {
-  const { createLegacyPositionReducerAccountingError } = await import("./legacy-position-reducer-accounting-error.js")
+  const { createLegacyPositionReducerAccountingError } = await import("./accounting-error.js")
   const error = createLegacyPositionReducerAccountingError({
     reason: "OWNERSHIP_MISSING",
     message: "Legacy Position Reducer ownership is missing",

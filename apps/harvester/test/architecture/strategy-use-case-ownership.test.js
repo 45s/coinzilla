@@ -33,6 +33,20 @@ async function listDirectoryNames(directory) {
   }
 }
 
+async function listFilesRecursively(directory) {
+  const entries = await readdir(directory, { withFileTypes: true })
+  const nestedFiles = await Promise.all(
+    entries.map(async (entry) => {
+      const entryPath = path.join(directory, entry.name)
+      if (entry.isDirectory()) {
+        return listFilesRecursively(entryPath)
+      }
+      return entry.isFile() ? [entryPath] : []
+    }),
+  )
+  return nestedFiles.flat()
+}
+
 test("strategy-owned domain and use-case modules do not remain in generic roots", async () => {
   const legacyDomainEntries = await listDirectoryNames(path.join(sourceRoot, "domain/strategies"))
   const legacyUseCaseEntries = await listDirectoryNames(path.join(sourceRoot, "use-cases/strategies"))
@@ -97,32 +111,46 @@ test("every production module in a strategy use-case folder has a colocated dire
   )
 })
 
+const redundantPrefixByStrategy = new Map([
+  ["coin-grabber-aggressive", /(?:^|-)aggressive-/],
+  ["coin-grabber-conservative", /(?:^|-)conservative-/],
+  ["legacy-position-reducer", /(?:^|-)legacy-position-reducer-|(?:^|-)recovery-seller-/],
+])
+
+test("strategy filename matcher catches identity after action prefixes", () => {
+  const examples = [
+    ["coin-grabber-aggressive", "resolve-aggressive-mode.js"],
+    ["coin-grabber-aggressive", "create-aggressive-shutdown-participant.js"],
+    ["coin-grabber-conservative", "create-conservative-shutdown-participant.js"],
+    ["legacy-position-reducer", "create-legacy-position-reducer-accounting-error.js"],
+    ["legacy-position-reducer", "resolve-recovery-seller-mode.js"],
+  ]
+  for (const [strategyName, filename] of examples) {
+    assert.equal(
+      redundantPrefixByStrategy.get(strategyName).test(filename),
+      true,
+      `The ${strategyName} filename matcher must reject ${filename}.`,
+    )
+  }
+})
+
 test("strategy-owned filenames rely on their bounded-context folder for strategy identity", async () => {
-  const redundantNameByStrategy = new Map([
-    ["coin-grabber-aggressive", /aggressive/],
-    ["coin-grabber-conservative", /conservative/],
-    ["legacy-position-reducer", /legacy-position-reducer|recovery-seller/],
-  ])
   const redundantNames = []
   for (const strategy of strategyContexts) {
-    const directory = path.join(strategy.root, "use-cases")
-    const entries = await listDirectoryNames(directory)
-    if (entries === null) {
-      continue
-    }
-    for (const entry of entries) {
-      if (redundantNameByStrategy.get(strategy.name).test(entry)) {
-        redundantNames.push(path.relative(harvesterRoot, path.join(directory, entry)).replaceAll("\\", "/"))
+    const files = await listFilesRecursively(strategy.root)
+    for (const file of files) {
+      const filename = path.basename(file)
+      if (filename.endsWith(".js") && redundantPrefixByStrategy.get(strategy.name).test(filename)) {
+        redundantNames.push(path.relative(harvesterRoot, file).replaceAll("\\", "/"))
       }
     }
   }
   assert.deepEqual(
     redundantNames.sort(),
     [],
-    "The bounded-context folder supplies strategy identity; strategy-specific filenames describe responsibility without repeating it.",
+    "Every strategy folder supplies its identity; domain, use-case, bootstrap and infrastructure filenames must describe responsibility without repeating the strategy name.",
   )
 })
-
 test("shared Portfolio workflow delegates strategy capabilities without owning strategy implementation", async () => {
   const source = await readFile(path.join(sourceRoot, "use-cases/create-portfolio-workflow.js"), "utf8")
   assert.equal(

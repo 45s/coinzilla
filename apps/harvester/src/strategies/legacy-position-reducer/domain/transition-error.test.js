@@ -5,7 +5,7 @@ import {
   LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
   LegacyPositionReducerStopAcknowledgementError,
   LegacyPositionReducerTransitionError,
-} from "./legacy-position-reducer-transition-error.js"
+} from "./transition-error.js"
 
 test("Legacy Position Reducer transition errors preserve stable codes and safe diagnostic context", () => {
   const cause = new Error("canonical history unavailable")

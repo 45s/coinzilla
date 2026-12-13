@@ -1,13 +1,13 @@
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
-import { evaluateAggressiveStrategy } from "../domain/aggressive-strategy.js"
+import { evaluateAggressiveStrategy } from "../domain/strategy.js"
 import { submitAggressiveGridBuyPlans } from "./submit-grid-buy-plans.js"
 import { submitAggressiveGridSellPlans } from "./submit-grid-sell-plans.js"
 import {
   captureAggressiveGridAnchor,
   enterAggressiveGridRecovery,
   reconcileAggressiveGridRuntimeState,
-} from "../domain/aggressive-grid-runtime-state.js"
+} from "../domain/grid-runtime-state.js"
 import { getEvaluationGateResult } from "../../../../shared/application/get-strategy-evaluation-gate.js"
 
 function getAggressiveMarketRuleAmount({ tradingRules, type } = {}) {
