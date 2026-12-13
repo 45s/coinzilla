@@ -547,7 +547,12 @@ function hasCompleteLoggerCompletion({ identity, loggerCompletion } = {}) {
 const ACTIVE_PROCESS_LOCK_START_TOLERANCE_MS = 30_000
 
 function isMatchingActiveProcessOwner({ identity, processId, activeProcessOwner } = {}) {
-  if (!activeProcessOwner || !Number.isSafeInteger(processId)) {
+  if (
+    !activeProcessOwner
+    || activeProcessOwner.status === "conflict"
+    || activeProcessOwner.status === "unverified"
+    || !Number.isSafeInteger(processId)
+  ) {
     return false
   }
   const identityStartedAt = Date.parse(identity?.startedAt)
@@ -829,10 +834,14 @@ async function readArchiveSessionEvidence({
   isProcessAlive,
 } = {}) {
   const sessionDirectory = path.join(sessionsDirectory, sessionName)
-  const {
-    value: identity,
-    error: identityError,
-  } = await readOptionalSessionJson(path.join(sessionDirectory, "process-identity.json"))
+  const [identityResult, completionResult, loggerCompletionResult] = await Promise.all([
+    readOptionalSessionJson(path.join(sessionDirectory, "process-identity.json")),
+    readOptionalSessionJson(path.join(sessionDirectory, "process-completed.json")),
+    readOptionalSessionJson(path.join(sessionDirectory, "log-streams-completed.json")),
+  ])
+  const { value: identity, error: identityError } = identityResult
+  const { value: completion, error: completionError } = completionResult
+  const { value: loggerCompletion, error: loggerCompletionError } = loggerCompletionResult
   const sessionEntries = await readdir(sessionDirectory)
   const environment = resolveArchiveSessionEnvironment({
     identity,
@@ -846,19 +855,24 @@ async function readArchiveSessionEvidence({
   })
   const missingFieldWarnings = createArchiveSessionMissingFieldWarnings({
     identity,
-    processId,
+    completion,
+    loggerCompletion,
+    identityError,
+    completionError,
+    loggerCompletionError,
   })
+  if (isHarvesterSession && processId === null) {
+    missingFieldWarnings.push("PROCESS_ID_MISSING")
+  }
   if (environment === "unknown") {
     missingFieldWarnings.push("ENVIRONMENT_MISSING")
   }
-  if (identityError) {
-    missingFieldWarnings.push("PROCESS_IDENTITY_UNREADABLE")
-  }
   return createArchiveSessionEvidenceRecord({
     sessionName,
-    sessionDirectory,
     identity,
     environment,
+    completion,
+    loggerCompletion,
     processId,
     missingFieldWarnings,
     isHarvesterSession,
@@ -1238,14 +1252,15 @@ function createArchiveLogSelectionCorrelation({
     })
   }
   const lockOwners = activeProcessOwner?.lockOwners ?? (activeProcessOwner ? [activeProcessOwner] : [])
-  if (lockOwners.length > 1) {
+  if (activeProcessOwner?.status === "conflict") {
     conflicts.push({
       code: "MULTIPLE_ACTIVE_PROCESS_LOCK_OWNERS",
-      owners: lockOwners.map(({ pid, startedAt, hostname }) => ({
-        pid,
-        startedAt,
-        hostname,
-      })),
+      owners: activeProcessOwner.owners,
+    })
+  } else if (activeProcessOwner?.status === "unverified") {
+    conflicts.push({
+      code: "ACTIVE_PROCESS_LOCK_NAMESPACE_INCOMPLETE",
+      owners: activeProcessOwner.owners,
     })
   }
   const recoveryProcessIdentityStatus = resolveRecoveryProcessIdentityStatus({
@@ -1291,7 +1306,7 @@ function createArchiveLogSelectionResult({
   const matchingTradingLogsAvailable = Boolean(runtimeSelection.primarySelectedRuntime)
     && status === "matched"
     && runtimeSelection.conflicts.length === 0
-    && correlation.lockOwners.length <= 1
+    && (!activeProcessOwner || activeProcessOwner.status === "matched")
   assignArchiveSessionSelectionReasons({
     sessions,
     primarySelectedRuntime: runtimeSelection.primarySelectedRuntime,
@@ -2118,9 +2133,9 @@ function createActiveProcessOwnerManifest(activeProcessOwner) {
   if (!activeProcessOwner) {
     return null
   }
-  const owners = activeProcessOwner.lockOwners ?? [activeProcessOwner]
+  const owners = activeProcessOwner.owners ?? [activeProcessOwner]
   return {
-    status: owners.length > 1 ? "conflict" : "observed",
+    status: activeProcessOwner.status ?? "observed",
     owners: owners.map(({ pid, startedAt, hostname }) => ({
       pid,
       startedAt,
@@ -2640,18 +2655,42 @@ async function readActiveHarvesterProcessOwner({ lockDirectory, hostname = os.ho
       })
     }
   }
-  assertActiveProcessLockNamespacePairs(owners)
-  const uniqueOwners = [...new Map(owners.map((owner) => [owner.pid, owner])).values()]
-  if (uniqueOwners.length > 1) {
-    throw new Error(`Cannot snapshot Harvester: multiple active process owners: ${uniqueOwners.map((owner) => owner.pid).join(", ")}.`)
+  if (owners.length === 0) {
+    return null
   }
-  const [activeOwner] = uniqueOwners
-  return activeOwner
-    ? {
-        ...activeOwner,
-        lockOwners: owners,
-      }
-    : null
+  const ownerGroups = new Map()
+  for (const owner of owners) {
+    const key = `${owner.pid}:${owner.fingerprint ?? "unknown"}`
+    const group = ownerGroups.get(key) ?? []
+    group.push(owner)
+    ownerGroups.set(key, group)
+  }
+  const groupedOwners = [...ownerGroups.values()].map((group) => {
+    const [owner] = group
+    const namespaces = new Set(group.map((entry) => entry.namespace))
+    const completePair = namespaces.has("host")
+      && namespaces.has("application")
+      && group.length === 2
+    return {
+      pid: owner.pid,
+      startedAt: owner.startedAt,
+      hostname: owner.hostname,
+      fingerprint: owner.fingerprint ?? null,
+      completePair,
+    }
+  })
+  const status = groupedOwners.length > 1
+    ? "conflict"
+    : groupedOwners[0].completePair
+      ? "matched"
+      : "unverified"
+  const [singleOwner] = groupedOwners
+  return {
+    ...(status === "matched" ? owners.find((owner) => owner.pid === singleOwner.pid) : {}),
+    status,
+    owners: groupedOwners,
+    lockOwners: owners,
+  }
 }
 
 function createActiveProcessSnapshotMarker({ session, streams, activeProcessOwner, recoveryCheckpoint } = {}) {
