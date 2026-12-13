@@ -955,6 +955,7 @@ export function createConservativeOrderCancellationCommand({
 } = {}) {
   const {
     broker,
+    eventPublisher,
     onOperationalStateCancellationIntent,
     onOperationalStateCancellationOutcome,
     logger,
@@ -962,6 +963,7 @@ export function createConservativeOrderCancellationCommand({
   return (options = {}) => cancelOrderWithOperationalStateTransition({
     dependencies: {
       broker,
+      eventPublisher,
       onOperationalStateCancellationIntent,
       onOperationalStateCancellationOutcome,
       logger,
