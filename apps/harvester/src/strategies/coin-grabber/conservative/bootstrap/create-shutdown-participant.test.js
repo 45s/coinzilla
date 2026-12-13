@@ -58,7 +58,9 @@ function getFakeOwnedStrategyIds({ engine, options, side } = {}) {
   return [...new Set(orders.map((order) => engine.getOrderOwnership({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
-  })?.strategyId).filter((strategyId) => typeof strategyId === "string"))]
+  })?.strategyId).filter((strategyId) =>
+    typeof strategyId === "string" &&
+    (options.strategyId === undefined || strategyId === options.strategyId)))]
 }
 
 async function runFakeOwnerOperations({ strategyIds, operation } = {}) {
