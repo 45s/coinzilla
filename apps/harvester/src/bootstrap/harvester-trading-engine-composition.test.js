@@ -237,3 +237,26 @@ test("blocks the composed trading engine before broker composition when GC accep
   }), /GC-aggressive remains disabled/)
   assert.equal(engineCreated, false)
 })
+
+test("preserves the injected strategy pause notification callback", async () => {
+  let notifiedPause = null
+  const engine = createHarvesterTradingEngine({
+    createHarvesterTradingEngine: (options) => options,
+    onPause: async (pause) => {
+      notifiedPause = pause
+    },
+    recoveredState: {},
+    candleHistoryService: { getSnapshot: () => undefined },
+    userDataState: { ready: true },
+    accountSnapshotManagerRef: { current: { hasUnownedOpenOrdersForSymbol: () => false } },
+    logger: {},
+  })
+
+  const pause = {
+    symbol: "DOGEUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+    error: new Error("forced strategy evaluation failure"),
+  }
+  await engine.onPause(pause)
+  assert.equal(notifiedPause, pause)
+})
