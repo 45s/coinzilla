@@ -19,6 +19,7 @@ function createState({
   paused = false,
   operatorPaused = false,
   trailingBuyEnabled = true,
+  trailingBuyConfigured = true,
   activeBuyOwnershipStrategyId = StrategyId.COIN_GRABBER,
   activeOrders = [activeBuyOrder],
   initialPrice,
@@ -33,7 +34,7 @@ function createState({
     lastAdjustmentPrices: new Map(),
     paused: new Set(),
     operatorPausedMarkets: new Set(),
-    trailingBuy: new Map([["DOGEUSDT", trailingBuyEnabled]]),
+    trailingBuy: new Map(trailingBuyConfigured ? [["DOGEUSDT", trailingBuyEnabled]] : []),
     registry: {
       getActiveOrders: () => activeOrders,
       getOwnership: ({ clientOrderId, brokerOrderId } = {}) => {
@@ -263,6 +264,10 @@ const evaluationOnlyScenarios = [
   {
     name: "trailing BUY is disabled",
     trailingBuyEnabled: false,
+  },
+  {
+    name: "trailing BUY has no explicit enabled state",
+    trailingBuyConfigured: false,
   },
   {
     name: "there is no active BUY order",

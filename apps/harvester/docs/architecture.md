@@ -1166,7 +1166,7 @@ Conservative operator pause/resume and BUY admission controls are composed by `s
 
 Conservative order-submission lifecycle callbacks are owned by `src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.js`; the engine composes these callbacks into the shared strategy executor rather than implementing pending, acknowledgement, deferral and failure handling inline.
 
-Owned Conservative BUY cancellation and terminal-fill reconciliation are implemented in `create-owned-buy-cancellation-workflow.js`; trailing BUY replacement decisions are implemented in `create-trailing-buy-replacement-workflow.js`. Both remain within the Coin Grabber Conservative strategy folder and preserve the serialized transition boundary.
+Owned Conservative BUY cancellation and terminal-fill reconciliation are implemented in `create-owned-buy-cancellation-workflow.js`; trailing BUY replacement decisions are implemented in `create-trailing-buy-replacement-workflow.js`. Both remain within the Coin Grabber Conservative strategy folder and preserve the serialized transition boundary. Market-price dispatch enters trailing-BUY replacement only when the market's runtime trailing-BUY flag is explicitly enabled; an absent flag follows normal strategy evaluation.
 
 The root-level `src/use-cases/conservative-trading-engine.js` remains a compatibility re-export only. HSR/DSR scenario evidence and test imports point directly to `src/strategies/coin-grabber/conservative/use-cases/`.
 
