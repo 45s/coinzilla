@@ -11,8 +11,8 @@ import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-n
 const SCENARIO_RUN_STATUS_POLL_INTERVAL_MS = 20
 const SCENARIO_RUN_STATUS_POLL_ATTEMPTS = 500
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
-import { getLegacyPositionReducerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
-import { legacyPositionReducerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
+import { getLegacyPositionReducerRunnerCatalog } from "../../../test/scenarios/legacy-position-reducer/runner-adapter.js"
+import { legacyPositionReducerScenarioRegistry } from "../../../test/scenarios/legacy-position-reducer/registry/index.js"
 import { createScenarioGraphExecutionPayload } from "../../../test/scenarios/shared/create-scenario-graph-execution-payload.js"
 
 const API_TOKEN = "test-token-with-more-than-thirty-two-characters"

@@ -4263,7 +4263,7 @@
           "kind": "failure"
         },
         {
-          "path": "test/scenarios/recovery-seller/runtime/rs-runtime-sell-submission-001-production-recovery-seller-runtime-submits-one/execution.test.js",
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-submission-001-production-recovery-seller-runtime-submits-one/execution.test.js",
           "name": "RS-RUNTIME-SELL-SUBMISSION-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR",
           "kind": "integration"
         },
@@ -4426,7 +4426,7 @@
           "kind": "failure"
         },
         {
-          "path": "test/scenarios/recovery-seller/mixed-sell-fill-allocation.scenario.test.js",
+          "path": "test/scenarios/legacy-position-reducer/mixed-sell-fill-allocation.scenario.test.js",
           "name": "RS-006-003-A: multiple partial SELL fills are accumulated and reconciled exactly",
           "kind": "integration"
         },
@@ -4644,7 +4644,7 @@
           "kind": "failure"
         },
         {
-          "path": "test/scenarios/recovery-seller/runtime/rs-runtime-sell-dispatch-001-production-recovery-seller-runtime-evaluator-s/execution.test.js",
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-dispatch-001-production-recovery-seller-runtime-evaluator-s/execution.test.js",
           "name": "RS-RUNTIME-SELL-DISPATCH-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR",
           "kind": "integration"
         },
@@ -4737,7 +4737,7 @@
           "kind": "normal"
         },
         {
-          "path": "test/scenarios/recovery-seller/market-tick-buy-fill/second-partial-buy-fill/execution.test.js",
+          "path": "test/scenarios/legacy-position-reducer/market-tick-buy-fill/second-partial-buy-fill/execution.test.js",
           "name": "RS-RUNTIME-GRAPH-009 proves a second partial BUY fill recalculates the single active SELL",
           "kind": "integration"
         },
@@ -4802,17 +4802,17 @@
           "kind": "failure"
         },
         {
-          "path": "test/scenarios/recovery-seller/market-tick-buy-fill/second-partial-fill/execution.test.js",
+          "path": "test/scenarios/legacy-position-reducer/market-tick-buy-fill/second-partial-fill/execution.test.js",
           "name": "RS-RUNTIME-GRAPH-005 proves LPR BUY receives a second partial fill through the production Harvester runtime",
           "kind": "integration"
         },
         {
-          "path": "test/scenarios/recovery-seller/market-tick-buy-fill/completed-after-partial-fills/execution.test.js",
+          "path": "test/scenarios/legacy-position-reducer/market-tick-buy-fill/completed-after-partial-fills/execution.test.js",
           "name": "RS-RUNTIME-GRAPH-006 proves LPR BUY completes after multiple partial fills through the production Harvester runtime",
           "kind": "integration"
         },
         {
-          "path": "test/scenarios/recovery-seller/market-tick-buy-fill/second-partial-buy-fill/execution.test.js",
+          "path": "test/scenarios/legacy-position-reducer/market-tick-buy-fill/second-partial-buy-fill/execution.test.js",
           "name": "RS-RUNTIME-GRAPH-009 proves a second partial BUY fill recalculates the single active SELL",
           "kind": "integration"
         },
@@ -4957,7 +4957,7 @@
           "kind": "failure"
         },
         {
-          "path": "test/scenarios/recovery-seller/market-tick-buy-fill/canceled-after-partial-fill/execution.test.js",
+          "path": "test/scenarios/legacy-position-reducer/market-tick-buy-fill/canceled-after-partial-fill/execution.test.js",
           "name": "RS-RUNTIME-GRAPH-007 proves LPR BUY is canceled after a partial fill through the production Harvester runtime",
           "kind": "integration"
         },
@@ -5023,7 +5023,7 @@
           "kind": "integration"
         },
         {
-          "path": "test/scenarios/recovery-seller/buy-sell-buy/production-simple-cycle/execution.test.js",
+          "path": "test/scenarios/legacy-position-reducer/buy-sell-buy/production-simple-cycle/execution.test.js",
           "name": "RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation",
           "kind": "integration"
         }
