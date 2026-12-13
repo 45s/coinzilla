@@ -330,3 +330,26 @@ nodeTest("does not call the broker when no owned BUY is active", async () => {
   assert.equal(result.data.reconciled, 0)
   assert.deepEqual(harness.calls.brokerCancels, [])
 })
+
+
+nodeTest("does not raise a second safety pause when the caller owns pause finalization", async () => {
+  const error = new Error("broker fill history unavailable")
+  const harness = createCancellationHarness({
+    active: true,
+    brokerOverrides: {
+      getFills: async () => ({
+        ok: false,
+        errors: [error],
+      }),
+    },
+  })
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "STRATEGY_SAFETY_PAUSE",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, false)
+  assert.deepEqual(harness.calls.pauses, [])
+  assert.deepEqual(harness.calls.brokerCancels, ["conservative-owned-buy"])
+})
