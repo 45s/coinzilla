@@ -122,7 +122,10 @@ it("records successful idempotent Ledger upserts without a failure code", async 
     accounts: [account],
     executionRepository: {
       async upsertExecution({ fill, environment }) {
-        upsertedFill = { fill, environment }
+        upsertedFill = {
+          fill,
+          environment,
+        }
         return { inserted: false }
       },
     },
