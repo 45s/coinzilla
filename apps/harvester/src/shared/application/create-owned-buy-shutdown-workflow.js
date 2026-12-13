@@ -68,40 +68,115 @@ function createOwnedBuyShutdownFailure({ symbol,
   return error
 }
 
-async function reconcileOwnedOrdersForShutdown({ dependencies,
-  symbol } = {}) {
-  const { state,
-    reconcileOwnedOrders,
-    isStopping } = dependencies
-  if (isStopping?.() !== true) {
-    return toResult({ error: createOwnedOrderShutdownError({
-      code: "SHUTDOWN_ORDER_RECONCILIATION_REQUIRES_STOPPING_STATE",
-      message: "Owned-order reconciliation requires the stopping state",
-    }) })
+
+const OWNED_ORDER_SHUTDOWN_RECONCILIATION_MAX_ATTEMPTS = 3
+
+function getUnresolvedOrdersForStrategy({ state, strategyId, symbol } = {}) {
+  return state.registry.orders.filter((order) => {
+    if (TERMINAL_BUY_ORDER_STATUSES.has(order.status) ||
+        (symbol !== undefined && order.market?.symbol !== symbol)) {
+      return false
+    }
+    return state.registry.getOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })?.strategyId === strategyId
+  })
+}
+
+function snapshotUnresolvedOrdersForStrategy({ state, orders, strategyId, symbol } = {}) {
+  return snapshotOwnedBuyOrders({
+    orders,
+    strategyId,
+    symbol,
+  })
+}
+
+function createOwnedOrderReconciliationFailure({ strategyId, unresolvedOrders, attempts } = {}) {
+  const error = createOwnedOrderShutdownError({
+    code: "SHUTDOWN_OWNED_ORDER_RECONCILIATION_UNRESOLVED",
+    message: `Owned orders for strategy ${strategyId} remained unresolved after ${attempts.length} bounded reconciliation attempt(s): ${JSON.stringify(unresolvedOrders)}`,
+  })
+  error.unresolvedOrders = Object.freeze(unresolvedOrders)
+  error.reconciliationAttempts = Object.freeze(attempts)
+  return error
+}
+
+async function reconcileOwnedStrategyForShutdown({
+  state,
+  reconcileOwnedOrders,
+  strategyId,
+  symbol,
+} = {}) {
+  const attempts = []
+  let unresolvedOrders = getUnresolvedOrdersForStrategy({
+    state,
+    strategyId,
+    symbol,
+  })
+  for (let attempt = 1; attempt <= OWNED_ORDER_SHUTDOWN_RECONCILIATION_MAX_ATTEMPTS; attempt += 1) {
+    const result = await invokeOwnedBuyShutdownOperation({
+      operation: reconcileOwnedOrders,
+      input: {
+        ...(symbol === undefined ? {} : { symbol }),
+        strategyId,
+        activeOnly: true,
+      },
+    })
+    unresolvedOrders = getUnresolvedOrdersForStrategy({
+      state,
+      strategyId,
+      symbol,
+    })
+    attempts.push({
+      attempt,
+      ok: result?.ok === true,
+      error: result?.errors?.[0]?.message ?? null,
+      errorCode: result?.errors?.[0]?.code ?? null,
+      unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
+    })
+    if (result?.ok === true && unresolvedOrders.length === 0) {
+      return undefined
+    }
   }
-  // Reconcile only orders that remain non-terminal after cancellation. Terminal
-  // orders have already passed their owner's cancellation/fill-accounting path;
-  // replaying every historical terminal order here can re-apply unrelated LPR
-  // accounting and turn a completed shutdown into a false failure.
+  return createOwnedOrderReconciliationFailure({
+    strategyId,
+    unresolvedOrders: snapshotUnresolvedOrdersForStrategy({
+      state,
+      orders: unresolvedOrders,
+      strategyId,
+      symbol,
+    }),
+    attempts,
+  })
+}
+
+async function reconcileOwnedOrdersForShutdown({ dependencies, symbol } = {}) {
+  const { state, reconcileOwnedOrders, isStopping } = dependencies
+  if (isStopping?.() !== true) {
+    return toResult({
+      error: createOwnedOrderShutdownError({
+        code: "SHUTDOWN_ORDER_RECONCILIATION_REQUIRES_STOPPING_STATE",
+        message: "Owned-order reconciliation requires the stopping state",
+      }),
+    })
+  }
+  // Reconcile only non-terminal owner orders; replaying terminal history can
+  // re-apply completed strategy accounting transitions.
   const strategyIds = getOwnedStrategyIdsForShutdown({
     state,
     symbol,
   })
   const failures = []
   for (const strategyId of strategyIds) {
-    let result
-    try {
-      result = await reconcileOwnedOrders({
-        ...(symbol === undefined ? {} : { symbol }),
-        strategyId,
-        activeOnly: true,
-      })
-    } catch (error) {
-      result = { ok: false,
-        errors: [error] }
-    }
-    if (result?.ok !== true) {
-      failures.push(...(result?.errors ?? [new Error(`Owned-order reconciliation failed for ${strategyId}`)]))
+    const failure = await reconcileOwnedStrategyForShutdown({
+      state,
+      reconcileOwnedOrders,
+      strategyId,
+      symbol,
+    })
+    if (failure) {
+      failures.push(failure)
     }
   }
   if (failures.length > 0) {
@@ -112,7 +187,11 @@ async function reconcileOwnedOrdersForShutdown({ dependencies,
       retryable: true,
     })
   }
-  return toResult({ data: { reconciledStrategyIds: strategyIds } })
+  return toResult({
+    data: {
+      reconciledStrategyIds: strategyIds,
+    },
+  })
 }
 
 
