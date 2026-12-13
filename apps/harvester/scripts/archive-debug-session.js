@@ -1650,8 +1650,19 @@ async function copySelectedLogs({ sourceDirectory, destinationDirectory, recover
     selection: selectionWithRuntime,
     artifactProvenance,
   })
+  const matchingStreamsAvailable = Object.values(evidenceIntegrity.streams)
+    .every((stream) => stream.status === "matched")
+  const matchingTradingLogsAvailable = selectionWithRuntime.matchingTradingLogsAvailable
+    && matchingStreamsAvailable
   return {
     ...selectionWithRuntime,
+    matchingTradingLogsAvailable,
+    logRuntimeSessionId: matchingTradingLogsAvailable
+      ? selectionWithRuntime.primaryRuntimeSessionId
+      : null,
+    unmatchedRuntimeSessionId: matchingTradingLogsAvailable
+      ? null
+      : selectionWithRuntime.primaryRuntimeSessionId ?? selectionWithRuntime.recoveryRuntimeSessionId,
     evidenceIntegrity,
     artifactProvenance,
   }
