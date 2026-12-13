@@ -1,6 +1,7 @@
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import { addDecimal, compareDecimal, toResult } from "@coinzilla/utils"
-import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
+import { HARVESTER_EVENT_NAMES, HARVESTER_EVENT_SOURCE } from "../../../../application/events/event-names.js"
+import { mapStrategyPausedData } from "../../../../application/events/lifecycle-event-dtos.js"
 import { getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
 import { mapOrderCancellationRequestedData } from "../../../../application/events/lifecycle-event-dtos.js"
 import { logOrderLifecycle } from "../../../../application/logging/order-lifecycle-log.js"
@@ -148,6 +149,62 @@ async function persistCancellationClassification({
   return cancelResult
 }
 
+async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher, order, reason }) {
+  if (reason !== "STRATEGY_SAFETY_PAUSE") {
+    return undefined
+  }
+  const symbol = order.market.symbol
+  state.paused.add(symbol)
+  state.durablePausedMarkets.add(symbol)
+  const status = state.strategySafetyPauseStatuses.get(symbol)
+  if (status?.pauseEventPublished === true) {
+    return undefined
+  }
+  if (typeof eventPublisher?.publish !== "function") {
+    return {
+      ok: false,
+      cancellationOutcome: "NOT_SENT",
+      errors: [new Error("Strategy safety pause event publisher is unavailable at the broker cancellation boundary")],
+    }
+  }
+  const dataResult = mapStrategyPausedData({
+    symbol,
+    reason: status?.reason ?? "STRATEGY_EVALUATION_FAILED",
+  })
+  if (!dataResult.ok) {
+    return {
+      ok: false,
+      cancellationOutcome: "NOT_SENT",
+      errors: dataResult.errors,
+    }
+  }
+  try {
+    const publication = await eventPublisher.publish({
+      name: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
+      source: HARVESTER_EVENT_SOURCE,
+      data: dataResult.data,
+    })
+    if (publication?.ok !== true) {
+      return {
+        ok: false,
+        cancellationOutcome: "NOT_SENT",
+        errors: publication?.errors ?? [new Error("Strategy safety pause event was not acknowledged before BUY cancellation")],
+      }
+    }
+    state.strategySafetyPauseStatuses.set(symbol, Object.freeze({
+      ...(status ?? { symbol, reason: "STRATEGY_EVALUATION_FAILED", status: "CANCELLING" }),
+      pauseEventPublished: true,
+    }))
+  } catch (error) {
+    return {
+      ok: false,
+      cancellationOutcome: "NOT_SENT",
+      errors: [error],
+    }
+  }
+  return undefined
+}
+
 async function cancelOrderWithOperationalStateTransition({ dependencies, order, reason }) {
   const {
     broker,
@@ -163,6 +220,15 @@ async function cancelOrderWithOperationalStateTransition({ dependencies, order, 
   })
   if (intentFailure) {
     return intentFailure
+  }
+  const pauseGate = await ensureStrategySafetyPauseAtBrokerBoundary({
+    state,
+    eventPublisher: dependencies.eventPublisher,
+    order,
+    reason,
+  })
+  if (pauseGate) {
+    return pauseGate
   }
   logOrderLifecycle({
     logger,
