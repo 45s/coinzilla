@@ -119,9 +119,10 @@ async function executeFinalOwnedOrderOperation({ tradingEngine, operationName } 
   }
 }
 
-function createFinalOwnedOrderSweepError({ failures } = {}) {
-  const unresolvedOrders = failures.flatMap(({ error }) =>
+function createFinalOwnedOrderSweepError({ failures, registryUnresolvedOrders = [] } = {}) {
+  const reportedOrders = failures.flatMap(({ error }) =>
     Array.isArray(error?.unresolvedOrders) ? error.unresolvedOrders : [])
+  const unresolvedOrders = [...reportedOrders, ...registryUnresolvedOrders]
   const attempts = failures.flatMap(({ error }) =>
     Array.isArray(error?.cancellationAttempts) ? error.cancellationAttempts : [])
   const report = failures.map(({ operation, error }) => ({
@@ -140,6 +141,7 @@ function createFinalOwnedOrderSweepError({ failures } = {}) {
   return error
 }
 
+
 async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
   const operations = [
     "cancelOwnedBuysForShutdown",
@@ -147,15 +149,42 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
     "reconcileOwnedOrdersForShutdown",
   ]
   const failures = []
+  let finalReconciliationSucceeded = false
   for (const operationName of operations) {
-    failures.push(...await executeFinalOwnedOrderOperation({
+    const operationFailures = await executeFinalOwnedOrderOperation({
       tradingEngine,
       operationName,
-    }))
+    })
+    failures.push(...operationFailures)
+    if (operationName === "reconcileOwnedOrdersForShutdown" &&
+        operationFailures.length === 0) {
+      finalReconciliationSucceeded = true
+    }
   }
-  if (failures.length > 0) {
-    throw createFinalOwnedOrderSweepError({ failures })
+  let registryUnresolvedOrders
+  try {
+    registryUnresolvedOrders = getUnresolvedOwnedOrders({
+      tradingEngine,
+    })
+  } catch (error) {
+    failures.push({
+      operation: "finalOwnedOrderRegistryRead",
+      error,
+    })
+    registryUnresolvedOrders = []
   }
+  if (failures.length === 0) {
+    return
+  }
+  // A later successful authoritative reconciliation can supersede a transient
+  // cancellation error only when the final shared registry is entirely terminal.
+  if (finalReconciliationSucceeded && registryUnresolvedOrders.length === 0) {
+    return
+  }
+  throw createFinalOwnedOrderSweepError({
+    failures,
+    registryUnresolvedOrders,
+  })
 }
 
 async function runFinalOwnedOrderSweep(context) {
