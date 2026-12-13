@@ -221,7 +221,6 @@ async function prepareStrategySafetyPause({
   state.paused.add(symbol)
   state.durablePausedMarkets.add(symbol)
   let pauseFactPersisted = previousStatus?.pauseFactPersisted ?? null
-  let pauseEventPublished = previousStatus?.pauseEventPublished ?? null
   const failures = []
   if (!wasPaused && pauseFactPersisted !== true) {
     const fact = await persistStrategySafetyPauseFact({
@@ -242,7 +241,7 @@ async function prepareStrategySafetyPause({
     reason,
     error,
   })
-  pauseEventPublished = publication.published
+  const pauseEventPublished = publication.published
   failures.push(...publication.errors)
   if (previousStatus?.status === "INCOMPLETE") {
     failures.push(new Error("Previous strategy safety-pause blocker requires explicit reconciliation"))
