@@ -87,7 +87,13 @@ nodeTest("awaits the canonical pause event acknowledgement before canceling owne
     cancelOwnedBuyOrdersWithinTransition: async () => {
       cancellationStarted = true
       resolveCancellationStarted()
-      return { ok: true, data: { canceled: 0, reconciled: 0 } }
+      return {
+        ok: true,
+        data: {
+          canceled: 0,
+          reconciled: 0,
+        },
+      }
     },
   })
 
