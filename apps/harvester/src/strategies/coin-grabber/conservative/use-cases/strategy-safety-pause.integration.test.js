@@ -747,6 +747,7 @@ test("accounts a late Legacy Position Reducer SELL fill exactly once after safet
       ok: true,
       data: { durable: true },
     }),
+    eventPublisher: makeEventPublisher({ events: [] }),
   })
 
   assert.deepEqual(
@@ -888,8 +889,8 @@ test("keeps the BUY gate active when pause fact persistence and publication fail
   })
 
   const pauseResult = await triggerStrategySafetyPause(harness)
+  assert.equal(pauseResult.ok, false, "An incomplete durable pause must fail closed.")
   assert.deepEqual(harness.engine.getPausedMarkets(), ["DOGEUSDT"])
-  const pauseSnapshot = await getMarketSnapshot(harness.engine)
   assert.deepEqual(
     harness.cancellationIds,
     [],
