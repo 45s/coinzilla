@@ -1,4 +1,6 @@
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { HARVESTER_EVENT_NAMES, HARVESTER_EVENT_SOURCE } from "../../../../application/events/event-names.js"
+import { mapStrategyPausedData } from "../../../../application/events/lifecycle-event-dtos.js"
 import { toResult } from "@coinzilla/utils"
 import { StrategySafetyPauseIncompleteError } from "./errors/strategy-safety-pause-incomplete-error.js"
 
@@ -54,7 +56,6 @@ async function persistStrategySafetyPauseFact({ callback, symbol, reason, error 
 }
 
 async function publishStrategySafetyPauseEvent({
-  callback,
   eventPublisher,
   symbol,
   reason,
@@ -66,16 +67,29 @@ async function publishStrategySafetyPauseEvent({
       errors: [],
     }
   }
+  const dataResult = mapStrategyPausedData({
+    symbol,
+    reason,
+    error,
+  })
+  if (!dataResult.ok) {
+    return {
+      published: false,
+      errors: dataResult.errors,
+    }
+  }
   try {
-    const result = await callback({
-      symbol,
-      reason,
-      error,
+    const publication = await eventPublisher.publish({
+      name: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
+      source: HARVESTER_EVENT_SOURCE,
+      data: dataResult.data,
     })
-    const published = result?.ok === true
+    const published = publication?.ok === true
     return {
       published,
-      errors: published ? [] : result?.errors ?? [new Error("Strategy safety pause event publication failed")],
+      errors: published ? [] : publication?.errors ?? [
+        new Error("Strategy safety pause event publication was not acknowledged"),
+      ],
     }
   } catch (publicationError) {
     return {
@@ -201,7 +215,7 @@ function createStrategySafetyPauseStatus({
 
 async function prepareStrategySafetyPause({
   state, symbol, reason, error, previousStatus,
-  onOperationalStateStrategyMarketPaused, publishStrategyPaused, eventPublisher,
+  onOperationalStateStrategyMarketPaused, eventPublisher,
 }) {
   const wasPaused = state.durablePausedMarkets.has(symbol)
   state.paused.add(symbol)
@@ -219,7 +233,6 @@ async function prepareStrategySafetyPause({
     pauseFactPersisted = fact.persisted
     failures.push(...fact.errors)
     const publication = await publishStrategySafetyPauseEvent({
-      callback: publishStrategyPaused,
       eventPublisher,
       symbol,
       reason,
@@ -454,7 +467,6 @@ async function prepareAndCancelStrategySafetyPause({
   const {
     state,
     onOperationalStateStrategyMarketPaused,
-    publishStrategyPaused,
     eventPublisher,
     cancelOwnedBuyOrdersWithinTransition,
   } = dependencies
@@ -466,7 +478,6 @@ async function prepareAndCancelStrategySafetyPause({
     error,
     previousStatus,
     onOperationalStateStrategyMarketPaused,
-    publishStrategyPaused,
     eventPublisher,
   })
   const cancellationRequired = shouldCancelOwnedBuysForStrategyPause({
@@ -480,6 +491,10 @@ async function prepareAndCancelStrategySafetyPause({
     prepared,
     cancellationRequired,
   })
+  if (cancellationRequired) {
+    state.paused.add(symbol)
+    state.durablePausedMarkets.add(symbol)
+  }
   const cancellationResult = cancellationRequired
     ? await cancelStrategySafetyPauseBuys({
       symbol,
@@ -556,7 +571,7 @@ async function executeStrategySafetyPause({ dependencies, input } = {}) {
 
 export function createPauseHandler({
   state, logger, onPause, onOperationalStateStrategyMarketPaused,
-  onSafetyBlockerRaised, publishStrategyPaused, eventPublisher,
+  onSafetyBlockerRaised, eventPublisher,
   cancelOwnedBuyOrdersWithinTransition,
 } = {}) {
   const dependencies = {
@@ -565,7 +580,6 @@ export function createPauseHandler({
     onPause,
     onOperationalStateStrategyMarketPaused,
     onSafetyBlockerRaised,
-    publishStrategyPaused,
     eventPublisher,
     cancelOwnedBuyOrdersWithinTransition,
   }
