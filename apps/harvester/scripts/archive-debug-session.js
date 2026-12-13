@@ -829,7 +829,10 @@ async function readArchiveSessionEvidence({
   isProcessAlive,
 } = {}) {
   const sessionDirectory = path.join(sessionsDirectory, sessionName)
-  const identity = await readOptionalSessionJson(path.join(sessionDirectory, "process-identity.json"))
+  const {
+    value: identity,
+    error: identityError,
+  } = await readOptionalSessionJson(path.join(sessionDirectory, "process-identity.json"))
   const sessionEntries = await readdir(sessionDirectory)
   const environment = resolveArchiveSessionEnvironment({
     identity,
@@ -847,6 +850,9 @@ async function readArchiveSessionEvidence({
   })
   if (environment === "unknown") {
     missingFieldWarnings.push("ENVIRONMENT_MISSING")
+  }
+  if (identityError) {
+    missingFieldWarnings.push("PROCESS_IDENTITY_UNREADABLE")
   }
   return createArchiveSessionEvidenceRecord({
     sessionName,
