@@ -126,7 +126,7 @@ function createLiveFillPersistenceErrorFields({ error, persistenceStage } = {}) 
   }
 }
 
-export function logLiveFillPersistence({
+function logLiveFillPersistence({
   logger,
   level,
   message,
@@ -175,7 +175,7 @@ function createFillForLedgerPersistence({ logger, account, data } = {}) {
       account,
       data,
       error,
-      persistenceStatus: "failed",
+      persistenceStatus: "not-persisted",
       persistenceStage: "CANONICALIZE_FILL",
     })
     return null
