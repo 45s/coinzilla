@@ -2609,25 +2609,6 @@ function resolveHarvesterProcessLockNamespace(lockName) {
 }
 
 
-function assertActiveProcessLockNamespacePairs(owners) {
-  const lockPairs = new Map()
-  for (const owner of owners) {
-    const pairKey = `${owner.pid}:${owner.fingerprint}`
-    const namespaces = lockPairs.get(pairKey) ?? new Set()
-    if (namespaces.has(owner.namespace)) {
-      throw new Error(`Cannot snapshot Harvester: duplicate ${owner.namespace} lock for active process ${owner.pid}.`)
-    }
-    namespaces.add(owner.namespace)
-    lockPairs.set(pairKey, namespaces)
-  }
-  for (const [pairKey, namespaces] of lockPairs) {
-    if (!namespaces.has("host") || !namespaces.has("application")) {
-      throw new Error(`Cannot snapshot Harvester: active process lock namespace pair is incomplete for ${pairKey}; both host and application lock namespaces are required.`)
-    }
-  }
-}
-
-
 async function readActiveHarvesterProcessOwner({ lockDirectory, hostname = os.hostname(), isProcessAlive = isHarvesterProcessAlive } = {}) {
   const entries = await readHarvesterProcessLockEntries({ lockDirectory })
   const owners = []
