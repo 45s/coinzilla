@@ -749,10 +749,25 @@ test("accounts a late Legacy Position Reducer SELL fill exactly once after safet
     }),
   })
 
+  assert.deepEqual(
+    harness.engine.getActiveOrders().map(({ clientOrderId }) => clientOrderId),
+    [buyOne.clientOrderId, buyTwo.clientOrderId, recoverySell.clientOrderId],
+    "The fixture must seed all three current-process-owned orders before the strategy failure.",
+  )
   const pauseResult = await triggerStrategySafetyPause(harness)
   assert.equal(pauseResult.ok, false, "The forced strategy evaluation failure must raise a safety pause.")
   assert.deepEqual(harness.engine.getPausedMarkets(), ["DOGEUSDT"], "The DOGE safety pause must remain latched after the late SELL report.")
-  assert.deepEqual(harness.cancellationIds, [buyOne.brokerOrderId, buyTwo.brokerOrderId], "The safety pause must cancel only the two current-process-owned BUYs.")
+  const pauseSnapshot = await getMarketSnapshot(harness.engine)
+  assert.deepEqual(
+    harness.cancellationIds,
+    [buyOne.brokerOrderId, buyTwo.brokerOrderId],
+    `The safety pause must cancel only the two current-process-owned BUYs. diagnostics=${JSON.stringify({
+      pauseErrors: pauseResult.errors?.map(({ name, message, code }) => ({ name, message, code })),
+      activeOrders: harness.engine.getActiveOrders().map(({ clientOrderId, status }) => ({ clientOrderId, status })),
+      allOrders: harness.engine.getOrders().map(({ clientOrderId, status }) => ({ clientOrderId, status })),
+      pause: pauseSnapshot.safetyPauseCancellation,
+    })}`,
+  )
 
   const event = createLateRecoverySellEvent({
     recoverySell,
@@ -872,9 +887,19 @@ test("keeps the BUY gate active when pause fact persistence and publication fail
     }),
   })
 
-  await triggerStrategySafetyPause(harness)
+  const pauseResult = await triggerStrategySafetyPause(harness)
   assert.deepEqual(harness.engine.getPausedMarkets(), ["DOGEUSDT"])
-  assert.deepEqual(harness.cancellationIds, [buyOrder.brokerOrderId])
+  const pauseSnapshot = await getMarketSnapshot(harness.engine)
+  assert.deepEqual(
+    harness.cancellationIds,
+    [buyOrder.brokerOrderId],
+    `Failed pause persistence must not skip owned BUY cancellation. diagnostics=${JSON.stringify({
+      pauseErrors: pauseResult.errors?.map(({ name, message, code }) => ({ name, message, code })),
+      activeOrders: harness.engine.getActiveOrders().map(({ clientOrderId, status }) => ({ clientOrderId, status })),
+      allOrders: harness.engine.getOrders().map(({ clientOrderId, status }) => ({ clientOrderId, status })),
+      pause: pauseSnapshot.safetyPauseCancellation,
+    })}`,
+  )
   assert.equal(raisedBlockers.length, 1)
   const snapshot = await getMarketSnapshot(harness.engine)
   assert.equal(snapshot.safetyPauseCancellation.status, "INCOMPLETE")
