@@ -67,11 +67,18 @@ async function publishStrategySafetyPauseEvent({
       errors: [],
     }
   }
-  const dataResult = mapStrategyPausedData({
+  let dataResult = mapStrategyPausedData({
     symbol,
     reason,
     error,
   })
+  if (!dataResult.ok && error !== undefined) {
+    // Error diagnostics are optional; the canonical pause fact is not.
+    dataResult = mapStrategyPausedData({
+      symbol,
+      reason,
+    })
+  }
   if (!dataResult.ok) {
     return {
       published: false,
@@ -243,6 +250,10 @@ async function prepareStrategySafetyPause({
   })
   const pauseEventPublished = publication.published
   failures.push(...publication.errors)
+  // Persistence and event observers are external ports. They must not be able
+  // to clear the in-memory BUY gate while the pause transition is in flight.
+  state.paused.add(symbol)
+  state.durablePausedMarkets.add(symbol)
   if (previousStatus?.status === "INCOMPLETE") {
     failures.push(new Error("Previous strategy safety-pause blocker requires explicit reconciliation"))
   }
