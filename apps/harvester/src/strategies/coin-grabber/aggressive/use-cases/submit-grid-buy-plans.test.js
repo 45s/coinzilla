@@ -4,7 +4,7 @@ import {
   captureAggressiveGridAnchor,
   createAggressiveGridRuntimeState,
   reconcileAggressiveGridRuntimeState,
-} from "../domain/aggressive-grid-runtime-state.js"
+} from "../domain/grid-runtime-state.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { submitAggressiveGridBuyPlans } from "./submit-grid-buy-plans.js"
 

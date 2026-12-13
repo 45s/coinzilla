@@ -5,7 +5,7 @@ import {
   captureAggressiveGridAnchor,
   reconcileAggressiveGridRuntimeState,
   reserveAggressiveGridBuy,
-} from "../domain/aggressive-grid-runtime-state.js"
+} from "../domain/grid-runtime-state.js"
 import { createAggressiveGridStateWorkflow } from "./create-grid-state-workflow.js"
 
 function createStateWorkflow() {

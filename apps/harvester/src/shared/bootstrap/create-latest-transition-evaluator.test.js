@@ -7,7 +7,7 @@ import {
   createAggressiveGridRuntimeState,
   enterAggressiveGridRecovery,
   reconcileAggressiveGridRuntimeState,
-} from "../../strategies/coin-grabber/aggressive/domain/aggressive-grid-runtime-state.js"
+} from "../../strategies/coin-grabber/aggressive/domain/grid-runtime-state.js"
 import { StrategyId } from "../domain/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
