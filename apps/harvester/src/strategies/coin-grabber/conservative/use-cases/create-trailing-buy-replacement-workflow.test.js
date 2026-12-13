@@ -148,6 +148,7 @@ function createActiveTrailingBuyState(activeBuy) {
   }
 }
 
+
 function createActiveTrailingBuyContext({ canTrade = true, stopping = false } = {}) {
   const activeBuy = createActiveTrailingBuyOrder()
   const state = createActiveTrailingBuyState(activeBuy)
@@ -165,15 +166,6 @@ function createActiveTrailingBuyContext({ canTrade = true, stopping = false } = 
         id: "binance:spot:ADAUSDT",
       },
     }),
-    getPortfolio: () => ({
-      getPosition: () => undefined,
-    }),
-    strategyPolicy: {
-      evaluateTrailingBuyRepricing: () => ({
-        shouldReplace: true,
-        adjustmentThreshold: "1",
-      }),
-    },
     evaluateLatestTransition: async (input) => {
       calls.push(["evaluate", input])
       return {
@@ -190,6 +182,17 @@ function createActiveTrailingBuyContext({ canTrade = true, stopping = false } = 
         ok: true,
       }
     },
+  }
+  const dependencies = {
+    getPortfolio: () => ({
+      getPosition: () => undefined,
+    }),
+    strategyPolicy: {
+      evaluateTrailingBuyRepricing: () => ({
+        shouldReplace: true,
+        adjustmentThreshold: "1",
+      }),
+    },
     canTrade: () => canTrade,
     isStopping: () => stopping,
   }
@@ -198,6 +201,7 @@ function createActiveTrailingBuyContext({ canTrade = true, stopping = false } = 
     state,
     activeBuy,
     context,
+    dependencies,
   }
 }
 
@@ -205,7 +209,7 @@ nodeTest("does not submit a replacement when cancellation succeeds but trading r
   const fixture = createActiveTrailingBuyContext({ canTrade: false })
   const handler = createConservativeTrailingBuyReplacementWorkflow({
     context: fixture.context,
-    dependencies: {},
+    dependencies: fixture.dependencies,
   })
   const result = await handler({
     symbol: "ADAUSDT",

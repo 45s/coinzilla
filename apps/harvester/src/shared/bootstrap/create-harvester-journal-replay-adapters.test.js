@@ -247,7 +247,16 @@ test("resolves the canonical Legacy Position Reducer journal mode", () => {
         strategyMode: "legacy-position-reducer",
       },
     ],
-    orders: [],
+    orders: [
+      {
+        fillIds: [fixture.fill.id],
+        purpose: "RECOVERY_BUY",
+        positionId: "lpr-position-1",
+        cycleId: "lpr-cycle-1",
+        clientOrderId: "client-order-1",
+        brokerOrderId: "broker-order-1",
+      },
+    ],
   })
   assert.ok(
     fixture.state.portfolio.getPosition({

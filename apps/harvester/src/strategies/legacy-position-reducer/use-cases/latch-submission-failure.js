@@ -1,5 +1,20 @@
 import { toResult } from "@coinzilla/utils"
 
+function getSubmissionFailureDetail({ error } = {}) {
+  if (error instanceof Error) {
+    return error.message
+  }
+  if (error && typeof error === "object") {
+    const detail = [error.name, error.code, error.message]
+      .filter((value) => typeof value === "string" && value.trim())
+      .join(": ")
+    if (detail) {
+      return detail
+    }
+  }
+  return error === undefined ? "no additional error details" : String(error)
+}
+
 export async function latchLegacyPositionReducerSubmissionFailure({
   legacyPositionReducerStopWorkflow,
   order,
@@ -12,12 +27,7 @@ export async function latchLegacyPositionReducerSubmissionFailure({
       error: new Error("Legacy Position Reducer submission failure requires the durable global STOP workflow"),
     })
   }
-  let detail = "no additional error details"
-  if (error instanceof Error) {
-    detail = error.message
-  } else if (error !== undefined) {
-    detail = String(error)
-  }
+  const detail = getSubmissionFailureDetail({ error })
   const orderIdentity = typeof order?.clientOrderId === "string" && order.clientOrderId.trim()
     ? {
         clientOrderId: order.clientOrderId,
