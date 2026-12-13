@@ -155,7 +155,7 @@ For per-case folders, the strategy registry must discover canonical `scenario.js
 
 ## Strategy application ownership and test boundaries
 
-- Strategy-specific application workflows belong under `src/use-cases/strategies/<canonical-strategy-id>/`, not directly under the generic `src/use-cases/` root. Canonical application folders are `coin-grabber-aggressive/`, `coin-grabber-conservative/`, and `recovery-seller/`. The latter remains the stable module namespace for the Legacy Position Reducer bounded context; it is not a runtime, configuration, or persisted strategy identifier (those use `legacy-position-reducer`). Do not create a generic `aggressive/` application folder; `aggressive/` under `src/domain/strategies/` is a separate domain-model namespace and remains valid.
+- Strategy-owned domain, application, use-case, infrastructure, and bootstrap modules belong under `src/strategies/<strategy-id>/{domain,application,use-cases,infrastructure,bootstrap}/`; do not place strategy implementation under generic layer roots. Canonical contexts are `coin-grabber/aggressive/`, `coin-grabber/conservative/`, and `legacy-position-reducer/`. Historical Recovery Seller identifiers and paths are allowed only at narrow, tested compatibility boundaries.
 - The generic use-case root is reserved for genuinely cross-strategy application contracts (for example account-wide Portfolio serialization, shared order execution/commitments, event reconciliation and evaluation admission). A caller using a shared service does not make the caller's strategy policy shared.
 - Strategy use-case modules must have directly colocated `.test.js` files. Keep the tests in the same bounded context as the production module; cross-strategy integration/HSR tests remain in the scenario test tree.
 - Bootstrap modules compose strategy-owned use cases and infrastructure. They may import strategy modules to wire production runtime, but must not become owners of strategy policy or accounting rules.
@@ -165,7 +165,7 @@ For per-case folders, the strategy registry must discover canonical `scenario.js
 
 ## Legacy Position Reducer accounting boundary
 
-- Keep `src/use-cases/strategies/recovery-seller/create-accounting-workflow.js` as the single account-wide serialized accounting transaction coordinator.
+- Keep `src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js` as the single account-wide serialized accounting transaction coordinator.
 - Pure deterministic allocation, profitability, validation, and commitment calculations may live under the strategy-local `helpers/` directory. Every production helper module must have a directly colocated `.test.js` file and remain free of I/O and mutable state commits.
 - Do not move Portfolio/RecoveryLedger projection commits, SELL reservation publication/release, durable execution-fill barriers, cycle closure, or rollback into independently committing workflows. Preserve the existing ordering and failure-atomicity boundary.
 - Changes to strategy policy, accounting formulas, precision, order identity, idempotency, UNKNOWN outcomes, STOP behavior, or runtime configuration are outside an architecture-only extraction and require separate evidence and authorization.
@@ -176,3 +176,15 @@ For per-case folders, the strategy registry must discover canonical `scenario.js
 - Keep those responsibilities in the colocated `buy-fill-accounting.js`, `terminal-mixed-sell-accounting.js`, `sell-cycle-reservations.js`, `cycle-state.js`, and `transition-snapshot.js` modules with directly colocated tests.
 - These modules are not independent transaction owners. All financial/accounting mutations must execute through the one shared account `updateQueue`; durable execution-fill and terminal mixed-SELL reconciliation facts must commit before the corresponding in-memory Portfolio/RecoveryLedger/reservation publication. Cycle-state/snapshot reads may refresh only the derived cycle-state cache, as in the pre-existing projection contract; they must never publish financial accounting state outside the queue.
 - Preserve canonical order/Position/cycle ownership, duplicate replay behavior, exact decimal accounting, and fail-closed unknown or incomplete reconciliation evidence. Never add a second queue or independently committing sub-workflow.
+
+## Strategy-first DDD ownership — issue #2106
+
+The intended architecture is strategy-first, not merely `src/use-cases/strategies/*`. Each strategy owns its complete DDD context under `src/strategies/`:
+
+- `coin-grabber/aggressive/`
+- `coin-grabber/conservative/`
+- `legacy-position-reducer/`
+
+Each context may contain `domain/`, `application/`, `use-cases/`, `infrastructure/`, `bootstrap/`, a public `index.js`, and colocated direct tests. Put only real responsibilities in a layer. The only permitted cross-strategy dependencies are explicit strategy-neutral contracts in `src/shared/` or root composition through the strategy's public `index.js`. Shared modules must never import strategy implementations. CI enforces statically resolvable strategy boundaries in addition to layer direction.
+
+The canonical LPR source namespace is `legacy-position-reducer`; `recovery-seller` may remain only in historical scenario IDs or narrow, tested compatibility adapters. This strategy-first contract supersedes the older use-case-only strategy-folder layout while #2106 is in progress. See [Strategy-first DDD architecture](./docs/architecture.md#harvester-strategy-first-ddd-architecture) and [issue #2106](https://github.com/45s/coinzilla/issues/2106).

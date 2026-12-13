@@ -6,6 +6,8 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { createFileOperationalStateStore } from "./create-file-store.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../../shared/bootstrap/create-harvester-strategy-fact-validators.js"
 
 const createDirectory = () => mkdtemp(path.join(os.tmpdir(), "harvester-Operational State Store records-"))
 function createFactSyncAcknowledgementFault({ factPath } = {}) {
@@ -41,6 +43,8 @@ const createStore = (...parameters) => {
   directory,
   runtimeSessionId: "runtime-session-1",
   now: () => new Date("2026-11-11T12:00:00.000Z"),
+  validateStrategySubmissionOwnership: createHarvesterStrategySubmissionOwnershipValidator(),
+  strategyFactValidators: createHarvesterStrategyFactValidators(),
   ...options,
   })
 }

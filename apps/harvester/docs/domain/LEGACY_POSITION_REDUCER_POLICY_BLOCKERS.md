@@ -35,7 +35,7 @@ The main blockers are explicit owner decisions and policy composition, not missi
 
 ## 1. Conservative reference behavior
 
-The canonical CG contract is `CONSERVATIVE_DOMAIN_SPECIFICATION.md`. Current source evidence is in `src/domain/strategies/conservative/`.
+The canonical CG contract is `CONSERVATIVE_DOMAIN_SPECIFICATION.md`. Current source evidence is in `src/strategies/coin-grabber/conservative/domain/`.
 
 - **BUY:** initial price is calculated below the current market reference; the next standing BUY uses the reconciled completed-BUY VWAP. Quantity is rounded down to the quantity step. Minimum/maximum exchange filters and the pair investment limit are checked. Active BUYs suppress duplicates; an unacknowledged recovery SELL prevents unsafe BUY placement.
 - **Trailing BUY:** a separate pure repricing policy decides whether the price threshold is reached. Application workflow refreshes exchange rules and preflights a valid replacement before cancellation; cancellation and fill races are reconciled before replacement.
@@ -51,48 +51,48 @@ Focused CG evidence files include `state-predicates.test.js`, `initial-buy-price
 
 ### Conservative source and tests
 
-- [Strategy evaluator](../../src/domain/strategies/conservative/strategy.js)
-- [Order helpers](../../src/domain/strategies/conservative/state-predicates.js)
-- [Initial BUY pricing](../../src/domain/strategies/conservative/initial-buy-price.js)
-- [SELL fee reserve](../../src/domain/strategies/conservative/sell-fee-rate.js)
-- [SELL planner](../../src/domain/strategies/conservative/recovery-sell-plan.js)
-- [Trailing BUY policy](../../src/domain/strategies/conservative/trailing-buy-repricing.js)
-- [Strategy tests](../../src/domain/strategies/conservative/strategy.test.js)
-- [SELL planner tests](../../src/domain/strategies/conservative/recovery-sell-plan.test.js)
-- [SELL planner accounting tests](../../src/domain/strategies/conservative/recovery-sell-plan-accounting.test.js)
-- [Fill accounting tests](../../src/domain/strategies/conservative/recovery-fill-accounting.test.js)
-- [Recovery ledger tests](../../src/domain/strategies/conservative/recovery-ledger.test.js)
-- [Completion tests](../../src/domain/strategies/conservative/recovery-completion.test.js)
-- [Dust completion tests](../../src/domain/strategies/conservative/recovery-completion.dust.test.js)
-- [Trailing BUY tests](../../src/domain/strategies/conservative/trailing-buy-repricing.test.js)
+- [Strategy evaluator](../../src/strategies/coin-grabber/conservative/domain/strategy.js)
+- [Order helpers](../../src/strategies/coin-grabber/conservative/domain/state-predicates.js)
+- [Initial BUY pricing](../../src/shared/domain/initial-buy-price.js)
+- [SELL fee reserve](../../src/strategies/coin-grabber/conservative/domain/sell-fee-rate.js)
+- [SELL planner](../../src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js)
+- [Trailing BUY policy](../../src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.js)
+- [Strategy tests](../../src/strategies/coin-grabber/conservative/domain/strategy.test.js)
+- [SELL planner tests](../../src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.test.js)
+- [SELL planner accounting tests](../../src/strategies/coin-grabber/conservative/domain/recovery-sell-plan-accounting.test.js)
+- [Fill accounting tests](../../src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js)
+- [Recovery ledger tests](../../src/strategies/coin-grabber/conservative/domain/recovery-ledger.test.js)
+- [Completion tests](../../src/strategies/coin-grabber/conservative/domain/recovery-completion.test.js)
+- [Dust completion tests](../../src/strategies/coin-grabber/conservative/domain/recovery-completion.dust.test.js)
+- [Trailing BUY tests](../../src/strategies/coin-grabber/conservative/domain/trailing-buy-repricing.test.js)
 - [Domain test inventory](./DOMAIN_TEST_INVENTORY.md)
 
 ### Runtime boundary
 
 - [Harvester bootstrap](../../src/bootstrap/start-harvester.js) composes the Conservative engine and policy; it does not register LPR.
-- [Isolated LPR accounting workflow](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js) is accounting infrastructure, not an LPR trading engine.
+- [Isolated LPR accounting workflow](../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js) is accounting infrastructure, not an LPR trading engine.
 
 ### Legacy Position Reducer source and tests
 
-- [BUY evaluator](../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js)
-- [Mixed SELL planner](../../src/domain/strategies/recovery-seller/calculate-sell-plan.js)
-- [Profitability gates](../../src/domain/strategies/recovery-seller/calculate-profitability.js)
-- [Cycle state](../../src/domain/strategies/recovery-seller/cycle-state.js)
-- [Lifecycle decisions](../../src/domain/strategies/recovery-seller/lifecycle-decision.js)
-- [Global STOP](../../src/domain/strategies/recovery-seller/stop-decision.js)
-- [BUY policy tests](../../src/domain/strategies/recovery-seller/evaluate-buy-decision.test.js)
-- [SELL planner tests](../../src/domain/strategies/recovery-seller/calculate-sell-plan.test.js)
-- [Profitability tests](../../src/domain/strategies/recovery-seller/calculate-profitability.test.js)
-- [Legacy position](../../src/domain/strategies/recovery-seller/legacy-position.js) and [tests](../../src/domain/strategies/recovery-seller/legacy-position.test.js)
-- [Verified Spot allocation](../../src/domain/strategies/recovery-seller/legacy-spot-allocation.js) and [tests](../../src/domain/strategies/recovery-seller/legacy-spot-allocation.test.js)
-- [Mixed fill allocation](../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js) and [tests](../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.test.js)
-- [Mixed fill accounting](../../src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.js) and [tests](../../src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.test.js)
-- [Mixed fill reconciliation](../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js) and [tests](../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.test.js)
-- [Cycle-state tests](../../src/domain/strategies/recovery-seller/cycle-state.test.js)
-- [Lifecycle state](../../src/domain/strategies/recovery-seller/lifecycle-state.js) and [tests](../../src/domain/strategies/recovery-seller/lifecycle-state.test.js)
-- [Lifecycle integration test](../../src/domain/strategies/recovery-seller/recovery-seller-lifecycle.test.js)
-- [Lifecycle tests](../../src/domain/strategies/recovery-seller/lifecycle-decision.test.js)
-- [STOP tests](../../src/domain/strategies/recovery-seller/stop-decision.test.js)
+- [BUY evaluator](../../src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js)
+- [Mixed SELL planner](../../src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js)
+- [Profitability gates](../../src/strategies/legacy-position-reducer/domain/calculate-profitability.js)
+- [Cycle state](../../src/strategies/legacy-position-reducer/domain/cycle-state.js)
+- [Lifecycle decisions](../../src/strategies/legacy-position-reducer/domain/lifecycle-decision.js)
+- [Global STOP](../../src/strategies/legacy-position-reducer/domain/stop-decision.js)
+- [BUY policy tests](../../src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.test.js)
+- [SELL planner tests](../../src/strategies/legacy-position-reducer/domain/calculate-sell-plan.test.js)
+- [Profitability tests](../../src/strategies/legacy-position-reducer/domain/calculate-profitability.test.js)
+- [Legacy position](../../src/strategies/legacy-position-reducer/domain/legacy-position.js) and [tests](../../src/strategies/legacy-position-reducer/domain/legacy-position.test.js)
+- [Verified Spot allocation](../../src/strategies/legacy-position-reducer/domain/legacy-spot-allocation.js) and [tests](../../src/strategies/legacy-position-reducer/domain/legacy-spot-allocation.test.js)
+- [Mixed fill allocation](../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js) and [tests](../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.test.js)
+- [Mixed fill accounting](../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-accounting.js) and [tests](../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-accounting.test.js)
+- [Mixed fill reconciliation](../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js) and [tests](../../src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.test.js)
+- [Cycle-state tests](../../src/strategies/legacy-position-reducer/domain/cycle-state.test.js)
+- [Lifecycle state](../../src/strategies/legacy-position-reducer/domain/lifecycle-state.js) and [tests](../../src/strategies/legacy-position-reducer/domain/lifecycle-state.test.js)
+- [Lifecycle integration test](../../src/strategies/legacy-position-reducer/domain/legacy-position-reducer-lifecycle.test.js)
+- [Lifecycle tests](../../src/strategies/legacy-position-reducer/domain/lifecycle-decision.test.js)
+- [STOP tests](../../src/strategies/legacy-position-reducer/domain/stop-decision.test.js)
 - [Canonical LPR specification](./legacy-position-reducer-domain-specification.md)
 - [LPR implementation roadmap](./legacy-position-reducer-implementation-roadmap.md)
 - [merged LPR-3 policy PR #1127](https://github.com/45s/coinzilla/pull/1127)

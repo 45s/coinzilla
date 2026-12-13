@@ -1,0 +1,32 @@
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+
+const PURPOSE_SIDES = Object.freeze({
+  RECOVERY_BUY: "BUY",
+  RECOVERY_SELL: "SELL",
+})
+
+function requireIdentifier({ value, field } = {}) {
+  if (typeof value !== "string" || value.trim().length === 0 || value.length > 256) {
+    throw new TypeError(`Legacy Position Reducer submission ownership requires a valid ${field}`)
+  }
+  return value.trim()
+}
+
+export function validateLegacyPositionReducerSubmissionOwnership({ order, purpose, ownership } = {}) {
+  const expectedSide = PURPOSE_SIDES[purpose]
+  if (!expectedSide || order?.side !== expectedSide) {
+    throw new TypeError("Legacy Position Reducer submission purpose must match its canonical order side")
+  }
+  return Object.freeze({
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: requireIdentifier({
+      value: ownership.positionId,
+      field: "positionId",
+    }),
+    purpose,
+    cycleId: requireIdentifier({
+      value: ownership.cycleId,
+      field: "cycleId",
+    }),
+  })
+}

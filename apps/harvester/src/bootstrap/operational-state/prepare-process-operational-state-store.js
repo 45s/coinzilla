@@ -1,6 +1,11 @@
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { createFileOperationalStateStore } from "../../infrastructure/operational-state/create-file-store.js"
 import { resolveOperationalStateDirectory } from "../../infrastructure/operational-state/resolve-directory.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyFactValidators = createHarvesterStrategyFactValidators()
 
 export class ProcessOperationalStateStartupError extends Error {
   constructor(...args) {
@@ -41,8 +46,12 @@ function resolveStoreDirectory({ env } = {}) {
 async function createProcessStore({ directory, runtimeSessionId, createOperationalStateStore } = {}) {
   let store
   try {
-    store = await createOperationalStateStore({ directory,
-runtimeSessionId })
+    store = await createOperationalStateStore({
+      directory,
+      runtimeSessionId,
+      validateStrategySubmissionOwnership,
+      strategyFactValidators,
+    })
   } catch (cause) {
     throw new ProcessOperationalStateStartupError(
       `Unable to construct process-owned ADR-0001 operational-state store at ${  directory}`,

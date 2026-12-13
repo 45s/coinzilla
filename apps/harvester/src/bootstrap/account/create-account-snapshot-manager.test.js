@@ -1,10 +1,10 @@
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import { Asset, Balance, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { createAccountSnapshotManager } from "./create-account-snapshot-manager.js"
-import { calculateVerifiedLegacySpotAllocation } from "../../domain/strategies/recovery-seller/legacy-spot-allocation.js"
+import { calculateVerifiedLegacySpotAllocation } from "../../strategies/legacy-position-reducer/domain/legacy-spot-allocation.js"
 
 const test = (...args) => nodeTest(`[create-account-snapshot-manager.test.js] ${args[0]}`, ...args.slice(1))
 

@@ -1,4 +1,4 @@
-import { StrategyId, normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 export const strategyMetadataById = Object.freeze({
   [StrategyId.COIN_GRABBER]: Object.freeze({

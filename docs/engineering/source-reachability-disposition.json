@@ -160,7 +160,7 @@
       "reviewHint": "Feature-gated strategy implementation: inactivity in the current runtime graph is not evidence that the strategy is retired."
     },
     {
-      "path": "apps/harvester/src/domain/strategies/recovery-seller/lifecycle-state.js",
+      "path": "apps/harvester/src/strategies/legacy-position-reducer/domain/lifecycle-state.js",
       "disposition": "retain-unresolved",
       "reviewHint": "Recovery/operational-state path: retain the safety and recovery implementation until its owner explicitly retires the capability."
     },
@@ -568,13 +568,13 @@
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/harvester/src/domain/strategies/recovery-seller/legacy-accounting-state.js",
+      "file": "apps/harvester/src/strategies/legacy-position-reducer/domain/legacy-accounting-state.js",
       "name": "createLegacySpotPositions",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/harvester/src/domain/strategies/recovery-seller/legacy-position.js",
+      "file": "apps/harvester/src/strategies/legacy-position-reducer/domain/legacy-position.js",
       "name": "calculateLegacySellQuantity",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."

@@ -9,9 +9,12 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
+import { resolveAggressiveSellFillAllocations } from "../strategies/coin-grabber/aggressive/index.js"
+import { handleLegacyPositionReducerOrderStatus } from "../strategies/legacy-position-reducer/index.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { makeOrderEventWorkflow } from "./order-event-workflow.js"
+import { createHarvesterOrderEventAdapters } from "../shared/bootstrap/create-harvester-order-event-adapters.js"
 
 const baseAsset = new Asset({
   id: "doge",
@@ -138,6 +141,7 @@ function createWorkflowCalls() {
     evaluations: [],
     buyExecutionPriceReads: [],
     legacyPositionReducerStops: [],
+    accountSnapshotRefreshes: [],
   }
 }
 
@@ -240,6 +244,46 @@ function createWorkflowEventOperations({ calls } = {}) {
   }
 }
 
+function createWorkflowNoopDependencies({ isStopping }) {
+  return {
+    resolveRecoveryManagedCancellation: () => false,
+    isStopping,
+    assertReconciledSellExecution: () => {},
+  }
+}
+
+function createWorkflowCompletionDependencies({ calls, completeResult }) {
+  return {
+    completeRecoveryCycle: async (input) => {
+      calls.completedCycles.push(input)
+      return completeResult
+    },
+    publishRecoveryCycleNotCompleted: () => {},
+  }
+}
+
+function createWorkflowAccountSnapshotRefresh({ calls, refreshAccountSnapshot } = {}) {
+  return refreshAccountSnapshot ?? (async (input) => {
+    calls.accountSnapshotRefreshes.push(input)
+    return toResult({ data: { refreshed: true } })
+  })
+}
+
+function createWorkflowCoreDependencies({ calls, terminalFills, externalOrdersPolicy } = {}) {
+  return {
+    broker: {
+      getFills: async ({ symbol }) => toResult({
+        data: terminalFills.filter((fill) => fill.market.symbol === symbol),
+      }),
+    },
+    pairs: createWorkflowPairs({
+      terminalFills,
+      externalOrdersPolicy,
+    }),
+    eventPublisher: createWorkflowEventPublisher({ calls }),
+  }
+}
+
 function createWorkflowDependencies({
   state,
   calls,
@@ -256,47 +300,46 @@ function createWorkflowDependencies({
   latchLegacyPositionReducerStop,
   refreshAccountSnapshot,
   getLegacyPositionReducerSellPlan,
+  handleStrategyOrderStatus,
   cancelAndReconcileRecoverySells,
   evaluateLatestTransition,
 } = {}) {
-  return { state,
-    broker: {
-      getFills: async ({ symbol }) => toResult({
-        data: terminalFills.filter((fill) => fill.market.symbol === symbol),
-      }),
-    },
-    pairs: createWorkflowPairs({
+  return {
+    state,
+    ...createWorkflowCoreDependencies({
+      calls,
       terminalFills,
       externalOrdersPolicy,
     }),
-    eventPublisher: createWorkflowEventPublisher({ calls }),
     updateTradingAccounting: createWorkflowAccountingRecorder({
       calls,
       accountedFillIds: new Set(),
       accountingResult,
     }),
     updateAggressiveTradingAccounting,
+    resolveAggressiveSellFillAllocations,
     reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal,
     updateLegacyPositionReducerAccounting,
     reconcileLegacyPositionReducerMixedSell,
     latchLegacyPositionReducerStop,
-    refreshAccountSnapshot,
+    refreshAccountSnapshot: createWorkflowAccountSnapshotRefresh({
+      calls,
+      refreshAccountSnapshot,
+    }),
     getLegacyPositionReducerSellPlan,
+    handleStrategyOrderStatus,
     ...createWorkflowEventOperations({ calls }),
-    resolveRecoveryManagedCancellation: () => false,
+    ...createWorkflowNoopDependencies({ isStopping }),
     ...createWorkflowTransitionDependencies({
       calls,
       cancelAndReconcileRecoverySells,
       evaluateLatestTransition,
     }),
-    isStopping,
-    assertReconciledSellExecution: () => {},
-    completeRecoveryCycle: async (input) => {
-      calls.completedCycles.push(input)
-      return completeResult
-    },
-    publishRecoveryCycleNotCompleted: () => {},
+    ...createWorkflowCompletionDependencies({
+      calls,
+      completeResult,
+    }),
   }
 }
 
@@ -336,6 +379,7 @@ const DEFAULT_WORKFLOW_OPTIONS = Object.freeze({
   activeOrders: Object.freeze([]),
   requireProviderProvenance: false,
   isCurrentProcessClientOrderId: () => false,
+  handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
 })
 
 function makeWorkflow(options = {}) {
@@ -357,12 +401,25 @@ function makeWorkflow(options = {}) {
     activeOrders,
     registry,
   })
+  const dependencies = createWorkflowDependencies({
+    ...resolvedOptions,
+    state,
+    calls,
+  })
+  const strategyAdapters = createHarvesterOrderEventAdapters({
+    state,
+    dependencies,
+    recordBuyExecutionFill: dependencies.recordBuyExecutionFill,
+    recordSellExecutionFill: dependencies.recordSellExecutionFill,
+    latchLegacyPositionReducerStop: dependencies.latchLegacyPositionReducerStop,
+  })
   const workflow = makeOrderEventWorkflow({
-    ...createWorkflowDependencies({
-      ...resolvedOptions,
-      state,
-      calls,
-    }),
+    ...dependencies,
+    strategyOrderEventAdapters: strategyAdapters.byStrategyId,
+    defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
+    getStrategySellPlan: dependencies.getLegacyPositionReducerSellPlan,
+    reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
+    latchStrategyStop: dependencies.latchLegacyPositionReducerStop,
     logger,
     requireProviderProvenance,
     isCurrentProcessClientOrderId,

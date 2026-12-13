@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { DiagnosticError } from "../diagnostics/diagnostic-error.js"
+import { DiagnosticError } from "./diagnostic-error.js"
 import { sanitizeDiagnosticError } from "../helpers/sanitize-diagnostic-data.js"
 
 test("Broker diagnostic errors preserve stable codes, safe context, and cause identity", () => {

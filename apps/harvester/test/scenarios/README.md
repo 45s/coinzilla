@@ -125,7 +125,7 @@ For `EXECUTION_FILL_APPLIED`, the operational-state callback envelope is `{ fill
 
 ## Legacy Position Reducer Dashboard Scenario Runner acceptance
 
-The canonical Legacy Position Reducer inventory contains 77 scenarios, all stored in per-business-case folders with sibling `scenario.js` and `execution.test.js` files. Its registry recursively discovers those definitions. Category-level acceptance tests are supplementary and import the discovered registry; duplicate category scenario arrays are not permitted. The public API acceptance must discover all 77 from the strategy-owned registry, validate their published input schemas, submit every scenario through the public Harvester run API, verify completion and independent production-function assertions, and check each run through public history detail/list routes. The Windows local Scenario Runner integration must exercise the same complete inventory. DSR executability is not domain verification: TEST-MAPPED/PARTIAL statuses remain unchanged until their named business evidence meets the Legacy Position Reducer scenario-testing playbook. The process worker uses guarded run-local simulation; it does not claim OS-level sandbox isolation, production disk durability, process restart restoration or live exchange behavior.
+The canonical Legacy Position Reducer inventory contains 82 scenarios, all stored in per-business-case folders with sibling `scenario.js` and `execution.test.js` files. Its registry recursively discovers those definitions. Category-level acceptance tests are supplementary and import the discovered registry; duplicate category scenario arrays are not permitted. The public API acceptance must discover all 82 from the strategy-owned registry, validate their published input schemas, submit every scenario through the public Harvester run API, verify completion and independent production-function assertions, and check each run through public history detail/list routes. The Windows local Scenario Runner integration must exercise the same complete inventory. DSR executability is not domain verification: TEST-MAPPED/PARTIAL statuses remain unchanged until their named business evidence meets the Legacy Position Reducer scenario-testing playbook. The process worker uses guarded run-local simulation; it does not claim OS-level sandbox isolation, production disk durability, process restart restoration or live exchange behavior.
 
 ## Harvester Scenario Runner (HSR)
 
@@ -256,7 +256,7 @@ The current canonical inventory is migrated to the per-business-case layout: 77 
 The full Legacy Position Reducer simple cycle is organized at:
 
 ```text
-recovery-seller/
+legacy-position-reducer/
   buy-sell-buy/
     production-simple-cycle/
       scenario.js
@@ -310,7 +310,7 @@ If a graph definition lacks an executor binding with production options, event i
 The cross-strategy case is defined at:
 
 ```text
-recovery-seller/
+legacy-position-reducer/
   runtime/
     rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/
       scenario.js
@@ -321,4 +321,4 @@ It runs both strategies through one real `startHarvester()` composition on the s
 
 This graph remains marked `PARTIAL` and `BLOCKED` from HSR execution. Its cross-strategy production-flow proof is tracked separately in [#2088](https://github.com/45s/coinzilla/issues/2088). It is not complete financial/accounting proof: exact commissions and fee assets, quote/base balance deltas, position cost-basis reconciliation, Legacy Position Reducer sell-cycle reservations and ledger state, late/unknown broker outcomes, and the full stale-price/filter/reconciliation safety matrix still require explicit independent Then assertions. DSR keeps the canonical steps and graph visible for review, but HSR must not execute it until those invariants are covered.
 
-The representative Legacy Position Reducer graph is `recovery-seller/market-tick/buy-submission/scenario.js`; its sibling `execution.test.js` runs through the process-backed HSR host. The shared HSR inventory acceptance derives the bounded initial transition/event from the canonical graph and its `When` data, then requires actual business assertions from the registered production evidence port. The HTTP integration regression submits the separate `execution` payload to the public run API and verifies that the run record preserves input and replay/event data independently through worker IPC and result retrieval. Unknown graph transitions fail the worker run, retain the separate input and execution payloads for diagnosis, and expose the graph-controller failure in run diagnostics. Unknown execution modes fail closed rather than falling back to ordered execution. Production graph evidence contains actual acknowledged simulation-broker orders, canonical Then comparisons and broker-boundary assertions.
+The representative Legacy Position Reducer graph is `legacy-position-reducer/market-tick/buy-submission/scenario.js`; its sibling `execution.test.js` runs through the process-backed HSR host. The shared HSR inventory acceptance derives the bounded initial transition/event from the canonical graph and its `When` data, then requires actual business assertions from the registered production evidence port. The HTTP integration regression submits the separate `execution` payload to the public run API and verifies that the run record preserves input and replay/event data independently through worker IPC and result retrieval. Unknown graph transitions fail the worker run, retain the separate input and execution payloads for diagnosis, and expose the graph-controller failure in run diagnostics. Unknown execution modes fail closed rather than falling back to ordered execution. Production graph evidence contains actual acknowledged simulation-broker orders, canonical Then comparisons and broker-boundary assertions.

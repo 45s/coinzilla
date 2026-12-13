@@ -1,4 +1,4 @@
-import { StrategyId, normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { ReadonlyMap } from "./readonly-map.js"
 
 const EXECUTABLE_STRATEGY_IDS = new Set([StrategyId.COIN_GRABBER, StrategyId.LEGACY_POSITION_REDUCER])

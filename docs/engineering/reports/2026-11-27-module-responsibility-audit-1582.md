@@ -41,13 +41,13 @@ The report-only inventory ran on exact PR #1952 head `3275ebc615cb670295345e1881
 | apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js | 1278 | Harvester | P2-14 | `599efdb27700717c3ca040ccf916349cf4c034f1` |
 | apps/harvester/src/bootstrap/shutdown/create-conservative-shutdown-participant.js | 1196 | Harvester | KEEP-SHUTDOWN | `fc742ed48c20727353d3dfcb6350b6e746fe8270` |
 | apps/harvester/scripts/archive-testnet-session.js | 1173 | Harvester tooling | P2-12 | `71a47170fc533d63122fbb5b26dd0ee8d782188e` |
-| apps/harvester/src/domain/strategies/recovery-seller/evaluate-buy-decision.js | 1172 | Harvester | KEEP-STRATEGY | `6b79d6e2df8d1e16f0170888a96dffb5a884ea24` |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js | 1172 | Harvester | KEEP-STRATEGY | `6b79d6e2df8d1e16f0170888a96dffb5a884ea24` |
 | apps/harvester/src/application/scenario-runner/create-scenario-runner.js | 1161 | Harvester / Scenario Runner | P2-15 | `42a8c15d085e5fdd203328d09c209d3508c702d6` |
 | packages/brokers/src/infrastructure/binance/spot/broker-websocket/broker.js | 1131 | Brokers | KEEP-ADAPTER | `7ac15fce2728330bb69b64a9b01ba3069c5da49b` |
 | apps/harvester/src/use-cases/create-user-data-event-transition.js | 1044 | Harvester | P2-16 | `f52142bc38eb8bbce4777cd1da85584e7c663160` |
 | scripts/check-agent-policy.js | 1013 | Repository tooling | P2-17 | `48cedd7e542794bec89f613fb6ac767cabb98261` |
 | apps/harvester/src/infrastructure/scenario-runner/create-linux-bubblewrap-sandbox-launcher.js | 996 | Harvester / Scenario Runner | KEEP-SANDBOX | `cb791faa183afa438575def396f23bd017765e3b` |
-| apps/harvester/src/domain/strategies/conservative/strategy.js | 959 | Harvester | KEEP-STRATEGY | `0700ce87bba0c2210fc99b15d398e87719edbdb3` |
+| apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.js | 959 | Harvester | KEEP-STRATEGY | `0700ce87bba0c2210fc99b15d398e87719edbdb3` |
 | apps/harvester/src/infrastructure/http/trading-history-websocket.js | 942 | Harvester | P2-18 | `3a814ca65f4e42a809fda67e8c6a767e332fa617` |
 | packages/db/src/infrastructure/mongodb/provider.js | 941 | DB | KEEP-PERSISTENCE | `4356f15848752a0d4ca24b1d095e7f889bd78519` |
 | apps/harvester/src/bootstrap/subscriptions/subscribe-to-market-data.js | 933 | Harvester | KEEP-WORKFLOW | `18c0fbda79dfc16cfc2e5cc44b4cbaa9da4a5ba6` |
@@ -79,7 +79,7 @@ The report-only inventory ran on exact PR #1952 head `3275ebc615cb670295345e1881
 | packages/db/src/infrastructure/mongodb/commands.js | 671 | DB | KEEP-PERSISTENCE | `ffba35e6585dd387a6c5678e521379c495424506` |
 | apps/harvester/src/infrastructure/persistence/fill-history-repository.js | 633 | Harvester | KEEP-PERSISTENCE | `6f93aca093d973a7f583821af7c679bd1231eb8c` |
 | apps/harvester/src/bootstrap/user-data/create-user-data-recovery-handler.js | 632 | Harvester | KEEP-WORKFLOW | `3febafd3c098ec3a699addb852860fe6d09aa45d` |
-| apps/harvester/src/domain/strategies/recovery-seller/calculate-sell-plan.js | 628 | Harvester | KEEP-ALGORITHM | `f31c5609b49e880b004f3fd7d86b76c3b26fa718` |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js | 628 | Harvester | KEEP-ALGORITHM | `f31c5609b49e880b004f3fd7d86b76c3b26fa718` |
 | apps/harvester/src/infrastructure/logging/configure-harvester-logging.js | 625 | Harvester | KEEP-INFRA | `8ee10897da9c37f14fe5ac2495f27016486eb15f` |
 | packages/journal/src/journal.js | 618 | Journal | KEEP-PERSISTENCE | `04c358cf3aba5f92adc6aa3a9273c60b9f6cd6bd` |
 | apps/harvester/src/use-cases/create-shutdown-recovery-workflow.js | 604 | Harvester | KEEP-WORKFLOW | `0c348d2ce88487581f6c5fe819bcbacff95bbef9` |
@@ -87,7 +87,7 @@ The report-only inventory ran on exact PR #1952 head `3275ebc615cb670295345e1881
 | apps/harvester/scripts/calibrate-volatility-thresholds.js | 577 | Harvester tooling | KEEP-CLI | `d67efe5c42279fb68b89780e68f133fa5dd43d83` |
 | packages/brokers/scripts/bitunix/operator/order-probe-attempt.js | 572 | Brokers tooling | KEEP-CLI-BITUNIX | `034515622a82f47c3fa5c7ed7285e78fd9c5be0e` |
 | apps/harvester/src/use-cases/create-submission-gate.js | 570 | Harvester | KEEP-POLICY | `6c1ec76c9fa2ffcb5fe56f42cfabd45a0dec33c6` |
-| apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js | 559 | Harvester | KEEP-ALGORITHM | `ade9a1ed5aa2580e4720fd2733f997517470b9dc` |
+| apps/harvester/src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js | 559 | Harvester | KEEP-ALGORITHM | `ade9a1ed5aa2580e4720fd2733f997517470b9dc` |
 | apps/harvester/src/use-cases/collect-owned-order-snapshots.js | 559 | Harvester | KEEP-WORKFLOW | `d31dc921f5cf0649459d876e7b3d6534cfe5b15b` |
 | apps/harvester/src/bootstrap/user-data/create-user-data-status-handler.js | 553 | Harvester | KEEP-WORKFLOW | `fde77086ec49d3aef0e4cb381445aa9ce7138921` |
 | packages/brokers/src/infrastructure/bitunix/futures/operations/create-futures-order.js | 543 | Brokers | KEEP-BROKER-OP | `7d03ceddbad1573ad218e263563e6acfa167b510` |

@@ -1,7 +1,7 @@
 import { addDecimal, assertDecimalString, compareDecimal, subtractDecimal } from "@coinzilla/utils"
 import { Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { calculatePositionFill, calculatePositionSellAllocation } from "./position-accounting.js"
-import { normalizeStrategyId } from "../strategies/strategy-ids.js"
+import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 function normalizePositionFreeBaseQuantity({ freeBaseQuantity, market } = {}) {
   const normalizedFreeBaseQuantity = freeBaseQuantity ?? new Quantity({

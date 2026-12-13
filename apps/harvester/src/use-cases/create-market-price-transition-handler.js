@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createMarketPrice } from "../domain/market-price.js"
 
 function createMarketPriceRefreshTimeoutError({ symbol, timeoutMs } = {}) {
@@ -341,7 +341,7 @@ function dispatchAcceptedMarketPriceTransition({
     : undefined
   if (
     activeBuyOwnership?.strategyId === StrategyId.COIN_GRABBER &&
-    state.trailingBuy.get(symbol) !== false &&
+    state.trailingBuy.get(symbol) === true &&
     !state.operatorPausedMarkets.has(symbol)
   ) {
     return maybeReplaceTrailingBuy({

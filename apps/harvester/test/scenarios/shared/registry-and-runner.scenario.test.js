@@ -13,7 +13,7 @@ import {
 } from "./runner.js"
 
 const mappedTest = {
-  path: "src/domain/strategies/conservative/strategy.test.js",
+  path: "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
   name: "creates the initial BUY below last traded price and rounds down to tick",
 }
 
@@ -38,7 +38,7 @@ function createScenario(overrides = {}) {
     invariants: ["A canonical fill is accounted for once."],
     relatedRequirements: ["CON-SPEC-3.1"],
     relatedCriticalBehaviors: ["STRATEGY_BUY_SELL_SAFETY_GATES"],
-    relatedSourceFiles: ["src/domain/strategies/conservative/strategy.js"],
+    relatedSourceFiles: ["src/strategies/coin-grabber/conservative/domain/strategy.js"],
     relatedExistingTests: [mappedTest],
     coverageStatus: "TEST-MAPPED",
     coverageReason: "A named test is mapped; assertion review remains pending.",
@@ -93,7 +93,7 @@ test("validates duplicate IDs, catalog references, and repository-relative evide
       behaviors: [{ id: "STRATEGY_BUY_SELL_SAFETY_GATES" }],
     },
     existingPaths: new Set([
-      "src/domain/strategies/conservative/strategy.js",
+      "src/strategies/coin-grabber/conservative/domain/strategy.js",
       mappedTest.path,
     ]),
   }
@@ -197,7 +197,7 @@ test("removes only the exact source-file prefix added by the Node TAP reporter",
   const results = parseTapResults({
     output: "TAP version 13\nok 1 - [strategy.test.js] plans the recovery SELL from actual inventory\n",
     expectedTests: [{
-      path: "src/domain/strategies/conservative/strategy.test.js",
+      path: "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
       name: "plans the recovery SELL from actual inventory",
     }],
   })

@@ -1,5 +1,5 @@
 import { strategyMetadataById } from "./strategy-metadata.js"
-import { normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
+import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 const STRATEGY_LOG_METHODS = Object.freeze([
   "trace",

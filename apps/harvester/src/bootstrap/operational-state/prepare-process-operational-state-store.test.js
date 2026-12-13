@@ -5,7 +5,7 @@ import * as fsPromises from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { createFileOperationalStateStore } from "../../infrastructure/operational-state/create-file-store.js"
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { DEFAULT_OPERATIONAL_STATE_DIRECTORY } from "../../infrastructure/operational-state/resolve-directory.js"
 import { prepareProcessOperationalStateStore } from "./prepare-process-operational-state-store.js"
 

@@ -1,5 +1,5 @@
 import { CanonicalOrder, Fill, Money, Quantity } from "@coinzilla/entities"
-import { multiplyDecimal } from "@coinzilla/utils"
+import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 
 function resolvePlaceOrderFailure({
   placeOrderThrow,
@@ -237,7 +237,7 @@ function createCancelOrderHandler({
     canceledOrders.set(order.brokerOrderId, order)
     const executedQuantity = typeof cancelExecutedQuantity === "function"
       ? cancelExecutedQuantity({ order })
-      : cancelExecutedQuantity
+      : cancelExecutedQuantity ?? order.executedQuantity.amount
     const resolvedStatus = typeof cancelOrderStatus === "function"
       ? cancelOrderStatus({ order })
       : cancelOrderStatus
@@ -258,6 +258,113 @@ function createCancelOrderHandler({
   }
 }
 
+function createCancellationFill({
+  cancelWithFill,
+  canceledOrder,
+  orderId,
+  incrementalExecutedQuantity,
+  market,
+  baseAsset,
+  quoteAsset,
+} = {}) {
+  if (!cancelWithFill || !canceledOrder ||
+      compareDecimal({
+        left: incrementalExecutedQuantity,
+        right: "0",
+      }) <= 0) {
+    return []
+  }
+  return [new Fill({
+    tradeId: `recovery-cancel-fill-${canceledOrder.side.toLowerCase()}-${orderId}`,
+    brokerOrderId: orderId,
+    clientOrderId: canceledOrder.clientOrderId,
+    providerInstanceId: canceledOrder.providerInstanceId,
+    providerType: canceledOrder.providerType,
+    accountId: canceledOrder.accountId,
+    market,
+    side: canceledOrder.side,
+    price: canceledOrder.limitPrice,
+    quantity: new Quantity({
+      amount: incrementalExecutedQuantity,
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: multiplyDecimal({
+        left: canceledOrder.limitPrice.amount,
+        right: incrementalExecutedQuantity,
+      }),
+      asset: quoteAsset,
+    }),
+    executedAt: canceledOrder.updatedAt,
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })]
+}
+
+function getUniqueFillQuantity({ fills } = {}) {
+  const uniqueFills = new Map(fills.map((fill) => [fill.id, fill]))
+  return [...uniqueFills.values()].reduce((...entries) => {
+    const [total, fill] = entries
+    return addDecimal({
+      left: total,
+      right: fill.quantity.amount,
+    })
+  }, "0")
+}
+
+function createCancellationFillHistory({
+  orderId,
+  canceledOrder,
+  cancelExecutedQuantity,
+  cancelWithFill,
+  accountedFills,
+  acknowledgedFills = [],
+  getTerminalFills,
+  market,
+  baseAsset,
+  quoteAsset,
+}) {
+  const accountedOrderFills = accountedFills.filter((fill) => fill.brokerOrderId === orderId)
+  const terminalFills = getTerminalFills({ orderId })
+  const knownFills = [
+    ...accountedOrderFills,
+    ...acknowledgedFills,
+    ...terminalFills,
+  ]
+  const accountedExecutedQuantity = getUniqueFillQuantity({
+    fills: knownFills,
+  })
+  // Only authoritative fill facts establish the already-accounted quantity.
+  // The cancellation snapshot is the target cumulative quantity, not evidence
+  // that its executions are already represented in fill history.
+  const previousExecutedQuantity = accountedExecutedQuantity
+  const terminalExecutedQuantity = canceledOrder && (
+    typeof cancelExecutedQuantity === "function"
+      ? cancelExecutedQuantity({ order: canceledOrder })
+      : cancelExecutedQuantity ?? canceledOrder.executedQuantity.amount
+  )
+  const incrementalExecutedQuantity = terminalExecutedQuantity !== undefined &&
+    compareDecimal({
+      left: terminalExecutedQuantity,
+      right: previousExecutedQuantity,
+    }) > 0
+    ? subtractDecimal({
+      left: terminalExecutedQuantity,
+      right: previousExecutedQuantity,
+    })
+    : "0"
+  const cancelFill = createCancellationFill({
+    cancelWithFill,
+    canceledOrder,
+    orderId,
+    incrementalExecutedQuantity,
+    market,
+    baseAsset,
+    quoteAsset,
+  })
+  return [...knownFills, ...cancelFill]
+}
+
 function createGetFillsHandler({
   acknowledgedFillsByOrder,
   canceledOrders,
@@ -269,44 +376,38 @@ function createGetFillsHandler({
   baseAsset,
   quoteAsset,
   acknowledgedFillsGate,
+  getFillsRequests,
 } = {}) {
-  return async ({ orderId }) => {
-    if (acknowledgedFillsByOrder.has(orderId)) {
-      if (acknowledgedFillsGate) {await acknowledgedFillsGate.promise}
-      const fills = acknowledgedFillsByOrder.get(orderId)
-      return { ok: true,
-        data: typeof fills === "function" ? fills() : fills }
+  return async ({ orderId, symbol }) => {
+    getFillsRequests.push({
+      orderId,
+      symbol,
+    })
+    const hasAcknowledgedFills = acknowledgedFillsByOrder.has(orderId)
+    if (hasAcknowledgedFills && acknowledgedFillsGate) {
+      await acknowledgedFillsGate.promise
     }
-    const canceledOrder = canceledOrders.get(orderId)
-    const executedQuantity = canceledOrder && (typeof cancelExecutedQuantity === "function"
-      ? cancelExecutedQuantity({ order: canceledOrder })
-      : cancelExecutedQuantity)
-    const cancelFill = cancelWithFill && canceledOrder
-      ? [new Fill({
-        tradeId: `recovery-cancel-fill-${canceledOrder.side.toLowerCase()}-${orderId}`,
-        brokerOrderId: orderId,
-        clientOrderId: canceledOrder.clientOrderId,
-        market,
-        side: canceledOrder.side,
-        price: canceledOrder.limitPrice,
-        quantity: new Quantity({ amount: executedQuantity,
-          asset: baseAsset }),
-        quoteQuantity: new Money({
-          amount: multiplyDecimal({ left: canceledOrder.limitPrice.amount,
-            right: executedQuantity }),
-          asset: quoteAsset,
-        }),
-        commissions: [],
-        commissionStatus: "COMPLETE",
-      })]
+    const storedFills = hasAcknowledgedFills
+      ? acknowledgedFillsByOrder.get(orderId)
       : []
+    const acknowledgedFills = typeof storedFills === "function"
+      ? storedFills()
+      : storedFills
+    const canceledOrder = canceledOrders.get(orderId)
     return {
       ok: true,
-      data: [
-        ...accountedFills.filter((fill) => fill.brokerOrderId === orderId),
-        ...cancelFill,
-        ...getTerminalFills({ orderId }),
-      ],
+      data: createCancellationFillHistory({
+        orderId,
+        canceledOrder,
+        cancelExecutedQuantity,
+        cancelWithFill,
+        accountedFills,
+        acknowledgedFills,
+        getTerminalFills,
+        market,
+        baseAsset,
+        quoteAsset,
+      }),
     }
   }
 }
@@ -345,6 +446,7 @@ function createHarnessState({ placeOrderFailure, placeOrderFailureCount } = {}) 
     completedCycles: [],
     cancellationIds: [],
     canceledOrders: new Map(),
+    getFillsRequests: [],
     acknowledgedFillsByOrder: new Map(),
     acknowledgedOrdersById: new Map(),
     canonicalOrdersByClientId: new Map(),

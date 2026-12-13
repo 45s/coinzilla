@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createScenarioRunner } from "../../application/scenario-runner/create-scenario-runner.js"
-import { normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
+import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { isTrustedProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import {
   isValidScenarioInputSchema,

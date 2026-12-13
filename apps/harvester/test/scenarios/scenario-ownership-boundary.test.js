@@ -51,7 +51,7 @@ test("all strategy scenario definitions use the single shared defineScenario fac
   const strategyScenarioFiles = collectJavaScriptFiles(canonicalScenarioRoot)
     .filter((filePath) => filePath.endsWith("/scenario.js"))
   const nonFactoryRecoverySellerScenarioModules = collectJavaScriptFiles(
-    join(canonicalScenarioRoot, "recovery-seller/scenarios"),
+    join(canonicalScenarioRoot, "legacy-position-reducer/scenarios"),
   ).filter((filePath) => !filePath.endsWith("-factory.js"))
   const missingSharedFactory = [
     ...strategyScenarioFiles.flatMap((filePath) => {
@@ -125,7 +125,7 @@ function isCanonicalScenarioImport({ filePath, specifier }) {
 function hasStrategyOwnedScenarioContent({ source }) {
   return /defineScenario\s*\(/.test(source) ||
     /\b(?:RS|CON)-[A-Z0-9-]{3,}\b/.test(source) ||
-    /recovery-seller|cg-conservative/i.test(source)
+    /legacy-position-reducer|recovery-seller|cg-conservative/i.test(source)
 }
 
 function findStrategyOwnedFiles({ sourceFiles }) {

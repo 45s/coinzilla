@@ -4,17 +4,17 @@ import path from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
 
-import { findDddLayerDependencyViolations } from "../../../../scripts/ddd-layer-boundaries.js"
+import { findDddLayerDependencyViolations, findStrategyBoundaryViolations } from "../../../../scripts/ddd-layer-boundaries.js"
 
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url))
 const harvesterRoot = path.join(repositoryRoot, "apps/harvester")
 const sourceRoot = path.join(harvesterRoot, "src")
 const layerRoots = {
-  domain: "apps/harvester/src/domain",
-  application: "apps/harvester/src/application",
-  useCases: "apps/harvester/src/use-cases",
-  infrastructure: "apps/harvester/src/infrastructure",
-  bootstrap: "apps/harvester/src",
+  domain: ["src/domain", "src/shared/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain"],
+  application: ["src/application", "src/shared/application", "src/strategies/coin-grabber/aggressive/application", "src/strategies/coin-grabber/conservative/application", "src/strategies/legacy-position-reducer/application"],
+  useCases: ["src/use-cases", "src/shared/use-cases", "src/strategies/coin-grabber/aggressive/use-cases", "src/strategies/coin-grabber/conservative/use-cases", "src/strategies/legacy-position-reducer/use-cases"],
+  infrastructure: ["src/infrastructure", "src/shared/infrastructure", "src/strategies/coin-grabber/aggressive/infrastructure", "src/strategies/coin-grabber/conservative/infrastructure", "src/strategies/legacy-position-reducer/infrastructure"],
+  bootstrap: ["src/bootstrap", "src/shared/bootstrap", "src/strategies/coin-grabber/aggressive/bootstrap", "src/strategies/coin-grabber/conservative/bootstrap", "src/strategies/legacy-position-reducer/bootstrap"],
 }
 const forbiddenExternalPackages = [
   "@coinzilla/brokers",
@@ -90,5 +90,62 @@ test("Harvester production dependencies follow inward DDD layer direction", asyn
       "Resolve violations by moving the contract inward or injecting a port; do not add allowlist exceptions.",
       JSON.stringify(violations, null, 2),
     ].join("\n"),
+  )
+})
+
+
+test("Harvester strategies and shared modules enforce strategy-first DDD isolation", async () => {
+  const modules = await collectProductionModules({ directory: sourceRoot })
+  const violations = findStrategyBoundaryViolations({
+    modules,
+    sourceRoot: "apps/harvester/src",
+  })
+
+  assert.deepEqual(
+    violations,
+    [],
+    [
+      "Harvester strategy implementations must be isolated bounded contexts:",
+      "- Coin Grabber Aggressive and Conservative and Legacy Position Reducer may not import one another's internals.",
+      "- Shared modules may not depend on strategy implementations.",
+      "- Composition roots may import a strategy only through its public index.js.",
+      "- Each strategy and shared DDD context must follow inward layer dependency direction.",
+      "Resolve violations by moving the capability to its true owner or exposing a minimal public contract; do not add exceptions.",
+      JSON.stringify(violations, null, 2),
+    ].join("\n"),
+  )
+})
+
+
+async function listDirectoryNames(directory) {
+  try {
+    const entries = await readdir(directory, { withFileTypes: true })
+    return entries.map((entry) => entry.name).sort()
+  } catch (error) {
+    if (error?.code === "ENOENT") {
+      return []
+    }
+    throw error
+  }
+}
+
+test("strategy-owned domain and use-case modules do not remain in generic roots", async () => {
+  const legacyDomainStrategyEntries = await listDirectoryNames(
+    path.join(sourceRoot, "domain/strategies"),
+  )
+  const legacyUseCaseStrategyEntries = await listDirectoryNames(
+    path.join(sourceRoot, "use-cases/strategies"),
+  )
+
+  assert.deepEqual(
+    legacyDomainStrategyEntries.filter((name) => name !== "strategy-ids.js" &&
+      name !== "strategy-ids.test.js"),
+    [],
+    "Strategy domain implementations must be owned by src/strategies/<strategy>/domain; only the documented shared-identity compatibility facade may remain.",
+  )
+  assert.deepEqual(
+    legacyUseCaseStrategyEntries,
+    [],
+    "Strategy application workflows and their direct tests must be owned by src/strategies/<strategy>/use-cases, not a generic use-cases/strategies tree.",
   )
 })

@@ -1,0 +1,37 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import {
+  StrategyId,
+  isLegacyPositionReducerStrategyId,
+  normalizeStrategyId,
+} from "./strategy-ids.js"
+
+test("shared StrategyId exposes immutable canonical strategy identities", () => {
+  assert.deepEqual(StrategyId, {
+    COIN_GRABBER: "CG_coinGrabber",
+    COIN_GRABBER_AGGRESSIVE: "GC-aggressive",
+    LEGACY_POSITION_REDUCER: "legacy-position-reducer",
+    RECOVERY_SELLER: "legacy-position-reducer",
+  })
+  assert.equal(Object.isFrozen(StrategyId), true)
+  assert.throws(() => { StrategyId.COIN_GRABBER = "changed" }, TypeError)
+})
+
+test("shared strategy identity normalizes historical LPR aliases", () => {
+  for (const strategyId of ["RS_recoverySeller", "RS", "recovery-seller"]) {
+    assert.equal(normalizeStrategyId({ strategyId }), StrategyId.LEGACY_POSITION_REDUCER)
+    assert.equal(isLegacyPositionReducerStrategyId(strategyId), true)
+  }
+})
+
+test("shared strategy identity preserves unknown non-empty identifiers", () => {
+  assert.equal(normalizeStrategyId({ strategyId: "future-strategy" }), "future-strategy")
+  assert.equal(isLegacyPositionReducerStrategyId("future-strategy"), false)
+})
+
+test("shared strategy identity rejects missing or invalid identifiers", () => {
+  for (const strategyId of [undefined, null, "", "  ", 42]) {
+    assert.throws(() => normalizeStrategyId({ strategyId }), TypeError)
+    assert.equal(isLegacyPositionReducerStrategyId(strategyId), false)
+  }
+})

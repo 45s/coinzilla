@@ -64,7 +64,7 @@ Important startup boundaries:
 5. Legacy configuration establishes an operator-authorized historical basis. It does not prove wallet custody or sellable quantity; current Spot balances and reservations are checked again during planning/authorization.
 6. The current runtime does not restore an LPR cycle from a process-restart/replay contract. That work remains explicitly deferred.
 
-Primary source: [start-harvester.js](../../src/bootstrap/start-harvester.js), [create-legacy-position-reducer-runtime-dispatch.js](../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js), [create-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js).
+Primary source: [start-harvester.js](../../src/bootstrap/start-harvester.js), [create-legacy-position-reducer-runtime-dispatch.js](../../src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js), [create-accounting-workflow.js](../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js).
 
 ## 3. Actual entry points and event triggers
 
@@ -139,7 +139,7 @@ flowchart TD
 
 **Do not draw an LPR BUY-fill or SELL-fill arrow directly into a new BUY/SELL decision.** The inspected LPR order-status handler returns the order/accounting result without `reevaluate: true`. The user-data handler may still resume an already-deferred symbol, but that is conditional and is not the same as every LPR fill triggering a fresh decision.
 
-Sources: [create-market-price-transition-handler.js](../../src/use-cases/create-market-price-transition-handler.js), [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js), [create-user-data-event-transition.js](../../src/use-cases/create-user-data-event-transition.js), [create-user-data-event-handler.js](../../src/bootstrap/user-data/create-user-data-event-handler.js), [order-event-workflow.js](../../src/use-cases/order-event-workflow.js).
+Sources: [create-market-price-transition-handler.js](../../src/use-cases/create-market-price-transition-handler.js), [create-latest-transition-evaluator.js](../../src/shared/bootstrap/create-latest-transition-evaluator.js), [create-user-data-event-transition.js](../../src/use-cases/create-user-data-event-transition.js), [create-user-data-event-handler.js](../../src/bootstrap/user-data/create-user-data-event-handler.js), [order-event-workflow.js](../../src/use-cases/order-event-workflow.js).
 
 ## 4. Shared Trading Engine dispatch
 
@@ -167,7 +167,7 @@ A Conservative **skip** can still be an `ok` result, so an LPR-only market can r
 
 The dispatch supplies the current engine state, market readiness predicates, account snapshot, canonical LPR market metadata, account-wide action authorizer and LPR order submitter. A missing account-wide authorizer is a fail-closed condition and attempts to latch durable STOP.
 
-Sources: [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js), [create-legacy-position-reducer-runtime-dispatch.js](../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js).
+Sources: [create-latest-transition-evaluator.js](../../src/shared/bootstrap/create-latest-transition-evaluator.js), [create-legacy-position-reducer-runtime-dispatch.js](../../src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js).
 
 ## 5. Runtime input and snapshot schema
 
@@ -281,7 +281,7 @@ Lifecycle decisions and order actions are separate concepts:
 - A submitted action carries side-specific purpose plus `strategyId`, `positionId` and `cycleId`. BUY uses `RECOVERY_BUY`; SELL uses `RECOVERY_SELL`.
 - The shared OrderRegistry stores ownership; a symbol or side alone is not sufficient to attribute an order to LPR.
 
-Sources: [create-runtime-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js), [create-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js), [order-callbacks.js](../../src/use-cases/strategies/recovery-seller/order-callbacks.js), [cycle-state.js](../../src/domain/strategies/recovery-seller/cycle-state.js).
+Sources: [create-runtime-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js), [create-accounting-workflow.js](../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js), [order-callbacks.js](../../src/strategies/legacy-position-reducer/use-cases/order-callbacks.js), [cycle-state.js](../../src/strategies/legacy-position-reducer/domain/cycle-state.js).
 
 ## 6. LPR decision policy: SELL first, then BUY when appropriate
 
@@ -365,7 +365,7 @@ When no eligible SELL is submitted, the BUY policy:
 
 The BUY policy creates an intent only. Shared account quote/base balances and concurrent strategy reservations are authorized by the Trading Engine allocator.
 
-Sources: [create-transition-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js), [evaluate-buy-decision.js](../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js), [evaluate-sell-decision.js](../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js), [calculate-sell-plan.js](../../src/domain/strategies/recovery-seller/calculate-sell-plan.js), [calculate-profitability.js](../../src/domain/strategies/recovery-seller/calculate-profitability.js).
+Sources: [create-transition-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js), [evaluate-buy-decision.js](../../src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js), [evaluate-sell-decision.js](../../src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js), [calculate-sell-plan.js](../../src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js), [calculate-profitability.js](../../src/strategies/legacy-position-reducer/domain/calculate-profitability.js).
 
 ## 7. Shared account authorization and order submission
 
@@ -419,7 +419,7 @@ SELL has an additional ordering invariant: durable submission intent is recorded
 
 A generic account-scoped safety blocker continues to block every order side. The LPR-specific STOP contract below must not be implemented by weakening that generic account blocker.
 
-Sources: [create-action-authorizer.js](../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js), [strategy-order-commitments.js](../../src/use-cases/strategy-order-commitments.js), [create-order-submitter.js](../../src/use-cases/strategies/recovery-seller/create-order-submitter.js), [create-submission-gate.js](../../src/use-cases/create-submission-gate.js).
+Sources: [create-action-authorizer.js](../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js), [strategy-order-commitments.js](../../src/use-cases/strategy-order-commitments.js), [create-order-submitter.js](../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js), [create-submission-gate.js](../../src/shared/application/create-submission-gate.js).
 
 ## 8. Fill and terminal SELL reconciliation
 
@@ -463,7 +463,7 @@ Safety boundaries:
 - Missing history, mismatched identity, failed accounting commit or missing durable acknowledgement fails closed; the order-event workflow pauses and attempts to latch durable STOP.
 - The durable fact and actual fill set are the replay boundary for exact-once accounting; a stream event alone is not proof that the whole terminal order has been reconciled.
 
-Sources: [order-event-workflow.js](../../src/use-cases/order-event-workflow.js), [create-user-data-event-transition.js](../../src/use-cases/create-user-data-event-transition.js), [create-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js), [order-callbacks.js](../../src/use-cases/strategies/recovery-seller/order-callbacks.js).
+Sources: [order-event-workflow.js](../../src/use-cases/order-event-workflow.js), [create-user-data-event-transition.js](../../src/use-cases/create-user-data-event-transition.js), [create-accounting-workflow.js](../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js), [order-callbacks.js](../../src/strategies/legacy-position-reducer/use-cases/order-callbacks.js).
 
 ## 9. Recovery-cycle state machine and terminal outcomes
 
@@ -552,30 +552,30 @@ Do **not** weaken the generic account-scoped safety blocker to implement the LPR
 
 Tracked in [#1843](https://github.com/45s/coinzilla/issues/1843).
 
-Sources: [create-runtime-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js), [create-transition-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js), [create-stop-workflow.js](../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js), [stop-decision.js](../../src/domain/strategies/recovery-seller/stop-decision.js), [resolve-stop.js](../../src/use-cases/strategies/recovery-seller/resolve-stop.js), [create-submission-gate.js](../../src/use-cases/create-submission-gate.js).
+Sources: [create-runtime-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js), [create-transition-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js), [create-stop-workflow.js](../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js), [stop-decision.js](../../src/strategies/legacy-position-reducer/domain/stop-decision.js), [resolve-stop.js](../../src/strategies/legacy-position-reducer/use-cases/resolve-stop.js), [create-submission-gate.js](../../src/shared/application/create-submission-gate.js).
 
 ## 11. Source map
 
 | Responsibility | Source |
 |---|---|
 | Process startup, durable STOP restore, runtime composition, legacy initialization | [start-harvester.js](../../src/bootstrap/start-harvester.js) |
-| LPR dispatch factory | [create-legacy-position-reducer-runtime-dispatch.js](../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js) |
+| LPR dispatch factory | [create-legacy-position-reducer-runtime-dispatch.js](../../src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js) |
 | Fresh-price acceptance and normal market trigger | [create-market-price-transition-handler.js](../../src/use-cases/create-market-price-transition-handler.js) |
-| Serialized market-book, deferred-evaluation and public engine entry points | [conservative-trading-engine.js](../../src/use-cases/conservative-trading-engine.js) |
-| Conservative-first / LPR-second shared dispatch | [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js) |
-| Fresh price, pair config, metadata and runtime readiness snapshot | [create-runtime-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js) |
-| SELL-first / BUY-fallback composition | [create-transition-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js) |
-| BUY policy | [evaluate-buy-decision.js](../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js) |
-| SELL policy and order-type/fee-role selection | [evaluate-sell-decision.js](../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js) |
-| Mixed SELL quantity, allocation, fee and minimum-price planning | [calculate-sell-plan.js](../../src/domain/strategies/recovery-seller/calculate-sell-plan.js) |
-| Actual recovery / legacy / combined profitability gates | [calculate-profitability.js](../../src/domain/strategies/recovery-seller/calculate-profitability.js) |
-| Shared account quote/base authorization | [create-action-authorizer.js](../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js) |
-| Durable submission intent, sole-SELL reservation and broker submission | [create-order-submitter.js](../../src/use-cases/strategies/recovery-seller/create-order-submitter.js) |
-| Ownership callbacks and pending-order registration | [order-callbacks.js](../../src/use-cases/strategies/recovery-seller/order-callbacks.js) |
+| Serialized market-book, deferred-evaluation and public engine entry points | [conservative-trading-engine.js](../../src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js) |
+| Conservative-first / LPR-second shared dispatch | [create-latest-transition-evaluator.js](../../src/shared/bootstrap/create-latest-transition-evaluator.js) |
+| Fresh price, pair config, metadata and runtime readiness snapshot | [create-runtime-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js) |
+| SELL-first / BUY-fallback composition | [create-transition-evaluator.js](../../src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js) |
+| BUY policy | [evaluate-buy-decision.js](../../src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js) |
+| SELL policy and order-type/fee-role selection | [evaluate-sell-decision.js](../../src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js) |
+| Mixed SELL quantity, allocation, fee and minimum-price planning | [calculate-sell-plan.js](../../src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js) |
+| Actual recovery / legacy / combined profitability gates | [calculate-profitability.js](../../src/strategies/legacy-position-reducer/domain/calculate-profitability.js) |
+| Shared account quote/base authorization | [create-action-authorizer.js](../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js) |
+| Durable submission intent, sole-SELL reservation and broker submission | [create-order-submitter.js](../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js) |
+| Ownership callbacks and pending-order registration | [order-callbacks.js](../../src/strategies/legacy-position-reducer/use-cases/order-callbacks.js) |
 | Terminal order fill-history reconciliation and LPR STOP on reconciliation failure | [order-event-workflow.js](../../src/use-cases/order-event-workflow.js) |
-| Shared LPR Portfolio/legacy/cycle accounting | [create-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js) |
-| Durable STOP restore/latch and internal resolver | [create-stop-workflow.js](../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js), [resolve-stop.js](../../src/use-cases/strategies/recovery-seller/resolve-stop.js) |
-| Final shared order admission gate | [create-submission-gate.js](../../src/use-cases/create-submission-gate.js) |
+| Shared LPR Portfolio/legacy/cycle accounting | [create-accounting-workflow.js](../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js) |
+| Durable STOP restore/latch and internal resolver | [create-stop-workflow.js](../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js), [resolve-stop.js](../../src/strategies/legacy-position-reducer/use-cases/resolve-stop.js) |
+| Final shared order admission gate | [create-submission-gate.js](../../src/shared/application/create-submission-gate.js) |
 | Global LPR enabled flag | [legacy-position-reducer.js](../../config/strategies/legacy-position-reducer.js) |
 | Per-market LPR route map | [legacy-position-reducer.js](../../legacy-position-reducer.js) |
 

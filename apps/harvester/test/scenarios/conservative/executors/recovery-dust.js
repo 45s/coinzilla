@@ -9,7 +9,7 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { createConservativePortfolioWorkflow } from "../../../../test-support/conservative-portfolio-workflow.js"
-import { recordRecoveryCycleCompleted } from "../../../../src/use-cases/record-recovery-cycle-completed.js"
+import { recordRecoveryCycleCompleted } from "../../../../src/strategies/coin-grabber/conservative/index.js"
 
 const STRATEGY_ID = "CG-conservative"
 const BASE_ASSET = new Asset({

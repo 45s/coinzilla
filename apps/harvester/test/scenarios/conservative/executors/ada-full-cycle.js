@@ -9,22 +9,25 @@ import {
   TradingRules,
 } from "@coinzilla/entities"
 import { compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
-import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
-import { conservativeStrategyPolicy } from "../../../../src/domain/strategies/conservative/strategy-policy.js"
-import { evaluateConservativeStrategy } from "../../../../src/domain/strategies/conservative/strategy.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
+import {
+  conservativeStrategyPolicy,
+  evaluateConservativeStrategy,
+  recordRecoveryCycleCompleted,
+  recordRecoveryCycleNotCompleted,
+} from "../../../../src/strategies/coin-grabber/conservative/index.js"
+import { createHarvesterTradingEngine as createHarvesterTradingEngineFactory } from "../../../../src/shared/bootstrap/create-harvester-trading-engine.js"
 import { resolveBinanceProviderIdentity } from "../../../../src/domain/provider-identity.js"
 import { createAccountRuntimeRegistry } from "../../../../src/application/providers/account-runtime-registry.js"
 import { createConservativePortfolioWorkflow } from "../../../../test-support/conservative-portfolio-workflow.js"
 import { createHarnessBroker } from "../../../../test-support/conservative-trading-engine-harness.js"
 import {
   createOperationalStateCallbacks,
-  createHarvesterTradingEngine,
+  createHarvesterTradingEngine as composeHarvesterTradingEngine,
 } from "../../../../src/bootstrap/harvester-runtime-setup.js"
+import { createLatestTransitionEvaluator } from "../../../../src/shared/bootstrap/create-latest-transition-evaluator.js"
 import { createUserDataEventHandler } from "../../../../src/bootstrap/user-data/create-user-data-event-handler.js"
-import { makeConservativeTradingEngine } from "../../../../src/use-cases/conservative-trading-engine.js"
 import { recordExecutionFill } from "../../../../src/use-cases/record-execution-fill.js"
-import { recordRecoveryCycleCompleted } from "../../../../src/use-cases/record-recovery-cycle-completed.js"
-import { recordRecoveryCycleNotCompleted } from "../../../../src/use-cases/record-recovery-cycle-not-completed.js"
 import { recordOrderSubmissionIntent } from "../../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../../src/use-cases/record-order-submission-outcome.js"
 import { recordOrderCancellationIntent } from "../../../../src/use-cases/record-order-cancellation-intent.js"
@@ -33,6 +36,7 @@ import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../..
 import { recordProcessStarted } from "../../../../src/use-cases/record-process-started.js"
 import { recordConfigurationBaseline } from "../../../../src/use-cases/record-configuration-baseline.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
@@ -54,6 +58,7 @@ const MARKET = new Market({
   quoteAsset: QUOTE_ASSET,
 })
 const NOW = 1_800_000_000_000
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const MIN_PROFIT = "0.05"
 const PAIR_CONFIG = Object.freeze({
   enabled: true,
@@ -329,6 +334,7 @@ function createEventPublisher() {
 function createRuntimeCallbacks({ store }) {
   return createOperationalStateCallbacks({
     operationalStateStore: store,
+    validateStrategySubmissionOwnership,
     recordExecutionFill,
     recordRecoveryCycleCompleted,
     recordRecoveryCycleNotCompleted,
@@ -373,8 +379,9 @@ function createBrokerState({ providerIdentity }) {
 }
 
 function createEngine({ accountRuntime, workflow, brokerState, eventPublisher, callbacks, userDataState, accountSnapshotManagerRef }) {
-  return createHarvesterTradingEngine({
-    makeConservativeTradingEngine,
+  return composeHarvesterTradingEngine({
+    createHarvesterTradingEngine: createHarvesterTradingEngineFactory,
+    createLatestTransitionEvaluator,
     broker: brokerState.broker,
     conservativeStrategyPolicy,
     eventPublisher,
@@ -1069,7 +1076,10 @@ async function calculateCompletionProjection({ store, buyFill, sellFill }) {
   }
   const restartedStore = createScenarioOperationalStateStore({ backing: store.backing })
   const restartedRecords = await readOperationalStateRecords({ store: restartedStore })
-  const projected = projectHarvesterOperationalState({ records: restartedRecords })
+  const projected = projectHarvesterOperationalState({
+    records: restartedRecords,
+    validateStrategySubmissionOwnership,
+  })
   if (projected?.ok !== true) {
     throw projected?.errors?.[0] ?? new Error("Fresh production projection rejected the ADA recovery facts")
   }

@@ -1,6 +1,6 @@
 import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
 import { MARKET_DATA_MAX_AGE_MS } from "../../domain/market/is-market-data-fresh.js"
-import { isLegacyPositionReducerStrategyId } from "../../domain/strategies/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId } from "../../shared/domain/strategy-ids.js"
 import { connectBroker } from "../broker/connect-broker.js"
 import { createHarvesterUserDataState, getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
 

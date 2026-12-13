@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import test from "node:test"
 
 import { conservativeScenarioRegistry } from "../conservative/registry/index.js"
-import { recoverySellerScenarioRegistry } from "../recovery-seller/registry/index.js"
+import { legacyPositionReducerScenarioRegistry } from "../legacy-position-reducer/registry/index.js"
 
 const scenarioRoot = join(dirname(fileURLToPath(import.meta.url)), "..")
 const packagePath = new URL("../../../package.json", import.meta.url)
@@ -65,11 +65,18 @@ async function assertScenarioExecutionContract({ scenarioPath, executionPath, st
   )
 }
 
+test("LPR scenario definitions use the canonical strategy-owned directory", () => {
+  assert.equal(existsSync(join(scenarioRoot, "recovery-seller")), false,
+    "The obsolete Recovery Seller scenario namespace must not remain after the LPR migration.")
+  assert.equal(existsSync(join(scenarioRoot, "legacy-position-reducer")), true,
+    "Legacy Position Reducer scenarios must live under their canonical strategy namespace.")
+})
+
 test("every canonical business scenario has a sibling HSR execution or explicit blocked-readiness test", async () => {
   const strategyRoots = [
     {
-      name: "Recovery Seller",
-      directory: join(scenarioRoot, "recovery-seller"),
+      name: "Legacy Position Reducer",
+      directory: join(scenarioRoot, "legacy-position-reducer"),
       expectedCount: 82,
     },
     {
@@ -101,13 +108,13 @@ test("every canonical business scenario has a sibling HSR execution or explicit 
     }
   }
 
-  assert.equal(recoverySellerScenarioRegistry.length, 82)
+  assert.equal(legacyPositionReducerScenarioRegistry.length, 82)
   assert.equal(conservativeScenarioRegistry.length, 23)
 })
 
 test("strategy registries recursively discover per-case definitions without manual test-list edits", async () => {
-  const recoverySellerRegistrySource = await readFile(
-    new URL("../recovery-seller/registry/index.js", import.meta.url),
+  const legacyPositionReducerRegistrySource = await readFile(
+    new URL("../legacy-position-reducer/registry/index.js", import.meta.url),
     "utf8",
   )
   const conservativeRegistrySource = await readFile(
@@ -117,12 +124,12 @@ test("strategy registries recursively discover per-case definitions without manu
   const packageJson = JSON.parse(await readFile(packagePath, "utf8"))
   const executionDiscoverySource = await readFile(executionDiscoveryPath, "utf8")
   const { targetedTestFiles } = packageJson.config
-  const recoverySellerScenarioSupport = await readdir(
-    join(scenarioRoot, "recovery-seller", "scenarios"),
+  const legacyPositionReducerScenarioSupport = await readdir(
+    join(scenarioRoot, "legacy-position-reducer", "scenarios"),
     { withFileTypes: true },
   )
 
-  assert.match(recoverySellerRegistrySource, /discoverScenarioDefinitions/)
+  assert.match(legacyPositionReducerRegistrySource, /discoverScenarioDefinitions/)
   assert.match(conservativeRegistrySource, /discoverScenarioDefinitions/)
   assert.doesNotMatch(
     conservativeRegistrySource,
@@ -130,12 +137,12 @@ test("strategy registries recursively discover per-case definitions without manu
     "The Conservative registry must not maintain a manual category-index import list.",
   )
   assert.ok(
-    recoverySellerScenarioSupport.every((entry) => entry.isFile() && entry.name.endsWith("-factory.js")),
-    "Recovery Seller scenario support may contain shared factories, not duplicate category scenario arrays.",
+    legacyPositionReducerScenarioSupport.every((entry) => entry.isFile() && entry.name.endsWith("-factory.js")),
+    "Legacy Position Reducer scenario support may contain shared factories, not duplicate category scenario arrays.",
   )
   assert.ok(
-    recoverySellerScenarioRegistry.some(({ id }) => id === "RS-005-016"),
-    "The shared registry must discover the per-case Recovery Seller definition for DSR and HSR.",
+    legacyPositionReducerScenarioRegistry.some(({ id }) => id === "RS-005-016"),
+    "The shared registry must discover the per-case Legacy Position Reducer definition for DSR and HSR.",
   )
   assert.ok(
     conservativeScenarioRegistry.some(({ id }) => id === "CON-ACCOUNTING-001"),

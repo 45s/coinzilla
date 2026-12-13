@@ -53,7 +53,7 @@ test("preserves the live account OrderRegistry accessor in the Conservative engi
   })
 
   const engineOptions = createHarvesterTradingEngine({
-    makeConservativeTradingEngine: (options) => options,
+    createHarvesterTradingEngine: (options) => options,
     recoveredState,
     candleHistoryService: {
       getSnapshot: () => undefined,
@@ -85,10 +85,86 @@ test("preserves the live account OrderRegistry accessor in the Conservative engi
   )
 })
 
+test("forwards the public LPR action-authorizer factory into the Conservative engine composition", () => {
+  const createLegacyPositionReducerActionAuthorizer = () => () => ({ ok: true })
+  const engineOptions = createHarvesterTradingEngine({
+    createHarvesterTradingEngine: (options) => options,
+    createLegacyPositionReducerActionAuthorizer,
+    recoveredState: {},
+    candleHistoryService: { getSnapshot: () => undefined },
+    userDataState: { ready: true },
+    accountSnapshotManagerRef: { current: { hasUnownedOpenOrdersForSymbol: () => false } },
+  })
+  assert.equal(engineOptions.createLegacyPositionReducerActionAuthorizer, createLegacyPositionReducerActionAuthorizer)
+})
+
+test("forwards the public LPR order-submitter factory into the Conservative engine composition", () => {
+  const createLegacyPositionReducerOrderSubmitter = () => async () => ({ ok: true })
+  const engineOptions = createHarvesterTradingEngine({
+    createHarvesterTradingEngine: (options) => options,
+    createLegacyPositionReducerOrderSubmitter,
+    recoveredState: {},
+    candleHistoryService: { getSnapshot: () => undefined },
+    userDataState: { ready: true },
+    accountSnapshotManagerRef: { current: { hasUnownedOpenOrdersForSymbol: () => false } },
+  })
+  assert.equal(engineOptions.createLegacyPositionReducerOrderSubmitter, createLegacyPositionReducerOrderSubmitter)
+})
+
+test("does not compose a volatility snapshot capability when candle history is unavailable", () => {
+  const engineOptions = createHarvesterTradingEngine({
+    createHarvesterTradingEngine: (options) => options,
+    recoveredState: {},
+    userDataState: {
+      ready: true,
+    },
+    accountSnapshotManagerRef: {
+      current: {
+        hasUnownedOpenOrdersForSymbol: () => false,
+      },
+    },
+  })
+
+  assert.equal(
+    engineOptions.getVolatilityData,
+    undefined,
+    "Without a candle-history service the engine must not advertise volatility protection as an available runtime capability.",
+  )
+})
+
+test("composes the volatility snapshot reader from the available candle-history service", () => {
+  const snapshots = []
+  const candleHistoryService = {
+    getSnapshot: ({ symbol }) => {
+      snapshots.push(symbol)
+      return { status: { isReady: true } }
+    },
+  }
+  const engineOptions = createHarvesterTradingEngine({
+    createHarvesterTradingEngine: (options) => options,
+    recoveredState: {},
+    candleHistoryService,
+    userDataState: {
+      ready: true,
+    },
+    accountSnapshotManagerRef: {
+      current: {
+        hasUnownedOpenOrdersForSymbol: () => false,
+      },
+    },
+  })
+
+  assert.deepEqual(
+    engineOptions.getVolatilityData({ symbol: "DOGEUSDT" }),
+    { status: { isReady: true } },
+  )
+  assert.deepEqual(snapshots, ["DOGEUSDT"])
+})
+
 test("forwards the injected runtime clock to the Conservative engine", () => {
   const now = () => 1_800_000_000_000
   const engineOptions = createHarvesterTradingEngine({
-    makeConservativeTradingEngine: (options) => options,
+    createHarvesterTradingEngine: (options) => options,
     recoveredState: {},
     now,
     candleHistoryService: {
@@ -134,7 +210,7 @@ test("forwards the GC accounting workflow into the composed trading engine", () 
   const updateAggressiveTradingAccounting = async () => ({ ok: true })
   const transitionAggressiveGridState = async () => ({})
   const engine = createHarvesterTradingEngine({
-    makeConservativeTradingEngine: (options) => options,
+    createHarvesterTradingEngine: (options) => options,
     updateAggressiveTradingAccounting,
     transitionAggressiveGridState,
     userDataState: {
@@ -198,7 +274,7 @@ test("allows GC composition only after explicit acceptance", () => {
 test("blocks the composed trading engine before broker composition when GC acceptance is incomplete", () => {
   let engineCreated = false
   assert.throws(() => createHarvesterTradingEngine({
-    makeConservativeTradingEngine: () => {
+    createHarvesterTradingEngine: () => {
       engineCreated = true
       return {}
     },
@@ -210,4 +286,27 @@ test("blocks the composed trading engine before broker composition when GC accep
     aggressiveAcceptanceComplete: false,
   }), /GC-aggressive remains disabled/)
   assert.equal(engineCreated, false)
+})
+
+test("preserves the injected strategy pause notification callback", async () => {
+  let notifiedPause = null
+  const engine = createHarvesterTradingEngine({
+    createHarvesterTradingEngine: (options) => options,
+    onPause: async (pause) => {
+      notifiedPause = pause
+    },
+    recoveredState: {},
+    candleHistoryService: { getSnapshot: () => undefined },
+    userDataState: { ready: true },
+    accountSnapshotManagerRef: { current: { hasUnownedOpenOrdersForSymbol: () => false } },
+    logger: {},
+  })
+
+  const pause = {
+    symbol: "DOGEUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+    error: new Error("forced strategy evaluation failure"),
+  }
+  await engine.onPause(pause)
+  assert.equal(notifiedPause, pause)
 })

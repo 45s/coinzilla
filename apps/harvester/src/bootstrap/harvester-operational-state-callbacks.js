@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 
 function createLegacyPositionReducerMixedSellReconciledCallback({ store,
   recordLegacyPositionReducerMixedSellReconciled } = {}) {
@@ -62,17 +63,21 @@ function createRecoveryCycleNotCompletedCallback({ store,
 }
 
 function createSubmissionIntentCallback({ store,
-  recordOrderSubmissionIntent } = {}) {
+  recordOrderSubmissionIntent,
+  validateStrategySubmissionOwnership,
+} = {}) {
   return store ? ({ order,
   purpose,
   ownership }) => recordOrderSubmissionIntent({ operationalStateStore: store,
     order,
     purpose,
-    ownership }) : undefined
+    ownership,
+    validateStrategySubmissionOwnership }) : undefined
 }
 
 function createSubmissionOutcomeCallback({ store,
-  recordOrderSubmissionOutcome } = {}) {
+  recordOrderSubmissionOutcome,
+  validateStrategySubmissionOwnership } = {}) {
   return store
     ? ({ order,
   outcome,
@@ -81,7 +86,8 @@ function createSubmissionOutcomeCallback({ store,
       order,
       outcome,
       purpose,
-      ownership })
+      ownership,
+      validateStrategySubmissionOwnership })
     : undefined
 }
 
@@ -150,6 +156,9 @@ function createCancellationOutcomeCallback({ store,
 
 export function createOperationalStateCallbacks(dependencies = {}) {
   const { operationalStateStore: store } = dependencies
+  // Match production's fail-closed strategy ownership validation when a test adapter omits an explicit validator.
+  const validateStrategySubmissionOwnership =
+    dependencies.validateStrategySubmissionOwnership ?? createHarvesterStrategySubmissionOwnershipValidator()
   const sequence = { value: 0 }
   return {
     onOperationalStateExecutionFill: createExecutionFillCallback({ store,
@@ -163,9 +172,11 @@ export function createOperationalStateCallbacks(dependencies = {}) {
     onOperationalStateRecoveryCycleNotCompleted: createRecoveryCycleNotCompletedCallback({ store,
       recordRecoveryCycleNotCompleted: dependencies.recordRecoveryCycleNotCompleted }),
     onOperationalStateSubmissionIntent: createSubmissionIntentCallback({ store,
-      recordOrderSubmissionIntent: dependencies.recordOrderSubmissionIntent }),
+      recordOrderSubmissionIntent: dependencies.recordOrderSubmissionIntent,
+      validateStrategySubmissionOwnership }),
     onOperationalStateSubmissionOutcome: createSubmissionOutcomeCallback({ store,
-      recordOrderSubmissionOutcome: dependencies.recordOrderSubmissionOutcome }),
+      recordOrderSubmissionOutcome: dependencies.recordOrderSubmissionOutcome,
+      validateStrategySubmissionOwnership }),
     onOperationalStateCancellationIntent: createCancellationIntentCallback({ store,
       recordOrderCancellationIntent: dependencies.recordOrderCancellationIntent }),
     onOperationalStateStrategyMarketPaused: createStrategyMarketPausedCallback({ store,

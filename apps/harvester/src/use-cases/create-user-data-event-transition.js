@@ -23,7 +23,6 @@ import {
 } from "../application/events/lifecycle-event-dtos.js"
 import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
 import { failureResult, withFailure } from "./recovery-failure.js"
-import { handleLegacyPositionReducerOrderStatus } from "./strategies/recovery-seller/create-order-event-workflow.js"
 
 function hasCurrentProcessOrderIdentity({
   isCurrentProcessClientOrderId,
@@ -288,22 +287,29 @@ async function reconcileEventFills({ dependencies, order, event, terminalFillsRe
   return null
 }
 
-function logStaleCancellationAfterFill({ dependencies, order, state } = {}) {
+function handleStaleCancellationAfterFill({ dependencies, order, state } = {}) {
   if (order.status !== "CANCELED") {
-    return
+    return null
   }
   const reconciledOrder = getRegisteredOrder({
     registry: state.registry,
     order,
   })
-  if (reconciledOrder?.status === "FILLED") {
-    logOrderLifecycle({
-      logger: dependencies.logger,
-      order: reconciledOrder,
-      status: "STALE_CANCEL_IGNORED",
-      method: "system",
-    })
+  if (reconciledOrder?.status !== "FILLED") {
+    return null
   }
+  logOrderLifecycle({
+    logger: dependencies.logger,
+    order: reconciledOrder,
+    status: "STALE_CANCEL_IGNORED",
+    method: "system",
+  })
+  return toResult({
+    data: {
+      ignored: true,
+      staleCancellationAfterFill: true,
+    },
+  })
 }
 
 async function replaceDuplicateStaleSell({ dependencies, order, symbol, recoveryMode } = {}) {
@@ -365,12 +371,15 @@ async function handleDuplicateOrStaleUpdate({
   if (!update.duplicate && !update.stale) {
     return null
   }
-  if (update.stale && order.status === "CANCELED") {
-    logStaleCancellationAfterFill({
+  if (update.stale) {
+    const staleCancellation = handleStaleCancellationAfterFill({
       dependencies,
       order,
       state,
     })
+    if (staleCancellation) {
+      return staleCancellation
+    }
   }
   const isUnprocessedFill = order.status === "FILLED" &&
     !state.completedOrderTransitions.has(order.clientOrderId)
@@ -381,10 +390,11 @@ async function handleDuplicateOrStaleUpdate({
     registry: state.registry,
     order,
   }) ?? order
-  if (event.executionType === "TRADE") {
+  const terminalOrder = ["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status)
+  if (event.executionType === "TRADE" || terminalOrder) {
     const fillResult = await reconcileEventFills({
       dependencies,
-      order: registeredOrder,
+      order: terminalOrder ? order : registeredOrder,
       event,
       terminalFillsReconciled: false,
     })
@@ -817,14 +827,22 @@ async function handleSellFilled({ dependencies, order, symbol, recoveryMode } = 
 }
 
 async function handleOrderStatus({ dependencies, order, symbol, recoveryMode } = {}) {
-  const legacyPositionReducerResult = await handleLegacyPositionReducerOrderStatus({
+  const ownership = dependencies.state.registry.getOwnership?.({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    marketId: order.market.id,
+  })
+  if (ownership?.strategyId && typeof dependencies.handleStrategyOrderStatus !== "function") {
+    throw new TypeError("Strategy-owned order status requires an injected public strategy handler")
+  }
+  const strategyResult = await dependencies.handleStrategyOrderStatus?.({
     dependencies,
     order,
     symbol,
     recoveryMode,
   })
-  if (legacyPositionReducerResult) {
-    return legacyPositionReducerResult
+  if (strategyResult) {
+    return strategyResult
   }
   const handlers = [
     handleOpenSellReplacement,

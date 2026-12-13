@@ -1,6 +1,5 @@
 import { addDecimal, assertDecimalString, compareDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId, normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
-import { validateLegacyPositionReducerSubmissionOwnership } from "../../domain/orders/recovery-seller-submission-ownership.js"
+import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 const EVENT = Object.freeze({
   STARTED: "harvester.started",
@@ -125,7 +124,7 @@ right: mapped.minimumNotional }) >= 0)) {
   return mapped
 }
 
-function requireJournalOrderOwnership({ data } = {}) {
+function requireJournalOrderOwnership({ data, validateStrategySubmissionOwnership } = {}) {
   const purpose = data.purpose ?? null
   const hasOwnership = ["strategyId", "positionId", "cycleId"].some(
     (field) => data[field] !== undefined
@@ -136,20 +135,32 @@ function requireJournalOrderOwnership({ data } = {}) {
         positionId: data.positionId,
         cycleId: data.cycleId,
         purpose,
+        ...(data.clientOrderId === undefined ? {} : { clientOrderId: data.clientOrderId }),
+        ...(data.brokerOrderId === undefined ? {} : { brokerOrderId: data.brokerOrderId }),
       }
     : undefined
-  const normalized = validateLegacyPositionReducerSubmissionOwnership({
-    order: { side: data.side },
-    purpose,
-    ownership,
-  })
+  let normalized
+  if (purpose !== null || ownership !== undefined) {
+    if (typeof validateStrategySubmissionOwnership !== "function") {
+      throw new TypeError("Journal order and fill ownership requires an injected strategy validator")
+    }
+    normalized = validateStrategySubmissionOwnership({
+      order: {
+        side: data.side,
+        clientOrderId: data.clientOrderId,
+        brokerOrderId: data.brokerOrderId,
+      },
+      purpose,
+      ownership,
+    })
+  }
   return {
     purpose,
     ...(normalized ?? {}),
   }
 }
 
-function requireOrderIntent({ data }) {
+function requireOrderIntent({ data, validateStrategySubmissionOwnership }) {
   const clientOrderId = requireString({ value: data.clientOrderId,
 field: "clientOrderId" })
   const providerFields = ["providerInstanceId", "providerType", "accountId"]
@@ -167,13 +178,20 @@ field: "symbol" })
   if (!ORDER_SIDES.has(data.side)) {throw new TypeError("order side must be BUY or SELL")}
   const type = requireString({ value: data.type,
 field: "type" })
-  const price = requireDecimal({ value: data.price,
-field: "price",
-positive: true })
-  const quantity = requireDecimal({ value: data.quantity,
-field: "quantity",
-positive: true })
-  const ownership = requireJournalOrderOwnership({ data })
+  const price = requireDecimal({
+    value: data.price,
+    field: "price",
+    positive: true,
+  })
+  const quantity = requireDecimal({
+    value: data.quantity,
+    field: "quantity",
+    positive: true,
+  })
+  const ownership = requireJournalOrderOwnership({
+    data,
+    validateStrategySubmissionOwnership,
+  })
   return {
     clientOrderId,
     ...providerIdentity,
@@ -204,7 +222,7 @@ function assertSameIntent({ current, next }) {
   }
 }
 
-function requireFillIdentity({ data }) {
+function requireFillIdentity({ data, validateStrategySubmissionOwnership }) {
   const fillId = requireString({
     value: data.fillId,
     field: "fillId",
@@ -238,7 +256,10 @@ function requireFillIdentity({ data }) {
     providerType: data.providerType,
     accountId: data.accountId,
   } : {}
-  const ownership = requireJournalOrderOwnership({ data })
+  const ownership = requireJournalOrderOwnership({
+    data,
+    validateStrategySubmissionOwnership,
+  })
   return {
     fillId,
     tradeId,
@@ -285,8 +306,11 @@ function requireFillCommissions({ data }) {
   }))
 }
 
-function requireFill({ data }) {
-  const identity = requireFillIdentity({ data })
+function requireFill({ data, validateStrategySubmissionOwnership }) {
+  const identity = requireFillIdentity({
+    data,
+    validateStrategySubmissionOwnership,
+  })
   const symbol = requireString({
     value: data.symbol,
     field: "symbol",
@@ -370,8 +394,9 @@ const SAFETY_BLOCKER_EVENTS = new Set([
   EVENT.EXECUTION_ACCOUNTING_FAILED,
 ])
 
-function createProjectionState() {
+function createProjectionState({ validateStrategySubmissionOwnership } = {}) {
   return {
+    validateStrategySubmissionOwnership,
     ordersByClientId: new Map(),
     clientIdByBrokerId: new Map(),
     fillsById: new Map(),
@@ -404,6 +429,7 @@ function getOrCreateProjectionSession({ state, fileName }) {
     fileName,
     started: false,
     tradingEnabled: false,
+    strategyMode: undefined,
     hasTradingActivity: false,
     stoppedOutcome: undefined,
     hasCompleteClosingSnapshot: false,
@@ -423,8 +449,13 @@ function handleSessionLifecycleEvent({ name, data, session }) {
     if (typeof data.tradingEnabled !== "boolean") {
       throw new TypeError("harvester.started tradingEnabled must be boolean")
     }
+    if (data.strategyMode !== undefined &&
+        (typeof data.strategyMode !== "string" || !data.strategyMode.trim())) {
+      throw new TypeError("harvester.started strategyMode must be a non-empty string when supplied")
+    }
     session.started = true
     session.tradingEnabled = data.tradingEnabled
+    session.strategyMode = data.strategyMode
     return true
   }
   if (name === EVENT.STOPPED) {
@@ -719,7 +750,10 @@ state })
 }
 
 function handleSubmissionRequestedEvent({ data, sequence, state }) {
-  const intent = requireOrderIntent({ data })
+  const intent = requireOrderIntent({
+    data,
+    validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership,
+  })
   if (data.status !== "PENDING") {
     throw new Error("Submission intent must record PENDING status")
   }
@@ -754,14 +788,19 @@ next: intent })
 }
 
 function handleSubmittedEvent({ data, name, state }) {
-  const intent = requireOrderIntent({ data })
+  const intent = requireOrderIntent({
+    data,
+    validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership,
+  })
   const order = requireProjectedOrder({
     state,
     clientOrderId: intent.clientOrderId,
     eventName: name,
   })
-  assertSameIntent({ current: order,
-next: intent })
+  assertSameIntent({
+    current: order,
+    next: intent,
+  })
   const brokerOrderId = requireString({ value: data.brokerOrderId,
 field: "brokerOrderId" })
   const status = requireString({ value: data.status,
@@ -787,14 +826,19 @@ field: "status" })
 function handleSubmissionFailedEvent({ data, name, state }) {
   const clientOrderId = requireString({ value: data.clientOrderId,
 field: "clientOrderId" })
-  const order = requireProjectedOrder({ state,
-clientOrderId,
-eventName: name })
+  const order = requireProjectedOrder({
+    state,
+    clientOrderId,
+    eventName: name,
+  })
   const intent = requireOrderIntent({
-    data: { ...data,
-price: order.price,
-quantity: order.quantity,
-type: order.type },
+    data: {
+      ...data,
+      price: order.price,
+      quantity: order.quantity,
+      type: order.type,
+    },
+    validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership,
   })
   assertSameIntent({ current: order,
 next: intent })
@@ -1073,12 +1117,20 @@ sequence })
 }
 
 function handleFillAppliedEvent({ data, sequence, state }) {
-  const fill = requireFill({ data })
-  const order = resolveFillOrder({ fill,
-state })
-  const fingerprint = fillFingerprint({ fill })
-  if (!assertUniqueAppliedFill({ fill,
-fingerprint,
+  const fill = requireFill({
+    data,
+    validateStrategySubmissionOwnership: state.validateStrategySubmissionOwnership,
+  })
+  const order = resolveFillOrder({
+    fill,
+    state,
+  })
+  const fingerprint = fillFingerprint({
+    fill,
+  })
+  if (!assertUniqueAppliedFill({
+    fill,
+    fingerprint,
 state })) {
     return
   }
@@ -1448,12 +1500,12 @@ reason }))
  * This does not open the trading gate: every projected order still requires
  * canonical exchange reconciliation before it can be restored as actionable.
  */
-export function projectHarvesterJournalRecovery({ records } = {}) {
+export function projectHarvesterJournalRecovery({ records, validateStrategySubmissionOwnership } = {}) {
   try {
     if (!Array.isArray(records)) {
       throw new TypeError("Harvester Journal recovery records must be an array")
     }
-    const state = createProjectionState()
+    const state = createProjectionState({ validateStrategySubmissionOwnership })
     for (const [sequence, record] of records.entries()) {
       processJournalRecoveryRecord({ record,
 sequence,

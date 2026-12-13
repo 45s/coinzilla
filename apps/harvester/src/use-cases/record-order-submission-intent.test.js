@@ -5,8 +5,24 @@ import { createFileOperationalStateStore } from "../infrastructure/operational-s
 import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { recordOrderSubmissionIntent } from "./record-order-submission-intent.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+
+function recordIntent(options = {}) {
+  return recordOrderSubmissionIntent({
+    ...options,
+    ownership: options.ownership ?? (options.purpose === null || options.purpose === undefined ? undefined : {
+      strategyId: StrategyId.COIN_GRABBER,
+      positionId: "position:order-intent-test",
+      purpose: options.purpose,
+    }),
+    validateStrategySubmissionOwnership,
+  })
+}
 
 const baseAsset = new Asset({ id: "binance:DOGE",
 code: "DOGE" })
@@ -41,6 +57,8 @@ force: true }))
     directory,
     runtimeSessionId: "order-intent-test",
     now: () => new Date("2026-11-12T00:00:00.000Z"),
+    validateStrategySubmissionOwnership,
+    strategyFactValidators: createHarvesterStrategyFactValidators(),
   })
   await store.initialize()
   return store
@@ -48,12 +66,12 @@ force: true }))
 
 test("records the canonical immutable order intent and requires a durable append acknowledgement", async (t) => {
   const operationalStateStore = await createStore(t)
-  const result = await recordOrderSubmissionIntent({
+  const result = await recordIntent({
     operationalStateStore,
     order,
     purpose: "RECOVERY_BUY",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       purpose: "RECOVERY_BUY",
       cycleId: "rs-cycle-1",
@@ -79,14 +97,33 @@ test("records the canonical immutable order intent and requires a durable append
     price: "0.099",
     quantity: "100",
     purpose: "RECOVERY_BUY",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-1",
     cycleId: "rs-cycle-1",
   }, "The fact must preserve canonical market/order identities, exact decimal strings, and strategy purpose.")
 })
 
-test("rejects a successful-shaped append that does not confirm durable commitment", async () => {
+test("fails closed for strategy-owned intents when the composed ownership validator is absent", async (t) => {
+  const operationalStateStore = await createStore(t)
   const result = await recordOrderSubmissionIntent({
+    operationalStateStore,
+    order,
+    purpose: "RECOVERY_BUY",
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "lpr-position-no-validator",
+      purpose: "RECOVERY_BUY",
+      cycleId: "lpr-cycle-no-validator",
+    },
+  })
+
+  assert.equal(result.ok, false)
+  const records = await operationalStateStore.readAll()
+  assert.equal(records.data.records.some((record) => record.factType === "ORDER_SUBMISSION_INTENT"), false)
+})
+
+test("rejects a successful-shaped append that does not confirm durable commitment", async () => {
+  const result = await recordIntent({
     operationalStateStore: { append: async () => ({ ok: true,
 data: { durable: false } }) },
     order,
@@ -102,12 +139,12 @@ test("rejects non-canonical orders and unsupported strategy purposes before appe
   const operationalStateStore = { append: async () => { appendCalls += 1; return { ok: true,
 data: { durable: true } } } }
 
-  const invalidOrder = await recordOrderSubmissionIntent({
+  const invalidOrder = await recordIntent({
     operationalStateStore,
     order: { ...order },
     purpose: null,
   })
-  const invalidPurpose = await recordOrderSubmissionIntent({
+  const invalidPurpose = await recordIntent({
     operationalStateStore,
     order,
     purpose: "UNRECOGNIZED_PURPOSE",
@@ -184,7 +221,7 @@ const makeLegacyOrder = () => new CanonicalOrder({
 test("fails closed for legacy pending orders without recorded provider provenance", async () => {
   let appendCalls = 0
   const legacyOrder = makeLegacyOrder()
-  const result = await recordOrderSubmissionIntent({
+  const result = await recordIntent({
     operationalStateStore: {
       append: async () => {
         appendCalls += 1
@@ -219,7 +256,7 @@ test("rejects partial provider identity in durable order facts", async (t) => {
 
 test("rejects Recovery Seller BUY intents without exact cycle ownership", async (t) => {
   const operationalStateStore = await createStore(t)
-  const result = await recordOrderSubmissionIntent({
+  const result = await recordIntent({
     operationalStateStore,
     order,
     purpose: "RECOVERY_BUY",
@@ -259,7 +296,7 @@ test("persists Conservative recovery SELL ownership through the strict operation
     purpose: "RECOVERY_SELL",
   }
 
-  const sellResult = await recordOrderSubmissionIntent({
+  const sellResult = await recordIntent({
     operationalStateStore,
     order: conservativeSellOrder,
     purpose: "RECOVERY_SELL",
@@ -282,7 +319,7 @@ test("persists a Conservative BUY with CG Position ownership and its explicit du
     purpose: "CONSERVATIVE_BUY",
   }
 
-  const result = await recordOrderSubmissionIntent({
+  const result = await recordIntent({
     operationalStateStore,
     order,
     purpose: "CONSERVATIVE_BUY",
@@ -323,13 +360,13 @@ test("persists a Recovery Seller recovery SELL intent with its independent Posit
     status: "PENDING",
   })
   const ownership = {
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-1",
     purpose: "RECOVERY_SELL",
     cycleId: "rs-cycle-1",
   }
 
-  const result = await recordOrderSubmissionIntent({
+  const result = await recordIntent({
     operationalStateStore,
     order: recoverySellOrder,
     purpose: "RECOVERY_SELL",
@@ -338,7 +375,7 @@ test("persists a Recovery Seller recovery SELL intent with its independent Posit
 
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   assert.equal(result.data.durable, true)
-  assert.equal(result.data.record.data.strategyId, StrategyId.RECOVERY_SELLER)
+  assert.equal(result.data.record.data.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
   assert.equal(result.data.record.data.positionId, ownership.positionId)
   assert.equal(result.data.record.data.cycleId, ownership.cycleId)
 })

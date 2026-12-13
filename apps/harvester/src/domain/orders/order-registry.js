@@ -49,10 +49,7 @@ function isStaleOrderUpdate({ current, next }) {
   // execution cannot reopen the order, regardless of event timestamp. Binance
   // may deliver/replay the original NEW report after the submission response
   // has already established the fully executed state.
-  if (
-    current.status === "FILLED" &&
-    ["OPEN", "PARTIALLY_FILLED"].includes(next.status)
-  ) {
+  if (current.status === "FILLED" && next.status !== "FILLED") {
     return true
   }
   if (

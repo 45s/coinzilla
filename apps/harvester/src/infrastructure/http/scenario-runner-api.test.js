@@ -5,8 +5,8 @@ import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
-import { getLegacyPositionReducerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
-import { legacyPositionReducerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
+import { getLegacyPositionReducerRunnerCatalog } from "../../../test/scenarios/legacy-position-reducer/runner-adapter.js"
+import { legacyPositionReducerScenarioRegistry } from "../../../test/scenarios/legacy-position-reducer/registry/index.js"
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
 
 const TRUSTED_RESULT_WORKER_PATH = fileURLToPath(new URL(

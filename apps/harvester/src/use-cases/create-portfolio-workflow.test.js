@@ -1,19 +1,23 @@
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { resolveAggressiveSellFillAllocations } from "../domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
-import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
 import {
   applyAggressiveInventoryFill,
+  captureAggressiveGridAnchor,
   createAggressiveSellAllocationFingerprint,
+  createPortfolioCapabilities as createAggressivePortfolioCapabilities,
   getAggressiveInventorySnapshot,
-} from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
-import { captureAggressiveGridAnchor, reconcileAggressiveGridRuntimeState, reserveAggressiveGridBuy } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
+  reconcileAggressiveGridRuntimeState,
+  reserveAggressiveGridBuy,
+  resolveAggressiveSellFillAllocations,
+} from "../strategies/coin-grabber/aggressive/index.js"
+import {
+  createPortfolioCapabilities as createConservativePortfolioCapabilities,
+  RecoveryLedger,
+} from "../strategies/coin-grabber/conservative/index.js"
 import { createPortfolioWorkflow } from "./create-portfolio-workflow.js"
-import { createPortfolioCapabilities as createAggressivePortfolioCapabilities } from "./strategies/coin-grabber-aggressive/create-portfolio-capabilities.js"
-import { createPortfolioCapabilities as createConservativePortfolioCapabilities } from "./strategies/coin-grabber-conservative/create-portfolio-capabilities.js"
 
 const createMarket = () => {
   const baseAsset = new Asset({ id: "asset:BTC",
@@ -841,7 +845,7 @@ strategyId: StrategyId.COIN_GRABBER }).ledger
   )
   assert.match(
     result.errors[0].message,
-    /canonical fully filled terminal SELL/,
+    /canonical SELL order that is fully filled and terminal/,
     "The failure must identify the missing terminal-order contract.",
   )
   assert.equal(workflow.getPortfolio(), initialPortfolio, "Missing terminal SELL evidence must not reset Portfolio.")

@@ -70,6 +70,7 @@ function createHarvesterTradingEngineSafetyCallbacks({
   userDataState,
   accountSnapshotManagerRef,
   logger,
+  onPause,
 }) {
   return {
     canTrade: () => userDataState.ready,
@@ -85,13 +86,15 @@ function createHarvesterTradingEngineSafetyCallbacks({
       return manager.observeExternalOrder({ symbol: order.market.symbol })
     },
     isStopping: () => userDataState.stopped || userDataState.shutdownRequested,
-    onPause: async ({ symbol, reason, error } = {}) => {
-      logger.error?.({
+    onPause: async (pause = {}) => {
+      const { symbol, reason, error } = pause
+      logger?.error?.({
         message: "paused a trading pair",
         symbol,
         reason,
         error,
       })
+      await onPause?.(pause)
     },
   }
 }
@@ -135,6 +138,13 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     evaluateLegacyPositionReducerTransition: options.evaluateLegacyPositionReducerTransition,
     updateTradingAccounting: options.updateTradingAccounting,
     updateAggressiveTradingAccounting: options.updateAggressiveTradingAccounting,
+    resolveAggressiveSellFillAllocations: options.resolveAggressiveSellFillAllocations,
+    createAggressiveStopWorkflow: options.createAggressiveStopWorkflow,
+    createLatestTransitionEvaluator: options.createLatestTransitionEvaluator,
+    strategySubmissionPolicies: options.strategySubmissionPolicies,
+    createLegacyPositionReducerActionAuthorizer: options.createLegacyPositionReducerActionAuthorizer,
+    createLegacyPositionReducerOrderSubmitter: options.createLegacyPositionReducerOrderSubmitter,
+    handleStrategyOrderStatus: options.handleStrategyOrderStatus,
     reconcileAggressiveGridBuyOrderTerminal: options.reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal: options.reconcileAggressiveGridSellOrderTerminal,
     updateLegacyPositionReducerAccounting: options.legacyPositionReducerWorkflow?.applyBuyFill,
@@ -142,7 +152,9 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     requireOperationalStateSubmissionDurability: options.requireOperationalStateSubmissionDurability,
     isMarketPriceFresh: options.isMarketPriceFresh,
     isMarketBookFresh: options.isMarketBookFresh,
-    getVolatilityData: ({ symbol } = {}) => options.candleHistoryService.getSnapshot({ symbol }),
+    getVolatilityData: typeof options.candleHistoryService?.getSnapshot === "function"
+      ? ({ symbol } = {}) => options.candleHistoryService.getSnapshot({ symbol })
+      : undefined,
     volatilityPairs: options.volatilityPairs,
     volatilityLogger: options.volatilityLogger,
     logger: options.logger,
@@ -158,6 +170,7 @@ function createHarvesterTradingEngineOptions(options = {}) {
       userDataState: options.userDataState,
       accountSnapshotManagerRef: options.accountSnapshotManagerRef,
       logger: options.logger,
+      onPause: options.onPause,
     }),
     ...createHarvesterTradingEngineOperationalCallbacks(options),
   }
@@ -180,5 +193,5 @@ export function createHarvesterTradingEngine(options = {}) {
     aggressivePairs: options.aggressivePairs,
     acceptanceComplete: options.aggressiveAcceptanceComplete,
   })
-  return options.makeConservativeTradingEngine(createHarvesterTradingEngineOptions(options))
+  return options.createHarvesterTradingEngine(createHarvesterTradingEngineOptions(options))
 }

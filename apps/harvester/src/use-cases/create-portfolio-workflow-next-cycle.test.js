@@ -2,9 +2,9 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
-import { evaluateConservativeStrategy } from "../domain/strategies/conservative/strategy.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
+import { RecoveryLedger } from "../strategies/coin-grabber/conservative/domain/recovery-ledger.js"
+import { evaluateConservativeStrategy } from "../strategies/coin-grabber/conservative/domain/strategy.js"
 import { createConservativePortfolioWorkflow } from "../../test-support/conservative-portfolio-workflow.js"
 
 const baseAsset = new Asset({

@@ -22,36 +22,44 @@ function requireDeferralData({ payload } = {}) {
   }
 }
 
+function getNextLocalDeferralState({ name, state, payload }) {
+  if (name === SUBMISSION_REQUESTED_EVENT) {
+    if (state !== undefined && state !== "PENDING") {
+      throw new Error("A terminal clientOrderId cannot be requested again")
+    }
+    return "PENDING"
+  }
+  if (name === DEFERRED_EVENT) {
+    if (state !== "PENDING") {
+      throw new Error("Local deferral must follow a durable pending submission request")
+    }
+    requireDeferralData({ payload })
+    return "DEFERRED"
+  }
+  if (state === "DEFERRED") {
+    throw new Error("A locally deferred submission cannot have later order lifecycle events")
+  }
+  if (state === "PENDING") {
+    return "EXCHANGE_OR_TERMINAL_OUTCOME"
+  }
+  return state
+}
+
 function validateLocalDeferralTransitions({ records } = {}) {
   const states = new Map()
   for (const record of records) {
     const payload = record?.payload
-    const name = payload?.name
     const clientOrderId = payload?.data?.clientOrderId
     if (typeof clientOrderId !== "string" || !clientOrderId.trim()) {
       continue
     }
-    const state = states.get(clientOrderId)
-    if (name === SUBMISSION_REQUESTED_EVENT) {
-      if (state !== undefined && state !== "PENDING") {
-        throw new Error("A terminal clientOrderId cannot be requested again")
-      }
-      states.set(clientOrderId, "PENDING")
-      continue
-    }
-    if (name === DEFERRED_EVENT) {
-      if (state !== "PENDING") {
-        throw new Error("Local deferral must follow a durable pending submission request")
-      }
-      requireDeferralData({ payload })
-      states.set(clientOrderId, "DEFERRED")
-      continue
-    }
-    if (state === "DEFERRED") {
-      throw new Error("A locally deferred submission cannot have later order lifecycle events")
-    }
-    if (state === "PENDING") {
-      states.set(clientOrderId, "EXCHANGE_OR_TERMINAL_OUTCOME")
+    const nextState = getNextLocalDeferralState({
+      name: payload?.name,
+      state: states.get(clientOrderId),
+      payload,
+    })
+    if (nextState !== undefined) {
+      states.set(clientOrderId, nextState)
     }
   }
 }
@@ -103,20 +111,27 @@ function projectDeferredSubmissions({ records } = {}) {
   return Object.freeze(deferredSubmissions)
 }
 
-export function projectHarvesterJournalRecovery({ records } = {}) {
+export function projectHarvesterJournalRecovery({ records, validateStrategySubmissionOwnership } = {}) {
   if (!Array.isArray(records)) {
-    return projectHarvesterJournalRecoveryCore({ records })
+    return projectHarvesterJournalRecoveryCore({
+      records,
+      validateStrategySubmissionOwnership,
+    })
   }
   try {
     const hasDeferrals = records.some((record) => record?.payload?.name === DEFERRED_EVENT)
     if (!hasDeferrals) {
-      return projectHarvesterJournalRecoveryCore({ records })
+      return projectHarvesterJournalRecoveryCore({
+        records,
+        validateStrategySubmissionOwnership,
+      })
     }
     validateLocalDeferralTransitions({ records })
     const deferredSubmissions = projectDeferredSubmissions({ records })
     const deferredClientOrderIds = new Set(deferredSubmissions.map(({ clientOrderId }) => clientOrderId))
     const projection = projectHarvesterJournalRecoveryCore({
       records: normalizeSubmissionDeferralRecords({ records }),
+      validateStrategySubmissionOwnership,
     })
     if (projection?.ok !== true) {
       return projection

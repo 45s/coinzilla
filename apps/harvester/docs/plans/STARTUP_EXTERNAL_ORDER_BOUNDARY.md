@@ -52,7 +52,7 @@ The relevant current code includes:
 
 - `src/bootstrap/account/create-account-snapshot-manager.js`: `isHarvesterClientOrderId`, `unresolvedHarvesterOpenOrderSymbols`, `createOpenOrdersGuardState()`, and `hasUnresolvedHarvesterOpenOrdersForSymbol()`.
 - `src/bootstrap/start-harvester.js`: injects the unresolved-order callback into the engine.
-- `src/use-cases/strategies/coin-grabber-conservative/trading-engine.js`: `hasBlockingOpenOrdersForSymbol()` treats unresolved prior-process Harvester orders as a blocker regardless of the pair policy.
+- `src/strategies/coin-grabber/conservative/use-cases/trading-engine.js`: `hasBlockingOpenOrdersForSymbol()` treats unresolved prior-process Harvester orders as a blocker regardless of the pair policy.
 - Existing tests explicitly preserve this unconditional blocker, but the startup integration test covers only a manual-looking external order.
 
 This was the hidden behavior removed by PR #1166. Current source and tests on `develop` are authoritative for delivered behavior.
@@ -187,7 +187,7 @@ Target branch: `develop`
 
 Before changing behavior, consult the applicable repository and Harvester instructions, task checklist, and relevant startup, Journal, broker, configuration, safety, and test documentation. Inspect current source, callers/consumers, tests, and configuration, including the account snapshot manager, startup composition, Conservative Trading Engine, broker user-data events, and external-order safety paths.
 
-At minimum, trace `src/bootstrap/account/create-account-snapshot-manager.js`, `src/bootstrap/start-harvester.js`, `src/use-cases/strategies/coin-grabber-conservative/trading-engine.js`, the account snapshot manager tests, startup integration tests, Conservative Trading Engine unit/integration tests, and broker user-data event handling.
+At minimum, trace `src/bootstrap/account/create-account-snapshot-manager.js`, `src/bootstrap/start-harvester.js`, `src/strategies/coin-grabber/conservative/use-cases/trading-engine.js`, the account snapshot manager tests, startup integration tests, Conservative Trading Engine unit/integration tests, and broker user-data event handling.
 
 Confirm the actual `IGNORE` and `BLOCK` semantics from source and tests. Preserve the accepted contract and safety invariants in this plan; do not rely on stale summaries.
 

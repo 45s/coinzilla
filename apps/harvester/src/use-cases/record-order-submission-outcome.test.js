@@ -5,8 +5,10 @@ import { createFileOperationalStateStore } from "../infrastructure/operational-s
 import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { recordOrderSubmissionOutcome } from "./record-order-submission-outcome.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
 
 const baseAsset = new Asset({ id: "binance:DOGE",
 code: "DOGE" })
@@ -37,6 +39,17 @@ asset: baseAsset }),
   updatedAt: brokerOrderId ? 1 : undefined,
 })
 
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const recordOutcome = (options = {}) => recordOrderSubmissionOutcome({
+  ...options,
+  ownership: options.ownership ?? (options.purpose === null || options.purpose === undefined ? undefined : {
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "position:order-outcome-test",
+    purpose: options.purpose,
+  }),
+  validateStrategySubmissionOwnership,
+})
+
 const createStore = async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-order-outcome-"))
   t.after(() => rm(directory, { recursive: true,
@@ -45,6 +58,8 @@ force: true }))
     directory,
     runtimeSessionId: "order-outcome-test",
     now: () => new Date("2026-11-12T00:00:00.000Z"),
+    validateStrategySubmissionOwnership,
+    strategyFactValidators: createHarvesterStrategyFactValidators(),
   })
   await store.initialize()
   return store
@@ -55,13 +70,13 @@ test("records the broker acknowledgement and canonical execution state as a dura
   const order = makeOrder({ brokerOrderId: "broker-1",
 status: "PARTIALLY_FILLED",
 executedQuantity: "12.5" })
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore,
     order,
     outcome: "ACKNOWLEDGED",
     purpose: "RECOVERY_BUY",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       purpose: "RECOVERY_BUY",
       cycleId: "rs-cycle-1",
@@ -88,7 +103,7 @@ executedQuantity: "12.5" })
     quantity: "100",
     executedQuantity: "12.5",
     purpose: "RECOVERY_BUY",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-1",
     cycleId: "rs-cycle-1",
     outcome: "ACKNOWLEDGED",
@@ -100,7 +115,7 @@ executedQuantity: "12.5" })
 test("records unknown submission outcomes without inventing a broker order identity", async (t) => {
   const operationalStateStore = await createStore(t)
   const order = makeOrder()
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore,
     order,
     outcome: "UNKNOWN",
@@ -122,13 +137,13 @@ data: { durable: true } } } }
   const acknowledgedOrder = makeOrder({ brokerOrderId: "broker-1",
 status: "OPEN" })
 
-  const falseAcknowledgement = await recordOrderSubmissionOutcome({
+  const falseAcknowledgement = await recordOutcome({
     operationalStateStore,
     order: pendingOrder,
     outcome: "ACKNOWLEDGED",
     purpose: null,
   })
-  const falseUnknown = await recordOrderSubmissionOutcome({
+  const falseUnknown = await recordOutcome({
     operationalStateStore,
     order: acknowledgedOrder,
     outcome: "UNKNOWN",
@@ -141,7 +156,7 @@ status: "OPEN" })
 })
 
 test("requires a durable store acknowledgement for every submission outcome", async () => {
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore: { append: async () => ({ ok: true,
 data: { durable: false } }) },
     order: makeOrder(),
@@ -176,7 +191,7 @@ test("rejects a legacy acknowledged order without provider provenance", async ()
     }),
     status: "OPEN",
   })
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore: {
       append: async () => {
         appendCalls += 1
@@ -202,7 +217,7 @@ test("rejects Recovery Seller BUY outcomes without exact cycle ownership", async
     brokerOrderId: "broker-1",
     status: "OPEN",
   })
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore,
     order,
     outcome: "ACKNOWLEDGED",
@@ -221,7 +236,7 @@ test("persists a Conservative recovery SELL outcome with CG ownership and no RS 
     status: "OPEN",
     side: "SELL",
   })
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore,
     order,
     outcome: "ACKNOWLEDGED",
@@ -248,13 +263,13 @@ test("persists a Recovery Seller recovery SELL outcome with its independent cycl
     status: "OPEN",
     side: "SELL",
   })
-  const result = await recordOrderSubmissionOutcome({
+  const result = await recordOutcome({
     operationalStateStore,
     order,
     outcome: "ACKNOWLEDGED",
     purpose: "RECOVERY_SELL",
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-position-1",
       purpose: "RECOVERY_SELL",
       cycleId: "rs-cycle-1",
@@ -263,7 +278,30 @@ test("persists a Recovery Seller recovery SELL outcome with its independent cycl
 
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   assert.equal(result.data.durable, true)
-  assert.equal(result.data.record.data.strategyId, StrategyId.RECOVERY_SELLER)
+  assert.equal(result.data.record.data.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
   assert.equal(result.data.record.data.positionId, "rs-position-1")
   assert.equal(result.data.record.data.cycleId, "rs-cycle-1")
+})
+
+test("rejects strategy-owned outcome when the public ownership validator is not injected", async (t) => {
+  const operationalStateStore = await createStore(t)
+  const acknowledgedOrder = makeOrder({
+    brokerOrderId: "broker-order-outcome",
+    status: "OPEN",
+  })
+  const result = await recordOrderSubmissionOutcome({
+    operationalStateStore,
+    order: acknowledgedOrder,
+    outcome: "ACKNOWLEDGED",
+    purpose: "RECOVERY_BUY",
+    ownership: {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      positionId: "position:lpr:dogeusdt",
+      purpose: "RECOVERY_BUY",
+      cycleId: "cycle:lpr:1",
+    },
+  })
+
+  assert.equal(result.ok, false, "A shared submission use-case must fail closed without an injected strategy ownership contract.")
+  assert.match(result.errors[0].message, /injected public ownership validator/)
 })

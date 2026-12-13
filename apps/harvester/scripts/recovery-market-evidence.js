@@ -11,7 +11,12 @@ import {
 import { toResult } from "@coinzilla/utils"
 import { AccountSnapshot } from "../src/domain/account/account-snapshot.js"
 import { projectHarvesterJournalRecovery } from "../src/infrastructure/journal/project-harvester-journal-recovery-with-deferrals.js"
-import { restoreHarvesterJournalState } from "../src/use-cases/restore-harvester-journal-state.js"
+import { restoreHarvesterJournalState } from "../src/shared/application/restore-harvester-journal-state.js"
+import { createHarvesterJournalReplayAdapters } from "../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 
 function requireObject({ value, field }) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -144,13 +149,17 @@ function createCanonicalAssetLookup({ assetsById, assetsByCode }) {
 }
 
 function restoreCanonicalJournalState({ records, markets }) {
-  const projection = projectHarvesterJournalRecovery({ records })
+  const projection = projectHarvesterJournalRecovery({
+    records,
+    validateStrategySubmissionOwnership,
+  })
   if (projection?.ok !== true) {
     return toResult({ errors: projection?.errors ?? [new Error("Journal recovery projection failed")] })
   }
   const restored = restoreHarvesterJournalState({
     projection,
     marketMetadata: markets,
+    strategyReplayAdapters,
   })
   if (restored?.ok !== true) {
     return toResult({ errors: restored?.errors ?? [new Error("Journal recovery state restoration failed")] })
@@ -293,77 +302,107 @@ field: "ownedOrderHistory.executedQuantity" }),
   })
 }
 
-function createCanonicalFill({ input, marketsBySymbol, assetsByLookup }) {
-  requireObject({ value: input,
-field: "tradeHistory fill" })
-  const symbol = requireString({ value: input.symbol,
-field: "tradeHistory.fill.symbol" })
-  const market = marketsBySymbol.get(symbol)
-  if (!market) {throw new Error(`Canonical Market metadata is missing for trade-history fill ${  symbol}`)}
+function createCanonicalCommission({ commission, index, assetsByLookup }) {
+  const asset = assetsByLookup.require({
+    id: commission.assetId,
+    code: commission.asset,
+    field: `tradeHistory.fill.commissions[${index}]`,
+  })
+  const quoteValue = commission.quoteValue === undefined
+    ? undefined
+    : new Money({
+        amount: requireDecimal({
+          value: commission.quoteValue.amount,
+          field: "commission.quoteValue.amount",
+        }),
+        asset: assetsByLookup.require({
+          id: commission.quoteValue.assetId,
+          code: commission.quoteValue.asset,
+          field: "commission.quoteValue",
+        }),
+      })
+  return new Commission({
+    amount: new Money({
+      amount: requireDecimal({
+        value: commission.amount,
+        field: "commission.amount",
+      }),
+      asset,
+    }),
+    ...(quoteValue === undefined ? {} : { quoteValue }),
+  })
+}
+
+function createCanonicalCommissions({ input, assetsByLookup }) {
   const commissionInputs = requireArray({
     value: input.commissions ?? [],
     field: "tradeHistory.fill.commissions",
   })
-  const commissions = []
-  for (const [index, commission] of commissionInputs.entries()) {
-    const asset = assetsByLookup.require({
-      id: commission.assetId,
-      code: commission.asset,
-      field: `tradeHistory.fill.commissions[${index}]`,
-    })
-    const quoteValue = commission.quoteValue === undefined
-      ? undefined
-      : new Money({
-          amount: requireDecimal({
-            value: commission.quoteValue.amount,
-            field: "commission.quoteValue.amount",
-          }),
-          asset: assetsByLookup.require({
-            id: commission.quoteValue.assetId,
-            code: commission.quoteValue.asset,
-            field: "commission.quoteValue",
-          }),
-        })
-    commissions.push(new Commission({
-      amount: new Money({
-        amount: requireDecimal({
-          value: commission.amount,
-          field: "commission.amount",
-        }),
-        asset,
-      }),
-      ...(quoteValue === undefined ? {} : { quoteValue }),
+  return Array.from(commissionInputs.entries(), ([index, commission]) =>
+    createCanonicalCommission({
+      commission,
+      index,
+      assetsByLookup,
     }))
+}
+
+function createCanonicalFill({ input, marketsBySymbol, assetsByLookup }) {
+  requireObject({
+    value: input,
+    field: "tradeHistory fill",
+  })
+  const symbol = requireString({
+    value: input.symbol,
+    field: "tradeHistory.fill.symbol",
+  })
+  const market = marketsBySymbol.get(symbol)
+  if (!market) {
+    throw new Error(`Canonical Market metadata is missing for trade-history fill ${symbol}`)
   }
   return new Fill({
-    tradeId: requireString({ value: input.tradeId,
-field: "tradeHistory.fill.tradeId" }),
-    brokerOrderId: requireString({ value: input.brokerOrderId,
-field: "tradeHistory.fill.brokerOrderId" }),
+    tradeId: requireString({
+      value: input.tradeId,
+      field: "tradeHistory.fill.tradeId",
+    }),
+    brokerOrderId: requireString({
+      value: input.brokerOrderId,
+      field: "tradeHistory.fill.brokerOrderId",
+    }),
     ...(input.clientOrderId === undefined ? {} : {
-      clientOrderId: requireString({ value: input.clientOrderId,
-field: "tradeHistory.fill.clientOrderId" }),
+      clientOrderId: requireString({
+        value: input.clientOrderId,
+        field: "tradeHistory.fill.clientOrderId",
+      }),
     }),
     market,
     side: input.side,
     price: new Money({
-      amount: requireDecimal({ value: input.price,
-field: "tradeHistory.fill.price" }),
+      amount: requireDecimal({
+        value: input.price,
+        field: "tradeHistory.fill.price",
+      }),
       asset: market.quoteAsset,
     }),
     quantity: new Quantity({
-      amount: requireDecimal({ value: input.quantity,
-field: "tradeHistory.fill.quantity" }),
+      amount: requireDecimal({
+        value: input.quantity,
+        field: "tradeHistory.fill.quantity",
+      }),
       asset: market.baseAsset,
     }),
     quoteQuantity: new Money({
-      amount: requireDecimal({ value: input.quoteQuantity,
-field: "tradeHistory.fill.quoteQuantity" }),
+      amount: requireDecimal({
+        value: input.quoteQuantity,
+        field: "tradeHistory.fill.quoteQuantity",
+      }),
       asset: market.quoteAsset,
     }),
     liquidityRole: input.liquidityRole,
     ...(input.executedAt === undefined ? {} : { executedAt: input.executedAt }),
-    commissions,
+    commissions: createCanonicalCommissions({
+      input,
+      assetsByLookup,
+    }),
     commissionStatus: input.commissionStatus,
   })
 }

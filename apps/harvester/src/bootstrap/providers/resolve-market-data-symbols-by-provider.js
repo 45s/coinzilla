@@ -1,5 +1,5 @@
 import { ReadonlyMap } from "./readonly-map.js"
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value)

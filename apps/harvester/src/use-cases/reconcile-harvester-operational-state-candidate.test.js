@@ -3,6 +3,8 @@ import { createHash } from "node:crypto"
 import test from "node:test"
 import { Asset, Market } from "@coinzilla/entities"
 import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
+import { createHarvesterJournalReplayAdapters } from "../shared/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { reconcileHarvesterOperationalStateCandidate } from "./reconcile-harvester-operational-state-candidate.js"
 
 const market = new Market({
@@ -14,6 +16,8 @@ code: "BTC" }),
 code: "USDT" }),
 })
 const sessionId = "candidate-reconcile-session"
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const fingerprint = "f".repeat(64)
 
 const record = (...[sequence, factType, data, factId = `${factType  }:${  sequence}`]) => ({
@@ -120,7 +124,11 @@ const makeDependencies = ({ auditTargetMarketBlocked = false } = {}) => {
   let candidateState
   return {
     calls,
-    projectOperationalState: projectHarvesterOperationalState,
+    projectOperationalState: ({ records: factRecords }) => projectHarvesterOperationalState({
+      records: factRecords,
+      validateStrategySubmissionOwnership,
+    }),
+    strategyReplayAdapters,
     reconcileOwnedOrders: async ({ candidateState: received, recoveryMode }) => {
       calls.push("owned-orders")
       candidateState = received
@@ -300,4 +308,53 @@ test("uses the injected Operational State projector before any reconciliation re
   assert.equal(result.ok, false, "A failed injected projection must stop candidate reconciliation.")
   assert.strictEqual(result.errors[0], projectionError, "The use case must preserve the projector's original error.")
   assert.deepEqual(deps.calls, [], "No exchange/account reconciliation may begin after projection failure.")
+})
+
+
+test("rejects each missing candidate-reconciliation capability before reading durable state", async () => {
+  const base = {
+    operationalStateStore: makeStore(records()),
+    projectOperationalState: ({ records: factRecords }) => projectHarvesterOperationalState({
+      records: factRecords,
+      validateStrategySubmissionOwnership,
+    }),
+    reconcileOwnedOrders: async () => ({
+      ok: true,
+      data: {
+        ready: true,
+      },
+    }),
+    getRecoveredState: async () => ({
+      ok: true,
+      data: {},
+    }),
+    strategyReplayAdapters,
+  }
+  const invalidOptions = [
+    {
+      ...base,
+      operationalStateStore: {},
+    },
+    {
+      ...base,
+      projectOperationalState: undefined,
+    },
+    {
+      ...base,
+      reconcileOwnedOrders: undefined,
+    },
+    {
+      ...base,
+      strategyReplayAdapters: {},
+    },
+  ]
+  for (const options of invalidOptions) {
+    const result = await reconcileHarvesterOperationalStateCandidate(options)
+    assert.equal(result.ok, false, "A missing candidate reconciliation capability must fail before candidate state is read.")
+    assert.match(
+      result.errors?.[0]?.message ?? "",
+      /requires an initialized read port|requires an injected Operational State projector|requires a candidate-bound owned-order reconciler|requires complete strategy-owned journal replay adapters/,
+      "The result must identify the missing mandatory candidate capability.",
+    )
+  }
 })

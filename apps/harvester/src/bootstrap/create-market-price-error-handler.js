@@ -1,4 +1,4 @@
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 
 function resolveStrategyId({ symbol, strategyIdsBySymbol } = {}) {
   const strategyId = strategyIdsBySymbol?.[symbol]

@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 
-import { EventBus } from "../src/index.js"
+import { EventBus } from "./index.js"
 
 function createDeferred() {
   let resolve

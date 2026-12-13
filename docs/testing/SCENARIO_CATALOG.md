@@ -187,7 +187,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 
 - `apps/harvester/src/bootstrap/market/load-market-metadata.js`
 - `apps/harvester/src/use-cases/create-market-metadata-cache.js`
-- `apps/harvester/src/use-cases/conservative-trading-engine.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.js`
 - `apps/harvester/src/use-cases/create-latest-transition-evaluator.js`
 
 **Automated tests:**
@@ -200,13 +200,13 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
   - `coalesces concurrent rejection-triggered refreshes for the same symbol`
   - `retains the last validated snapshot and reports failure when rejection-triggered refresh is unavailable`
   - `rejects a rejection-triggered filter snapshot for a different market`
-- `apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js`
   - `reuses startup exchange filters for recovery SELL evaluations regardless of elapsed time`
   - `does not fetch exchange filters before a trailing BUY replacement`
   - `definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN`
   - `does not refresh exchange filters for post-only rejection or an ambiguous broker outcome`
   - `pauses the market when filters cannot be refreshed after a definite broker filter rejection`
-- `apps/harvester/src/use-cases/create-latest-transition-evaluator.test.js`
+- `apps/harvester/src/shared/bootstrap/create-latest-transition-evaluator.test.js`
   - `does not refresh exchange filters before Conservative strategy evaluation`
 - `apps/harvester/src/use-cases/trading-engine.multi-market.test.js`
   - `reuses startup exchange filters when planning a recovery SELL without a runtime request`
@@ -288,7 +288,7 @@ These APPLICATION-layer cases exercise the production Legacy Position Reducer ru
 | `RS-RUNTIME-GRAPH-003` | Full initial BUY fill is processed by the production user-data path and applied to Portfolio | Executable in isolated HSR | PARTIAL |
 | `RS-RUNTIME-GRAPH-004` | Partial initial BUY fill applies only 40 ARB / 39.88 USDT and leaves 60 ARB on the open BUY without submitting a SELL | Executable in isolated HSR | PARTIAL |
 
-**Automated tests:** the six legacy application cases are exercised by `apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js`. The per-case runtime graph tests live beside their canonical definitions under `apps/harvester/test/scenarios/recovery-seller/market-tick/` and `market-tick-buy-fill/`.
+**Automated tests:** the six legacy application cases are exercised by `apps/harvester/test/scenarios/legacy-position-reducer/runner-adapter.scenario.test.js`. The per-case runtime graph tests live beside their canonical definitions under `apps/harvester/test/scenarios/legacy-position-reducer/market-tick/` and `market-tick-buy-fill/`.
 
 **Coverage boundary:** these runtime integration scenarios do not count as domain scenario-suite coverage under issue #1780 and do not mark RS-002 or RS-009 VERIFIED. The broker and operational-state store are simulated/run-local; these tests do not prove production durability, trusted OS isolation, build attestation or live-account safety. HSR executability is a runtime integration property, not a claim that the complete RS business family is verified.
 
@@ -589,13 +589,13 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 **Implementation:**
 
-- `apps/harvester/src/domain/strategies/conservative/strategy.js`
-- `apps/harvester/src/use-cases/create-submission-gate.js`
-- `apps/harvester/src/use-cases/conservative-trading-engine.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.js`
+- `apps/harvester/src/shared/application/create-submission-gate.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.js`
 
 **Automated tests:**
 
-- [`strategy.test.js`](../../apps/harvester/src/domain/strategies/conservative/strategy.test.js)
+- [`strategy.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.test.js)
   - `plans only a recovery SELL while a filled Position remains active`
   - `blocks the next BUY while an acknowledged recovery SELL remains open`
   - `blocks the next BUY while the recovery SELL acknowledgement is pending or unknown`
@@ -604,7 +604,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `fails closed when Position.spent and RecoveryLedger buyCost diverge`
   - `fails closed when active recovery SELL commitments exceed sellable Position inventory`
   - `rejects a negative remaining quantity on an active recovery SELL`
-- [`create-submission-gate.test.js`](../../apps/harvester/src/use-cases/create-submission-gate.test.js)
+- [`create-submission-gate.test.js`](../../apps/harvester/src/shared/application/create-submission-gate.test.js)
   - `blocks a Conservative BUY while the Position still has active recovery inventory`
   - `blocks a Conservative BUY after SELL proceeds recover cost but before cycle completion resets the Position`
   - `allows a Conservative BUY only after recovery basis and cycle totals have been reset`
@@ -613,7 +613,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `blocks a Conservative BUY while RecoveryLedger buyCost remains non-zero after Position reset`
   - `fails closed when Conservative recovery admission dependencies are unavailable`
   - `fails closed when Conservative recovery admission accounting contains an invalid decimal`
-- [`trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js)
   - `does not submit a next standing BUY while the Conservative recovery cycle remains active`
   - `a fully filled BUY keeps subsequent evaluations in recovery-only mode while its SELL remains open`
 - [`doge-zro-conservative-replay.test.js`](../../apps/harvester/test/replays/doge-zro-conservative-replay.test.js)
@@ -670,25 +670,25 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 **Implementation:**
 
-- `apps/harvester/src/domain/strategies/conservative/recovery-completion.js`
-- `apps/harvester/src/domain/strategies/conservative/recovery-sell-plan.js`
-- `apps/harvester/src/domain/strategies/conservative/recovery-ledger.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-completion.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-ledger.js`
 
 **Automated tests:**
 
-- [`recovery-completion.test.js`](../../apps/harvester/src/domain/strategies/conservative/recovery-completion.test.js)
+- [`recovery-completion.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-completion.test.js)
   - `allocates exactly keepQuantity after a profitable recovery SELL`
   - `does not allocate free coins for a partial or cancelled recovery SELL`
   - `pauses when a fully filled recovery SELL misses minProfit`
   - `defers completion while any active residual remains above keepQuantity`
   - `fails closed when exchange-constrained dust evidence contains non-positive filter values or negative evaluations`
-- [`recovery-sell-plan.test.js`](../../apps/harvester/src/domain/strategies/conservative/recovery-sell-plan.test.js)
+- [`recovery-sell-plan.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.test.js)
   - `plans a recovery SELL that retains keepQuantity and covers cost plus minProfit`
   - `continues cumulative recovery after confirmed partial SELL proceeds`
   - `reserves base quantity for the configured fee ceiling`
   - `rounds the minimum SELL price up only when the exact fee-adjusted price exceeds a tick`
 
-- [`strategy.test.js`](../../apps/harvester/src/domain/strategies/conservative/strategy.test.js)
+- [`strategy.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.test.js)
   - `continues selling residual inventory after cumulative recovery profit is already secured`
   - `does not create a duplicate residual SELL while one is active`
   - `sells the fee-reserved 1.7 DOGE quantity from the incident 2.8 DOGE residual under explicit sellable test filters`
@@ -698,11 +698,11 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `sells the residual exactly at the MIN_QUANTITY boundary`
   - `sells the residual exactly at the QUANTITY_INCREMENT boundary`
   - `sells the residual exactly at the MIN_NOTIONAL boundary`
-- [`create-latest-transition-evaluator.test.js`](../../apps/harvester/src/use-cases/create-latest-transition-evaluator.test.js)
+- [`create-latest-transition-evaluator.test.js`](../../apps/harvester/src/shared/bootstrap/create-latest-transition-evaluator.test.js)
   - `submits the residual SELL on reevaluation after the recovery SELL fill without completing or pausing the cycle`
   - `fails closed before completion or residual SELL submission when recovery evidence cannot be durably flushed`
   - `preserves unknown, rejected, and blocked residual SELL outcomes without completing recovery or placing a BUY`
-- [`trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js)
   - `reconciles multiple actual SELL fills before completing recovery`
   - `keeps the recovery basis open and classifies exchange-constrained residual after a profitable SELL`
   - `reconciles recovered orders without canceling or replacing any exchange order` (also reevaluates after restart reconciliation and asserts no duplicate recovery SELL)
@@ -762,14 +762,14 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 **Implementation:**
 
-- `apps/harvester/src/use-cases/conservative-trading-engine.js`
-- `apps/harvester/src/use-cases/create-submission-gate.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.js`
+- `apps/harvester/src/shared/application/create-submission-gate.js`
 - `apps/harvester/src/use-cases/create-user-data-event-transition.js`
-- `apps/harvester/src/domain/strategies/conservative/strategy.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.js`
 
 **Automated tests:**
 
-- [`trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js)
   - `keeps a pre-existing BUY untouched while planning the recovery SELL for its active Position`
   - `reconciles multiple BUY fills racing shutdown cancellation and replaces only the owned recovery SELL`
   - `fails closed when shutdown recovery SELL cancellation or replacement submission is unresolved`
@@ -1081,12 +1081,12 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 **Implementation:**
 
-- `apps/harvester/src/domain/strategies/conservative/strategy.js`
-- `apps/harvester/src/domain/strategies/conservative/recovery-sell-plan.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js`
 
 **Automated tests:**
 
-- [`strategy.test.js`](../../apps/harvester/src/domain/strategies/conservative/strategy.test.js)
+- [`strategy.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.test.js)
   - `creates the initial BUY below last traded price and rounds down to tick`
   - `does not duplicate an already active BUY on repeated price events`
   - `creates a recovery SELL and the next standing BUY from actual filled inventory`
@@ -1139,24 +1139,24 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 **Implementation:**
 
-- `apps/harvester/src/domain/strategies/conservative/recovery-completion.js`
-- `apps/harvester/src/domain/strategies/conservative/recovery-sell-plan.js`
-- `apps/harvester/src/domain/strategies/conservative/recovery-ledger.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-completion.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.js`
+- `apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-ledger.js`
 
 **Automated tests:**
 
-- [`recovery-completion.test.js`](../../apps/harvester/src/domain/strategies/conservative/recovery-completion.test.js)
+- [`recovery-completion.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-completion.test.js)
   - `allocates exactly keepQuantity after a profitable recovery SELL`
   - `does not allocate free coins for a partial or cancelled recovery SELL`
   - `pauses when a fully filled recovery SELL misses minProfit`
   - `defers completion while any active residual remains above keepQuantity`
   - `fails closed when exchange-constrained dust evidence contains non-positive filter values or negative evaluations`
-- [`recovery-sell-plan.test.js`](../../apps/harvester/src/domain/strategies/conservative/recovery-sell-plan.test.js)
+- [`recovery-sell-plan.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.test.js)
   - `plans a recovery SELL that retains keepQuantity and covers cost plus minProfit`
   - `continues cumulative recovery after confirmed partial SELL proceeds`
   - `reserves base quantity for the configured fee ceiling`
   - `rounds the minimum SELL price up only when the exact fee-adjusted price exceeds a tick`
-- [`strategy.test.js`](../../apps/harvester/src/domain/strategies/conservative/strategy.test.js)
+- [`strategy.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/domain/strategy.test.js)
   - `continues selling residual inventory after cumulative recovery profit is already secured`
   - `sells the fee-reserved 1.7 DOGE quantity from the incident 2.8 DOGE residual under explicit sellable test filters`
   - `sells the fee-reserved 0.004 ZRO quantity from the incident 0.015 ZRO residual under explicit sellable test filters`
@@ -1165,11 +1165,11 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `sells the residual exactly at the MIN_QUANTITY boundary`
   - `sells the residual exactly at the QUANTITY_INCREMENT boundary`
   - `sells the residual exactly at the MIN_NOTIONAL boundary`
-- [`create-latest-transition-evaluator.test.js`](../../apps/harvester/src/use-cases/create-latest-transition-evaluator.test.js)
+- [`create-latest-transition-evaluator.test.js`](../../apps/harvester/src/shared/bootstrap/create-latest-transition-evaluator.test.js)
   - `submits the residual SELL on reevaluation after the recovery SELL fill without completing or pausing the cycle`
   - `fails closed before completion or residual SELL submission when recovery evidence cannot be durably flushed`
   - `preserves unknown, rejected, and blocked residual SELL outcomes without completing recovery or placing a BUY`
-- [`trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.test.js)
   - `reconciles multiple actual SELL fills before completing recovery`
   - `keeps the recovery basis open and classifies exchange-constrained residual after a profitable SELL`
   - `reconciles recovered orders without canceling or replacing any exchange order` (restart reevaluation asserts no duplicate recovery SELL)
@@ -1244,7 +1244,7 @@ subcases:
   - exact tick/step and notional boundaries
 status: PARTIAL
 tests:
-  - path: apps/harvester/test/scenarios/recovery-seller-mixed-sell-accounting.scenario.test.js
+  - path: apps/harvester/test/scenarios/legacy-position-reducer/legacy-position-reducer-mixed-sell-accounting.scenario.test.js
     case: one 401 DOGE canonical SELL Fill allocates 400 DOGE to recovery and 1 DOGE to legacy
 evidence:
   exactHead: pending after branch synchronization
@@ -1278,7 +1278,7 @@ The schema intentionally separates *business input* from *derived oracle*. Tests
 
 **Implementation:** `legacy-position.js`, `legacy-spot-allocation.js`, account snapshot and shared commitment allocation.
 
-**New scenario tests:** `apps/harvester/test/scenarios/recovery-seller/authorization-custody.scenario.test.js` with `scenarios/authorization-custody.js` (RS-001-001 through RS-001-014). The consolidated [PR #1823](https://github.com/45s/coinzilla/pull/1823) includes these records and their application/domain runner integration. The family remains PARTIAL: freshness subcases RS-001-010 and RS-001-014 are BLOCKED because the account snapshot has no authoritative freshness marker. Exact-head verification is pending.
+**New scenario tests:** `apps/harvester/test/scenarios/legacy-position-reducer/authorization-custody.scenario.test.js` with `scenarios/authorization-custody.js` (RS-001-001 through RS-001-014). The consolidated [PR #1823](https://github.com/45s/coinzilla/pull/1823) includes these records and their application/domain runner integration. The family remains PARTIAL: freshness subcases RS-001-010 and RS-001-014 are BLOCKED because the account snapshot has no authoritative freshness marker. Exact-head verification is pending.
 
 ### RS-002 — Recovery BUY accounting uses confirmed net fills and actual commissions
 
@@ -1300,7 +1300,7 @@ The schema intentionally separates *business input* from *derived oracle*. Tests
 
 **Implementation:** RS accounting workflow, Portfolio/Position and canonical Fill ownership.
 
-**New scenario tests:** `apps/harvester/test/scenarios/recovery-seller/buy-accounting.scenario.test.js` with `scenarios/buy-accounting.js` registers RS-002-001 through RS-002-022 (including explicit blocked dispositions) and cross-cutting RS-002-004. The suite maps initial BUY eligibility from an empty recovery allocation without pre-Fill inventory, RS-versus-CG ownership dispatch, full/partial/multiple fills, exact net base/quote cost/gross VWAP, base/quote/zero/multiple supported fees, third-asset fail-closed behavior, duplicate replay, changed quantity/price/commission identity conflicts, wrong strategy/Position/order/market/side, invalid quantity/commission bounds, multi-tranche legacy-basis preservation, readiness, canonical BUY intent, active-order suppression, investment-cap boundaries using existing recovery exposure; pending BUY commitments now have two application authorizer mappings: RS-002-006-B proves the unfilled 6-unit BUY at 10 quote remains reserved and defers a new BUY with only 65 quote free; RS-002-020-B proves 20 spent + 60 pending + 20 new is accepted exactly at the 100 pair cap, counting the pending commitment once. Both map to `src/use-cases/create-recovery-seller-action-authorizer.test.js` and are included in targeted tests. RS-002-002-B, RS-002-012-B, RS-002-015-C/D and RS-002-018-B remain BLOCKED/PARTIAL with explicit unblock conditions. The consolidated [PR #1852](https://github.com/45s/coinzilla/pull/1852) carries the current suite; the family remains PARTIAL.
+**New scenario tests:** `apps/harvester/test/scenarios/legacy-position-reducer/buy-accounting.scenario.test.js` with `scenarios/buy-accounting.js` registers RS-002-001 through RS-002-022 (including explicit blocked dispositions) and cross-cutting RS-002-004. The suite maps initial BUY eligibility from an empty recovery allocation without pre-Fill inventory, RS-versus-CG ownership dispatch, full/partial/multiple fills, exact net base/quote cost/gross VWAP, base/quote/zero/multiple supported fees, third-asset fail-closed behavior, duplicate replay, changed quantity/price/commission identity conflicts, wrong strategy/Position/order/market/side, invalid quantity/commission bounds, multi-tranche legacy-basis preservation, readiness, canonical BUY intent, active-order suppression, investment-cap boundaries using existing recovery exposure; pending BUY commitments now have two application authorizer mappings: RS-002-006-B proves the unfilled 6-unit BUY at 10 quote remains reserved and defers a new BUY with only 65 quote free; RS-002-020-B proves 20 spent + 60 pending + 20 new is accepted exactly at the 100 pair cap, counting the pending commitment once. Both map to `src/use-cases/create-recovery-seller-action-authorizer.test.js` and are included in targeted tests. RS-002-002-B, RS-002-012-B, RS-002-015-C/D and RS-002-018-B remain BLOCKED/PARTIAL with explicit unblock conditions. The consolidated [PR #1852](https://github.com/45s/coinzilla/pull/1852) carries the current suite; the family remains PARTIAL.
 
 ### RS-003 — A mixed recovery/legacy SELL uses the additive legacy slice
 The accounting workflow-to-default-evaluator defect is addressed by merged [PR #1815](https://github.com/45s/coinzilla/pull/1815), merge commit `cbf07da54fd2e14fbeb3f96d4d9f8efe48d597c2`. All six workflows passed on its exact PR head `20963617c9d9d73c31b47865e0aa34c4a966cc8e`.
@@ -1322,16 +1322,16 @@ The accounting workflow-to-default-evaluator defect is addressed by merged [PR #
 
 **New scenario tests:**
 
-- `recovery-seller-sell-planner.scenario.test.js` (planner-focused; canonical cycle state is supplied to isolate planner behavior)
+- `legacy-position-reducer/legacy-position-reducer-sell-planner.scenario.test.js` (planner-focused; canonical cycle state is supplied to isolate planner behavior)
   - `the SELL planner derives the specification ZRO quantity from canonical workflow inventory and verified Spot custody using the canonical lifecycle-state contract`
   - `a smaller verified Spot remainder is the only legacy quantity added to the recovery SELL`
   - `missing verified Spot custody blocks the SELL intent and produces no broker submission`
   - `an existing account SELL reservation blocks a second Recovery SELL evaluation`
   - `actual TradingRules minimum-notional violations block the derived SELL without adjustment or submission`
-- `recovery-seller-mixed-sell-accounting.scenario.test.js`
+- `legacy-position-reducer/legacy-position-reducer-mixed-sell-accounting.scenario.test.js`
   - `one 401 DOGE canonical SELL Fill allocates 400 DOGE to recovery and 1 DOGE to legacy`
   - `recovery and legacy allocations must sum exactly to the canonical SELL Fill quantity`
-- `recovery-seller/mixed-sell-planning.scenario.test.js`
+- `legacy-position-reducer/legacy-position-reducer-mixed-sell-planning.scenario.test.js`
   - `RS-003-001: the mixed SELL adds the authorized legacy slice to canonical recovery inventory`
   - `RS-003-002: the mixed SELL uses only the smaller authorized legacy remainder`
   - `RS-003-003: exhausted legacy inventory produces a recovery-only SELL plan`
@@ -1340,7 +1340,7 @@ The accounting workflow-to-default-evaluator defect is addressed by merged [PR #
   - `RS-003-006: account-wide SELL reservations across markets are summed and snapshot commitments are not double-counted`
   - `RS-003-007-A/B/C: same-market RS, same-market CG and cross-market CG reservations are accounted exactly once`
   - `RS-003-007: registered same-market and cross-market SELL reservations are accounted exactly once`
-- `recovery-seller/mixed-sell-fill-allocation.scenario.test.js`
+- `legacy-position-reducer/legacy-position-reducer-mixed-sell-fill-allocation.scenario.test.js`
   - `RS-003-008: one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation`
   - `RS-003-009: a post-snapshot CG SELL commitment reduces shared free base exactly once (subcase B; subcase A remains MISSING)`
 
@@ -1373,7 +1373,7 @@ At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy re
 
 **Must not happen:** collapse three gates into one; let either allocation subsidize the other; evaluate gross rather than actual net proceeds; close an executed cycle after a failed realized gate.
 
-**New scenario tests:** `recovery-seller-profitability.scenario.test.js`
+**New scenario tests:** `legacy-position-reducer/legacy-position-reducer-profitability.scenario.test.js`
 
 - `registry-and-runner.scenario.test.js` — `RS-004-011`: registry validation and a real-domain all-gates-pass profitability case (PR #1819; TEST-MAPPED, exact-head CI passed; merge evidence pending).
 
@@ -1382,7 +1382,7 @@ At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy re
 - `a mixed recovery and legacy cycle closes at exact profitability thresholds when every gate passes`
 - `recovery-only operation still requires recovery and combined profit after legacy exhaustion`
 
-**Additional pre-submit scenario tests:** `recovery-seller-sell-planner.scenario.test.js`
+**Additional pre-submit scenario tests:** `legacy-position-reducer/legacy-position-reducer-sell-planner.scenario.test.js`
 
 - `the pre-submit transition enforces the recovery-dominant profitability boundary`
 - `the pre-submit transition enforces the legacy-dominant profitability boundary`
@@ -1402,7 +1402,7 @@ At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy re
 
 **Must not happen:** no replacement/continuation SELL, no next-cycle BUY, no premature reservation release, no second close from duplicate terminal delivery.
 
-**New scenario tests:** `recovery-seller-cycle-lifecycle.scenario.test.js`
+**New scenario tests:** `legacy-position-reducer/legacy-position-reducer-cycle-lifecycle.scenario.test.js`
 
 - `an unknown SELL outcome retains its only identity until reconciliation completes`
 - loop-generated cases: `a terminal canceled SELL remains unresolved and forbids replacement`, `a terminal rejected SELL remains unresolved and forbids replacement`, `a terminal expired SELL remains unresolved and forbids replacement`
@@ -1420,7 +1420,7 @@ At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy re
 
 **Must not happen:** apply a partial RS SELL as a standalone CG fill; partially mutate recovery while legacy fails; release a reservation before the required commit succeeds.
 
-**New scenario tests:** `recovery-seller-mixed-sell-accounting.scenario.test.js`
+**New scenario tests:** `legacy-position-reducer/legacy-position-reducer-mixed-sell-accounting.scenario.test.js`
 
 - `a reconciled mixed SELL commits recovery and legacy accounting from the same canonical Fill`
 - `replaying the same terminal mixed SELL is an exact no-op in both accounting projections`
@@ -1439,7 +1439,7 @@ At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy re
 
 **Then:** the original identity remains attached to the lifecycle; only lookup/reconciliation of that identity is permitted; the application must not send a second state-changing request; unresolved reservation remains held; the current contract requires STOP and continued reconciliation.
 
-**New scenario mapping:** the unknown-outcome case in `recovery-seller-cycle-lifecycle.scenario.test.js` overlaps RS-005 state-machine assertions. Do not count it as proof of broker submitter behavior.
+**New scenario mapping:** the unknown-outcome case in `legacy-position-reducer/legacy-position-reducer-cycle-lifecycle.scenario.test.js` overlaps RS-005 state-machine assertions. Do not count it as proof of broker submitter behavior.
 
 **Remaining:** actual submitter invocation count; lookup not-found and lookup-failure; original reservation retention; STOP latch; durable intent/outcome failure; unknown BUY.
 
@@ -1455,7 +1455,7 @@ At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy re
 
 **Implementation:** shared commitment allocator, account runtime registry, engine transition queue and strategy-owned order routing.
 
-**Tests:** [RS-008-017-A/B/C/D/E volatility scenarios and RS-008-018-A shared quote reservation](../../apps/harvester/test/bootstrap/market-evaluation.test.js); RS-008-018-B same-market accounting concurrency: `apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.test.js` (`RS-008-018-B: concurrent same-market CG and RS fills retain independent Positions`); registry `apps/harvester/test/scenarios/recovery-seller/scenarios/shared-market-volatility-gate.js` and `scenarios/shared-account-quote-reservation.js`. A proves RS-only routing consumes the shared volatility gate; B proves resolver rejection; C proves disabled protection avoids volatility reads while other gates remain; D proves the recovery-SELL exception still respects an independent market pause; E proves cancellation includes CG/RS owned BUYs and excludes SELL/external orders; RS-008-018-A proves an RS quote commitment blocks CG spending across markets; RS-008-018-B proves concurrent same-market fills retain independent CG/RS Positions in one Portfolio. RS-008-018-E maps `RS-008-018-E: concurrent CG BUY intents serialize against a shared RS quote reservation` in `apps/harvester/src/use-cases/trading-engine.multi-market.test.js`; it exercises concurrent public engine entry points against the shared serialized queue and a seeded RS quote commitment. RS-008-018-F maps `RS-008-018-F: runtime CG SELL is rejected when an RS SELL reserves all shared free base` in the same test file; it exercises the real Conservative engine allocator against a seeded RS-owned active SELL and zero exchange-free base. F proves runtime enforcement, not a concurrent CG/RS SELL race. Exact-head full CI is recorded in issue #1780; no scenario is VERIFIED.
+**Tests:** [RS-008-017-A/B/C/D/E volatility scenarios and RS-008-018-A shared quote reservation](../../apps/harvester/test/bootstrap/market-evaluation.test.js); RS-008-018-B same-market accounting concurrency: `apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.test.js` (`RS-008-018-B: concurrent same-market CG and RS fills retain independent Positions`); registry `apps/harvester/test/scenarios/legacy-position-reducer/scenarios/shared-market-volatility-gate.js` and `scenarios/shared-account-quote-reservation.js`. A proves RS-only routing consumes the shared volatility gate; B proves resolver rejection; C proves disabled protection avoids volatility reads while other gates remain; D proves the recovery-SELL exception still respects an independent market pause; E proves cancellation includes CG/RS owned BUYs and excludes SELL/external orders; RS-008-018-A proves an RS quote commitment blocks CG spending across markets; RS-008-018-B proves concurrent same-market fills retain independent CG/RS Positions in one Portfolio. RS-008-018-E maps `RS-008-018-E: concurrent CG BUY intents serialize against a shared RS quote reservation` in `apps/harvester/src/use-cases/trading-engine.multi-market.test.js`; it exercises concurrent public engine entry points against the shared serialized queue and a seeded RS quote commitment. RS-008-018-F maps `RS-008-018-F: runtime CG SELL is rejected when an RS SELL reserves all shared free base` in the same test file; it exercises the real Conservative engine allocator against a seeded RS-owned active SELL and zero exchange-free base. F proves runtime enforcement, not a concurrent CG/RS SELL race. Exact-head full CI is recorded in issue #1780; no scenario is VERIFIED.
 
 ### RS-009 — STOP blocks additional BUY spending only
 
@@ -1477,7 +1477,7 @@ At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy re
 - Existing active/UNKNOWN orders, streamed and REST terminal histories, exact-once fill/commission accounting, reservation behavior and persistence failures still need a file-backed end-to-end scenario.
 - Evidence-backed administrator resolution and no-implicit-resume behavior require their own production-facade scenario. No automatic clear or resume is allowed.
 
-**Mapped scenario:** `RS-009-001` in `apps/harvester/test/scenarios/recovery-seller/stop-admission.scenario.test.js` maps the first three domain assertions below. It is TEST-MAPPED, not VERIFIED, and does not replace the application cases.
+**Mapped scenario:** `RS-009-001` in `apps/harvester/test/scenarios/legacy-position-reducer/stop-admission.scenario.test.js` maps the first three domain assertions below. It is TEST-MAPPED, not VERIFIED, and does not replace the application cases.
 
 **Required scenarios:**
 

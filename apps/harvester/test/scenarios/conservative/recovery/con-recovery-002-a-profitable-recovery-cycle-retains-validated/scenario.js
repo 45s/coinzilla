@@ -91,7 +91,7 @@ export const scenario = defineScenario({
     ],
       relatedRequirements: ["CON-SPEC-4.2", "CON-SPEC-4.8", "CON-SPEC-6.1"],
       relatedCriticalBehaviors: [],
-      relatedSourceFiles: ["src/domain/strategies/conservative/recovery-completion.js"],
+      relatedSourceFiles: ["src/strategies/coin-grabber/conservative/domain/recovery-completion.js"],
       relatedExistingTests: [
       {
         path: "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",

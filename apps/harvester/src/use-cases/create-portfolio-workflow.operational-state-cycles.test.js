@@ -1,12 +1,12 @@
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../shared/domain/strategy-ids.js"
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla/entities"
-import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
+import { RecoveryLedger, recordRecoveryCycleCompleted } from "../strategies/coin-grabber/conservative/index.js"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { createFileOperationalStateStore } from "../infrastructure/operational-state/create-file-store.js"
 import { createConservativePortfolioWorkflow } from "../../test-support/conservative-portfolio-workflow.js"
-import { recordRecoveryCycleCompleted } from "./record-recovery-cycle-completed.js"
+import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
 import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
@@ -76,6 +76,7 @@ force: true }))
   const store = createFileOperationalStateStore({
     directory,
     runtimeSessionId: "recovery-cycle-test",
+    strategyFactValidators: createHarvesterStrategyFactValidators(),
     now: () => new Date("2026-11-12T00:00:00.000Z"),
   })
   await store.initialize()
@@ -224,6 +225,7 @@ force: true }))
   const operationalStateStore = createFileOperationalStateStore({
     directory,
     runtimeSessionId: "recovery-cycle-dust-workflow-test",
+    strategyFactValidators: createHarvesterStrategyFactValidators(),
     now: () => new Date("2026-11-28T00:00:00.000Z"),
   })
   await operationalStateStore.initialize()
@@ -272,6 +274,7 @@ async function readCompletedRecoveryCycleAfterRestart({ directory }) {
   const restartedStore = createFileOperationalStateStore({
     directory,
     runtimeSessionId: "recovery-cycle-dust-workflow-test",
+    strategyFactValidators: createHarvesterStrategyFactValidators(),
     now: () => new Date("2026-11-28T00:00:01.000Z"),
   })
   const verification = await restartedStore.verify()

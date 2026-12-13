@@ -1,9 +1,11 @@
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import * as shared from "./start-harvester-test-support.js"
-import { runRecoverySellerApplicationScenario } from "../scenarios/recovery-seller/runners/run-application-scenario.js"
-import { legacyPositionReducerSharedMarketVolatilityScenario } from "../scenarios/recovery-seller/shared-market-volatility/configuration-conflict/scenario.js"
-import { createSubmissionGate } from "../../src/use-cases/create-submission-gate.js"
+import { runLegacyPositionReducerApplicationScenario } from "../scenarios/legacy-position-reducer/runners/run-application-scenario.js"
+import { legacyPositionReducerSharedMarketVolatilityScenario } from "../scenarios/legacy-position-reducer/shared-market-volatility/configuration-conflict/scenario.js"
+import { createSubmissionGate } from "../../src/shared/application/create-submission-gate.js"
+import { StrategyId } from "../../src/shared/domain/strategy-ids.js"
+import { createLegacyPositionReducerSubmissionPolicy } from "../../src/strategies/legacy-position-reducer/index.js"
 import { resolveHarvesterOptions } from "../../src/bootstrap/config/resolve-harvester-options.js"
 
 const { appConfig, createBroker, makeVolatilityReadyBroker, binanceEnv, startHarvesterForTest, createTwoMarketStartupConfig } = shared
@@ -430,7 +432,7 @@ async function resolveConflictingSharedMarketVolatilityConfig({ input }) {
 
 test("rejects conflicting CG/LPR volatility settings for the same enabled market", async () => {
   await assert.rejects(
-    runRecoverySellerApplicationScenario({
+    runLegacyPositionReducerApplicationScenario({
       scenario: legacyPositionReducerSharedMarketVolatilityScenario,
       handlers: {
         "resolve-shared-market-volatility-config": resolveConflictingSharedMarketVolatilityConfig,
@@ -459,6 +461,10 @@ function createVolatilityProtectedSubmissionGate({ marketSymbol = "BTCUSDT", mar
     books: new Map(),
   }
   return createSubmissionGate({
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    strategySubmissionPolicies: {
+      [StrategyId.LEGACY_POSITION_REDUCER]: createLegacyPositionReducerSubmissionPolicy(),
+    },
     state,
     isShutdownRecoverySubmissionAllowed: () => false,
     isStopping: () => false,
