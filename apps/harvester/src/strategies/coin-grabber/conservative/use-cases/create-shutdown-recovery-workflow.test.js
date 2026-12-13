@@ -188,3 +188,39 @@ nodeTest("reconciles a fill racing SELL cancellation as terminal rather than tre
   assert.equal(harness.calls.reconcile, 1)
   assert.equal(harness.order.status, "FILLED")
 })
+
+
+nodeTest("does not treat a successful cancellation API response as terminal while the order remains OPEN", async () => {
+  const harness = createOwnedSellShutdownHarness({
+    cancel: async () => ({ ok: true, data: { canceled: 1 } }),
+  })
+
+  const result = await harness.workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(harness.calls.cancel, 3)
+  assert.equal(harness.calls.reconcile, 3)
+  assert.equal(result.errors[0].code, "SHUTDOWN_OWNED_SELL_CANCELLATION_UNRESOLVED")
+  assert.equal(harness.order.status, "OPEN")
+})
+
+nodeTest("keeps an UNKNOWN owned SELL unresolved and does not issue a blind cancellation", async () => {
+  const harness = createOwnedSellShutdownHarness({
+    cancel: async () => {
+      throw new Error("An UNKNOWN order must not be canceled without authoritative reconciliation")
+    },
+  })
+  harness.order.status = "UNKNOWN"
+
+  const result = await harness.workflow.cancelOwnedSellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(harness.calls.cancel, 0)
+  assert.equal(harness.calls.reconcile, 3)
+  assert.equal(result.errors[0].code, "SHUTDOWN_OWNED_SELL_CANCELLATION_UNRESOLVED")
+  assert.equal(result.errors[0].unresolvedOrders[0].status, "UNKNOWN")
+})
