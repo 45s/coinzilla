@@ -812,8 +812,8 @@ function createArchiveSessionEvidenceRecord({
 
 function hasSupportedSessionEvidenceFiles(entries) {
   return entries.some((entry) =>
-    /^(terminal|harvester|trace)\.log(?:\.\d+)*$/i.test(entry)
-    || /\.jsonl$/i.test(entry)
+    /^(terminal|harvester|trace)\.log(?:\.\d+)*(?:\.gz)?$/i.test(entry)
+    || /\.jsonl(?:\.gz)?$/i.test(entry)
     || /^(process-identity|process-completed|logger-flush-completed|log-streams-completed)\.json$/i.test(entry)
   )
 }
