@@ -124,6 +124,30 @@ function snapshotOwnedBuyOrders({ orders, strategyId, symbol } = {}) {
   }))
 }
 
+
+async function invokeOwnedBuyShutdownOperation({ operation, input } = {}) {
+  try {
+    return await operation(input)
+  } catch (error) {
+    return {
+      ok: false,
+      errors: [error],
+    }
+  }
+}
+
+function createOwnedBuyCancellationAttemptRecord({ attempt, strategyId, unresolvedOrders, cancellation } = {}) {
+  return {
+    attempt,
+    strategyId,
+    operation: "cancelOwnedBuyOrdersForShutdown",
+    ok: cancellation?.ok === true,
+    error: cancellation?.errors?.[0]?.message ?? null,
+    errorCode: cancellation?.errors?.[0]?.code ?? null,
+    unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
+  }
+}
+
 async function runOwnedBuyCancellationAttempt({
   state,
   symbol,
@@ -133,34 +157,26 @@ async function runOwnedBuyCancellationAttempt({
   reconcileOwnedOrders,
   attempts,
 } = {}) {
-  let unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
-    state,
-    symbol,
-    strategyId,
-  })
   const cancellationInput = {
     ...(symbol === undefined ? {} : { symbol }),
     strategyId,
   }
-  let cancellation
-  try {
-    cancellation = await cancelOwnedBuyOrdersForShutdown(cancellationInput)
-  } catch (error) {
-    cancellation = {
-      ok: false,
-      errors: [error],
-    }
-  }
-  attempts.push({
+  const initialOrders = getUnresolvedOwnedBuysForShutdown({
+    state,
+    symbol,
+    strategyId,
+  })
+  const cancellation = await invokeOwnedBuyShutdownOperation({
+    operation: cancelOwnedBuyOrdersForShutdown,
+    input: cancellationInput,
+  })
+  attempts.push(createOwnedBuyCancellationAttemptRecord({
     attempt,
     strategyId,
-    operation: "cancelOwnedBuyOrdersForShutdown",
-    ok: cancellation?.ok === true,
-    error: cancellation?.errors?.[0]?.message ?? null,
-    errorCode: cancellation?.errors?.[0]?.code ?? null,
-    unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
-  })
-  unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
+    unresolvedOrders: initialOrders,
+    cancellation,
+  }))
+  let unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
     state,
     symbol,
     strategyId,
@@ -172,15 +188,10 @@ async function runOwnedBuyCancellationAttempt({
     }
   }
 
-  let reconciliation
-  try {
-    reconciliation = await reconcileOwnedOrders(cancellationInput)
-  } catch (error) {
-    reconciliation = {
-      ok: false,
-      errors: [error],
-    }
-  }
+  const reconciliation = await invokeOwnedBuyShutdownOperation({
+    operation: reconcileOwnedOrders,
+    input: cancellationInput,
+  })
   const lastAttempt = attempts[attempts.length - 1]
   lastAttempt.reconciliationOk = reconciliation?.ok === true
   lastAttempt.reconciliationError = reconciliation?.errors?.[0]?.message ?? null
