@@ -27,7 +27,9 @@ ADR-0008's Recovery SELL exception applies only to the market-level strategy saf
 
 ## Current implementation boundary
 
-The shared-registry shutdown workflow enumerates registered strategy owners and dispatches BUY cancellation, SELL cancellation, and order reconciliation with an explicit owner scope. LPR SELL cancellation retains its Position/cycle ownership validator and Recovery-cycle completion path; GC-aggressive SELL fills are reconciled through the shared execution path without invoking Conservative recovery-cycle completion. Orders with unproven ownership are never cancelled and keep the final global proof unsafe. The global barrier must not be weakened or bypassed by broadening a different strategy's cancellation workflow.
+The shared-registry shutdown workflow enumerates registered strategy owners and dispatches BUY cancellation, SELL cancellation, and reconciliation of still-nonterminal orders with an explicit owner scope. LPR SELL cancellation retains its Position/cycle ownership validator and terminal-fill accounting boundary; GC-aggressive SELL fills are reconciled through the shared execution path without invoking Conservative recovery-cycle completion. Terminal fills are reconciled by the owning cancellation/event transition and are not blindly reprocessed by a generic terminal-order pass.
+
+After all participants complete, the final safety phase performs another owner-wide BUY and SELL cancellation sweep across every registered market, reconciles any still-nonterminal owned orders, and re-proves all strategy participants before the final registry read. The final sweep and re-proof each use the shared 120-second strategy-shutdown deadline. Orders with unproven ownership are never cancelled and keep the final global proof unsafe. The global barrier must not be weakened or bypassed by broadening a different strategy's cancellation workflow.
 
 ## Consequences
 
