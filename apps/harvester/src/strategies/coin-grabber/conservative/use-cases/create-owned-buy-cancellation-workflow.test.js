@@ -138,6 +138,20 @@ function createCancellationContext({ state, broker, dependencies, calls }) {
   }
 }
 
+function createCancellationState({ order, positionId, active }) {
+  return {
+    registry: createRegistry({
+      order,
+      positionId,
+      active,
+    }),
+    strategySafetyPauseCancellationInProgress: new Set(),
+    strategySafetyPauseStatuses: new Map(),
+    paused: new Set(),
+    durablePausedMarkets: new Set(),
+  }
+}
+
 function createCancellationRuntime({
   active,
   brokerOverrides,
@@ -151,17 +165,11 @@ function createCancellationRuntime({
     marketId: market.id,
     strategyId: StrategyId.COIN_GRABBER,
   })
-  const state = {
-    registry: createRegistry({
-      order,
-      positionId,
-      active,
-    }),
-    strategySafetyPauseCancellationInProgress: new Set(),
-    strategySafetyPauseStatuses: new Map(),
-    paused: new Set(),
-    durablePausedMarkets: new Set(),
-  }
+  const state = createCancellationState({
+    order,
+    positionId,
+    active,
+  })
   const calls = {
     brokerCancels: [],
     published: [],
