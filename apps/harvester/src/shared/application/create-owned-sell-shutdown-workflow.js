@@ -124,6 +124,7 @@ async function reconcileOwnedSellScope({ reconcileOwnedOrders, symbol, strategyI
       symbol,
       strategyId,
       recoveryMode: true,
+      activeOnly: true,
     })
   } catch (error) {
     return {
