@@ -157,16 +157,17 @@ function createPauseBoundaryNotSentResult(errors) {
 
 async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher, order, reason }) {
   const { symbol } = order.market
-  const pauseInProgress = state.strategySafetyPauseCancellationInProgress.has(symbol)
+  const status = state.strategySafetyPauseStatuses.get(symbol)
+  const pauseInProgress = state.strategySafetyPauseCancellationInProgress.has(symbol) ||
+    status?.status === "CANCELLING"
   // An explicit safety-pause cancellation must reassert the pause boundary even
   // if a caller's outer pause marker has already unwound. Other cancellations
-  // use this gate only while a safety-pause transition is actively in progress.
+  // use this gate while either its marker or durable CANCELLING status is active.
   if (reason !== "STRATEGY_SAFETY_PAUSE" && !pauseInProgress) {
     return undefined
   }
   state.paused.add(symbol)
   state.durablePausedMarkets.add(symbol)
-  const status = state.strategySafetyPauseStatuses.get(symbol)
   if (status?.pauseFactPersisted !== true) {
     return createPauseBoundaryNotSentResult(new Error("Strategy safety pause fact is not durably committed at the BUY cancellation boundary"))
   }

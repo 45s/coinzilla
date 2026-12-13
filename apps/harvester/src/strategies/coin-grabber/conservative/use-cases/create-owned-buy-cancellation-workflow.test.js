@@ -329,6 +329,25 @@ nodeTest("supports strategy-scoped cancellation and the default shutdown reason"
   assert.deepEqual(harness.calls.brokerCancels, [])
 })
 
+nodeTest("keeps the broker pause boundary active while durable status is CANCELLING", async () => {
+  const harness = createCancellationHarness({ active: true })
+  harness.state.strategySafetyPauseStatuses.set("ADAUSDT", Object.freeze({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+    status: "CANCELLING",
+    pauseFactPersisted: true,
+    pauseEventPublished: true,
+  }))
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "OPERATOR_BUY_PAUSE",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(harness.calls.brokerCancels, ["conservative-owned-buy"])
+})
+
 nodeTest("does not call the broker when no owned BUY is active", async () => {
   const harness = createCancellationHarness()
 
@@ -356,6 +375,14 @@ nodeTest("does not raise a second safety pause when the caller owns pause finali
     },
   })
 
+  harness.state.strategySafetyPauseCancellationInProgress.add("ADAUSDT")
+  harness.state.strategySafetyPauseStatuses.set("ADAUSDT", Object.freeze({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+    status: "CANCELLING",
+    pauseFactPersisted: true,
+    pauseEventPublished: true,
+  }))
   const result = await harness.cancelOwnedBuyOrders({
     reason: "STRATEGY_SAFETY_PAUSE",
     pauseOnFailure: false,
