@@ -152,7 +152,9 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     requireOperationalStateSubmissionDurability: options.requireOperationalStateSubmissionDurability,
     isMarketPriceFresh: options.isMarketPriceFresh,
     isMarketBookFresh: options.isMarketBookFresh,
-    getVolatilityData: ({ symbol } = {}) => options.candleHistoryService.getSnapshot({ symbol }),
+    getVolatilityData: typeof options.candleHistoryService?.getSnapshot === "function"
+      ? ({ symbol } = {}) => options.candleHistoryService.getSnapshot({ symbol })
+      : undefined,
     volatilityPairs: options.volatilityPairs,
     volatilityLogger: options.volatilityLogger,
     logger: options.logger,
