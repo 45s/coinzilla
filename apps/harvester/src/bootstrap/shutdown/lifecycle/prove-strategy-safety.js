@@ -37,6 +37,14 @@ function getOrderOwnershipSafely({ tradingEngine, order } = {}) {
   }
 }
 
+function getUnresolvedOrderReason({ ownership } = {}) {
+  const hasStrategyOwner = typeof ownership?.strategyId === "string" &&
+    ownership.strategyId.trim().length > 0
+  return hasStrategyOwner
+    ? "OWNED_ORDER_NOT_TERMINAL"
+    : "ORDER_OWNERSHIP_UNPROVEN"
+}
+
 function snapshotUnresolvedOwnedOrder({ tradingEngine, order } = {}) {
   const ownership = getOrderOwnershipSafely({
     tradingEngine,
@@ -49,9 +57,7 @@ function snapshotUnresolvedOwnedOrder({ tradingEngine, order } = {}) {
     clientOrderId: order?.clientOrderId ?? null,
     brokerOrderId: order?.brokerOrderId ?? null,
     status: order?.status ?? null,
-    reason: ownership?.strategyId
-      ? "OWNED_ORDER_NOT_TERMINAL"
-      : "ORDER_OWNERSHIP_UNPROVEN",
+    reason: getUnresolvedOrderReason({ ownership }),
   })
 }
 
@@ -82,68 +88,82 @@ function assertNoUnresolvedOwnedOrders(context) {
 }
 
 
-async function runFinalOwnedOrderSweep(context) {
+
+async function executeFinalOwnedOrderOperation({ tradingEngine, operationName } = {}) {
+  const operation = tradingEngine?.[operationName]
+  if (typeof operation !== "function") {
+    return [{
+      operation: operationName,
+      error: new ShutdownSafetyProofError({
+        code: "OWNED_ORDER_SHUTDOWN_WORKFLOW_UNAVAILABLE",
+        message: `Trading is enabled but the final owned-order shutdown operation ${operationName} is unavailable`,
+      }),
+    }]
+  }
+  try {
+    const result = await operation.call(tradingEngine)
+    if (result?.ok === true) {
+      return []
+    }
+    return (result?.errors?.length ? result.errors : [
+      new Error("No authoritative success result"),
+    ]).map((error) => ({
+      operation: operationName,
+      error,
+    }))
+  } catch (error) {
+    return [{
+      operation: operationName,
+      error,
+    }]
+  }
+}
+
+function createFinalOwnedOrderSweepError({ failures } = {}) {
+  const unresolvedOrders = failures.flatMap(({ error }) =>
+    Array.isArray(error?.unresolvedOrders) ? error.unresolvedOrders : [])
+  const attempts = failures.flatMap(({ error }) =>
+    Array.isArray(error?.cancellationAttempts) ? error.cancellationAttempts : [])
+  const report = failures.map(({ operation, error }) => ({
+    operation,
+    code: error?.code ?? "UNKNOWN_FAILURE",
+    message: error?.message ?? String(error),
+  }))
+  const error = new ShutdownSafetyProofError({
+    code: "FINAL_OWNED_ORDER_SWEEP_FAILED",
+    message: `The final owned-order shutdown sweep attempted every cancellation/reconciliation operation but ${failures.length} operation(s) failed: ${JSON.stringify(report)}`,
+    unresolvedOrders,
+  })
+  error.failures = Object.freeze(report.map((failure) => Object.freeze(failure)))
+  error.unresolvedOrders = Object.freeze([...unresolvedOrders])
+  error.cancellationAttempts = Object.freeze(attempts)
+  return error
+}
+
+async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
   const operations = [
     "cancelOwnedBuysForShutdown",
     "cancelOwnedSellsForShutdown",
     "reconcileOwnedOrdersForShutdown",
   ]
+  const failures = []
+  for (const operationName of operations) {
+    failures.push(...await executeFinalOwnedOrderOperation({
+      tradingEngine,
+      operationName,
+    }))
+  }
+  if (failures.length > 0) {
+    throw createFinalOwnedOrderSweepError({ failures })
+  }
+}
+
+async function runFinalOwnedOrderSweep(context) {
   const result = await context.failureRecorder.runPhaseSafely({
     phase: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
-    operation: async () => {
-      const failures = []
-      for (const operationName of operations) {
-        const operation = context.tradingEngine?.[operationName]
-        if (typeof operation !== "function") {
-          failures.push({
-            operation: operationName,
-            error: new ShutdownSafetyProofError({
-              code: "OWNED_ORDER_SHUTDOWN_WORKFLOW_UNAVAILABLE",
-              message: `Trading is enabled but the final owned-order shutdown operation ${operationName} is unavailable`,
-            }),
-          })
-          continue
-        }
-        let operationResult
-        try {
-          operationResult = await operation.call(context.tradingEngine)
-        } catch (error) {
-          failures.push({ operation: operationName,
-            error })
-          continue
-        }
-        if (operationResult?.ok !== true) {
-          const errors = operationResult?.errors?.length
-            ? operationResult.errors
-            : [new Error("No authoritative success result")]
-          for (const error of errors) {
-            failures.push({ operation: operationName,
-              error })
-          }
-        }
-      }
-      if (failures.length > 0) {
-        const unresolvedOrders = failures.flatMap(({ error }) =>
-          Array.isArray(error?.unresolvedOrders) ? error.unresolvedOrders : [])
-        const attempts = failures.flatMap(({ error }) =>
-          Array.isArray(error?.cancellationAttempts) ? error.cancellationAttempts : [])
-        const report = failures.map(({ operation,
-          error }) => ({
-          operation,
-          code: error?.code ?? "UNKNOWN_FAILURE",
-          message: error?.message ?? String(error),
-        }))
-        const error = new ShutdownSafetyProofError({
-          code: "FINAL_OWNED_ORDER_SWEEP_FAILED",
-          message: `The final owned-order shutdown sweep attempted every cancellation/reconciliation operation but ${failures.length} operation(s) failed: ${JSON.stringify(report)}`,
-          unresolvedOrders,
-        })
-        error.failures = Object.freeze(report.map((failure) => Object.freeze(failure)))
-        error.unresolvedOrders = Object.freeze([...unresolvedOrders])
-        error.cancellationAttempts = Object.freeze(attempts)
-        throw error
-      }
-    },
+    operation: () => executeFinalOwnedOrderSweep({
+      tradingEngine: context.tradingEngine,
+    }),
     timeoutMs: DEFAULT_STRATEGY_SHUTDOWN_TIMEOUT_MS,
     stage: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
     message: "The final cross-strategy owned-order cancellation and reconciliation sweep failed",
