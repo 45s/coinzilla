@@ -102,6 +102,17 @@ function createFakeEngineOrderOperations({ calls } = {}) {
       })
       const scope = options.symbol ? options.symbol : "all"
       calls.push(`cancel:${scope}`)
+      for (const order of this.getOrders()) {
+        const ownership = this.getOrderOwnership({
+          clientOrderId: order.clientOrderId,
+          brokerOrderId: order.brokerOrderId,
+        })
+        if (order.side === "BUY" &&
+            ownership?.strategyId === options.strategyId &&
+            (options.symbol === undefined || order.market?.symbol === options.symbol)) {
+          order.status = "CANCELED"
+        }
+      }
       return { ok: true }
     },
     async reconcileOwnedOrders(options = {}) {
@@ -249,6 +260,14 @@ function createParticipant({ engine, calls = [], eventPublisher } = {}) {
 test("activates the BUY gate and starts owned BUY cancellation before draining user data", async () => {
   const calls = []
   const engine = createFakeEngine({ calls })
+  const orders = ["DOGEUSDT", "SOLUSDT"].map((symbol) => ({
+    clientOrderId: `conservative-buy-${symbol}`,
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol },
+  }))
+  engine.getOrders = () => orders
+  engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
   const participant = createParticipant({ engine,
     calls })
 
@@ -289,10 +308,11 @@ test("activates the BUY gate and starts owned BUY cancellation before draining u
       `Each market must receive a final recovery SELL coverage audit: ${symbol}`,
     )
     assert.ok(
-      calls.indexOf(`reconcile:${symbol}`) < calls.indexOf(`cancel:${symbol}`) &&
-        calls.lastIndexOf(`cancel:${symbol}`) < calls.lastIndexOf(`reconcile:${symbol}`),
-      `Owned BUY cancellation must remain between the initial and final reconciliation passes: ${symbol}`,
+      calls.indexOf("cancel:all") < calls.indexOf(`reconcile:${symbol}`),
+      `The global owner-scoped BUY cancellation must complete before market reconciliation: ${symbol}`,
     )
+  }
+  assert.equal(orders.every((order) => order.status === "CANCELED"), true)
   }
 })
 
@@ -838,7 +858,15 @@ function createPreviouslySafeDrainFailureEngine({ calls } = {}) {
       calls.push("cancel:all")
       return { ok: true }
     },
+    async cancelOwnedBuysForShutdown() {
+      calls.push("cancel:all")
+      return { ok: true }
+    },
     async reconcileOwnedOrders() {
+      calls.push("reconcile")
+      return { ok: true }
+    },
+    async reconcileOwnedOrdersForShutdown() {
       calls.push("reconcile")
       return { ok: true }
     },
