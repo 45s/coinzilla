@@ -848,6 +848,13 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
   let processedOrders = 0
   for (const scope of scopes) {
     let terminalityProven = false
+    let lastScopeOrders = getUnresolvedOwnedSellOrders({
+      state,
+      symbol,
+      strategyId: scope.strategyId,
+      positionId: scope.positionId,
+      cycleId: scope.cycleId,
+    }).map((order) => snapshotOwnedSellOrder({ state, order, symbol }))
     for (let attempt = 1; attempt <= SHUTDOWN_SELL_CANCELLATION_MAX_ATTEMPTS; attempt += 1) {
       unresolvedOrders = getUnresolvedOwnedSellOrders({
         state,
@@ -968,7 +975,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
         break
       }
       if (unresolvedOrders.length > 0) {
-        lastObservedOrders = unresolvedOrders.map((order) =>
+        lastScopeOrders = unresolvedOrders.map((order) =>
           snapshotOwnedSellOrder({ state, order, symbol }))
       }
     }
@@ -982,7 +989,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
     if (!terminalityProven) {
       const reportOrders = unresolvedOrders.length > 0
         ? unresolvedOrders.map((order) => snapshotOwnedSellOrder({ state, order, symbol }))
-        : lastObservedOrders.filter((order) => order.strategyId === scope.strategyId)
+        : lastScopeOrders
       failures.push(createOwnedSellShutdownFailure({
         symbol,
         unresolvedOrders: reportOrders,
