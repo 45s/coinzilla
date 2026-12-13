@@ -13,7 +13,10 @@ function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
     getOwnedActiveOrders: ({ state, marketId }) => getConservativeOwnedActiveOrders({
       state,
       marketId,
-    }),
+    }).filter((order) => state.registry.getOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })?.strategyId === StrategyId.COIN_GRABBER),
     allowUnknownOrderReconciliation: dependencies.allowUnknownOrderReconciliation,
     validateCancellationScope: dependencies.validateRecoverySellCancellationScope,
   })
@@ -173,6 +176,7 @@ function createConservativeEngineEvaluationContext({ context } = {}) {
     settings: context.settings,
     isMarketPriceFresh: dependencies.isMarketPriceFresh,
     cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
+    reconcileOwnedOrders: context.reconcileOwnedOrders,
     hasBlockingOpenOrdersForSymbol: context.hasBlockingOpenOrdersForSymbol,
     evaluateLatestTransition: context.evaluateLatestTransition,
     isStopping: dependencies.isStopping,
@@ -180,6 +184,8 @@ function createConservativeEngineEvaluationContext({ context } = {}) {
   })
   context.reconcileRecoverySellsForShutdown = workflow.reconcileRecoverySellsForShutdown
   context.auditShutdownRecoverySellCoverage = workflow.auditShutdownRecoverySellCoverage
+  context.cancelOwnedSellsForShutdown = workflow.cancelOwnedSellsForShutdown
+  context.auditOwnedSellTerminality = workflow.auditOwnedSellTerminality
 }
 
 function createConservativeEngineMarketEventContext({ context, createMarketBookTransitionHandler } = {}) {
