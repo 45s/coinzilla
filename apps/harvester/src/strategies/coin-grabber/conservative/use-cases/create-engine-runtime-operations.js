@@ -43,6 +43,7 @@ function createResumeDeferredEvaluations({ context } = {}) {
 }
 
 function createShutdownSafetyOperations({ context } = {}) {
+  const { auditOwnedSellTerminality } = context
   const scopeBySymbol = (options) =>
     typeof options.symbol === "string" ? { symbol: options.symbol } : {}
   const scopeBySymbols = (options) =>
@@ -90,7 +91,7 @@ function createShutdownSafetyOperations({ context } = {}) {
     getScope: scopeBySymbols,
   })
   context.auditOwnedSellTerminality = (options = {}) =>
-    context.auditOwnedSellTerminality(options)
+    auditOwnedSellTerminality(options)
   context.resumeDeferredEvaluations = createResumeDeferredEvaluations({ context })
 }
 
