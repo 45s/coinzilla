@@ -3,13 +3,15 @@ import { test as nodeTest } from "node:test"
 
 import { createOwnedOrderShutdownWorkflow } from "./create-owned-order-shutdown-workflow.js"
 
-function createOwnedSellShutdownHarness({ cancel, reconcile } = {}) {
+function createOwnedSellShutdownHarness({ cancel,
+  reconcile } = {}) {
   const order = {
     clientOrderId: "shutdown-sell-client",
     brokerOrderId: "shutdown-sell-broker",
     side: "SELL",
     status: "OPEN",
-    market: { id: "market-ada", symbol: "ADAUSDT" },
+    market: { id: "market-ada",
+      symbol: "ADAUSDT" },
   }
   const state = {
     registry: {
@@ -17,7 +19,8 @@ function createOwnedSellShutdownHarness({ cancel, reconcile } = {}) {
       getOwnership: () => ({ strategyId: "CG_coinGrabber" }),
     },
   }
-  const calls = { cancel: 0, reconcile: 0 }
+  const calls = { cancel: 0,
+    reconcile: 0 }
   const workflow = createOwnedOrderShutdownWorkflow({
     state,
     pairs: { ADAUSDT: { enabled: true } },
@@ -27,24 +30,30 @@ function createOwnedSellShutdownHarness({ cancel, reconcile } = {}) {
     cancelAndReconcileRecoverySells: async () => {
       calls.cancel += 1
       return cancel
-        ? cancel({ order, calls })
-        : { ok: true, data: { canceled: 1 } }
+        ? cancel({ order,
+          calls })
+        : { ok: true,
+          data: { canceled: 1 } }
     },
     reconcileOwnedOrders: async () => {
       calls.reconcile += 1
       return reconcile
-        ? reconcile({ order, calls })
+        ? reconcile({ order,
+          calls })
         : { ok: true }
     },
   })
-  return { workflow, order, calls }
+  return { workflow,
+    order,
+    calls }
 }
 
 nodeTest("cancels an owned open SELL and verifies terminality before shutdown can pass", async () => {
   const harness = createOwnedSellShutdownHarness({
     cancel: async ({ order }) => {
       order.status = "CANCELED"
-      return { ok: true, data: { canceled: 1 } }
+      return { ok: true,
+        data: { canceled: 1 } }
     },
   })
 
@@ -65,12 +74,15 @@ nodeTest("cancels an owned open SELL and verifies terminality before shutdown ca
 
 nodeTest("retries a transient owned SELL cancellation failure and succeeds after terminal reconciliation", async () => {
   const harness = createOwnedSellShutdownHarness({
-    cancel: async ({ order, calls }) => {
+    cancel: async ({ order,
+      calls }) => {
       if (calls.cancel === 1) {
-        return { ok: false, errors: [new Error("temporary exchange failure")] }
+        return { ok: false,
+          errors: [new Error("temporary exchange failure")] }
       }
       order.status = "CANCELED"
-      return { ok: true, data: { canceled: 1 } }
+      return { ok: true,
+        data: { canceled: 1 } }
     },
   })
 
@@ -108,7 +120,8 @@ nodeTest("reconciles a fill racing SELL cancellation as terminal rather than tre
   const harness = createOwnedSellShutdownHarness({
     cancel: async ({ order }) => {
       order.status = "FILLED"
-      return { ok: false, cancellationOutcome: "OUTCOME_UNKNOWN" }
+      return { ok: false,
+        cancellationOutcome: "OUTCOME_UNKNOWN" }
     },
   })
 
@@ -125,7 +138,8 @@ nodeTest("reconciles a fill racing SELL cancellation as terminal rather than tre
 
 nodeTest("does not treat a successful cancellation API response as terminal while the order remains OPEN", async () => {
   const harness = createOwnedSellShutdownHarness({
-    cancel: async () => ({ ok: true, data: { canceled: 1 } }),
+    cancel: async () => ({ ok: true,
+      data: { canceled: 1 } }),
   })
 
   const result = await harness.workflow.cancelOwnedSellsForShutdown({
@@ -161,10 +175,26 @@ nodeTest("keeps an UNKNOWN owned SELL unresolved and does not issue a blind canc
 
 nodeTest("processes proven-owned SELLs across markets without cancelling unknown-owner orders", async () => {
   const orders = [
-    { clientOrderId: "ada-sell-1", side: "SELL", status: "OPEN", market: { id: "ada", symbol: "ADAUSDT" } },
-    { clientOrderId: "ada-sell-2", side: "SELL", status: "PARTIALLY_FILLED", market: { id: "ada", symbol: "ADAUSDT" } },
-    { clientOrderId: "doge-sell-1", side: "SELL", status: "OPEN", market: { id: "doge", symbol: "DOGEUSDT" } },
-    { clientOrderId: "manual-or-unknown", side: "SELL", status: "OPEN", market: { id: "doge", symbol: "DOGEUSDT" } },
+    { clientOrderId: "ada-sell-1",
+      side: "SELL",
+      status: "OPEN",
+      market: { id: "ada",
+      symbol: "ADAUSDT" } },
+    { clientOrderId: "ada-sell-2",
+      side: "SELL",
+      status: "PARTIALLY_FILLED",
+      market: { id: "ada",
+      symbol: "ADAUSDT" } },
+    { clientOrderId: "doge-sell-1",
+      side: "SELL",
+      status: "OPEN",
+      market: { id: "doge",
+      symbol: "DOGEUSDT" } },
+    { clientOrderId: "manual-or-unknown",
+      side: "SELL",
+      status: "OPEN",
+      market: { id: "doge",
+      symbol: "DOGEUSDT" } },
   ]
   const owners = new Map([
     ["ada-sell-1", { strategyId: "CG_coinGrabber" }],
@@ -195,7 +225,8 @@ nodeTest("processes proven-owned SELLs across markets without cancelling unknown
           order.status = "CANCELED"
         }
       }
-      return { ok: true, data: { canceled: true } }
+      return { ok: true,
+        data: { canceled: true } }
     },
     reconcileOwnedOrders: async () => ({ ok: true }),
   })
@@ -218,14 +249,30 @@ nodeTest("processes proven-owned SELLs across markets without cancelling unknown
 
 nodeTest("cancels owned SELLs through each strategy's owner-scoped cancellation path", async () => {
   const orders = [
-    { clientOrderId: "cg-sell", side: "SELL", status: "OPEN", market: { id: "ada", symbol: "ADAUSDT" } },
-    { clientOrderId: "lpr-sell", side: "SELL", status: "PARTIALLY_FILLED", market: { id: "ada", symbol: "ADAUSDT" } },
-    { clientOrderId: "aggressive-sell", side: "SELL", status: "OPEN", market: { id: "ada", symbol: "ADAUSDT" } },
+    { clientOrderId: "cg-sell",
+      side: "SELL",
+      status: "OPEN",
+      market: { id: "ada",
+      symbol: "ADAUSDT" } },
+    { clientOrderId: "lpr-sell",
+      side: "SELL",
+      status: "PARTIALLY_FILLED",
+      market: { id: "ada",
+      symbol: "ADAUSDT" } },
+    { clientOrderId: "aggressive-sell",
+      side: "SELL",
+      status: "OPEN",
+      market: { id: "ada",
+      symbol: "ADAUSDT" } },
   ]
   const owners = new Map([
     ["cg-sell", { strategyId: "CG_coinGrabber" }],
-    ["lpr-sell", { strategyId: "legacy-position-reducer", positionId: "lpr-position", cycleId: "lpr-cycle" }],
-    ["aggressive-sell", { strategyId: "GC-aggressive", positionId: "grid-lot", cycleId: "grid-cycle" }],
+    ["lpr-sell", { strategyId: "legacy-position-reducer",
+      positionId: "lpr-position",
+      cycleId: "lpr-cycle" }],
+    ["aggressive-sell", { strategyId: "GC-aggressive",
+      positionId: "grid-lot",
+      cycleId: "grid-cycle" }],
   ])
   const calls = []
   const workflow = createOwnedOrderShutdownWorkflow({
@@ -239,8 +286,12 @@ nodeTest("cancels owned SELLs through each strategy's owner-scoped cancellation 
     isStopping: () => true,
     getCurrentMarketMetadata: () => ({ market: { id: "ada" } }),
     runTransition: ({ task }) => task(),
-    cancelAndReconcileRecoverySells: async ({ strategyId, positionId, cycleId }) => {
-      calls.push({ strategyId, positionId, cycleId })
+    cancelAndReconcileRecoverySells: async ({ strategyId,
+      positionId,
+      cycleId }) => {
+      calls.push({ strategyId,
+        positionId,
+        cycleId })
       for (const order of orders) {
         const owner = owners.get(order.clientOrderId)
         if (owner.strategyId === strategyId &&
@@ -249,7 +300,8 @@ nodeTest("cancels owned SELLs through each strategy's owner-scoped cancellation 
           order.status = "CANCELED"
         }
       }
-      return { ok: true, data: { canceled: 1 } }
+      return { ok: true,
+        data: { canceled: 1 } }
     },
     reconcileOwnedOrders: async () => ({ ok: true }),
   })
@@ -271,18 +323,33 @@ nodeTest("cancels owned SELLs through each strategy's owner-scoped cancellation 
 })
 
 
-function createOwnedBuyShutdownHarness({ cancel, reconcile, orders: suppliedOrders } = {}) {
+function createOwnedBuyShutdownHarness({ cancel,
+  reconcile,
+  orders: suppliedOrders } = {}) {
   const orders = suppliedOrders ?? [
-    { clientOrderId: "cg-buy", brokerOrderId: "cg-broker", side: "BUY", status: "OPEN", market: { symbol: "ADAUSDT" } },
-    { clientOrderId: "lpr-buy", brokerOrderId: "lpr-broker", side: "BUY", status: "PARTIALLY_FILLED", market: { symbol: "ADAUSDT" } },
-    { clientOrderId: "aggressive-buy", brokerOrderId: "aggressive-broker", side: "BUY", status: "OPEN", market: { symbol: "ADAUSDT" } },
+    { clientOrderId: "cg-buy",
+      brokerOrderId: "cg-broker",
+      side: "BUY",
+      status: "OPEN",
+      market: { symbol: "ADAUSDT" } },
+    { clientOrderId: "lpr-buy",
+      brokerOrderId: "lpr-broker",
+      side: "BUY",
+      status: "PARTIALLY_FILLED",
+      market: { symbol: "ADAUSDT" } },
+    { clientOrderId: "aggressive-buy",
+      brokerOrderId: "aggressive-broker",
+      side: "BUY",
+      status: "OPEN",
+      market: { symbol: "ADAUSDT" } },
   ]
   const owners = new Map([
     ["cg-buy", { strategyId: "CG_coinGrabber" }],
     ["lpr-buy", { strategyId: "legacy-position-reducer" }],
     ["aggressive-buy", { strategyId: "GC-aggressive" }],
   ])
-  const calls = { cancel: [], reconcile: [] }
+  const calls = { cancel: [],
+    reconcile: [] }
   const workflow = createOwnedOrderShutdownWorkflow({
     state: {
       registry: {
@@ -291,10 +358,15 @@ function createOwnedBuyShutdownHarness({ cancel, reconcile, orders: suppliedOrde
       },
     },
     isStopping: () => true,
-    cancelOwnedBuyOrdersForShutdown: async ({ strategyId, symbol } = {}) => {
+    cancelOwnedBuyOrdersForShutdown: async ({ strategyId,
+      symbol } = {}) => {
       calls.cancel.push(strategyId)
       return cancel
-        ? cancel({ strategyId, symbol, orders, owners, calls })
+        ? cancel({ strategyId,
+          symbol,
+          orders,
+          owners,
+          calls })
         : (() => {
           for (const order of orders) {
             if (owners.get(order.clientOrderId)?.strategyId === strategyId &&
@@ -305,17 +377,25 @@ function createOwnedBuyShutdownHarness({ cancel, reconcile, orders: suppliedOrde
           return { ok: true }
         })()
     },
-    reconcileOwnedOrders: async ({ strategyId, symbol } = {}) => {
+    reconcileOwnedOrders: async ({ strategyId,
+      symbol } = {}) => {
       calls.reconcile.push(strategyId)
       return reconcile
-        ? reconcile({ strategyId, symbol, orders, owners, calls })
+        ? reconcile({ strategyId,
+          symbol,
+          orders,
+          owners,
+          calls })
         : { ok: true }
     },
     cancelAndReconcileRecoverySells: async () => ({ ok: true }),
     getCurrentMarketMetadata: () => ({ market: { id: "ADAUSDT" } }),
     runTransition: ({ task }) => task(),
   })
-  return { workflow, orders, owners, calls }
+  return { workflow,
+    orders,
+    owners,
+    calls }
 }
 
 nodeTest("cancels BUYs for every registered strategy owner through owner-scoped workflows", async () => {
