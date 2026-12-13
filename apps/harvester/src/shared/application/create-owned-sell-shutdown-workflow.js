@@ -426,6 +426,11 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
     symbol,
   })
   for (const scope of scopes) {
+    const initialScopeOrders = getSellScopeOrders({
+      state,
+      symbol,
+      scope,
+    })
     const scopeResult = await cancelOwnedSellScope({
       dependencies,
       symbol,
@@ -433,9 +438,9 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
       scope,
       attempts,
     })
-    processedOrders += scopeResult.terminal
-      ? scopeResult.unresolvedOrders.length === 0 ? 1 : 0
-      : 0
+    if (scopeResult.terminal) {
+      processedOrders += initialScopeOrders.length
+    }
     if (!scopeResult.terminal) {
       failures.push(createOwnedSellShutdownFailure({
         symbol,
