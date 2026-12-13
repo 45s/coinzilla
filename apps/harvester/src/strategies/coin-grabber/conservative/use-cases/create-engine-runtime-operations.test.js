@@ -109,3 +109,57 @@ nodeTest("fails closed when Aggressive markets are configured without the inject
     /shared bootstrap to inject the Aggressive stop capability/,
   )
 })
+
+
+nodeTest("invalidates shutdown safety for BUY cancellation and recovery SELL reconciliation", async () => {
+  const calls = []
+  const context = {
+    invalidateShutdownSafety: (input) => calls.push(["invalidate", input]),
+    reconcileOwnedOrders: async () => ({ ok: true }),
+    cancelOwnedBuyOrdersForShutdown: async (input) => {
+      calls.push(["cancel", input])
+      return { ok: true }
+    },
+    reconcileRecoverySellsForShutdown: async (input) => {
+      calls.push(["recovery-sell", input])
+      return { ok: true }
+    },
+    runTransition: async ({ task }) => task(),
+    state: {
+      shutdownBuyGate: false,
+      deferredEvaluations: new Set(["ADAUSDT", "DOGEUSDT"]),
+    },
+    evaluateLatestTransition: async ({ symbol }) => ({
+      ok: true,
+      data: { symbol },
+    }),
+  }
+  createShutdownSafetyOperations({ context })
+  await context.cancelOwnedBuyOrdersForShutdown({ symbol: "ADAUSDT" })
+  await context.reconcileRecoverySellsForShutdown({ symbols: ["DOGEUSDT"] })
+  const resumed = await context.resumeDeferredEvaluations()
+  assert.equal(resumed.ok, true, "Deferred evaluations must resume while the shutdown BUY gate is open.")
+  assert.equal(resumed.data.results.length, 2, "Every deferred market must be evaluated.")
+  assert.deepEqual(
+    calls,
+    [
+      ["invalidate", { symbol: "ADAUSDT", reason: "OWNED_BUY_CANCELLATION" }],
+      ["cancel", { symbol: "ADAUSDT" }],
+      ["invalidate", { symbols: ["DOGEUSDT"], reason: "RECOVERY_SELL_RECONCILIATION" }],
+      ["recovery-sell", { symbols: ["DOGEUSDT"] }],
+    ],
+    "Each shutdown mutation must invalidate its matching safety proof before it runs.",
+  )
+})
+
+nodeTest("does not require an Aggressive stop workflow when no Aggressive markets are configured", () => {
+  const context = {
+    dependencies: {
+      aggressivePairs: {},
+    },
+  }
+  assert.doesNotThrow(
+    () => createAggressiveStopOperations({ context }),
+    "An account with no Aggressive markets must not require an unused stop capability.",
+  )
+})

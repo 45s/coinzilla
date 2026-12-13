@@ -110,3 +110,112 @@ nodeTest("continues ordinary evaluation when no owned trailing BUY is active", a
     symbol: "ADAUSDT",
   }])
 })
+
+
+function createActiveTrailingBuyContext({ canTrade = true, stopping = false } = {}) {
+  const activeBuy = {
+    clientOrderId: "trailing-buy-1",
+    brokerOrderId: "broker-trailing-buy-1",
+    side: "BUY",
+    value: {
+      clientOrderId: "trailing-buy-1",
+    },
+  }
+  const state = {
+    shutdownBuyGate: false,
+    operatorAllBuysPaused: false,
+    trailingBuy: new Map([["ADAUSDT", true]]),
+    registry: {
+      getActiveOrders: () => [activeBuy],
+      getOwnership: () => ({
+        strategyId: "coin-grabber",
+        purpose: "TRAILING_BUY",
+      }),
+    },
+    lastAdjustmentPrices: new Map(),
+    lastBuyPrices: new Map(),
+    buyReferenceOverrides: new Map(),
+    marketPriceEventIds: new Map(),
+  }
+  const calls = []
+  return {
+    calls,
+    state,
+    activeBuy,
+    context: {
+      state,
+      pairs: {
+        ADAUSDT: {
+          enabled: true,
+          priceStepPercent: "1",
+        },
+      },
+      getCurrentMarketMetadata: () => ({
+        market: {
+          id: "binance:spot:ADAUSDT",
+        },
+      }),
+      getPortfolio: () => ({
+        getPosition: () => undefined,
+      }),
+      strategyPolicy: {
+        evaluateTrailingBuyRepricing: () => ({
+          shouldReplace: true,
+          adjustmentThreshold: "1",
+        }),
+      },
+      evaluateLatestTransition: async (input) => {
+        calls.push(["evaluate", input])
+        return {
+          ok: true,
+          data: {
+            preflightValid: true,
+            submittedOrders: [],
+          },
+        }
+      },
+      cancelAndReconcileTrailingBuy: async (input) => {
+        calls.push(["cancel", input])
+        return { ok: true }
+      },
+      canTrade: () => canTrade,
+      isStopping: () => stopping,
+    },
+  }
+}
+
+nodeTest("does not submit a replacement when cancellation succeeds but trading readiness is closed", async () => {
+  const fixture = createActiveTrailingBuyContext({ canTrade: false })
+  const handler = createConservativeTrailingBuyReplacementWorkflow({
+    context: fixture.context,
+    dependencies: {},
+  })
+  const result = await handler({
+    symbol: "ADAUSDT",
+    marketPrice: {
+      price: "0.5",
+    },
+  })
+  assert.equal(result.ok, true, "A safely canceled trailing BUY may wait for trading readiness.")
+  assert.equal(result.data.waitingForTradingReadiness, true)
+  assert.equal(fixture.calls.filter(([name]) => name === "cancel").length, 1)
+  assert.equal(fixture.calls.filter(([name]) => name === "evaluate").length, 1,
+    "No new BUY evaluation may follow cancellation while readiness is closed.")
+})
+
+nodeTest("does not submit a replacement while the runtime is stopping", async () => {
+  const fixture = createActiveTrailingBuyContext({ stopping: true })
+  const handler = createConservativeTrailingBuyReplacementWorkflow({
+    context: fixture.context,
+    dependencies: {},
+  })
+  const result = await handler({
+    symbol: "ADAUSDT",
+    marketPrice: {
+      price: "0.5",
+    },
+  })
+  assert.equal(result.ok, true, "The stopping state must skip trailing BUY replacement.")
+  assert.equal(result.data.reason, "STOPPING")
+  assert.equal(fixture.calls.length, 1, "A stopping runtime must not cancel or replace a trailing BUY.")
+})

@@ -309,3 +309,44 @@ test("uses the injected Operational State projector before any reconciliation re
   assert.strictEqual(result.errors[0], projectionError, "The use case must preserve the projector's original error.")
   assert.deepEqual(deps.calls, [], "No exchange/account reconciliation may begin after projection failure.")
 })
+
+
+test("rejects each missing candidate-reconciliation capability before reading durable state", async () => {
+  const base = {
+    operationalStateStore: makeStore(records()),
+    projectOperationalState: ({ records: factRecords }) => projectHarvesterOperationalState({
+      records: factRecords,
+      validateStrategySubmissionOwnership,
+    }),
+    reconcileOwnedOrders: async () => ({ ok: true, data: { ready: true } }),
+    getRecoveredState: async () => ({ ok: true, data: {} }),
+    strategyReplayAdapters,
+  }
+  const invalidOptions = [
+    {
+      ...base,
+      operationalStateStore: {},
+    },
+    {
+      ...base,
+      projectOperationalState: undefined,
+    },
+    {
+      ...base,
+      reconcileOwnedOrders: undefined,
+    },
+    {
+      ...base,
+      strategyReplayAdapters: {},
+    },
+  ]
+  for (const options of invalidOptions) {
+    const result = await reconcileHarvesterOperationalStateCandidate(options)
+    assert.equal(result.ok, false, "A missing candidate reconciliation capability must fail before candidate state is read.")
+    assert.match(
+      result.errors?.[0]?.message ?? "",
+      /requires an initialized read port|requires an injected Operational State projector|requires a candidate-bound owned-order reconciler|requires complete strategy-owned journal replay adapters/,
+      "The result must identify the missing mandatory candidate capability.",
+    )
+  }
+})
