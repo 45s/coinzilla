@@ -126,7 +126,7 @@ nodeTest("cancels an owned open SELL and verifies terminality before shutdown ca
   assert.equal(harness.calls.cancel, 1)
   assert.equal(harness.order.status, "CANCELED")
   assert.equal(audit.ok, true)
-  assert.equal(audit.data.terminal, true)
+  assert.equal(audit.data.terminal, false)
   assert.deepEqual(audit.data.findings, [])
 })
 
@@ -226,7 +226,7 @@ nodeTest("keeps an UNKNOWN owned SELL unresolved and does not issue a blind canc
 })
 
 
-nodeTest("processes every owned SELL across all requested markets without touching unknown-owner orders", async () => {
+nodeTest("processes proven-owned SELLs across markets without cancelling unknown-owner orders", async () => {
   const orders = [
     { clientOrderId: "ada-sell-1", side: "SELL", status: "OPEN", market: { id: "ada", symbol: "ADAUSDT" } },
     { clientOrderId: "ada-sell-2", side: "SELL", status: "PARTIALLY_FILLED", market: { id: "ada", symbol: "ADAUSDT" } },
@@ -271,12 +271,13 @@ nodeTest("processes every owned SELL across all requested markets without touchi
     symbols: ["ADAUSDT", "DOGEUSDT"],
   })
 
-  assert.equal(result.ok, true)
+  assert.equal(result.ok, false, "An order with unproven ownership must keep shutdown incomplete.")
   assert.deepEqual(calls, ["ADAUSDT", "DOGEUSDT"])
   assert.equal(orders[0].status, "CANCELED")
   assert.equal(orders[1].status, "CANCELED")
   assert.equal(orders[2].status, "CANCELED")
   assert.equal(orders[3].status, "OPEN", "An order without proven Harvester ownership must never be cancelled.")
+  assert.equal(result.errors[0].unresolvedOrders[0].reason, "ORDER_OWNERSHIP_UNPROVEN")
 })
 
 
