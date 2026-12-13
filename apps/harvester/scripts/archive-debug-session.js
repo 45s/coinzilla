@@ -1294,11 +1294,6 @@ function createArchiveLogSelectionCorrelation({
       code: "MULTIPLE_ACTIVE_PROCESS_LOCK_OWNERS",
       owners: activeProcessOwner.owners,
     })
-  } else if (activeProcessOwner?.status === "unverified") {
-    conflicts.push({
-      code: "ACTIVE_PROCESS_LOCK_NAMESPACE_INCOMPLETE",
-      owners: activeProcessOwner.owners,
-    })
   }
   const recoveryProcessIdentityStatus = resolveRecoveryProcessIdentityStatus({
     sessions,
@@ -1358,6 +1353,13 @@ function createArchiveLogSelectionResult({
     runtimeCorrelationConflicts: correlation.conflicts,
     status,
   })
+  if (activeProcessOwner?.status === "unverified") {
+    warnings.push({
+      code: "ACTIVE_PROCESS_LOCK_NAMESPACE_INCOMPLETE",
+      owners: activeProcessOwner.owners,
+      message: "The active process lock namespace pair is incomplete; process ownership is unverified.",
+    })
+  }
   const primaryRuntimeSessionId = runtimeSelection.primarySelectedRuntime?.runtimeSessionId ?? null
   return {
     sessions,
