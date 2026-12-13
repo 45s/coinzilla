@@ -8,7 +8,8 @@ const TERMINAL_ORDER_STATUSES = new Set([
   "REJECTED",
 ])
 
-function getUnresolvedOwnedOrders({ tradingEngine } = {}) {
+
+function getOwnedOrderRegistry({ tradingEngine } = {}) {
   if (typeof tradingEngine?.getOrders !== "function") {
     throw new ShutdownSafetyProofError({
       code: "OWNED_ORDER_REGISTRY_UNAVAILABLE",
@@ -22,33 +23,46 @@ function getUnresolvedOwnedOrders({ tradingEngine } = {}) {
       message: "The shared owned-order registry did not return a complete order collection",
     })
   }
-  const unresolvedOrders = []
-  for (const order of orders) {
-    if (TERMINAL_ORDER_STATUSES.has(order?.status)) {
-      continue
-    }
-    let ownership
-    try {
-      ownership = tradingEngine.getOrderOwnership?.({
-        clientOrderId: order?.clientOrderId,
-        brokerOrderId: order?.brokerOrderId,
-      })
-    } catch {
-      ownership = undefined
-    }
-    unresolvedOrders.push(Object.freeze({
-      strategyId: ownership?.strategyId ?? null,
-      market: order?.market?.symbol ?? null,
-      side: order?.side ?? null,
-      clientOrderId: order?.clientOrderId ?? null,
-      brokerOrderId: order?.brokerOrderId ?? null,
-      status: order?.status ?? null,
-      reason: ownership?.strategyId
-        ? "OWNED_ORDER_NOT_TERMINAL"
-        : "ORDER_OWNERSHIP_UNPROVEN",
-    }))
+  return orders
+}
+
+function getOrderOwnershipSafely({ tradingEngine, order } = {}) {
+  try {
+    return tradingEngine.getOrderOwnership?.({
+      clientOrderId: order?.clientOrderId,
+      brokerOrderId: order?.brokerOrderId,
+    })
+  } catch {
+    return undefined
   }
-  return Object.freeze(unresolvedOrders)
+}
+
+function snapshotUnresolvedOwnedOrder({ tradingEngine, order } = {}) {
+  const ownership = getOrderOwnershipSafely({
+    tradingEngine,
+    order,
+  })
+  return Object.freeze({
+    strategyId: ownership?.strategyId ?? null,
+    market: order?.market?.symbol ?? null,
+    side: order?.side ?? null,
+    clientOrderId: order?.clientOrderId ?? null,
+    brokerOrderId: order?.brokerOrderId ?? null,
+    status: order?.status ?? null,
+    reason: ownership?.strategyId
+      ? "OWNED_ORDER_NOT_TERMINAL"
+      : "ORDER_OWNERSHIP_UNPROVEN",
+  })
+}
+
+function getUnresolvedOwnedOrders({ tradingEngine } = {}) {
+  const orders = getOwnedOrderRegistry({ tradingEngine })
+  return Object.freeze(orders
+    .filter((order) => !TERMINAL_ORDER_STATUSES.has(order?.status))
+    .map((order) => snapshotUnresolvedOwnedOrder({
+      tradingEngine,
+      order,
+    })))
 }
 
 function assertNoUnresolvedOwnedOrders(context) {
