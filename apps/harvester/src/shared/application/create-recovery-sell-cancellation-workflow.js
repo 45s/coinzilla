@@ -8,13 +8,16 @@
  */
 
 import { CanonicalOrder } from "@coinzilla/entities"
-import { normalizeStrategyId, StrategyId } from "../domain/strategy-ids.js"
+import { normalizeStrategyId,
+  StrategyId } from "../domain/strategy-ids.js"
 import {
   RECOVERY_SELL_CANCELLATION_ERROR_CODES,
   RecoverySellCancellationError,
 } from "../domain/orders/recovery-sell-cancellation-error.js"
-import { compareDecimal, toResult } from "@coinzilla/utils"
-import { failureResult, withFailure } from "../../use-cases/recovery-failure.js"
+import { compareDecimal,
+  toResult } from "@coinzilla/utils"
+import { failureResult,
+  withFailure } from "../../use-cases/recovery-failure.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import {
   mapOrderCancellationRequestedData,
@@ -37,7 +40,9 @@ function recoverySellFailure({
   })
 }
 
-async function prepareRecoverySellCancellation({ context, order, symbol }) {
+async function prepareRecoverySellCancellation({ context,
+  order,
+  symbol }) {
   const eligibility = await context.ensureCancellationEligible({
     symbol,
     order,
@@ -81,7 +86,9 @@ async function prepareRecoverySellCancellation({ context, order, symbol }) {
   })
 }
 
-async function executeRecoverySellCancellation({ context, order, symbol }) {
+async function executeRecoverySellCancellation({ context,
+  order,
+  symbol }) {
   let result
   try {
     result = await context.cancelOrderWithOperationalState({
@@ -130,7 +137,9 @@ async function executeRecoverySellCancellation({ context, order, symbol }) {
   }
 }
 
-async function requestRecoverySellCancellation({ context, order, symbol }) {
+async function requestRecoverySellCancellation({ context,
+  order,
+  symbol }) {
   const preparation = await prepareRecoverySellCancellation({
     context,
     order,
@@ -146,7 +155,9 @@ async function requestRecoverySellCancellation({ context, order, symbol }) {
   })
 }
 
-function getRecoveryCycleCompletionFailure({ completion, symbol, order }) {
+function getRecoveryCycleCompletionFailure({ completion,
+  symbol,
+  order }) {
   if (!completion?.ok) {
     return {
       reason: completion?.data?.reason ?? "RECOVERY_CYCLE_COMPLETION_FAILED",
@@ -180,7 +191,9 @@ function getRecoveryCycleCompletionFailure({ completion, symbol, order }) {
   }
 }
 
-async function completeFilledRecoverySellCycle({ context, order, symbol }) {
+async function completeFilledRecoverySellCycle({ context,
+  order,
+  symbol }) {
   const completion = await context.completeRecoveryCycle({
     marketId: order.market.id,
     keepQuantity: String(context.pairs[symbol].keepQuantity),
@@ -215,7 +228,10 @@ async function completeFilledRecoverySellCycle({ context, order, symbol }) {
 }
 
 
-function publishCompletedRecoverySellCycle({ context, order, symbol, completion }) {
+function publishCompletedRecoverySellCycle({ context,
+  order,
+  symbol,
+  completion }) {
   if (!completion.eligible) {
     return
   }
@@ -237,7 +253,9 @@ function publishCompletedRecoverySellCycle({ context, order, symbol, completion 
   context.state.trailingBuy.set(symbol, true)
 }
 
-async function finishFilledRecoverySell({ context, order, symbol }) {
+async function finishFilledRecoverySell({ context,
+  order,
+  symbol }) {
   // CanonicalOrder rejects FILLED orders unless executed quantity equals original quantity.
   try {
     context.assertReconciledSellExecution({
@@ -276,7 +294,9 @@ async function finishFilledRecoverySell({ context, order, symbol }) {
   })
 }
 
-function publishRecoverySellCancellationOutcome({ context, canceledOrder, symbol }) {
+function publishRecoverySellCancellationOutcome({ context,
+  canceledOrder,
+  symbol }) {
   if (canceledOrder.status === "CANCELED") {
     context.publishOrderCancelled({
       order: canceledOrder,
@@ -297,7 +317,10 @@ function publishRecoverySellCancellationOutcome({ context, canceledOrder, symbol
   })
 }
 
-async function rejectStaleRecoverySellCancellation({ context, order, symbol, error } = {}) {
+async function rejectStaleRecoverySellCancellation({ context,
+  order,
+  symbol,
+  error } = {}) {
   context.publishOrderCancelFailed({
     order,
     outcome: "CANCELLATION_RESPONSE_STALE",
@@ -316,7 +339,10 @@ async function rejectStaleRecoverySellCancellation({ context, order, symbol, err
   })
 }
 
-function validateStaleRecoverySellCanonicalLookup({ context, order, symbol, lookup }) {
+function validateStaleRecoverySellCanonicalLookup({ context,
+  order,
+  symbol,
+  lookup }) {
   if (lookup?.ok !== true) {
     return {
       result: rejectStaleRecoverySellCancellation({
@@ -359,7 +385,10 @@ function validateStaleRecoverySellCanonicalLookup({ context, order, symbol, look
   return { canonicalOrder }
 }
 
-function resolveStaleRecoverySellCancellationLookup({ context, order, symbol, lookup }) {
+function resolveStaleRecoverySellCancellationLookup({ context,
+  order,
+  symbol,
+  lookup }) {
   const canonicalResult = validateStaleRecoverySellCanonicalLookup({
     context,
     order,
@@ -401,7 +430,9 @@ function resolveStaleRecoverySellCancellationLookup({ context, order, symbol, lo
   })
 }
 
-async function reconcileStaleRecoverySellCancellation({ context, order, symbol } = {}) {
+async function reconcileStaleRecoverySellCancellation({ context,
+  order,
+  symbol } = {}) {
   const lookup = await fetchCanonicalRecoverySellOrder({
     context,
     order,
@@ -415,7 +446,10 @@ async function reconcileStaleRecoverySellCancellation({ context, order, symbol }
   })
 }
 
-async function resolveRecoverySellCancellationOrder({ context, order, canceledOrder, symbol }) {
+async function resolveRecoverySellCancellationOrder({ context,
+  order,
+  canceledOrder,
+  symbol }) {
   const update = context.state.registry.applyUpdate({
     order: canceledOrder,
   })
@@ -474,7 +508,9 @@ async function resolveRecoverySellCancellationOrder({ context, order, canceledOr
   })
 }
 
-async function rejectUnconfirmedRecoverySellCancellation({ context, order, symbol }) {
+async function rejectUnconfirmedRecoverySellCancellation({ context,
+  order,
+  symbol }) {
   const error = new RecoverySellCancellationError({
     message: "Recovery SELL did not reach an authoritative terminal state",
     code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANCELLATION_UNCONFIRMED,
@@ -505,7 +541,8 @@ async function rejectUnconfirmedRecoverySellCancellation({ context, order, symbo
   })
 }
 
-async function rejectRecoverySellQuantityMismatch({ context, symbol }) {
+async function rejectRecoverySellQuantityMismatch({ context,
+  symbol }) {
   const error = new RecoverySellCancellationError({
     message: "Non-FILLED terminal recovery SELL reports its full original quantity as executed",
     code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.TERMINAL_QUANTITY_MISMATCH,
@@ -527,7 +564,10 @@ function hasFullRecoverySellExecution({ order }) {
   }) === 0
 }
 
-async function applyRecoverySellCancellation({ context, order, canceledOrder, symbol }) {
+async function applyRecoverySellCancellation({ context,
+  order,
+  canceledOrder,
+  symbol }) {
   const resolution = await resolveRecoverySellCancellationOrder({
     context,
     order,
@@ -598,7 +638,10 @@ async function applyRecoverySellCancellation({ context, order, canceledOrder, sy
 }
 
 
-async function rejectUnknownRecoverySellOrder({ context, order, symbol, error } = {}) {
+async function rejectUnknownRecoverySellOrder({ context,
+  order,
+  symbol,
+  error } = {}) {
   context.publishOrderCancelFailed({
     order,
     outcome: "ORDER_STATE_UNKNOWN",
@@ -615,7 +658,9 @@ async function rejectUnknownRecoverySellOrder({ context, order, symbol, error } 
   })
 }
 
-async function fetchCanonicalRecoverySellOrder({ context, order, symbol } = {}) {
+async function fetchCanonicalRecoverySellOrder({ context,
+  order,
+  symbol } = {}) {
   if (typeof context.broker?.getCanonicalOrder !== "function" ||
       typeof order.clientOrderId !== "string" || !order.clientOrderId.trim()) {
     return toResult({
@@ -642,7 +687,8 @@ async function fetchCanonicalRecoverySellOrder({ context, order, symbol } = {}) 
   }
 }
 
-function isMatchingCanonicalRecoverySellOrder({ canonicalOrder, order } = {}) {
+function isMatchingCanonicalRecoverySellOrder({ canonicalOrder,
+  order } = {}) {
   const brokerOrderIdMatches = typeof order.brokerOrderId !== "string" ||
     canonicalOrder?.brokerOrderId === order.brokerOrderId
   return canonicalOrder instanceof CanonicalOrder &&
@@ -655,7 +701,11 @@ function isMatchingCanonicalRecoverySellOrder({ canonicalOrder, order } = {}) {
     canonicalOrder.status !== "UNKNOWN"
 }
 
-function attachCanonicalRecoverySellBrokerIdentity({ context, order, canonicalOrder, symbol, registry }) {
+function attachCanonicalRecoverySellBrokerIdentity({ context,
+  order,
+  canonicalOrder,
+  symbol,
+  registry }) {
   let attachment
   try {
     attachment = registry.attachAcknowledgedBrokerOrderId({
@@ -688,7 +738,10 @@ function attachCanonicalRecoverySellBrokerIdentity({ context, order, canonicalOr
   return undefined
 }
 
-function ensureCanonicalRecoverySellRegistry({ context, order, canonicalOrder, symbol } = {}) {
+function ensureCanonicalRecoverySellRegistry({ context,
+  order,
+  canonicalOrder,
+  symbol } = {}) {
   const { state } = context
   const { registry } = state
   const registeredOrder = registry.getOrder({
@@ -728,7 +781,11 @@ function ensureCanonicalRecoverySellRegistry({ context, order, canonicalOrder, s
   })
 }
 
-function resolveAppliedCanonicalRecoverySellOrder({ context, order, canonicalOrder, symbol, update }) {
+function resolveAppliedCanonicalRecoverySellOrder({ context,
+  order,
+  canonicalOrder,
+  symbol,
+  update }) {
   if (update?.unknown === true) {
     return rejectUnknownRecoverySellOrder({
       context,
@@ -774,7 +831,10 @@ function resolveAppliedCanonicalRecoverySellOrder({ context, order, canonicalOrd
   })
 }
 
-function applyCanonicalRecoverySellOrder({ context, order, canonicalOrder, symbol } = {}) {
+function applyCanonicalRecoverySellOrder({ context,
+  order,
+  canonicalOrder,
+  symbol } = {}) {
   const registryResult = ensureCanonicalRecoverySellRegistry({
     context,
     order,
@@ -807,7 +867,9 @@ function applyCanonicalRecoverySellOrder({ context, order, canonicalOrder, symbo
   })
 }
 
-async function reconcileUnknownRecoverySellOrder({ context, order, symbol } = {}) {
+async function reconcileUnknownRecoverySellOrder({ context,
+  order,
+  symbol } = {}) {
   const lookup = await fetchCanonicalRecoverySellOrder({
     context,
     order,
@@ -893,7 +955,9 @@ async function resolveRecoverySellOrderBeforeCancellation({
   })
 }
 
-async function cancelOpenRecoverySellOrder({ context, order, symbol }) {
+async function cancelOpenRecoverySellOrder({ context,
+  order,
+  symbol }) {
   const result = await requestRecoverySellCancellation({
     context,
     order,
@@ -976,7 +1040,10 @@ async function processRecoverySellCancellation({
   })
 }
 
-function resolveReconciledActiveRecoverySellFills({ context, order, symbol, reconciledOrder }) {
+function resolveReconciledActiveRecoverySellFills({ context,
+  order,
+  symbol,
+  reconciledOrder }) {
   if (!reconciledOrder) {
     return rejectUnknownRecoverySellOrder({
       context,
@@ -1023,7 +1090,9 @@ function resolveReconciledActiveRecoverySellFills({ context, order, symbol, reco
   })
 }
 
-async function reconcileActiveRecoverySellFills({ context, order, symbol }) {
+async function reconcileActiveRecoverySellFills({ context,
+  order,
+  symbol }) {
   if (typeof context.reconcileOwnedOrderFills !== "function") {
     return rejectUnknownRecoverySellOrder({
       context,
@@ -1051,7 +1120,11 @@ async function reconcileActiveRecoverySellFills({ context, order, symbol }) {
   })
 }
 
-async function processRecoverySellReconciliation({ context, order, symbol, strategyId, allowUnknownOrderReconciliation }) {
+async function processRecoverySellReconciliation({ context,
+  order,
+  symbol,
+  strategyId,
+  allowUnknownOrderReconciliation }) {
   const resolution = await resolveRecoverySellOrderBeforeCancellation({
     context,
     order,
@@ -1275,7 +1348,9 @@ async function cancelRecoverySells({
  * @param {Function} [options.validateCancellationScope] - Strategy-owned cancellation ownership policy.
  * @returns {object} Cancellation, canonical-state reconciliation, and terminal-cycle operations.
  */
-export function createRecoverySellCancellationWorkflow({ getOwnedActiveOrders, allowUnknownOrderReconciliation, validateCancellationScope } = {}) {
+export function createRecoverySellCancellationWorkflow({ getOwnedActiveOrders,
+  allowUnknownOrderReconciliation,
+  validateCancellationScope } = {}) {
   if (typeof getOwnedActiveOrders !== "function") {
     throw new TypeError("Recovery SELL cancellation workflow requires an owned-order query")
   }
