@@ -157,7 +157,14 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher
   state.paused.add(symbol)
   state.durablePausedMarkets.add(symbol)
   const status = state.strategySafetyPauseStatuses.get(symbol)
-  if (status?.pauseEventPublished === true) {
+  if (status?.pauseFactPersisted !== true) {
+    return {
+      ok: false,
+      cancellationOutcome: "NOT_SENT",
+      errors: [new Error("Strategy safety pause fact is not durably committed at the BUY cancellation boundary")],
+    }
+  }
+  if (status.pauseEventPublished === true) {
     return undefined
   }
   if (typeof eventPublisher?.publish !== "function") {
@@ -169,7 +176,7 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher
   }
   const dataResult = mapStrategyPausedData({
     symbol,
-    reason: status?.reason ?? "STRATEGY_EVALUATION_FAILED",
+    reason: status.reason,
   })
   if (!dataResult.ok) {
     return {
@@ -192,7 +199,7 @@ async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher
       }
     }
     state.strategySafetyPauseStatuses.set(symbol, Object.freeze({
-      ...(status ?? { symbol, reason: "STRATEGY_EVALUATION_FAILED", status: "CANCELLING" }),
+      ...status,
       pauseEventPublished: true,
     }))
   } catch (error) {
