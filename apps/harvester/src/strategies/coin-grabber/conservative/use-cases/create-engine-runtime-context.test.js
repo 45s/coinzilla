@@ -7,6 +7,7 @@ import {
   createMarketVolatilityRuntime,
   createRecoverySellerStopAdmissionCallbacks,
   createSerializedTransitionQueue,
+  createStrategyPausedPublisher,
 } from "./create-engine-runtime-context.js"
 import { Asset, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
@@ -29,6 +30,42 @@ nodeTest("enables volatility protection only when market data capability is inje
   assert.equal(runtime.volatilityProtectionEnabled, true, "The injected volatility-data capability enables the feature.")
   assert.equal(runtime.isVolatilityProtectionEnabledForSymbol("ADAUSDT"), true, "Configured enabled markets must be eligible.")
   assert.equal(runtime.isVolatilityProtectionEnabledForSymbol("DOGEUSDT"), false, "Disabled markets must not be eligible.")
+})
+
+nodeTest("awaits strategy-paused event acknowledgement before allowing BUY cancellation", async () => {
+  const events = []
+  let releasePublication
+  const publicationGate = new Promise((resolve) => {
+    releasePublication = resolve
+  })
+  const publishStrategyPaused = createStrategyPausedPublisher({
+    eventPublisher: {
+      publish: async (event) => {
+        events.push(event)
+        await publicationGate
+        return { ok: true }
+      },
+    },
+  })
+  let publicationCompleted = false
+  const publication = publishStrategyPaused({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+    error: new Error("forced strategy evaluation failure"),
+  }).then((result) => {
+    publicationCompleted = true
+    return result
+  })
+
+  await Promise.resolve()
+  assert.equal(events.length, 1, "The pause event must be submitted before publication is awaited.")
+  assert.equal(events[0].name, "strategy.paused", "The published event must use the canonical strategy-paused name.")
+  assert.equal(publicationCompleted, false, "The pause workflow must remain blocked until EventBus acknowledgement.")
+
+  releasePublication()
+  const result = await publication
+  assert.equal(result.ok, true, "A successful EventBus acknowledgement must complete pause publication.")
+  assert.equal(publicationCompleted, true, "The pause workflow may continue only after acknowledgement.")
 })
 
 nodeTest("serializes concurrent transition tasks and continues after a rejected task", async () => {
