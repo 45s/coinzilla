@@ -155,15 +155,18 @@ function createPauseBoundaryNotSentResult(errors) {
   }
 }
 
+function requiresStrategySafetyPauseBoundary({ state, symbol, reason }) {
+  return reason === "STRATEGY_SAFETY_PAUSE" ||
+    state.strategySafetyPauseCancellationInProgress.has(symbol) ||
+    state.strategySafetyPauseStatuses.get(symbol)?.status === "CANCELLING"
+}
+
 async function ensureStrategySafetyPauseAtBrokerBoundary({ state, eventPublisher, order, reason }) {
   const { symbol } = order.market
   const status = state.strategySafetyPauseStatuses.get(symbol)
-  const pauseInProgress = state.strategySafetyPauseCancellationInProgress.has(symbol) ||
-    status?.status === "CANCELLING"
-  // An explicit safety-pause cancellation must reassert the pause boundary even
-  // if a caller's outer pause marker has already unwound. Other cancellations
-  // use this gate while either its marker or durable CANCELLING status is active.
-  if (reason !== "STRATEGY_SAFETY_PAUSE" && !pauseInProgress) {
+  // Explicit safety-pause cancellations and durable CANCELLING status both
+  // require the pause boundary, even if the in-memory marker has unwound.
+  if (!requiresStrategySafetyPauseBoundary({ state, symbol, reason })) {
     return undefined
   }
   state.paused.add(symbol)
