@@ -117,8 +117,224 @@ function getOwnedSellCancellationScopes({ state,
   return [...scopes.values()]
 }
 
-async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies,
-  symbol } = {}) {
+
+async function reconcileOwnedSellScope({ reconcileOwnedOrders, symbol, strategyId } = {}) {
+  try {
+    return await reconcileOwnedOrders({
+      symbol,
+      strategyId,
+      recoveryMode: true,
+    })
+  } catch (error) {
+    return {
+      ok: false,
+      errors: [error],
+    }
+  }
+}
+
+async function cancelOwnedSellScopeOrders({
+  runTransition,
+  cancelAndReconcileRecoverySells,
+  symbol,
+  marketId,
+  scope,
+} = {}) {
+  try {
+    return await runTransition({
+      task: () => cancelAndReconcileRecoverySells({
+        symbol,
+        marketId,
+        strategyId: scope.strategyId,
+        positionId: scope.positionId,
+        cycleId: scope.cycleId,
+      }),
+    })
+  } catch (error) {
+    return {
+      ok: false,
+      errors: [error],
+    }
+  }
+}
+
+function getSellScopeOrders({ state, symbol, scope } = {}) {
+  return getUnresolvedOwnedSellOrders({
+    state,
+    symbol,
+    strategyId: scope.strategyId,
+    positionId: scope.positionId,
+    cycleId: scope.cycleId,
+  })
+}
+
+async function processOwnedSellCancellationAttempt({
+  dependencies,
+  symbol,
+  marketId,
+  scope,
+  attempt,
+  attempts,
+} = {}) {
+  const {
+    state,
+    cancelAndReconcileRecoverySells,
+    reconcileOwnedOrders,
+    runTransition,
+  } = dependencies
+  let unresolvedOrders = getSellScopeOrders({
+    state,
+    symbol,
+    scope,
+  })
+  if (unresolvedOrders.length === 0) {
+    const reconciliation = await reconcileOwnedSellScope({
+      reconcileOwnedOrders,
+      symbol,
+      strategyId: scope.strategyId,
+    })
+    unresolvedOrders = getSellScopeOrders({
+      state,
+      symbol,
+      scope,
+    })
+    attempts.push({
+      attempt,
+      strategyId: scope.strategyId,
+      operation: "authoritativeReconciliation",
+      ok: reconciliation?.ok === true,
+      error: reconciliation?.errors?.[0]?.message ?? null,
+    })
+    return {
+      terminal: reconciliation?.ok === true && unresolvedOrders.length === 0,
+      unresolvedOrders,
+    }
+  }
+
+  const activeOrders = unresolvedOrders.filter((order) =>
+    ["OPEN", "NEW", "PARTIALLY_FILLED", "PARTIAL"].includes(order.status))
+  let cancellation
+  if (activeOrders.length > 0) {
+    cancellation = await cancelOwnedSellScopeOrders({
+      runTransition,
+      cancelAndReconcileRecoverySells,
+      symbol,
+      marketId,
+      scope,
+    })
+    attempts.push({
+      attempt,
+      strategyId: scope.strategyId,
+      positionId: scope.positionId ?? null,
+      cycleId: scope.cycleId ?? null,
+      operation: "cancelAndReconcileRecoverySells",
+      ok: cancellation?.ok === true && cancellation.data?.deferred !== true,
+      error: cancellation?.errors?.[0]?.message ?? null,
+      unresolvedClientOrderIds: activeOrders.map((order) => order.clientOrderId),
+    })
+    unresolvedOrders = getSellScopeOrders({
+      state,
+      symbol,
+      scope,
+    })
+    if (cancellation?.ok === true &&
+        cancellation.data?.deferred !== true &&
+        unresolvedOrders.length === 0) {
+      return {
+        terminal: true,
+        unresolvedOrders,
+      }
+    }
+  } else {
+    attempts.push({
+      attempt,
+      strategyId: scope.strategyId,
+      positionId: scope.positionId ?? null,
+      cycleId: scope.cycleId ?? null,
+      operation: "authoritativeReconciliation",
+      ok: false,
+      reason: "NO_AUTHORITATIVE_ACTIVE_SELL_STATE",
+      unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
+    })
+  }
+
+  const reconciliation = await reconcileOwnedSellScope({
+    reconcileOwnedOrders,
+    symbol,
+    strategyId: scope.strategyId,
+  })
+  attempts[attempts.length - 1].reconciliationOk = reconciliation?.ok === true
+  attempts[attempts.length - 1].reconciliationError =
+    reconciliation?.errors?.[0]?.message ?? null
+  unresolvedOrders = getSellScopeOrders({
+    state,
+    symbol,
+    scope,
+  })
+  return {
+    terminal: reconciliation?.ok === true && unresolvedOrders.length === 0,
+    unresolvedOrders,
+  }
+}
+
+async function cancelOwnedSellScope({
+  dependencies,
+  symbol,
+  marketId,
+  scope,
+  attempts,
+} = {}) {
+  const { state } = dependencies
+  let lastObservedOrders = getSellScopeOrders({
+    state,
+    symbol,
+    scope,
+  }).map((order) => snapshotOwnedSellOrder({
+    state,
+    order,
+    symbol,
+  }))
+  let terminalityProven = false
+  for (let attempt = 1; attempt <= SHUTDOWN_SELL_CANCELLATION_MAX_ATTEMPTS; attempt += 1) {
+    const result = await processOwnedSellCancellationAttempt({
+      dependencies,
+      symbol,
+      marketId,
+      scope,
+      attempt,
+      attempts,
+    })
+    if (result.unresolvedOrders.length > 0) {
+      lastObservedOrders = result.unresolvedOrders.map((order) =>
+        snapshotOwnedSellOrder({
+          state,
+          order,
+          symbol,
+        }))
+    }
+    if (result.terminal) {
+      terminalityProven = true
+      break
+    }
+  }
+  const unresolvedOrders = getSellScopeOrders({
+    state,
+    symbol,
+    scope,
+  })
+  return {
+    terminalityProven,
+    unresolvedOrders: unresolvedOrders.length > 0
+      ? unresolvedOrders.map((order) => snapshotOwnedSellOrder({
+        state,
+        order,
+        symbol,
+      }))
+      : lastObservedOrders,
+  }
+}
+
+async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol } = {}) {
   const {
     state,
     getCurrentMarketMetadata,
@@ -127,56 +343,60 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies,
     runTransition,
   } = dependencies
   const attempts = []
-  let unresolvedOrders = getUnresolvedOwnedSellOrders({ state,
-    symbol })
-  let lastObservedOrders = unresolvedOrders.map((order) =>
-    snapshotOwnedSellOrder({ state,
-      order,
-      symbol }))
+  const unresolvedOrders = getUnresolvedOwnedSellOrders({
+    state,
+    symbol,
+  })
   if (unresolvedOrders.length === 0) {
-    return { ok: true,
-      data: { symbol,
-      processedOrders: 0,
-      attempts } }
+    return {
+      ok: true,
+      data: {
+        symbol,
+        processedOrders: 0,
+        attempts,
+      },
+    }
   }
   let metadata
   try {
     metadata = getCurrentMarketMetadata({ symbol })
   } catch (error) {
     metadata = undefined
-    attempts.push({ operation: "getCurrentMarketMetadata",
-      error: error?.message ?? String(error) })
+    attempts.push({
+      operation: "getCurrentMarketMetadata",
+      error: error?.message ?? String(error),
+    })
   }
   const marketId = unresolvedOrders.find((order) =>
     typeof order.market?.id === "string" && order.market.id.trim())?.market.id ??
     metadata?.market?.id
-  if (!marketId) {
+  const missingPort = typeof cancelAndReconcileRecoverySells !== "function" ||
+    typeof reconcileOwnedOrders !== "function" ||
+    typeof runTransition !== "function"
+  if (!marketId || missingPort) {
     return {
       ok: false,
       error: createOwnedSellShutdownFailure({
         symbol,
-        unresolvedOrders: lastObservedOrders,
-        attempts,
-      }),
-    }
-  }
-  if (typeof cancelAndReconcileRecoverySells !== "function" ||
-      typeof reconcileOwnedOrders !== "function" ||
-      typeof runTransition !== "function") {
-    return {
-      ok: false,
-      error: createOwnedSellShutdownFailure({
-        symbol,
-        unresolvedOrders: lastObservedOrders,
-        attempts: [{
-          operation: "cancellationPortsUnavailable",
-          reason: "OWNED_SELL_CANCELLATION_UNAVAILABLE",
-        }],
+        unresolvedOrders: unresolvedOrders.map((order) =>
+          snapshotOwnedSellOrder({
+            state,
+            order,
+            symbol,
+          })),
+        attempts: [
+          ...attempts,
+          {
+            operation: missingPort ? "cancellationPortsUnavailable" : "marketMetadataUnavailable",
+            reason: missingPort
+              ? "OWNED_SELL_CANCELLATION_UNAVAILABLE"
+              : "OWNED_SELL_MARKET_METADATA_UNAVAILABLE",
+          },
+        ],
       }),
     }
   }
 
-  const failures = []
   const unownedOrders = unresolvedOrders.filter((order) => {
     const ownership = state.registry.getOwnership({
       clientOrderId: order.clientOrderId,
@@ -184,206 +404,77 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies,
     })
     return typeof ownership?.strategyId !== "string"
   })
-  if (unownedOrders.length > 0) {
-    failures.push(createOwnedSellShutdownFailure({
+  const failures = unownedOrders.length > 0
+    ? [createOwnedSellShutdownFailure({
       symbol,
       unresolvedOrders: unownedOrders.map((order) =>
-        snapshotOwnedSellOrder({ state,
+        snapshotOwnedSellOrder({
+          state,
           order,
-          symbol })),
+          symbol,
+        })),
       attempts: [{
         operation: "ownershipResolution",
         reason: "ORDER_OWNERSHIP_UNPROVEN",
       }],
-    }))
-  }
+    })]
+    : []
 
-  const scopes = getOwnedSellCancellationScopes({ state,
-    symbol })
   let processedOrders = 0
+  const scopes = getOwnedSellCancellationScopes({
+    state,
+    symbol,
+  })
   for (const scope of scopes) {
-    let terminalityProven = false
-    let lastScopeOrders = getUnresolvedOwnedSellOrders({
-      state,
+    const scopeResult = await cancelOwnedSellScope({
+      dependencies,
       symbol,
-      strategyId: scope.strategyId,
-      positionId: scope.positionId,
-      cycleId: scope.cycleId,
-    }).map((order) => snapshotOwnedSellOrder({ state,
-      order,
-      symbol }))
-    for (let attempt = 1; attempt <= SHUTDOWN_SELL_CANCELLATION_MAX_ATTEMPTS; attempt += 1) {
-      unresolvedOrders = getUnresolvedOwnedSellOrders({
-        state,
-        symbol,
-        strategyId: scope.strategyId,
-        positionId: scope.positionId,
-        cycleId: scope.cycleId,
-      })
-      if (unresolvedOrders.length === 0) {
-        let reconciliation
-        try {
-          reconciliation = await reconcileOwnedOrders({
-            symbol,
-            strategyId: scope.strategyId,
-            recoveryMode: true,
-          })
-        } catch (error) {
-          reconciliation = { ok: false,
-            errors: [error] }
-        }
-        attempts.push({
-          attempt,
-          strategyId: scope.strategyId,
-          operation: "authoritativeReconciliation",
-          ok: reconciliation?.ok === true,
-          error: reconciliation?.errors?.[0]?.message ?? null,
-        })
-        terminalityProven = reconciliation?.ok === true &&
-          getUnresolvedOwnedSellOrders({
-            state,
-            symbol,
-            strategyId: scope.strategyId,
-            positionId: scope.positionId,
-            cycleId: scope.cycleId,
-          }).length === 0
-        if (terminalityProven) {
-          break
-        }
-        continue
-      }
-      const activeOrders = unresolvedOrders.filter((order) =>
-        ["OPEN", "NEW", "PARTIALLY_FILLED", "PARTIAL"].includes(order.status))
-      let cancellation
-      if (activeOrders.length > 0) {
-        try {
-          cancellation = await runTransition({
-            task: () => cancelAndReconcileRecoverySells({
-              symbol,
-              marketId,
-              strategyId: scope.strategyId,
-              positionId: scope.positionId,
-              cycleId: scope.cycleId,
-            }),
-          })
-        } catch (error) {
-          cancellation = { ok: false,
-            errors: [error] }
-        }
-        attempts.push({
-          attempt,
-          strategyId: scope.strategyId,
-          positionId: scope.positionId ?? null,
-          cycleId: scope.cycleId ?? null,
-          operation: "cancelAndReconcileRecoverySells",
-          ok: cancellation?.ok === true && cancellation.data?.deferred !== true,
-          error: cancellation?.errors?.[0]?.message ?? null,
-          unresolvedClientOrderIds: activeOrders.map((order) => order.clientOrderId),
-        })
-        processedOrders += cancellation?.ok === true && cancellation.data?.deferred !== true
-          ? activeOrders.length
-          : 0
-        unresolvedOrders = getUnresolvedOwnedSellOrders({
-          state,
-          symbol,
-          strategyId: scope.strategyId,
-          positionId: scope.positionId,
-          cycleId: scope.cycleId,
-        })
-        if (cancellation?.ok === true &&
-            cancellation.data?.deferred !== true &&
-            unresolvedOrders.length === 0) {
-          terminalityProven = true
-          break
-        }
-      } else {
-        attempts.push({
-          attempt,
-          strategyId: scope.strategyId,
-          positionId: scope.positionId ?? null,
-          cycleId: scope.cycleId ?? null,
-          operation: "authoritativeReconciliation",
-          ok: false,
-          reason: "NO_AUTHORITATIVE_ACTIVE_SELL_STATE",
-          unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
-        })
-      }
-
-      let reconciliation
-      try {
-        reconciliation = await reconcileOwnedOrders({
-          symbol,
-          strategyId: scope.strategyId,
-          recoveryMode: true,
-        })
-      } catch (error) {
-        reconciliation = { ok: false,
-          errors: [error] }
-      }
-      attempts[attempts.length - 1].reconciliationOk = reconciliation?.ok === true
-      attempts[attempts.length - 1].reconciliationError =
-        reconciliation?.errors?.[0]?.message ?? null
-      unresolvedOrders = getUnresolvedOwnedSellOrders({
-        state,
-        symbol,
-        strategyId: scope.strategyId,
-        positionId: scope.positionId,
-        cycleId: scope.cycleId,
-      })
-      if (reconciliation?.ok === true && unresolvedOrders.length === 0) {
-        terminalityProven = true
-        break
-      }
-      if (unresolvedOrders.length > 0) {
-        lastScopeOrders = unresolvedOrders.map((order) =>
-          snapshotOwnedSellOrder({ state,
-            order,
-            symbol }))
-      }
-    }
-    unresolvedOrders = getUnresolvedOwnedSellOrders({
-      state,
-      symbol,
-      strategyId: scope.strategyId,
-      positionId: scope.positionId,
-      cycleId: scope.cycleId,
+      marketId,
+      scope,
+      attempts,
     })
-    if (!terminalityProven) {
-      const reportOrders = unresolvedOrders.length > 0
-        ? unresolvedOrders.map((order) => snapshotOwnedSellOrder({ state,
-          order,
-          symbol }))
-        : lastScopeOrders
+    processedOrders += scopeResult.terminal
+      ? scopeResult.unresolvedOrders.length === 0 ? 1 : 0
+      : 0
+    if (!scopeResult.terminal) {
       failures.push(createOwnedSellShutdownFailure({
         symbol,
-        unresolvedOrders: reportOrders,
+        unresolvedOrders: scopeResult.unresolvedOrders,
         attempts,
       }))
     }
   }
-
-  const remaining = getUnresolvedOwnedSellOrders({ state,
-    symbol })
+  const remaining = getUnresolvedOwnedSellOrders({
+    state,
+    symbol,
+  })
   if (remaining.length > 0 && failures.length === 0) {
     failures.push(createOwnedSellShutdownFailure({
       symbol,
       unresolvedOrders: remaining.map((order) =>
-        snapshotOwnedSellOrder({ state,
+        snapshotOwnedSellOrder({
+          state,
           order,
-          symbol })),
+          symbol,
+        })),
       attempts,
     }))
   }
   if (failures.length > 0) {
-    return { ok: false,
-      error: failures[0] }
+    return {
+      ok: false,
+      error: failures[0],
+    }
   }
-  return { ok: true,
-    data: { symbol,
-    processedOrders,
-    attempts } }
+  return {
+    ok: true,
+    data: {
+      symbol,
+      processedOrders,
+      attempts,
+    },
+  }
 }
-
 
 async function cancelOwnedSellsForShutdown({ dependencies,
   symbols: requestedSymbols } = {}) {
