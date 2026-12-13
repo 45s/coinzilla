@@ -7,7 +7,7 @@ import { createConservativeShutdownParticipant } from "./create-shutdown-partici
 
 const test = (...args) => {
   const [name, ...testArgs] = args
-  return nodeTest(`[create-conservative-shutdown-participant.test.js] ${name}`, ...testArgs)
+  return nodeTest(`[create-shutdown-participant.test.js] ${name}`, ...testArgs)
 }
 
 function createFakeEngineState({ symbols = ["DOGEUSDT", "SOLUSDT"] } = {}) {
