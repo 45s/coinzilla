@@ -151,6 +151,18 @@ function createOwnedBuyCancellationAttemptRecord({ attempt, strategyId, unresolv
   }
 }
 
+
+function hasTerminalOwnedBuyCancellation({ cancellation, unresolvedOrders } = {}) {
+  return cancellation?.ok === true && unresolvedOrders.length === 0
+}
+
+function recordOwnedBuyReconciliation({ attempts, reconciliation } = {}) {
+  recordOwnedBuyReconciliation({
+    attempts,
+    reconciliation,
+  })
+}
+
 async function runOwnedBuyCancellationAttempt({
   state,
   symbol,
@@ -184,7 +196,7 @@ async function runOwnedBuyCancellationAttempt({
     symbol,
     strategyId,
   })
-  if (cancellation?.ok === true && unresolvedOrders.length === 0) {
+  if (hasTerminalOwnedBuyCancellation({ cancellation, unresolvedOrders })) {
     return {
       terminal: true,
       unresolvedOrders,
