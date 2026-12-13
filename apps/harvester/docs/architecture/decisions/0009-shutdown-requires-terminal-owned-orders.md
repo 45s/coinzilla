@@ -27,7 +27,7 @@ ADR-0008's Recovery SELL exception applies only to the market-level strategy saf
 
 ## Current implementation boundary
 
-The shared-registry final barrier is the authoritative cross-strategy guard. Conservative BUY and SELL cancellation/reconciliation are implemented through the Conservative owner-scoped workflows. LPR and GC-aggressive BUY/SELL cancellation must use their own owner-specific fill/accounting paths; until those paths are implemented and verified, any remaining LPR/GC-aggressive order keeps the global proof unsafe. The global barrier must not be weakened or bypassed by broadening a different strategy's cancellation workflow.
+The shared-registry shutdown workflow enumerates registered strategy owners and dispatches BUY cancellation, SELL cancellation, and order reconciliation with an explicit owner scope. LPR SELL cancellation retains its Position/cycle ownership validator and Recovery-cycle completion path; GC-aggressive SELL fills are reconciled through the shared execution path without invoking Conservative recovery-cycle completion. Orders with unproven ownership are never cancelled and keep the final global proof unsafe. The global barrier must not be weakened or bypassed by broadening a different strategy's cancellation workflow.
 
 ## Consequences
 
