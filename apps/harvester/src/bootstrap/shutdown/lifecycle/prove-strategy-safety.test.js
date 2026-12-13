@@ -39,6 +39,119 @@ function createContext({ orders = [],
   }
 }
 
+function summarizeUnresolvedOrder(order) {
+  return {
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    market: order.market,
+    status: order.status,
+  }
+}
+
+function createIncidentOrderFixture() {
+  const orders = [
+    {
+      clientOrderId: "f28f7d8534d34810bc8e2738e0a4dabe",
+      brokerOrderId: "631080",
+      side: "BUY",
+      status: "OPEN",
+      market: { symbol: "LINKUSDT" },
+    },
+    {
+      clientOrderId: "b9e02b49f8fe4272b5e7fcb482e22703",
+      brokerOrderId: "202333",
+      side: "BUY",
+      status: "OPEN",
+      market: { symbol: "ADAUSDT" },
+    },
+    {
+      clientOrderId: "gc-aggressive-sell-client",
+      brokerOrderId: "gc-aggressive-sell-777",
+      side: "SELL",
+      status: "PARTIALLY_FILLED",
+      market: { symbol: "ZROUSDT" },
+    },
+  ]
+  const ownershipByClientId = new Map([
+    [orders[0].clientOrderId, { strategyId: "CG_coinGrabber" }],
+    [orders[1].clientOrderId, { strategyId: "legacy-position-reducer" }],
+    [orders[2].clientOrderId, { strategyId: "GC-aggressive" }],
+  ])
+  return {
+    orders,
+    context: createContext({
+      orders,
+      ownershipByClientId,
+    }),
+  }
+}
+
+function assertIncidentOrdersRemainInReport(error) {
+  assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
+  assert.deepEqual(error.unresolvedOrders.map(summarizeUnresolvedOrder), [
+    {
+      clientOrderId: "f28f7d8534d34810bc8e2738e0a4dabe",
+      brokerOrderId: "631080",
+      market: "LINKUSDT",
+      status: "OPEN",
+    },
+    {
+      clientOrderId: "b9e02b49f8fe4272b5e7fcb482e22703",
+      brokerOrderId: "202333",
+      market: "ADAUSDT",
+      status: "OPEN",
+    },
+    {
+      clientOrderId: "gc-aggressive-sell-client",
+      brokerOrderId: "gc-aggressive-sell-777",
+      market: "ZROUSDT",
+      status: "PARTIALLY_FILLED",
+    },
+  ])
+  return true
+}
+
+function createRetryShutdownFixture() {
+  const order = {
+    clientOrderId: "retry-owned-buy",
+    brokerOrderId: "retry-exchange-buy",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "LINKUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[
+      order.clientOrderId,
+      { strategyId: "CG_coinGrabber" },
+    ]]),
+  })
+  let cancellationAttempts = 0
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
+    cancellationAttempts += 1
+    if (cancellationAttempts === 1) {
+      return {
+        ok: false,
+        errors: [Object.assign(new Error("Cancellation outcome unknown"), {
+          code: "CANCELLATION_OUTCOME_UNKNOWN",
+          unresolvedOrders: [{
+            clientOrderId: order.clientOrderId,
+            brokerOrderId: order.brokerOrderId,
+            status: order.status,
+          }],
+        })],
+      }
+    }
+    order.status = "CANCELED"
+    return { ok: true }
+  }
+  return {
+    context,
+    order,
+    getCancellationAttempts: () => cancellationAttempts,
+  }
+}
+
 test("rejects shutdown when any strategy-owned SELL remains OPEN after participant proof", async () => {
   const order = {
     clientOrderId: "owned-sell-client",
@@ -113,75 +226,12 @@ test("allows shutdown when every registered order is authoritatively terminal", 
 
 
 test("LINK-like and ADA-like open BUYs remain in the final report without cancellation acknowledgements", async () => {
-  const orders = [
-    {
-      clientOrderId: "f28f7d8534d34810bc8e2738e0a4dabe",
-      brokerOrderId: "631080",
-      side: "BUY",
-      status: "OPEN",
-      market: { symbol: "LINKUSDT" },
-    },
-    {
-      clientOrderId: "b9e02b49f8fe4272b5e7fcb482e22703",
-      brokerOrderId: "202333",
-      side: "BUY",
-      status: "OPEN",
-      market: { symbol: "ADAUSDT" },
-    },
-    {
-      clientOrderId: "gc-aggressive-sell-client",
-      brokerOrderId: "gc-aggressive-sell-777",
-      side: "SELL",
-      status: "PARTIALLY_FILLED",
-      market: { symbol: "ZROUSDT" },
-    },
-  ]
-  const context = createContext({
-    orders,
-    ownershipByClientId: new Map([
-      [orders[0].clientOrderId, { strategyId: "CG_coinGrabber" }],
-      [orders[1].clientOrderId, { strategyId: "legacy-position-reducer" }],
-      [orders[2].clientOrderId, { strategyId: "GC-aggressive" }],
-    ]),
-  })
-
+  const { context } = createIncidentOrderFixture()
   await assert.rejects(
     proveStrategySafety(context),
-    (error) => {
-      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
-      assert.deepEqual(
-        error.unresolvedOrders.map((order) => ({
-          clientOrderId: order.clientOrderId,
-          brokerOrderId: order.brokerOrderId,
-          market: order.market,
-          status: order.status,
-        })),
-        [
-          {
-            clientOrderId: "f28f7d8534d34810bc8e2738e0a4dabe",
-            brokerOrderId: "631080",
-            market: "LINKUSDT",
-            status: "OPEN",
-          },
-          {
-            clientOrderId: "b9e02b49f8fe4272b5e7fcb482e22703",
-            brokerOrderId: "202333",
-            market: "ADAUSDT",
-            status: "OPEN",
-          },
-          {
-            clientOrderId: "gc-aggressive-sell-client",
-            brokerOrderId: "gc-aggressive-sell-777",
-            market: "ZROUSDT",
-            status: "PARTIALLY_FILLED",
-          },
-        ],
-      )
-      return true
-    },
+    assertIncidentOrdersRemainInReport,
   )
 })
-
 
 test("runs the final owner-wide order sweep and re-proves participants before the last registry read", async () => {
   const calls = []
@@ -245,39 +295,8 @@ test("does not downgrade a failed final cancellation sweep to successful shutdow
 
 
 test("retains unresolved order identity after an incomplete shutdown and retries it on the next attempt", async () => {
-  const order = {
-    clientOrderId: "retry-owned-buy",
-    brokerOrderId: "retry-exchange-buy",
-    side: "BUY",
-    status: "OPEN",
-    market: { symbol: "LINKUSDT" },
-  }
-  const context = createContext({
-    orders: [order],
-    ownershipByClientId: new Map([[
-      order.clientOrderId,
-      { strategyId: "CG_coinGrabber" },
-    ]]),
-  })
-  let cancellationAttempts = 0
-  context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
-    cancellationAttempts += 1
-    if (cancellationAttempts === 1) {
-      return {
-        ok: false,
-        errors: [Object.assign(new Error("Cancellation outcome unknown"), {
-          code: "CANCELLATION_OUTCOME_UNKNOWN",
-          unresolvedOrders: [{
-            clientOrderId: order.clientOrderId,
-            brokerOrderId: order.brokerOrderId,
-            status: order.status,
-          }],
-        })],
-      }
-    }
-    order.status = "CANCELED"
-    return { ok: true }
-  }
+  const fixture = createRetryShutdownFixture()
+  const { context, order } = fixture
 
   await assert.rejects(
     proveStrategySafety(context),
@@ -287,10 +306,9 @@ test("retains unresolved order identity after an incomplete shutdown and retries
   assert.equal(order.status, "OPEN")
 
   await assert.doesNotReject(proveStrategySafety(context))
-  assert.equal(cancellationAttempts, 2)
+  assert.equal(fixture.getCancellationAttempts(), 2)
   assert.equal(order.status, "CANCELED")
 })
-
 
 test("attempts every owned-order cancellation and reconciliation operation even when an earlier operation fails", async () => {
   const calls = []
