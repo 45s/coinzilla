@@ -341,7 +341,7 @@ function dispatchAcceptedMarketPriceTransition({
     : undefined
   if (
     activeBuyOwnership?.strategyId === StrategyId.COIN_GRABBER &&
-    state.trailingBuy.get(symbol) !== false &&
+    state.trailingBuy.get(symbol) === true &&
     !state.operatorPausedMarkets.has(symbol)
   ) {
     return maybeReplaceTrailingBuy({
