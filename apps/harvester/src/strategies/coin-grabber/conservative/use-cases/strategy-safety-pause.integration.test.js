@@ -314,11 +314,6 @@ async function createSafetyPauseHarness(options = {}) {
     brokerState,
     state,
   })
-  options.onEngineCreated?.({
-    engine,
-    state,
-    brokerState,
-  })
   const setupBookResult = options.skipInitialBookTicker
     ? {
       ok: true,
@@ -442,6 +437,12 @@ async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
         orders: [buyOrder],
       }),
     },
+    strategyPolicy: {
+      ...conservativeStrategyPolicy,
+      evaluate: () => {
+        throw new Error("forced strategy evaluation failure")
+      },
+    },
     skipInitialBookTicker: true,
     cancelThrow: true,
     onOperationalStateStrategyMarketPaused: async ({ symbol, reason }) => {
@@ -514,6 +515,7 @@ function describeSafetyPauseCancellationFailure({ result, harness }) {
       message: pause.error?.message,
     })),
     pauseFacts: harness.pauseFacts ?? [],
+    pauseStateSnapshots: harness.pauseStateSnapshots ?? [],
     setupBookResult: {
       ok: harness.setupBookResult?.ok,
       errors: harness.setupBookResult?.errors?.map((error) => error.message),
@@ -612,6 +614,7 @@ async function createStrategyEvaluationFailurePauseHarness() {
   const [buyOne, buyTwo, recoverySell] = makeActiveOrders()
   const events = []
   const pauseFacts = []
+  const pauseStateSnapshots = []
   const cancellationStartDiagnostics = []
   const harnessRef = { current: null }
   const failure = new Error("forced strategy evaluation failure")
@@ -627,6 +630,7 @@ async function createStrategyEvaluationFailurePauseHarness() {
         throw failure
       },
     },
+    skipInitialBookTicker: true,
     hasUnownedOpenOrdersForSymbol: () => true,
     externalOrdersPolicy: "ignore",
     cancelWithFill: true,
@@ -634,6 +638,9 @@ async function createStrategyEvaluationFailurePauseHarness() {
     accountingApplied: true,
     onOperationalStateStrategyMarketPaused: async (fact) => {
       pauseFacts.push(fact)
+      pauseStateSnapshots.push({
+        pausedMarkets: harnessRef.current?.engine.getPausedMarkets() ?? null,
+      })
       return {
         ok: true,
         data: { durable: true },
@@ -644,13 +651,11 @@ async function createStrategyEvaluationFailurePauseHarness() {
       events,
       diagnostics: cancellationStartDiagnostics,
     }),
-    onEngineCreated: ({ engine }) => {
-      harnessRef.current = { engine }
-    },
     eventPublisher: makeEventPublisher({ events }),
   })
   harness.cancellationStartDiagnostics = cancellationStartDiagnostics
   harness.pauseFacts = pauseFacts
+  harness.pauseStateSnapshots = pauseStateSnapshots
   harnessRef.current = harness
   return {
     harness,
