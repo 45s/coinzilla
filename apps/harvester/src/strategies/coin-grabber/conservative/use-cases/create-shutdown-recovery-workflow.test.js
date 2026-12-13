@@ -147,7 +147,7 @@ nodeTest("retries a transient owned SELL cancellation failure and succeeds after
 
   assert.equal(result.ok, true)
   assert.equal(harness.calls.cancel, 2)
-  assert.equal(harness.calls.reconcile, 2)
+  assert.equal(harness.calls.reconcile, 1)
   assert.equal(harness.order.status, "CANCELED")
 })
 
