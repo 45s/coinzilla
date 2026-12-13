@@ -2308,7 +2308,8 @@ function createActiveProcessSnapshotMarker({ session, streams, activeProcessOwne
   return {
     formatVersion: 1,
     snapshotType: "active-harvester-process",
-    runtimeSessionId: recoveryCheckpoint.runtimeSessionId,
+    runtimeSessionId: session.runtimeSessionId,
+    recoveryFactsRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
     processId: activeProcessOwner.pid,
     hostname: activeProcessOwner.hostname,
     lockStartedAt: activeProcessOwner.startedAt,
@@ -2332,10 +2333,13 @@ function createActiveProcessSnapshotMarker({ session, streams, activeProcessOwne
 
 async function writeActiveProcessSnapshotMarker({ localArchive, logSelection, activeProcessOwner, recoveryCheckpoint } = {}) {
   const session = logSelection.sessions.find((candidate) =>
-    candidate.runtimeSessionId === recoveryCheckpoint.runtimeSessionId && candidate.completionStatus === "active"
+    candidate.runtimeSessionId === logSelection.primaryRuntimeSessionId && candidate.completionStatus === "active"
   )
   if (!session?.activeSnapshotPath) {
-    throw new Error(`Cannot create an active snapshot marker without one uniquely matched active session for ${recoveryCheckpoint.runtimeSessionId}.`)
+    throw new Error(`Cannot create an active snapshot marker without one uniquely matched active session for ${logSelection.primaryRuntimeSessionId}.`)
+  }
+  if (session.processId !== activeProcessOwner.pid || session.startedAt !== activeProcessOwner.startedAt) {
+    throw new Error(`Active process lock provenance conflicts with primary runtime ${session.runtimeSessionId}.`)
   }
   const marker = createActiveProcessSnapshotMarker({
     session,
@@ -2344,7 +2348,7 @@ async function writeActiveProcessSnapshotMarker({ localArchive, logSelection, ac
     recoveryCheckpoint,
   })
   if (!marker.streams.harvesterLog || !marker.streams.traceLog) {
-    throw new Error(`Cannot create an active snapshot marker without both runtime-matched log streams for ${recoveryCheckpoint.runtimeSessionId}.`)
+    throw new Error(`Cannot create an active snapshot marker without both runtime-matched log streams for ${session.runtimeSessionId}.`)
   }
   const markerPath = path.join(localArchive, session.activeSnapshotPath)
   await mkdir(path.dirname(markerPath), {
@@ -2387,7 +2391,8 @@ async function writeStoppedProcessSnapshotMarker({
     formatVersion: 1,
     status: "stopped-unconfirmed",
     snapshotType: "stopped-harvester-process",
-    runtimeSessionId: recoveryCheckpoint.runtimeSessionId,
+    runtimeSessionId: session.runtimeSessionId,
+    recoveryFactsRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
     processId: session.processId,
     processStartedAt: session.startedAt,
     processAliveAtCapture: false,
@@ -2408,7 +2413,7 @@ async function writeStoppedProcessSnapshotMarker({
   }
   if (!marker.streams.harvesterLog || !marker.streams.traceLog) {
     throw new Error(
-      `Cannot create stopped-process snapshot marker without both runtime-matched log streams for ${recoveryCheckpoint.runtimeSessionId}.`,
+      `Cannot create stopped-process snapshot marker without both runtime-matched log streams for ${session.runtimeSessionId}.`,
     )
   }
   const markerPath = path.join(localArchive, session.stoppedSnapshotPath)
@@ -2453,6 +2458,7 @@ function areActiveProcessLockOwnersUnchanged({ initialOwner, currentOwner } = {}
 async function writeIncompleteActiveSnapshotMarker({
   localArchive,
   activeProcessOwner,
+  logSelection,
   recoveryCheckpoint,
   reason,
 } = {}) {
@@ -2461,7 +2467,8 @@ async function writeIncompleteActiveSnapshotMarker({
     formatVersion: 1,
     status: "incomplete",
     snapshotType: "active-harvester-process",
-    runtimeSessionId: recoveryCheckpoint.runtimeSessionId,
+    runtimeSessionId: logSelection.primaryRuntimeSessionId,
+    recoveryFactsRuntimeSessionId: recoveryCheckpoint.runtimeSessionId,
     processId: activeProcessOwner.pid,
     hostname: activeProcessOwner.hostname,
     capturedAt: new Date().toISOString(),
@@ -2492,6 +2499,7 @@ async function assertActiveSnapshotOwnershipStable({
   activeProcessOwner,
   lockDirectory,
   isProcessAlive,
+  logSelection,
   recoveryCheckpoint,
 } = {}) {
   let currentOwner
@@ -2523,6 +2531,7 @@ async function assertActiveSnapshotOwnershipStable({
   await writeIncompleteActiveSnapshotMarker({
     localArchive,
     activeProcessOwner,
+    logSelection,
     recoveryCheckpoint,
     reason,
   })
@@ -2545,10 +2554,11 @@ async function writeRuntimeSnapshotMarker({
       activeProcessOwner,
       lockDirectory,
       isProcessAlive,
+      logSelection,
       recoveryCheckpoint,
     })
     const activeSessionMatches = logSelection.sessions.some((session) =>
-      session.runtimeSessionId === recoveryCheckpoint.runtimeSessionId
+      session.runtimeSessionId === logSelection.primaryRuntimeSessionId
         && session.completionStatus === "active"
     )
     if (activeSessionMatches) {
@@ -2562,7 +2572,7 @@ async function writeRuntimeSnapshotMarker({
     return
   }
   const stoppedSession = logSelection.sessions.find((session) =>
-    session.runtimeSessionId === recoveryCheckpoint.runtimeSessionId
+    session.runtimeSessionId === logSelection.primaryRuntimeSessionId
       && session.completionStatus === "stopped-unconfirmed"
   )
   if (stoppedSession) {
