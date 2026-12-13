@@ -565,7 +565,8 @@ function hasFullRecoverySellExecution({ order }) {
 }
 
 
-async function reconcileCanceledRecoverySell({ context, order } = {}) {
+async function reconcileCanceledRecoverySell({ context,
+  order } = {}) {
   const result = await context.reconcileTerminalOrderFills({
     order,
   })
@@ -576,7 +577,8 @@ async function reconcileCanceledRecoverySell({ context, order } = {}) {
   return undefined
 }
 
-function isConservativeRecoverySell({ context, order } = {}) {
+function isConservativeRecoverySell({ context,
+  order } = {}) {
   const strategyId = context.state.registry.getOwnership({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
@@ -586,9 +588,12 @@ function isConservativeRecoverySell({ context, order } = {}) {
       normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER })
 }
 
-async function completeFilledRecoverySell({ context, order, symbol } = {}) {
+async function completeFilledRecoverySell({ context,
+  order,
+  symbol } = {}) {
   context.state.completedOrderTransitions.add(order.clientOrderId)
-  if (!isConservativeRecoverySell({ context, order })) {
+  if (!isConservativeRecoverySell({ context,
+    order })) {
     return toResult({
       data: {
         filled: true,
@@ -606,7 +611,10 @@ async function completeFilledRecoverySell({ context, order, symbol } = {}) {
   })
 }
 
-async function applyRecoverySellCancellation({ context, order, canceledOrder, symbol } = {}) {
+async function applyRecoverySellCancellation({ context,
+  order,
+  canceledOrder,
+  symbol } = {}) {
   const resolution = await resolveRecoverySellCancellationOrder({
     context,
     order,
@@ -995,8 +1003,11 @@ async function cancelOpenRecoverySellOrder({ context,
 }
 
 
-function deferPendingRecoverySell({ context, order, symbol } = {}) {
-  if (isConservativeRecoverySell({ context, order })) {
+function deferPendingRecoverySell({ context,
+  order,
+  symbol } = {}) {
+  if (isConservativeRecoverySell({ context,
+    order })) {
     context.state.replacementIntents.add(symbol)
   }
   return toResult({
@@ -1007,7 +1018,9 @@ function deferPendingRecoverySell({ context, order, symbol } = {}) {
   })
 }
 
-async function processResolvedRecoverySellCancellation({ context, order, symbol } = {}) {
+async function processResolvedRecoverySellCancellation({ context,
+  order,
+  symbol } = {}) {
   if (order.status === "PENDING") {
     return deferPendingRecoverySell({
       context,
@@ -1151,7 +1164,9 @@ async function reconcileActiveRecoverySellFills({ context,
 }
 
 
-async function processResolvedRecoverySellReconciliation({ context, currentOrder, symbol } = {}) {
+async function processResolvedRecoverySellReconciliation({ context,
+  currentOrder,
+  symbol } = {}) {
   if (currentOrder.status === "PENDING") {
     return toResult({
       data: {
