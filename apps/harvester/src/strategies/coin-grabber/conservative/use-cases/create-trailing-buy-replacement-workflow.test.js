@@ -228,7 +228,7 @@ nodeTest("does not submit a replacement while the runtime is stopping", async ()
   const fixture = createActiveTrailingBuyContext({ stopping: true })
   const handler = createConservativeTrailingBuyReplacementWorkflow({
     context: fixture.context,
-    dependencies: {},
+    dependencies: fixture.dependencies,
   })
   const result = await handler({
     symbol: "ADAUSDT",
