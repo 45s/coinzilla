@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { RecoveryLedger } from "../domain/recovery-ledger.js"
 import { createRecoveryCycleRecorderFixture } from "../../../../../test/support/recovery-cycle-recorder-fixture.js"
 import { recordRecoveryCycleCompleted } from "./record-recovery-cycle-completed.js"
 
@@ -53,4 +54,65 @@ test("does not authorize a cycle reset when the append does not confirm durabili
     /did not confirm durable commitment/,
     "The caller must receive an explicit durability failure.",
   )
+})
+
+
+test("rejects missing append, non-eligible, foreign-market and empty-fill completion evidence", async () => {
+  const missingAppend = await recordRecoveryCycleCompleted({})
+  assert.equal(missingAppend.ok, false, "A missing durable append capability must fail closed.")
+
+  const ineligible = createRecoveryCycleRecorderFixture({
+    eligible: false,
+  })
+  assert.equal((await recordRecoveryCycleCompleted(ineligible)).ok, false)
+
+  const foreignMarket = createRecoveryCycleRecorderFixture()
+  foreignMarket.sellOrder = createRecoveryCycleRecorderFixture().sellOrder
+  assert.equal((await recordRecoveryCycleCompleted(foreignMarket)).ok, false)
+
+  const noFills = createRecoveryCycleRecorderFixture()
+  noFills.recoveryLedger = new RecoveryLedger({
+    market: noFills.market,
+    buyCost: "10",
+    netSellProceeds: "11",
+    appliedFillIds: [],
+    appliedFillFingerprints: [],
+  })
+  const noFillResult = await recordRecoveryCycleCompleted(noFills)
+  assert.equal(noFillResult.ok, false, "A completed cycle requires at least one applied execution fill.")
+  assert.match(noFillResult.errors?.[0]?.message ?? "", /at least one applied execution fill/)
+})
+
+test("rejects mismatched canonical accounting and completion quantities", async () => {
+  const cases = [
+    (fixture) => {
+      fixture.completion.realizedNetProfit = "0.5"
+    },
+    (fixture) => {
+      fixture.completion.freeQuantity = "0.5"
+    },
+    (fixture) => {
+      fixture.completion.minProfit = "0.02"
+    },
+    (fixture) => {
+      fixture.recoveryLedger = new RecoveryLedger({
+        market: fixture.market,
+        buyCost: "9",
+        netSellProceeds: "11",
+        appliedFillIds: ["fill-1"],
+        appliedFillFingerprints: [
+          {
+            id: "fill-1",
+            fingerprint: "canonical-fill-fingerprint-1",
+          },
+        ],
+      })
+    },
+  ]
+  for (const mutate of cases) {
+    const fixture = createRecoveryCycleRecorderFixture()
+    mutate(fixture)
+    const result = await recordRecoveryCycleCompleted(fixture)
+    assert.equal(result.ok, false, "A cycle boundary must reject any mismatch between canonical Position, RecoveryLedger and completion facts.")
+  }
 })

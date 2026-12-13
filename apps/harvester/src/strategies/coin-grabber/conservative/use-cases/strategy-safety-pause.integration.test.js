@@ -18,6 +18,7 @@ import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
 import { createSubmissionGate } from "../../../../shared/application/create-submission-gate.js"
 import { createHarnessBroker } from "../../../../../test-support/conservative-trading-engine-harness.js"
 import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
+import { createPauseHandler } from "./create-strategy-safety-pause-workflow.js"
 import { createHarvesterTradingEngine } from "../../../../bootstrap/harvester-runtime-setup.js"
 import { createHarvesterTradingEngine as createSharedHarvesterTradingEngine } from "../../../../shared/bootstrap/create-harvester-trading-engine.js"
 import { createLegacyPositionReducerSubmissionPolicy } from "../../../../strategies/legacy-position-reducer/index.js"
@@ -1177,4 +1178,74 @@ test("does not recursively retry a BUY cancellation when its failure raises the 
       result,
     })}`,
   )
+})
+
+
+nodeTest("keeps the strategy BUY gate latched when durable pause ports throw", async () => {
+  const state = {
+    paused: new Set(),
+    durablePausedMarkets: new Set(),
+    strategySafetyPauseStatuses: new Map(),
+    strategySafetyPauseCancellationInProgress: new Set(),
+    registry: {
+      orders: [],
+      getActiveOrders: () => [],
+      getOwnership: () => undefined,
+    },
+  }
+  const pause = createPauseHandler({
+    state,
+    onOperationalStateStrategyMarketPaused: async () => {
+      throw new Error("pause fact store unavailable")
+    },
+    eventPublisher: {
+      publish: async () => {
+        throw new Error("pause event bus unavailable")
+      },
+    },
+    onSafetyBlockerRaised: async () => {
+      throw new Error("safety blocker store unavailable")
+    },
+    cancelOwnedBuyOrdersWithinTransition: async () => ({
+      ok: true,
+      data: {
+        canceled: 0,
+        reconciled: 0,
+      },
+    }),
+  })
+  const result = await pause({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_ORDER_VALIDATION_FAILED",
+    error: new Error("invalid strategy decision"),
+  })
+  assert.equal(result.ok, false, "Throwing durable ports must leave the pause incomplete.")
+  assert.ok(state.paused.has("ADAUSDT"), "The in-memory strategy BUY gate must remain latched.")
+  assert.ok(state.durablePausedMarkets.has("ADAUSDT"), "The durable pause marker must not be cleared after port failure.")
+  assert.equal(state.strategySafetyPauseStatuses.get("ADAUSDT").status, "INCOMPLETE")
+})
+
+nodeTest("returns the existing pause status for a reentrant strategy pause request", async () => {
+  const previousStatus = {
+    symbol: "ADAUSDT",
+    status: "CANCELLING",
+  }
+  const state = {
+    paused: new Set(["ADAUSDT"]),
+    durablePausedMarkets: new Set(["ADAUSDT"]),
+    strategySafetyPauseStatuses: new Map([["ADAUSDT", previousStatus]]),
+    strategySafetyPauseCancellationInProgress: new Set(["ADAUSDT"]),
+    registry: {
+      orders: [],
+      getActiveOrders: () => [],
+      getOwnership: () => undefined,
+    },
+  }
+  const pause = createPauseHandler({ state })
+  const result = await pause({
+    symbol: "ADAUSDT",
+    reason: "STRATEGY_EVALUATION_FAILED",
+  })
+  assert.equal(result.ok, true, "A reentrant request must observe the existing in-progress pause.")
+  assert.equal(result.data, previousStatus)
 })
