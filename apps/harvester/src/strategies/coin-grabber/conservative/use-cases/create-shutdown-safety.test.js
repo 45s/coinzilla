@@ -242,3 +242,43 @@ test("treats every open or partially filled owned SELL as unsafe at process shut
     "Recovery coverage does not make an OPEN owned exchange order terminal or safe to stop.",
   )
 })
+
+
+test("treats cancel-pending and submission-unknown BUY/SELL states as unresolved", async () => {
+  const state = createState()
+  state.registry.orders.push(
+    {
+      clientOrderId: "buy-submission-unknown",
+      side: "BUY",
+      status: "SUBMISSION_UNKNOWN",
+      market: { symbol: "BTCUSDT" },
+    },
+    {
+      clientOrderId: "sell-cancel-pending",
+      side: "SELL",
+      status: "CANCEL_PENDING",
+      market: { symbol: "BTCUSDT" },
+    },
+  )
+  state.registry.getActiveOrders = () => []
+  const safety = createConservativeShutdownSafety({
+    state,
+    pairs: { BTCUSDT: { enabled: true } },
+    runTransition: ({ task }) => task(),
+  })
+
+  safety.beginShutdown()
+  const result = await safety.auditShutdownSafety({
+    symbol: "BTCUSDT",
+    reconciliationComplete: true,
+    journalDurable: true,
+    coverageResult: {
+      ok: true,
+      data: { covered: true, symbols: ["BTCUSDT"], findings: [] },
+    },
+  })
+
+  assert.equal(result.data.markets[0].status, "UNSAFE")
+  assert.ok(result.data.markets[0].blockers.includes("OWNED_BUY_ORDER_UNRESOLVED"))
+  assert.ok(result.data.markets[0].blockers.includes("OWNED_SELL_ORDER_UNRESOLVED"))
+})
