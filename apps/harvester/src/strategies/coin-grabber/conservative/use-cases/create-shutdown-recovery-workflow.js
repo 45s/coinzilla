@@ -678,7 +678,8 @@ const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED", "REJEC
 const SHUTDOWN_SELL_CANCELLATION_MAX_ATTEMPTS = 3
 
 
-function getUnresolvedOwnedSellOrders({ state, symbol, strategyId, positionId, cycleId } = {}) {
+function getUnresolvedOwnedSellOrders(options = {}) {
+  const { state, symbol, strategyId, positionId, cycleId } = options
   return state.registry.orders.filter((order) => {
     if (order.side !== "SELL" ||
         order.market?.symbol !== symbol ||
@@ -690,15 +691,16 @@ function getUnresolvedOwnedSellOrders({ state, symbol, strategyId, positionId, c
       brokerOrderId: order.brokerOrderId,
     })
     if (strategyId !== undefined &&
-        normalizeStrategyId({ strategyId: ownership?.strategyId }) !==
-          normalizeStrategyId({ strategyId })) {
+        (typeof ownership?.strategyId !== "string" ||
+          normalizeStrategyId({ strategyId: ownership.strategyId }) !==
+            normalizeStrategyId({ strategyId }))) {
       return false
     }
-    if (Object.hasOwn(arguments[0] ?? {}, "positionId") &&
+    if (Object.hasOwn(options, "positionId") &&
         ownership?.positionId !== positionId) {
       return false
     }
-    if (Object.hasOwn(arguments[0] ?? {}, "cycleId") &&
+    if (Object.hasOwn(options, "cycleId") &&
         ownership?.cycleId !== cycleId) {
       return false
     }
@@ -843,7 +845,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
 
   const scopes = getOwnedSellCancellationScopes({ state, symbol })
   const failures = []
-  let canceled = 0
+  let processedOrders = 0
   for (const scope of scopes) {
     for (let attempt = 1; attempt <= SHUTDOWN_SELL_CANCELLATION_MAX_ATTEMPTS; attempt += 1) {
       unresolvedOrders = getUnresolvedOwnedSellOrders({
@@ -883,7 +885,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
           error: cancellation?.errors?.[0]?.message ?? null,
           unresolvedClientOrderIds: activeOrders.map((order) => order.clientOrderId),
         })
-        canceled += cancellation?.ok === true && cancellation.data?.deferred !== true
+        processedOrders += cancellation?.ok === true && cancellation.data?.deferred !== true
           ? activeOrders.length
           : 0
         unresolvedOrders = getUnresolvedOwnedSellOrders({
@@ -968,7 +970,7 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
   if (failures.length > 0) {
     return { ok: false, error: failures[0] }
   }
-  return { ok: true, data: { symbol, canceled, attempts } }
+  return { ok: true, data: { symbol, processedOrders, attempts } }
 }
 
 async function cancelOwnedSellsForShutdown({ dependencies, symbols: requestedSymbols } = {}) {
@@ -1004,7 +1006,7 @@ async function cancelOwnedSellsForShutdown({ dependencies, symbols: requestedSym
   }
   return toResult({
     data: {
-      canceledMarkets: results.filter((result) => result.data?.canceled > 0).map((result) => result.data.symbol),
+      canceledMarkets: results.filter((result) => result.data?.processedOrders > 0).map((result) => result.data.symbol),
       results,
     },
   })
