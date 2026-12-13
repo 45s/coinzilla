@@ -673,11 +673,222 @@ async function auditShutdownRecoverySellCoverage({ dependencies, symbols: reques
   })
 }
 
+
+const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED", "REJECTED"])
+const SHUTDOWN_SELL_CANCELLATION_MAX_ATTEMPTS = 3
+
+function getUnresolvedOwnedRecoverySells({ state, symbol } = {}) {
+  return state.registry.orders.filter((order) => {
+    if (order.side !== "SELL" ||
+        order.market?.symbol !== symbol ||
+        TERMINAL_ORDER_STATUSES.has(order.status)) {
+      return false
+    }
+    const ownership = state.registry.getOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    return ownership?.strategyId === StrategyId.COIN_GRABBER
+  })
+}
+
+function createOwnedSellShutdownFailure({ symbol, unresolvedOrders, attempts } = {}) {
+  const error = shutdownRecoveryError({
+    code: "SHUTDOWN_OWNED_SELL_CANCELLATION_UNRESOLVED",
+    message: `Harvester-owned SELL orders remain non-terminal after ${attempts.length} bounded cancellation/reconciliation attempt(s) for ${symbol}: ${JSON.stringify(unresolvedOrders.map((order) => ({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId ?? null,
+      status: order.status,
+      side: order.side,
+      market: order.market?.symbol ?? symbol,
+    })))}`,
+  })
+  error.unresolvedOrders = Object.freeze(unresolvedOrders.map((order) => Object.freeze({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId ?? null,
+    status: order.status,
+    side: order.side,
+    market: order.market?.symbol ?? symbol,
+    strategyId: StrategyId.COIN_GRABBER,
+  })))
+  error.cancellationAttempts = Object.freeze([...attempts])
+  return error
+}
+
+async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol } = {}) {
+  const { state, getCurrentMarketMetadata, cancelAndReconcileRecoverySells, reconcileOwnedOrders, runTransition } = dependencies
+  const attempts = []
+  let metadata
+  try {
+    metadata = getCurrentMarketMetadata({ symbol })
+  } catch (error) {
+    metadata = undefined
+    attempts.push({ operation: "getCurrentMarketMetadata", error: error?.message ?? String(error) })
+  }
+  let unresolvedOrders = getUnresolvedOwnedRecoverySells({ state, symbol })
+  if (unresolvedOrders.length === 0) {
+    return { ok: true, data: { symbol, canceled: 0, attempts } }
+  }
+  if (!metadata?.market?.id) {
+    return {
+      ok: false,
+      error: createOwnedSellShutdownFailure({ symbol, unresolvedOrders, attempts }),
+    }
+  }
+  if (typeof cancelAndReconcileRecoverySells !== "function" ||
+      typeof reconcileOwnedOrders !== "function" ||
+      typeof runTransition !== "function") {
+    return {
+      ok: false,
+      error: shutdownRecoveryError({
+        code: "SHUTDOWN_OWNED_SELL_CANCELLATION_UNAVAILABLE",
+        message: `Owned SELL cancellation/reconciliation ports are unavailable for ${symbol}`,
+      }),
+    }
+  }
+
+  for (let attempt = 1; attempt <= SHUTDOWN_SELL_CANCELLATION_MAX_ATTEMPTS; attempt += 1) {
+    unresolvedOrders = getUnresolvedOwnedRecoverySells({ state, symbol })
+    if (unresolvedOrders.length === 0) {
+      return { ok: true, data: { symbol, canceled: attempts.length, attempts } }
+    }
+    const activeOrders = unresolvedOrders.filter((order) =>
+      ["OPEN", "NEW", "PARTIALLY_FILLED", "PARTIAL"].includes(order.status))
+    if (activeOrders.length > 0) {
+      let cancellation
+      try {
+        cancellation = await runTransition({
+          task: () => cancelAndReconcileRecoverySells({
+            symbol,
+            marketId: metadata.market.id,
+          }),
+        })
+      } catch (error) {
+        cancellation = { ok: false, errors: [error] }
+      }
+      attempts.push({
+        attempt,
+        operation: "cancelAndReconcileRecoverySells",
+        ok: cancellation?.ok === true && cancellation.data?.deferred !== true,
+        error: cancellation?.errors?.[0]?.message ?? null,
+        unresolvedClientOrderIds: activeOrders.map((order) => order.clientOrderId),
+      })
+    } else {
+      attempts.push({
+        attempt,
+        operation: "authoritativeReconciliation",
+        ok: false,
+        reason: "NO_AUTHORITATIVE_ACTIVE_SELL_STATE",
+        unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
+      })
+    }
+
+    let reconciliation
+    try {
+      reconciliation = await reconcileOwnedOrders({
+        symbol,
+        strategyId: StrategyId.COIN_GRABBER,
+        recoveryMode: true,
+      })
+    } catch (error) {
+      reconciliation = { ok: false, errors: [error] }
+    }
+    attempts[attempts.length - 1].reconciliationOk = reconciliation?.ok === true
+    attempts[attempts.length - 1].reconciliationError =
+      reconciliation?.errors?.[0]?.message ?? null
+    unresolvedOrders = getUnresolvedOwnedRecoverySells({ state, symbol })
+    if (unresolvedOrders.length === 0) {
+      return { ok: true, data: { symbol, canceled: attempts.length, attempts } }
+    }
+  }
+
+  return {
+    ok: false,
+    error: createOwnedSellShutdownFailure({
+      symbol,
+      unresolvedOrders,
+      attempts,
+    }),
+  }
+}
+
+async function cancelOwnedSellsForShutdown({ dependencies, symbols: requestedSymbols } = {}) {
+  const { pairs, isStopping } = dependencies
+  if (isStopping?.() !== true) {
+    return toResult({ error: shutdownRecoveryError({
+      code: "SHUTDOWN_OWNED_SELL_CANCELLATION_REQUIRES_STOPPING_STATE",
+      message: "Owned SELL cancellation requires the stopping state",
+    }) })
+  }
+  const symbols = Array.isArray(requestedSymbols)
+    ? requestedSymbols
+    : Object.entries(pairs).filter(([, config]) => config.enabled === true).map(([symbol]) => symbol)
+  const results = []
+  const failures = []
+  for (const symbol of symbols) {
+    const result = await cancelOwnedRecoverySellsForShutdownSymbol({
+      dependencies,
+      symbol,
+    })
+    results.push(result)
+    if (result?.ok !== true) {
+      failures.push(result.error ?? result.errors?.[0] ?? new Error(`Owned SELL cancellation failed for ${symbol}`))
+    }
+  }
+  if (failures.length > 0) {
+    return failureResult({
+      errors: failures,
+      category: "ORDER_TRANSITION",
+      stage: "SHUTDOWN_OWNED_SELL_CANCELLATION",
+      retryable: true,
+    })
+  }
+  return toResult({
+    data: {
+      canceledMarkets: results.filter((result) => result.data?.canceled > 0).map((result) => result.data.symbol),
+      results,
+    },
+  })
+}
+
+async function auditOwnedSellTerminality({ dependencies, symbols: requestedSymbols } = {}) {
+  const { pairs, state } = dependencies
+  const symbols = Array.isArray(requestedSymbols)
+    ? requestedSymbols
+    : Object.entries(pairs).filter(([, config]) => config.enabled === true).map(([symbol]) => symbol)
+  const findings = []
+  for (const symbol of symbols) {
+    for (const order of getUnresolvedOwnedRecoverySells({ state, symbol })) {
+      findings.push(Object.freeze({
+        symbol,
+        strategyId: StrategyId.COIN_GRABBER,
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId ?? null,
+        side: order.side,
+        status: order.status,
+        reason: "OWNED_SELL_ORDER_NOT_TERMINAL",
+      }))
+    }
+  }
+  return toResult({
+    data: Object.freeze({
+      terminal: findings.length === 0,
+      covered: findings.length === 0,
+      findings: Object.freeze(findings),
+      symbols: Object.freeze([...symbols]),
+    }),
+  })
+}
+
 export function createShutdownRecoveryWorkflow(dependencies = {}) {
   return Object.freeze({
     reconcileRecoverySellsForShutdown: (options = {}) => reconcileRecoverySellsForShutdown({ ...options,
       dependencies }),
     auditShutdownRecoverySellCoverage: (options = {}) => auditShutdownRecoverySellCoverage({ ...options,
+      dependencies }),
+    cancelOwnedSellsForShutdown: (options = {}) => cancelOwnedSellsForShutdown({ ...options,
+      dependencies }),
+    auditOwnedSellTerminality: (options = {}) => auditOwnedSellTerminality({ ...options,
       dependencies }),
   })
 }
