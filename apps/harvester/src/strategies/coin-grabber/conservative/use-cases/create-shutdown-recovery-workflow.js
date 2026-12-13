@@ -1059,17 +1059,20 @@ async function auditOwnedSellTerminality({ dependencies, symbols: requestedSymbo
       const findings = []
       for (const symbol of symbols) {
         for (const order of getUnresolvedOwnedSellOrders({ state, symbol })) {
+          const ownership = state.registry.getOwnership({
+            clientOrderId: order.clientOrderId,
+            brokerOrderId: order.brokerOrderId,
+          })
           findings.push(Object.freeze({
             symbol,
-            strategyId: state.registry.getOwnership({
-              clientOrderId: order.clientOrderId,
-              brokerOrderId: order.brokerOrderId,
-            })?.strategyId ?? null,
+            strategyId: ownership?.strategyId ?? null,
             clientOrderId: order.clientOrderId,
             brokerOrderId: order.brokerOrderId ?? null,
             side: order.side,
             status: order.status,
-            reason: "OWNED_SELL_ORDER_NOT_TERMINAL",
+            reason: typeof ownership?.strategyId === "string"
+              ? "OWNED_SELL_ORDER_NOT_TERMINAL"
+              : "ORDER_OWNERSHIP_UNPROVEN",
           }))
         }
       }
