@@ -104,7 +104,10 @@ function createShutdownDefaults() {
     bookSubscriptions: [],
     userDataSubscription: {},
     logger: {},
-    getTradingEngine: () => undefined,
+    getTradingEngine: () => ({
+      getOrders: () => [],
+      getOrderOwnership: () => undefined,
+    }),
   }
 }
 
