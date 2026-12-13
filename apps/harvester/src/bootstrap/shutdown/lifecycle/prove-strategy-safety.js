@@ -77,25 +77,53 @@ async function runFinalOwnedOrderSweep(context) {
   const result = await context.failureRecorder.runPhaseSafely({
     phase: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
     operation: async () => {
+      const failures = []
       for (const operationName of operations) {
         const operation = context.tradingEngine?.[operationName]
         if (typeof operation !== "function") {
-          throw new ShutdownSafetyProofError({
-            code: "OWNED_ORDER_SHUTDOWN_WORKFLOW_UNAVAILABLE",
-            message: `Trading is enabled but the final owned-order shutdown operation ${operationName} is unavailable`,
+          failures.push({
+            operation: operationName,
+            error: new ShutdownSafetyProofError({
+              code: "OWNED_ORDER_SHUTDOWN_WORKFLOW_UNAVAILABLE",
+              message: `Trading is enabled but the final owned-order shutdown operation ${operationName} is unavailable`,
+            }),
           })
+          continue
         }
-        const operationResult = await operation.call(context.tradingEngine)
+        let operationResult
+        try {
+          operationResult = await operation.call(context.tradingEngine)
+        } catch (error) {
+          failures.push({ operation: operationName, error })
+          continue
+        }
         if (operationResult?.ok !== true) {
-          const cause = operationResult?.errors?.[0]
-          const error = new ShutdownSafetyProofError({
-            code: "FINAL_OWNED_ORDER_SWEEP_FAILED",
-            message: `${operationName} did not prove owned-order terminality: ${cause?.code ?? "UNKNOWN_FAILURE"}: ${cause?.message ?? "No authoritative success result"}`,
-            unresolvedOrders: cause?.unresolvedOrders ?? [],
-          })
-          error.cancellationAttempts = cause?.cancellationAttempts ?? []
-          throw error
+          const errors = operationResult?.errors?.length
+            ? operationResult.errors
+            : [new Error("No authoritative success result")]
+          for (const error of errors) {
+            failures.push({ operation: operationName, error })
+          }
         }
+      }
+      if (failures.length > 0) {
+        const unresolvedOrders = failures.flatMap(({ error }) =>
+          Array.isArray(error?.unresolvedOrders) ? error.unresolvedOrders : [])
+        const attempts = failures.flatMap(({ error }) =>
+          Array.isArray(error?.cancellationAttempts) ? error.cancellationAttempts : [])
+        const report = failures.map(({ operation, error }) => ({
+          operation,
+          code: error?.code ?? "UNKNOWN_FAILURE",
+          message: error?.message ?? String(error),
+        }))
+        const error = new ShutdownSafetyProofError({
+          code: "FINAL_OWNED_ORDER_SWEEP_FAILED",
+          message: `The final owned-order shutdown sweep attempted every cancellation/reconciliation operation but ${failures.length} operation(s) failed: ${JSON.stringify(report)}`,
+          unresolvedOrders,
+        })
+        error.failures = Object.freeze(report.map((failure) => Object.freeze(failure)))
+        error.cancellationAttempts = Object.freeze(attempts)
+        throw error
       }
     },
     timeoutMs: DEFAULT_STRATEGY_SHUTDOWN_TIMEOUT_MS,
