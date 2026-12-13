@@ -195,6 +195,7 @@ function createConservativeEngineEvaluationContext({ context } = {}) {
     isStopping: dependencies.isStopping,
     getCurrentMarketMetadata: context.getCurrentMarketMetadata,
     cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
+    cancelOwnedBuyOrdersForShutdown: (options = {}) => context.cancelOwnedBuyOrdersForShutdown(options),
     reconcileOwnedOrders: (options = {}) => context.reconcileOwnedOrders(options),
     runTransition: context.runTransition,
   })
