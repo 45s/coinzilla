@@ -47,8 +47,16 @@ nodeTest("awaits the canonical pause event acknowledgement before canceling owne
   const state = createPauseState()
   const events = []
   let releasePublication
+  let resolvePublicationStarted
+  let resolveCancellationStarted
   const publicationGate = new Promise((resolve) => {
     releasePublication = resolve
+  })
+  const publicationStarted = new Promise((resolve) => {
+    resolvePublicationStarted = resolve
+  })
+  const cancellationStartedSignal = new Promise((resolve) => {
+    resolveCancellationStarted = resolve
   })
   let cancellationStarted = false
   const pause = createPauseHandler({
@@ -61,6 +69,7 @@ nodeTest("awaits the canonical pause event acknowledgement before canceling owne
       publish: async (event) => {
         events.push(event)
         if (event.name === "strategy.paused") {
+          resolvePublicationStarted()
           await publicationGate
         }
         return { ok: true }
@@ -68,6 +77,7 @@ nodeTest("awaits the canonical pause event acknowledgement before canceling owne
     },
     cancelOwnedBuyOrdersWithinTransition: async () => {
       cancellationStarted = true
+      resolveCancellationStarted()
       return {
         ok: true,
         data: {
@@ -83,7 +93,11 @@ nodeTest("awaits the canonical pause event acknowledgement before canceling owne
     reason: "STRATEGY_EVALUATION_FAILED",
     error: new Error("forced strategy evaluation failure"),
   })
-  await Promise.resolve()
+  const firstAction = await Promise.race([
+    publicationStarted.then(() => "pause-published"),
+    cancellationStartedSignal.then(() => "cancellation-started"),
+  ])
+  assert.equal(firstAction, "pause-published", "The canonical pause event must be submitted before cancellation.")
   assert.equal(events.length, 1, "The canonical pause event must be submitted before cancellation.")
   assert.equal(events[0].name, "strategy.paused", "The event must use the canonical strategy-paused name.")
   assert.equal(cancellationStarted, false, "Owned BUY cancellation must wait for EventBus acknowledgement.")
