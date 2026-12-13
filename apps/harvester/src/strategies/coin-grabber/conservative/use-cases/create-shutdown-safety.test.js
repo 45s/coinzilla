@@ -274,7 +274,11 @@ test("treats cancel-pending and submission-unknown BUY/SELL states as unresolved
     journalDurable: true,
     coverageResult: {
       ok: true,
-      data: { covered: true, symbols: ["BTCUSDT"], findings: [] },
+      data: {
+        covered: true,
+        symbols: ["BTCUSDT"],
+        findings: [],
+      },
     },
   })
 
