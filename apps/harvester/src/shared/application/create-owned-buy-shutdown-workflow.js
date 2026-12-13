@@ -53,7 +53,7 @@ function createOwnedBuyShutdownFailure({ symbol, strategyId, unresolvedOrders, a
   }))
   const error = createOwnedOrderShutdownError({
     code: "SHUTDOWN_OWNED_BUY_CANCELLATION_UNRESOLVED",
-    message: `Owned BUY orders for strategy ${strategyId} did not reach an authoritative terminal state during shutdown: ${JSON.stringify(report)}`,
+    message: `Owned BUY orders for strategy ${strategyId} did not reach an authoritative terminal state during shutdown: ${JSON.stringify(report)}; attempts=${JSON.stringify(attempts)}`,
   })
   error.unresolvedOrders = Object.freeze(report.map((order) => Object.freeze(order)))
   error.cancellationAttempts = Object.freeze([...attempts])
@@ -147,6 +147,7 @@ async function cancelOwnedBuysForShutdown({ dependencies, symbol } = {}) {
         operation: "cancelOwnedBuyOrdersForShutdown",
         ok: cancellation?.ok === true,
         error: cancellation?.errors?.[0]?.message ?? null,
+        errorCode: cancellation?.errors?.[0]?.code ?? null,
         unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
       })
       unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
@@ -170,6 +171,8 @@ async function cancelOwnedBuysForShutdown({ dependencies, symbol } = {}) {
       attempts[attempts.length - 1].reconciliationOk = reconciliation?.ok === true
       attempts[attempts.length - 1].reconciliationError =
         reconciliation?.errors?.[0]?.message ?? null
+      attempts[attempts.length - 1].reconciliationErrorCode =
+        reconciliation?.errors?.[0]?.code ?? null
       unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
         state,
         symbol,
