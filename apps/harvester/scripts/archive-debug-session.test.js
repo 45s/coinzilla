@@ -1340,8 +1340,8 @@ test("retains multiple active process owners as an explicit correlation conflict
       assert.equal(manifest.runtimeCorrelation.status, "conflict")
       assert.equal(manifest.runtimeCorrelation.activeProcessOwner.status, "conflict")
       assert.deepEqual(
-        manifest.runtimeCorrelation.activeProcessOwner.owners.map(({ pid }) => pid).sort((a, b) => a - b),
-        [lockOwner.pid, additionalLockOwner.pid].sort((a, b) => a - b),
+        manifest.runtimeCorrelation.activeProcessOwner.owners.map(({ pid }) => pid).sort(),
+        [lockOwner.pid, additionalLockOwner.pid].sort(),
       )
       assert.ok(manifest.runtimeCorrelation.correlationConflicts.some(({ code }) => code === "MULTIPLE_ACTIVE_PROCESS_LOCK_OWNERS"))
       assert.equal(manifest.matchingTradingLogsAvailable, false)

@@ -831,7 +831,10 @@ async function readArchiveSessionEvidence({
   const sessionDirectory = path.join(sessionsDirectory, sessionName)
   const identity = await readOptionalSessionJson(path.join(sessionDirectory, "process-identity.json"))
   const sessionEntries = await readdir(sessionDirectory)
-  const environment = resolveArchiveSessionEnvironment({ identity, sessionName })
+  const environment = resolveArchiveSessionEnvironment({
+    identity,
+    sessionName,
+  })
   const isHarvesterSession = isHarvesterRuntimeSession({ identity })
   const includeEvidence = isHarvesterSession || hasSupportedSessionEvidenceFiles(sessionEntries)
   const processId = resolveArchiveSessionProcessId({
@@ -1232,7 +1235,11 @@ function createArchiveLogSelectionCorrelation({
   if (lockOwners.length > 1) {
     conflicts.push({
       code: "MULTIPLE_ACTIVE_PROCESS_LOCK_OWNERS",
-      owners: lockOwners.map(({ pid, startedAt, hostname }) => ({ pid, startedAt, hostname })),
+      owners: lockOwners.map(({ pid, startedAt, hostname }) => ({
+        pid,
+        startedAt,
+        hostname,
+      })),
     })
   }
   const recoveryProcessIdentityStatus = resolveRecoveryProcessIdentityStatus({
@@ -2010,7 +2017,10 @@ function createArchiveStreamCorrelationEvidence({ streams, primaryRuntimeSession
       })
     }
   }
-  return { staleEvidence, unmatchedEvidence }
+  return {
+    staleEvidence,
+    unmatchedEvidence,
+  }
 }
 
 function createRecoveryFactsCorrelationEvidence({
@@ -2049,7 +2059,11 @@ function createRecoveryFactsCorrelationEvidence({
       runtimeSessionId: null,
     })
   }
-  return { staleEvidence, missingEvidence, unmatchedEvidence }
+  return {
+    staleEvidence,
+    missingEvidence,
+    unmatchedEvidence,
+  }
 }
 
 function createMissingArchiveStreamEvidence({ streams, primaryRuntimeSessionId } = {}) {
@@ -2085,7 +2099,10 @@ function createArchiveCorrelationEvidenceLists({
     staleEvidence: [...streamEvidence.staleEvidence, ...recoveryEvidence.staleEvidence],
     missingEvidence: [
       ...recoveryEvidence.missingEvidence,
-      ...createMissingArchiveStreamEvidence({ streams, primaryRuntimeSessionId }),
+      ...createMissingArchiveStreamEvidence({
+        streams,
+        primaryRuntimeSessionId,
+      }),
     ],
     unmatchedEvidence: [...streamEvidence.unmatchedEvidence, ...recoveryEvidence.unmatchedEvidence],
   }
