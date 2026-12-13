@@ -114,7 +114,29 @@ function resolveAccount({ accounts, data } = {}) {
     account.providerIdentity.accountId === data.accountId)
 }
 
-function logLiveFillPersistence({ logger, level, message, account, data, error, inserted } = {}) {
+function createLiveFillPersistenceErrorFields({ error, persistenceStage } = {}) {
+  if (!error) {
+    return {}
+  }
+  return {
+    errorName: error.name,
+    errorCode: error.code ?? (persistenceStage === "UPSERT_EXECUTION"
+      ? "LEDGER_LIVE_FILL_PERSISTENCE_FAILED"
+      : undefined),
+  }
+}
+
+function logLiveFillPersistence({
+  logger,
+  level,
+  message,
+  account,
+  data,
+  error,
+  inserted,
+  persistenceStatus,
+  persistenceStage,
+} = {}) {
   try {
     logger?.[level]?.({
       message,
@@ -124,12 +146,77 @@ function logLiveFillPersistence({ logger, level, message, account, data, error, 
       symbol: data?.symbol,
       tradeId: data?.tradeId,
       brokerOrderId: data?.brokerOrderId,
+      operationIdentity: {
+        fillId: data?.fillId ?? null,
+        tradeId: data?.tradeId ?? null,
+        brokerOrderId: data?.brokerOrderId ?? null,
+      },
+      persistenceStatus,
+      persistenceStage,
       inserted,
-      errorName: error?.name,
-      errorCode: error?.code ?? "LEDGER_LIVE_FILL_PERSISTENCE_FAILED",
+      ...createLiveFillPersistenceErrorFields({ error, persistenceStage }),
     })
   } catch {
     // Optional Ledger persistence diagnostics must not affect trading or EventBus delivery.
+  }
+}
+
+function createFillForLedgerPersistence({ logger, account, data } = {}) {
+  try {
+    return createCanonicalLiveFill({
+      data,
+      account,
+    })
+  } catch (error) {
+    logLiveFillPersistence({
+      logger,
+      level: "error",
+      message: "Confirmed live fill could not be prepared for Ledger persistence",
+      account,
+      data,
+      error,
+      persistenceStatus: "not-persisted",
+      persistenceStage: "CANONICALIZE_FILL",
+    })
+    return null
+  }
+}
+
+async function persistCanonicalLiveFill({ logger, account, data, executionRepository } = {}) {
+  const fill = createFillForLedgerPersistence({
+    logger,
+    account,
+    data,
+  })
+  if (!fill) {
+    return
+  }
+  try {
+    const persisted = await executionRepository.upsertExecution({
+      fill,
+      environment: account.environment,
+    })
+    logLiveFillPersistence({
+      logger,
+      level: "info",
+      message: "Confirmed live fill persisted to Ledger",
+      account,
+      data,
+      inserted: persisted.inserted,
+      persistenceStatus: "succeeded",
+      persistenceStage: "UPSERT_EXECUTION",
+    })
+  } catch (error) {
+    logLiveFillPersistence({
+      logger,
+      level: "error",
+      message: "Confirmed live fill could not be persisted to Ledger",
+      account,
+      data,
+      error,
+      persistenceStatus: "failed",
+      persistenceStage: "UPSERT_EXECUTION",
+    })
   }
 }
 
@@ -145,6 +232,8 @@ async function persistLiveFillEvent({ event, accounts, executionRepository, logg
       level: "error",
       message: "Confirmed fill event has an invalid payload",
       data,
+      persistenceStatus: "not-persisted",
+      persistenceStage: "VALIDATE_EVENT",
     })
     return
   }
@@ -158,36 +247,17 @@ async function persistLiveFillEvent({ event, accounts, executionRepository, logg
       level: "warn",
       message: "Confirmed fill was not persisted because its provider account scope is not active",
       data,
+      persistenceStatus: "not-persisted",
+      persistenceStage: "RESOLVE_ACCOUNT",
     })
     return
   }
-  try {
-    const fill = createCanonicalLiveFill({
-      data,
-      account,
-    })
-    const persisted = await executionRepository.upsertExecution({
-      fill,
-      environment: account.environment,
-    })
-    logLiveFillPersistence({
-      logger,
-      level: "info",
-      message: "Confirmed live fill persisted to Ledger",
-      account,
-      data,
-      inserted: persisted.inserted,
-    })
-  } catch (error) {
-    logLiveFillPersistence({
-      logger,
-      level: "error",
-      message: "Confirmed live fill could not be persisted to Ledger",
-      account,
-      data,
-      error,
-    })
-  }
+  await persistCanonicalLiveFill({
+    logger,
+    account,
+    data,
+    executionRepository,
+  })
 }
 
 /**
