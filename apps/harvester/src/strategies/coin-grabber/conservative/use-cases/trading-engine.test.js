@@ -313,6 +313,11 @@ function getHarnessCancelExecutedQuantity({ cancelWithFill, cancelExecutedQuanti
 }
 
 const DEFAULT_HARNESS_OPTIONS = {
+  // Most trading-engine tests model a journal-restored trailing-BUY market.
+  // Tests for an absent journal flag can override this with an empty array.
+  initialState: {
+    trailingBuySymbols: ["DOGEUSDT"],
+  },
   hasUnownedOpenOrdersForSymbol: noOpenOrders,
   isMarketPriceFresh: marketDataFresh,
   isMarketBookFresh: marketDataFresh,
@@ -355,7 +360,12 @@ async function createHarness(options = {}) {
   const resolvedOptions = { ...DEFAULT_HARNESS_OPTIONS }
   for (const [key, value] of Object.entries(options)) {
     if (value !== undefined) {
-      resolvedOptions[key] = value
+      resolvedOptions[key] = key === "initialState"
+        ? {
+            ...DEFAULT_HARNESS_OPTIONS.initialState,
+            ...value,
+          }
+        : value
     }
   }
   return createHarnessFromOptions(resolvedOptions)
