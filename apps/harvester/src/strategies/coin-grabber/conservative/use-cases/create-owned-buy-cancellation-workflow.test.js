@@ -157,6 +157,10 @@ function createCancellationRuntime({
       positionId,
       active,
     }),
+    strategySafetyPauseCancellationInProgress: new Set(),
+    strategySafetyPauseStatuses: new Map(),
+    paused: new Set(),
+    durablePausedMarkets: new Set(),
   }
   const calls = {
     brokerCancels: [],
