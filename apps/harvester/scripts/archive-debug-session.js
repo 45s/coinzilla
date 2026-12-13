@@ -2053,7 +2053,7 @@ function createRecoveryFactsCorrelationEvidence({
 
 function createMissingArchiveStreamEvidence({ streams, primaryRuntimeSessionId } = {}) {
   return Object.entries(streams)
-    .filter(([, stream]) => ["missing", "mismatched"].includes(stream.status))
+    .filter(([, stream]) => stream.status !== "matched")
     .map(([streamName, stream]) => ({
       evidenceType: "log-stream",
       streamName,
@@ -2171,7 +2171,7 @@ function createArchiveManifestWarnings({ logSelection, matchingTradingLogsAvaila
   const warnings = [...logSelection.warnings]
   if (!matchingTradingLogsAvailable) {
     warnings.push({
-      code: "DEBUG_TRACE_STREAM_INTEGRITY_FAILED",
+      code: "ARCHIVE_STREAM_EVIDENCE_INCOMPLETE",
       message: createEvidenceIntegrityFailureMessage(logSelection.evidenceIntegrity),
     })
   }

@@ -1314,7 +1314,7 @@ test("marks an active snapshot incomplete when the selected process exits during
 })
 
 
-test("rejects ambiguous ownership when multiple Harvester processes are alive", async (t) => {
+test("retains multiple active process owners as an explicit correlation conflict", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
     recursive: true,
@@ -1331,27 +1331,30 @@ test("rejects ambiguous ownership when multiple Harvester processes are alive", 
   }
   await writeFile(additionalHostLockPath, JSON.stringify(additionalLockOwner), "utf8")
   await writeFile(additionalApplicationLockPath, JSON.stringify(additionalLockOwner), "utf8")
-  const applicationLockBefore = await readFile(lockPath)
-  const hostLockBefore = await readFile(hostLockPath)
-  const additionalHostLockBefore = await readFile(additionalHostLockPath)
-  const additionalApplicationLockBefore = await readFile(additionalApplicationLockPath)
-  await assert.rejects(
-    runHarvesterDebugArchive({
-      ...archiveDependencies({ fixture }),
-      onArchiveCreatedFn: undefined,
-      isProcessAlive: () => true,
-    }),
-    /multiple active process owners/i,
-    "Multiple live PIDs must be rejected rather than selecting the newest or most convenient runtime.",
-  )
-  assert.deepEqual(await readFile(lockPath), applicationLockBefore, "Ambiguous ownership must not modify the application lock.")
-  assert.deepEqual(await readFile(hostLockPath), hostLockBefore, "Ambiguous ownership must not modify the host lock.")
-  assert.deepEqual(await readFile(additionalHostLockPath), additionalHostLockBefore, "Ambiguous ownership must not modify the second host process lock.")
-  assert.deepEqual(await readFile(additionalApplicationLockPath), additionalApplicationLockBefore, "Ambiguous ownership must not modify the second application process lock.")
+  const lockBefore = await Promise.all([lockPath, hostLockPath, additionalHostLockPath, additionalApplicationLockPath].map((filename) => readFile(filename)))
+  const result = await runHarvesterDebugArchive({
+    ...archiveDependencies({ fixture }),
+    isProcessAlive: () => true,
+    onArchiveCreatedFn: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.runtimeCorrelation.status, "conflict")
+      assert.equal(manifest.runtimeCorrelation.activeProcessOwner.status, "conflict")
+      assert.deepEqual(
+        manifest.runtimeCorrelation.activeProcessOwner.owners.map(({ pid }) => pid).sort((a, b) => a - b),
+        [lockOwner.pid, additionalLockOwner.pid].sort((a, b) => a - b),
+      )
+      assert.ok(manifest.runtimeCorrelation.correlationConflicts.some(({ code }) => code === "MULTIPLE_ACTIVE_PROCESS_LOCK_OWNERS"))
+      assert.equal(manifest.matchingTradingLogsAvailable, false)
+    },
+  })
+  assert.equal(result.matchingTradingLogsAvailable, false)
+  const lockAfter = await Promise.all([lockPath, hostLockPath, additionalHostLockPath, additionalApplicationLockPath].map((filename) => readFile(filename)))
+  for (let index = 0; index < lockBefore.length; index += 1) {
+    assert.deepEqual(lockAfter[index], lockBefore[index], "Ambiguous ownership must not modify process locks.")
+  }
 })
 
-
-test("rejects an active process when one of its required lock namespaces is missing", async (t) => {
+test("retains an active process with an incomplete lock pair as unverified evidence", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
     recursive: true,
@@ -1360,17 +1363,16 @@ test("rejects an active process when one of its required lock namespaces is miss
   const { lockPath, hostLockPath } = await prepareActiveRuntimeFixture({ fixture })
   await rm(hostLockPath)
   const applicationLockBefore = await readFile(lockPath)
-  await assert.rejects(
-    runHarvesterDebugArchive({
-      ...archiveDependencies({ fixture }),
-      onArchiveCreatedFn: undefined,
-    }),
-    /lock namespace.*incomplete|both.*lock namespaces/i,
-    "A running Harvester process must have both its host and application lock records.",
-  )
-  assert.deepEqual(await readFile(lockPath), applicationLockBefore, "Rejecting an incomplete lock pair must not modify the remaining lock.")
+  const result = await runHarvesterDebugArchive({
+    ...archiveDependencies({ fixture }),
+    isProcessAlive: () => true,
+  })
+  assert.equal(result.matchingTradingLogsAvailable, false)
+  const manifest = await readArchiveManifest(result.directory)
+  assert.notEqual(manifest.runtimeCorrelation.sessionCompletion.status, "complete")
+  assert.equal(manifest.evidenceIntegrity.validForPublication, false)
+  assert.deepEqual(await readFile(lockPath), applicationLockBefore, "The incomplete lock pair must not be modified.")
 })
-
 
 test("rejects an active snapshot when the application process-lock namespace changes during collection", async (t) => {
   await assertActiveSnapshotRejectsChangedLock({
@@ -1388,27 +1390,26 @@ test("rejects an active snapshot when the host process-lock namespace changes du
 })
 
 
-test("rejects empty TRACE streams and records the empty source file", async (t) => {
+test("retains empty TRACE streams and records the empty source file", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
     recursive: true,
     force: true,
   }))
   await writeFile(path.join(fixture.packageDirectory, "logs/sessions/2026-11-24_testnet/trace.log"), "")
-  await assert.rejects(
-    runHarvesterDebugArchive(archiveWithoutPublishing({
-      fixture,
-      inspectArchive: async ({ directory }) => {
-        const manifest = await readArchiveManifest(directory)
-        assert.equal(manifest.evidenceIntegrity.status, "incomplete", "An empty required stream must make the archive incomplete.")
-        const emptyFile = manifest.evidenceIntegrity.streams.traceLog.files.find(({ sourcePath }) => sourcePath.endsWith("/trace.log"))
-        assert.equal(emptyFile.result, "empty", "The manifest must distinguish an empty stream from a missing stream.")
-        assert.equal(emptyFile.sourceSize, 0, "The empty source size must be explicit.")
-      },
-    })),
-    /missing copied TRACE LOG log files|incomplete|COLLECTION FAILED/i,
-    "An empty TRACE file must not satisfy stream completeness",
-  )
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
+    inspectArchive: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.evidenceIntegrity.status, "incomplete")
+      const emptyFile = manifest.evidenceIntegrity.streams.traceLog.files.find(({ sourcePath }) => sourcePath.endsWith("/trace.log"))
+      assert.equal(emptyFile.result, "empty")
+      assert.equal(emptyFile.sourceSize, 0)
+      assert.equal(manifest.matchingTradingLogsAvailable, false)
+      assert.ok(manifest.runtimeCorrelation.missingEvidence.some(({ streamName }) => streamName === "traceLog"))
+    },
+  }))
+  assert.equal(result.matchingTradingLogsAvailable, false)
 })
 
 test("collects matching log files when process-completion metadata is absent", async (t) => {
@@ -1429,49 +1430,46 @@ test("collects matching log files when process-completion metadata is absent", a
   }))
   assert.equal(result.matchingTradingLogsAvailable, false, "Unproven completion must not be represented as fully verified logs.")
 })
-test("fails when only the Harvester DEBUG stream is missing", async (t) => {
+test("records a missing Harvester DEBUG stream without dropping the diagnostic archive", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
     recursive: true,
     force: true,
   }))
   await rm(path.join(fixture.packageDirectory, "logs/sessions/2026-11-24_testnet/harvester.log"))
-  await assert.rejects(
-    runHarvesterDebugArchive(archiveWithoutPublishing({
-      fixture,
-      inspectArchive: async ({ directory }) => {
-        const manifest = await readArchiveManifest(directory)
-        assert.equal(manifest.evidenceIntegrity.streams.harvesterLog.status, "missing")
-        assert.equal(manifest.evidenceIntegrity.streams.traceLog.status, "matched")
-      },
-    })),
-    /missing copied HARVESTER LOG log files/i,
-    "Missing DEBUG evidence must have a stream-specific failure",
-  )
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
+    inspectArchive: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.evidenceIntegrity.streams.harvesterLog.status, "missing")
+      assert.equal(manifest.evidenceIntegrity.streams.traceLog.status, "matched")
+      assert.equal(manifest.matchingTradingLogsAvailable, false)
+      assert.ok(manifest.runtimeCorrelation.missingEvidence.some(({ streamName }) => streamName === "harvesterLog"))
+    },
+  }))
+  assert.equal(result.matchingTradingLogsAvailable, false)
 })
 
-test("fails when only the TRACE stream is missing", async (t) => {
+test("records a missing TRACE stream without dropping the diagnostic archive", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
     recursive: true,
     force: true,
   }))
   await rm(path.join(fixture.packageDirectory, "logs/sessions/2026-11-24_testnet/trace.log"))
-  await assert.rejects(
-    runHarvesterDebugArchive(archiveWithoutPublishing({
-      fixture,
-      inspectArchive: async ({ directory }) => {
-        const manifest = await readArchiveManifest(directory)
-        assert.equal(manifest.evidenceIntegrity.streams.harvesterLog.status, "matched")
-        assert.equal(manifest.evidenceIntegrity.streams.traceLog.status, "missing")
-      },
-    })),
-    /missing copied TRACE LOG log files/i,
-    "Missing TRACE evidence must have a stream-specific failure",
-  )
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
+    inspectArchive: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.evidenceIntegrity.streams.harvesterLog.status, "matched")
+      assert.equal(manifest.evidenceIntegrity.streams.traceLog.status, "missing")
+      assert.equal(manifest.matchingTradingLogsAvailable, false)
+      assert.ok(manifest.runtimeCorrelation.missingEvidence.some(({ streamName }) => streamName === "traceLog"))
+    },
+  }))
+  assert.equal(result.matchingTradingLogsAvailable, false)
 })
 
- 
 test("collects matching log files when logger-flush metadata is absent", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
