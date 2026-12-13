@@ -747,9 +747,13 @@ async function cancelOwnedRecoverySellsForShutdownSymbol({ dependencies, symbol 
       typeof runTransition !== "function") {
     return {
       ok: false,
-      error: shutdownRecoveryError({
-        code: "SHUTDOWN_OWNED_SELL_CANCELLATION_UNAVAILABLE",
-        message: `Owned SELL cancellation/reconciliation ports are unavailable for ${symbol}`,
+      error: createOwnedSellShutdownFailure({
+        symbol,
+        unresolvedOrders,
+        attempts: [{
+          operation: "cancellationPortsUnavailable",
+          reason: "OWNED_SELL_CANCELLATION_UNAVAILABLE",
+        }],
       }),
     }
   }
