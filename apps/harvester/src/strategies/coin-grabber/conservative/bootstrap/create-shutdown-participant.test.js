@@ -1173,6 +1173,14 @@ test("preserves an Error abort reason before starting shutdown safety", async ()
 test("does not lose a failed initial owned-BUY cancellation when the market safety snapshot was already safe", async () => {
   const calls = []
   const engine = createFakeEngine({ calls })
+  const unresolvedBuy = {
+    clientOrderId: "initial-doge-buy",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "DOGEUSDT" },
+  }
+  engine.getOrders = () => [unresolvedBuy]
+  engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
   const cancellationError = Object.assign(
     new Error("Initial owned BUY cancellation outcome is unknown"),
     { code: "CANCELLATION_OUTCOME_UNKNOWN" },
@@ -1204,8 +1212,12 @@ test("does not lose a failed initial owned-BUY cancellation when the market safe
       assert.equal(error.code, "CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN")
       const market = error.shutdownDiagnostics.markets.find(({ symbol }) => symbol === "DOGEUSDT")
       assert.ok(
-        market?.blockers.some((blocker) => blocker.includes("CANCELLATION_OUTCOME_UNKNOWN")),
-        "The unconfirmed initial cancellation must force per-market retry/reconciliation rather than disappear behind a stale SAFE marker.",
+        market?.blockers.some((blocker) => blocker.includes("SHUTDOWN_OWNED_BUY_CANCELLATION_UNRESOLVED")),
+        "The unconfirmed owned BUY must force per-market retry/reconciliation rather than disappear behind a stale SAFE marker.",
+      )
+      assert.ok(
+        error.message.includes("CANCELLATION_OUTCOME_UNKNOWN"),
+        "The unresolved-order report must retain the original exchange cancellation outcome code.",
       )
       return true
     },
@@ -1222,6 +1234,14 @@ test("does not lose a failed initial owned-BUY cancellation when the market safe
 test("retries every market after an unknown initial cancellation and accepts only the later proven result", async () => {
   const calls = []
   const engine = createFakeEngine({ calls })
+  const orders = ["DOGEUSDT", "SOLUSDT"].map((symbol) => ({
+    clientOrderId: `initial-buy-${symbol}`,
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol },
+  }))
+  engine.getOrders = () => orders
+  engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
   engine.cancelOwnedBuyOrdersForShutdown = async (options = {}) => {
     const scope = options.symbol ?? "all"
     calls.push(`cancel:${scope}`)
@@ -1232,6 +1252,11 @@ test("retries every market after an unknown initial cancellation and accepts onl
         errors: [Object.assign(new Error("Initial sweep outcome unknown"), {
           code: "CANCELLATION_OUTCOME_UNKNOWN",
         })],
+      }
+    }
+    for (const order of orders) {
+      if (order.market.symbol === scope) {
+        order.status = "CANCELED"
       }
     }
     return { ok: true }
