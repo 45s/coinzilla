@@ -349,7 +349,7 @@ nodeTest("does not accept a successful BUY cancellation response while an owned 
   assert.ok(result.errors[0].unresolvedOrders.length > 0)
 })
 
-nodeTest("reconciles terminal BUY fills for every strategy owner, not only active orders", async () => {
+nodeTest("does not replay historical terminal BUY orders during the final shutdown reconciliation sweep", async () => {
   const orders = [{
     clientOrderId: "lpr-filled-buy",
     brokerOrderId: "lpr-filled-broker",
@@ -364,5 +364,6 @@ nodeTest("reconciles terminal BUY fills for every strategy owner, not only activ
   })
 
   assert.equal(result.ok, true)
-  assert.deepEqual(harness.calls.reconcile, ["legacy-position-reducer"])
+  assert.deepEqual(harness.calls.reconcile, [],
+    "The owning cancellation/fill workflow already reconciles terminal transitions; shutdown must not replay every historical terminal order.")
 })
