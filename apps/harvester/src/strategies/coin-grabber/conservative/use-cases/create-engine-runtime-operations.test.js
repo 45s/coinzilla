@@ -314,11 +314,9 @@ nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with norma
       reason: "OWNED_SELL_CANCELLATION",
     },
     {
-      symbols: [],
       reason: "ALL_OWNED_BUY_CANCELLATION",
     },
     {
-      symbols: [],
       reason: "ALL_OWNED_ORDER_RECONCILIATION",
     },
   ])
