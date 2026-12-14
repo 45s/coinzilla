@@ -164,7 +164,7 @@ test("shares one 120-second deadline across participant proof, final sweep and r
       phase: "participant",
       timeoutMs,
     })
-    if (phases.length === 1) {
+    if (phases.filter(({ phase }) => phase === "participant").length === 1) {
       currentTime += 40_000
     }
     return { ok: true }
