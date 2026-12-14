@@ -5200,32 +5200,57 @@
       "tests": [
         {
           "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
-          "name": "runs the owner-wide sweep after an initial participant failure and accepts only a successful re-proof",
+          "name": "LINK-like and ADA-like open BUYs remain in the final report without cancellation acknowledgements",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
+          "name": "retains unresolved order identity after an incomplete shutdown and retries it on the next attempt",
           "kind": "integration"
         },
         {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
+          "name": "does not let a successful order sweep override a participant that remains unsafe",
+          "kind": "failure"
+        },
+        {
           "path": "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.test.js",
-          "name": "reports a timed-out participant as TIMED_OUT while preserving its pending operation",
+          "name": "returns a participant-specific timeout blocker and aborts its safety signal",
           "kind": "failure"
         },
         {
           "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
-          "name": "cancels and reconciles every owned order by strategy without touching unowned orders",
+          "name": "processes proven-owned SELLs across markets without cancelling unknown-owner orders",
+          "kind": "integration"
+        },
+        {
+          "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
+          "name": "cancels BUYs for every registered strategy owner through owner-scoped workflows",
           "kind": "integration"
         },
         {
           "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
-          "name": "retains unresolved BUY identity when cancellation acknowledgement is missing",
+          "name": "activates the BUY gate and starts owned BUY cancellation before draining user data",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "invalidates recovery coverage when a late BUY fill races owned SELL cancellation",
           "kind": "failure"
         },
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.test.js",
-          "name": "keeps shutdown unsafe while any owned BUY or SELL remains non-terminal",
+          "name": "treats every open or partially filled owned SELL as unsafe at process shutdown",
           "kind": "failure"
         },
         {
           "path": "src/shared/application/create-recovery-sell-cancellation-workflow.test.js",
-          "name": "reconciles filled SELL cancellation races using the registered strategy owner",
+          "name": "reconciles a filled aggressive grid SELL without completing a Conservative recovery cycle",
+          "kind": "integration"
+        },
+        {
+          "path": "src/shared/application/create-recovery-sell-cancellation-workflow.test.js",
+          "name": "reconciles a filled Legacy Position Reducer SELL without completing a Conservative recovery cycle",
           "kind": "integration"
         }
       ],
