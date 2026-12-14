@@ -210,7 +210,7 @@ function assertOperationalStateCanStart({
   )
 }
 
-async function verifyOperationalStateStore({ operationalStateStore,
+export async function verifyOperationalStateStore({ operationalStateStore,
   recoveryEnabled } = {}) {
   if (operationalStateStore === undefined) {
     return { previousProcessStarted: false }
@@ -230,11 +230,15 @@ async function verifyOperationalStateStore({ operationalStateStore,
       accountRecoverySnapshotRequired,
     }
   }
-  const history = await readVerifiedOperationalStateHistory({ operationalStateStore })
-  assertNoUnresolvedAccountSafetyBlockers({ projection: history.projection })
+  const existingFacts = await operationalStateStore.readAll()
+  assertVerifiedOperationalStateHistory({ existingFacts })
+  // With the recovery component disabled, retain only the process-boundary
+  // signal needed to identify the prior session. Do not project Conservative
+  // recovery cycles or apply recovery-owned restart blockers. LPR's independent
+  // durable STOP workflow is restored by its owning strategy during bootstrap.
   return {
-    previousProcessStarted: history.records.some((record) => record.factType === "PROCESS_STARTED"),
-    accountRecoverySnapshotRequired: requiresAccountRecoverySnapshot(history.records),
+    previousProcessStarted: existingFacts.data.records.some((record) => record.factType === "PROCESS_STARTED"),
+    accountRecoverySnapshotRequired: false,
   }
 }
 
