@@ -1303,8 +1303,8 @@ function isRecoverySellCancellationTarget({
     normalizeStrategyId({ strategyId: ownership.strategyId }) ===
       normalizeStrategyId({ strategyId })
   return sameStrategy &&
-    ownership.positionId === positionId &&
-    ownership.cycleId === cycleId
+    (positionId === undefined || ownership.positionId === positionId) &&
+    (cycleId === undefined || ownership.cycleId === cycleId)
 }
 
 async function cancelActiveRecoverySells({
