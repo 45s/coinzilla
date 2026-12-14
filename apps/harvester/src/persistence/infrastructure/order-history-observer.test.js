@@ -297,3 +297,49 @@ test("includes safe validation fields and order context in mapping-failure diagn
     expectedData: invalidMarketData,
   })
 })
+
+test("retains safe database provider operation context in order-history failure diagnostics", async (t) => {
+  const eventBus = new EventBus()
+  const logEntries = []
+  const providerFailure = Object.assign(new Error("private database path must not be logged"), {
+    code: "DB_PROVIDER_OPERATION_FAILED",
+    context: {
+      operation: "upsert",
+      collection: "orders",
+      databasePath: "C:/private/secret.sqlite",
+    },
+  })
+  const observer = createOrderHistoryObserver({
+    eventBus,
+    repository: {
+      upsert: async () => {
+        throw providerFailure
+      },
+    },
+    environment: "testnet",
+    logger: {
+      error: (entry) => logEntries.push(entry),
+    },
+  })
+  t.after(async () => {
+    await observer.close()
+    await eventBus.close()
+  })
+
+  eventBus.publish({
+    name: HARVESTER_EVENT_NAMES.ORDER_UPDATED,
+    source: "harvester",
+    data: createOrderHistoryEventData(),
+  })
+  await eventBus.flush()
+  await observer.flush()
+
+  assert.equal(logEntries[0].errorCode, "DB_PROVIDER_OPERATION_FAILED",
+    "The observer must retain the provider's stable failure code.")
+  assert.equal(logEntries[0].providerOperation, "upsert",
+    "The observer must identify the failed database operation.")
+  assert.equal(logEntries[0].providerCollection, "orders",
+    "The observer must identify the affected database collection.")
+  assert.equal(JSON.stringify(logEntries[0]).includes("private"), false,
+    "Database paths and arbitrary provider error messages must never leak into logs.")
+})
