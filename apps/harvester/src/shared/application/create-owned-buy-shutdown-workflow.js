@@ -1,5 +1,6 @@
 import { toResult } from "@coinzilla/utils"
 import { failureResult } from "../../use-cases/recovery-failure.js"
+import { normalizeStrategyId } from "../domain/strategy-ids.js"
 
 function createOwnedOrderShutdownError({ code,
   message } = {}) {
@@ -11,7 +12,8 @@ const OWNED_BUY_SHUTDOWN_MAX_ATTEMPTS = 3
 
 function getOwnedStrategyIdsForShutdown({ state,
   symbol,
-  side } = {}) {
+  side,
+  strategyId } = {}) {
   const strategyIds = new Set()
   for (const order of state.registry.orders) {
     if ((side !== undefined && order.side !== side) ||
@@ -23,9 +25,15 @@ function getOwnedStrategyIdsForShutdown({ state,
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
     })
-    if (typeof ownership?.strategyId === "string") {
-      strategyIds.add(ownership.strategyId)
+    if (typeof ownership?.strategyId !== "string") {
+      continue
     }
+    if (strategyId !== undefined &&
+        normalizeStrategyId({ strategyId: ownership.strategyId }) !==
+          normalizeStrategyId({ strategyId })) {
+      continue
+    }
+    strategyIds.add(ownership.strategyId)
   }
   return [...strategyIds].sort()
 }
@@ -43,7 +51,9 @@ function getUnresolvedOwnedBuysForShutdown({ state,
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
     })
-    return ownership?.strategyId === strategyId
+    return typeof ownership?.strategyId === "string" &&
+      normalizeStrategyId({ strategyId: ownership.strategyId }) ===
+        normalizeStrategyId({ strategyId })
   })
 }
 
