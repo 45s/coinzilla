@@ -315,13 +315,6 @@ async function proveStrategySafety(context) {
     message: "Strategy shutdown safety could not be proven",
     auditReason: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
   })
-  if (result?.ok === false) {
-    throw result.errors?.[0] ?? new ShutdownSafetyProofError({
-      code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
-      message: "Strategy shutdown safety could not be proven before the final owned-order barrier",
-    })
-  }
-
   if (!context.tradingEngine) {
     if (context.tradingEnabled) {
       throw new ShutdownSafetyProofError({
@@ -351,6 +344,12 @@ async function proveStrategySafety(context) {
     context,
     timeoutMs: finalSweepTimeoutMs,
   })
+  if (result?.ok === false) {
+    throw result.errors?.[0] ?? new ShutdownSafetyProofError({
+      code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
+      message: "Strategy shutdown safety remained unproven after the final owned-order sweep",
+    })
+  }
   const reproofTimeoutMs = getRemainingShutdownSafetyTimeout({
     context,
     deadlineAt: safetyDeadlineAt,
