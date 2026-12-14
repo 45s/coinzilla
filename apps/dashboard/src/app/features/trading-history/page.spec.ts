@@ -100,6 +100,7 @@ function createFill(id: string) {
     executionPrice: '65000.00000000',
     executedBaseQuantity: '0.00012500',
     executedQuoteQuantity: '8.12500000',
+    executedQuoteQuantity: '8.12500000',
     liquidityRole: 'MAKER',
     commissionStatus: 'RECORDED',
     exchangeExecutedAt: '2026-11-20T10:00:00.000Z',
@@ -222,7 +223,7 @@ describe('TradingHistoryComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Order broker-filtered');
+    expect(fixture.nativeElement.textContent).toContain('Order ID broker-filtered');
     expect(fixture.nativeElement.textContent).toContain('BTCUSDT');
   });
 
@@ -256,7 +257,7 @@ describe('TradingHistoryComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Page 2 of 2');
-    expect(fixture.nativeElement.textContent).toContain('Order broker-page-2');
+    expect(fixture.nativeElement.textContent).toContain('Order ID broker-page-2');
   });
 
   it('loads persisted order details and preserves null financial values', async () => {
@@ -283,7 +284,7 @@ describe('TradingHistoryComponent', () => {
     fixture.detectChanges();
 
     const orderRow = fixture.nativeElement.querySelector('tbody tr') as HTMLTableRowElement;
-    expect(orderRow.textContent).toContain('Order broker-1');
+    expect(orderRow.textContent).toContain('Order ID broker-1');
     expect(orderRow.textContent).not.toContain('order-1');
     expect(fixture.nativeElement.textContent).toContain('Orders details');
     expect(fixture.nativeElement.textContent).toContain('Raw record · every persisted field');
@@ -330,10 +331,13 @@ describe('TradingHistoryComponent', () => {
     fixture.detectChanges();
 
     const headerText = fixture.nativeElement.querySelector('thead')?.textContent ?? '';
+    expect(headerText).toContain('Quote quantity');
     expect(headerText).toContain('Execution price');
     expect(headerText).toContain('Commission status');
     const row = fixture.nativeElement.querySelector('tbody tr') as HTMLTableRowElement;
-    expect(row.textContent).toContain('Trade 15507');
+    expect(row.textContent).toContain('Trade ID 15507');
+    expect(row.textContent).toContain('Order ID 981545');
+    expect(row.textContent).toContain('8.12500000');
     expect(row.textContent).not.toContain(compositeId);
 
     const detailsButton = fixture.nativeElement.querySelector('[data-testid="record-details"]') as HTMLButtonElement;
@@ -417,7 +421,7 @@ describe('TradingHistoryComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.componentInstance.liveStatus()).toBe('live');
-    expect(fixture.nativeElement.textContent).toContain('Order broker-resynced');
+    expect(fixture.nativeElement.textContent).toContain('Order ID broker-resynced');
   });
 
   it('refreshes the active resource after a persisted-change notification and reconnects with a fresh snapshot', async () => {
@@ -462,7 +466,7 @@ describe('TradingHistoryComponent', () => {
     });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Order broker-live');
+    expect(fixture.nativeElement.textContent).toContain('Order ID broker-live');
     expect(fixture.nativeElement.textContent).toContain('2 orders');
 
     firstSocket.close();
@@ -487,7 +491,7 @@ describe('TradingHistoryComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.liveStatus()).toBe('live');
-    expect(fixture.nativeElement.textContent).toContain('Order broker-reconnected');
+    expect(fixture.nativeElement.textContent).toContain('Order ID broker-reconnected');
 
     reconnectSocket.close();
     await new Promise((resolve) => setTimeout(resolve, 1050));
