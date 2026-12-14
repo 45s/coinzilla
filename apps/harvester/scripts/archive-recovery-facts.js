@@ -40,12 +40,11 @@ export async function readRecoveryFactsCheckpoint({ recoveryFactsDirectory } = {
   const latestManifest = manifests.at(-1)
   const latestFact = facts.at(-1)
   const dataCommitHash = latestManifest?.lastCommittedDigest
-  const isValidDigest = typeof dataCommitHash === "string" && /^[a-f0-9]{64}$/i.test(dataCommitHash)
-  const checkpointMatches = latestFact?.digest === dataCommitHash
-    && String(latestManifest?.sequence) === String(latestFact?.sequence)
-    && Number(latestManifest?.recordCount) === factLines.length
-    && UUID_PATTERN.test(latestFact?.runtimeSessionId ?? "")
-  if (!isValidDigest || !checkpointMatches) {
+  if (!isValidRecoveryFactsCheckpoint({
+    latestManifest,
+    latestFact,
+    recordCount: factLines.length,
+  })) {
     throw new Error("The latest recovery-facts manifest does not match the final committed fact record.")
   }
 
@@ -57,4 +56,14 @@ export async function readRecoveryFactsCheckpoint({ recoveryFactsDirectory } = {
     facts,
     recordCount: facts.length,
   }
+}
+
+function isValidRecoveryFactsCheckpoint({ latestManifest, latestFact, recordCount } = {}) {
+  const dataCommitHash = latestManifest?.lastCommittedDigest
+  return typeof dataCommitHash === "string"
+    && /^[a-f0-9]{64}$/i.test(dataCommitHash)
+    && latestFact?.digest === dataCommitHash
+    && String(latestManifest?.sequence) === String(latestFact?.sequence)
+    && Number(latestManifest?.recordCount) === recordCount
+    && UUID_PATTERN.test(latestFact?.runtimeSessionId ?? "")
 }
