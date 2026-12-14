@@ -1,3 +1,4 @@
+import { isDirectExecution } from "../../../scripts/cli-identity.js"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { printCliIdentity } from "../../../scripts/cli-identity.js"
@@ -72,11 +73,7 @@ export async function runTelegramSmokeTest({
   return Object.freeze({ messageId: result.message_id })
 }
 
-const isDirectExecution =
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-
-if (isDirectExecution) {
+if (isDirectExecution({ moduleUrl: import.meta.url })) {
   const scriptDirectory = path.dirname(fileURLToPath(import.meta.url))
   const packageRoot = path.resolve(scriptDirectory, "..")
   const repositoryRoot = path.resolve(packageRoot, "../..")

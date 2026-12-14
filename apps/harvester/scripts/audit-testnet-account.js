@@ -1,4 +1,4 @@
-import { pathToFileURL } from "node:url"
+import { isDirectExecution } from "../../../scripts/cli-identity.js"
 import { EventBus } from "@coinzilla/event-bus"
 import { defaultLogger, toResult } from "@coinzilla/utils"
 import { AccountSnapshot } from "../src/domain/account/account-snapshot.js"
@@ -251,10 +251,7 @@ export async function runTestnetAccountAudit({
   return outcome ?? toResult({ error: new Error("TESTNET account audit did not produce a result") })
 }
 
-const isDirectExecution = process.argv[1]
-  && pathToFileURL(process.argv[1]).href === import.meta.url
-
-if (isDirectExecution) {
+if (isDirectExecution({ moduleUrl: import.meta.url })) {
   const result = await runTestnetAccountAudit()
   if (!result.ok) {
     defaultLogger.error?.({
