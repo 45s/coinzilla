@@ -142,6 +142,8 @@ function createFinalOwnedOrderSweepError({ failures, registryUnresolvedOrders = 
 }
 
 
+const FINAL_OWNED_ORDER_SWEEP_MAX_PASSES = 2
+
 async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
   const operations = [
     "cancelOwnedBuysForShutdown",
@@ -149,41 +151,48 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
     "reconcileOwnedOrdersForShutdown",
   ]
   const failures = []
-  let finalReconciliationSucceeded = false
-  for (const operationName of operations) {
-    const operationFailures = await executeFinalOwnedOrderOperation({
-      tradingEngine,
-      operationName,
-    })
-    failures.push(...operationFailures)
-    if (operationName === "reconcileOwnedOrdersForShutdown" &&
-        operationFailures.length === 0) {
-      finalReconciliationSucceeded = true
+  let registryUnresolvedOrders = []
+  for (let pass = 1; pass <= FINAL_OWNED_ORDER_SWEEP_MAX_PASSES; pass += 1) {
+    let finalReconciliationSucceeded = false
+    const passFailures = []
+    for (const operationName of operations) {
+      const operationFailures = await executeFinalOwnedOrderOperation({
+        tradingEngine,
+        operationName,
+      })
+      passFailures.push(...operationFailures)
+      if (operationName === "reconcileOwnedOrdersForShutdown" &&
+          operationFailures.length === 0) {
+        finalReconciliationSucceeded = true
+      }
     }
-  }
-  let registryUnresolvedOrders
-  let registryReadSucceeded = false
-  try {
-    registryUnresolvedOrders = getUnresolvedOwnedOrders({
-      tradingEngine,
-    })
-    registryReadSucceeded = true
-  } catch (error) {
-    failures.push({
-      operation: "finalOwnedOrderRegistryRead",
-      error,
-    })
-    registryUnresolvedOrders = []
-  }
-  if (failures.length === 0) {
-    return
-  }
-  // A later successful authoritative reconciliation can supersede a transient
-  // cancellation error only when the final shared registry is entirely terminal.
-  if (finalReconciliationSucceeded &&
-      registryReadSucceeded &&
-      registryUnresolvedOrders.length === 0) {
-    return
+    let registryReadSucceeded = false
+    try {
+      registryUnresolvedOrders = getUnresolvedOwnedOrders({
+        tradingEngine,
+      })
+      registryReadSucceeded = true
+    } catch (error) {
+      passFailures.push({
+        operation: "finalOwnedOrderRegistryRead",
+        error,
+      })
+    }
+    if (finalReconciliationSucceeded &&
+        registryReadSucceeded &&
+        registryUnresolvedOrders.length === 0) {
+      return
+    }
+    failures.push(...passFailures.map((failure) => ({
+      ...failure,
+      pass,
+    })))
+    if (pass === FINAL_OWNED_ORDER_SWEEP_MAX_PASSES) {
+      break
+    }
+    // A successful reconciliation can discover orders that were absent from
+    // the registry at the start of this pass. Run cancellation again before
+    // declaring shutdown incomplete.
   }
   throw createFinalOwnedOrderSweepError({
     failures,
