@@ -222,7 +222,7 @@ describe('TradingHistoryComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Order broker-filtered');
+    expect(fixture.nativeElement.textContent).toContain('Order ID broker-filtered');
     expect(fixture.nativeElement.textContent).toContain('BTCUSDT');
   });
 
@@ -256,7 +256,7 @@ describe('TradingHistoryComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Page 2 of 2');
-    expect(fixture.nativeElement.textContent).toContain('Order broker-page-2');
+    expect(fixture.nativeElement.textContent).toContain('Order ID broker-page-2');
   });
 
   it('loads persisted order details and preserves null financial values', async () => {
@@ -283,7 +283,7 @@ describe('TradingHistoryComponent', () => {
     fixture.detectChanges();
 
     const orderRow = fixture.nativeElement.querySelector('tbody tr') as HTMLTableRowElement;
-    expect(orderRow.textContent).toContain('Order broker-1');
+    expect(orderRow.textContent).toContain('Order ID broker-1');
     expect(orderRow.textContent).not.toContain('order-1');
     expect(fixture.nativeElement.textContent).toContain('Orders details');
     expect(fixture.nativeElement.textContent).toContain('Raw record · every persisted field');
@@ -330,10 +330,13 @@ describe('TradingHistoryComponent', () => {
     fixture.detectChanges();
 
     const headerText = fixture.nativeElement.querySelector('thead')?.textContent ?? '';
+    expect(headerText).toContain('Quote quantity');
     expect(headerText).toContain('Execution price');
     expect(headerText).toContain('Commission status');
     const row = fixture.nativeElement.querySelector('tbody tr') as HTMLTableRowElement;
-    expect(row.textContent).toContain('Trade 15507');
+    expect(row.textContent).toContain('Trade ID 15507');
+    expect(row.textContent).toContain('Order ID 981545');
+    expect(row.textContent).toContain('8.12500000');
     expect(row.textContent).not.toContain(compositeId);
 
     const detailsButton = fixture.nativeElement.querySelector('[data-testid="record-details"]') as HTMLButtonElement;
@@ -417,7 +420,7 @@ describe('TradingHistoryComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.componentInstance.liveStatus()).toBe('live');
-    expect(fixture.nativeElement.textContent).toContain('Order broker-resynced');
+    expect(fixture.nativeElement.textContent).toContain('Order ID broker-resynced');
   });
 
   it('refreshes the active resource after a persisted-change notification and reconnects with a fresh snapshot', async () => {
@@ -462,7 +465,7 @@ describe('TradingHistoryComponent', () => {
     });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Order broker-live');
+    expect(fixture.nativeElement.textContent).toContain('Order ID broker-live');
     expect(fixture.nativeElement.textContent).toContain('2 orders');
 
     firstSocket.close();
@@ -487,7 +490,7 @@ describe('TradingHistoryComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.liveStatus()).toBe('live');
-    expect(fixture.nativeElement.textContent).toContain('Order broker-reconnected');
+    expect(fixture.nativeElement.textContent).toContain('Order ID broker-reconnected');
 
     reconnectSocket.close();
     await new Promise((resolve) => setTimeout(resolve, 1050));
@@ -500,7 +503,7 @@ describe('TradingHistoryComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Harvester API is unavailable');
+    expect(fixture.nativeElement.textContent).toContain('Harvester API is unreachable');
     expect(fixture.nativeElement.textContent).not.toContain('DEMO');
   });
 
@@ -522,4 +525,18 @@ describe('TradingHistoryComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Harvester request failed (HTTP 500)');
     expect(fixture.nativeElement.textContent).not.toContain('DEMO');
   });
+  it('explains that HTTP 503 is persisted-history unavailability rather than an empty result', async () => {
+    const request = await connectToResource(fixture, http, 'fills');
+    request.flush({ ok: false, error: { code: 'TRADING_HISTORY_UNAVAILABLE' } }, {
+      status: 503,
+      statusText: 'Service Unavailable',
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent, 'The Fills page must explain why persisted records cannot be read.').toContain('Persisted trading-history storage is unavailable');
+    expect(fixture.nativeElement.textContent, 'The Fills page must show the Harvester persistence diagnostic to inspect.').toContain('HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED');
+    expect(fixture.nativeElement.textContent, 'An unavailable API response must never be presented as an empty history.').not.toContain('No persisted fills found');
+  });
+
 });

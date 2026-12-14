@@ -39,7 +39,11 @@ import {
   createTradingHistoryDetailEntries,
   createTradingHistoryFilters,
   formatTradingHistoryAmount,
+  formatTradingHistoryAmountLabel,
   formatTradingHistoryAsset,
+  formatTradingHistoryOrderReference,
+  formatTradingHistoryQuoteAmount,
+  formatTradingHistoryTradeReference,
   formatTradingHistoryPrice,
   formatTradingHistoryPriceLabel,
   formatTradingHistoryReference,
@@ -106,6 +110,10 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
   readonly currentPage = computed(() => Math.floor((this.page()?.pagination.offset ?? 0) / TRADING_HISTORY_PAGE_SIZE) + 1);
   readonly hasPreviousPage = computed(() => (this.page()?.pagination.offset ?? 0) > 0);
   readonly hasNextPage = computed(() => this.page()?.pagination.hasMore ?? false);
+  readonly connectionTitle = computed(() => {
+    if (this.connecting()) return 'Connecting to Harvester';
+    return this.errorMessage() ? 'Persisted history unavailable' : 'Connect to Harvester';
+  });
   readonly resourceTitle = computed(() => {
     const resource = this.currentResource();
     return resource[0].toUpperCase() + resource.slice(1);
@@ -264,6 +272,22 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
 
   recordStatus(record: TradingHistoryRecord): string {
     return formatTradingHistoryStatus({ record });
+  }
+
+  recordAmountLabel(): string {
+    return formatTradingHistoryAmountLabel({ resource: this.currentResource() });
+  }
+
+  recordQuoteAmount(record: TradingHistoryRecord): string {
+    return formatTradingHistoryQuoteAmount({ record });
+  }
+
+  recordTradeReference(record: TradingHistoryRecord): string {
+    return formatTradingHistoryTradeReference({ record });
+  }
+
+  recordOrderReference(record: TradingHistoryRecord): string {
+    return formatTradingHistoryOrderReference({ record });
   }
 
   recordAmount(record: TradingHistoryRecord): string {
