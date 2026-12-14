@@ -427,7 +427,8 @@ test("starts a fresh current-process trading session when process recovery is di
   }
 })
 
-test("starts Conservative startup composition without OSS when the recovery master switch is OFF", async () => {
+test("keeps LPR startup routes and its durable store when process-restart recovery is OFF", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
   const config = {
     ...createLegacyPositionReducerStartupConfig(),
     components: {
@@ -436,35 +437,50 @@ test("starts Conservative startup composition without OSS when the recovery mast
       },
     },
   }
-  const startup = await createHarvesterStartupContext({
-    options: {
-      loadConfig: async () => config,
-      env: binanceEnv,
-      executionSymbols: ["BTCUSDT", "LINEAUSDT"],
-      executionRoutes: [
-        {
-          strategyId: StrategyId.COIN_GRABBER,
-          symbol: "BTCUSDT",
-        },
-        {
-          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-          symbol: "LINEAUSDT",
-        },
-      ],
-      eventPublisher: shared.testEventPublisher,
-    },
-  })
 
-  assert.equal(startup.operationalStateStore, undefined,
-    "Recovery OFF must not construct or inject the Operational State Store.")
-  assert.deepEqual(Object.keys(startup.legacyPositionReducerPairs), [],
-    "Statically configured LPR pairs must not reach startup composition.")
-  assert.deepEqual(startup.executionRoutes, [{
-    strategyId: StrategyId.COIN_GRABBER,
-    symbol: "BTCUSDT",
-  }], "The current-session Conservative route must remain available.")
-  assert.deepEqual(startup.executionSymbols, ["BTCUSDT"],
-    "Only Conservative execution symbols may remain after recovery routes are removed.")
+  try {
+    const startup = await createHarvesterStartupContext({
+      options: {
+        loadConfig: async () => config,
+        env: binanceEnv,
+        operationalStateStore: store,
+        executionSymbols: ["BTCUSDT", "LINEAUSDT"],
+        executionRoutes: [
+          {
+            strategyId: StrategyId.COIN_GRABBER,
+            symbol: "BTCUSDT",
+          },
+          {
+            strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+            symbol: "LINEAUSDT",
+          },
+        ],
+        eventPublisher: shared.testEventPublisher,
+      },
+    })
+
+    assert.strictEqual(startup.operationalStateStore, store,
+      "Enabled LPR must retain its verified durable store when process-restart recovery is OFF.")
+    assert.deepEqual(Object.keys(startup.legacyPositionReducerPairs), ["LINEAUSDT"],
+      "The independently enabled LPR market must remain in startup composition.")
+    assert.deepEqual(startup.executionRoutes, [
+      {
+        strategyId: StrategyId.COIN_GRABBER,
+        symbol: "BTCUSDT",
+      },
+      {
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        symbol: "LINEAUSDT",
+      },
+    ], "Both strategy-owned routes must remain available when process-restart recovery is OFF.")
+    assert.deepEqual(startup.executionSymbols, ["BTCUSDT", "LINEAUSDT"],
+      "The provider must retain both configured strategy markets.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
 })
 
 test("fails LPR startup explicitly when its durable Operational State Store is missing", async () => {
