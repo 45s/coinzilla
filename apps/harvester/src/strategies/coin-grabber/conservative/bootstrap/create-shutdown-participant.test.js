@@ -1487,6 +1487,16 @@ test("retries a transient per-market owned-BUY cancellation failure within the b
     "The successful DOGEUSDT cancellation must occur after the failed attempt in a later safety pass.",
   )
   assert.equal(
+    calls.filter((call) => call === "cancel:DOGEUSDT").length,
+    1,
+    "DOGEUSDT must be cancelled once successfully after its transient failure.",
+  )
+  assert.equal(
+    calls.filter((call) => call === "cancel:SOLUSDT").length,
+    1,
+    "SOLUSDT must not be retried after its first safety proof succeeds.",
+  )
+  assert.equal(
     participant.isSafeToShutdown(),
     true,
     "A later authoritative reconciliation and safety audit may prove shutdown only after the transient cancellation failure is resolved.",
