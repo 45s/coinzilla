@@ -291,6 +291,71 @@ function readSqliteRecordSnapshot(database) {
  * @param {{filename: string, createSqliteDatabaseFactory?: (options: object) => object}} input
  * @returns {Promise<string>}
  */
+async function createSqliteSourceBackupSnapshot({ filename, backupFilename, factory }) {
+  const source = factory({ filename })
+  let snapshot
+  try {
+    await source.connect()
+    snapshot = readSqliteRecordSnapshot(source)
+    await source.backup({ destination: backupFilename })
+  } finally {
+    if (source.state !== "closed") {
+      await source.close()
+    }
+  }
+  return snapshot
+}
+
+function assertRegularBackupFile(stats) {
+  if (stats.isSymbolicLink() || !stats.isFile()) {
+    throw new Error("Ledger SQLite source backup is not a regular file")
+  }
+}
+
+async function verifySqliteSourceBackup({ backupFilename, sourceSnapshot, factory }) {
+  const backupStats = await lstat(backupFilename)
+  assertRegularBackupFile(backupStats)
+  const backup = factory({ filename: backupFilename })
+  try {
+    await backup.connect()
+    const integrity = backup.prepare("PRAGMA integrity_check").get()
+    if (integrity?.integrity_check !== "ok") {
+      const error = new Error("Ledger SQLite source backup failed its integrity check")
+      error.code = "LEDGER_PROVIDER_MIGRATION_BACKUP_INVALID"
+      throw error
+    }
+    const backupSnapshot = readSqliteRecordSnapshot(backup)
+    const matchesSource = sourceSnapshot.count === backupSnapshot.count
+      && sourceSnapshot.checksum === backupSnapshot.checksum
+    if (!matchesSource) {
+      const error = new Error("Ledger SQLite source backup does not contain the exact provider records")
+      error.code = "LEDGER_PROVIDER_MIGRATION_BACKUP_CONTENT_MISMATCH"
+      throw error
+    }
+  } finally {
+    if (backup.state !== "closed") {
+      await backup.close()
+    }
+  }
+}
+
+function createSqliteBackupFailure({ error, backupFilename }) {
+  const backupError = new Error(
+    error instanceof Error ? error.message : String(error),
+    { cause: error },
+  )
+  backupError.name = error?.name ?? "Error"
+  backupError.code = error?.code ?? "LEDGER_PROVIDER_MIGRATION_BACKUP_FAILED"
+  backupError.context = { sourceBackupFilename: backupFilename }
+  return backupError
+}
+
+/**
+ * Create and integrity-check a provider-native SQLite source backup before migration.
+ *
+ * @param {{filename: string, createSqliteDatabaseFactory?: (options: object) => object}} input
+ * @returns {Promise<string>}
+ */
 export async function createVerifiedSqliteSourceBackup({
   filename,
   createSqliteDatabaseFactory = createSqliteDatabase,
@@ -301,52 +366,19 @@ export async function createVerifiedSqliteSourceBackup({
   }
   const backupFilename = `${filename}.pre-ledger-provider-migration.${randomUUID()}.backup`
   try {
-    const source = createSqliteDatabaseFactory({ filename })
-    let sourceSnapshot
-    try {
-      await source.connect()
-      sourceSnapshot = readSqliteRecordSnapshot(source)
-      await source.backup({ destination: backupFilename })
-    } finally {
-      if (source.state !== "closed") {
-        await source.close()
-      }
-    }
-    const backupStats = await lstat(backupFilename)
-    if (backupStats.isSymbolicLink() || !backupStats.isFile()) {
-      throw new Error("Ledger SQLite source backup is not a regular file")
-    }
-    const backup = createSqliteDatabaseFactory({ filename: backupFilename })
-    try {
-      await backup.connect()
-      const integrity = backup.prepare("PRAGMA integrity_check").get()
-      if (integrity?.integrity_check !== "ok") {
-        const error = new Error("Ledger SQLite source backup failed its integrity check")
-        error.code = "LEDGER_PROVIDER_MIGRATION_BACKUP_INVALID"
-        throw error
-      }
-      const backupSnapshot = readSqliteRecordSnapshot(backup)
-      if (sourceSnapshot.count !== backupSnapshot.count ||
-          sourceSnapshot.checksum !== backupSnapshot.checksum) {
-        const error = new Error("Ledger SQLite source backup does not contain the exact provider records")
-        error.code = "LEDGER_PROVIDER_MIGRATION_BACKUP_CONTENT_MISMATCH"
-        throw error
-      }
-    } finally {
-      if (backup.state !== "closed") {
-        await backup.close()
-      }
-    }
+    const sourceSnapshot = await createSqliteSourceBackupSnapshot({
+      filename,
+      backupFilename,
+      factory: createSqliteDatabaseFactory,
+    })
+    await verifySqliteSourceBackup({
+      backupFilename,
+      sourceSnapshot,
+      factory: createSqliteDatabaseFactory,
+    })
     return backupFilename
   } catch (error) {
-    const backupError = new Error(
-      error instanceof Error ? error.message : String(error),
-      { cause: error },
-    )
-    backupError.name = error?.name ?? "Error"
-    backupError.code = error?.code ?? "LEDGER_PROVIDER_MIGRATION_BACKUP_FAILED"
-    backupError.context = { sourceBackupFilename: backupFilename }
-    throw backupError
+    throw createSqliteBackupFailure({ error, backupFilename })
   }
 }
 
@@ -386,18 +418,65 @@ databaseName })
  * @param {{args?: string[], env?: object}} input
  * @returns {Promise<object>}
  */
+async function createSqliteSourceBackupIfRequired({ options, env }) {
+  if (options.sourceProvider !== "sqlite") {
+    return null
+  }
+  const filename = await resolveLedgerSqliteFilename({
+    tradingMode: options.environment,
+    env,
+  })
+  return createVerifiedSqliteSourceBackup({ filename })
+}
+
+function createMigrationFailureWithBackup({ error, sourceBackupFilename }) {
+  if (!sourceBackupFilename) {
+    return error
+  }
+  const context = {}
+  const contextKeys = [
+    "collection",
+    "id",
+    "expectedCount",
+    "actualCount",
+    "expectedChecksum",
+    "actualChecksum",
+    "stage",
+  ]
+  for (const key of contextKeys) {
+    const value = error?.context?.[key]
+    if (typeof value === "string" || typeof value === "number") {
+      context[key] = value
+    }
+  }
+  context.sourceBackupFilename = sourceBackupFilename
+  const migrationError = new Error(
+    error instanceof Error ? error.message : String(error),
+    { cause: error },
+  )
+  migrationError.name = error?.name ?? "Error"
+  migrationError.code = error?.code
+  migrationError.context = context
+  return migrationError
+}
+
+async function closeMigrationDatabases({ targetDatabase, sourceDatabase }) {
+  try {
+    await targetDatabase?.close()
+  } finally {
+    await sourceDatabase?.close()
+  }
+}
+
+/**
+ * Open both providers, run the verified copy, and close both resources.
+ *
+ * @param {{args?: string[], env?: object}} input
+ * @returns {Promise<object>}
+ */
 export async function runLedgerProviderMigration({ args = process.argv.slice(2), env = process.env } = {}) {
   const options = parseLedgerProviderMigrationArguments(args)
-  let sourceBackupFilename = null
-  if (options.sourceProvider === "sqlite") {
-    const sourceFilename = await resolveLedgerSqliteFilename({
-      tradingMode: options.environment,
-      env,
-    })
-    sourceBackupFilename = await createVerifiedSqliteSourceBackup({
-      filename: sourceFilename,
-    })
-  }
+  const sourceBackupFilename = await createSqliteSourceBackupIfRequired({ options, env })
   let sourceDatabase
   let targetDatabase
   try {
@@ -425,39 +504,9 @@ export async function runLedgerProviderMigration({ args = process.argv.slice(2),
       sourceBackupFilename,
     })
   } catch (error) {
-    if (sourceBackupFilename) {
-      const context = {}
-      for (const key of [
-        "collection",
-        "id",
-        "expectedCount",
-        "actualCount",
-        "expectedChecksum",
-        "actualChecksum",
-        "stage",
-      ]) {
-        const value = error?.context?.[key]
-        if (typeof value === "string" || typeof value === "number") {
-          context[key] = value
-        }
-      }
-      context.sourceBackupFilename = sourceBackupFilename
-      const migrationError = new Error(
-        error instanceof Error ? error.message : String(error),
-        { cause: error },
-      )
-      migrationError.name = error?.name ?? "Error"
-      migrationError.code = error?.code
-      migrationError.context = context
-      throw migrationError
-    }
-    throw error
+    throw createMigrationFailureWithBackup({ error, sourceBackupFilename })
   } finally {
-    try {
-      await targetDatabase?.close()
-    } finally {
-      await sourceDatabase?.close()
-    }
+    await closeMigrationDatabases({ targetDatabase, sourceDatabase })
   }
 }
 

@@ -11,7 +11,8 @@ import {
   parseLedgerProviderMigrationArguments,
 } from "./migrate-ledger-provider.js"
 
-function createDatabaseDouble(initial = {}, onCreate) {
+function createDatabaseDouble(...args) {
+  const [initial = {}, onCreate] = args
   const records = new Map()
   for (const [collection, values] of Object.entries(initial)) {
     for (const value of values) {
@@ -23,7 +24,16 @@ function createDatabaseDouble(initial = {}, onCreate) {
       const values = [...records.entries()]
         .filter(([key]) => key.startsWith(`${collection}:`))
         .map(([, value]) => structuredClone(value))
-        .sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
+        .sort((...values) => {
+          const [left, right] = values
+          if (left.id < right.id) {
+            return -1
+          }
+          if (left.id > right.id) {
+            return 1
+          }
+          return 0
+        })
       const offset = query.offset ?? 0
       return values.slice(offset, offset + (query.limit ?? values.length))
     },

@@ -13,23 +13,7 @@ export const PERSISTENCE_HEALTH_STATES = Object.freeze([
   "closed",
 ])
 
-/**
- * Create a safe, immutable status record for one persistence responsibility.
- *
- * @param {{profile: string, provider: string, state: string, required?: boolean, code?: string, databaseName?: string, checkedAt?: string, latencyMs?: number, collections?: object}} input
- * @returns {Readonly<object>}
- */
-export function createPersistenceHealthStatus({
-  profile,
-  provider,
-  state,
-  required = false,
-  code,
-  databaseName,
-  checkedAt,
-  latencyMs,
-  collections,
-} = {}) {
+function assertPersistenceHealthInput({ profile, provider, state, required, latencyMs }) {
   if (typeof profile !== "string" || profile.trim() === ""
     || typeof provider !== "string" || provider.trim() === ""
     || !PERSISTENCE_HEALTH_STATES.includes(state)
@@ -39,6 +23,27 @@ export function createPersistenceHealthStatus({
   if (latencyMs !== undefined && (!Number.isFinite(latencyMs) || latencyMs < 0)) {
     throw new TypeError("Persistence health latency must be a non-negative finite number")
   }
+}
+
+/**
+ * Create a safe, immutable status record for one persistence responsibility.
+ *
+ * @param {{profile: string, provider: string, state: string, required?: boolean, code?: string, databaseName?: string, checkedAt?: string, latencyMs?: number, collections?: object}} input
+ * @returns {Readonly<object>}
+ */
+export function createPersistenceHealthStatus(input = {}) {
+  const {
+    profile,
+    provider,
+    state,
+    required = false,
+    code,
+    databaseName,
+    checkedAt,
+    latencyMs,
+    collections,
+  } = input
+  assertPersistenceHealthInput({ profile, provider, state, required, latencyMs })
   const available = state === "connected" || state === "degraded"
   return Object.freeze({
     profile,

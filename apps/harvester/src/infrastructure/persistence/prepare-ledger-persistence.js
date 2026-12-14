@@ -314,6 +314,14 @@ async function cleanupHealthProbeRecord({ database, id, created } = {}) {
   })
 }
 
+function createHealthProbeFailure({ operation, cause, providerName }) {
+  return new LedgerStorageHealthProbeError({
+    operation,
+    cause,
+    providerName,
+  })
+}
+
 async function runCrudProbe({ database, deadline, onOperation, providerName = "mongodb" } = {}) {
   const id = `ledger-health-${randomUUID()}`
   let created = false
@@ -346,7 +354,7 @@ providerName }),
       onOperation: reportOperation,
     })
   } catch (cause) {
-    probeError = new LedgerStorageHealthProbeError({
+    probeError = createHealthProbeFailure({
       operation: cause?.operation ?? operation,
       cause,
       providerName,
@@ -360,7 +368,7 @@ providerName }),
         created,
       })
     } catch (cause) {
-      cleanupError = new LedgerStorageHealthProbeError({
+      cleanupError = createHealthProbeFailure({
         operation: "delete",
         cause,
         providerName,
@@ -707,20 +715,30 @@ async function createLedgerPreparationFailure({
  * unavailable, Ledger endpoints report the exact unavailable state while
  * existing trading runtime and persistence continue independently.
  */
-export async function prepareLedgerPersistence({
-  env = process.env,
-  tradingMode = env.TRADING_MODE,
-  persistenceConfig,
+function createAndConnectLedgerDatabase({ provider, createDatabaseFactory, lifecycle }) {
+  const database = createDatabaseFactory({ provider })
+  lifecycle.register({
+    name: "ledger-database",
+    close: async () => {
+      if (database.state !== "closed") {
+        await database.close()
+      }
+    },
+  })
+  return database.connect().then(() => database)
+}
+
+async function prepareConfiguredLedgerPersistence({
+  profile,
+  env,
+  tradingMode,
   persistenceComposition,
-  createDatabase: createDatabaseFactory = createDatabase,
-  createMongoProvider: createMongoProviderFactory = createMongoProvider,
-  createSqliteProvider: createSqliteProviderFactory = createSqliteProvider,
-  healthCheckTimeoutMs = 4_000,
-  logger = defaultLogger,
-} = {}) {
-  const profile = persistenceComposition?.profiles.ledger
-    ?? persistenceConfig?.ledger
-    ?? resolveHarvesterPersistenceConfig({ env }).ledger
+  createDatabaseFactory,
+  createMongoProviderFactory,
+  createSqliteProviderFactory,
+  healthCheckTimeoutMs,
+  logger,
+}) {
   const providerName = profile.provider
   if (!profile.enabled) {
     return unavailable({
@@ -731,7 +749,6 @@ export async function prepareLedgerPersistence({
       required: profile.required,
     })
   }
-
   const lifecycle = createPersistenceLifecycle()
   let databaseName
   try {
@@ -748,16 +765,11 @@ export async function prepareLedgerPersistence({
       return resolvedProvider.unavailable
     }
     databaseName = resolvedProvider.databaseName
-    const database = createDatabaseFactory({ provider: resolvedProvider.provider })
-    lifecycle.register({
-      name: "ledger-database",
-      close: async () => {
-        if (database.state !== "closed") {
-          await database.close()
-        }
-      },
+    const database = await createAndConnectLedgerDatabase({
+      provider: resolvedProvider.provider,
+      createDatabaseFactory,
+      lifecycle,
     })
-    await database.connect()
     return createLedgerPersistenceResources({
       database,
       databaseName,
@@ -779,4 +791,39 @@ export async function prepareLedgerPersistence({
       persistenceComposition,
     })
   }
+}
+
+/**
+ * Prepare the optional provider-backed Ledger persistence resources.
+ *
+ * The selected adapter is optional to Harvester trading startup. If it is
+ * unavailable, Ledger endpoints report the exact unavailable state while
+ * existing trading runtime and persistence continue independently.
+ */
+export async function prepareLedgerPersistence(input = {}) {
+  const {
+    env = process.env,
+    tradingMode = env.TRADING_MODE,
+    persistenceConfig,
+    persistenceComposition,
+    createDatabase: createDatabaseFactory = createDatabase,
+    createMongoProvider: createMongoProviderFactory = createMongoProvider,
+    createSqliteProvider: createSqliteProviderFactory = createSqliteProvider,
+    healthCheckTimeoutMs = 4_000,
+    logger = defaultLogger,
+  } = input
+  const profile = persistenceComposition?.profiles.ledger
+    ?? persistenceConfig?.ledger
+    ?? resolveHarvesterPersistenceConfig({ env }).ledger
+  return prepareConfiguredLedgerPersistence({
+    profile,
+    env,
+    tradingMode,
+    persistenceComposition,
+    createDatabaseFactory,
+    createMongoProviderFactory,
+    createSqliteProviderFactory,
+    healthCheckTimeoutMs,
+    logger,
+  })
 }

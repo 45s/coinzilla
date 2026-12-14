@@ -527,77 +527,117 @@ async function preparePersistenceWithRelationalFallback({
  * @returns {Promise<object|null>} Legacy persistence plus optional relational resources.
  * @throws {never} Persistence failures remain visible but do not block trading startup.
  */
-export async function prepareOrderHistoryPersistence({
+function createTradingHistoryProvider({ profile, filename, persistenceComposition }) {
+  const providerFactory = persistenceComposition?.createProvider
+    ?? ((input) => createHarvesterPersistenceProvider({
+      ...input,
+      profile,
+    }))
+  return providerFactory({
+    profileName: "tradingHistory",
+    factories: {
+      sqlite: () => createSqliteProvider({
+        filename,
+        timeout: 5000,
+      }),
+    },
+  })
+}
+
+function createTradingHistoryHealth({ persistence, profile, persistenceComposition }) {
+  const healthCode = persistence.relationalState === "unavailable"
+    ? "HARVESTER_ORDER_HISTORY_RELATIONAL_UNAVAILABLE"
+    : undefined
+  return persistenceComposition?.reportHealth("tradingHistory", {
+    state: persistence.state,
+    code: healthCode,
+  }) ?? createPersistenceHealthStatus({
+    profile: "tradingHistory",
+    provider: profile.provider,
+    required: profile.required,
+    state: persistence.state,
+    code: healthCode,
+  })
+}
+
+async function prepareConfiguredOrderHistoryPersistence({
   tradingMode,
-  env = process.env,
+  env,
   eventBus,
-  logger = defaultLogger,
+  logger,
   runtimeSessionId,
   errorBuffer,
   persistenceConfig,
   persistenceComposition,
-} = {}) {
+}) {
+  const profile = persistenceConfig?.tradingHistory
+    ?? resolveHarvesterPersistenceConfig({ env }).tradingHistory
+  if (!profile.enabled) {
+    return null
+  }
+  const filename = await assertHarvesterDatabaseIsolation({ tradingMode, env })
+  const provider = createTradingHistoryProvider({
+    profile,
+    filename,
+    persistenceComposition,
+  })
+  const legacyPersistence = await createLegacyPersistence({
+    provider,
+    environment: tradingMode,
+    eventBus,
+    logger,
+  })
+  const persistence = await preparePersistenceWithRelationalFallback({
+    legacyPersistence,
+    filename,
+    eventBus,
+    environment: tradingMode,
+    logger,
+    runtimeSessionId,
+    errorBuffer,
+  })
+  const health = createTradingHistoryHealth({
+    persistence,
+    profile,
+    persistenceComposition,
+  })
+  return Object.freeze({
+    ...persistence,
+    health,
+  })
+}
+
+/**
+ * Prepare legacy order history and its optional relational trading-history projection.
+ *
+ * @param {{tradingMode: string, env?: object, eventBus: object, logger?: object, persistenceConfig?: object, persistenceComposition?: object}} input
+ * @returns {Promise<object|null>} Legacy persistence plus optional relational resources.
+ * @throws {never} Persistence failures remain visible but do not block trading startup.
+ */
+export async function prepareOrderHistoryPersistence(input = {}) {
+  const {
+    tradingMode,
+    env = process.env,
+    eventBus,
+    logger = defaultLogger,
+    runtimeSessionId,
+    errorBuffer,
+    persistenceConfig,
+    persistenceComposition,
+  } = input
   try {
-    const profile = persistenceConfig?.tradingHistory
-      ?? resolveHarvesterPersistenceConfig({ env }).tradingHistory
-    if (!profile.enabled) {
-      return null
-    }
-    const filename = await assertHarvesterDatabaseIsolation({
+    return await prepareConfiguredOrderHistoryPersistence({
       tradingMode,
       env,
-    })
-    const providerFactory = persistenceComposition?.createProvider
-      ?? ((input) => createHarvesterPersistenceProvider({
-        ...input,
-        profile,
-      }))
-    const provider = providerFactory({
-      profileName: "tradingHistory",
-      factories: {
-        sqlite: () => createSqliteProvider({
-          filename,
-          timeout: 5000,
-        }),
-      },
-    })
-    const legacyPersistence = await createLegacyPersistence({
-      provider,
-      environment: tradingMode,
       eventBus,
-      logger,
-    })
-    const persistence = await preparePersistenceWithRelationalFallback({
-      legacyPersistence,
-      filename,
-      eventBus,
-      environment: tradingMode,
       logger,
       runtimeSessionId,
       errorBuffer,
-    })
-    const healthCode = persistence.relationalState === "unavailable"
-      ? "HARVESTER_ORDER_HISTORY_RELATIONAL_UNAVAILABLE"
-      : undefined
-    const health = persistenceComposition?.reportHealth("tradingHistory", {
-      state: persistence.state,
-      code: healthCode,
-    }) ?? createPersistenceHealthStatus({
-      profile: "tradingHistory",
-      provider: profile.provider,
-      required: profile.required,
-      state: persistence.state,
-      code: healthCode,
-    })
-    return Object.freeze({
-      ...persistence,
-      health,
+      persistenceConfig,
+      persistenceComposition,
     })
   } catch (error) {
-    logPreparationFailure({
-      logger,
-      error,
-    })
+    logPreparationFailure({ logger, error })
     return null
   }
 }

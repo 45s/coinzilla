@@ -1469,7 +1469,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js",
         "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js",
         "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.js",
-        "src/use-cases/reconcile-harvester-operational-state-candidate.js"
+        "src/use-cases/reconcile-harvester-operational-state-candidate.js",
+        "src/use-cases/initialize-operational-state-store.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1612,6 +1613,16 @@
           "path": "src/shared/bootstrap/create-harvester-strategy-fact-validators.test.js",
           "name": "routes Conservative recovery-cycle facts through their owning strategy validators",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/initialize-operational-state-store.test.js",
+          "name": "initializes operational state only while holding the broker-wide and Journal process locks",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/initialize-operational-state-store.test.js",
+          "name": "does not claim successful initialization when the store refuses to overwrite an existing ledger",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -5116,6 +5127,42 @@
         "The account-wide Portfolio and serialized transition queue remain single shared authorities; strategy capabilities are injected into that shared boundary.",
         "Managed shutdown recovery remains fail-closed and cannot claim process safety while originating-lot SELL coverage or durable restart proof is missing."
       ]
+    },
+    {
+      "id": "LEDGER_HISTORY_PERSISTENCE",
+      "title": "Durable Ledger execution history synchronization and market accounting projections",
+      "runtimeStatus": "active",
+      "invariants": [
+        "Broker execution identity is scoped by environment, provider instance and account.",
+        "Repeated identical execution history is idempotent and conflicting immutable facts are rejected.",
+        "Market summaries and active positions are derived from persisted canonical executions; unknown commission accounting remains unavailable rather than being treated as zero."
+      ],
+      "sourceModules": [
+        "src/use-cases/ledger/synchronize-ledger.js",
+        "src/use-cases/ledger/ledger-queries.js"
+      ],
+      "tests": [
+        {
+          "path": "src/use-cases/ledger/synchronize-ledger.test.js",
+          "name": "persists executions and reports a completed one-shot synchronization",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/ledger/synchronize-ledger.test.js",
+          "name": "reports failure when no market history was imported",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/ledger/ledger-queries.test.js",
+          "name": "calculates market summaries and emits only remaining active positions",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/ledger/ledger-queries.test.js",
+          "name": "marks accounting unavailable instead of treating unknown commissions as zero",
+          "kind": "failure"
+        }
+      ]
     }
   ],
   "coverageBaseline": {
@@ -8588,6 +8635,33 @@
     },
     {
       "path": "src/use-cases/reconcile-harvester-operational-state-candidate.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/initialize-operational-state-store.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/ledger/synchronize-ledger.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/ledger/ledger-queries.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
