@@ -160,10 +160,8 @@ function createFinalOwnedOrderSweepError({
   registryUnresolvedOrders = [],
   reportedUnresolvedOrders = [],
 } = {}) {
-  const reportedOrders = failures.flatMap(({ error }) =>
-    Array.isArray(error?.unresolvedOrders) ? error.unresolvedOrders : [])
   const unresolvedOrders = mergeUnresolvedOrderReports({
-    reportedOrders: [...reportedOrders, ...reportedUnresolvedOrders],
+    reportedOrders: reportedUnresolvedOrders,
     registryOrders: registryUnresolvedOrders,
   })
   const attempts = failures.flatMap(({ error }) =>
