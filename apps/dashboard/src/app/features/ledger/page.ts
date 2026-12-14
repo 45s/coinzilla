@@ -12,6 +12,9 @@ import {
 
 import { createIntervalTimer } from '../../platform/interval-timer';
 import { LedgerApi } from './api';
+import { ExchangesApi } from '../exchanges/api';
+import { readExchangeBalances, type ExchangeBalanceRow } from '../exchanges/view-model';
+import type { ExchangeAccountData } from '../exchanges/contracts';
 import {
   createInitialLedgerDashboardState,
   createLedgerDashboardController,
@@ -39,6 +42,9 @@ export class LedgerComponent implements OnInit, OnDestroy {
   readonly state = signal<LedgerDashboardState>(createInitialLedgerDashboardState());
 
   private readonly api = inject(LedgerApi);
+  private readonly exchangesApi = inject(ExchangesApi);
+  private releaseExchangeConnection: (() => void) | null = null;
+  readonly activeTab = signal<'mongodb' | 'binance'>('mongodb');
   private readonly zone = inject(NgZone);
   private readonly controller = createLedgerDashboardController({
     gateway: this.api,
@@ -51,6 +57,9 @@ export class LedgerComponent implements OnInit, OnDestroy {
   }));
 
   readonly snapshot = computed(() => this.state().snapshot);
+  readonly binanceAccounts = computed(() => this.exchangesApi.accounts().filter((account) => account.providerType.toLowerCase() === 'binance'));
+  readonly exchangeLoading = this.exchangesApi.loading;
+  readonly exchangeErrorMessage = this.exchangesApi.errorMessage;
   readonly marketSummaries = computed(() => this.snapshot()?.marketSummaries ?? []);
   readonly positions = computed(() => this.snapshot()?.positions ?? []);
   readonly executions = computed(() => this.snapshot()?.executions ?? []);
@@ -75,12 +84,15 @@ export class LedgerComponent implements OnInit, OnDestroy {
   ])].map(formatLedgerEnvironment));
 
   ngOnInit(): void {
+    this.releaseExchangeConnection = this.exchangesApi.connect();
     void this.load();
     this.liveRefreshTimer.start();
   }
 
   ngOnDestroy(): void {
     this.liveRefreshTimer.stop();
+    this.releaseExchangeConnection?.();
+    this.releaseExchangeConnection = null;
   }
 
   async load(): Promise<void> {
@@ -88,7 +100,16 @@ export class LedgerComponent implements OnInit, OnDestroy {
   }
 
   async refresh(): Promise<void> {
+    this.exchangesApi.refresh();
     await this.controller.refresh();
+  }
+
+  selectTab(tab: 'mongodb' | 'binance'): void {
+    this.activeTab.set(tab);
+  }
+
+  balances(account: ExchangeAccountData): readonly ExchangeBalanceRow[] {
+    return readExchangeBalances(account);
   }
 
   async synchronizeHistory(): Promise<void> {
