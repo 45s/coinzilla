@@ -23,22 +23,12 @@ import { captureBuildMetadata } from "@coinzilla/utils"
 import packageMetadata from "../package.json" with { type: "json" }
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
 import { isHarvesterProcessAlive } from "../src/infrastructure/process-lock/acquire-harvester-process-lock.js"
+import { UUID_PATTERN, createHarvesterArchiveDirectoryName, formatBytes, validateArchiveRemote } from "./archive-metadata.js"
 
 const PACKAGE_DIRECTORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const SOURCE_DIRECTORIES = Object.freeze(["logs", "recovery-facts"])
 const EXCLUDED_ARCHIVE_PATHS = Object.freeze(["data/** (all databases and backups)", "logs/cumulative/**"])
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-
-export function validateArchiveRemote(remote) {
-  if (typeof remote !== "string" || remote.trim() !== remote || remote.length === 0) {
-    throw new TypeError("HARVESTER_ARCHIVE_REMOTE must be a non-empty GitHub repository URL.")
-  }
-  const supportedRemote = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\.git)?\/?$/
-  if (!supportedRemote.test(remote)) {
-    throw new TypeError("HARVESTER_ARCHIVE_REMOTE must be an HTTPS GitHub repository URL.")
-  }
-  return remote
-}
+ /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 const runGitDefault = (...parameters) => {
   const [args, { cwd } = {}] = parameters
@@ -78,19 +68,6 @@ const runGitDefault = (...parameters) => {
   })
 }
 
-const formatBytes = (bytes) => {
-  if (bytes < 1024) {
-    return `${bytes} B`
-  }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`
-  }
-  if (bytes < 1024 * 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-  }
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
-}
-
 const reportProgress = (...parameters) => {
   const [onProgress, message] = parameters
   onProgress?.(message)
@@ -106,21 +83,6 @@ const getTreeSize = async (directory) => {
     files,
     totalBytes,
   }
-}
-
-export function createHarvesterArchiveDirectoryName({ createdAt, archiveId } = {}) {
-  if (
-    typeof createdAt !== "string"
-    || Number.isNaN(Date.parse(createdAt))
-    || new Date(createdAt).toISOString() !== createdAt
-  ) {
-    throw new TypeError("Archive creation time must be a valid UTC ISO timestamp.")
-  }
-  if (!UUID_PATTERN.test(archiveId ?? "")) {
-    throw new TypeError("Archive ID must be a valid UUID.")
-  }
-  const timestamp = createdAt.replace(/\.\d{3}Z$/, "Z").replaceAll(":", "-")
-  return `${timestamp}_${archiveId.slice(0, 8)}_debug`
 }
 
 async function assertRealDirectory(directory) {
@@ -3281,6 +3243,7 @@ export async function runHarvesterDebugArchive({
   const archiveName = createHarvesterArchiveDirectoryName({
     createdAt,
     archiveId: createArchiveId(),
+    suffix: "_debug",
   })
   const outputDirectory = path.join(packageDirectory, "archive-output")
   await mkdir(outputDirectory, {
