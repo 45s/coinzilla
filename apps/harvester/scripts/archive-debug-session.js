@@ -28,7 +28,6 @@ import {
   UUID_PATTERN,
   createHarvesterArchiveDirectoryName,
   formatBytes,
-  validateArchiveRemote,
 } from "./archive-metadata.js"
 
 const PACKAGE_DIRECTORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
