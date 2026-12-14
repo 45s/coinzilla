@@ -384,7 +384,10 @@ test("rejects a safety marker invalidated during the final registry proof", asyn
 test("repeats the final sweep when authoritative reconciliation discovers a new owned order", async () => {
   const orders = []
   const ownershipByClientId = new Map()
-  const context = createContext({ orders, ownershipByClientId })
+  const context = createContext({
+    orders,
+    ownershipByClientId,
+  })
   const discoveredOrder = {
     clientOrderId: "discovered-during-final-reconcile",
     brokerOrderId: "exchange-discovered-1",
