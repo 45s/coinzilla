@@ -323,9 +323,14 @@ function createHealthProbeFailure({ operation, cause, providerName }) {
 }
 
 function throwHealthProbeFailures({ probeError, cleanupError, providerName }) {
-  throwHealthProbeFailures({ probeError,
-cleanupError,
-providerName })
+  const error = createCleanupFailure({
+    probeError,
+    cleanupError,
+    providerName,
+  })
+  if (error) {
+    throw error
+  }
 }
 
 async function runCrudProbe({ database, deadline, onOperation, providerName = "mongodb" } = {}) {
