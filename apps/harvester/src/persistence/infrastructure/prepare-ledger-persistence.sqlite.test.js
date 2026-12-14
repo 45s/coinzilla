@@ -7,7 +7,11 @@ it("rejects SQLite Ledger persistence before opening a provider", async () => {
   const result = await prepareLedgerPersistence({
     env: {},
     persistenceConfig: {
-      ledger: { provider: "sqlite", enabled: true, required: false },
+      ledger: {
+        provider: "sqlite",
+        enabled: true,
+        required: false,
+      },
     },
     createDatabase: () => {
       opened = true
@@ -17,7 +21,10 @@ it("rejects SQLite Ledger persistence before opening a provider", async () => {
       opened = true
       throw new Error("A rejected SQLite provider must never be opened.")
     },
-    logger: { info() {}, error() {} },
+    logger: {
+      info() {},
+      error() {},
+    },
   })
 
   assert.equal(result.available, false, "Ledger must fail closed instead of silently switching away from MongoDB.")
@@ -30,13 +37,20 @@ it("keeps the optional MongoDB Ledger profile independently disableable", async 
   const result = await prepareLedgerPersistence({
     env: {},
     persistenceConfig: {
-      ledger: { provider: "mongodb", enabled: false, required: false },
+      ledger: {
+        provider: "mongodb",
+        enabled: false,
+        required: false,
+      },
     },
     createDatabase: () => {
       opened = true
       throw new Error("A disabled profile must not be opened.")
     },
-    logger: { info() {}, error() {} },
+    logger: {
+      info() {},
+      error() {},
+    },
   })
 
   assert.equal(result.available, false)
