@@ -6,7 +6,7 @@ import { isLocalHostname } from './external-link-address-policy.js';
 import { fetchPinned } from './external-link-network.js';
 import { findMarkdownDocuments, removeCodeExamples, removeHtmlComments } from './check-agent-policy.js';
 import { isHistoricalPath } from './check-markdown-style.js';
-import { runGitCommand } from "./lib/git/run-git-command.js"
+import { runGitCommand } from './lib/git/run-git-command.js';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
