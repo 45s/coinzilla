@@ -168,11 +168,7 @@ function getRecoveryCycleCompletionFailure({ completion, symbol, order }) {
     return undefined
   }
   return {
-    reason: completion.data?.reason ?? (
-      completion?.ok === false
-        ? "RECOVERY_CYCLE_COMPLETION_FAILED"
-        : "RECOVERY_CYCLE_COMPLETION_BLOCKED"
-    ),
+    reason: completion.data?.reason ?? "RECOVERY_CYCLE_COMPLETION_BLOCKED",
     error: new RecoverySellCancellationError({
       message: "Recovery cycle completion was not eligible after terminal FILLED reconciliation",
       code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CYCLE_COMPLETION_BLOCKED,
