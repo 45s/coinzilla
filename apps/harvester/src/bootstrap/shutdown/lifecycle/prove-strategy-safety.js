@@ -246,7 +246,7 @@ async function runFinalOwnedOrderSweep({ context, timeoutMs } = {}) {
     auditReason: "FINAL_OWNED_ORDER_TERMINALITY_UNPROVEN",
   })
   if (result?.ok === false) {
-    throw initialResult.errors?.[0] ?? new ShutdownSafetyProofError({
+    throw result.errors?.[0] ?? new ShutdownSafetyProofError({
       code: "FINAL_OWNED_ORDER_SWEEP_FAILED",
       message: "The final owned-order shutdown sweep failed",
     })
