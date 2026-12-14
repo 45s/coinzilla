@@ -54,7 +54,7 @@ test("child process runner forwards command, arguments, and execution options", 
   );
 });
 
-test("child process runner preserves non-zero exits and signals", () => {
+test("child process runner preserves signal termination and partial output", () => {
   const cause = Object.assign(new Error("terminated"), {
     status: null,
     signal: "SIGTERM",
@@ -78,6 +78,27 @@ test("child process runner preserves non-zero exits and signals", () => {
   assert.equal(result.stdout, "partial", "partial standard output must be retained after failure");
   assert.equal(result.stderr, "stopped", "partial standard error must be retained after failure");
   assert.equal(result.error, cause, "the original spawn error must remain available");
+});
+
+
+test("child process runner preserves a non-zero exit status without a spawn error", () => {
+  const result = runChildProcess({
+    command: "node",
+    args: ["failing-script.js"],
+    spawnSyncImpl: () => ({
+      status: 2,
+      signal: null,
+      stdout: "diagnostic output",
+      stderr: "script failed",
+      error: undefined,
+    }),
+  });
+
+  assert.equal(result.status, 2, "the child process exit code must remain available to callers");
+  assert.equal(result.signal, null, "a normal non-zero exit must not be misreported as signal termination");
+  assert.equal(result.error, null, "a child process that starts and exits non-zero must not be reported as a spawn failure");
+  assert.equal(result.stdout, "diagnostic output", "successful process startup must preserve diagnostic standard output");
+  assert.equal(result.stderr, "script failed", "successful process startup must preserve diagnostic standard error");
 });
 
 test("child process runner reports unavailable executables", () => {
