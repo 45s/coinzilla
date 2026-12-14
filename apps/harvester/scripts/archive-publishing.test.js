@@ -163,8 +163,14 @@ test("accepts an existing archive only when inventory and blobs match", async ()
       fileCount: 1,
       alreadyPublished: true,
     })
-    assert.equal(hasCommand({ calls, command: "push" }), false)
-    assert.equal(hasCommand({ calls, command: "commit" }), false)
+    assert.equal(hasCommand({
+      calls,
+      command: "push",
+    }), false)
+    assert.equal(hasCommand({
+      calls,
+      command: "commit",
+    }), false)
   })
 })
 
