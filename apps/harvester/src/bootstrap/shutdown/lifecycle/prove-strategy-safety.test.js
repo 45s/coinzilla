@@ -184,7 +184,10 @@ test("shares one 120-second deadline across participant proof, final sweep and r
       await operation()
       return { ok: true }
     } catch (error) {
-      return { ok: false, errors: [error] }
+      return {
+        ok: false,
+        errors: [error],
+      }
     }
   }
 
@@ -425,7 +428,7 @@ test("does not let a successful order sweep override a participant that remains 
 
 test("rejects a safety marker invalidated during the final registry proof", async () => {
   const context = createContext()
-  const getOrders = context.tradingEngine.getOrders
+  const { getOrders } = context.tradingEngine
   let registryReads = 0
   context.tradingEngine.getOrders = () => {
     registryReads += 1
