@@ -56,7 +56,8 @@ test("uses the remaining coordinated shutdown deadline instead of resetting the 
   let capturedTimeoutMs
   const coordinator = createStrategyShutdownCoordinator({
     timeoutMs: 120_000,
-    setTimeoutFn: (callback, timeoutMs) => {
+    setTimeoutFn: (...args) => {
+      const [callback, timeoutMs] = args
       capturedTimeoutMs = timeoutMs
       callback()
       return 1
