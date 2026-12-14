@@ -1,7 +1,7 @@
 # Harvester persistence architecture
 
-**Owner:** Harvester  
-**Scope:** `apps/harvester` only  
+**Owner:** Harvester
+**Scope:** `apps/harvester` only
 **Status:** provider profiles, capability validation, application ports and persistence-owned resource lifecycle are implemented; Journal and ADR-0001 retain their independent data authorities.
 
 ## 1. Dependency direction
