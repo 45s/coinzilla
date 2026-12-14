@@ -533,6 +533,40 @@ function isConservativeRecoverySell({ strategyId } = {}) {
       normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER })
 }
 
+function ensureConservativeRecoverySellMarkers(state) {
+  state.reconciledTerminalOrderClientIds ??= new Set()
+  state.completedOrderTransitions ??= new Set()
+  state.completedRecoverySellSymbols ??= new Set()
+  state.completedRecoverySellOrdersBySymbol ??= new Map()
+  state.replacementIntents ??= new Set()
+  state.sellExecutionTotals ??= new Map()
+  state.trailingBuy ??= new Map()
+}
+
+async function completeFilledOwnedSellCancellation({ context,
+  order,
+  symbol,
+  strategyId } = {}) {
+  context.state.completedOrderTransitions.add(order.clientOrderId)
+  if (!isConservativeRecoverySell({ strategyId })) {
+    return toResult({
+      data: {
+        filled: true,
+        canceled: false,
+        terminalReconciled: true,
+      },
+    })
+  }
+  ensureConservativeRecoverySellMarkers(context.state)
+  context.state.completedRecoverySellSymbols.add(symbol)
+  context.state.completedRecoverySellOrdersBySymbol.set(symbol, order)
+  return finishFilledRecoverySell({
+    context,
+    order,
+    symbol,
+  })
+}
+
 async function applyRecoverySellCancellation({ context, order, canceledOrder, symbol, strategyId }) {
   const resolution = await resolveRecoverySellCancellationOrder({
     context,
@@ -563,24 +597,14 @@ async function applyRecoverySellCancellation({ context, order, canceledOrder, sy
   if (!terminalReconciliation?.ok) {
     return terminalReconciliation
   }
+  ensureConservativeRecoverySellMarkers(context.state)
   context.state.reconciledTerminalOrderClientIds.add(effectiveCanceledOrder.clientOrderId)
   if (effectiveCanceledOrder.status === "FILLED") {
-    context.state.completedOrderTransitions.add(effectiveCanceledOrder.clientOrderId)
-    if (!isConservativeRecoverySell({ strategyId })) {
-      return toResult({
-        data: {
-          filled: true,
-          canceled: false,
-          terminalReconciled: true,
-        },
-      })
-    }
-    context.state.completedRecoverySellSymbols.add(symbol)
-    context.state.completedRecoverySellOrdersBySymbol.set(symbol, effectiveCanceledOrder)
-    return finishFilledRecoverySell({
+    return completeFilledOwnedSellCancellation({
       context,
       order: effectiveCanceledOrder,
       symbol,
+      strategyId,
     })
   }
   if (hasFullRecoverySellExecution({ order: effectiveCanceledOrder })) {
