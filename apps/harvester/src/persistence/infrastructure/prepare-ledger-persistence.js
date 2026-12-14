@@ -738,6 +738,20 @@ function createLedgerPersistenceResources({
   })
 }
 
+function resolveLedgerPreparationFailure({ error, providerName } = {}) {
+  const hasStableCode = typeof error?.code === "string"
+    && (error.code.startsWith("LEDGER_") || error.code.startsWith("HARVESTER_PERSISTENCE_"))
+  const code = hasStableCode
+    ? error.code
+    : `LEDGER_${providerName.toUpperCase()}_UNAVAILABLE`
+  const isMisconfigured = error?.code === "LEDGER_SQLITE_TRADING_MODE_INVALID"
+    || error?.code?.startsWith("HARVESTER_PERSISTENCE_")
+  return {
+    code,
+    state: isMisconfigured ? "misconfigured" : "initialization_failed",
+  }
+}
+
 async function createLedgerPreparationFailure({
   error,
   lifecycle,
@@ -756,16 +770,13 @@ async function createLedgerPreparationFailure({
       error: describeProcessError(cleanupError),
     })
   }
-  const hasStableCode = typeof error?.code === "string"
-    && (error.code.startsWith("LEDGER_") || error.code.startsWith("HARVESTER_PERSISTENCE_"))
-  const stableCode = hasStableCode
-    ? error.code
-    : `LEDGER_${providerName.toUpperCase()}_UNAVAILABLE`
-  const isMisconfigured = error?.code === "LEDGER_SQLITE_TRADING_MODE_INVALID"
-    || error?.code?.startsWith("HARVESTER_PERSISTENCE_")
+  const failure = resolveLedgerPreparationFailure({
+    error,
+    providerName,
+  })
   return unavailable({
-    code: stableCode,
-    state: isMisconfigured ? "misconfigured" : "initialization_failed",
+    code: failure.code,
+    state: failure.state,
     databaseName: databaseName ?? null,
     cause: error,
     operation: resolveInitializationOperation(error),
