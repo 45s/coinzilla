@@ -296,7 +296,7 @@ it("logs the exact persisted execution when Ledger accounting rejects an invento
   const failure = logs.find((entry) => entry.message === "Ledger market accounting projection is unavailable")
   assert.ok(failure, "An inventory shortfall must remain a visible failed accounting projection.")
   assert.deepEqual(failure.execution, {
-    id: "execution-2",
+    id: "binance:DOGEUSDT:2",
     tradeId: "2",
     side: "SELL",
     executedAt: 2,
