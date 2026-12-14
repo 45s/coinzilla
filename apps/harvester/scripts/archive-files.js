@@ -33,7 +33,10 @@ export async function listRegularFiles({
   const files = []
   for (const entry of entries) {
     const childRelative = relative ? path.join(relative, entry.name) : entry.name
-    if (!includeEntry({ entry, relativePath: childRelative })) {
+    if (!includeEntry({
+      entry,
+      relativePath: childRelative,
+    })) {
       continue
     }
     const filename = path.join(directory, childRelative)
@@ -66,11 +69,10 @@ export async function listRegularFiles({
 /**
  * Inventory a regular archive tree and calculate its total byte size.
  *
- * @param {string} directory
- * @param {{includeEntry?: (input: {entry: import('node:fs').Dirent, relativePath: string}) => boolean, entryContext?: "DEV data"}} options
+ * @param {{directory: string, includeEntry?: (input: {entry: import('node:fs').Dirent, relativePath: string}) => boolean, entryContext?: "DEV data"}} options
  * @returns {Promise<{files: string[], totalBytes: number}>}
  */
-export async function getTreeSize(directory, { includeEntry, entryContext } = {}) {
+export async function getTreeSize({ directory, includeEntry, entryContext } = {}) {
   const files = await listRegularFiles({
     directory,
     includeEntry,
@@ -129,7 +131,10 @@ export async function copyRegularTree({
   const entries = await readdir(source, { withFileTypes: true })
   for (const entry of entries) {
     const relativePath = path.join(relative, entry.name)
-    if (!includeEntry({ entry, relativePath })) {
+    if (!includeEntry({
+      entry,
+      relativePath,
+    })) {
       continue
     }
     const sourcePath = path.join(sourceDirectory, relativePath)
@@ -201,7 +206,7 @@ export async function createArchiveFileEntries({
   artifactProvenance = [],
   onFileHashed,
 } = {}) {
-  const { files, totalBytes } = await getTreeSize(directory)
+  const { files, totalBytes } = await getTreeSize({ directory })
   const provenanceByArchivePath = new Map(
     artifactProvenance.map((artifact) => [artifact.archivePath, artifact]),
   )
