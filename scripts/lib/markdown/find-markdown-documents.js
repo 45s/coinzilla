@@ -23,7 +23,7 @@ export function findMarkdownDocuments(root) {
         }
         visit(
           join(directory, entry.name),
-          relativeDirectory ? relativeDirectory + "/" + entry.name : entry.name,
+          relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name,
         )
         continue
       }
@@ -32,7 +32,7 @@ export function findMarkdownDocuments(root) {
         continue
       }
       const documentPath = relativeDirectory
-        ? relativeDirectory + "/" + entry.name
+        ? `${relativeDirectory}/${entry.name}`
         : entry.name
       documents.push({
         path: documentPath,
