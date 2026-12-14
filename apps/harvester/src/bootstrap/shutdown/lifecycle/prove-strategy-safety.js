@@ -344,12 +344,6 @@ async function proveStrategySafety(context) {
     context,
     timeoutMs: finalSweepTimeoutMs,
   })
-  if (result?.ok === false) {
-    throw result.errors?.[0] ?? new ShutdownSafetyProofError({
-      code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
-      message: "Strategy shutdown safety remained unproven after the final owned-order sweep",
-    })
-  }
   const reproofTimeoutMs = getRemainingShutdownSafetyTimeout({
     context,
     deadlineAt: safetyDeadlineAt,
