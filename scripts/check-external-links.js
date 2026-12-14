@@ -4,8 +4,10 @@ import { fileURLToPath } from 'node:url';
 
 import { isLocalHostname } from './external-link-address-policy.js';
 import { fetchPinned } from './external-link-network.js';
-import { findMarkdownDocuments, removeCodeExamples, removeHtmlComments } from './check-agent-policy.js';
-import { isHistoricalPath } from './check-markdown-style.js';
+import { findMarkdownDocuments } from './lib/markdown/find-markdown-documents.js';
+import { removeCodeExamples } from './lib/markdown/remove-code-examples.js';
+import { removeHtmlComments } from './lib/markdown/html-comments.js';
+import { isHistoricalPath } from './markdown-path-policy.js';
 import { runGitCommand } from './lib/git/run-git-command.js';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
