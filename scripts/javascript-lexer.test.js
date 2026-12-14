@@ -7,7 +7,7 @@ test("masks comments, strings, regular expressions and template text without hid
   const source = [
     "const string = 'console.log()';",
     "// console.warn()",
-    "const expression = /console" + String.fromCharCode(92) + ".error/;",
+    String.raw`const expression = /console\.error/;`,
     "console.info('visible');",
     "const template = `console.debug() ${console.trace()}`;",
   ].join("\n");
