@@ -237,9 +237,15 @@ test("runs a phase without a timeout when the timeout is explicitly disabled", a
     operation: async () => ({ ok: true, flushed: true }),
   })
 
-  assert.deepEqual(result, { ok: true, flushed: true })
+  assert.deepEqual(result, {
+    ok: true,
+    flushed: true,
+  })
   assert.equal(timeoutScheduled, false, "A phase with timeoutMs=null must not schedule a timer.")
-  assert.deepEqual(records.map(({ status }) => status), ["STARTED", "COMPLETED"])
+  assert.deepEqual(
+    records.map(({ status }) => status),
+    ["STARTED", "COMPLETED"],
+  )
 })
 
 test("classifies structured and array phase failures without misclassifying successful or empty results", () => {
