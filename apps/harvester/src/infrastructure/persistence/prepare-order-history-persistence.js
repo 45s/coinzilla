@@ -16,6 +16,10 @@ import { createRuntimeErrorRepository } from "./runtime-error-repository.js"
 import { createRuntimeErrorObserver } from "./create-runtime-error-observer.js"
 import { HARVESTER_RELATIONAL_MIGRATIONS } from "./relational-migrations.js"
 import { assertHarvesterDatabaseIsolation } from "./resolve-harvester-database-filename.js"
+import { resolveHarvesterPersistenceConfig } from "./architecture/persistence-config.js"
+import { createHarvesterPersistenceProvider } from "./architecture/persistence-registry.js"
+import { createPersistenceLifecycle } from "./architecture/persistence-lifecycle.js"
+import { createPersistenceHealthStatus } from "./architecture/persistence-health.js"
 
 function createPreparationFailureLogDetails({ error, relational } = {}) {
   const details = {
@@ -210,28 +214,40 @@ async function closePartialRelationalResources({
   observers,
   logger,
 } = {}) {
-  for (const observer of observers) {
-    try {
-      await observer?.close()
-    } catch (error) {
-      logPreparationFailure({
-        logger,
-        error,
-        relational: true,
-      })
-    }
+  const lifecycle = createPersistenceLifecycle()
+  lifecycle.register({
+    name: "relational-database",
+    close: async () => {
+      if (database.state !== "closed") {
+        try {
+          await database.close()
+        } catch (error) {
+          logPreparationFailure({
+            logger,
+            error,
+            relational: true,
+          })
+        }
+      }
+    },
+  })
+  for (const [index, observer] of [...observers].reverse().entries()) {
+    lifecycle.register({
+      name: `partial-observer-${index}`,
+      close: async () => {
+        try {
+          await observer?.close()
+        } catch (error) {
+          logPreparationFailure({
+            logger,
+            error,
+            relational: true,
+          })
+        }
+      },
+    })
   }
-  if (database.state !== "closed") {
-    try {
-      await database.close()
-    } catch (error) {
-      logPreparationFailure({
-        logger,
-        error,
-        relational: true,
-      })
-    }
-  }
+  await lifecycle.closeAll()
 }
 
 function createRelationalHistoryObservers({
@@ -409,16 +425,20 @@ async function prepareRelationalResources({
 }
 
 async function createLegacyPersistence({
-  filename,
+  provider,
   environment,
   eventBus,
   logger,
 } = {}) {
-  const database = createDatabase({
-    provider: createSqliteProvider({
-      filename,
-      timeout: 5000,
-    }),
+  const database = createDatabase({ provider })
+  const lifecycle = createPersistenceLifecycle()
+  lifecycle.register({
+    name: "legacy-order-history-database",
+    close: async () => {
+      if (database.state !== "closed") {
+        await database.close()
+      }
+    },
   })
   try {
     await database.connect()
@@ -436,12 +456,12 @@ async function createLegacyPersistence({
       observer,
     }
   } catch (error) {
-    if (database.state !== "closed") {
-      try {
-        await database.close()
-      } catch {
-        // Preserve the original legacy persistence preparation failure.
-      }
+    const cleanupErrors = await lifecycle.closeAll()
+    for (const cleanupError of cleanupErrors) {
+      logPreparationFailure({
+        logger,
+        error: cleanupError,
+      })
     }
     throw error
   }
@@ -468,6 +488,10 @@ async function preparePersistenceWithRelationalFallback({
     return Object.freeze({
       ...legacyPersistence,
       ...relational,
+      available: true,
+      state: "connected",
+      provider: "sqlite",
+      relationalState: "connected",
       relationalError: null,
     })
   } catch (relationalError) {
@@ -478,6 +502,10 @@ async function preparePersistenceWithRelationalFallback({
     })
     return Object.freeze({
       ...legacyPersistence,
+      available: true,
+      state: "degraded",
+      provider: "sqlite",
+      relationalState: "unavailable",
       relationalDatabase: null,
       relationalOrderObserver: null,
       fillObserver: null,
@@ -495,43 +523,123 @@ async function preparePersistenceWithRelationalFallback({
 /**
  * Prepare legacy order history and its optional relational trading-history projection.
  *
- * @param {{tradingMode: string, env?: object, eventBus: object, logger?: object}} input
+ * @param {{tradingMode: string, env?: object, eventBus: object, logger?: object, persistenceConfig?: object, persistenceComposition?: object}} input
  * @returns {Promise<object|null>} Legacy persistence plus optional relational resources.
  * @throws {never} Persistence failures remain visible but do not block trading startup.
  */
-export async function prepareOrderHistoryPersistence({
+function createTradingHistoryProvider({ profile, filename, persistenceComposition }) {
+  const providerFactory = persistenceComposition?.createProvider
+    ?? ((input) => createHarvesterPersistenceProvider({
+      ...input,
+      profile,
+    }))
+  return providerFactory({
+    profileName: "tradingHistory",
+    factories: {
+      sqlite: () => createSqliteProvider({
+        filename,
+        timeout: 5000,
+      }),
+    },
+  })
+}
+
+function createTradingHistoryHealth({ persistence, profile, persistenceComposition }) {
+  const healthCode = persistence.relationalState === "unavailable"
+    ? "HARVESTER_ORDER_HISTORY_RELATIONAL_UNAVAILABLE"
+    : undefined
+  return persistenceComposition?.reportHealth("tradingHistory", {
+    state: persistence.state,
+    code: healthCode,
+  }) ?? createPersistenceHealthStatus({
+    profile: "tradingHistory",
+    provider: profile.provider,
+    required: profile.required,
+    state: persistence.state,
+    code: healthCode,
+  })
+}
+
+async function prepareConfiguredOrderHistoryPersistence({
   tradingMode,
-  env = process.env,
+  env,
   eventBus,
-  logger = defaultLogger,
+  logger,
   runtimeSessionId,
   errorBuffer,
-} = {}) {
+  persistenceConfig,
+  persistenceComposition,
+}) {
+  const profile = persistenceConfig?.tradingHistory
+    ?? resolveHarvesterPersistenceConfig({ env }).tradingHistory
+  if (!profile.enabled) {
+    return null
+  }
+  const filename = await assertHarvesterDatabaseIsolation({ tradingMode,
+env })
+  const provider = createTradingHistoryProvider({
+    profile,
+    filename,
+    persistenceComposition,
+  })
+  const legacyPersistence = await createLegacyPersistence({
+    provider,
+    environment: tradingMode,
+    eventBus,
+    logger,
+  })
+  const persistence = await preparePersistenceWithRelationalFallback({
+    legacyPersistence,
+    filename,
+    eventBus,
+    environment: tradingMode,
+    logger,
+    runtimeSessionId,
+    errorBuffer,
+  })
+  const health = createTradingHistoryHealth({
+    persistence,
+    profile,
+    persistenceComposition,
+  })
+  return Object.freeze({
+    ...persistence,
+    health,
+  })
+}
+
+/**
+ * Prepare legacy order history and its optional relational trading-history projection.
+ *
+ * @param {{tradingMode: string, env?: object, eventBus: object, logger?: object, persistenceConfig?: object, persistenceComposition?: object}} input
+ * @returns {Promise<object|null>} Legacy persistence plus optional relational resources.
+ * @throws {never} Persistence failures remain visible but do not block trading startup.
+ */
+export async function prepareOrderHistoryPersistence(input = {}) {
+  const {
+    tradingMode,
+    env = process.env,
+    eventBus,
+    logger = defaultLogger,
+    runtimeSessionId,
+    errorBuffer,
+    persistenceConfig,
+    persistenceComposition,
+  } = input
   try {
-    const filename = await assertHarvesterDatabaseIsolation({
+    return await prepareConfiguredOrderHistoryPersistence({
       tradingMode,
       env,
-    })
-    const legacyPersistence = await createLegacyPersistence({
-      filename,
-      environment: tradingMode,
       eventBus,
-      logger,
-    })
-    return preparePersistenceWithRelationalFallback({
-      legacyPersistence,
-      filename,
-      eventBus,
-      environment: tradingMode,
       logger,
       runtimeSessionId,
       errorBuffer,
+      persistenceConfig,
+      persistenceComposition,
     })
   } catch (error) {
-    logPreparationFailure({
-      logger,
-      error,
-    })
+    logPreparationFailure({ logger,
+error })
     return null
   }
 }

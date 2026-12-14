@@ -326,7 +326,19 @@
       "src/strategies/legacy-position-reducer/use-cases/cycle-state.test.js",
       "src/strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.test.js",
       "src/shared/bootstrap/create-harvester-strategy-fact-validators.test.js",
-      "src/use-cases/strategy-account-balance-context.test.js"
+      "src/use-cases/strategy-account-balance-context.test.js",
+      "src/infrastructure/persistence/architecture/persistence-config.test.js",
+      "src/infrastructure/persistence/architecture/persistence-capabilities.test.js",
+      "src/infrastructure/persistence/architecture/persistence-registry.test.js",
+      "src/infrastructure/persistence/resolve-ledger-sqlite-filename.test.js",
+      "src/infrastructure/persistence/prepare-ledger-persistence.sqlite.test.js",
+      "test/architecture/persistence-boundary.test.js",
+      "scripts/migrate-ledger-provider.test.js",
+      "src/infrastructure/persistence/architecture/persistence-lifecycle.test.js",
+      "src/application/ports/ledger-persistence-ports.test.js",
+      "src/infrastructure/persistence/architecture/persistence-composition.test.js",
+      "src/infrastructure/persistence/close-harvester-persistence.test.js",
+      "src/infrastructure/persistence/ledger-execution-repository.mongodb.integration.test.js"
     ]
   },
   "scripts": {
@@ -362,6 +374,7 @@
     "scenarios:conservative": "node scripts/run-conservative-scenarios.js",
     "recovery:account-blockers": "node scripts/recovery-account-blockers.js",
     "archive:debug:publish": "node --env-file=.env.development scripts/archive-debug-publish.js",
-    "test:hsr": "node --test --test-reporter=spec test/scenarios/shared/hsr-acceptance.scenario.test.js"
+    "test:hsr": "node --test --test-reporter=spec test/scenarios/shared/hsr-acceptance.scenario.test.js",
+    "ledger:migrate-provider": "node scripts/migrate-ledger-provider.js"
   }
 }

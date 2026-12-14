@@ -1,0 +1,137 @@
+const BOOLEAN_VALUES = Object.freeze({
+  true: true,
+  false: false,
+})
+
+const DEFAULT_PROFILES = Object.freeze({
+  tradingHistory: Object.freeze({
+    provider: "sqlite",
+    enabled: true,
+    required: false,
+  }),
+  ledger: Object.freeze({
+    provider: "mongodb",
+    enabled: true,
+    required: false,
+  }),
+  operationalState: Object.freeze({
+    provider: "jsonl",
+    enabled: true,
+    required: false,
+  }),
+})
+
+/**
+ * Describe invalid persistence provider configuration with a stable safe code.
+ */
+export class PersistenceConfigurationError extends TypeError {
+  constructor(...args) {
+    const [message, options = {}] = args
+    const { code, profile } = options
+    super(message)
+    this.name = "PersistenceConfigurationError"
+    this.code = code ?? "HARVESTER_PERSISTENCE_CONFIGURATION_INVALID"
+    this.profile = profile ?? null
+  }
+}
+
+function readBoolean({ env, name, fallback, profile }) {
+  const value = env[name]
+  if (value === undefined || value === "") {
+    return fallback
+  }
+  if (Object.hasOwn(BOOLEAN_VALUES, value)) {
+    return BOOLEAN_VALUES[value]
+  }
+  throw new PersistenceConfigurationError(
+    `${name} must be exactly "true" or "false".`,
+    { code: "HARVESTER_PERSISTENCE_BOOLEAN_INVALID",
+profile },
+  )
+}
+
+function readProvider({ env, name, fallback, allowed, profile }) {
+  const value = env[name] ?? fallback
+  if (typeof value !== "string" || !allowed.includes(value)) {
+    throw new PersistenceConfigurationError(
+      `${name} must be one of: ${allowed.join(", ")}.`,
+      { code: "HARVESTER_PERSISTENCE_PROVIDER_UNSUPPORTED",
+profile },
+    )
+  }
+  return value
+}
+
+function createProfile({ env, profile, providerName, providerFallback, providers, enabledName }) {
+  const defaults = DEFAULT_PROFILES[profile]
+  const enabled = readBoolean({
+    env,
+    name: enabledName,
+    fallback: defaults.enabled,
+    profile,
+  })
+  const provider = readProvider({
+    env,
+    name: providerName,
+    fallback: providerFallback,
+    allowed: providers,
+    profile,
+  })
+  if (!enabled && defaults.required) {
+    throw new PersistenceConfigurationError(
+      `Required persistence profile "${profile}" cannot be disabled.`,
+      { code: "HARVESTER_REQUIRED_PERSISTENCE_DISABLED",
+profile },
+    )
+  }
+  return Object.freeze({
+    provider,
+    enabled,
+    required: defaults.required,
+  })
+}
+
+/**
+ * Resolve persistence configuration once at the infrastructure boundary.
+ * Provider settings never enter domain, strategy, or application configuration.
+ *
+ * @param {{env?: object}} input
+ * @returns {Readonly<{tradingHistory: object, ledger: object, operationalState: object}>}
+ */
+export function resolveHarvesterPersistenceConfig({ env = process.env } = {}) {
+  if (env === null || typeof env !== "object" || Array.isArray(env)) {
+    throw new PersistenceConfigurationError("Persistence environment must be an object.")
+  }
+  const tradingHistory = createProfile({
+    env,
+    profile: "tradingHistory",
+    providerName: "HARVESTER_TRADING_HISTORY_PROVIDER",
+    providerFallback: "sqlite",
+    providers: ["sqlite"],
+    enabledName: "HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED",
+  })
+  const ledger = createProfile({
+    env,
+    profile: "ledger",
+    providerName: "HARVESTER_LEDGER_PERSISTENCE_PROVIDER",
+    providerFallback: "mongodb",
+    providers: ["mongodb", "sqlite"],
+    enabledName: "HARVESTER_LEDGER_PERSISTENCE_ENABLED",
+  })
+  const operationalState = Object.freeze({
+    provider: readProvider({
+      env,
+      name: "HARVESTER_OPERATIONAL_STATE_PROVIDER",
+      fallback: "jsonl",
+      allowed: ["jsonl"],
+      profile: "operationalState",
+    }),
+    enabled: true,
+    required: false,
+  })
+  return Object.freeze({
+    tradingHistory,
+    ledger,
+    operationalState,
+  })
+}

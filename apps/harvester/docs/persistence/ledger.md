@@ -1,17 +1,21 @@
-# Ledger MongoDB persistence
+# Ledger persistence
 
 ## Ownership
 
-Harvester owns Ledger's application schema and repositories. The generic `@coinzilla/db` package supplies provider-neutral database CRUD and the MongoDB provider only; it contains no trading or Ledger concepts. Ledger does not reuse the SQLite relational `orders` / `fills` projection as its source of truth.
+Harvester owns Ledger's application schema and repositories. The generic `@coinzilla/db` package supplies provider-neutral database CRUD plus SQLite and MongoDB infrastructure providers; it contains no trading or Ledger concepts. Ledger does not reuse the SQLite relational `orders` / `fills` projection as its source of truth. Both Ledger providers implement the same record collections, stable IDs and exact JSON decimal representation.
 
 ## Configuration and startup behavior
 
-- `HARVESTER_LEDGER_MONGODB_URI` — optional MongoDB connection URI. Keep credentials in the local environment; never commit or log the URI.
-- `HARVESTER_LEDGER_MONGODB_DATABASE` — optional database name; defaults to `coinzilla_ledger`.
-- If the URI is missing, Harvester starts with Ledger marked `LEDGER_MONGODB_NOT_CONFIGURED`.
+- `HARVESTER_LEDGER_PERSISTENCE_PROVIDER` — `mongodb` (default) or `sqlite`.
+- `HARVESTER_LEDGER_PERSISTENCE_ENABLED` — optional profile toggle; defaults to `true`.
+- `HARVESTER_LEDGER_MONGODB_URI` — MongoDB connection URI when MongoDB is selected. Keep credentials in the local environment; never commit or log the URI.
+- `HARVESTER_LEDGER_MONGODB_DATABASE` — optional MongoDB database name; defaults to `coinzilla_ledger`.
+- If MongoDB is selected and the URI is missing, Harvester reports `LEDGER_MONGODB_NOT_CONFIGURED`.
+- If SQLite is selected, Harvester requires explicit `TRADING_MODE=testnet|live` and uses the separate environment-specific `ledger.db` file beside (not instead of) `harvester.db`.
+- If the optional profile is disabled, its state is `disabled`; provider connection or health failures are `unavailable`. These states are not represented as an empty successful repository.
 - If connection or repository preparation fails, the failure is contained to Ledger. Existing Harvester trading startup continues; Ledger HTTP resources return 503 and never masquerade as an empty successful history.
 
-The Ledger database is independent from `HARVESTER_DATABASE_DIRECTORY` and the existing SQLite store. No SQLite migration or change to the current-process order lifecycle is part of Ledger.
+The Ledger SQLite database uses `HARVESTER_DATABASE_DIRECTORY` for its base location but remains a separate `ledger.db` file per environment. It does not share the relational trading-history schema or migrations.
 
 ## Collections
 
@@ -43,9 +47,9 @@ Concurrent requests for the same provider/account/environment return `already_ru
 
 ## Live fill ingestion
 
-After the trading workflow has successfully applied a broker-confirmed fill, Harvester publishes `execution.fill_applied`. The local API's Ledger adapter consumes that event asynchronously, resolves the exact active provider/account scope and canonical market metadata, reconstructs the canonical Fill including exact decimal amounts and commission quote valuations, and upserts it through the same immutable MongoDB execution repository used by historical synchronization. Partial fills are persisted independently by broker trade ID. Replayed or overlapping historical/live executions converge on the same deterministic record identity; immutable fact conflicts are logged and never overwritten.
+After the trading workflow has successfully applied a broker-confirmed fill, Harvester publishes `execution.fill_applied`. The local API's Ledger adapter consumes that event asynchronously, resolves the exact active provider/account scope and canonical market metadata, reconstructs the canonical Fill including exact decimal amounts and commission quote valuations, and upserts it through the same immutable Ledger execution repository used by historical synchronization. Partial fills are persisted independently by broker trade ID. Replayed or overlapping historical/live executions converge on the same deterministic record identity; immutable fact conflicts are logged and never overwritten.
 
-This consumer runs outside the trading accounting call stack. MongoDB latency or failure cannot block fill application, change order lifecycle outcomes, or gate trading readiness. Failures are logged with provider/account/environment/market/trade identity and a stable error code; the historical Sync history operation remains the reconciliation path for missed events or outages. During shutdown the API unsubscribes the consumer, drains queued EventBus deliveries and waits for in-flight Ledger writes before closing MongoDB persistence. Only successfully applied `execution.fill_applied` events are ingested; duplicate/invalid/unowned fill events do not create a second Ledger execution.
+This consumer runs outside the trading accounting call stack. Selected-provider latency or failure cannot block fill application, change order lifecycle outcomes, or gate trading readiness. Failures are logged with provider/account/environment/market/trade identity and a stable error code; the historical Sync history operation remains the reconciliation path for missed events or outages. During shutdown the API unsubscribes the consumer, drains queued EventBus deliveries and waits for in-flight Ledger writes before closing the selected Ledger provider. Only successfully applied `execution.fill_applied` events are ingested; duplicate/invalid/unowned fill events do not create a second Ledger execution.
 
 ## Accounting read model
 
@@ -58,10 +62,10 @@ Current-price valuation remains unavailable until a trusted spot-price read mode
 - `GET /api/v1/trading/ledger` — summaries, positions and recent executions.
 - `GET /api/v1/trading/ledger/sync-status` — durable per-account run status.
 - `POST /api/v1/trading/ledger/sync` — start a read-only import; HTTP 202 means accepted, not completed.
-- `GET /api/v1/trading/ledger/storage-status` — perform a bounded CRUD round-trip against one disposable record in the dedicated `ledger_health_probes` collection, then read the four Ledger business collections to report record presence. The public response reports `connected`, `not_configured`, or `unavailable`, database name, check timestamp, latency and collection presence. The probe verifies create, read, update, read-after-update and delete; cleanup is attempted even when an earlier step fails. It never writes to Ledger business collections or contacts a broker. The first probe may create the dedicated health collection; the disposable record must be deleted. The configured MongoDB user therefore needs read access to the four Ledger collections and create/read/update/delete access to `ledger_health_probes`. A cleanup failure makes the probe unavailable and is logged with the failed operation.
+- `GET /api/v1/trading/ledger/storage-status` — perform a bounded CRUD round-trip against one disposable record in the dedicated `ledger_health_probes` collection, then read the four Ledger business collections to report record presence. The public response reports `connected`, `initializing`, `initialization_failed`, `disabled`, `not_configured`, `misconfigured`, or `unavailable`, selected provider, database name, check timestamp, latency and collection presence. The probe verifies create, read, update, read-after-update and delete; cleanup is attempted even when an earlier step fails. It never writes to Ledger business collections or contacts a broker. The first probe may create the dedicated health collection; the disposable record must be deleted. When MongoDB is selected, its configured user needs read access to the four Ledger collections and create/read/update/delete access to `ledger_health_probes`. When SQLite is selected, the Harvester process needs read/write access to the environment-specific `ledger.db` file. A cleanup failure makes the probe unavailable and is logged with the failed operation.
 
 Harvester emits structured success/failure diagnostics for the probe, including operation, duration, stable error code/name and a bounded sanitized cause chain. MongoDB URI credentials and secret-bearing connection text are redacted. The Dashboard DTO retains only its safe stable error code; raw provider errors are never returned to the browser. CRUD and business-collection reads share the configured health deadline; cleanup receives one additional bounded 4 s grace period so a timed-out CRUD operation still triggers a delete attempt. The probe does not affect trading startup readiness.
 
 History synchronization logs its start and completed/partially-completed/failed outcome with account scope, markets attempted/queried/failed, observed/persisted fill counts, inserted/duplicate execution counts, duration and stable error codes. Missing active account runtimes (`LEDGER_NO_ACTIVE_ACCOUNTS`), missing broker-history readers or empty execution-symbol configuration (`LEDGER_BROKER_HISTORY_UNAVAILABLE`), unexpected broker exceptions and failures to persist a failure status are logged with explicit causes. Market accounting projection and current-price valuation failures are also logged with market/account context; the API continues to return explicit unavailable accounting/valuation fields rather than silently substituting zero.
 
-See the [Trading-history API v1 contract](../api/trading-history-api.md).
+See the [Trading-history API v1 contract](../api/trading-history-api.md) and the [persistence architecture guide](./architecture.md), including the offline [Ledger provider migration](./architecture.md#7-data-migration-and-provider-switching) procedure.

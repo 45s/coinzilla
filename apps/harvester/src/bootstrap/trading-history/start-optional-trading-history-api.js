@@ -127,10 +127,16 @@ async function prepareTradingHistoryApiPersistence({
       },
     })
   }
-  const ledgerPersistence = await prepareLedgerPersistence({
+  const initializeLedgerPersistence = () => prepareLedgerPersistence({
     env: options.env,
+    tradingMode: environment,
+    persistenceConfig: resources.persistenceConfig,
+    persistenceComposition: resources.persistenceComposition,
     logger: options.logger,
   })
+  const ledgerPersistence = resources.persistenceComposition
+    ? await resources.persistenceComposition.initializeOnce("ledger", initializeLedgerPersistence)
+    : await initializeLedgerPersistence()
   if (!ledgerPersistence.available) {
     logOptionalTradingHistoryApi({
       logger: options.logger,
@@ -178,5 +184,13 @@ export async function startOptionalTradingHistoryApi({
     operator: runtime.getOperator?.() ?? runtime.accountRuntimes?.[0]?.getOperator?.(),
     exchangeAccounts: createExchangeAccountReaders({ runtime }),
     subscribeExchangeAccountUpdates: createExchangeAccountUpdateSubscription({ runtime }),
+  })
+  logOptionalTradingHistoryApi({
+    logger: options.logger,
+    level: "info",
+    details: {
+      message: "Harvester persistence profile status.",
+      persistence: resources.persistenceComposition?.getHealthSnapshot?.(),
+    },
   })
 }

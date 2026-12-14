@@ -3,13 +3,131 @@ import path from "node:path"
 import { resolveRuntimeConfig } from "../domain/app-config.js"
 import { createProviderProcessLockGroup } from "../infrastructure/process/create-provider-process-lock-group.js"
 import { resolveProviderInstances } from "./providers/resolve-provider-instances.js"
-import { prepareProcessOperationalStateStore } from "./operational-state/prepare-process-operational-state-store.js"
+import { prepareProcessOperationalStateStore, requiresOperationalStateStore } from "./operational-state/prepare-process-operational-state-store.js"
 import { getCleanupErrors, isProcessLockReleaseConfirmed } from "../infrastructure/process/process-resource-cleanup.js"
 import { createProcessEventPublisher, publishProcessStartedEvidence } from "../infrastructure/process/process-startup-evidence.js"
+import { createHarvesterPersistenceComposition } from "../infrastructure/persistence/architecture/persistence-composition.js"
+import { assertRequiredPersistenceReady } from "../infrastructure/persistence/architecture/persistence-health.js"
 
 const resolveHostProcessLockDirectory = () =>
   path.join(os.homedir(), ".coinzilla", "harvester", "process-locks")
 
+
+function createDisabledOrderHistoryPersistenceResult({ profiles, composition, logger }) {
+  try {
+    logger?.info?.({
+      message: "Trading-history persistence is disabled by configuration.",
+      persistenceProfile: "tradingHistory",
+      persistenceProvider: profiles.tradingHistory.provider,
+    })
+  } catch {
+    // Optional persistence diagnostics must not affect startup.
+  }
+  const health = composition?.reportHealth("tradingHistory", {
+    state: "disabled",
+    code: "HARVESTER_TRADING_HISTORY_DISABLED",
+  })
+  return Object.freeze({
+    available: false,
+    state: "disabled",
+    provider: profiles.tradingHistory.provider,
+    code: "HARVESTER_TRADING_HISTORY_DISABLED",
+    ...(health === undefined ? {} : { health }),
+  })
+}
+
+function createOrderHistoryPersistenceFailure({ error, profiles, composition, logger }) {
+  const misconfigured = typeof error?.code === "string"
+    && error.code.startsWith("HARVESTER_PERSISTENCE_")
+  const failureState = misconfigured ? "misconfigured" : "initialization_failed"
+  const failureCode = misconfigured
+    ? error.code
+    : "HARVESTER_ORDER_HISTORY_PERSISTENCE_INITIALIZATION_FAILED"
+  try {
+    logger?.error?.({
+      message: "Order history persistence initialization failed",
+      errorName: error?.name ?? "Error",
+      errorCode: failureCode,
+    })
+  } catch {
+    // Optional history persistence must never prevent Harvester startup.
+  }
+  const health = composition?.reportHealth("tradingHistory", {
+    state: failureState,
+    code: failureCode,
+  })
+  return Object.freeze({
+    available: false,
+    state: failureState,
+    provider: profiles.tradingHistory.provider,
+    code: failureCode,
+    ...(health === undefined ? {} : { health }),
+  })
+}
+
+function createOrderHistoryPersistenceUnavailable({ profiles, composition }) {
+  const code = "HARVESTER_ORDER_HISTORY_PERSISTENCE_INITIALIZATION_FAILED"
+  const health = composition?.reportHealth("tradingHistory", {
+    state: "initialization_failed",
+    code,
+  })
+  return Object.freeze({
+    available: false,
+    state: "initialization_failed",
+    provider: profiles.tradingHistory.provider,
+    code,
+    ...(health === undefined ? {} : { health }),
+  })
+}
+
+async function initializeOrderHistoryPersistence({
+  runtimeConfig,
+  env,
+  logger,
+  eventBus,
+  prepareOrderHistoryPersistence,
+  processIdentity,
+  errorBuffer,
+  composition,
+  profiles,
+}) {
+  try {
+    const initializePersistence = () => prepareOrderHistoryPersistence({
+      tradingMode: runtimeConfig.tradingMode,
+      env,
+      logger,
+      eventBus,
+      runtimeSessionId: processIdentity.runtimeSessionId,
+      errorBuffer,
+      persistenceConfig: profiles,
+      persistenceComposition: composition,
+    })
+    const persistence = composition
+      ? await composition.initializeOnce("tradingHistory", initializePersistence)
+      : await initializePersistence()
+    if (!persistence) {
+      return createOrderHistoryPersistenceUnavailable({
+        profiles,
+        composition,
+      })
+    }
+    const health = persistence.health ?? composition?.reportHealth("tradingHistory", {
+      state: persistence.state ?? "connected",
+      code: persistence.code,
+    })
+    return Object.freeze({
+      ...persistence,
+      ...(health === undefined ? {} : { health }),
+    })
+  } catch (error) {
+    return createOrderHistoryPersistenceFailure({
+      error,
+      profiles,
+      composition,
+      logger,
+    })
+  }
+}
 
 async function prepareOrderHistoryPersistenceResources({
   runtimeConfig,
@@ -19,28 +137,28 @@ async function prepareOrderHistoryPersistenceResources({
   prepareOrderHistoryPersistence,
   processIdentity,
   errorBuffer,
+  persistenceComposition,
+  persistenceConfig,
 }) {
-  try {
-    return await prepareOrderHistoryPersistence({
-      tradingMode: runtimeConfig.tradingMode,
-      env,
-      logger,
-      eventBus,
-      runtimeSessionId: processIdentity.runtimeSessionId,
-      errorBuffer,
-    })
-  } catch (error) {
-    try {
-      logger?.error?.({
-        message: "Order history persistence is unavailable",
-        errorName: error?.name ?? "Error",
-        errorCode: error?.code ?? "HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED",
-      })
-    } catch {
-      // Optional history persistence must never prevent Harvester startup.
-    }
-    return null
+  const composition = persistenceComposition
+    ?? (persistenceConfig ? null : createHarvesterPersistenceComposition({ env }))
+  const profiles = persistenceConfig ?? composition?.profiles
+  if (!profiles.tradingHistory.enabled) {
+    return createDisabledOrderHistoryPersistenceResult({ profiles,
+composition,
+logger })
   }
+  return initializeOrderHistoryPersistence({
+    runtimeConfig,
+    env,
+    logger,
+    eventBus,
+    prepareOrderHistoryPersistence,
+    processIdentity,
+    errorBuffer,
+    composition,
+    profiles,
+  })
 }
 
 async function acquireEnvironmentProcessLock({ provider, acquireProcessLock, logger }) {
@@ -129,36 +247,61 @@ async function resolveConfiguredProviderResources({
   })
 }
 
-async function acquireProcessStartupResources({ options, resources, processStartedDataResult } = {}) {
-  const {
-    createEventBus,
-    loadConfig,
-    configSource,
-    env,
-    acquireProcessLock,
-    logger,
-    processIdentity,
-    createOperationalStateStore,
-    createJournalService,
-    prepareOrderHistoryPersistence,
-    providerAdapterFactories,
-  } = options
-  resources.eventBus = createEventBus({ logger })
-  resources.appConfig = await loadConfig(configSource)
-  await resolveConfiguredProviderResources({
-    resources,
-    env,
-    providerAdapterFactories,
-    acquireProcessLock,
-    logger,
-  })
-  resources.operationalStateStore = await prepareProcessOperationalStateStore({
-    appConfig: resources.appConfig,
-    env,
-    runtimeSessionId: processIdentity.runtimeSessionId,
-    createOperationalStateStore,
-  })
-  resources.journalService = createJournalService({
+function resolveOperationalStateHealthState({ store, required }) {
+  if (store) {
+    return "connected"
+  }
+  return required ? "unavailable" : "not_required"
+}
+
+async function initializeOperationalStateResources({
+  resources,
+  env,
+  processIdentity,
+  createOperationalStateStore,
+  operationalStateRequired,
+}) {
+  try {
+    resources.operationalStateStore = await resources.persistenceComposition.initializeOnce(
+      "operationalState",
+      () => prepareProcessOperationalStateStore({
+        appConfig: resources.appConfig,
+        env,
+        runtimeSessionId: processIdentity.runtimeSessionId,
+        createOperationalStateStore,
+      }),
+    )
+  } catch (error) {
+    const misconfigured = typeof error?.code === "string"
+      && error.code.startsWith("HARVESTER_PERSISTENCE_")
+    resources.persistenceComposition.reportHealth("operationalState", {
+      state: misconfigured ? "misconfigured" : "initialization_failed",
+      code: misconfigured
+        ? error.code
+        : "HARVESTER_OPERATIONAL_STATE_INITIALIZATION_FAILED",
+    })
+    throw error
+  }
+  const operationalStateHealth = resources.persistenceComposition.reportHealth(
+    "operationalState",
+    {
+      state: resolveOperationalStateHealthState({
+        store: resources.operationalStateStore,
+        required: operationalStateRequired,
+      }),
+    },
+  )
+  assertRequiredPersistenceReady({ status: operationalStateHealth })
+}
+
+async function prepareProcessPublicationResources({
+  resources,
+  options,
+  logger,
+  processIdentity,
+  processStartedDataResult,
+}) {
+  resources.journalService = options.createJournalService({
     eventBus: resources.eventBus,
     logger,
     processIdentity,
@@ -171,17 +314,64 @@ async function acquireProcessStartupResources({ options, resources, processStart
   })
   resources.orderHistoryPersistence = await prepareOrderHistoryPersistenceResources({
     runtimeConfig: resources.runtimeConfig,
-    env,
+    env: options.env,
     logger,
     eventBus: resources.eventBus,
-    prepareOrderHistoryPersistence,
+    prepareOrderHistoryPersistence: options.prepareOrderHistoryPersistence,
     processIdentity,
     errorBuffer: options.errorBuffer,
+    persistenceComposition: resources.persistenceComposition,
+    persistenceConfig: resources.persistenceConfig,
   })
   resources.processStartedPublication = publishProcessStartedEvidence({
     processStartedDataResult,
     resources,
     logger,
+  })
+}
+
+async function acquireProcessStartupResources({ options, resources, processStartedDataResult } = {}) {
+  const {
+    createEventBus,
+    loadConfig,
+    configSource,
+    env,
+    acquireProcessLock,
+    logger,
+    processIdentity,
+    createOperationalStateStore,
+    providerAdapterFactories,
+  } = options
+  resources.eventBus = createEventBus({ logger })
+  resources.appConfig = await loadConfig(configSource)
+  const operationalStateRequired = requiresOperationalStateStore({
+    appConfig: resources.appConfig,
+  })
+  resources.persistenceComposition = createHarvesterPersistenceComposition({
+    env,
+    operationalStateRequired,
+  })
+  resources.persistenceConfig = resources.persistenceComposition.profiles
+  await resolveConfiguredProviderResources({
+    resources,
+    env,
+    providerAdapterFactories,
+    acquireProcessLock,
+    logger,
+  })
+  await initializeOperationalStateResources({
+    resources,
+    env,
+    processIdentity,
+    createOperationalStateStore,
+    operationalStateRequired,
+  })
+  await prepareProcessPublicationResources({
+    resources,
+    options,
+    logger,
+    processIdentity,
+    processStartedDataResult,
   })
 }
 

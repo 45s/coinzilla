@@ -128,7 +128,13 @@ function hasEnabledLegacyPositionReducerMarket({ legacyPositionReducerConfig } =
     Object.values(legacyPositionReducerConfig.pairs ?? {}).some((pairConfig) => pairConfig?.enabled === true)
 }
 
-function requiresOperationalStateStore({ appConfig } = {}) {
+/**
+ * Determine whether the configured runtime requires the ADR-0001 Operational State Store.
+ *
+ * @param {{appConfig: object}} input
+ * @returns {boolean}
+ */
+export function requiresOperationalStateStore({ appConfig } = {}) {
   // The application-wide recovery switch owns every recovery capability,
   // including Legacy Position Reducer durable STOP facts. Do not let the strategy's
   // static enabled flag bypass the operator-selected master OFF state.
