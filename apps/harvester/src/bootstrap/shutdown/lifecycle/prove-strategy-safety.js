@@ -270,6 +270,12 @@ async function proveStrategySafety(context) {
   // The shared registry is the final cross-strategy barrier: no owner may leave
   // an active or unknown exchange order behind, and unclassifiable orders fail closed.
   assertNoUnresolvedOwnedOrders(context)
+  if (!context.strategyShutdownCoordinator.isSafeToShutdown()) {
+    throw new ShutdownSafetyProofError({
+      code: "STRATEGY_SHUTDOWN_SAFETY_INVALIDATED_AFTER_ORDER_SWEEP",
+      message: "A strategy invalidated its shutdown safety marker during the final owned-order proof",
+    })
+  }
 }
 
 export { proveStrategySafety }
