@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { formatCliIdentity, resolveCliIdentity } from "./cli-identity.js"
+import { formatCliIdentity, isDirectExecution, resolveCliIdentity } from "./cli-identity.js"
 
 const packageMetadata = JSON.stringify({
   name: "@coinzilla/notifiers",
@@ -68,4 +68,34 @@ test("CLI identity uses the default shell-free Git runner when no executor is in
 
   assert.match(identity.commitSha, /^[0-9a-f]{40}$/, "default Git execution must resolve the current commit")
   assert.match(identity.worktree, /^(?:clean|dirty)$/, "default Git execution must resolve worktree state")
+})
+
+test("CLI entry-point detection resolves absolute and relative argv paths", () => {
+  const modulePath = fileURLToPath(import.meta.url)
+  assert.equal(
+    isDirectExecution({ moduleUrl: import.meta.url, argvPath: modulePath }),
+    true,
+    "an absolute argv path matching the module URL must be direct execution",
+  )
+  assert.equal(
+    isDirectExecution({
+      moduleUrl: import.meta.url,
+      argvPath: relative(process.cwd(), modulePath),
+    }),
+    true,
+    "a relative argv path resolving to the module URL must be direct execution",
+  )
+})
+
+test("CLI entry-point detection rejects imported modules and missing argv paths", () => {
+  assert.equal(
+    isDirectExecution({ moduleUrl: import.meta.url, argvPath: "/another/cli.js" }),
+    false,
+    "a different argv path must not run this module as a CLI",
+  )
+  assert.equal(
+    isDirectExecution({ moduleUrl: import.meta.url, argvPath: undefined }),
+    false,
+    "an absent argv path must indicate that the module was imported",
+  )
 })

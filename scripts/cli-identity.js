@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 
 import { runGitCommand } from "./lib/git/run-git-command.js"
 
@@ -66,4 +67,17 @@ export function printCliIdentity({ stdout = process.stdout, ...options } = {}) {
   const identity = formatCliIdentity(resolveCliIdentity(options))
   stdout.write(`${identity}\n`)
   return identity
+}
+
+/**
+ * Determine whether this module is the Node.js process entry point.
+ *
+ * @param {{moduleUrl: string, argvPath?: string}} options
+ * @returns {boolean}
+ */
+export function isDirectExecution({ moduleUrl, argvPath = process.argv[1] } = {}) {
+  if (typeof argvPath !== "string" || argvPath.length === 0) {
+    return false
+  }
+  return resolve(argvPath) === fileURLToPath(moduleUrl)
 }
