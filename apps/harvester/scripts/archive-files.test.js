@@ -17,7 +17,10 @@ async function withDirectory(callback) {
   try {
     await callback(directory)
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   }
 }
 
@@ -81,7 +84,10 @@ test("reports the sorted file inventory and total bytes for a tree", async () =>
 
     assert.deepEqual(
       await getTreeSize(directory),
-      { files: ["nested/a.log", "b.log"], totalBytes: 5 },
+      {
+        files: ["b.log", "nested/a.log"],
+        totalBytes: 5,
+      },
       "tree size must include each regular file exactly once",
     )
   })
