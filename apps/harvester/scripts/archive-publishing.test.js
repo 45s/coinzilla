@@ -20,8 +20,12 @@ async function withDirectory(callback) {
   }
 }
 
-function createTemporaryDirectoryFactory(root) {
-  return (prefix) => mkdtemp(path.join(root, prefix))
+function createTemporaryDirectoryFactory({ root, state }) {
+  return async function createTemporaryDirectory(prefix) {
+    const directory = await mkdtemp(path.join(root, prefix))
+    state.directory = directory
+    return directory
+  }
 }
 
 function createProgressWriter(progress) {
@@ -30,10 +34,6 @@ function createProgressWriter(progress) {
 
 function hasCommand({ calls, command }) {
   return calls.some((args) => args[0] === command)
-}
-
-function findCommand({ calls, command }) {
-  return calls.find((args) => args[0] === command)
 }
 
 function hasProgressMessage({ progress, fragment }) {
@@ -48,17 +48,26 @@ function createUnexpectedGit(state) {
 
 function createGitDouble({ archiveName, existing = false, mismatch = false } = {}) {
   const calls = []
+  let checkoutPath
+  let copiedContent
   const runGit = async (args) => {
     calls.push([...args])
     if (args[0] === "clone") {
-      const checkout = args.at(-1)
-      await mkdir(checkout, { recursive: true })
+      checkoutPath = args.at(-1)
+      await mkdir(checkoutPath, { recursive: true })
       if (existing) {
-        const archive = path.join(checkout, "archives", archiveName)
+        const archive = path.join(checkoutPath, "archives", archiveName)
         await mkdir(archive, { recursive: true })
         const filename = mismatch ? "different.txt" : "evidence.txt"
         await writeFile(path.join(archive, filename), "remote")
       }
+      return ""
+    }
+    if (args[0] === "add") {
+      copiedContent = await readFile(
+        path.join(checkoutPath, "archives", archiveName, "evidence.txt"),
+        "utf8",
+      )
       return ""
     }
     if (args[0] === "hash-object") {
@@ -87,6 +96,9 @@ function createGitDouble({ archiveName, existing = false, mismatch = false } = {
   return {
     runGit,
     calls,
+    get copiedContent() {
+      return copiedContent
+    },
   }
 }
 
@@ -95,9 +107,11 @@ test("publishes a new archive, verifies the remote commit and every blob, and cl
     const directory = path.join(root, "archive")
     await mkdir(directory)
     await writeFile(path.join(directory, "evidence.txt"), "local")
-    const { runGit, calls } = createGitDouble({
+    const git = createGitDouble({
       archiveName: "session-1",
     })
+    const { runGit, calls } = git
+    const cleanupState = {}
     const progress = []
     const result = await publishHarvesterArchive({
       directory,
@@ -105,7 +119,10 @@ test("publishes a new archive, verifies the remote commit and every blob, and cl
       remote: REMOTE,
       commitMessage: "chore(archive): add Harvester session session-1",
       runGit,
-      createTemporaryDirectory: createTemporaryDirectoryFactory(root),
+      createTemporaryDirectory: createTemporaryDirectoryFactory({
+        root,
+        state: cleanupState,
+      }),
       onProgress: createProgressWriter(progress),
     })
     assert.deepEqual(result, {
@@ -113,15 +130,8 @@ test("publishes a new archive, verifies the remote commit and every blob, and cl
       fileCount: 1,
       alreadyPublished: false,
     })
-    const clone = findCommand({
-      calls,
-      command: "clone",
-    })
-    const checkout = clone.at(-1)
-    assert.equal(
-      await readFile(path.join(checkout, "archives/session-1/evidence.txt"), "utf8"),
-      "local",
-    )
+    assert.equal(git.copiedContent, "local")
+    await assert.rejects(readFile(cleanupState.directory), { code: "ENOENT" })
     assert.ok(hasCommand({
       calls,
       command: "push",
@@ -137,7 +147,6 @@ test("publishes a new archive, verifies the remote commit and every blob, and cl
       }),
       "publication progress must be reported",
     )
-    await assert.rejects(readFile(path.dirname(checkout)), { code: "ENOENT" })
   })
 })
 
@@ -156,7 +165,10 @@ test("accepts an existing archive only when inventory and blobs match", async ()
       remote: REMOTE,
       commitMessage: "chore(archive): add Harvester session session-2",
       runGit,
-      createTemporaryDirectory: createTemporaryDirectoryFactory(root),
+      createTemporaryDirectory: createTemporaryDirectoryFactory({
+        root,
+        state: {},
+      }),
     })
     assert.deepEqual(result, {
       commit: COMMIT,
