@@ -546,23 +546,7 @@ function hasCompleteLoggerCompletion({ identity, loggerCompletion } = {}) {
 
 const ACTIVE_PROCESS_LOCK_START_TOLERANCE_MS = 30_000
 
-function resolveActiveProcessId({ identity, processId, recoveryCheckpoint } = {}) {
-  const durableIdentity = recoveryCheckpoint?.processIdentity
-  const durableIdentityMatchesSession = identity?.runtimeSessionId === recoveryCheckpoint?.runtimeSessionId
-    && durableIdentity?.runtimeSessionId === recoveryCheckpoint?.runtimeSessionId
-    && identity?.startedAt === durableIdentity?.startedAt
-  if (
-    processId !== durableIdentity?.processId
-    && durableIdentityMatchesSession
-    && Number.isSafeInteger(durableIdentity?.processId)
-    && durableIdentity.processId > 0
-  ) {
-    return durableIdentity.processId
-  }
-  return processId
-}
-
-function isMatchingActiveProcessOwner({ identity, processId, activeProcessOwner, recoveryCheckpoint } = {}) {
+function isMatchingActiveProcessOwner({ identity, processId, activeProcessOwner } = {}) {
   if (
     !activeProcessOwner
     || activeProcessOwner.status !== "matched"
@@ -570,12 +554,11 @@ function isMatchingActiveProcessOwner({ identity, processId, activeProcessOwner,
   ) {
     return false
   }
-  const expectedProcessId = resolveActiveProcessId({ identity, processId, recoveryCheckpoint })
   const identityStartedAt = Date.parse(identity?.startedAt)
   const lockOwners = activeProcessOwner.lockOwners ?? [activeProcessOwner]
   return Number.isFinite(identityStartedAt) && lockOwners.length > 0 && lockOwners.every((owner) => {
     const lockStartedAt = Date.parse(owner.startedAt)
-    return owner.pid === expectedProcessId
+    return owner.pid === processId
       && Number.isFinite(lockStartedAt)
       && Math.abs(identityStartedAt - lockStartedAt) <= ACTIVE_PROCESS_LOCK_START_TOLERANCE_MS
   })
@@ -652,7 +635,6 @@ function resolveArchiveSessionCompletionStatus({
     identity,
     processId,
     activeProcessOwner,
-    recoveryCheckpoint,
   })) {
     return "active"
   }
@@ -779,7 +761,10 @@ function createArchiveSessionIdentityFields({ identity, processId, environment }
     application: identity?.application ?? null,
     formatVersion: identity?.formatVersion ?? null,
     identityEnvironment: identity?.environment ?? null,
-    environment: resolveArchiveSessionIdentityEnvironment({ identity, environment }),
+    environment: resolveArchiveSessionIdentityEnvironment({
+      identity,
+      environment,
+    }),
     runtimeSessionId: resolveArchiveSessionRuntimeSessionId(identity),
     processId,
     ...createArchiveSessionSourceFields(identity),
@@ -2655,7 +2640,10 @@ function resolveHarvesterProcessLockNamespace(lockName) {
 
 async function readActiveProcessLockEntry({ entry, lockDirectory, hostname, isProcessAlive } = {}) {
   const filename = path.join(lockDirectory, entry.name)
-  const owner = await readHarvesterProcessLockOwner({ filename, hostname })
+  const owner = await readHarvesterProcessLockOwner({
+    filename,
+    hostname,
+  })
   if (!isProcessAlive(owner.pid)) {
     return null
   }
@@ -2717,7 +2705,10 @@ async function readActiveHarvesterProcessOwner({ lockDirectory, hostname = os.ho
   const owners = []
   const lockEntries = entries
     .filter((candidate) => candidate.name.endsWith(".lock"))
-    .sort((left, right) => left.name.localeCompare(right.name))
+    .sort((...entries) => {
+      const [left, right] = entries
+      return left.name.localeCompare(right.name)
+    })
   for (const entry of lockEntries) {
     const owner = await readActiveProcessLockEntry({
       entry,
