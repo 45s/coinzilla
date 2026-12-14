@@ -1,11 +1,9 @@
 import { randomUUID } from "node:crypto"
 import {
-  copyFile,
   lstat,
   mkdir,
   readFile,
   readdir,
-  stat,
   writeFile,
 } from "node:fs/promises"
 import { createReadStream, createWriteStream } from "node:fs"
@@ -319,71 +317,20 @@ async function copyCumulativeTailTree({
 }
 
 async function getDevelopmentDataTreeSize(directory) {
-  const entries = await readdir(directory, { withFileTypes: true })
-  const files = []
-  for (const entry of entries) {
-    if (entry.name === "production") {
-      continue
-    }
-    const filename = path.join(directory, entry.name)
-    const fileStats = await lstat(filename)
-    if (fileStats.isSymbolicLink()) {
-      throw new Error(`Refusing to inspect a symbolic link in DEV data: ${filename}`)
-    }
-    if (fileStats.isDirectory()) {
-      files.push(...await listRegularFiles({
-        directory,
-        relative: entry.name,
-      }))
-    } else if (fileStats.isFile()) {
-      files.push(entry.name)
-    } else {
-      throw new Error(`DEV data contains a non-regular file: ${filename}`)
-    }
-  }
-  let totalBytes = 0
-  for (const relativePath of files) {
-    totalBytes += (await stat(path.join(directory, relativePath))).size
-  }
-  return {
-    files,
-    totalBytes,
-  }
+  return getTreeSize(directory, {
+    includeEntry: ({ relativePath }) => relativePath !== "production",
+    entryContext: "DEV data",
+  })
 }
 
 async function copyDevelopmentDataTree({ sourceDirectory, destinationDirectory, onFileCopied } = {}) {
-  await mkdir(destinationDirectory, {
-    recursive: true,
-    mode: 0o700,
+  await copyRegularTree({
+    sourceDirectory,
+    destinationDirectory,
+    includeEntry: ({ relativePath }) => relativePath !== "production",
+    entryContext: "DEV data",
+    onFileCopied,
   })
-  const entries = await readdir(sourceDirectory, { withFileTypes: true })
-  for (const entry of entries) {
-    if (entry.name === "production") {
-      continue
-    }
-    const sourcePath = path.join(sourceDirectory, entry.name)
-    const destinationPath = path.join(destinationDirectory, entry.name)
-    const sourceStats = await lstat(sourcePath)
-    if (sourceStats.isSymbolicLink()) {
-      throw new Error(`Refusing to archive a symbolic link in DEV data: ${sourcePath}`)
-    }
-    if (sourceStats.isDirectory()) {
-      await copyRegularTree({
-        sourceDirectory,
-        destinationDirectory,
-        relative: entry.name,
-        onFileCopied,
-      })
-    } else if (sourceStats.isFile()) {
-      await copyFile(sourcePath, destinationPath)
-      await onFileCopied?.({
-        relativePath: entry.name,
-        size: sourceStats.size,
-      })
-    } else {
-      throw new Error(`Refusing to archive a non-regular DEV data entry: ${sourcePath}`)
-    }
-  }
 }
 
 async function readLatestRecoveryCheckpoint(recoveryFactsDirectory) {
