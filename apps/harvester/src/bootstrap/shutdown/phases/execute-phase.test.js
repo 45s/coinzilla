@@ -234,7 +234,10 @@ test("runs a phase without a timeout when the timeout is explicitly disabled", a
       timeoutScheduled = true
       throw new Error("A disabled timeout must not schedule a timer.")
     },
-    operation: async () => ({ ok: true, flushed: true }),
+    operation: async () => ({
+      ok: true,
+      flushed: true,
+    }),
   })
 
   assert.deepEqual(result, {
