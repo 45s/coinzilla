@@ -22,6 +22,33 @@
   align-items: flex-start;
 }
 
+.ledger-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  border-bottom: 1px solid var(--line, #293648);
+}
+
+.ledger-tab {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted, #8290a2);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ledger-tab:hover,
+.ledger-tab:focus-visible { color: var(--text-primary, #e5eaf0); }
+.ledger-tab.active { border-bottom-color: #65d6ad; color: #80e2bd; }
+.ledger-tab:focus-visible { outline: 2px solid #65d6ad; outline-offset: -2px; }
+.binance-balances .panel-heading { align-items: flex-start; }
+
+
 .eyebrow {
   color: var(--text-muted, #8290a2);
   font-size: 9px;

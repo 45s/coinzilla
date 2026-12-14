@@ -115,7 +115,7 @@ export function resolveHarvesterPersistenceConfig({ env = process.env } = {}) {
     profile: "ledger",
     providerName: "HARVESTER_LEDGER_PERSISTENCE_PROVIDER",
     providerFallback: "mongodb",
-    providers: ["mongodb", "sqlite"],
+    providers: ["mongodb"],
     enabledName: "HARVESTER_LEDGER_PERSISTENCE_ENABLED",
   })
   const operationalState = Object.freeze({

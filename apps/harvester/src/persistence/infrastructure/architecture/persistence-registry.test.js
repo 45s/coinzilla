@@ -16,9 +16,7 @@ it("validates all profiles before provider construction", () => {
 })
 
 it("rejects an enabled profile whose required provider capability is missing", () => {
-  const config = resolveHarvesterPersistenceConfig({
-    env: { HARVESTER_LEDGER_PERSISTENCE_PROVIDER: "sqlite" },
-  })
+  const config = resolveHarvesterPersistenceConfig({ env: {} })
   assert.throws(() => validateHarvesterPersistenceConfig({
     config: {
       ...config,
@@ -47,7 +45,7 @@ it("rejects disabling a required persistence profile", () => {
 it("creates only the registered infrastructure adapter after capability validation", () => {
   const provider = { kind: "sqlite-adapter" }
   const result = createHarvesterPersistenceProvider({
-    profileName: "ledger",
+    profileName: "tradingHistory",
     profile: { provider: "sqlite",
 enabled: true,
 required: false },
@@ -55,7 +53,7 @@ required: false },
   })
   assert.equal(result, provider)
   assert.throws(() => createHarvesterPersistenceProvider({
-    profileName: "ledger",
+    profileName: "tradingHistory",
     profile: { provider: "sqlite",
 enabled: true,
 required: false },

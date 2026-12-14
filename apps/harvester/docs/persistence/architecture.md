@@ -66,13 +66,13 @@ Boolean environment overrides accept exactly `true` or `false`. Unsupported prov
 | Harvester relational schema migrations | Yes | No | No |
 | Ordered durable append + hash-chained checkpoint | Not the ADR-0001 contract | Not the ADR-0001 contract | Yes |
 
-SQLite and MongoDB are interchangeable for the generic Ledger CRUD contract. The existing relational trading-history profile remains SQLite-only: its schema migrations, relational constraints, backup/restore and direct relational query contract cannot be satisfied by the current MongoDB provider. The registry rejects MongoDB for that profile rather than pretending method-name similarity is capability parity.
+The provider-neutral CRUD contract is implemented by both SQLite and MongoDB adapters, but active Harvester Ledger runtime configuration is intentionally MongoDB-only. SQLite remains limited to relational trading history; it is not an active Ledger fallback. The existing relational trading-history profile remains SQLite-only: its schema migrations, relational constraints, backup/restore and direct relational query contract cannot be satisfied by the current MongoDB provider. The registry rejects MongoDB for that profile rather than pretending method-name similarity is capability parity.
 
 The Operational State Store and Journal are deliberately not part of the SQLite/MongoDB provider switch. A future replacement requires accepted ADR-0001 contract parity, crash/durability/integrity/backup/restore proof, rollback plan and owner approval. No such cutover is performed here.
 
 ## 4. Ledger provider configuration
 
-MongoDB remains the default Ledger provider:
+MongoDB is the only active Ledger provider; `HARVESTER_LEDGER_PERSISTENCE_PROVIDER=sqlite` is rejected before a provider is opened:
 
 - `HARVESTER_LEDGER_PERSISTENCE_PROVIDER=mongodb`
 - `HARVESTER_LEDGER_MONGODB_URI`
@@ -85,7 +85,7 @@ To use SQLite instead:
 - `HARVESTER_DATABASE_DIRECTORY` optionally selects the common database root.
 - The Ledger file is `testnet/ledger.db` or `production/ledger.db`, beside but separate from `harvester.db`.
 
-The Ledger SQLite resolver checks the selected environment's existing Harvester database isolation and rejects symlinks, non-file targets, and filesystem aliases among TESTNET/LIVE Ledger and trading-history database files. It never reuses the trading-history database file. The Ledger record collections and IDs are unchanged across SQLite and MongoDB because both adapters implement the same public `@coinzilla/db` record API.
+Legacy Ledger SQLite files are not selected by the active runtime. If an operator must migrate an existing SQLite Ledger store, the offline migration utility reads the source directly and writes to MongoDB; the trading-history SQLite database is never reused. Ledger record collections and IDs retain the provider-neutral `@coinzilla/db` record contract.
 
 Set `HARVESTER_LEDGER_PERSISTENCE_ENABLED=false` to disable the optional Ledger profile. Disabled, not configured, and unavailable are separate health states. No unavailable provider is replaced with a memory repository or no-op writer.
 
@@ -145,7 +145,7 @@ Optional Ledger and trading-history failures do not change strategy decisions or
 
 Provider selection is startup-only. Do not change provider while Harvester is running.
 
-The Ledger SQLite and MongoDB adapters share the same collection names, record IDs and JSON record contract. A controlled migration must be an explicit offline operation:
+Legacy SQLite and MongoDB Ledger records share the same collection names, record IDs and JSON record contract. A controlled migration must be an explicit offline operation:
 
 1. Stop all Harvester processes that can write the selected Ledger scope.
 2. Preserve the source database. The command creates and verifies an additional SQLite backup; for a MongoDB source, take and verify a provider-native backup before running the command.
@@ -186,6 +186,6 @@ A new provider is eligible for a profile only after all of the following exist:
 6. A migration/rollback plan that preserves exact record IDs and values.
 7. Updated environment/configuration documentation and provider matrix.
 
-The current Ledger execution-repository contract helper is exercised against a real SQLite database on every Harvester test run and against a real MongoDB database when `HARVESTER_LEDGER_MONGODB_TEST_URI` (or `MONGODB_URI`) is configured; the MongoDB integration test explicitly skips when no URI is available.
+The active Ledger persistence tests exercise MongoDB composition and CRUD through provider doubles on every Harvester test run. The real MongoDB integration test runs when `HARVESTER_LEDGER_MONGODB_TEST_URI` (or `MONGODB_URI`) is configured and explicitly skips when no URI is available. Generic SQLite provider behavior remains covered independently of Ledger runtime configuration.
 
 Do not add provider selection checks to domain, application use cases, or strategies. Do not implement a future provider by returning fabricated empty records or by weakening an existing durability contract.

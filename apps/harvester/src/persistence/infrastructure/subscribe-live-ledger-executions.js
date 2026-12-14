@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises"
 import { Asset, Commission, Fill, Money, Quantity } from "@coinzilla/entities"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 
@@ -145,6 +146,7 @@ function createLiveFillPersistenceRecord({
   inserted,
   persistenceStatus,
   persistenceStage,
+  persistenceAttempt,
 } = {}) {
   const safeAccount = account ?? {}
   const safeData = data ?? {}
@@ -159,6 +161,7 @@ function createLiveFillPersistenceRecord({
     operationIdentity: createLiveFillPersistenceOperationIdentity(safeData),
     persistenceStatus,
     persistenceStage,
+    ...(persistenceAttempt === undefined ? {} : { persistenceAttempt }),
     inserted,
     ...createLiveFillPersistenceErrorFields({
       error,
@@ -177,6 +180,7 @@ function logLiveFillPersistence({
   inserted,
   persistenceStatus,
   persistenceStage,
+  persistenceAttempt,
 } = {}) {
   try {
     const log = logger?.[level]
@@ -191,6 +195,7 @@ function logLiveFillPersistence({
       inserted,
       persistenceStatus,
       persistenceStage,
+      persistenceAttempt,
     }))
   } catch {
     // Optional Ledger persistence diagnostics must not affect trading or EventBus delivery.
@@ -218,6 +223,30 @@ function createFillForLedgerPersistence({ logger, account, data } = {}) {
   }
 }
 
+const LIVE_FILL_SAFE_RETRY_DELAY_MS = 100
+
+function isDefinitelyUnsentMongoTransportFailure(error) {
+  const pending = [error]
+  while (pending.length > 0) {
+    const current = pending.shift()
+    if (!current) {
+      continue
+    }
+    if (current.outcomeUnknown === true) {
+      return false
+    }
+    if (current.outcomeUnknown === false
+      && typeof current.message === "string"
+      && /MongoDB (?:transport|connection|socket)/i.test(current.message)) {
+      return true
+    }
+    if (current.cause) {
+      pending.push(current.cause)
+    }
+  }
+  return false
+}
+
 async function persistCanonicalLiveFill({ logger, account, data, executionRepository } = {}) {
   const fill = createFillForLedgerPersistence({
     logger,
@@ -227,32 +256,53 @@ async function persistCanonicalLiveFill({ logger, account, data, executionReposi
   if (!fill) {
     return
   }
-  try {
-    const persisted = await executionRepository.upsertExecution({
-      fill,
-      environment: account.environment,
-    })
-    logLiveFillPersistence({
-      logger,
-      level: "info",
-      message: "Confirmed live fill persisted to Ledger",
-      account,
-      data,
-      inserted: persisted.inserted,
-      persistenceStatus: "succeeded",
-      persistenceStage: "UPSERT_EXECUTION",
-    })
-  } catch (error) {
-    logLiveFillPersistence({
-      logger,
-      level: "error",
-      message: "Confirmed live fill could not be persisted to Ledger",
-      account,
-      data,
-      error,
-      persistenceStatus: "failed",
-      persistenceStage: "UPSERT_EXECUTION",
-    })
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      const persisted = await executionRepository.upsertExecution({
+        fill,
+        environment: account.environment,
+      })
+      logLiveFillPersistence({
+        logger,
+        level: "info",
+        message: "Confirmed live fill persisted to Ledger",
+        account,
+        data,
+        inserted: persisted.inserted,
+        persistenceStatus: "succeeded",
+        persistenceStage: "UPSERT_EXECUTION",
+        persistenceAttempt: attempt,
+      })
+      return
+    } catch (error) {
+      if (attempt === 1 && isDefinitelyUnsentMongoTransportFailure(error)) {
+        logLiveFillPersistence({
+          logger,
+          level: "warn",
+          message: "Confirmed live fill persistence will retry after a definitely-unsent MongoDB transport failure",
+          account,
+          data,
+          error,
+          persistenceStatus: "retrying",
+          persistenceStage: "UPSERT_EXECUTION",
+          persistenceAttempt: attempt,
+        })
+        await delay(LIVE_FILL_SAFE_RETRY_DELAY_MS)
+        continue
+      }
+      logLiveFillPersistence({
+        logger,
+        level: "error",
+        message: "Confirmed live fill could not be persisted to Ledger",
+        account,
+        data,
+        error,
+        persistenceStatus: "failed",
+        persistenceStage: "UPSERT_EXECUTION",
+        persistenceAttempt: attempt,
+      })
+      return
+    }
   }
 }
 
