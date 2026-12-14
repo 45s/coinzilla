@@ -1220,6 +1220,49 @@ function createMarketFailure({ symbol, result } = {}) {
   }
 }
 
+const RETRYABLE_CONSERVATIVE_SHUTDOWN_FAILURE_PREFIXES = Object.freeze([
+  "OWNED_ORDER_RECONCILIATION:",
+  "OWNED_BUY_CANCELLATION:",
+  "FINAL_OWNED_ORDER_RECONCILIATION:",
+  "POST_RECOVERY_OWNED_ORDER_RECONCILIATION:",
+  "OWNED_SELL_CANCELLATION:",
+  "OWNED_SELL_TERMINALITY:",
+])
+
+const RETRYABLE_CONSERVATIVE_SHUTDOWN_DERIVED_BLOCKERS = Object.freeze([
+  "ORDER_OR_FILL_RECONCILIATION_INCOMPLETE",
+  "OWNED_SELL_TERMINALITY_UNVERIFIED",
+  "RECOVERY_SELL_COVERAGE_UNVERIFIED",
+])
+
+function isRetryableConservativeShutdownFailure({ failedMarkets } = {}) {
+  if (!Array.isArray(failedMarkets) || failedMarkets.length === 0) {
+    return false
+  }
+  const isRetryableStageFailure = (blocker) =>
+    typeof blocker === "string" &&
+    RETRYABLE_CONSERVATIVE_SHUTDOWN_FAILURE_PREFIXES.some((prefix) =>
+      blocker.startsWith(prefix)
+    )
+  return failedMarkets.every(({ blockers }) => {
+    if (!Array.isArray(blockers) || blockers.length === 0) {
+      return false
+    }
+    const hasRetryableStageFailure = blockers.some(isRetryableStageFailure)
+    return hasRetryableStageFailure && blockers.every((blocker) =>
+      isRetryableStageFailure(blocker) ||
+      RETRYABLE_CONSERVATIVE_SHUTDOWN_DERIVED_BLOCKERS.includes(blocker)
+    )
+  })
+}
+
+function throwIfConservativeShutdownFailureCannotRetry({ failedMarkets } = {}) {
+  if (failedMarkets.length > 0 &&
+      !isRetryableConservativeShutdownFailure({ failedMarkets })) {
+    throwForUnsafeConservativeMarkets({ failedMarkets })
+  }
+}
+
 function throwForUnsafeConservativeMarkets({ failedMarkets } = {}) {
   if (failedMarkets.length === 0) {
     return
@@ -1325,8 +1368,10 @@ async function secureUnsafeMarkets({
       symbol,
       result,
     }))
-  throwForUnsafeConservativeMarkets({ failedMarkets })
-  return engine.getShutdownSafetySnapshot()
+  return {
+    snapshot: engine.getShutdownSafetySnapshot(),
+    failedMarkets,
+  }
 }
 
 function createSafetyReevaluationLimitFailures({ snapshot } = {}) {
@@ -1389,9 +1434,10 @@ async function waitForConservativeMarkets({
     stageDiagnostics,
   })
   let snapshot = engine.getShutdownSafetySnapshot()
+  let failedMarkets = []
   for (let pass = 0; pass < MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES; pass += 1) {
     throwIfShutdownAborted(signal)
-    snapshot = await secureUnsafeMarkets({
+    const result = await secureUnsafeMarkets({
       engine,
       snapshot,
       eventPublisher,
@@ -1399,14 +1445,17 @@ async function waitForConservativeMarkets({
       getShutdownBlockers,
       logger,
       initialDrainBlockers,
-      forceAllMarkets: initialCancellationBlockers.length > 0,
+      forceAllMarkets: initialCancellationBlockers.length > 0 && pass === 0,
       recoverySellCoverageProvenSymbols,
       recoverySellCoverageEvidenceSignatures,
       signal,
       stageDiagnostics,
     })
+    ;({ snapshot, failedMarkets } = result)
     throwIfShutdownAborted(signal)
-    if (snapshot.markets.every((market) => market.status === "SAFE_TO_SHUTDOWN")) {
+    throwIfConservativeShutdownFailureCannotRetry({ failedMarkets })
+    if (failedMarkets.length === 0 &&
+        snapshot.markets.every((market) => market.status === "SAFE_TO_SHUTDOWN")) {
       return {
         ok: true,
         data: {
@@ -1417,7 +1466,9 @@ async function waitForConservativeMarkets({
     }
   }
   return throwForUnsafeConservativeMarkets({
-    failedMarkets: createSafetyReevaluationLimitFailures({ snapshot }),
+    failedMarkets: failedMarkets.length > 0
+      ? failedMarkets
+      : createSafetyReevaluationLimitFailures({ snapshot }),
   })
 }
 
