@@ -27,14 +27,14 @@ test("captures command output and invokes Git with safe process options", async 
   child.stderr.write("ignored on success");
   child.emit("close", 0);
 
-  assert.equal(await result, "clean");
-  assert.equal(invocation[0], "git");
-  assert.deepEqual(invocation[1], ["status", "--short"]);
+  assert.equal(await result, "clean", "successful commands must return trimmed stdout");
+  assert.equal(invocation[0], "git", "archive commands must execute Git directly");
+  assert.deepEqual(invocation[1], ["status", "--short"], "Git arguments must be passed as an argument array");
   assert.deepEqual(invocation[2], {
     cwd: "/fixture",
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
-  });
+  }, "Git child processes must hide windows and capture both output streams");
 });
 
 test("streams clone and push progress to the injected stderr writer", async () => {
@@ -49,7 +49,7 @@ test("streams clone and push progress to the injected stderr writer", async () =
   child.stderr.write("remote: receiving objects\n");
   child.emit("close", 0);
 
-  assert.equal(await result, "pushed");
+  assert.equal(await result, "pushed", "push output must be trimmed before returning");
   assert.deepEqual(progress, ["remote: receiving objects\n"]);
 });
 
@@ -65,6 +65,7 @@ test("includes captured stderr in nonzero command failures", async () => {
   await assert.rejects(
     result,
     /git status failed with exit code 128: not a repository/,
+    "nonzero commands must include the exit code and captured stderr",
   );
 });
 
@@ -79,5 +80,5 @@ test("propagates spawn failures without rewriting the original error", async () 
 
   child.emit("error", failure);
 
-  await assert.rejects(result, (error) => error === failure);
+  await assert.rejects(result, (error) => error === failure, "spawn errors must propagate unchanged");
 });
