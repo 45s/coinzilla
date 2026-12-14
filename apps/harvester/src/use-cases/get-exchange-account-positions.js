@@ -300,18 +300,6 @@ function createAccountPositionResult({
   })
 }
 
-/**
- * Read execution-derived Binance Spot positions from the active Harvester broker.
- * Configured execution symbols are paginated independently; Binance's symbol-scoped
- * history cannot prove account-wide coverage of delisted or unconfigured markets.
- *
- * @param {object} options
- * @param {object} options.account - Active provider identity, symbols, broker and market metadata reader.
- * @param {number} [options.requestDelayMs=500] - Minimum delay between history requests, in milliseconds.
- * @param {number} [options.pageSize=1000] - Maximum fills requested per history page.
- * @param {(input: {durationMs: number}) => Promise<void>} [options.sleep] - Injectable delay used between symbols.
- * @returns {Promise<object>} Execution-derived positions and explicit history coverage metadata.
- */
 function resolvePositionReadContext({ account } = {}) {
   const broker = account?.broker
   const symbols = account?.symbols
