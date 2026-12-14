@@ -60,8 +60,16 @@ test("requires a real directory and rejects files and symbolic links", async () 
       () => assertRealDirectory(directory),
       "a real directory must be accepted",
     );
-    await assert.rejects(assertRealDirectory(file), /real directory/, "regular files must not be accepted as archive directories");
-    await assert.rejects(assertRealDirectory(link), /real directory/, "symbolic links must not be accepted as archive directories");
+    await assert.rejects(
+      assertRealDirectory(file),
+      /real directory/,
+      "regular files must not be accepted as archive directories",
+    );
+    await assert.rejects(
+      assertRealDirectory(link),
+      /real directory/,
+      "symbolic links must not be accepted as archive directories",
+    );
   });
 });
 
