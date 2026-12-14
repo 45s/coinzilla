@@ -57,7 +57,7 @@ test("requires a real directory and rejects files and symbolic links", async () 
     await symlink(directory, link);
 
     await assert.doesNotReject(
-      assertRealDirectory(directory),
+      () => assertRealDirectory(directory),
       "a real directory must be accepted",
     );
     await assert.rejects(assertRealDirectory(file), /real directory/);
