@@ -11,7 +11,6 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises"
-import { spawn } from "node:child_process"
 import { createReadStream, createWriteStream } from "node:fs"
 import { Readable, Writable } from "node:stream"
 import { pipeline } from "node:stream/promises"
@@ -25,6 +24,7 @@ import { resolveOperationalStateDirectory } from "../src/infrastructure/operatio
 import { isHarvesterProcessAlive } from "../src/infrastructure/process-lock/acquire-harvester-process-lock.js"
 import {
 import { assertRealDirectory, getTreeSize, listRegularFiles, sha256File } from "./archive-files.js"
+import { runArchiveGit } from "./archive-git.js"
   UUID_PATTERN,
   createHarvesterArchiveDirectoryName,
   formatBytes,
@@ -35,44 +35,6 @@ const PACKAGE_DIRECTORY = path.resolve(path.dirname(fileURLToPath(import.meta.ur
 const SOURCE_DIRECTORIES = Object.freeze(["logs", "recovery-facts"])
 const EXCLUDED_ARCHIVE_PATHS = Object.freeze(["data/** (all databases and backups)", "logs/cumulative/**"])
 
-
-const runGitDefault = (...parameters) => {
-  const [args, { cwd } = {}] = parameters
-  return new Promise((...callbacks) => {
-    const [resolve, reject] = callbacks
-    const child = spawn("git", args, {
-      cwd,
-      windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"],
-    })
-    let stdout = ""
-    let stderr = ""
-    const streamProgress = args[0] === "clone" || args[0] === "push"
-
-    child.stdout.setEncoding("utf8")
-    child.stdout.on("data", (chunk) => {
-      stdout += chunk
-    })
-    child.stderr.setEncoding("utf8")
-    child.stderr.on("data", (chunk) => {
-      if (streamProgress) {
-        process.stderr.write(chunk)
-      } else {
-        stderr += chunk
-      }
-    })
-    child.on("error", reject)
-    child.on("close", (code) => {
-      if (code === 0) {
-        resolve(stdout.trim())
-        return
-      }
-      reject(new Error(
-        `git ${args[0]} failed with exit code ${code}: ${stderr.trim()}`,
-      ))
-    })
-  })
-}
 
 const reportProgress = (...parameters) => {
   const [onProgress, message] = parameters
@@ -2421,7 +2383,7 @@ export async function publishArchive({
   directory,
   archiveName,
   remote,
-  runGit = runGitDefault,
+  runGit = runArchiveGit,
   createTemporaryDirectory = (prefix) => mkdtemp(path.join(os.tmpdir(), prefix)),
   removeTemporaryDirectory = (filename) => rm(filename, {
     recursive: true,
