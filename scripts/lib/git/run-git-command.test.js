@@ -58,7 +58,8 @@ test("Git command runner preserves platform-specific window handling when reques
     maxBuffer: 1024,
     windowsHide: true,
     execFileSyncImpl: (...parameters) => {
-      options = parameters[2];
+      const [, , suppliedOptions] = parameters;
+      options = suppliedOptions;
       return "";
     },
   });
