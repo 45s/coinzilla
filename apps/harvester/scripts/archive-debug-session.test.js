@@ -1365,6 +1365,7 @@ test("retains an active process with an incomplete lock pair as unverified evide
   const applicationLockBefore = await readFile(lockPath)
   const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
     fixture,
+    inspectArchive: async () => {},
     isProcessAlive: () => true,
   }))
   assert.equal(result.matchingTradingLogsAvailable, false)
