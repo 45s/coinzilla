@@ -1145,6 +1145,14 @@ test("waits for the serialized engine shutdown barrier before cancelling owned B
     await shutdownGate
     calls.push("shutdown-gate-ready")
   }
+  const buyOrder = {
+    clientOrderId: "shutdown-gate-buy",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "DOGEUSDT" },
+  }
+  engine.getOrders = () => [buyOrder]
+  engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
   const participant = createParticipant({
     engine,
     calls,
