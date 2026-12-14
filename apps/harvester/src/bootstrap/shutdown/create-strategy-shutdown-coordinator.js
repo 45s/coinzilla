@@ -260,6 +260,10 @@ function createParticipantTimeoutPromise({
   let timeoutHandle
   const promise = new Promise((resolve) => {
     timeoutHandle = setTimeoutFn(() => {
+      const pending = activeParticipantWaits.get(participant.strategyId)
+      if (pending) {
+        pending.timedOut = true
+      }
       const reason = createParticipantTimeoutError({
         participant,
         timeoutMs,
@@ -267,10 +271,6 @@ function createParticipantTimeoutPromise({
         startedAt,
       })
       timeoutState.error = reason
-      const pending = activeParticipantWaits.get(participant.strategyId)
-      if (pending) {
-        pending.timedOut = true
-      }
       participantController.abort(reason)
       resolve({
         status: "timed_out",
