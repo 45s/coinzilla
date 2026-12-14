@@ -525,7 +525,10 @@ function createScenarioUserDataEventRuntime({
   let lastEvaluation
   const tradingEngine = {
     processUserDataEvent: ({ event, recoveryMode }) =>
-      workflow.processUserDataEventTransition({ event, recoveryMode }),
+      workflow.processUserDataEventTransition({
+        event,
+        recoveryMode,
+      }),
     evaluateLatest: async ({ symbol }) => {
       eventLifecycleCalls.push("evaluate")
       evaluationCount += 1
@@ -566,6 +569,35 @@ function createScenarioUserDataEventRuntime({
   }
 }
 
+function getScenarioUserDataEventFailure({ state, lastEvaluation } = {}) {
+  if (lastEvaluation?.ok === false) {
+    return lastEvaluation
+  }
+  if (state.lastProcessedEvent?.ok !== true) {
+    return {
+      ok: false,
+      errors: [],
+      failure: {
+        category: state.lastProcessedEvent?.failureCategory ?? "ORDER_TRANSITION",
+        stage: state.lastProcessedEvent?.failureStage ?? "USER_DATA_EVENT_FAILED",
+        retryable: true,
+      },
+    }
+  }
+  if (state.requiresReconciliation || state.ready !== true) {
+    return {
+      ok: false,
+      errors: [],
+      failure: state.retryableRecoveryFailure ?? {
+        category: "REST_RECONCILIATION",
+        stage: "POST_FILL_REEVALUATION_INCOMPLETE",
+        retryable: true,
+      },
+    }
+  }
+  return undefined
+}
+
 function createScenarioUserDataEventAdapter({
   workflow,
   accounting,
@@ -591,30 +623,12 @@ function createScenarioUserDataEventAdapter({
       runtime.handler({ event })
       await runtime.state.eventQueue
       const { evaluationCount, lastEvaluation } = runtime.getEvaluation()
-      if (lastEvaluation?.ok === false) {
-        return lastEvaluation
-      }
-      if (runtime.state.lastProcessedEvent?.ok !== true) {
-        return {
-          ok: false,
-          errors: [],
-          failure: {
-            category: runtime.state.lastProcessedEvent?.failureCategory ?? "ORDER_TRANSITION",
-            stage: runtime.state.lastProcessedEvent?.failureStage ?? "USER_DATA_EVENT_FAILED",
-            retryable: true,
-          },
-        }
-      }
-      if (runtime.state.requiresReconciliation || runtime.state.ready !== true) {
-        return {
-          ok: false,
-          errors: [],
-          failure: runtime.state.retryableRecoveryFailure ?? {
-            category: "REST_RECONCILIATION",
-            stage: "POST_FILL_REEVALUATION_INCOMPLETE",
-            retryable: true,
-          },
-        }
+      const failure = getScenarioUserDataEventFailure({
+        state: runtime.state,
+        lastEvaluation,
+      })
+      if (failure) {
+        return failure
       }
       return {
         ok: true,
@@ -1461,15 +1475,8 @@ const EXPECTED_SIMPLE_CYCLE = Object.freeze({
   nextCycleIdentityDistinct: true,
 })
 
-function createScenarioAssertions({ output, evidence }) {
-  const assertions = Object.entries(EXPECTED_SIMPLE_CYCLE).map(([name, expected]) =>
-    Object.freeze({
-      name,
-      passed: output[name] === expected,
-      actual: output[name],
-      expected,
-    }))
-  assertions.push(Object.freeze({
+function createPostFillEventAssertion({ evidence }) {
+  return Object.freeze({
     name: "outer user-data handler refreshes account custody and submits recovery SELL",
     passed: evidence.buyFillReevaluationTriggered &&
       evidence.sellSubmittedByBuyFillEvent &&
@@ -1484,7 +1491,18 @@ function createScenarioAssertions({ output, evidence }) {
       sellSubmittedByBuyFillEvent: true,
       postFillEvaluationSequence: ["refresh", "evaluate"],
     },
-  }))
+  })
+}
+
+function createScenarioAssertions({ output, evidence }) {
+  const assertions = Object.entries(EXPECTED_SIMPLE_CYCLE).map(([name, expected]) =>
+    Object.freeze({
+      name,
+      passed: output[name] === expected,
+      actual: output[name],
+      expected,
+    }))
+  assertions.push(createPostFillEventAssertion({ evidence }))
   assertions.push(Object.freeze({
     name: "BUY Fill append precedes Portfolio publication",
     passed: evidence.buyFillDurableBeforePortfolioCommit,
