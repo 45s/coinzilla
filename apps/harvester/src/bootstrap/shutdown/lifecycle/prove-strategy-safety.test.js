@@ -12,6 +12,8 @@ function createContext({ orders = [],
   ownershipByClientId = new Map() } = {}) {
   return {
     tradingEnabled: true,
+    shutdownRequestedAt: 0,
+    now: () => 0,
     tradingEngine: {
       getOrders: () => orders,
       getOrderOwnership: ({ clientOrderId }) => ownershipByClientId.get(clientOrderId),
@@ -151,6 +153,49 @@ function createRetryShutdownFixture() {
     getCancellationAttempts: () => cancellationAttempts,
   }
 }
+
+test("shares one 120-second deadline across participant proof, final sweep and re-proof", async () => {
+  let currentTime = 0
+  const context = createContext()
+  const phases = []
+  context.now = () => currentTime
+  context.strategyShutdownCoordinator.waitUntilSafe = async ({ timeoutMs }) => {
+    phases.push({ phase: "participant", timeoutMs })
+    if (phases.length === 1) {
+      currentTime += 40_000
+    }
+    return { ok: true }
+  }
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => ({ ok: true })
+  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
+    currentTime += 80_000
+    return { ok: true }
+  }
+  context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => ({ ok: true })
+  context.failureRecorder.runPhaseSafely = async ({ phase, operation, timeoutMs }) => {
+    phases.push({ phase, timeoutMs })
+    try {
+      await operation()
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, errors: [error] }
+    }
+  }
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "STRATEGY_SHUTDOWN_DEADLINE_EXCEEDED")
+      return true
+    },
+  )
+
+  assert.deepEqual(phases, [
+    { phase: "STRATEGY_SHUTDOWN_SAFETY", timeoutMs: 120_000 },
+    { phase: "participant", timeoutMs: 120_000 },
+    { phase: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP", timeoutMs: 80_000 },
+  ], "The final participant re-proof must not receive a fresh 120-second budget after the shared deadline expires.")
+})
 
 test("rejects shutdown when any strategy-owned SELL remains OPEN after participant proof", async () => {
   const order = {
