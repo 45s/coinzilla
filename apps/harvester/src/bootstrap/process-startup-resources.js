@@ -106,7 +106,10 @@ async function initializeOrderHistoryPersistence({
       ? await composition.initializeOnce("tradingHistory", initializePersistence)
       : await initializePersistence()
     if (!persistence) {
-      return createOrderHistoryPersistenceUnavailable({ profiles, composition })
+      return createOrderHistoryPersistenceUnavailable({
+        profiles,
+        composition,
+      })
     }
     const health = persistence.health ?? composition?.reportHealth("tradingHistory", {
       state: persistence.state ?? "connected",
