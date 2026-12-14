@@ -28,12 +28,19 @@ test("formats archive byte counts with the existing unit and precision rules", (
 
 test("builds stable archive directory names with an optional debug suffix", () => {
   assert.equal(
-    createHarvesterArchiveDirectoryName({ createdAt, archiveId }),
+    createHarvesterArchiveDirectoryName({
+      createdAt,
+      archiveId,
+    }),
     "2026-11-22T18-30-00Z_123e4567",
     "the default archive name must omit a workflow suffix",
   )
   assert.equal(
-    createHarvesterArchiveDirectoryName({ createdAt, archiveId, suffix: "_debug" }),
+    createHarvesterArchiveDirectoryName({
+      createdAt,
+      archiveId,
+      suffix: "_debug",
+    }),
     "2026-11-22T18-30-00Z_123e4567_debug",
     "debug archive names must retain the explicit debug suffix",
   )
@@ -41,12 +48,18 @@ test("builds stable archive directory names with an optional debug suffix", () =
 
 test("rejects invalid archive timestamps and identifiers", () => {
   assert.throws(
-    () => createHarvesterArchiveDirectoryName({ createdAt: "not-a-date", archiveId }),
+    () => createHarvesterArchiveDirectoryName({
+      createdAt: "not-a-date",
+      archiveId,
+    }),
     /valid UTC ISO timestamp/,
     "non-canonical timestamps must be rejected",
   )
   assert.throws(
-    () => createHarvesterArchiveDirectoryName({ createdAt, archiveId: "not-a-uuid" }),
+    () => createHarvesterArchiveDirectoryName({
+      createdAt,
+      archiveId: "not-a-uuid",
+    }),
     /valid UUID/,
     "invalid archive identifiers must be rejected",
   )
