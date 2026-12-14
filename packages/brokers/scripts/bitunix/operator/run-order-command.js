@@ -63,7 +63,7 @@ export async function runOperatorOrderCommand({
     writeLine: (message) => stdout.write(`${redactApiSecrets({
       message,
       secrets: [credentials.apiKey, credentials.apiSecret],
-    })}\\n`),
+    })}\n`),
   })
 }
 
