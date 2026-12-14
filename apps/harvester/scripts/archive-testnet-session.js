@@ -318,7 +318,8 @@ async function copyCumulativeTailTree({
 }
 
 async function getDevelopmentDataTreeSize(directory) {
-  return getTreeSize(directory, {
+  return getTreeSize({
+    directory,
     includeEntry: ({ relativePath }) => relativePath !== "production",
     entryContext: "DEV data",
   })
@@ -421,7 +422,7 @@ async function copyArchiveEvidence({ sourcePaths, packageDirectory, localArchive
     .map(async (source) => {
       const size = source.directoryName === "data"
         ? await getDevelopmentDataTreeSize(source.sourceDirectory)
-        : await getTreeSize(source.sourceDirectory)
+        : await getTreeSize({ directory: source.sourceDirectory })
       return {
         ...source,
         ...size,
