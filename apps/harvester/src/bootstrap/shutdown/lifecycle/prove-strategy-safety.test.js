@@ -215,6 +215,48 @@ test("shares one 120-second deadline across participant proof, final sweep and r
   ], "The final participant re-proof must not receive a fresh 120-second budget after the shared deadline expires.")
 })
 
+test("does not skip owned-order terminality when strategy trading is disabled", async () => {
+  const order = {
+    clientOrderId: "disabled-mode-owned-buy",
+    brokerOrderId: "disabled-mode-exchange-buy",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "LINKUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[
+      order.clientOrderId,
+      { strategyId: "CG_coinGrabber" },
+    ]]),
+  })
+  context.tradingEnabled = false
+  const calls = []
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
+    calls.push("cancel-buys")
+    return { ok: true }
+  }
+  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
+    calls.push("cancel-sells")
+    return { ok: true }
+  }
+  context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
+    calls.push("reconcile")
+    return { ok: true }
+  }
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.equal(error.unresolvedOrders[0].clientOrderId, order.clientOrderId)
+      return true
+    },
+  )
+
+  assert.deepEqual(calls, ["cancel-buys", "cancel-sells", "reconcile"])
+})
+
 test("rejects shutdown when any strategy-owned SELL remains OPEN after participant proof", async () => {
   const order = {
     clientOrderId: "owned-sell-client",
