@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { assertTradingHistoryQueryRepository } from "../../persistence/application/ports/trading-history-query-repository.js"
+import { assertTradingHistoryQueryRepository } from "../../application/ports/trading-history-query-repository.js"
 import { TradingHistoryQueryError } from "./query-error.js"
 
 const DEFAULT_PAGE_LIMIT = 50

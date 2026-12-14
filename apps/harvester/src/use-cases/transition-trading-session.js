@@ -1,4 +1,4 @@
-import { assertTradingSessionRepository } from "../persistence/application/ports/trading-session-repository.js"
+import { assertTradingSessionRepository } from "../application/ports/trading-session-repository.js"
 
 export async function transitionTradingSession({ repository, id, status, endedAt } = {}) {
   assertTradingSessionRepository({ repository })
