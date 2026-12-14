@@ -116,6 +116,30 @@ function createArchiveTreeEntryError({ sourcePath, entryContext, kind } = {}) {
   return new Error(message)
 }
 
+async function copyRegularTreeDirectory({
+  sourceDirectory,
+  destinationDirectory,
+  relativePath,
+  copyRegularFile,
+  includeEntry,
+  entryContext,
+  onFileCopied,
+} = {}) {
+  await mkdir(path.join(destinationDirectory, relativePath), {
+    recursive: false,
+    mode: 0o700,
+  })
+  await copyRegularTree({
+    sourceDirectory,
+    destinationDirectory,
+    relative: relativePath,
+    copyRegularFile,
+    includeEntry,
+    entryContext,
+    onFileCopied,
+  })
+}
+
 async function copyRegularTreeEntry({
   entry,
   sourceDirectory,
@@ -144,16 +168,16 @@ async function copyRegularTreeEntry({
     })
   }
   if (sourceStats.isDirectory()) {
-    await mkdir(destinationPath, { recursive: false, mode: 0o700 })
-    return copyRegularTree({
+    await copyRegularTreeDirectory({
       sourceDirectory,
       destinationDirectory,
-      relative: relativePath,
+      relativePath,
       copyRegularFile,
       includeEntry,
       entryContext,
       onFileCopied,
     })
+    return
   }
   if (sourceStats.isFile()) {
     const copiedSize = await copyRegularFile({
