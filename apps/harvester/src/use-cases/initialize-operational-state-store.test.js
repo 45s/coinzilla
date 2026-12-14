@@ -173,7 +173,10 @@ test("rejects stores without an initialize capability and reports initialization
 test("rejects unsuccessful and incomplete durable initialization acknowledgements", async () => {
   for (const initialize of [
     async () => ({ ok: false }),
-    async () => ({ ok: true, data: { durable: false } }),
+    async () => ({
+      ok: true,
+      data: { durable: false },
+    }),
   ]) {
     const result = await initializeHarvesterOperationalStateStore({
       confirmed: true,

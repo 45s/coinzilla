@@ -272,7 +272,10 @@ it("releases the account synchronization guard after failure so a retry can run"
 
 it("rejects invalid scope identity and invalid broker-history inputs", async () => {
   const dependencies = createDependencies({
-    synchronizeAccountHistoryUseCase: async () => ({ ok: true, data: {} }),
+    synchronizeAccountHistoryUseCase: async () => ({
+      ok: true,
+      data: {},
+    }),
   })
   assert.throws(() => dependencies.service.start(createSyncInput({ environment: "paper" })), /environment must be testnet or live/)
   assert.throws(() => dependencies.service.start(createSyncInput({
@@ -322,7 +325,10 @@ it("counts duplicate executions and rejects fills outside the active synchroniza
 
 it("exposes persisted status when no synchronization remains active", async () => {
   const dependencies = createDependencies({
-    synchronizeAccountHistoryUseCase: async () => ({ ok: true, data: {} }),
+    synchronizeAccountHistoryUseCase: async () => ({
+      ok: true,
+      data: {},
+    }),
   })
   const current = await dependencies.service.getStatus(scope)
   assert.equal(current, null)
@@ -390,7 +396,10 @@ it("reports a failed synchronization when durable running-status persistence fai
       saveOrderCursor: async () => null,
       saveTradeCursor: async () => null,
     },
-    synchronizeAccountHistoryUseCase: async () => ({ ok: true, data: {} }),
+    synchronizeAccountHistoryUseCase: async () => ({
+      ok: true,
+      data: {},
+    }),
     now: () => 1_800_000_000_000,
     idFactory: () => "run-status-error",
   })
