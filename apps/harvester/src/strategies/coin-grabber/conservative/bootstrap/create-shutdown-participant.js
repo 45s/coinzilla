@@ -872,7 +872,10 @@ async function runOwnedSellTerminalityPass({
   recoverySellCoverageProvenSymbols,
   recoverySellCoverageEvidenceSignatures,
 } = {}) {
-  const terminality = await cancelAndAuditOwnedSells({ engine, symbol })
+  const terminality = await cancelAndAuditOwnedSells({
+    engine,
+    symbol,
+  })
   const drained = await drainUserDataAfterSellCancellation({
     drainUserDataEvents,
     symbol,
