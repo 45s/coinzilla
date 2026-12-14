@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { runChildProcess } from "./lib/process/run-child-process.js";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
@@ -27,8 +27,10 @@ function collectJavaScriptFiles({ directory }) {
 
 function checkJavaScriptSyntax({ files }) {
   for (const file of files) {
-    const result = spawnSync(process.execPath, ["--check", file], {
-      stdio: "inherit",
+    const result = runChildProcess({
+      command: process.execPath,
+      args: ["--check", file],
+      options: { stdio: "inherit" },
     });
 
     if (result.error) {

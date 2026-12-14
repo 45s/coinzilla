@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process"
+import { runChildProcess } from "../../../scripts/lib/process/run-child-process.js"
 import { emitKeypressEvents } from "node:readline"
 import { createInterface as createPromptInterface } from "node:readline/promises"
 import { stdin, stdout } from "node:process"
@@ -85,11 +85,11 @@ const runAction = async (action) => {
   const args = await collectArguments(action)
   stdout.write(`\nExecuting: ${action.script}${args.length ? ` ${args.join(" ")}` : ""}\n\n`)
 
-  const result = spawnSync(
-    process.execPath,
-    ["--env-file=.env.development", `scripts/${action.script}`, ...args],
-    { stdio: "inherit" },
-  )
+  const result = runChildProcess({
+    command: process.execPath,
+    args: ["--env-file=.env.development", `scripts/${action.script}`, ...args],
+    options: { stdio: "inherit" },
+  })
 
   if (result.error) {
     stderrWrite(`Unable to start script: ${result.error.message}\n`)
