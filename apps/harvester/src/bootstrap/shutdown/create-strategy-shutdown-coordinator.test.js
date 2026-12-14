@@ -70,7 +70,14 @@ test("retries the begin phase after a participant gate fails", async () => {
 
   await assert.rejects(
     coordinator.waitUntilSafe(),
-    /first shutdown gate attempt failed/,
+    (error) => {
+      assert.equal(error.code, "STRATEGY_SHUTDOWN_BEGIN_FAILED")
+      assert.match(
+        error.shutdownDiagnostics.strategyBlockers[0].message,
+        /first shutdown gate attempt failed/,
+      )
+      return true
+    },
   )
   const result = await coordinator.waitUntilSafe()
 
