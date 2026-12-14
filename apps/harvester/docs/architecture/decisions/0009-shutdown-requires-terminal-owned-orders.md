@@ -27,7 +27,7 @@ ADR-0008's Recovery SELL exception applies only to the market-level strategy saf
 
 ## Current implementation boundary
 
-The Conservative participant retries failed market safety passes within its bounded pass limit. It re-runs only markets that remain unsafe, preserving their latest blocker evidence; it does not abort the retry loop on the first transient market-stage failure.
+The Conservative participant retries only per-market owned-order reconciliation and cancellation failures within its bounded pass limit, and only after the failed market remains unsafe. Each retry begins with fresh order reconciliation. An initial owner-wide BUY-cancellation failure forces the first per-market pass across every enabled market; subsequent passes target only markets that remain unsafe. Journal durability, user-data drain, recovery-input, and recovery-coverage failures are not retried by this loop and remain immediate fail-closed blockers. The latest specific blocker evidence is preserved when a retry does not prove safety.
 
 The shared-registry shutdown workflow enumerates registered strategy owners and dispatches BUY cancellation, SELL cancellation, and reconciliation of still-nonterminal orders with an explicit owner scope. LPR SELL cancellation retains its Position/cycle ownership validator and terminal-fill accounting boundary; GC-aggressive SELL fills are reconciled through the shared execution path without invoking Conservative recovery-cycle completion. Terminal fills are reconciled by the owning cancellation/event transition and are not blindly reprocessed by a generic terminal-order pass.
 

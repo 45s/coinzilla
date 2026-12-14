@@ -1220,6 +1220,39 @@ function createMarketFailure({ symbol, result } = {}) {
   }
 }
 
+const RETRYABLE_CONSERVATIVE_SHUTDOWN_FAILURE_PREFIXES = Object.freeze([
+  "OWNED_ORDER_RECONCILIATION:",
+  "OWNED_BUY_CANCELLATION:",
+  "FINAL_OWNED_ORDER_RECONCILIATION:",
+  "POST_RECOVERY_OWNED_ORDER_RECONCILIATION:",
+  "OWNED_SELL_CANCELLATION:",
+  "OWNED_SELL_TERMINALITY:",
+])
+
+function isRetryableConservativeShutdownFailure({ failedMarkets } = {}) {
+  if (!Array.isArray(failedMarkets) || failedMarkets.length === 0) {
+    return false
+  }
+  return failedMarkets.every(({ blockers }) => {
+    if (!Array.isArray(blockers) || blockers.length === 0) {
+      return false
+    }
+    const hasRetryableStageFailure = blockers.some((blocker) =>
+      RETRYABLE_CONSERVATIVE_SHUTDOWN_FAILURE_PREFIXES.some((prefix) =>
+        blocker.startsWith(prefix)
+      )
+    )
+    return hasRetryableStageFailure && blockers.every((blocker) =>
+      RETRYABLE_CONSERVATIVE_SHUTDOWN_FAILURE_PREFIXES.some((prefix) =>
+        blocker.startsWith(prefix)
+      ) || [
+        "ORDER_OR_FILL_RECONCILIATION_INCOMPLETE",
+        "RECOVERY_SELL_COVERAGE_UNVERIFIED",
+      ].includes(blocker)
+    )
+  })
+}
+
 function throwForUnsafeConservativeMarkets({ failedMarkets } = {}) {
   if (failedMarkets.length === 0) {
     return
@@ -1402,15 +1435,18 @@ async function waitForConservativeMarkets({
       getShutdownBlockers,
       logger,
       initialDrainBlockers,
-      forceAllMarkets: initialCancellationBlockers.length > 0,
+      forceAllMarkets: initialCancellationBlockers.length > 0 && pass === 0,
       recoverySellCoverageProvenSymbols,
       recoverySellCoverageEvidenceSignatures,
       signal,
       stageDiagnostics,
     })
-    snapshot = result.snapshot
-    failedMarkets = result.failedMarkets
+    ;({ snapshot, failedMarkets } = result)
     throwIfShutdownAborted(signal)
+    if (failedMarkets.length > 0 &&
+        !isRetryableConservativeShutdownFailure({ failedMarkets })) {
+      return throwForUnsafeConservativeMarkets({ failedMarkets })
+    }
     if (failedMarkets.length === 0 &&
         snapshot.markets.every((market) => market.status === "SAFE_TO_SHUTDOWN")) {
       return {

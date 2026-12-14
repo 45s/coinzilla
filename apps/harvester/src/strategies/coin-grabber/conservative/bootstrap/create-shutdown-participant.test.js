@@ -1473,7 +1473,10 @@ test("retries a transient per-market owned-BUY cancellation failure within the b
     }
     return cancelOwnedBuyOrdersForShutdown(options)
   }
-  const participant = createParticipant({ engine, calls })
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
 
   participant.beginShutdown()
   await participant.waitUntilSafe()
