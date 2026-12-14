@@ -200,7 +200,9 @@ test("shared archive verification rejects inventory and checksum mismatches", as
     await assert.rejects(
       verifyArchiveFiles({
         directory,
-        manifest: { files: [] },
+        manifest: {
+          files: [],
+        },
       }),
       /inventory/,
     )

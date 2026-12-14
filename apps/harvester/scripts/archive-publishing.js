@@ -145,10 +145,6 @@ async function publishNewArchive({
   }
 }
 
-/**
- * Publish an immutable archive directory to the private archive repository.
- * Existing paths are accepted only when both the inventory and every blob match.
- */
 async function prepareArchiveCheckout({ remote, checkout, runGit, onProgress }) {
   reportProgress({
     onProgress,
