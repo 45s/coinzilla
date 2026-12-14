@@ -1,7 +1,6 @@
-import { isDirectExecution } from "../../../scripts/cli-identity.js"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { printCliIdentity } from "../../../scripts/cli-identity.js"
+import { isDirectExecution, printCliIdentity } from "../../../scripts/cli-identity.js"
 
 function validateSmokeTestEnvironment(env) {
   if (!env || typeof env !== "object" || Array.isArray(env)) {
