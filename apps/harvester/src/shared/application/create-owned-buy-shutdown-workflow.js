@@ -151,7 +151,10 @@ async function reconcileOwnedStrategyForShutdown({
       result,
       unresolvedOrders,
     })
-    if (isOwnedStrategyReconciled({ result, unresolvedOrders })) {
+    if (isOwnedStrategyReconciled({
+      result,
+      unresolvedOrders,
+    })) {
       return undefined
     }
   }
@@ -311,7 +314,7 @@ async function runOwnedBuyCancellationAttempt({
     unresolvedOrders: initialOrders,
     cancellation,
   }))
-  let unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
+  const unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
     state,
     symbol,
     strategyId,
