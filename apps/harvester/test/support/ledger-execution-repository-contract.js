@@ -98,7 +98,8 @@ export async function verifyLedgerExecutionRepositoryContract(input = {}) {
     })
     const { record: persistedRecord } = inserted
     record = persistedRecord
-    assertInsertedExecution({ inserted, record })
+    assertInsertedExecution({ inserted,
+record })
     await verifyExecutionIdempotency({
       executionRepository,
       fill,

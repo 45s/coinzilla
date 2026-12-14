@@ -323,7 +323,9 @@ function createHealthProbeFailure({ operation, cause, providerName }) {
 }
 
 function throwHealthProbeFailures({ probeError, cleanupError, providerName }) {
-  throwHealthProbeFailures({ probeError, cleanupError, providerName })
+  throwHealthProbeFailures({ probeError,
+cleanupError,
+providerName })
 }
 
 async function runCrudProbe({ database, deadline, onOperation, providerName = "mongodb" } = {}) {
@@ -381,7 +383,9 @@ async function runCrudProbe({ database, deadline, onOperation, providerName = "m
       })
     }
   }
-  throwHealthProbeFailures({ probeError, cleanupError, providerName })
+  throwHealthProbeFailures({ probeError,
+cleanupError,
+providerName })
 }
 
 async function readLedgerCollectionPresence({ database, deadline, onOperation } = {}) {
@@ -516,7 +520,11 @@ function createStorageStatusReader({
         onOperation,
       })
       const latencyMs = Date.now() - startedAt
-      logHealthSuccess({ logger, databaseName, latencyMs, collections, providerName })
+      logHealthSuccess({ logger,
+databaseName,
+latencyMs,
+collections,
+providerName })
       return createConnectedStorageStatus({
         persistenceComposition,
         providerName,
@@ -528,7 +536,12 @@ function createStorageStatusReader({
       })
     } catch (error) {
       const latencyMs = Date.now() - startedAt
-      logHealthFailure({ logger, error, operation, databaseName, latencyMs, providerName })
+      logHealthFailure({ logger,
+error,
+operation,
+databaseName,
+latencyMs,
+providerName })
       return createUnavailableStorageStatus({
         persistenceComposition,
         providerName,
@@ -567,7 +580,8 @@ function createMongoLedgerProvider({ providerFactory, createMongoProviderFactory
     provider: providerFactory({
       profileName: "ledger",
       factories: {
-        mongodb: () => createMongoProviderFactory({ uri, databaseName }),
+        mongodb: () => createMongoProviderFactory({ uri,
+databaseName }),
       },
     }),
     databaseName,
@@ -581,12 +595,14 @@ async function createSqliteLedgerProvider({ providerFactory, env, tradingMode, c
       { code: "LEDGER_SQLITE_TRADING_MODE_INVALID" },
     )
   }
-  const filename = await resolveLedgerSqliteFilename({ tradingMode, env })
+  const filename = await resolveLedgerSqliteFilename({ tradingMode,
+env })
   return {
     provider: providerFactory({
       profileName: "ledger",
       factories: {
-        sqlite: () => createSqliteProviderFactory({ filename, timeout: 5_000 }),
+        sqlite: () => createSqliteProviderFactory({ filename,
+timeout: 5_000 }),
       },
     }),
     databaseName: basename(filename),
@@ -811,7 +827,9 @@ async function prepareConfiguredLedgerPersistence({
 }) {
   const providerName = profile.provider
   if (!profile.enabled) {
-    return createDisabledLedgerPersistence({ profile, providerName, persistenceComposition })
+    return createDisabledLedgerPersistence({ profile,
+providerName,
+persistenceComposition })
   }
   const lifecycle = createPersistenceLifecycle()
   const preparation = { databaseName: null }

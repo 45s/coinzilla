@@ -575,7 +575,8 @@ async function prepareConfiguredOrderHistoryPersistence({
   if (!profile.enabled) {
     return null
   }
-  const filename = await assertHarvesterDatabaseIsolation({ tradingMode, env })
+  const filename = await assertHarvesterDatabaseIsolation({ tradingMode,
+env })
   const provider = createTradingHistoryProvider({
     profile,
     filename,
@@ -637,7 +638,8 @@ export async function prepareOrderHistoryPersistence(input = {}) {
       persistenceComposition,
     })
   } catch (error) {
-    logPreparationFailure({ logger, error })
+    logPreparationFailure({ logger,
+error })
     return null
   }
 }

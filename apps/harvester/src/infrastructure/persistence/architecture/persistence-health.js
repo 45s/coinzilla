@@ -43,7 +43,11 @@ export function createPersistenceHealthStatus(input = {}) {
     latencyMs,
     collections,
   } = input
-  assertPersistenceHealthInput({ profile, provider, state, required, latencyMs })
+  assertPersistenceHealthInput({ profile,
+provider,
+state,
+required,
+latencyMs })
   const available = state === "connected" || state === "degraded"
   return Object.freeze({
     profile,

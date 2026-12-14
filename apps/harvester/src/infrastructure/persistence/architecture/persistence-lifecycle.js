@@ -45,7 +45,9 @@ export function createPersistenceLifecycle() {
     if (resources.has(name)) {
       throw new Error(`Persistence resource "${name}" is already registered`)
     }
-    const resource = { name, close, state: "registered" }
+    const resource = { name,
+close,
+state: "registered" }
     resources.set(name, resource)
     return Object.freeze({
       name,

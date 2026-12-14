@@ -131,7 +131,9 @@ async function prepareOrderHistoryPersistenceResources({
     ?? (persistenceConfig ? null : createHarvesterPersistenceComposition({ env }))
   const profiles = persistenceConfig ?? composition?.profiles
   if (!profiles.tradingHistory.enabled) {
-    return createDisabledOrderHistoryPersistenceResult({ profiles, composition, logger })
+    return createDisabledOrderHistoryPersistenceResult({ profiles,
+composition,
+logger })
   }
   return initializeOrderHistoryPersistence({
     runtimeConfig,
