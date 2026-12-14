@@ -352,7 +352,7 @@ test("does not let a successful order sweep override a participant that remains 
 
   await assert.rejects(
     proveStrategySafety(context),
-    /Strategy shutdown safety could not be re-proven/,
+    /one strategy participant remains unsafe/,
   )
   assert.deepEqual(calls, [
     "participant-proof",
