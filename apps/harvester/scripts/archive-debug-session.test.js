@@ -1363,10 +1363,10 @@ test("retains an active process with an incomplete lock pair as unverified evide
   const { lockPath, hostLockPath } = await prepareActiveRuntimeFixture({ fixture })
   await rm(hostLockPath)
   const applicationLockBefore = await readFile(lockPath)
-  const result = await runHarvesterDebugArchive({
-    ...archiveDependencies({ fixture }),
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
     isProcessAlive: () => true,
-  })
+  }))
   assert.equal(result.matchingTradingLogsAvailable, false)
   const manifest = await readArchiveManifest(result.directory)
   assert.notEqual(manifest.runtimeCorrelation.sessionCompletion.status, "complete")
