@@ -180,9 +180,9 @@ test("rejects unsuccessful and incomplete durable initialization acknowledgement
       directory: "/tmp/recovery-facts",
       processLockDirectory: "/tmp/process-locks",
       acquireProcessLock: async () => ({
-      ok: true,
-      release: async () => ({ ok: true }),
-    }),
+        ok: true,
+        release: async () => ({ ok: true }),
+      }),
       createStore: () => ({ initialize }),
     })
     assert.equal(result.ok, false)
