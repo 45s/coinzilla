@@ -1,46 +1,20 @@
-import { normalizeStrategyId, StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { allocateOrderCommitments } from "../../../../domain/orders/allocate-order-commitments.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "../../../../use-cases/create-market-price-transition-handler.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
 import { createRecoverySellCancellationWorkflow } from "../../../../shared/application/create-recovery-sell-cancellation-workflow.js"
-import { createOwnedOrderShutdownWorkflow } from "../../../../shared/application/create-owned-order-shutdown-workflow.js"
 import { createTrailingBuyCancellationWorkflow } from "./create-trailing-buy-cancellation-workflow.js"
 import { createConservativeTrailingBuyReplacementWorkflow } from "./create-trailing-buy-replacement-workflow.js"
+import { getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
 import { matchesOwnedBuyExecutionIdentity } from "./create-owned-buy-cancellation-workflow.js"
-
-
-function canReconcileUnknownOwnedSell({ context, strategyId, order } = {}) {
-  if (typeof strategyId !== "string" || !order?.clientOrderId) {
-    return false
-  }
-  const ownership = context.state.registry.getOwnership({
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: order.brokerOrderId,
-  })
-  return typeof ownership?.strategyId === "string" &&
-    normalizeStrategyId({ strategyId: ownership.strategyId }) ===
-      normalizeStrategyId({ strategyId })
-}
 
 function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
   const workflow = createRecoverySellCancellationWorkflow({
-    getOwnedActiveOrders: ({ state, marketId, strategyId }) => {
-      const expectedStrategyId = strategyId ?? StrategyId.COIN_GRABBER
-      return state.registry.getActiveOrders({ marketId }).filter((order) => {
-        const ownership = state.registry.getOwnership({
-          clientOrderId: order.clientOrderId,
-          brokerOrderId: order.brokerOrderId,
-        })
-        return typeof ownership?.strategyId === "string" &&
-          normalizeStrategyId({ strategyId: ownership.strategyId }) ===
-            normalizeStrategyId({ strategyId: expectedStrategyId })
-      })
-    },
-    allowUnknownOrderReconciliation: dependencies.allowUnknownOrderReconciliation ??
-      ((options = {}) => canReconcileUnknownOwnedSell({
-        context,
-        ...options,
-      })),
+    getOwnedActiveOrders: ({ state, marketId }) => getConservativeOwnedActiveOrders({
+      state,
+      marketId,
+    }),
+    allowUnknownOrderReconciliation: dependencies.allowUnknownOrderReconciliation,
     validateCancellationScope: dependencies.validateRecoverySellCancellationScope,
   })
   return (options = {}) => workflow({
@@ -199,7 +173,6 @@ function createConservativeEngineEvaluationContext({ context } = {}) {
     settings: context.settings,
     isMarketPriceFresh: dependencies.isMarketPriceFresh,
     cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
-    reconcileOwnedOrders: (options = {}) => context.reconcileOwnedOrders(options),
     hasBlockingOpenOrdersForSymbol: context.hasBlockingOpenOrdersForSymbol,
     evaluateLatestTransition: context.evaluateLatestTransition,
     isStopping: dependencies.isStopping,
@@ -207,20 +180,6 @@ function createConservativeEngineEvaluationContext({ context } = {}) {
   })
   context.reconcileRecoverySellsForShutdown = workflow.reconcileRecoverySellsForShutdown
   context.auditShutdownRecoverySellCoverage = workflow.auditShutdownRecoverySellCoverage
-  const ownedOrderShutdownWorkflow = createOwnedOrderShutdownWorkflow({
-    state: context.state,
-    pairs: context.pairs,
-    isStopping: dependencies.isStopping,
-    getCurrentMarketMetadata: context.getCurrentMarketMetadata,
-    cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
-    cancelOwnedBuyOrdersForShutdown: (options = {}) => context.cancelOwnedBuyOrdersForShutdown(options),
-    reconcileOwnedOrders: (options = {}) => context.reconcileOwnedOrders(options),
-    runTransition: context.runTransition,
-  })
-  context.cancelOwnedBuysForShutdown = ownedOrderShutdownWorkflow.cancelOwnedBuysForShutdown
-  context.reconcileOwnedOrdersForShutdown = ownedOrderShutdownWorkflow.reconcileOwnedOrdersForShutdown
-  context.cancelOwnedSellsForShutdown = ownedOrderShutdownWorkflow.cancelOwnedSellsForShutdown
-  context.auditOwnedSellTerminality = ownedOrderShutdownWorkflow.auditOwnedSellTerminality
 }
 
 function createConservativeEngineMarketEventContext({ context, createMarketBookTransitionHandler } = {}) {
