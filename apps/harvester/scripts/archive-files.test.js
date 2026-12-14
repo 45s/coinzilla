@@ -193,7 +193,10 @@ test("shared archive verification rejects inventory and checksum mismatches", as
         sha256: createHash("sha256").update("1234").digest("hex"),
       }],
     }
-    await assert.doesNotReject(verifyArchiveFiles({ directory, manifest }))
+    await assert.doesNotReject(verifyArchiveFiles({
+      directory,
+      manifest,
+    }))
     await assert.rejects(
       verifyArchiveFiles({
         directory,

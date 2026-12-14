@@ -33,7 +33,9 @@ test("creates read-only and mutation-enabled operator brokers with explicit gate
 
 test("requires parsed credentials and an explicit mutation permission", () => {
   assert.throws(
-    () => createOperatorBroker({ allowLiveOrderMutations: false }),
+    () => createOperatorBroker({
+      allowLiveOrderMutations: false,
+    }),
     /credentials/,
   )
   assert.throws(

@@ -26,7 +26,8 @@ export function askForTerminalConfirmation({
     input: stdin,
     output: stdout,
   })
-  return new Promise((resolve, reject) => {
+  return new Promise((...promiseArguments) => {
+    const [resolve, reject] = promiseArguments
     let settled = false
     const finish = (approved) => {
       if (settled) {

@@ -9,11 +9,13 @@ function createReadlineDouble() {
   let closed = false
   return {
     readline: {
-      once(event, handler) {
+      once(...parameters) {
+        const [event, handler] = parameters
         assert.equal(event, "close")
         closeHandler = handler
       },
-      question(question, handler) {
+      question(...parameters) {
+        const [question, handler] = parameters
         questionText = question
         answerHandler = handler
       },
@@ -37,7 +39,7 @@ function createReadlineDouble() {
   }
 }
 
-function ask(readline, isApproved) {
+function ask({ readline, isApproved }) {
   return askForTerminalConfirmation({
     question: "Confirm operation? ",
     isApproved,
@@ -49,7 +51,10 @@ function ask(readline, isApproved) {
 
 test("returns true only when the injected answer policy approves", async () => {
   const prompt = createReadlineDouble()
-  const pending = ask(prompt, (answer) => answer === "y")
+  const pending = ask({
+    readline: prompt,
+    isApproved: (answer) => answer === "y",
+  })
   assert.equal(prompt.questionText, "Confirm operation? ")
   prompt.answer("y")
   assert.equal(await pending, true)
@@ -58,23 +63,39 @@ test("returns true only when the injected answer policy approves", async () => {
 
 test("returns false when the answer is declined or stdin closes", async () => {
   const declined = createReadlineDouble()
-  const declinedPending = ask(declined, (answer) => answer === "y")
+  const declinedPending = ask({
+    readline: declined,
+    isApproved: (answer) => answer === "y",
+  })
   declined.answer("no")
   assert.equal(await declinedPending, false)
 
   const closed = createReadlineDouble()
-  const closedPending = ask(closed, (answer) => answer === "")
+  const closedPending = ask({
+    readline: closed,
+    isApproved: (answer) => answer === "",
+  })
   closed.closeInput()
   assert.equal(await closedPending, false)
 })
 
 test("rejects invalid prompt dependencies before creating a readline interface", () => {
   assert.throws(
-    () => askForTerminalConfirmation({ question: "", isApproved: () => true, stdin: {}, stdout: {} }),
+    () => askForTerminalConfirmation({
+      question: "",
+      isApproved: () => true,
+      stdin: {},
+      stdout: {},
+    }),
     /question/,
   )
   assert.throws(
-    () => askForTerminalConfirmation({ question: "Confirm?", isApproved: true, stdin: {}, stdout: {} }),
+    () => askForTerminalConfirmation({
+      question: "Confirm?",
+      isApproved: true,
+      stdin: {},
+      stdout: {},
+    }),
     /predicate/,
   )
 })

@@ -149,6 +149,26 @@ async function publishNewArchive({
  * Publish an immutable archive directory to the private archive repository.
  * Existing paths are accepted only when both the inventory and every blob match.
  */
+async function prepareArchiveCheckout({ remote, checkout, runGit, onProgress }) {
+  reportProgress({
+    onProgress,
+    message: "Publishing: cloning the private archive repository...",
+  })
+  await runGit(["clone", "--progress", "--branch", "main", "--single-branch", remote, checkout])
+  reportProgress({
+    onProgress,
+    message: "Publishing: repository cloned; preparing archive files...",
+  })
+  await mkdir(path.join(checkout, "archives"), {
+    recursive: true,
+    mode: 0o700,
+  })
+}
+
+/**
+ * Publish an immutable archive directory to the private archive repository.
+ * Existing paths are accepted only when both the inventory and every blob match.
+ */
 export async function publishHarvesterArchive({
   directory,
   archiveName,
@@ -169,18 +189,11 @@ export async function publishHarvesterArchive({
   const temporaryRoot = await createTemporaryDirectory(".archive-push-")
   const checkout = path.join(temporaryRoot, "checkout")
   try {
-    reportProgress({
+    await prepareArchiveCheckout({
+      remote,
+      checkout,
+      runGit,
       onProgress,
-      message: "Publishing: cloning the private archive repository...",
-    })
-    await runGit(["clone", "--progress", "--branch", "main", "--single-branch", remote, checkout])
-    reportProgress({
-      onProgress,
-      message: "Publishing: repository cloned; preparing archive files...",
-    })
-    await mkdir(path.join(checkout, "archives"), {
-      recursive: true,
-      mode: 0o700,
     })
     const remoteDirectory = await createRemoteArchiveDirectory({
       checkout,
