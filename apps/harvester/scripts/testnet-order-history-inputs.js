@@ -103,7 +103,7 @@ export const parseOrderHistoryArguments = ({ args = [] } = {}) => {
   }
 
   const limit = args[1] === undefined ? 20 : Number(args[1])
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_BINANCE_HISTORY_LIMIT) {
+  if (!isValidBinanceHistoryLimit(limit)) {
     throw new RangeError(`Limit must be an integer between 1 and ${MAX_BINANCE_HISTORY_LIMIT}`)
   }
 
