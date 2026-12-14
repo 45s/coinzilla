@@ -622,7 +622,7 @@ function createBeginShutdownHandler({ participants, state, now } = {}) {
     state.beginCompleted = operation.completed
     state.beginError = operation.error ?? null
     if (!state.beginCompleted) {
-      const beginPromise = state.beginPromise
+      const { beginPromise } = state
       beginPromise.then(
         () => {
           if (state.beginPromise === beginPromise) {
