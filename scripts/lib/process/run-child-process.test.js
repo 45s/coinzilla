@@ -34,7 +34,11 @@ test("child process runner forwards command, arguments, and execution options", 
   );
   assert.deepEqual(
     calls[0][2],
-    { cwd: "/fixture", encoding: "utf8", stdio: "pipe" },
+    {
+      cwd: "/fixture",
+      encoding: "utf8",
+      stdio: "pipe",
+    },
     "the runner must forward process options unchanged",
   );
   assert.deepEqual(

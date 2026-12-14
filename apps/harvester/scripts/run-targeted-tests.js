@@ -212,7 +212,10 @@ for (let index = 0; index < configuredFiles.length; index += 1) {
       cwd: packageDirectory,
       stdio: "inherit",
       timeout: perFileTimeoutMs,
-      env: { ...process.env, FORCE_COLOR: colorEnabled ? "1" : "0" },
+      env: {
+        ...process.env,
+        FORCE_COLOR: colorEnabled ? "1" : "0",
+      },
     },
   })
   const durationMs = Number(process.hrtime.bigint() - testStarted) / 1_000_000
