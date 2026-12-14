@@ -100,7 +100,9 @@ function registerPersistenceResourceClosers({
   for (const [name, resource, stage] of observers) {
     lifecycle.register({
       name,
-      close: () => closeObserver({ observer: resource, logger, stage }),
+      close: () => closeObserver({ observer: resource,
+logger,
+stage }),
     })
   }
 }

@@ -378,7 +378,8 @@ export async function createVerifiedSqliteSourceBackup({
     })
     return backupFilename
   } catch (error) {
-    throw createSqliteBackupFailure({ error, backupFilename })
+    throw createSqliteBackupFailure({ error,
+backupFilename })
   }
 }
 
@@ -476,7 +477,8 @@ async function closeMigrationDatabases({ targetDatabase, sourceDatabase }) {
  */
 export async function runLedgerProviderMigration({ args = process.argv.slice(2), env = process.env } = {}) {
   const options = parseLedgerProviderMigrationArguments(args)
-  const sourceBackupFilename = await createSqliteSourceBackupIfRequired({ options, env })
+  const sourceBackupFilename = await createSqliteSourceBackupIfRequired({ options,
+env })
   let sourceDatabase
   let targetDatabase
   try {
@@ -504,9 +506,11 @@ export async function runLedgerProviderMigration({ args = process.argv.slice(2),
       sourceBackupFilename,
     })
   } catch (error) {
-    throw createMigrationFailureWithBackup({ error, sourceBackupFilename })
+    throw createMigrationFailureWithBackup({ error,
+sourceBackupFilename })
   } finally {
-    await closeMigrationDatabases({ targetDatabase, sourceDatabase })
+    await closeMigrationDatabases({ targetDatabase,
+sourceDatabase })
   }
 }
 
