@@ -729,9 +729,7 @@ function getShutdownBuyEvidenceSignature({ engine, symbol } = {}) {
     .map((order) => [
       order.clientOrderId ?? null,
       order.brokerOrderId ?? null,
-      order.status ?? null,
       order.executedQuantity?.amount ?? order.executedQuantity ?? null,
-      order.remainingQuantity?.amount ?? order.remainingQuantity ?? null,
     ])
     .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
   return JSON.stringify(evidence)
