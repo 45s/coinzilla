@@ -234,7 +234,7 @@ async function copyCompressedTree({
     relative,
     copyRegularFile: async ({ sourcePath, destinationPath }) => {
       const childRelative = path.relative(destinationDirectory, destinationPath)
-      const compressedRelative = /\\.gz$/i.test(childRelative) ? childRelative : `${childRelative}.gz`
+      const compressedRelative = childRelative.toLowerCase().endsWith(".gz") ? childRelative : `${childRelative}.gz`
       await copyCompressedFile({
         sourcePath,
         destinationPath: path.join(destinationDirectory, compressedRelative),
