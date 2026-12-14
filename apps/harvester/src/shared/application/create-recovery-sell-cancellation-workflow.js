@@ -576,7 +576,7 @@ async function reconcileCanceledRecoverySell({ context,
       : toResult({
         error: new RecoverySellCancellationError({
           message: "Terminal Recovery SELL execution reconciliation returned no authoritative success result",
-          code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.TERMINAL_FILL_RECONCILIATION_FAILED,
+          code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.ACTIVE_FILL_RECONCILIATION_STATE_UNRESOLVED,
           symbol: order.market?.symbol,
           order,
           stage: "RECOVERY_SELL_TERMINAL_FILL_RECONCILIATION",
