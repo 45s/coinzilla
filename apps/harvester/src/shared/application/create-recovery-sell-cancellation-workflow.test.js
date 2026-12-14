@@ -1121,6 +1121,7 @@ nodeTest("reconciles a filled aggressive grid SELL without completing a Conserva
     canceledExecutedQuantity: "10",
     strategyId: "GC-aggressive",
   })
+  runtimeFixture.context.strategyId = "CG_coinGrabber"
   let conservativeCycleCompletions = 0
   runtimeFixture.context.assertReconciledSellExecution = () => {}
   runtimeFixture.context.completeRecoveryCycle = async () => {
@@ -1155,6 +1156,7 @@ nodeTest("reconciles a filled Legacy Position Reducer SELL without completing a 
     canceledExecutedQuantity: "10",
     strategyId: "legacy-position-reducer",
   })
+  runtimeFixture.context.strategyId = "CG_coinGrabber"
   let conservativeCycleCompletions = 0
   runtimeFixture.context.assertReconciledSellExecution = () => {}
   runtimeFixture.context.completeRecoveryCycle = async () => {
