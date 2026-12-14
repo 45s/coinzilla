@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { mkdtemp, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { createDatabase, createSqliteProvider } from "@coinzilla/db"
+import { createSqliteProvider } from "@coinzilla/db"
 import { it } from "node:test"
 import {
   LEDGER_PROVIDER_MIGRATION_COLLECTIONS,
