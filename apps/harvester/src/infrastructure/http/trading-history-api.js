@@ -256,11 +256,48 @@ function sendQueryResult({ response,
   })
 }
 
-function logRequestFailure({ logger,
-   error } = {}) {
+function findSafeDatabaseProviderContext(error) {
+  const pending = [error]
+  const visited = new Set()
+  while (pending.length > 0) {
+    const current = pending.shift()
+    if (!current || visited.has(current)) {
+      continue
+    }
+    visited.add(current)
+    const context = current.context ?? {}
+    const operation = context.operation
+    const collection = context.collection
+    if (
+      typeof operation === "string" &&
+      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(operation) &&
+      typeof collection === "string" &&
+      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(collection)
+    ) {
+      return {
+        providerOperation: operation,
+        providerCollection: collection,
+      }
+    }
+    if (current.cause) {
+      pending.push(current.cause)
+    }
+    if (Array.isArray(current.errors)) {
+      pending.push(...current.errors)
+    }
+  }
+  return {}
+}
+
+function logRequestFailure({ logger, error, operation, route, method } = {}) {
   try {
     logger?.error?.({
       message: "Trading-history API request failed",
+      component: "trading-history-api",
+      ...(operation === undefined ? {} : { operation }),
+      ...(route === undefined ? {} : { route }),
+      ...(method === undefined ? {} : { method }),
+      ...findSafeDatabaseProviderContext(error),
       errorName: error?.name ?? "Error",
       errorCode: error?.code ?? "HARVESTER_TRADING_HISTORY_API_REQUEST_FAILED",
     })
@@ -565,6 +602,9 @@ async function handleLedgerRequest({ request,
     logRequestFailure({
       logger,
       error,
+      operation: route,
+      route: url.pathname,
+      method: request.method,
     })
     sendApiError({
       response,

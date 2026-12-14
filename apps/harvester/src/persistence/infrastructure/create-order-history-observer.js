@@ -94,6 +94,39 @@ function getSafeConflictDetails(error) {
   return details
 }
 
+function findSafeDatabaseProviderContext(error) {
+  const pending = [error]
+  const visited = new Set()
+  while (pending.length > 0) {
+    const current = pending.shift()
+    if (!current || visited.has(current)) {
+      continue
+    }
+    visited.add(current)
+    const context = current.context ?? {}
+    const operation = context.operation
+    const collection = context.collection
+    if (
+      typeof operation === "string" &&
+      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(operation) &&
+      typeof collection === "string" &&
+      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(collection)
+    ) {
+      return {
+        providerOperation: operation,
+        providerCollection: collection,
+      }
+    }
+    if (current.cause) {
+      pending.push(current.cause)
+    }
+    if (Array.isArray(current.errors)) {
+      pending.push(...current.errors)
+    }
+  }
+  return {}
+}
+
 function createFailureDiagnostic({ error, event, stage } = {}) {
   const normalized = createObserverError({
     error,
@@ -110,6 +143,7 @@ function createFailureDiagnostic({ error, event, stage } = {}) {
     errorCode: normalized.code ?? "HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED",
     ...(field ? { field } : {}),
     ...getSafeConflictDetails(normalized),
+    ...findSafeDatabaseProviderContext(normalized),
     ...createEventContext(event),
   }
 }

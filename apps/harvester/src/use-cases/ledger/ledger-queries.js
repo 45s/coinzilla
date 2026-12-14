@@ -39,6 +39,29 @@ function describeLedgerQueryErrorChain(error) {
   return chain
 }
 
+function createAccountingFailureDetails(error) {
+  const context = error?.context ?? {}
+  const execution = typeof context.executionId === "string"
+    ? {
+      id: context.executionId,
+      tradeId: context.tradeId,
+      side: context.side,
+      executedAt: context.executedAt,
+    }
+    : undefined
+  const accountingFacts = {}
+  for (const field of ["inventoryDebit", "remainingInventory", "quoteValue"]) {
+    if (typeof context[field] === "string") {
+      accountingFacts[field] = context[field]
+    }
+  }
+  return {
+    ...(execution === undefined ? {} : { execution }),
+    ...(typeof error?.code === "string" ? { accountingFailure: error.code } : {}),
+    ...(Object.keys(accountingFacts).length === 0 ? {} : { accountingFacts }),
+  }
+}
+
 function logLedgerQueryFailure({ logger, level = "error", message, scope, market, error } = {}) {
   try {
     logger?.[level]?.({
@@ -51,6 +74,7 @@ function logLedgerQueryFailure({ logger, level = "error", message, scope, market
       errorName: error?.name ?? "Error",
       errorCode: error?.code ?? "LEDGER_QUERY_FAILED",
       causeChain: describeLedgerQueryErrorChain(error),
+      ...createAccountingFailureDetails(error),
     })
   } catch {
     // Read-model diagnostics must not interrupt Dashboard queries.

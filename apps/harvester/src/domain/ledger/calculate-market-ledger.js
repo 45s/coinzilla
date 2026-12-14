@@ -11,6 +11,19 @@ import { validateFillCommissions } from "../fills/validate-fill-commissions.js"
 
 const AVERAGE_PRICE_SCALE = 36
 
+function createLedgerRangeError({ message, code, fill, context = {} } = {}) {
+  const error = new RangeError(message)
+  error.code = code
+  error.context = Object.freeze({
+    executionId: fill.id,
+    tradeId: fill.tradeId,
+    side: fill.side,
+    executedAt: fill.executedAt,
+    ...context,
+  })
+  return error
+}
+
 function assertMarketFill({ market, fill }) {
   if (!fill || fill.market?.id !== market.id) {
     throw new TypeError("Ledger fill market does not match the requested market")
@@ -101,7 +114,12 @@ function prepareExecutionFacts({ market, fill }) {
     left: quoteValue,
     right: "0",
   }) < 0) {
-    throw new RangeError("Ledger execution fees exceed its quote value")
+    throw createLedgerRangeError({
+      message: "Ledger execution fees exceed its quote value",
+      code: "LEDGER_EXECUTION_FEES_EXCEED_QUOTE_VALUE",
+      fill,
+      context: { quoteValue },
+    })
   }
   return Object.freeze({
     inventoryQuantity,
@@ -164,7 +182,15 @@ function applySellExecution({ state, fill, facts }) {
     left: facts.inventoryQuantity,
     right: state.remainingQuantity,
   }) > 0) {
-    throw new RangeError("SELL execution exceeds remaining inventory")
+    throw createLedgerRangeError({
+      message: "SELL execution exceeds remaining inventory",
+      code: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+      fill,
+      context: {
+        inventoryDebit: facts.inventoryQuantity,
+        remainingInventory: state.remainingQuantity,
+      },
+    })
   }
   const allocatedCost = calculateAllocatedCostBasis({
     state,
