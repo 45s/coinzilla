@@ -1229,26 +1229,29 @@ const RETRYABLE_CONSERVATIVE_SHUTDOWN_FAILURE_PREFIXES = Object.freeze([
   "OWNED_SELL_TERMINALITY:",
 ])
 
+const RETRYABLE_CONSERVATIVE_SHUTDOWN_DERIVED_BLOCKERS = Object.freeze([
+  "ORDER_OR_FILL_RECONCILIATION_INCOMPLETE",
+  "OWNED_SELL_TERMINALITY_UNVERIFIED",
+  "RECOVERY_SELL_COVERAGE_UNVERIFIED",
+])
+
 function isRetryableConservativeShutdownFailure({ failedMarkets } = {}) {
   if (!Array.isArray(failedMarkets) || failedMarkets.length === 0) {
     return false
   }
+  const isRetryableStageFailure = (blocker) =>
+    typeof blocker === "string" &&
+    RETRYABLE_CONSERVATIVE_SHUTDOWN_FAILURE_PREFIXES.some((prefix) =>
+      blocker.startsWith(prefix)
+    )
   return failedMarkets.every(({ blockers }) => {
     if (!Array.isArray(blockers) || blockers.length === 0) {
       return false
     }
-    const hasRetryableStageFailure = blockers.some((blocker) =>
-      RETRYABLE_CONSERVATIVE_SHUTDOWN_FAILURE_PREFIXES.some((prefix) =>
-        blocker.startsWith(prefix)
-      )
-    )
+    const hasRetryableStageFailure = blockers.some(isRetryableStageFailure)
     return hasRetryableStageFailure && blockers.every((blocker) =>
-      RETRYABLE_CONSERVATIVE_SHUTDOWN_FAILURE_PREFIXES.some((prefix) =>
-        blocker.startsWith(prefix)
-      ) || [
-        "ORDER_OR_FILL_RECONCILIATION_INCOMPLETE",
-        "RECOVERY_SELL_COVERAGE_UNVERIFIED",
-      ].includes(blocker)
+      isRetryableStageFailure(blocker) ||
+      RETRYABLE_CONSERVATIVE_SHUTDOWN_DERIVED_BLOCKERS.includes(blocker)
     )
   })
 }
