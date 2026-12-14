@@ -31,4 +31,49 @@ describe('workspace navigation shell', () => {
 
     fixture.destroy();
   });
+  it('keeps horizontal navigation strips from becoming nested vertical scroll containers', async () => {
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const brokersButton = Array.from(root.querySelectorAll('button.nav-item'))
+      .find((button) => button.textContent?.includes('Brokers')) as HTMLButtonElement;
+    brokersButton.click();
+    fixture.detectChanges();
+
+    const navigationStrips = [
+      root.querySelector('.primary-nav'),
+      root.querySelector('.section-nav'),
+      root.querySelector('.context-subnav'),
+    ].filter((element): element is HTMLElement => element !== null);
+
+    expect(navigationStrips).toHaveLength(3);
+    for (const strip of navigationStrips) {
+      expect(
+        getComputedStyle(strip).overflowY,
+        'Horizontal navigation must never create its own vertical scroll area.',
+      ).toBe('hidden');
+    }
+
+    const workspaceHeader = root.querySelector('.workspace-header') as HTMLElement;
+    expect(getComputedStyle(workspaceHeader).zIndex).toBe('20');
+    expect(getComputedStyle(workspaceHeader).pointerEvents).toBe('auto');
+
+    const historyButton = Array.from(root.querySelectorAll('button.section-nav-item'))
+      .find((button) => button.textContent?.trim() === 'History') as HTMLButtonElement;
+    historyButton.click();
+    fixture.detectChanges();
+    const commissionsButton = Array.from(root.querySelectorAll('button.context-subnav-item'))
+      .find((button) => button.textContent?.trim() === 'Commissions') as HTMLButtonElement;
+    commissionsButton.click();
+    fixture.detectChanges();
+    expect(root.querySelector('.context-subnav-item.active')?.textContent?.trim()).toBe('Commissions');
+
+    fixture.destroy();
+  });
+
 });
