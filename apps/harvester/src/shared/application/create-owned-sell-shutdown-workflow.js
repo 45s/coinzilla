@@ -243,6 +243,22 @@ async function cancelOwnedSellScopeAndRecord({
 }
 
 
+function recordUnknownOwnedSellReconciliationAttempt({
+  attempts,
+  attempt,
+  scope,
+  unresolvedOrders,
+  reconciliation,
+} = {}) {
+  recordUnknownOwnedSellReconciliationAttempt({
+    attempts,
+    attempt,
+    scope,
+    unresolvedOrders,
+    reconciliation,
+  })
+}
+
 async function reconcileUnknownOwnedSellScopeAndCancelIfActive({
   dependencies,
   symbol,
@@ -337,6 +353,23 @@ async function cancelActiveOwnedSellScopeAndConfirm({
 
 
 
+async function reconcileSellScopeAfterCancellation({
+  dependencies,
+  symbol,
+  scope,
+  attempt,
+  attempts,
+} = {}) {
+  return reconcileOwnedSellScopeAndRecord({
+    state: dependencies.state,
+    symbol,
+    scope,
+    reconcileOwnedOrders: dependencies.reconcileOwnedOrders,
+    attempt,
+    attempts,
+  })
+}
+
 async function processOwnedSellCancellationAttempt({
   dependencies,
   symbol,
@@ -345,18 +378,17 @@ async function processOwnedSellCancellationAttempt({
   attempt,
   attempts,
 } = {}) {
-  const { state, reconcileOwnedOrders } = dependencies
+  const { state } = dependencies
   const unresolvedOrders = getSellScopeOrders({
     state,
     symbol,
     scope,
   })
   if (unresolvedOrders.length === 0) {
-    return reconcileOwnedSellScopeAndRecord({
-      state,
+    return reconcileSellScopeAfterCancellation({
+      dependencies,
       symbol,
       scope,
-      reconcileOwnedOrders,
       attempt,
       attempts,
     })
@@ -390,11 +422,10 @@ async function processOwnedSellCancellationAttempt({
       return cancellation
     }
   }
-  return reconcileOwnedSellScopeAndRecord({
-    state,
+  return reconcileSellScopeAfterCancellation({
+    dependencies,
     symbol,
     scope,
-    reconcileOwnedOrders,
     attempt,
     attempts,
   })
