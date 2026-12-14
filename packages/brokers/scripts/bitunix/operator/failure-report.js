@@ -21,7 +21,7 @@ export function reportBitunixOperatorFailure({
     message: error?.message ?? error,
     secrets,
   })
-  stderr.write(`${label}: ${message}\\n`)
+  stderr.write(`${label}: ${message}\n`)
   for (const [fieldLabel, value] of [
     ["Broker error code", error?.code],
     ["Bitunix exchange code", error?.exchangeCode],
@@ -32,8 +32,8 @@ export function reportBitunixOperatorFailure({
       stderr.write(`${fieldLabel}: ${redactApiSecrets({
         message: String(value),
         secrets,
-      })}\\n`)
+      })}\n`)
     }
   }
-  stderr.write(`${safetyInstruction}\\n`)
+  stderr.write(`${safetyInstruction}\n`)
 }
