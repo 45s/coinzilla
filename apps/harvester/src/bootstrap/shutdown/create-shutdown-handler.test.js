@@ -909,7 +909,7 @@ test("keeps user-data and broker services alive when post-market-drain safety ca
     failure,
   })
 
-  assert.equal(safetyChecks, 3, "Shutdown must repeat the strategy proof after quiescing and draining accepted market work.")
+  assert.equal(safetyChecks, 4, "Shutdown must prove safety before and after the final order sweep and again after quiescing accepted market work.")
   assert.equal(calls.includes("market-intake-stop"), false, "Market subscriptions must remain connected when the post-drain safety proof fails.")
   assert.equal(fixture.state.marketIntakeStopped, false, "Market callback processing must resume when the pre-unsubscribe safety proof fails.")
   assert.equal(calls.includes("user-data-stop"), false, "User-data intake must remain connected when the final market-drain safety proof fails.")
@@ -1024,7 +1024,7 @@ test("allows a new shutdown attempt after an earlier safety failure", async () =
 
   await assert.rejects(fixture.stop())
   await fixture.stop()
-  assert.equal(attempts, 3)
+  assert.equal(attempts, 4)
   assert.equal(fixture.state.status, "STOPPED")
   assert.equal(calls.filter((call) => call === "gate:CONSERVATIVE").length, 1)
 })
