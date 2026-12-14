@@ -287,6 +287,32 @@ function getRemainingShutdownSafetyTimeout({ context, deadlineAt } = {}) {
   return remainingMs
 }
 
+function getParticipantSafetyBlockerCodes(error) {
+  const strategyBlockers = error?.strategyBlockers ??
+    error?.shutdownDiagnostics?.strategyBlockers ?? []
+  return strategyBlockers.flatMap((strategyBlocker) =>
+    (strategyBlocker.markets ?? []).flatMap((market) =>
+      (market.blockers ?? []).map((blocker) => {
+        if (typeof blocker === "string") {
+          return blocker
+        }
+        return blocker?.code ?? blocker?.reason ?? blocker?.message ?? ""
+      })))
+}
+
+function canReproveAfterOwnedOrderSweep(result) {
+  if (result?.ok !== false) {
+    return true
+  }
+  const error = result.errors?.[0]
+  const blockerCodes = getParticipantSafetyBlockerCodes(error)
+  if (blockerCodes.length === 0) {
+    return true
+  }
+  return blockerCodes.every((code) =>
+    /OWNED.*ORDER|ORDER.*(CANCEL|RECONCIL|TERMINAL|STATE)|CANCEL|RECONCIL|TERMINAL|LATE_BUY_FILL/.test(code))
+}
+
 function assertStrategyShutdownParticipants(context) {
   const participants = context.strategyShutdownCoordinator.getSafetySnapshot()
   if (context.tradingEnabled && participants.length === 0) {
@@ -344,6 +370,12 @@ async function proveStrategySafety(context) {
     context,
     timeoutMs: finalSweepTimeoutMs,
   })
+  if (!canReproveAfterOwnedOrderSweep(result)) {
+    throw result.errors?.[0] ?? new ShutdownSafetyProofError({
+      code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
+      message: "A non-order safety participant failed; a successful order sweep cannot override it",
+    })
+  }
   const reproofTimeoutMs = getRemainingShutdownSafetyTimeout({
     context,
     deadlineAt: safetyDeadlineAt,
