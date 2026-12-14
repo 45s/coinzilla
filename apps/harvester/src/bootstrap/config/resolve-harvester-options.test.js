@@ -135,8 +135,14 @@ test("keeps explicitly enabled LPR routes when process-restart recovery is disab
     env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
   })
   const executionRoutes = [
-    { strategyId: "CG_coinGrabber", symbol: "BTCUSDT" },
-    { strategyId: "legacy-position-reducer", symbol: "ETHUSDT" },
+    {
+      strategyId: "CG_coinGrabber",
+      symbol: "BTCUSDT",
+    },
+    {
+      strategyId: "legacy-position-reducer",
+      symbol: "ETHUSDT",
+    },
   ]
   const result = await resolveHarvesterOptions({
     ...fixture.input,
