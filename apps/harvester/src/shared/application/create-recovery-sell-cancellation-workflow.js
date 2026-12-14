@@ -1098,6 +1098,7 @@ async function processRecoverySellReconciliation({ context, order, symbol, strat
       order: currentOrder,
       canceledOrder: currentOrder,
       symbol,
+      strategyId,
     })
     if (terminalResult?.ok !== true) {
       return terminalResult
@@ -1128,6 +1129,7 @@ async function processRecoverySellReconciliation({ context, order, symbol, strat
     context,
     order: currentOrder,
     symbol,
+    strategyId,
   })
 }
 
