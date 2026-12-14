@@ -27,7 +27,9 @@ function getPendingParticipantWait({ activeParticipantWaits, strategyId, now } =
   const elapsedMs = Math.max(0, now() - pending.startedAt)
   return Object.freeze({
     strategyId,
-    status: elapsedMs >= pending.timeoutMs ? "TIMED_OUT" : "PENDING",
+    status: pending.timedOut === true || elapsedMs >= pending.timeoutMs
+      ? "TIMED_OUT"
+      : "PENDING",
     operation: "waitUntilSafe",
     pendingOperation: true,
     startedAt: pending.startedAt,
@@ -253,6 +255,7 @@ function createParticipantTimeoutPromise({
   now,
   startedAt,
   timeoutState,
+  activeParticipantWaits,
 } = {}) {
   let timeoutHandle
   const promise = new Promise((resolve) => {
@@ -264,6 +267,10 @@ function createParticipantTimeoutPromise({
         startedAt,
       })
       timeoutState.error = reason
+      const pending = activeParticipantWaits.get(participant.strategyId)
+      if (pending) {
+        pending.timedOut = true
+      }
       participantController.abort(reason)
       resolve({
         status: "timed_out",
@@ -408,6 +415,7 @@ async function waitForParticipantWithDeadline({
     now,
     startedAt,
     timeoutState,
+    activeParticipantWaits,
   })
   const abort = createParticipantAbortPromise({
     signal,
