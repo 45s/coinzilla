@@ -228,40 +228,22 @@ async function copyCompressedTree({
   relative = "",
   onFileCopied,
 } = {}) {
-  const source = relative ? path.join(sourceDirectory, relative) : sourceDirectory
-  const destination = relative ? path.join(destinationDirectory, relative) : destinationDirectory
-  await mkdir(destination, {
-    recursive: true,
-    mode: 0o700,
-  })
-  const entries = await readdir(source, { withFileTypes: true })
-  for (const entry of entries) {
-    const childRelative = relative ? path.join(relative, entry.name) : entry.name
-    const sourcePath = path.join(sourceDirectory, childRelative)
-    const sourceStats = await lstat(sourcePath)
-    if (sourceStats.isSymbolicLink()) {
-      throw new Error(`Refusing to archive a symbolic link: ${sourcePath}`)
-    }
-    if (sourceStats.isDirectory()) {
-      await copyCompressedTree({
-        sourceDirectory,
-        destinationDirectory,
-        relative: childRelative,
-        onFileCopied,
-      })
-    } else if (sourceStats.isFile()) {
+  await copyRegularTree({
+    sourceDirectory,
+    destinationDirectory,
+    relative,
+    copyRegularFile: async ({ sourcePath, destinationPath }) => {
+      const childRelative = path.relative(destinationDirectory, destinationPath)
+      const compressedRelative = /\\.gz$/i.test(childRelative) ? childRelative : `${childRelative}.gz`
       await copyCompressedFile({
         sourcePath,
-        destinationPath: path.join(destinationDirectory, /\.gz$/i.test(childRelative) ? childRelative : `${childRelative}.gz`),
+        destinationPath: path.join(destinationDirectory, compressedRelative),
         childRelative,
         onFileCopied,
       })
-    } else {
-      throw new Error(`Refusing to archive a non-regular session entry: ${sourcePath}`)
-    }
-  }
+    },
+  })
 }
-
 async function readOptionalSessionJson(filename) {
   try {
     return {
