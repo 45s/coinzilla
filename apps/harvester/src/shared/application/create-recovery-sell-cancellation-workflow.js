@@ -13,7 +13,7 @@ import {
   RecoverySellCancellationError,
 } from "../domain/orders/recovery-sell-cancellation-error.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { normalizeStrategyId } from "../domain/strategy-ids.js"
+import { normalizeStrategyId, StrategyId } from "../domain/strategy-ids.js"
 import { failureResult, withFailure } from "../../use-cases/recovery-failure.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import {
@@ -560,6 +560,15 @@ async function applyRecoverySellCancellation({ context, order, canceledOrder, sy
   context.state.reconciledTerminalOrderClientIds.add(effectiveCanceledOrder.clientOrderId)
   if (effectiveCanceledOrder.status === "FILLED") {
     context.state.completedOrderTransitions.add(effectiveCanceledOrder.clientOrderId)
+    if (!isConservativeRecoverySell({ strategyId })) {
+      return toResult({
+        data: {
+          filled: true,
+          canceled: false,
+          terminalReconciled: true,
+        },
+      })
+    }
     context.state.completedRecoverySellSymbols.add(symbol)
     context.state.completedRecoverySellOrdersBySymbol.set(symbol, effectiveCanceledOrder)
     return finishFilledRecoverySell({
@@ -877,7 +886,7 @@ async function resolveRecoverySellOrderBeforeCancellation({
   })
 }
 
-async function cancelOpenRecoverySellOrder({ context, order, symbol }) {
+async function cancelOpenRecoverySellOrder({ context, order, symbol, strategyId }) {
   const result = await requestRecoverySellCancellation({
     context,
     order,
@@ -891,6 +900,7 @@ async function cancelOpenRecoverySellOrder({ context, order, symbol }) {
     order,
     canceledOrder: result.data,
     symbol,
+    strategyId,
   })
 }
 
@@ -913,7 +923,9 @@ async function processRecoverySellCancellation({
   }
   const { order: currentOrder } = resolution.data
   if (currentOrder.status === "PENDING") {
-    context.state.replacementIntents.add(symbol)
+    if (isConservativeRecoverySell({ strategyId })) {
+      context.state.replacementIntents.add(symbol)
+    }
     return toResult({
       data: {
         deferred: true,
@@ -927,6 +939,7 @@ async function processRecoverySellCancellation({
       order: currentOrder,
       canceledOrder: currentOrder,
       symbol,
+      strategyId,
     })
   }
   if (!["OPEN", "PARTIALLY_FILLED"].includes(currentOrder.status)) {
@@ -948,6 +961,7 @@ async function processRecoverySellCancellation({
     context,
     order: currentOrder,
     symbol,
+    strategyId,
   })
 }
 
