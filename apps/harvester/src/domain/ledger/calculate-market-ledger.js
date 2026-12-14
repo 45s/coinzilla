@@ -308,22 +308,37 @@ export function calculateMarketLedger({ market, fills } = {}) {
       throw new TypeError("Ledger contains a duplicate execution identity")
     }
     seenExecutionIds.add(fill.id)
-    const facts = prepareExecutionFacts({
-      market,
-      fill,
-    })
-    if (fill.side === "BUY") {
-      applyBuyExecution({
-        state,
+    try {
+      const facts = prepareExecutionFacts({
+        market,
         fill,
-        facts,
       })
-    } else {
-      applySellExecution({
-        state,
-        fill,
-        facts,
-      })
+      if (fill.side === "BUY") {
+        applyBuyExecution({
+          state,
+          fill,
+          facts,
+        })
+      } else {
+        applySellExecution({
+          state,
+          fill,
+          facts,
+        })
+      }
+    } catch (error) {
+      if (error instanceof RangeError && error.context === undefined) {
+        const contextualError = new RangeError(error.message, { cause: error })
+        contextualError.code = "LEDGER_ACCOUNTING_RANGE_ERROR"
+        contextualError.context = Object.freeze({
+          executionId: fill.id,
+          tradeId: fill.tradeId,
+          side: fill.side,
+          executedAt: fill.executedAt,
+        })
+        throw contextualError
+      }
+      throw error
     }
   }
   return createMarketSummary({

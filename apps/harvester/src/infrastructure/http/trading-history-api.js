@@ -265,9 +265,7 @@ function findSafeDatabaseProviderContext(error) {
       continue
     }
     visited.add(current)
-    const context = current.context ?? {}
-    const operation = context.operation
-    const collection = context.collection
+    const { operation, collection } = current.context ?? {}
     if (
       typeof operation === "string" &&
       /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(operation) &&
