@@ -5,9 +5,9 @@ import {
   runBitunixOrderProbeAttempt,
 } from "./order-probe-attempt.js"
 import { assertInteractiveTerminal } from "../helpers/validate-order-attempt.js"
-import { askForTerminalConfirmation } from "../helpers/terminal-confirmation.js"
-import { reportBitunixOperatorFailure } from "../helpers/operator-failure-report.js"
-import { createOperatorBroker } from "../helpers/create-operator-broker.js"
+import { askForTerminalConfirmation } from "./terminal-confirmation.js"
+import { reportBitunixOperatorFailure } from "./failure-report.js"
+import { createOperatorBroker } from "./create-broker.js"
 import {
   parseApiCredentials,
   redactApiSecrets,
