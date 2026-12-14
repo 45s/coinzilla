@@ -52,6 +52,32 @@ test("activates every strategy gate synchronously before starting safety work", 
   )
 })
 
+test("retries the begin phase after a participant gate fails", async () => {
+  let beginAttempts = 0
+  const coordinator = createStrategyShutdownCoordinator({
+    participants: [{
+      strategyId: "CONSERVATIVE",
+      beginShutdown() {
+        beginAttempts += 1
+        if (beginAttempts === 1) {
+          throw new Error("first shutdown gate attempt failed")
+        }
+      },
+      waitUntilSafe: async () => ({ ok: true }),
+      isSafeToShutdown: () => true,
+    }],
+  })
+
+  await assert.rejects(
+    coordinator.waitUntilSafe(),
+    /first shutdown gate attempt failed/,
+  )
+  const result = await coordinator.waitUntilSafe()
+
+  assert.equal(result.ok, true)
+  assert.equal(beginAttempts, 2)
+})
+
 test("waits for all strategy participants concurrently", async () => {
   const conservative = deferred()
   const legacyPositionReducer = deferred()
