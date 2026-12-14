@@ -27,6 +27,11 @@ The sync POST has no body. HTTP 202 means the request was accepted, not that the
 
 ## Page behavior
 
+- The Ledger page has exactly two source tabs: **MongoDB Positions** (default) and **Binance**. The views are strictly separated and never merge balances or accounting facts.
+- MongoDB Positions contains only Harvester's execution-derived market accounting, remaining inventory, synchronization and MongoDB storage diagnostics.
+- Binance displays current Spot account balances from Harvester's existing read-only exchange-account snapshot stream, scoped to active Binance accounts. It preserves exact free, locked and total values and shows environment, account, connection and snapshot time. Spot balances are wallet holdings, not futures positions.
+- Dashboard remains a read-only Harvester client; it never connects directly to MongoDB or Binance.
+
 - Market summaries are displayed per environment, provider instance, account and market.
 - Summary fields include gross bought/sold quantities and quote values, average execution prices, realized P&L, remaining quantity, fee-aware remaining cost basis and accounting availability.
 - Open positions show remaining quantity, average entry price, remaining cost basis, current price and unrealized P&L only when a trusted price source exists. Until that source is provided, valuation fields remain null and the UI shows unavailable.
@@ -50,7 +55,7 @@ The sync POST has no body. HTTP 202 means the request was accepted, not that the
 
 ## Persistence and synchronization
 
-MongoDB is configured through Harvester's `HARVESTER_LEDGER_MONGODB_URI` and optional `HARVESTER_LEDGER_MONGODB_DATABASE` (default `coinzilla_ledger`). It is separate from SQLite relational trading history. Execution identity is scoped by environment, provider type, provider instance, account, market and broker trade ID. Repeated history scans are idempotent; immutable fact conflicts are rejected. Durable order/trade cursors support retries after interrupted scans.
+MongoDB is the only supported active Ledger provider. It is configured through Harvester's `HARVESTER_LEDGER_MONGODB_URI` and optional `HARVESTER_LEDGER_MONGODB_DATABASE` (default `coinzilla_ledger`). It is separate from SQLite relational trading history; SQLite is not a Ledger fallback. Execution identity is scoped by environment, provider type, provider instance, account, market and broker trade ID. Repeated history scans are idempotent; immutable fact conflicts are rejected. Durable order/trade cursors support retries after interrupted scans.
 
 MongoDB is optional to Harvester trading startup. If it is missing or unavailable, Ledger data and synchronization endpoints return HTTP 503 with a stable error code; the separate storage-status endpoint remains readable and reports the actual condition. This does not disable trading or change the current-process trading lifecycle. The one-shot history import is read-only and never submits or cancels orders.
 
