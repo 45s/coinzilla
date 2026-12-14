@@ -39,7 +39,8 @@ function createDatabaseDouble(initial = {}, onCreate) {
         throw error
       }
       records.set(key, structuredClone(record))
-      await onCreate?.({ collection, record })
+      await onCreate?.({ collection,
+record })
       return structuredClone(record)
     },
     replace({ collection, record }) {
@@ -52,8 +53,10 @@ it("copies Ledger records without changing IDs or exact decimal strings and veri
   const source = createDatabaseDouble({
     ledger_executions: [{
       id: "execution-stable-id",
-      price: { amount: "0.0000012300", asset: "USDT" },
-      quantity: { amount: "123.45000000", asset: "DOGE" },
+      price: { amount: "0.0000012300",
+asset: "USDT" },
+      quantity: { amount: "123.45000000",
+asset: "DOGE" },
     }],
     ledger_history_sync_cursors: [{
       id: "cursor-stable-id",
@@ -75,17 +78,21 @@ it("copies Ledger records without changing IDs or exact decimal strings and veri
     id: "execution-stable-id",
   }), {
     id: "execution-stable-id",
-    price: { amount: "0.0000012300", asset: "USDT" },
-    quantity: { amount: "123.45000000", asset: "DOGE" },
+    price: { amount: "0.0000012300",
+asset: "USDT" },
+    quantity: { amount: "123.45000000",
+asset: "DOGE" },
   })
 })
 
 it("resumes an interrupted copy by accepting only identical pre-existing target records", async () => {
   const source = createDatabaseDouble({
-    ledger_orders: [{ id: "order-1", executedQuantity: "1.00000000" }],
+    ledger_orders: [{ id: "order-1",
+executedQuantity: "1.00000000" }],
   })
   const target = createDatabaseDouble({
-    ledger_orders: [{ id: "order-1", executedQuantity: "1.00000000" }],
+    ledger_orders: [{ id: "order-1",
+executedQuantity: "1.00000000" }],
   })
   const result = await migrateLedgerProvider({
     sourceDatabase: source,
@@ -98,10 +105,12 @@ it("resumes an interrupted copy by accepting only identical pre-existing target 
 
 it("rejects a conflicting target record with the same identity", async () => {
   const source = createDatabaseDouble({
-    ledger_executions: [{ id: "execution-1", quantity: "2.00" }],
+    ledger_executions: [{ id: "execution-1",
+quantity: "2.00" }],
   })
   const target = createDatabaseDouble({
-    ledger_executions: [{ id: "execution-1", quantity: "2.01" }],
+    ledger_executions: [{ id: "execution-1",
+quantity: "2.01" }],
   })
   await assert.rejects(
     () => migrateLedgerProvider({
@@ -116,7 +125,8 @@ it("rejects a conflicting target record with the same identity", async () => {
 it("rejects target-only data instead of silently mixing provider histories", async () => {
   const source = createDatabaseDouble()
   const target = createDatabaseDouble({
-    ledger_orders: [{ id: "target-only", status: "OPEN" }],
+    ledger_orders: [{ id: "target-only",
+status: "OPEN" }],
   })
   await assert.rejects(
     () => migrateLedgerProvider({
@@ -164,7 +174,8 @@ it("creates and integrity-checks a SQLite source backup before provider migratio
   const directory = await mkdtemp(join(tmpdir(), "harvester-ledger-migration-backup-"))
   const filename = join(directory, "ledger.db")
   const source = createDatabase({
-    provider: createSqliteProvider({ filename, timeout: 5_000 }),
+    provider: createSqliteProvider({ filename,
+timeout: 5_000 }),
   })
   try {
     await source.connect()
@@ -180,7 +191,8 @@ it("creates and integrity-checks a SQLite source backup before provider migratio
     const backupFilename = await createVerifiedSqliteSourceBackup({ filename })
     assert.equal((await stat(backupFilename)).isFile(), true)
     const backup = createDatabase({
-      provider: createSqliteProvider({ filename: backupFilename, timeout: 5_000 }),
+      provider: createSqliteProvider({ filename: backupFilename,
+timeout: 5_000 }),
     })
     await backup.connect()
     try {
@@ -195,19 +207,23 @@ it("creates and integrity-checks a SQLite source backup before provider migratio
       await backup.close()
     }
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, { recursive: true,
+force: true })
   }
 })
 
 it("detects source mutation across collections during the copy", async () => {
   const source = createDatabaseDouble({
-    ledger_executions: [{ id: "execution-1", quantity: "1.00" }],
-    ledger_orders: [{ id: "order-1", status: "FILLED" }],
+    ledger_executions: [{ id: "execution-1",
+quantity: "1.00" }],
+    ledger_orders: [{ id: "order-1",
+status: "FILLED" }],
   })
   const target = createDatabaseDouble({}, async () => {
     source.replace({
       collection: "ledger_executions",
-      record: { id: "execution-1", quantity: "2.00" },
+      record: { id: "execution-1",
+quantity: "2.00" },
     })
   })
   await assert.rejects(

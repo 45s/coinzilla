@@ -42,16 +42,20 @@ async function assertNoInfrastructurePersistenceImports({ directory, layer }) {
 }
 
 it("keeps Domain independent from database providers and persistence infrastructure", async () => {
-  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "domain"), layer: "Domain" })
+  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "domain"),
+layer: "Domain" })
 })
 
 it("keeps Application use cases and ports independent from database providers", async () => {
-  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "application"), layer: "Application" })
-  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "use-cases"), layer: "Application use cases" })
+  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "application"),
+layer: "Application" })
+  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "use-cases"),
+layer: "Application use cases" })
 })
 
 it("keeps strategies independent from database providers and persistence infrastructure", async () => {
-  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "strategies"), layer: "Strategies" })
+  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "strategies"),
+layer: "Strategies" })
 })
 
 it("keeps provider construction inside the persistence infrastructure boundary", async () => {

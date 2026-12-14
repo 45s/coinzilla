@@ -501,7 +501,11 @@ function createStorageStatusReader({
         },
       })
       const latencyMs = Date.now() - startedAt
-      logHealthSuccess({ logger, databaseName, latencyMs, collections, providerName })
+      logHealthSuccess({ logger,
+databaseName,
+latencyMs,
+collections,
+providerName })
       return createConnectedStorageStatus({
         persistenceComposition,
         providerName,
@@ -513,7 +517,12 @@ function createStorageStatusReader({
       })
     } catch (error) {
       const latencyMs = Date.now() - startedAt
-      logHealthFailure({ logger, error, operation, databaseName, latencyMs, providerName })
+      logHealthFailure({ logger,
+error,
+operation,
+databaseName,
+latencyMs,
+providerName })
       return createUnavailableStorageStatus({
         persistenceComposition,
         providerName,
@@ -565,7 +574,8 @@ async function resolveLedgerProvider({
       provider: providerFactory({
         profileName: "ledger",
         factories: {
-          mongodb: () => createMongoProviderFactory({ uri, databaseName }),
+          mongodb: () => createMongoProviderFactory({ uri,
+databaseName }),
         },
       }),
       databaseName,
@@ -578,12 +588,14 @@ async function resolveLedgerProvider({
         { code: "LEDGER_SQLITE_TRADING_MODE_INVALID" },
       )
     }
-    const filename = await resolveLedgerSqliteFilename({ tradingMode, env })
+    const filename = await resolveLedgerSqliteFilename({ tradingMode,
+env })
     return {
       provider: providerFactory({
         profileName: "ledger",
         factories: {
-          sqlite: () => createSqliteProviderFactory({ filename, timeout: 5_000 }),
+          sqlite: () => createSqliteProviderFactory({ filename,
+timeout: 5_000 }),
         },
       }),
       databaseName: basename(filename),

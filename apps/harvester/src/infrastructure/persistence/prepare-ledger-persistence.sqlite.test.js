@@ -19,22 +19,27 @@ function createDatabaseDouble() {
       this.closed = true
     },
     async create({ collection, record }) {
-      records.set(key({ collection, id: record.id }), { ...record })
+      records.set(key({ collection,
+id: record.id }), { ...record })
       return { ...record }
     },
     async readOne({ collection, id }) {
-      return records.get(key({ collection, id })) ?? null
+      return records.get(key({ collection,
+id })) ?? null
     },
     async update({ collection, id, changes }) {
-      const existing = records.get(key({ collection, id }))
+      const existing = records.get(key({ collection,
+id }))
       if (!existing) {return null}
       const updated = { ...existing,
 ...changes }
-      records.set(key({ collection, id }), updated)
+      records.set(key({ collection,
+id }), updated)
       return updated
     },
     async delete({ collection, id }) {
-      return records.delete(key({ collection, id }))
+      return records.delete(key({ collection,
+id }))
     },
     async readMany() {
       return []
