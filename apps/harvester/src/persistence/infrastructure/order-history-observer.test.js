@@ -308,6 +308,10 @@ test("retains safe database provider operation context in order-history failure 
       collection: "orders",
       databasePath: "C:/private/secret.sqlite",
     },
+    cause: Object.assign(new Error("private sqlite error"), {
+      name: "SqliteProviderError",
+      code: "SQLITE_BUSY",
+    }),
   })
   const observer = createOrderHistoryObserver({
     eventBus,
@@ -340,6 +344,10 @@ test("retains safe database provider operation context in order-history failure 
     "The observer must identify the failed database operation.")
   assert.equal(logEntries[0].providerCollection, "orders",
     "The observer must identify the affected database collection.")
+  assert.deepEqual(logEntries[0].providerCauseChain, [
+    { name: "Error", code: "DB_PROVIDER_OPERATION_FAILED" },
+    { name: "SqliteProviderError", code: "SQLITE_BUSY" },
+  ], "The observer must preserve safe nested provider error codes.")
   assert.equal(JSON.stringify(logEntries[0]).includes("private"), false,
     "Database paths and arbitrary provider error messages must never leak into logs.")
 })
