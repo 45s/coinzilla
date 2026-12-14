@@ -13,7 +13,7 @@ function getOwnedOrderRegistry({ tradingEngine } = {}) {
   if (typeof tradingEngine?.getOrders !== "function") {
     throw new ShutdownSafetyProofError({
       code: "OWNED_ORDER_REGISTRY_UNAVAILABLE",
-      message: "Trading is enabled but the shared owned-order registry is unavailable; shutdown cannot prove that every strategy order is terminal",
+      message: "The shared owned-order registry is unavailable; shutdown cannot prove that every strategy order is terminal",
     })
   }
   const orders = tradingEngine.getOrders()
@@ -72,9 +72,6 @@ function getUnresolvedOwnedOrders({ tradingEngine } = {}) {
 }
 
 function assertNoUnresolvedOwnedOrders(context) {
-  if (!context.tradingEnabled) {
-    return
-  }
   const unresolvedOrders = getUnresolvedOwnedOrders({
     tradingEngine: context.tradingEngine,
   })
@@ -96,7 +93,7 @@ async function executeFinalOwnedOrderOperation({ tradingEngine, operationName } 
       operation: operationName,
       error: new ShutdownSafetyProofError({
         code: "OWNED_ORDER_SHUTDOWN_WORKFLOW_UNAVAILABLE",
-        message: `Trading is enabled but the final owned-order shutdown operation ${operationName} is unavailable`,
+        message: `The final owned-order shutdown operation ${operationName} is unavailable`,
       }),
     }]
   }
@@ -314,19 +311,24 @@ async function proveStrategySafety(context) {
     message: "Strategy shutdown safety could not be proven",
     auditReason: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
   })
-  if (!context.tradingEnabled) {
-    if (result?.ok === false) {
-      throw result.errors?.[0] ?? new Error("Strategy shutdown safety could not be proven")
-    }
-    if (!context.strategyShutdownCoordinator.isSafeToShutdown()) {
+  if (!context.tradingEngine) {
+    if (context.tradingEnabled) {
       throw new ShutdownSafetyProofError({
-        code: "STRATEGY_SHUTDOWN_SAFETY_INVALIDATED",
-        message: "At least one strategy invalidated its shutdown safety marker",
+        code: "OWNED_ORDER_REGISTRY_UNAVAILABLE",
+        message: "Trading is enabled but the trading engine is unavailable; shutdown cannot prove order terminality",
+      })
+    }
+    if (result?.ok === false || !context.strategyShutdownCoordinator.isSafeToShutdown()) {
+      throw result?.errors?.[0] ?? new ShutdownSafetyProofError({
+        code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
+        message: "Strategy shutdown safety could not be proven without a trading engine",
       })
     }
     return
   }
 
+  // Even when strategy trading is disabled, a constructed engine may still own
+  // orders from earlier decisions in this process. Never skip the terminality sweep.
   // Even if a participant reports unsafe, attempt the complete owner-wide sweep.
   // The subsequent participant re-proof decides whether the transient failure
   // was resolved; an unsafe participant can never be hidden by a successful sweep.
