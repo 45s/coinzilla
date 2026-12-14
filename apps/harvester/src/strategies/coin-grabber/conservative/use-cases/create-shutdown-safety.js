@@ -1,3 +1,5 @@
+import { normalizeStrategyId, StrategyId } from "../../../../shared/domain/strategy-ids.js"
+
 const UNRESOLVED_BUY_STATUSES = new Set([
   "PENDING",
   "PENDING_SUBMISSION",
@@ -180,7 +182,18 @@ function getBuyEvidenceSignatureFromState({ state, symbol } = {}) {
     return null
   }
   const evidence = state.registry.orders
-    .filter((order) => order.side === "BUY" && order.market?.symbol === symbol)
+    .filter((order) => {
+      if (order.side !== "BUY" || order.market?.symbol !== symbol) {
+        return false
+      }
+      const ownership = state.registry.getOwnership?.({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })
+      return typeof ownership?.strategyId !== "string" ||
+        normalizeStrategyId({ strategyId: ownership.strategyId }) ===
+          normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER })
+    })
     .map((order) => [
       order.clientOrderId ?? null,
       order.brokerOrderId ?? null,
