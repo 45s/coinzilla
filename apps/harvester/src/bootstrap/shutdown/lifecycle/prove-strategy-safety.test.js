@@ -855,3 +855,45 @@ test("accepts a transient cancellation failure only after final reconciliation p
   await assert.doesNotReject(proveStrategySafety(context))
   assert.equal(order.status, "CANCELED")
 })
+
+
+test("allows a disabled trading runtime with no engine when participants are already safe", async () => {
+  const context = createContext()
+  context.tradingEnabled = false
+  context.tradingEngine = undefined
+
+  await assert.doesNotReject(proveStrategySafety(context))
+})
+
+test("fails closed when a disabled trading runtime without an engine has unsafe participants", async () => {
+  const context = createContext()
+  context.tradingEnabled = false
+  context.tradingEngine = undefined
+  context.strategyShutdownCoordinator.isSafeToShutdown = () => false
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => error.code === "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
+  )
+})
+
+test("treats an active order as ownership-ambiguous when the ownership lookup capability is absent", async () => {
+  const order = {
+    clientOrderId: "missing-ownership-lookup",
+    brokerOrderId: "exchange-missing-ownership-lookup",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "LINKUSDT" },
+  }
+  const context = createContext({ orders: [order] })
+  context.tradingEngine.getOrderOwnership = undefined
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
+      assert.equal(error.unresolvedOrders[0].reason, "ORDER_OWNERSHIP_UNPROVEN")
+      return true
+    },
+  )
+})

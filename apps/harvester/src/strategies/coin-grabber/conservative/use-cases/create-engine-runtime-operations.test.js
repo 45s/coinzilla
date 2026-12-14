@@ -297,6 +297,8 @@ nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with norma
   await context.cancelOwnedBuysForShutdown({ symbol: "DOGEUSDT" })
   await context.reconcileOwnedOrdersForShutdown({ symbol: "ADAUSDT" })
   await context.cancelOwnedSellsForShutdown({ symbols: ["LINKUSDT", "ADAUSDT"] })
+  await context.cancelOwnedBuysForShutdown({})
+  await context.reconcileOwnedOrdersForShutdown({})
 
   assert.deepEqual(invalidations, [
     {
@@ -310,6 +312,14 @@ nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with norma
     {
       symbols: ["LINKUSDT", "ADAUSDT"],
       reason: "OWNED_SELL_CANCELLATION",
+    },
+    {
+      symbols: [],
+      reason: "ALL_OWNED_BUY_CANCELLATION",
+    },
+    {
+      symbols: [],
+      reason: "ALL_OWNED_ORDER_RECONCILIATION",
     },
   ])
 })
