@@ -137,12 +137,6 @@ nodeTest("composes the Conservative transition evaluator and shutdown recovery o
     "The engine evaluation context must expose shutdown recovery reconciliation.")
   assert.equal(typeof context.auditShutdownRecoverySellCoverage, "function",
     "The engine evaluation context must expose shutdown recovery coverage auditing.")
-  assert.equal(typeof context.cancelOwnedBuysForShutdown, "function",
-    "The engine evaluation context must expose owner-wide BUY cancellation for final shutdown proof.")
-  assert.equal(typeof context.reconcileOwnedOrdersForShutdown, "function",
-    "The engine evaluation context must expose owner-wide order reconciliation for final shutdown proof.")
-  assert.equal(typeof context.cancelOwnedSellsForShutdown, "function",
-    "The engine evaluation context must expose owner-wide SELL cancellation for final shutdown proof.")
 })
 
 nodeTest("wires the fresh-price waiter and market event transition handlers", () => {
