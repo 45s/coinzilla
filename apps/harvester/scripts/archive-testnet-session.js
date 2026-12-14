@@ -77,7 +77,7 @@ async function copyCompressedTree({ sourceDirectory, destinationDirectory, relat
           mode: 0o600,
         }),
       )
-      const size = (await stat(compressedPath)).size
+      const { size } = await stat(compressedPath)
       await onFileCopied?.({
         relativePath: compressedRelative.split(path.sep).join("/"),
         size,
