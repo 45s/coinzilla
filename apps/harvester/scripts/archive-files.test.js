@@ -115,7 +115,9 @@ test("copies regular trees and reports portable paths and byte sizes", async () 
   await withDirectory(async (directory) => {
     const source = path.join(directory, "source")
     const destination = path.join(directory, "destination")
-    await mkdir(path.join(source, "nested"), { recursive: true })
+    await mkdir(path.join(source, "nested"), {
+      recursive: true,
+    })
     await writeFile(path.join(source, "nested", "a.log"), "hello")
     const copied = []
     await copyRegularTree({
@@ -124,7 +126,10 @@ test("copies regular trees and reports portable paths and byte sizes", async () 
       onFileCopied: (entry) => copied.push(entry),
     })
     assert.equal(await readFile(path.join(destination, "nested", "a.log"), "utf8"), "hello")
-    assert.deepEqual(copied, [{ relativePath: "nested/a.log", size: 5 }])
+    assert.deepEqual(copied, [{
+      relativePath: "nested/a.log",
+      size: 5,
+    }])
   })
 })
 
@@ -135,7 +140,10 @@ test("regular tree copy rejects symbolic links and special entries", async () =>
     await writeFile(path.join(directory, "outside"), "secret")
     await symlink(path.join(directory, "outside"), path.join(source, "linked"))
     await assert.rejects(
-      copyRegularTree({ sourceDirectory: source, destinationDirectory: path.join(directory, "destination") }),
+      copyRegularTree({
+        sourceDirectory: source,
+        destinationDirectory: path.join(directory, "destination"),
+      }),
       /symbolic link/,
     )
   })
@@ -158,7 +166,10 @@ test("shared manifest entry creation records hashes, provenance and progress", a
     const progress = []
     const entries = await createArchiveFileEntries({
       directory,
-      artifactProvenance: [{ archivePath: "evidence.log", sourcePath: "logs/source.log" }],
+      artifactProvenance: [{
+        archivePath: "evidence.log",
+        sourcePath: "logs/source.log",
+      }],
       onFileHashed: (entry) => progress.push(entry),
     })
     assert.deepEqual(entries, [{
@@ -184,11 +195,22 @@ test("shared archive verification rejects inventory and checksum mismatches", as
     }
     await assert.doesNotReject(verifyArchiveFiles({ directory, manifest }))
     await assert.rejects(
-      verifyArchiveFiles({ directory, manifest: { files: [] } }),
+      verifyArchiveFiles({
+        directory,
+        manifest: { files: [] },
+      }),
       /inventory/,
     )
     await assert.rejects(
-      verifyArchiveFiles({ directory, manifest: { files: [{ ...manifest.files[0], sha256: "0".repeat(64) }] } }),
+      verifyArchiveFiles({
+        directory,
+        manifest: {
+          files: [{
+            ...manifest.files[0],
+            sha256: "0".repeat(64),
+          }],
+        },
+      }),
       /checksum or size/,
     )
   })

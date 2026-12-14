@@ -4,7 +4,7 @@ import path from "node:path"
 import { copyRegularTree, listRegularFiles } from "./archive-files.js"
 import { runArchiveGit } from "./archive-git.js"
 
-function reportProgress(onProgress, message) {
+function reportProgress({ onProgress, message }) {
   onProgress?.(message)
 }
 
@@ -79,7 +79,10 @@ async function verifyExistingArchive({
   if (remoteHead.split(/\s+/)[0] !== existingCommit) {
     throw new Error("The archive exists in the cloned remote history, but remote main advanced during verification.")
   }
-  reportProgress(onProgress, "Publishing: existing archive verified; no upload needed.")
+  reportProgress({
+    onProgress,
+    message: "Publishing: existing archive verified; no upload needed.",
+  })
   return {
     commit: existingCommit,
     fileCount: localFiles.length,
@@ -101,7 +104,10 @@ async function publishNewArchive({
     sourceDirectory: directory,
     destinationDirectory: remoteArchiveDirectory,
   })
-  reportProgress(onProgress, "Publishing: copied archive into checkout; staging files...")
+  reportProgress({
+    onProgress,
+    message: "Publishing: copied archive into checkout; staging files...",
+  })
   await runGit(["add", "--", `archives/${archiveName}`], { cwd: checkout })
   await runGit([
     "-c", "user.name=Coinzilla Harvester",
@@ -109,9 +115,15 @@ async function publishNewArchive({
     "commit", "-m", commitMessage,
   ], { cwd: checkout })
   const localCommit = await runGit(["rev-parse", "HEAD"], { cwd: checkout })
-  reportProgress(onProgress, "Publishing: pushing to GitHub (Git transfer progress follows)...")
+  reportProgress({
+    onProgress,
+    message: "Publishing: pushing to GitHub (Git transfer progress follows)...",
+  })
   await runGit(["push", "--progress", "origin", "main"], { cwd: checkout })
-  reportProgress(onProgress, "Publishing: push finished; verifying remote commit and file contents...")
+  reportProgress({
+    onProgress,
+    message: "Publishing: push finished; verifying remote commit and file contents...",
+  })
   const remoteHead = await runGit(["ls-remote", "--heads", remote, "refs/heads/main"])
   if (remoteHead.split(/\s+/)[0] !== localCommit) {
     throw new Error("The archive push completed but remote main does not point to the published commit.")
@@ -154,9 +166,15 @@ export async function publishHarvesterArchive({
   const temporaryRoot = await createTemporaryDirectory(".archive-push-")
   const checkout = path.join(temporaryRoot, "checkout")
   try {
-    reportProgress(onProgress, "Publishing: cloning the private archive repository...")
+    reportProgress({
+      onProgress,
+      message: "Publishing: cloning the private archive repository...",
+    })
     await runGit(["clone", "--progress", "--branch", "main", "--single-branch", remote, checkout])
-    reportProgress(onProgress, "Publishing: repository cloned; preparing archive files...")
+    reportProgress({
+      onProgress,
+      message: "Publishing: repository cloned; preparing archive files...",
+    })
     await mkdir(path.join(checkout, "archives"), {
       recursive: true,
       mode: 0o700,

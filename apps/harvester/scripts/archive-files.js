@@ -217,6 +217,9 @@ export async function verifyArchiveFiles({
     if (fileStats.size !== entry.size || await sha256File(filename) !== entry.sha256) {
       throw new Error(`Archive checksum or size verification failed: ${entry.path}`)
     }
-    await verifyFile?.({ filename, entry })
+    await verifyFile?.({
+      filename,
+      entry,
+    })
   }
 }

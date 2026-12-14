@@ -3,7 +3,6 @@ import {
   lstat,
   link,
   mkdir,
-  mkdtemp,
   readFile,
   readdir,
   rename,
@@ -25,7 +24,6 @@ import { isHarvesterProcessAlive } from "../src/infrastructure/process-lock/acqu
 import { assertRealDirectory, copyRegularTree, createArchiveFileEntries, getTreeSize, listRegularFiles, readRegularJsonFile, sha256File, verifyArchiveFiles } from "./archive-files.js"
 import { publishHarvesterArchive } from "./archive-publishing.js"
 import { assertPathsDoNotOverlap } from "./archive-paths.js"
-import { runArchiveGit } from "./archive-git.js"
 import {
   UUID_PATTERN,
   createHarvesterArchiveDirectoryName,

@@ -16,8 +16,14 @@ export function assertPathsDoNotOverlap({ firstPath, secondPath }) {
   const first = path.resolve(firstPath)
   const second = path.resolve(secondPath)
   if (
-    isPathWithin({ parent: first, candidate: second })
-    || isPathWithin({ parent: second, candidate: first })
+    isPathWithin({
+      parent: first,
+      candidate: second,
+    })
+    || isPathWithin({
+      parent: second,
+      candidate: first,
+    })
   ) {
     throw new Error(`Archive source directories must not overlap: ${first} and ${second}`)
   }
