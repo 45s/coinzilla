@@ -567,7 +567,7 @@ async function reconcileRecoverySells({
     return
   }
   const recoveryBlockers = await runStage({
-    stage: "OWNED_SELL_CANCELLATION",
+    stage: "RECOVERY_SELL_RECONCILIATION",
     signal,
     symbol,
     stageDiagnostics,
