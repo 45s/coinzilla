@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { lstat } from "node:fs/promises"
 import { pathToFileURL } from "node:url"
 import { createDatabase, createMongoProvider, createSqliteDatabase, createSqliteProvider } from "@coinzilla/db"
-import { resolveLedgerSqliteFilename } from "../src/infrastructure/persistence/resolve-ledger-sqlite-filename.js"
+import { resolveLedgerSqliteFilename } from "../src/persistence/infrastructure/resolve-ledger-sqlite-filename.js"
 
 /** Collections included in an offline Ledger provider migration. */
 export const LEDGER_PROVIDER_MIGRATION_COLLECTIONS = Object.freeze([
