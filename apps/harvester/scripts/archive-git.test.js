@@ -50,7 +50,7 @@ test("streams clone and push progress to the injected stderr writer", async () =
   child.emit("close", 0);
 
   assert.equal(await result, "pushed", "push output must be trimmed before returning");
-  assert.deepEqual(progress, ["remote: receiving objects\n"]);
+  assert.deepEqual(progress, ["remote: receiving objects\n"], "progress output must not be swallowed by the command runner");
 });
 
 test("includes captured stderr in nonzero command failures", async () => {
