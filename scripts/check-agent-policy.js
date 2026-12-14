@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { maskJavaScriptNonCode } from './javascript-lexer.js';
-import { findMarkdownDocuments } from './lib/markdown/find-markdown-documents.js';
+import { findMarkdownDocuments, ignoredRepositoryDirectories } from './lib/markdown/find-markdown-documents.js';
 import { removeCodeExamples } from './lib/markdown/remove-code-examples.js';
 import { removeHtmlComments } from './lib/markdown/html-comments.js';
 
@@ -496,7 +496,7 @@ export function findMissingRoadmaps(...args) {
 
 
 const ignoredJavaScriptDirectories = new Set([
-  ...ignoredMarkdownDirectories,
+  ...ignoredRepositoryDirectories,
   'test', 'tests', 'test-helpers',
 ]);
 
