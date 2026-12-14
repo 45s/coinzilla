@@ -38,7 +38,7 @@ The sync POST has no body. HTTP 202 means the request was accepted, not that the
 - Recent executions show exact price, base quantity, quote quantity, side, execution timestamp and recorded commission facts.
 - Synchronization shows account identity, status, run timestamps, observed/persisted counts, failed markets and stable error codes.
 - The Database section independently shows MongoDB configured/reachable state, database name, last check, round-trip latency, and whether execution/order/cursor/sync-status collections contain records. It explains the difference between a connected-but-empty database and an unavailable database and provides a status refresh action. Dashboard checks it on page load and manual refresh; sync polling remains separate.
-- The storage probe is read-only and bounded. It never inserts a health record, creates a collection, calls a broker, or returns credentials, URI, host or raw driver diagnostics.
+- The storage probe is bounded and uses a uniquely identified disposable record in a dedicated health-probe collection to verify create/read/update/read/delete. Cleanup is attempted on every path. It never modifies business Ledger records, calls a broker, or returns credentials, URI, host or raw driver diagnostics.
 - The trade summary uses complete per-market execution counts and BUY/SELL counts returned by Harvester. It does not aggregate realized P&L or quote values across markets with different quote assets.
 - Loading, empty, partial, unavailable (HTTP 503), and request-error states are distinct. An unavailable API response MUST NOT be rendered as an empty successful ledger.
 - No P&L total is summed across markets with different quote assets.
