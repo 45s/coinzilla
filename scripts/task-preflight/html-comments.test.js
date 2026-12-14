@@ -12,7 +12,7 @@ test("removes HTML comments using tokenizer termination semantics", () => {
   assert.equal(removeHtmlComments("<!--hidden--!>visible"), "visible");
   assert.equal(removeHtmlComments("before<!--unclosed"), "before");
   assert.equal(removeHtmlComments("before<!--outer <!-- nested -->after"), "beforeafter");
-  assert.equal(removeHtmlComments("before<!--first\nsecond--> <!--adjacent-->after"), "beforeafter");
+  assert.equal(removeHtmlComments("before<!--first\nsecond--> <!--adjacent-->after"), "before after");
 });
 
 test("separates comment openers recreated by normalization", () => {
