@@ -1,4 +1,4 @@
-import { normalizeStrategyId, StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { allocateOrderCommitments } from "../../../../domain/orders/allocate-order-commitments.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "../../../../use-cases/create-market-price-transition-handler.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
@@ -9,18 +9,8 @@ import { matchesOwnedBuyExecutionIdentity } from "./create-owned-buy-cancellatio
 
 function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
   const workflow = createRecoverySellCancellationWorkflow({
-    getOwnedActiveOrders: ({ state, marketId, strategyId }) => {
-      const expectedStrategyId = strategyId ?? StrategyId.COIN_GRABBER
-      return state.registry.getActiveOrders({ marketId }).filter((order) => {
-        const ownership = state.registry.getOwnership({
-          clientOrderId: order.clientOrderId,
-          brokerOrderId: order.brokerOrderId,
-        })
-        return typeof ownership?.strategyId === "string" &&
-          normalizeStrategyId({ strategyId: ownership.strategyId }) ===
-            normalizeStrategyId({ strategyId: expectedStrategyId })
-      })
-    },
+    getOwnedActiveOrders: ({ state, marketId }) =>
+      state.registry.getActiveOrders({ marketId }),
     allowUnknownOrderReconciliation: dependencies.allowUnknownOrderReconciliation,
     validateCancellationScope: dependencies.validateRecoverySellCancellationScope,
   })
