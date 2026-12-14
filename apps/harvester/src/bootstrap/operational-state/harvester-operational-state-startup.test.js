@@ -5,6 +5,7 @@ import {
   publishInitialUserDataReadiness,
   startPendingUserDataRecovery,
   throwIfStartupCleanupFailed,
+  verifyOperationalStateStore,
 } from "./harvester-operational-state-startup.js"
 
 test("publishes initial user-data readiness only after startup preflight confirms readiness", () => {
@@ -103,4 +104,54 @@ test("preserves startup and cleanup errors when startup cleanup is incomplete", 
     }),
     "Successful cleanup must not replace the original startup failure",
   )
+})
+
+test("does not project Conservative recovery history when the recovery component is disabled", async () => {
+  const records = [
+    {
+      factType: "PROCESS_STARTED",
+      runtimeSessionId: "previous-session",
+      data: { tradingEnabled: true },
+    },
+    {
+      factType: "EXECUTION_FILL_APPLIED",
+      runtimeSessionId: "previous-session",
+      data: { marketId: "binance:ADAUSDT", fillId: "fill-1" },
+    },
+    {
+      factType: "RECOVERY_CYCLE_COMPLETED",
+      runtimeSessionId: "previous-session",
+      data: {
+        marketId: "binance:ADAUSDT",
+        appliedFillIds: [],
+      },
+    },
+  ]
+  const operationalStateStore = {
+    append: async () => ({ ok: true, data: { durable: true } }),
+    verify: async () => ({
+      ok: true,
+      data: {
+        valid: true,
+        durableWriteSupported: true,
+      },
+    }),
+    readAll: async () => ({
+      ok: true,
+      data: {
+        durableWriteSupported: true,
+        records,
+      },
+    }),
+  }
+
+  const result = await verifyOperationalStateStore({
+    operationalStateStore,
+    recoveryEnabled: false,
+  })
+
+  assert.equal(result.previousProcessStarted, true,
+    "Disabled recovery must still read the verified process boundary so the new session can be identified.")
+  assert.equal(result.accountRecoverySnapshotRequired, false,
+    "Disabled recovery must not request an account-recovery snapshot from prior recovery facts.")
 })
