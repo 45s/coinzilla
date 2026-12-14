@@ -897,3 +897,26 @@ test("treats an active order as ownership-ambiguous when the ownership lookup ca
     },
   )
 })
+
+
+test("fails closed when the shared owned-order registry capability is unavailable", async () => {
+  const context = createContext()
+  context.tradingEngine = {}
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => error.code === "OWNED_ORDER_REGISTRY_UNAVAILABLE",
+    "Shutdown must not claim terminality when the shared owned-order registry cannot be read.",
+  )
+})
+
+test("fails when a strategy invalidates its shutdown safety marker after the final order sweep", async () => {
+  const context = createContext()
+  context.strategyShutdownCoordinator.isSafeToShutdown = () => false
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => error.code === "STRATEGY_SHUTDOWN_SAFETY_INVALIDATED_AFTER_ORDER_SWEEP",
+    "The final registry sweep must not override a strategy safety marker invalidated during that proof.",
+  )
+})

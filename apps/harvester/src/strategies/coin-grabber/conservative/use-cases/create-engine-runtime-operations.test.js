@@ -357,3 +357,20 @@ nodeTest("composes an injected Aggressive stop workflow with strategy-owned stat
   assert.equal(context.isAggressiveMarketStopped(), false)
   assert.equal(calls.length, 1, "The bootstrap must compose the injected strategy-owned stop workflow once.")
 })
+
+
+nodeTest("fails closed when configured Aggressive markets have no injected stop capability", () => {
+  const context = {
+    dependencies: {
+      aggressivePairs: {
+        ADAUSDT: {},
+      },
+    },
+  }
+
+  assert.throws(
+    () => createAggressiveStopOperations({ context }),
+    /Configured Aggressive markets require the shared bootstrap to inject the Aggressive stop capability/,
+    "Configured Aggressive markets must never silently omit their stop capability.",
+  )
+})
