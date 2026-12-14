@@ -44,6 +44,10 @@ describe('workspace navigation shell', () => {
       .find((button) => button.textContent?.includes('Brokers')) as HTMLButtonElement;
     brokersButton.click();
     fixture.detectChanges();
+    const historyButton = Array.from(root.querySelectorAll('button.section-nav-item'))
+      .find((button) => button.textContent?.trim() === 'History') as HTMLButtonElement;
+    historyButton.click();
+    fixture.detectChanges();
 
     const navigationStrips = [
       root.querySelector('.primary-nav'),
@@ -63,10 +67,6 @@ describe('workspace navigation shell', () => {
     expect(getComputedStyle(workspaceHeader).zIndex).toBe('20');
     expect(getComputedStyle(workspaceHeader).pointerEvents).toBe('auto');
 
-    const historyButton = Array.from(root.querySelectorAll('button.section-nav-item'))
-      .find((button) => button.textContent?.trim() === 'History') as HTMLButtonElement;
-    historyButton.click();
-    fixture.detectChanges();
     const commissionsButton = Array.from(root.querySelectorAll('button.context-subnav-item'))
       .find((button) => button.textContent?.trim() === 'Commissions') as HTMLButtonElement;
     commissionsButton.click();
