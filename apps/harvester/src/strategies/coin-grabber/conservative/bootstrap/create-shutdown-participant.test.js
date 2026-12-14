@@ -378,6 +378,46 @@ test("activates the BUY gate and starts owned BUY cancellation before draining u
   assert.equal(orders.every((order) => order.status === "CANCELED"), true)
 })
 
+test("invalidates recovery coverage when a late BUY fill races owned SELL cancellation", async () => {
+  const calls = []
+  const engine = createFakeEngine({ calls })
+  const buyOrder = {
+    clientOrderId: "late-buy-fill",
+    brokerOrderId: "broker-late-buy-fill",
+    side: "BUY",
+    status: "CANCELED",
+    executedQuantity: { amount: "0" },
+    remainingQuantity: { amount: "1" },
+    market: { symbol: "DOGEUSDT" },
+  }
+  engine.getOrders = () => [buyOrder]
+  engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
+  engine.cancelOwnedSellsForShutdown = async () => {
+    buyOrder.status = "FILLED"
+    buyOrder.executedQuantity = { amount: "1" }
+    buyOrder.remainingQuantity = { amount: "0" }
+    return { ok: true }
+  }
+  const participant = createParticipant({ engine, calls })
+
+  participant.beginShutdown()
+  await assert.rejects(
+    participant.waitUntilSafe(),
+    (error) => {
+      const market = getShutdownDiagnosticMarket({
+        error,
+        symbol: "DOGEUSDT",
+      })
+      assert.ok(hasShutdownBlockerContaining({
+        market,
+        text: "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
+      }))
+      assert.equal(participant.isSafeToShutdown(), false)
+      return true
+    },
+  )
+})
+
 test("keeps each market safety marker independent and blocks the strategy while one market is unsafe", async () => {
   const calls = []
   const engine = createFakeEngine({
