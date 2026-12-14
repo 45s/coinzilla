@@ -107,6 +107,37 @@ test("preserves startup and cleanup errors when startup cleanup is incomplete", 
   )
 })
 
+function createRecoveryDisabledOrderFacts() {
+  return [
+    ["cg-order", "CG_coinGrabber", "cg-intent", "3"],
+    ["lpr-order", "legacy-position-reducer", "lpr-intent", "4"],
+  ].map(([clientOrderId, strategyId, factId, sequence]) => ({
+    factType: "ORDER_SUBMISSION_INTENT",
+    factId,
+    runtimeSessionId: "old",
+    sequence,
+    data: {
+      clientOrderId,
+      strategyId,
+    },
+  }))
+}
+
+function createRecoveryDisabledFillFacts() {
+  return [
+    ["cg-order", "cg-fill", "5"],
+    ["lpr-order", "lpr-fill", "6"],
+  ].map(([clientOrderId, factId, sequence]) => ({
+    factType: "EXECUTION_FILL_APPLIED",
+    factId,
+    runtimeSessionId: "old",
+    sequence,
+    data: {
+      clientOrderId,
+    },
+  }))
+}
+
 function createRecoveryDisabledSelectionRecords() {
   return [
     {
@@ -123,31 +154,8 @@ function createRecoveryDisabledSelectionRecords() {
       sequence: "2",
       data: {},
     },
-    ...[
-      ["cg-order", "CG_coinGrabber", "cg-intent", "3"],
-      ["lpr-order", "legacy-position-reducer", "lpr-intent", "4"],
-    ].map(([clientOrderId, strategyId, factId, sequence]) => ({
-      factType: "ORDER_SUBMISSION_INTENT",
-      factId,
-      runtimeSessionId: "old",
-      sequence,
-      data: {
-        clientOrderId,
-        strategyId,
-      },
-    })),
-    ...[
-      ["cg-order", "cg-fill", "5"],
-      ["lpr-order", "lpr-fill", "6"],
-    ].map(([clientOrderId, factId, sequence]) => ({
-      factType: "EXECUTION_FILL_APPLIED",
-      factId,
-      runtimeSessionId: "old",
-      sequence,
-      data: {
-        clientOrderId,
-      },
-    })),
+    ...createRecoveryDisabledOrderFacts(),
+    ...createRecoveryDisabledFillFacts(),
     {
       factType: "RECOVERY_CYCLE_COMPLETED",
       factId: "recovery-cycle",
@@ -228,11 +236,17 @@ function createVerifiedOperationalStateStore(records) {
     append: async () => ({ ok: true }),
     verify: async () => ({
       ok: true,
-      data: { valid: true, durableWriteSupported: true },
+      data: {
+        valid: true,
+        durableWriteSupported: true,
+      },
     }),
     readAll: async () => ({
       ok: true,
-      data: { durableWriteSupported: true, records },
+      data: {
+        durableWriteSupported: true,
+        records,
+      },
     }),
   }
 }
