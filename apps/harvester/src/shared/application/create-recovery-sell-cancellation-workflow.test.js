@@ -405,11 +405,12 @@ function createUnknownRecoverySellerRuntimeFixture({
 
 
 function createOpenRecoverySellerRuntimeFixture({
+  canceledStatus = "CANCELED",
   canceledExecutedQuantity = "0",
   strategyId = "RS_recoverySeller",
 } = {}) {
   const orderFixture = createUnknownRecoverySellerOrderFixture({
-    canceledStatus: "CANCELED",
+    canceledStatus,
     canceledExecutedQuantity,
     strategyId,
   })
@@ -1122,6 +1123,7 @@ nodeTest("rejects a broker cancellation response that is not a canonical order",
 
 nodeTest("reconciles a filled aggressive grid SELL without completing a Conservative recovery cycle", async () => {
   const runtimeFixture = createOpenRecoverySellerRuntimeFixture({
+    canceledStatus: "FILLED",
     canceledExecutedQuantity: "10",
     strategyId: "GC-aggressive",
   })
@@ -1161,6 +1163,7 @@ nodeTest("reconciles a filled aggressive grid SELL without completing a Conserva
 
 nodeTest("reconciles a filled Legacy Position Reducer SELL without completing a Conservative recovery cycle", async () => {
   const runtimeFixture = createOpenRecoverySellerRuntimeFixture({
+    canceledStatus: "FILLED",
     canceledExecutedQuantity: "10",
     strategyId: "legacy-position-reducer",
   })
