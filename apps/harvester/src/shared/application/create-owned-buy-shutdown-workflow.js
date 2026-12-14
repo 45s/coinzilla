@@ -102,6 +102,20 @@ function createOwnedOrderReconciliationFailure({ strategyId, unresolvedOrders, a
   return error
 }
 
+function recordOwnedOrderReconciliationAttempt({ attempts, attempt, result, unresolvedOrders } = {}) {
+  attempts.push({
+    attempt,
+    ok: result?.ok === true,
+    error: result?.errors?.[0]?.message ?? null,
+    errorCode: result?.errors?.[0]?.code ?? null,
+    unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
+  })
+}
+
+function isOwnedStrategyReconciled({ result, unresolvedOrders } = {}) {
+  return result?.ok === true && unresolvedOrders.length === 0
+}
+
 async function reconcileOwnedStrategyForShutdown({
   state,
   reconcileOwnedOrders,
@@ -128,14 +142,13 @@ async function reconcileOwnedStrategyForShutdown({
       strategyId,
       symbol,
     })
-    attempts.push({
+    recordOwnedOrderReconciliationAttempt({
+      attempts,
       attempt,
-      ok: result?.ok === true,
-      error: result?.errors?.[0]?.message ?? null,
-      errorCode: result?.errors?.[0]?.code ?? null,
-      unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
+      result,
+      unresolvedOrders,
     })
-    if (result?.ok === true && unresolvedOrders.length === 0) {
+    if (isOwnedStrategyReconciled({ result, unresolvedOrders })) {
       return undefined
     }
   }
