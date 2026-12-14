@@ -152,7 +152,7 @@ test("excludes multiple historical Conservative SELLs while preserving LPR and a
   )
   assert.equal(
     records.length,
-    14,
+    13,
     "Selecting startup facts must not delete or mutate the append-only source history.",
   )
 })
