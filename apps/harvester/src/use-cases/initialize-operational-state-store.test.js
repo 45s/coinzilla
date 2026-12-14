@@ -123,7 +123,10 @@ test("rejects incomplete initialization configuration before acquiring a process
 
 test("returns lock acquisition errors without creating the store", async () => {
   for (const lockResult of [
-    { ok: false, errors: [new Error("lock busy")] },
+    {
+      ok: false,
+      errors: [new Error("lock busy")],
+    },
     { ok: false },
   ]) {
     let created = false

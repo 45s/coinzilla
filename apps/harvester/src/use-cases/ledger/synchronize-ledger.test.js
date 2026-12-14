@@ -304,7 +304,10 @@ it("counts duplicate executions and rejects fills outside the active synchroniza
 
   const invalid = createDependencies({
     synchronizeAccountHistoryUseCase: async ({ fillRepository }) => {
-      await fillRepository.upsert({ canonicalFill: null, environment: "testnet" })
+      await fillRepository.upsert({
+        canonicalFill: null,
+        environment: "testnet",
+      })
       return {
         ok: true,
         data: {},
@@ -374,9 +377,6 @@ it("reports a failed synchronization when durable running-status persistence fai
     getSyncStatus: async () => null,
     listExecutions: async () => [],
   }
-  const dependencies = createDependencies({
-    synchronizeAccountHistoryUseCase: async () => ({ ok: true, data: {} }),
-  })
   const service = createLedgerSynchronization({
     executionRepository,
     orderRepository: {
