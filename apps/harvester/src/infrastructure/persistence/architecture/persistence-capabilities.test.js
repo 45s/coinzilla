@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { it } from "node:test"
-import { assertHarvesterPersistenceCapabilities } from "./persistence-capabilities.js"
+import { assertHarvesterPersistenceCapabilities, HARVESTER_PERSISTENCE_CAPABILITIES } from "./persistence-capabilities.js"
 
 it("accepts SQLite and MongoDB for generic Ledger CRUD requirements", () => {
   for (const providerName of ["sqlite", "mongodb"]) {
@@ -50,7 +50,7 @@ it("keeps the append-only Operational State Store on its verified JSONL durabili
 })
 
 it("does not claim multi-record transactions for the default MongoDB provider", () => {
-  const capabilities = getHarvesterPersistenceProviderCapabilities("mongodb")
+  const capabilities = HARVESTER_PERSISTENCE_CAPABILITIES.mongodb
   assert.equal(capabilities.transactions, false)
   assert.equal(capabilities.atomicWrites, true)
   assert.equal(capabilities.consistentReads, true)

@@ -61,7 +61,7 @@ async function closeDatabase({ database, logger, stage } = {}) {
 /**
  * Drain every projection observer before closing either SQLite connection.
  *
- * @param {{observer?: object, relationalOrderObserver?: object, fillObserver?: object, runtimeErrorObserver?: object, database?: object, relationalDatabase?: object, logger?: object}} input
+ * @param {{observer?: object, legacyObserver?: object, relationalOrderObserver?: object, fillObserver?: object, runtimeErrorObserver?: object, database?: object, relationalDatabase?: object, logger?: object}} input
  * @returns {Promise<Error[]>} Cleanup failures for process shutdown diagnostics.
  */
 export async function closeHarvesterPersistence({
