@@ -686,45 +686,28 @@ function handleRecoverySellCoverageError({
   }
 }
 
-async function auditOwnedSellCoverageAndTerminality({ engine, symbol } = {}) {
-  if (typeof engine.auditShutdownRecoverySellCoverage !== "function") {
-    return {
-      ok: false,
-      errors: [Object.assign(
-        new Error("Conservative recovery SELL coverage audit is unavailable"),
-        { code: "RECOVERY_SELL_COVERAGE_AUDIT_UNAVAILABLE" },
-      )],
-      data: {
-        covered: false,
-        findings: [],
-      },
-    }
+
+function createUnavailableSellAuditResult({ code, message } = {}) {
+  return {
+    ok: false,
+    errors: [Object.assign(new Error(message), { code })],
+    data: {
+      covered: false,
+      findings: [],
+    },
   }
-  if (typeof engine.auditOwnedSellTerminality !== "function") {
-    return {
-      ok: false,
-      errors: [Object.assign(
-        new Error("Cross-strategy owned SELL terminality audit is unavailable"),
-        { code: "OWNED_SELL_TERMINALITY_AUDIT_UNAVAILABLE" },
-      )],
-      data: {
-        covered: false,
-        findings: [],
-      },
-    }
-  }
-  const [coverage, terminality] = await Promise.all([
-    engine.auditShutdownRecoverySellCoverage({ symbols: [symbol] }),
-    engine.auditOwnedSellTerminality({ symbols: [symbol] }),
-  ])
+}
+
+function isSellAuditCovered(result) {
+  return result?.ok === true && result.data?.covered === true
+}
+
+function combineOwnedSellAuditResults({ coverage, terminality, symbol } = {}) {
   const findings = [
     ...(coverage?.data?.findings ?? []),
     ...(terminality?.data?.findings ?? []),
   ]
-  const covered = coverage?.ok === true &&
-    coverage.data?.covered === true &&
-    terminality?.ok === true &&
-    terminality.data?.covered === true
+  const covered = isSellAuditCovered(coverage) && isSellAuditCovered(terminality)
   const errors = [
     ...(coverage?.errors ?? []),
     ...(terminality?.errors ?? []),
@@ -738,6 +721,30 @@ async function auditOwnedSellCoverageAndTerminality({ engine, symbol } = {}) {
       symbols: [symbol],
     },
   }
+}
+
+async function auditOwnedSellCoverageAndTerminality({ engine, symbol } = {}) {
+  if (typeof engine.auditShutdownRecoverySellCoverage !== "function") {
+    return createUnavailableSellAuditResult({
+      code: "RECOVERY_SELL_COVERAGE_AUDIT_UNAVAILABLE",
+      message: "Conservative recovery SELL coverage audit is unavailable",
+    })
+  }
+  if (typeof engine.auditOwnedSellTerminality !== "function") {
+    return createUnavailableSellAuditResult({
+      code: "OWNED_SELL_TERMINALITY_AUDIT_UNAVAILABLE",
+      message: "Cross-strategy owned SELL terminality audit is unavailable",
+    })
+  }
+  const [coverage, terminality] = await Promise.all([
+    engine.auditShutdownRecoverySellCoverage({ symbols: [symbol] }),
+    engine.auditOwnedSellTerminality({ symbols: [symbol] }),
+  ])
+  return combineOwnedSellAuditResults({
+    coverage,
+    terminality,
+    symbol,
+  })
 }
 
 async function auditRecoverySellCoverage({
