@@ -4,8 +4,8 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { gunzipSync } from "node:zlib"
+import { createHarvesterArchiveDirectoryName } from "./archive-metadata.js"
 import {
-  createHarvesterArchiveDirectoryName,
   runHarvesterArchivePush,
 } from "./archive-testnet-session.js"
 
