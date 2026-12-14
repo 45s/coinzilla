@@ -112,7 +112,7 @@ test("selects CG and LPR markets independently while preserving strategy-owned p
   }, "Resolved market-price diagnostics must retain the explicit execution owner for each market.")
 })
 
-test("recovery master OFF removes configured LPR routes without disabling Conservative execution", async () => {
+test("keeps explicitly enabled LPR routes when process-restart recovery is disabled", async () => {
   const cfg = {
     ...config({ enabledSymbols: ["BTCUSDT"] }),
     components: {
@@ -134,38 +134,32 @@ test("recovery master OFF removes configured LPR routes without disabling Conser
     cfg,
     env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
   })
+  const executionRoutes = [
+    { strategyId: "CG_coinGrabber", symbol: "BTCUSDT" },
+    { strategyId: "legacy-position-reducer", symbol: "ETHUSDT" },
+  ]
   const result = await resolveHarvesterOptions({
     ...fixture.input,
     executionSymbols: ["BTCUSDT", "ETHUSDT"],
-    executionRoutes: [
-      {
-        strategyId: "CG_coinGrabber",
-        symbol: "BTCUSDT",
-      },
-      {
-        strategyId: "legacy-position-reducer",
-        symbol: "ETHUSDT",
-      },
-    ],
+    executionRoutes,
   })
 
   assert.deepEqual(Object.keys(result.appConfig.strategies.CG_coinGrabber.pairs), ["BTCUSDT"],
-    "The enabled Conservative market must remain configured.")
-  assert.equal(result.appConfig.strategies["legacy-position-reducer"].enabled, false,
-    "The recovery master switch must override the statically enabled LPR strategy.")
-  assert.deepEqual(result.appConfig.strategies["legacy-position-reducer"].pairs, {},
-    "Disabled recovery must not retain any executable LPR pair.")
-  assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), [],
-    "No Legacy Position Reducer pairs may reach runtime composition while recovery is disabled.")
-  assert.deepEqual(result.executionRoutes, [{
-    strategyId: "CG_coinGrabber",
-    symbol: "BTCUSDT",
-  }], "LPR execution routes must be removed while the Conservative route remains.")
-  assert.deepEqual(result.executionSymbols, ["BTCUSDT"],
-    "Only current-session Conservative markets may remain in the execution symbol list.")
+    "Conservative configuration must remain unchanged.")
+  assert.equal(result.appConfig.strategies["legacy-position-reducer"].enabled, true,
+    "Process-restart recovery must not override the independent LPR enable key.")
+  assert.deepEqual(Object.keys(result.appConfig.strategies["legacy-position-reducer"].pairs), ["ETHUSDT"],
+    "An enabled LPR market must remain configured when process-restart recovery is off.")
+  assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), ["ETHUSDT"],
+    "The explicitly routed LPR market must reach runtime composition.")
+  assert.deepEqual(result.executionRoutes, executionRoutes,
+    "Process-restart recovery must not filter strategy-owned execution routes.")
+  assert.deepEqual(result.executionSymbols, ["BTCUSDT", "ETHUSDT"],
+    "The provider must retain both enabled strategy markets.")
   assert.deepEqual(result.marketPriceStrategyIds, {
     BTCUSDT: "CG_coinGrabber",
-  }, "Market ownership diagnostics must not expose a disabled LPR route.")
+    ETHUSDT: "legacy-position-reducer",
+  }, "Market ownership must preserve the strategy owner for both markets.")
 })
 
 test("rejects conflicting volatility settings for a market routed to CG and LPR", async () => {
