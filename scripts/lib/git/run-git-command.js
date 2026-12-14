@@ -16,6 +16,7 @@ import { execFileSync } from "node:child_process";
  * @param {string[]} options.args
  * @param {typeof execFileSync} [options.execFileSyncImpl]
  * @param {import("node:child_process").StdioOptions} [options.stdio]
+ * @param {number} [options.maxBuffer]
  * @param {boolean} [options.windowsHide]
  * @returns {GitCommandResult}
  */
@@ -24,6 +25,7 @@ export function runGitCommand({
   args,
   execFileSyncImpl = execFileSync,
   stdio = ["ignore", "pipe", "pipe"],
+  maxBuffer,
   windowsHide = false,
 }) {
   try {
@@ -31,6 +33,7 @@ export function runGitCommand({
       cwd,
       encoding: "utf8",
       stdio,
+      ...(maxBuffer === undefined ? {} : { maxBuffer }),
       ...(windowsHide ? { windowsHide: true } : {}),
     });
 
