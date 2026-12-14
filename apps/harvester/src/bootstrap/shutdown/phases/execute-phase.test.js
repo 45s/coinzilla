@@ -221,6 +221,36 @@ test("reports an existing phase operation as pending with its original timeout a
 })
 
 
+test("runs a phase without a timeout when the timeout is explicitly disabled", async () => {
+  const records = []
+  let timeoutScheduled = false
+  const result = await executePhaseOperation({
+    ...createPhaseDependencies({
+      logPhase: (record) => records.push(record),
+    }),
+    phase: "JOURNAL_FLUSH",
+    timeoutMs: null,
+    setTimeoutFn: () => {
+      timeoutScheduled = true
+      throw new Error("A disabled timeout must not schedule a timer.")
+    },
+    operation: async () => ({
+      ok: true,
+      flushed: true,
+    }),
+  })
+
+  assert.deepEqual(result, {
+    ok: true,
+    flushed: true,
+  })
+  assert.equal(timeoutScheduled, false, "A phase with timeoutMs=null must not schedule a timer.")
+  assert.deepEqual(
+    records.map(({ status }) => status),
+    ["STARTED", "COMPLETED"],
+  )
+})
+
 test("classifies structured and array phase failures without misclassifying successful or empty results", () => {
   assert.equal(isPhaseFailureResult({ ok: false }), true, "An explicit failed phase result must be classified as a failure.")
   assert.equal(isPhaseFailureResult([new Error("phase failure")]), true, "A non-empty array of phase outcomes must be classified as a failure.")

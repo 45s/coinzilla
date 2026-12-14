@@ -187,7 +187,9 @@
 .workspace-header {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 20;
+  isolation: isolate;
+  pointer-events: auto;
 }
 
 .topbar {
@@ -397,10 +399,12 @@
   display: flex;
   gap: 26px;
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   padding: 0 34px;
   border-bottom: 1px solid var(--line);
   background: var(--panel-bg);
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
 
 .section-nav-item {
@@ -478,10 +482,12 @@
   display: flex;
   gap: 20px;
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   padding: 0 34px;
   border-bottom: 1px solid var(--line);
   background: var(--panel-bg, #fff);
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
 
 .context-subnav-item {
@@ -607,7 +613,9 @@
   margin-left: 18px;
   gap: 4px;
   overflow-x: auto;
-  scrollbar-width: thin;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
 
 .nav-item {
