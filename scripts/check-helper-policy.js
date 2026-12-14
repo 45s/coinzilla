@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { execFileSync } from "node:child_process"
+import { runGitCommand } from "./lib/git/run-git-command.js"
 
 const IGNORED_DIRECTORIES = new Set([
   "node_modules",
@@ -285,14 +285,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const baseSha = process.argv.find((argument) => /^[a-f0-9]{40}$/.test(argument))
   let changedPaths = []
   if (changedNames && baseSha) {
-    const diffOutput = execFileSync(
-      "git",
-      ["diff", "--name-only", `${baseSha}..HEAD`],
-      {
-        cwd: root,
-        encoding: "utf8",
-      },
-    )
+    const gitResult = runGitCommand({
+      cwd: root,
+      args: ["diff", "--name-only", `${baseSha}..HEAD`],
+    })
+    if (gitResult.error) {
+      throw gitResult.error
+    }
+    const diffOutput = gitResult.stdout
     changedPaths = diffOutput.split(/\r?\n/).filter(Boolean)
   }
   let violations = findHelperPolicyViolations(root)
