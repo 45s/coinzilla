@@ -1,9 +1,47 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { signal } from '@angular/core';
+
+import { ExchangesApi } from '../exchanges/api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LedgerComponent } from './page';
+
+
+const exchangeAccountsApi = {
+  accounts: signal([{
+    providerInstanceId: 'binance-primary',
+    providerType: 'binance',
+    accountId: 'account-one',
+    environment: 'testnet' as const,
+    connected: true,
+    accountSnapshot: {
+      sourceTime: '2026-12-14T12:00:00.000Z',
+      balances: [
+        {
+          asset: { code: 'USDT' },
+          free: { amount: '100.25' },
+          locked: { amount: '10.00' },
+          total: { amount: '110.25' },
+        },
+        {
+          asset: { code: 'DOGE' },
+          free: { amount: '250' },
+          locked: { amount: '0' },
+          total: { amount: '250' },
+        },
+      ],
+    },
+    openOrders: [],
+    errors: {},
+  }]),
+  liveStatus: signal('live'),
+  loading: signal(false),
+  errorMessage: signal(null),
+  lastUpdated: signal('2026-12-14T12:00:00.000Z'),
+  connect: vi.fn(() => () => {}),
+};
 
 const scope = {
   providerType: 'binance',
@@ -107,6 +145,7 @@ describe('LedgerComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: ExchangesApi, useValue: exchangeAccountsApi },
       ],
     }).compileComponents();
 
@@ -152,6 +191,45 @@ describe('LedgerComponent', () => {
     expect(rendered).toContain('BUY executions');
     expect(rendered).toContain('SELL executions');
     expect(rendered).not.toContain('DEMO');
+  });
+
+
+  it('separates persisted MongoDB positions from current Binance Spot balances', async () => {
+    fixture.detectChanges();
+    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+      ok: true,
+      data: createSnapshot(),
+    });
+    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
+      ok: true,
+      data: [{ environment: 'testnet', providerIdentity: scope, status: null }],
+    });
+    flushStorageStatus(http);
+    await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const mongoTab = Array.from(root.querySelectorAll('[role="tab"]'))
+      .find((tab) => tab.textContent?.includes('MongoDB Positions')) as HTMLButtonElement;
+    const binanceTab = Array.from(root.querySelectorAll('[role="tab"]'))
+      .find((tab) => tab.textContent?.trim() === 'Binance') as HTMLButtonElement;
+
+    expect(mongoTab).toBeDefined();
+    expect(mongoTab.getAttribute('aria-selected')).toBe('true');
+    expect(binanceTab).toBeDefined();
+    expect(root.textContent).toContain('Remaining cost basis');
+
+    binanceTab.click();
+    fixture.detectChanges();
+
+    const rendered = root.textContent ?? '';
+    expect(binanceTab.getAttribute('aria-selected')).toBe('true');
+    expect(rendered).toContain('Binance Spot balances');
+    expect(rendered).toContain('USDT');
+    expect(rendered).toContain('100.25');
+    expect(rendered).toContain('110.25');
+    expect(rendered).toContain('DOGE');
+    expect(rendered).not.toContain('MongoDB storage');
   });
 
   it('starts a one-shot sync and displays the returned account status', async () => {
@@ -256,7 +334,7 @@ describe('Ledger empty MongoDB state', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [LedgerComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: ExchangesApi, useValue: exchangeAccountsApi }],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(LedgerComponent);
