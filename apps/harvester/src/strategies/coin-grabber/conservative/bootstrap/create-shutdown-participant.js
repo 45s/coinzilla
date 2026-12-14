@@ -723,11 +723,38 @@ function combineOwnedSellAuditResults({ coverage, terminality, symbol } = {}) {
   }
 }
 
+function getShutdownOrderEvidenceSignature({ engine, symbol } = {}) {
+  if (typeof engine.getOrders !== "function") {
+    return null
+  }
+  const evidence = engine.getOrders()
+    .filter((order) => order.market?.symbol === symbol)
+    .map((order) => [
+      order.clientOrderId ?? null,
+      order.brokerOrderId ?? null,
+      order.side ?? null,
+      order.status ?? null,
+      order.executedQuantity?.amount ?? order.executedQuantity ?? null,
+      order.remainingQuantity?.amount ?? order.remainingQuantity ?? null,
+    ])
+    .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
+  return JSON.stringify(evidence)
+}
+
 async function auditOwnedSellCoverageAndTerminality({
   engine,
   symbol,
   recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
 } = {}) {
+  const currentEvidenceSignature = getShutdownOrderEvidenceSignature({
+    engine,
+    symbol,
+  })
+  if (recoverySellCoverageProvenSymbols.has(symbol) &&
+      currentEvidenceSignature !== recoverySellCoverageEvidenceSignatures.get(symbol)) {
+    recoverySellCoverageProvenSymbols.delete(symbol)
+  }
   if (!recoverySellCoverageProvenSymbols.has(symbol)) {
     if (typeof engine.auditShutdownRecoverySellCoverage !== "function") {
       return createUnavailableSellAuditResult({
@@ -776,6 +803,12 @@ async function auditOwnedSellCoverageAndTerminality({
   const terminality = await engine.auditOwnedSellTerminality({
     symbols: [symbol],
   })
+  if (isSellAuditCovered(terminality)) {
+    recoverySellCoverageEvidenceSignatures.set(
+      symbol,
+      getShutdownOrderEvidenceSignature({ engine, symbol }),
+    )
+  }
   return {
     ...terminality,
     data: {
@@ -790,6 +823,7 @@ async function auditRecoverySellCoverage({
   symbol,
   blockers,
   recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
   signal,
   stageDiagnostics,
 } = {}) {
@@ -814,6 +848,7 @@ async function auditRecoverySellCoverage({
         engine,
         symbol,
         recoverySellCoverageProvenSymbols,
+        recoverySellCoverageEvidenceSignatures,
       }),
       signal,
     })
@@ -953,6 +988,7 @@ async function secureMarket({
   symbol,
   initialDrainBlockers,
   recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
   signal,
   stageDiagnostics,
 } = {}) {
@@ -982,6 +1018,7 @@ async function secureMarket({
     symbol,
     blockers,
     recoverySellCoverageProvenSymbols,
+    recoverySellCoverageEvidenceSignatures,
     signal,
     stageDiagnostics,
   })
@@ -1049,6 +1086,7 @@ async function secureUnsafeMarket({
   symbol,
   initialDrainBlockers,
   recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
   signal,
   stageDiagnostics,
 } = {}) {
@@ -1063,6 +1101,7 @@ async function secureUnsafeMarket({
       symbol,
       initialDrainBlockers,
       recoverySellCoverageProvenSymbols,
+      recoverySellCoverageEvidenceSignatures,
       signal,
       stageDiagnostics,
     })
@@ -1094,6 +1133,7 @@ async function secureUnsafeMarkets({
   logger,
   initialDrainBlockers,
   recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
   forceAllMarkets = false,
   signal,
   stageDiagnostics,
@@ -1110,6 +1150,7 @@ async function secureUnsafeMarkets({
     symbol,
     initialDrainBlockers,
     recoverySellCoverageProvenSymbols,
+    recoverySellCoverageEvidenceSignatures,
     signal,
     stageDiagnostics,
   })))
@@ -1169,6 +1210,7 @@ async function waitForConservativeMarkets({
   getShutdownBlockers,
   logger,
   recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
   signal,
   stageDiagnostics = new Map(),
 } = {}) {
@@ -1194,6 +1236,7 @@ async function waitForConservativeMarkets({
       initialDrainBlockers,
       forceAllMarkets: initialCancellationBlockers.length > 0,
       recoverySellCoverageProvenSymbols,
+      recoverySellCoverageEvidenceSignatures,
       signal,
       stageDiagnostics,
     })
@@ -1224,6 +1267,7 @@ function createWaitUntilSafe({
   getShutdownBlockers,
   logger,
   recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
   stageDiagnostics,
 } = {}) {
   return async function waitUntilSafe({ signal } = {}) {
@@ -1317,6 +1361,7 @@ export function createConservativeShutdownParticipant({
   }
   const stageDiagnostics = new Map()
   const recoverySellCoverageProvenSymbols = new Set()
+  const recoverySellCoverageEvidenceSignatures = new Map()
   return Object.freeze({
     strategyId: StrategyId.COIN_GRABBER,
     beginShutdown: () => engine.beginShutdown(),
@@ -1327,6 +1372,7 @@ export function createConservativeShutdownParticipant({
       getShutdownBlockers,
       logger,
       recoverySellCoverageProvenSymbols,
+      recoverySellCoverageEvidenceSignatures,
       stageDiagnostics,
     }),
     isSafeToShutdown: () => engine.getShutdownSafetySnapshot().markets
