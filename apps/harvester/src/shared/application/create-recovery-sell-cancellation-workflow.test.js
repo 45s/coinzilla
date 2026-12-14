@@ -684,6 +684,7 @@ nodeTest("publishes successful completion after a fully filled Recovery SELL is 
   const orderFixture = createUnknownRecoverySellerOrderFixture({
     canceledStatus: "FILLED",
     canceledExecutedQuantity: "10",
+    strategyId: "CG_coinGrabber",
   })
   const runtimeFixture = createUnknownRecoverySellerRuntimeFixture({
     orderFixture,
@@ -901,6 +902,7 @@ nodeTest("fails closed when terminal FILLED SELL execution cannot be reconciled"
   const orderFixture = createUnknownRecoverySellerOrderFixture({
     canceledStatus: "FILLED",
     canceledExecutedQuantity: "10",
+    strategyId: "CG_coinGrabber",
   })
   const fixture = createUnknownRecoverySellerRuntimeFixture({ orderFixture })
   Object.assign(fixture.state, {
