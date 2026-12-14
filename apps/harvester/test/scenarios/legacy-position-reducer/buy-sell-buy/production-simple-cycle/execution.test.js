@@ -36,6 +36,7 @@ test("RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-
     "The mixed SELL accounting projections must commit only after the durable reconciliation fact.",
   )
   for (const assertionName of [
+    "outer user-data handler refreshes account custody and submits recovery SELL",
     "BUY and SELL terminal updates enter the production user-data event workflow",
     "all broker interactions use the deterministic offline broker port",
     "the event workflow does not request an emergency pause",

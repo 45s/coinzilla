@@ -7,6 +7,10 @@
 
 ## Current priorities
 
+### P0 — LPR BUY-fill to recovery SELL evaluation (active 2026-12-14)
+
+Issue [#2147](https://github.com/45s/coinzilla/issues/2147) tracks an LPR scenario-boundary gap, not a missing production dispatch: the canonical RS-005-016 executor called `makeOrderEventWorkflow` directly and manually dispatched the next market transition, bypassing the production `createUserDataEventHandler` that consumes `reevaluate: true`, refreshes account custody, and invokes `tradingEngine.evaluateLatest`. The scenario must exercise that outer production handler, prove account refresh precedes evaluation, and assert the recovery SELL is submitted without manual follow-up dispatch. Keep one-active-SELL-per-Position, profitability, ownership, reservations, and reconciliation safeguards intact. Offline tests only; no exchange operations.
+
 ### P0 — terminal proof for every owned order at process shutdown (active 2026-12-14)
 
 The December 13 TESTNET evidence is tracked in [#2123](https://github.com/45s/coinzilla/issues/2123): runtime `b524b547-5c62-4145-97e4-ff414dc3e6fa`, PID `16232`, source commit `c6ec55acc11f9e57de8744911dbcecb89a322220`. LINK BUY `631080` / client `f28f7d8534d34810bc8e2738e0a4dabe` and ADA BUY `202333` / client `b9e02b49f8fe4272b5e7fcb482e22703` were last recorded OPEN; cancellation was requested for LINK at `2026-12-13T21:12:17.339Z`. The capture ends during `STRATEGY_SHUTDOWN_SAFETY`; final exchange states and process exit are UNKNOWN. Missing capture evidence is not proof that the process exited with orders open.
