@@ -248,7 +248,7 @@ test("does not skip owned-order terminality when strategy trading is disabled", 
   await assert.rejects(
     proveStrategySafety(context),
     (error) => {
-      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
       assert.equal(error.unresolvedOrders[0].clientOrderId, order.clientOrderId)
       return true
     },
@@ -386,7 +386,7 @@ test("does not downgrade a failed final cancellation sweep to successful shutdow
   await assert.rejects(
     proveStrategySafety(context),
     (error) => {
-      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
       assert.ok(error.message.includes("CANCELLATION_OUTCOME_UNKNOWN"))
       assert.deepEqual(error.unresolvedOrders, [{
         clientOrderId: "unknown-sell",
@@ -532,7 +532,7 @@ test("retains unresolved order identity after an incomplete shutdown and retries
 
   await assert.rejects(
     proveStrategySafety(context),
-    (error) => error.code === "FINAL_OWNED_ORDER_SWEEP_FAILED",
+    (error) => error.code === "UNRESOLVED_OWNED_ORDERS_REMAIN",
   )
   assert.equal(context.tradingEngine.getOrders()[0].clientOrderId, "retry-owned-buy")
   assert.equal(order.status, "OPEN")
@@ -571,7 +571,7 @@ test("attempts every owned-order cancellation and reconciliation operation even 
   await assert.rejects(
     proveStrategySafety(context),
     (error) => {
-      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
       assert.deepEqual(error.unresolvedOrders, [{
         clientOrderId: "unresolved-buy",
         brokerOrderId: "exchange-buy-1",
