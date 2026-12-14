@@ -49,17 +49,53 @@ function createFakeEngineState({ symbols = ["DOGEUSDT", "SOLUSDT"] } = {}) {
   }
 }
 
-function createFakeEngineOrderOperations({ calls } = {}) {
-  const orderOperationInputs = []
+
+function getFakeOwnedStrategyIds({ engine, options, side } = {}) {
+  const orders = engine.getOrders().filter((order) =>
+    (side === undefined || order.side === side) &&
+    (options.symbol === undefined || order.market?.symbol === options.symbol) &&
+    !["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status))
+  return [...new Set(orders.map((order) => engine.getOrderOwnership({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })?.strategyId).filter((strategyId) =>
+    typeof strategyId === "string" &&
+    (options.strategyId === undefined || strategyId === options.strategyId)))]
+}
+
+async function runFakeOwnerOperations({ strategyIds, operation } = {}) {
+  const results = []
+  for (const strategyId of strategyIds) {
+    results.push(await operation(strategyId))
+  }
+  return results.some((result) => result?.ok === false)
+    ? {
+      ok: false,
+      errors: results.flatMap((result) => result.errors ?? []),
+    }
+    : { ok: true }
+}
+
+
+function createFakeOwnedOrderCancellationOperations({ calls, orderOperationInputs } = {}) {
   return {
-    orderOperationInputs,
     async cancelOwnedBuyOrdersForShutdown(options = {}) {
       orderOperationInputs.push({
         operation: "cancel",
         ...options,
       })
-      const scope = options.symbol ? options.symbol : "all"
-      calls.push(`cancel:${scope}`)
+      calls.push(`cancel:${options.symbol ?? "all"}`)
+      for (const order of this.getOrders()) {
+        const ownership = this.getOrderOwnership({
+          clientOrderId: order.clientOrderId,
+          brokerOrderId: order.brokerOrderId,
+        })
+        if (order.side === "BUY" &&
+            ownership?.strategyId === options.strategyId &&
+            (options.symbol === undefined || order.market?.symbol === options.symbol)) {
+          order.status = "CANCELED"
+        }
+      }
       return { ok: true }
     },
     async reconcileOwnedOrders(options = {}) {
@@ -68,6 +104,52 @@ function createFakeEngineOrderOperations({ calls } = {}) {
         ...options,
       })
       calls.push(`reconcile:${options.symbol}`)
+      return { ok: true }
+    },
+  }
+}
+
+function createFakeOwnerWideShutdownOperations() {
+  return {
+    async cancelOwnedBuysForShutdown(options = {}) {
+      const engine = this
+      const strategyIds = getFakeOwnedStrategyIds({
+        engine,
+        options,
+        side: "BUY",
+      })
+      return runFakeOwnerOperations({
+        strategyIds,
+        operation: (strategyId) => engine.cancelOwnedBuyOrdersForShutdown({
+          ...options,
+          strategyId,
+        }),
+      })
+    },
+    async reconcileOwnedOrdersForShutdown(options = {}) {
+      const engine = this
+      const strategyIds = getFakeOwnedStrategyIds({
+        engine,
+        options,
+      })
+      return runFakeOwnerOperations({
+        strategyIds,
+        operation: (strategyId) => engine.reconcileOwnedOrders({
+          ...(options.symbol === undefined ? {} : { symbol: options.symbol }),
+          strategyId,
+        }),
+      })
+    },
+  }
+}
+
+function createFakeEngineOrderOperations({ calls } = {}) {
+  const orderOperationInputs = []
+  const engine = {
+    orderOperationInputs,
+    getOrders: () => [],
+    getOrderOwnership: () => undefined,
+    async cancelOwnedSellsForShutdown() {
       return { ok: true }
     },
     async reconcileRecoverySellsForShutdown({ symbols } = {}) {
@@ -84,7 +166,23 @@ function createFakeEngineOrderOperations({ calls } = {}) {
         },
       }
     },
+    async auditOwnedSellTerminality({ symbols } = {}) {
+      calls.push(`terminality:${symbols[0]}`)
+      return {
+        ok: true,
+        data: {
+          covered: true,
+          findings: [],
+        },
+      }
+    },
+    ...createFakeOwnedOrderCancellationOperations({
+      calls,
+      orderOperationInputs,
+    }),
+    ...createFakeOwnerWideShutdownOperations(),
   }
+  return engine
 }
 
 function getFakeExternalBlockerReasons(externalBlockers = []) {
@@ -129,9 +227,19 @@ function getFakeSafetyAuditBlockers({
   return blockers
 }
 
-function createFakeEngineSafetyOperations({ calls, unsafeSymbols, onAudit, markets, state, invalidate, snapshot } = {}) {
+function createFakeEngineSafetyOperations({ calls,
+  unsafeSymbols,
+  onAudit,
+  markets,
+  state,
+  invalidate,
+  snapshot } = {}) {
   return {
-    async auditShutdownSafety({ symbol, reconciliationComplete, journalDurable, coverageResult, externalBlockers }) {
+    async auditShutdownSafety({ symbol,
+      reconciliationComplete,
+      journalDurable,
+      coverageResult,
+      externalBlockers }) {
       calls.push(`audit:${symbol}`)
       const blockers = getFakeSafetyAuditBlockers({
         symbol,
@@ -159,8 +267,14 @@ function createFakeEngineSafetyOperations({ calls, unsafeSymbols, onAudit, marke
     },
   }
 }
-function createFakeEngine({ calls = [], unsafeSymbols = [], onAudit, symbols } = {}) {
-  const { markets, state, snapshot, invalidate } = createFakeEngineState({ symbols })
+function createFakeEngine({ calls = [],
+  unsafeSymbols = [],
+  onAudit,
+  symbols } = {}) {
+  const { markets,
+    state,
+    snapshot,
+    invalidate } = createFakeEngineState({ symbols })
   return {
     beginShutdown() {
       calls.push("buy-gate")
@@ -185,7 +299,9 @@ function createFakeEngine({ calls = [], unsafeSymbols = [], onAudit, symbols } =
   }
 }
 
-function createParticipant({ engine, calls = [], eventPublisher } = {}) {
+function createParticipant({ engine,
+  calls = [],
+  eventPublisher } = {}) {
   return createConservativeShutdownParticipant({
     engine,
     eventPublisher: eventPublisher ?? {
@@ -207,6 +323,14 @@ function createParticipant({ engine, calls = [], eventPublisher } = {}) {
 test("activates the BUY gate and starts owned BUY cancellation before draining user data", async () => {
   const calls = []
   const engine = createFakeEngine({ calls })
+  const orders = ["DOGEUSDT", "SOLUSDT"].map((symbol) => ({
+    clientOrderId: `conservative-buy-${symbol}`,
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol },
+  }))
+  engine.getOrders = () => orders
+  engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
   const participant = createParticipant({ engine,
     calls })
 
@@ -247,11 +371,54 @@ test("activates the BUY gate and starts owned BUY cancellation before draining u
       `Each market must receive a final recovery SELL coverage audit: ${symbol}`,
     )
     assert.ok(
-      calls.indexOf(`reconcile:${symbol}`) < calls.indexOf(`cancel:${symbol}`) &&
-        calls.lastIndexOf(`cancel:${symbol}`) < calls.lastIndexOf(`reconcile:${symbol}`),
-      `Owned BUY cancellation must remain between the initial and final reconciliation passes: ${symbol}`,
+      calls.indexOf("cancel:all") < calls.indexOf(`reconcile:${symbol}`),
+      `The global owner-scoped BUY cancellation must complete before market reconciliation: ${symbol}`,
     )
   }
+  assert.equal(orders.every((order) => order.status === "CANCELED"), true)
+})
+
+test("invalidates recovery coverage when a late BUY fill races owned SELL cancellation", async () => {
+  const calls = []
+  const engine = createFakeEngine({ calls })
+  const buyOrder = {
+    clientOrderId: "late-buy-fill",
+    brokerOrderId: "broker-late-buy-fill",
+    side: "BUY",
+    status: "CANCELED",
+    executedQuantity: { amount: "0" },
+    remainingQuantity: { amount: "1" },
+    market: { symbol: "DOGEUSDT" },
+  }
+  engine.getOrders = () => [buyOrder]
+  engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
+  engine.cancelOwnedSellsForShutdown = async () => {
+    buyOrder.status = "FILLED"
+    buyOrder.executedQuantity = { amount: "1" }
+    buyOrder.remainingQuantity = { amount: "0" }
+    return { ok: true }
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
+
+  participant.beginShutdown()
+  await assert.rejects(
+    participant.waitUntilSafe(),
+    (error) => {
+      const market = getShutdownDiagnosticMarket({
+        error,
+        symbol: "DOGEUSDT",
+      })
+      assert.ok(hasShutdownBlockerContaining({
+        market,
+        text: "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
+      }))
+      assert.equal(participant.isSafeToShutdown(), false)
+      return true
+    },
+  )
 })
 
 test("keeps each market safety marker independent and blocks the strategy while one market is unsafe", async () => {
@@ -326,12 +493,35 @@ test("does not mark a market safe when Journal durability cannot be proven", asy
   }
 })
 
+
+test("fails closed when the Journal flush capability is unavailable", async () => {
+  const calls = []
+  const participant = createParticipant({
+    engine: createFakeEngine({ calls }),
+    calls,
+    eventPublisher: {},
+  })
+
+  participant.beginShutdown()
+  await assert.rejects(
+    participant.waitUntilSafe(),
+    /JOURNAL_FLUSH_UNAVAILABLE/,
+    "A missing Journal flush capability cannot be treated as durable.",
+  )
+
+  for (const market of participant.getSafetySnapshot().markets) {
+    assert.equal(market.status, "UNSAFE")
+    assert.ok(market.blockers.includes("JOURNAL_FLUSH_UNAVAILABLE"))
+  }
+})
+
 test("rechecks a market immediately when late evidence invalidates it during another market audit", async () => {
   const calls = []
   let invalidated = false
   const engine = createFakeEngine({
     calls,
-    onAudit: ({ symbol, invalidate }) => {
+    onAudit: ({ symbol,
+      invalidate }) => {
       if (symbol === "SOLUSDT" && !invalidated) {
         invalidated = true
         invalidate("DOGEUSDT")
@@ -360,11 +550,13 @@ test("rechecks a market immediately when late evidence invalidates it during ano
   )
 })
 
-function getMarketBlockersFromShutdownError({ error, symbol } = {}) {
+function getMarketBlockersFromShutdownError({ error,
+  symbol } = {}) {
   return error?.shutdownDiagnostics?.markets?.find((entry) => entry.symbol === symbol)?.blockers ?? []
 }
 
-function hasBlockerContaining({ blockers, fragment } = {}) {
+function hasBlockerContaining({ blockers,
+  fragment } = {}) {
   return blockers.some((blocker) => blocker.includes(fragment))
 }
 
@@ -396,7 +588,8 @@ function assertMarketPriceRefreshTimeoutBlockers({ error } = {}) {
   return true
 }
 
-function hasBlockerWithPrefix({ blockers, prefix } = {}) {
+function hasBlockerWithPrefix({ blockers,
+  prefix } = {}) {
   return blockers.some((blocker) => blocker.startsWith(prefix))
 }
 
@@ -455,12 +648,14 @@ test("keeps recovery-input failures separate from owned order and fill reconcili
   )
 })
 
-function countRecoveryInputCalls({ calls, symbol } = {}) {
+function countRecoveryInputCalls({ calls,
+  symbol } = {}) {
   const expectedCall = `recovery-input:${symbol}`
   return calls.filter((call) => call === expectedCall).length
 }
 
-function assertFourMarketRecoveryInputBlockers({ error, symbols } = {}) {
+function assertFourMarketRecoveryInputBlockers({ error,
+  symbols } = {}) {
   const diagnostics = error?.shutdownDiagnostics?.markets ?? []
   assert.deepEqual(
     diagnostics.map(({ symbol }) => symbol),
@@ -657,7 +852,8 @@ test("waits for a fresh market-price event before retrying shutdown recovery inp
     }
     return { ok: true }
   }
-  engine.waitForFreshMarketPrice = async ({ symbol, timeoutMs } = {}) => {
+  engine.waitForFreshMarketPrice = async ({ symbol,
+    timeoutMs } = {}) => {
     calls.push(`wait-price:${symbol}`)
     assert.equal(timeoutMs, 5000, "The wait must use the established five-second market-price freshness bound.")
     return {
@@ -780,6 +976,36 @@ test("rechecks recovery safety when the refreshed price becomes stale before rec
   assert.equal(refreshAttempts, 1, "A market may receive only one bounded refresh wait per safety attempt.")
 })
 
+
+
+function getShutdownDiagnosticMarket({ error, symbol } = {}) {
+  return error.shutdownDiagnostics.markets.find((market) => market.symbol === symbol)
+}
+
+function hasShutdownBlockerContaining({ market, text } = {}) {
+  return market?.blockers.some((blocker) => blocker.includes(text)) === true
+}
+
+function createPreviouslySafeDrainFailureAudit({ calls, market } = {}) {
+  return async ({ symbol, reconciliationComplete, externalBlockers }) => {
+    calls.push(`audit:${symbol}`)
+    const blockers = [...externalBlockers]
+    if (!reconciliationComplete) {
+      blockers.push("ORDER_OR_FILL_RECONCILIATION_INCOMPLETE")
+    }
+    market.status = blockers.length === 0 ? "SAFE_TO_SHUTDOWN" : "UNSAFE"
+    market.blockers = blockers
+    market.revision += 1
+    return {
+      ok: true,
+      data: {
+        markets: [market],
+        revision: market.revision,
+      },
+    }
+  }
+}
+
 function createPreviouslySafeDrainFailureEngine({ calls } = {}) {
   const market = {
     symbol: "DOGEUSDT",
@@ -796,7 +1022,15 @@ function createPreviouslySafeDrainFailureEngine({ calls } = {}) {
       calls.push("cancel:all")
       return { ok: true }
     },
+    async cancelOwnedBuysForShutdown() {
+      calls.push("cancel:all")
+      return { ok: true }
+    },
     async reconcileOwnedOrders() {
+      calls.push("reconcile")
+      return { ok: true }
+    },
+    async reconcileOwnedOrdersForShutdown() {
       calls.push("reconcile")
       return { ok: true }
     },
@@ -813,23 +1047,10 @@ function createPreviouslySafeDrainFailureEngine({ calls } = {}) {
         },
       }
     },
-    async auditShutdownSafety({ symbol, reconciliationComplete, externalBlockers }) {
-      calls.push(`audit:${symbol}`)
-      const blockers = [...externalBlockers]
-      if (!reconciliationComplete) {
-        blockers.push("ORDER_OR_FILL_RECONCILIATION_INCOMPLETE")
-      }
-      market.status = blockers.length === 0 ? "SAFE_TO_SHUTDOWN" : "UNSAFE"
-      market.blockers = blockers
-      market.revision += 1
-      return {
-        ok: true,
-        data: {
-          markets: [market],
-          revision: market.revision,
-        },
-      }
-    },
+    auditShutdownSafety: createPreviouslySafeDrainFailureAudit({
+      calls,
+      market,
+    }),
     getShutdownSafetySnapshot() {
       return {
         markets: [market],
@@ -946,6 +1167,14 @@ test("waits for the serialized engine shutdown barrier before cancelling owned B
     await shutdownGate
     calls.push("shutdown-gate-ready")
   }
+  const buyOrder = {
+    clientOrderId: "shutdown-gate-buy",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "DOGEUSDT" },
+  }
+  engine.getOrders = () => [buyOrder]
+  engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
   const participant = createParticipant({
     engine,
     calls,
@@ -983,7 +1212,8 @@ function assertPendingReconciliationSnapshot(snapshot) {
   assert.deepEqual(snapshot.missingEvidence, ["LATE_ORDER_EXECUTION_EVIDENCE"])
 }
 
-function assertAbortedReconciliationSnapshot({ snapshot, calls } = {}) {
+function assertAbortedReconciliationSnapshot({ snapshot,
+  calls } = {}) {
   assert.equal(snapshot.operationStatus, "ABORTED")
   assert.equal(snapshot.nestedError.message, "participant deadline elapsed")
   assert.equal(calls.some((call) => call.startsWith("reconcile-finish:")), true)
@@ -1097,4 +1327,129 @@ test("preserves an Error abort reason before starting shutdown safety", async ()
     [],
     "An already-aborted participant must not start any shutdown reconciliation work.",
   )
+})
+
+
+
+function createFailedInitialOwnedBuyCancellationFixture() {
+  const calls = []
+  const engine = createFakeEngine({ calls })
+  const unresolvedBuy = {
+    clientOrderId: "initial-doge-buy",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "DOGEUSDT" },
+  }
+  engine.getOrders = () => [unresolvedBuy]
+  engine.getOrderOwnership = () => ({
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const cancellationError = Object.assign(
+    new Error("Initial owned BUY cancellation outcome is unknown"),
+    { code: "CANCELLATION_OUTCOME_UNKNOWN" },
+  )
+  engine.cancelOwnedBuyOrdersForShutdown = async (options = {}) => {
+    calls.push(`cancel:${options.symbol ?? "all"}`)
+    return {
+      ok: false,
+      cancellationOutcome: "OUTCOME_UNKNOWN",
+      errors: [cancellationError],
+    }
+  }
+  return {
+    calls,
+    engine,
+    participant: createParticipant({
+      engine,
+      calls,
+    }),
+  }
+}
+
+test("does not lose a failed initial owned-BUY cancellation when the market safety snapshot was already safe", async () => {
+  const { calls, engine, participant } = createFailedInitialOwnedBuyCancellationFixture()
+  participant.beginShutdown()
+  for (const symbol of ["DOGEUSDT", "SOLUSDT"]) {
+    await engine.auditShutdownSafety({
+      symbol,
+      reconciliationComplete: true,
+      journalDurable: true,
+      coverageResult: {
+        ok: true,
+        data: { covered: true },
+      },
+      externalBlockers: [],
+    })
+  }
+
+  await assert.rejects(
+    participant.waitUntilSafe(),
+    (error) => {
+      assert.equal(error.code, "CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN")
+      const market = getShutdownDiagnosticMarket({
+        error,
+        symbol: "DOGEUSDT",
+      })
+      assert.ok(hasShutdownBlockerContaining({
+        market,
+        text: "CANCELLATION_OUTCOME_UNKNOWN",
+      }))
+      assert.ok(error.message.includes("CANCELLATION_OUTCOME_UNKNOWN"))
+      return true
+    },
+  )
+  assert.ok(calls.includes("cancel:DOGEUSDT"))
+})
+
+
+test("retries every market after an unknown initial cancellation and accepts only the later proven result", async () => {
+  const calls = []
+  const engine = createFakeEngine({ calls })
+  const orders = ["DOGEUSDT", "SOLUSDT"].map((symbol) => ({
+    clientOrderId: `initial-buy-${symbol}`,
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol },
+  }))
+  engine.getOrders = () => orders
+  engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
+  engine.cancelOwnedBuyOrdersForShutdown = async (options = {}) => {
+    const scope = options.symbol ?? "all"
+    calls.push(`cancel:${scope}`)
+    if (scope === "all") {
+      return {
+        ok: false,
+        cancellationOutcome: "OUTCOME_UNKNOWN",
+        errors: [Object.assign(new Error("Initial sweep outcome unknown"), {
+          code: "CANCELLATION_OUTCOME_UNKNOWN",
+        })],
+      }
+    }
+    for (const order of orders) {
+      if (order.market.symbol === scope) {
+        order.status = "CANCELED"
+      }
+    }
+    return { ok: true }
+  }
+  const participant = createParticipant({ engine,
+    calls })
+
+  participant.beginShutdown()
+  for (const symbol of ["DOGEUSDT", "SOLUSDT"]) {
+    await engine.auditShutdownSafety({
+      symbol,
+      reconciliationComplete: true,
+      journalDurable: true,
+      coverageResult: { ok: true,
+        data: { covered: true } },
+      externalBlockers: [],
+    })
+  }
+
+  await participant.waitUntilSafe()
+
+  assert.equal(participant.isSafeToShutdown(), true)
+  assert.ok(calls.includes("cancel:DOGEUSDT"))
+  assert.ok(calls.includes("cancel:SOLUSDT"))
 })

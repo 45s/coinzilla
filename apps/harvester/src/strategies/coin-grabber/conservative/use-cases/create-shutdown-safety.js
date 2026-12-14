@@ -1,12 +1,29 @@
+import { normalizeStrategyId, StrategyId } from "../../../../shared/domain/strategy-ids.js"
+
 const UNRESOLVED_BUY_STATUSES = new Set([
   "PENDING",
+  "PENDING_SUBMISSION",
+  "SUBMISSION_UNKNOWN",
   "UNKNOWN",
+  "CANCEL_PENDING",
+  "CANCEL_UNKNOWN",
   "OPEN",
   "NEW",
   "PARTIALLY_FILLED",
   "PARTIAL",
 ])
-const UNRESOLVED_SELL_STATUSES = new Set(["PENDING", "UNKNOWN"])
+const UNRESOLVED_SELL_STATUSES = new Set([
+  "PENDING",
+  "PENDING_SUBMISSION",
+  "SUBMISSION_UNKNOWN",
+  "UNKNOWN",
+  "CANCEL_PENDING",
+  "CANCEL_UNKNOWN",
+  "OPEN",
+  "NEW",
+  "PARTIALLY_FILLED",
+  "PARTIAL",
+])
 
 function addBlocker({ blockers, reason } = {}) {
   if (typeof reason === "string" && reason.trim() && !blockers.includes(reason)) {
@@ -160,6 +177,35 @@ function getCoverageBlockers({ coverageResult, symbol, blockers } = {}) {
   }
 }
 
+function getBuyEvidenceSignatureFromState({ state, symbol } = {}) {
+  if (!Array.isArray(state.registry?.orders)) {
+    return null
+  }
+  const evidence = state.registry.orders
+    .filter((order) => {
+      if (order.side !== "BUY" || order.market?.symbol !== symbol) {
+        return false
+      }
+      const ownership = state.registry.getOwnership?.({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })
+      return typeof ownership?.strategyId !== "string" ||
+        normalizeStrategyId({ strategyId: ownership.strategyId }) ===
+          normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER })
+    })
+    .map((order) => [
+      order.clientOrderId ?? null,
+      order.brokerOrderId ?? null,
+      order.executedQuantity?.amount ?? order.executedQuantity ?? null,
+    ])
+    .sort((...orders) => {
+      const [left, right] = orders
+      return String(left[0]).localeCompare(String(right[0]))
+    })
+  return JSON.stringify(evidence)
+}
+
 function getMarketSafetyBlockers({
   state,
   symbol,
@@ -171,24 +217,45 @@ function getMarketSafetyBlockers({
   const blockers = []
 
   if (state.shutdownBuyGate !== true) {
-    addBlocker({ blockers,
-      reason: "CONSERVATIVE_BUY_GATE_INACTIVE" })
+    addBlocker({
+      blockers,
+      reason: "CONSERVATIVE_BUY_GATE_INACTIVE",
+    })
   }
   if (reconciliationComplete !== true) {
-    addBlocker({ blockers,
-      reason: "ORDER_OR_FILL_RECONCILIATION_INCOMPLETE" })
+    addBlocker({
+      blockers,
+      reason: "ORDER_OR_FILL_RECONCILIATION_INCOMPLETE",
+    })
   }
   if (journalDurable !== true) {
-    addBlocker({ blockers,
-      reason: "JOURNAL_NOT_DURABLE" })
+    addBlocker({
+      blockers,
+      reason: "JOURNAL_NOT_DURABLE",
+    })
   }
 
-  getCoverageBlockers({ coverageResult,
+  getCoverageBlockers({
+    coverageResult,
     symbol,
-    blockers })
-  getMarketOrderBlockers({ state,
+    blockers,
+  })
+  const expectedBuyEvidenceSignature = coverageResult?.data?.buyEvidenceSignature
+  if (typeof expectedBuyEvidenceSignature === "string" &&
+      getBuyEvidenceSignatureFromState({
+        state,
+        symbol,
+      }) !== expectedBuyEvidenceSignature) {
+    addBlocker({
+      blockers,
+      reason: "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
+    })
+  }
+  getMarketOrderBlockers({
+    state,
     symbol,
-    blockers })
+    blockers,
+  })
 
   for (const blocker of externalBlockers ?? []) {
     addBlocker({

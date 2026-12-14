@@ -12219,9 +12219,10 @@ async function establishLateSellShutdownSafety({ harness, shutdownState } = {}) 
   })
   assert.equal(
     initialSafety.data.markets[0].status,
-    "SAFE_TO_SHUTDOWN",
-    `Initial shutdown safety blockers: ${JSON.stringify(initialSafety.data.markets[0].blockers)}. Pause callbacks: ${JSON.stringify(harness.pauses)}`,
+    "UNSAFE",
+    `An acknowledged open recovery SELL must remain a shutdown blocker even when recovery coverage is valid. Blockers: ${JSON.stringify(initialSafety.data.markets[0].blockers)}`,
   )
+  assert.ok(initialSafety.data.markets[0].blockers.includes("OWNED_SELL_ORDER_UNRESOLVED"))
 }
 
 async function prepareLateSellShutdownScenario({ fillFraction, cancelUpdatedAt } = {}) {
@@ -12277,7 +12278,7 @@ async function prepareLateSellShutdownScenario({ fillFraction, cancelUpdatedAt }
   assert.equal(
     harness.engine.getShutdownSafetySnapshot().markets[0].status,
     "UNSAFE",
-    "Late execution evidence must immediately invalidate the previous safe marker.",
+    "Late execution evidence must not erase the unresolved owned SELL shutdown blocker.",
   )
   return {
     harness,
@@ -12321,7 +12322,11 @@ test("maintains recovery SELL coverage when a late owned SELL fill leaves sellab
     journalDurable: true,
     coverageResult: finalCoverage,
   })
-  assert.equal(recheckedSafety.data.markets[0].status, "SAFE_TO_SHUTDOWN")
+  assert.equal(
+    recheckedSafety.data.markets[0].status,
+    "UNSAFE",
+    "Valid recovery coverage does not make an open owned SELL terminal at process shutdown.",
+  )
 })
 
 test("does not treat a stale recovery SELL cancellation response as terminal", async () => {

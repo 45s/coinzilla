@@ -520,6 +520,9 @@ async function reconcileRecoverySellsWithFreshPrice({ engine, symbol, signal } =
     !isRefreshableRecoveryPriceFailure(result) ||
     typeof engine.waitForFreshMarketPrice !== "function"
   ) {
+    if (result?.ok !== true) {
+      return result
+    }
     return result
   }
   try {
@@ -538,9 +541,13 @@ async function reconcileRecoverySellsWithFreshPrice({ engine, symbol, signal } =
     })
   }
   throwIfShutdownAborted(signal)
-  return engine.reconcileRecoverySellsForShutdown({
+  const refreshedResult = await engine.reconcileRecoverySellsForShutdown({
     symbols: [symbol],
   })
+  if (refreshedResult?.ok !== true) {
+    return refreshedResult
+  }
+  return refreshedResult
 }
 
 async function reconcileRecoverySells({
@@ -600,6 +607,18 @@ async function reconcileRecoverySells({
   })
 }
 
+
+function appendRecoverySellCoverageBlockers({ result, blockers, failureStage } = {}) {
+  const findings = result?.data?.findings ?? []
+  if (findings.length === 0) {
+    blockers.push(`${failureStage}_UNVERIFIED`)
+    return
+  }
+  for (const finding of findings) {
+    blockers.push(`${failureStage}:${finding.reason}`)
+  }
+}
+
 function recordRecoverySellCoverageResult({
   result,
   blockers,
@@ -607,26 +626,23 @@ function recordRecoverySellCoverageResult({
   stageDiagnostics,
   stage,
 } = {}) {
-  if (result?.ok === true && result.data?.covered === true) {
-    updateStageDiagnostics({
-      stageDiagnostics,
-      symbol,
-      stage,
-      status: "COMPLETED",
-    })
-    return result
-  }
+  const covered = result?.ok === true && result.data?.covered === true
   updateStageDiagnostics({
     stageDiagnostics,
     symbol,
     stage,
-    status: "FAILED",
-    error: result?.errors?.[0] ?? new Error("Recovery SELL coverage was not confirmed"),
+    status: covered ? "COMPLETED" : "FAILED",
+    ...(covered ? {} : {
+      error: result?.errors?.[0] ?? new Error("Owned SELL terminality was not confirmed"),
+    }),
   })
-  const findings = result?.data?.findings ?? []
-  blockers.push(...(findings.length > 0
-    ? findings.map((finding) => `RECOVERY_SELL_COVERAGE:${finding.reason}`)
-    : ["RECOVERY_SELL_COVERAGE_UNVERIFIED"]))
+  if (!covered) {
+    appendRecoverySellCoverageBlockers({
+      result,
+      blockers,
+      failureStage: result?.data?.failureStage ?? "OWNED_SELL_TERMINALITY",
+    })
+  }
   return result
 }
 
@@ -678,14 +694,278 @@ function handleRecoverySellCoverageError({
   }
 }
 
+
+function createUnavailableSellAuditResult({ code, message } = {}) {
+  return {
+    ok: false,
+    errors: [Object.assign(new Error(message), { code })],
+    data: {
+      covered: false,
+      findings: [],
+    },
+  }
+}
+
+function isSellAuditCovered(result) {
+  return result?.ok === true && result.data?.covered === true
+}
+
+function getShutdownBuyEvidenceSignature({ engine, symbol } = {}) {
+  if (typeof engine.getOrders !== "function" ||
+      typeof engine.getOrderOwnership !== "function") {
+    return null
+  }
+  const evidence = engine.getOrders()
+    .filter((order) => {
+      if (order.side !== "BUY" || order.market?.symbol !== symbol) {
+        return false
+      }
+      const ownership = engine.getOrderOwnership({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })
+      return ownership?.strategyId === StrategyId.COIN_GRABBER
+    })
+    .map((order) => [
+      order.clientOrderId ?? null,
+      order.brokerOrderId ?? null,
+      order.executedQuantity?.amount ?? order.executedQuantity ?? null,
+    ])
+    .sort((...orders) => {
+      const [left, right] = orders
+      return String(left[0]).localeCompare(String(right[0]))
+    })
+  return JSON.stringify(evidence)
+}
+
+function invalidateRecoverySellCoverageForLateBuy({ symbol,
+  provenSymbols,
+  evidenceSignatures,
+  currentSignature } = {}) {
+  if (!provenSymbols.has(symbol)) {
+    return
+  }
+  if (currentSignature === null || currentSignature !== evidenceSignatures.get(symbol)) {
+    provenSymbols.delete(symbol)
+  }
+}
+
+function createBuyEvidenceChangedFailure({ symbol } = {}) {
+  return {
+    ok: false,
+    data: {
+      covered: false,
+      failureStage: "RECOVERY_SELL_COVERAGE",
+      findings: [{
+        symbol,
+        reason: "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
+      }],
+    },
+  }
+}
+
+async function proveRecoverySellCoverage({ engine, symbol, provenSymbols } = {}) {
+  if (provenSymbols.has(symbol)) {
+    return undefined
+  }
+  if (typeof engine.auditShutdownRecoverySellCoverage !== "function") {
+    return createUnavailableSellAuditResult({
+      code: "RECOVERY_SELL_COVERAGE_AUDIT_UNAVAILABLE",
+      message: "Conservative recovery SELL coverage audit is unavailable",
+    })
+  }
+  const coverage = await engine.auditShutdownRecoverySellCoverage({
+    symbols: [symbol],
+  })
+  if (!isSellAuditCovered(coverage)) {
+    return {
+      ...coverage,
+      data: {
+        ...coverage?.data,
+        failureStage: "RECOVERY_SELL_COVERAGE",
+      },
+    }
+  }
+  provenSymbols.add(symbol)
+  return undefined
+}
+
+async function cancelAndAuditOwnedSells({ engine, symbol } = {}) {
+  if (typeof engine.cancelOwnedSellsForShutdown !== "function") {
+    return createUnavailableSellAuditResult({
+      code: "OWNED_SELL_CANCELLATION_UNAVAILABLE",
+      message: "Owned SELL cancellation workflow is unavailable",
+    })
+  }
+  const cancellation = await engine.cancelOwnedSellsForShutdown({
+    symbols: [symbol],
+  })
+  if (cancellation?.ok !== true) {
+    return {
+      ...cancellation,
+      data: {
+        ...cancellation?.data,
+        failureStage: "OWNED_SELL_CANCELLATION",
+      },
+    }
+  }
+  if (typeof engine.auditOwnedSellTerminality !== "function") {
+    return createUnavailableSellAuditResult({
+      code: "OWNED_SELL_TERMINALITY_AUDIT_UNAVAILABLE",
+      message: "Cross-strategy owned SELL terminality audit is unavailable",
+    })
+  }
+  return engine.auditOwnedSellTerminality({
+    symbols: [symbol],
+  })
+}
+
+async function drainUserDataAfterSellCancellation({
+  drainUserDataEvents,
+  symbol,
+  signal,
+  stageDiagnostics,
+} = {}) {
+  if (typeof drainUserDataEvents !== "function") {
+    return undefined
+  }
+  return awaitWithShutdownSignal({
+    operation: () => drainUserDataEvents({
+      symbol,
+      signal,
+      stageDiagnostics,
+    }),
+    signal,
+  })
+}
+
+function verifyBuyEvidenceUnchanged({
+  engine,
+  symbol,
+  currentSignature,
+  provenSymbols,
+} = {}) {
+  const finalSignature = getShutdownBuyEvidenceSignature({
+    engine,
+    symbol,
+  })
+  if (finalSignature !== currentSignature) {
+    provenSymbols.delete(symbol)
+    return {
+      ok: false,
+      error: createBuyEvidenceChangedFailure({ symbol }),
+    }
+  }
+  return {
+    ok: true,
+    signature: finalSignature,
+  }
+}
+
+async function runOwnedSellTerminalityPass({
+  engine,
+  symbol,
+  currentBuyEvidenceSignature,
+  drainUserDataEvents,
+  signal,
+  stageDiagnostics,
+  recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
+} = {}) {
+  const terminality = await cancelAndAuditOwnedSells({
+    engine,
+    symbol,
+  })
+  const drained = await drainUserDataAfterSellCancellation({
+    drainUserDataEvents,
+    symbol,
+    signal,
+    stageDiagnostics,
+  })
+  if (drained?.ok === false) {
+    return {
+      ...drained,
+      data: {
+        ...drained.data,
+        failureStage: "POST_SELL_CANCELLATION_USER_DATA_DRAIN",
+      },
+    }
+  }
+  const finalBuyEvidence = verifyBuyEvidenceUnchanged({
+    engine,
+    symbol,
+    currentSignature: currentBuyEvidenceSignature,
+    provenSymbols: recoverySellCoverageProvenSymbols,
+  })
+  if (!finalBuyEvidence.ok) {
+    return finalBuyEvidence.error
+  }
+  if (isSellAuditCovered(terminality)) {
+    recoverySellCoverageEvidenceSignatures.set(
+      symbol,
+      finalBuyEvidence.signature,
+    )
+  }
+  return {
+    ...terminality,
+    data: {
+      ...terminality?.data,
+      failureStage: "OWNED_SELL_TERMINALITY",
+      buyEvidenceSignature: finalBuyEvidence.signature,
+    },
+  }
+}
+
+async function auditOwnedSellCoverageAndTerminality({
+  engine,
+  symbol,
+  drainUserDataEvents,
+  signal,
+  stageDiagnostics,
+  recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
+} = {}) {
+  const currentBuyEvidenceSignature = getShutdownBuyEvidenceSignature({
+    engine,
+    symbol,
+  })
+  invalidateRecoverySellCoverageForLateBuy({
+    symbol,
+    provenSymbols: recoverySellCoverageProvenSymbols,
+    evidenceSignatures: recoverySellCoverageEvidenceSignatures,
+    currentSignature: currentBuyEvidenceSignature,
+  })
+  const coverageFailure = await proveRecoverySellCoverage({
+    engine,
+    symbol,
+    provenSymbols: recoverySellCoverageProvenSymbols,
+  })
+  if (coverageFailure) {
+    return coverageFailure
+  }
+  return runOwnedSellTerminalityPass({
+    engine,
+    symbol,
+    currentBuyEvidenceSignature,
+    drainUserDataEvents,
+    signal,
+    stageDiagnostics,
+    recoverySellCoverageProvenSymbols,
+    recoverySellCoverageEvidenceSignatures,
+  })
+}
+
 async function auditRecoverySellCoverage({
   engine,
   symbol,
   blockers,
+  recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
+  drainUserDataEvents,
   signal,
   stageDiagnostics,
 } = {}) {
-  const stage = "RECOVERY_SELL_COVERAGE"
+  const stage = "OWNED_SELL_TERMINALITY"
   updateStageDiagnostics({
     stageDiagnostics,
     symbol,
@@ -702,8 +982,14 @@ async function auditRecoverySellCoverage({
   try {
     throwIfShutdownAborted(signal)
     const result = await awaitWithShutdownSignal({
-      operation: () => engine.auditShutdownRecoverySellCoverage({
-        symbols: [symbol],
+      operation: () => auditOwnedSellCoverageAndTerminality({
+        engine,
+        symbol,
+        drainUserDataEvents,
+        signal,
+        stageDiagnostics,
+        recoverySellCoverageProvenSymbols,
+        recoverySellCoverageEvidenceSignatures,
       }),
       signal,
     })
@@ -834,19 +1120,17 @@ async function assessMarketSafety({
   })
 }
 
-async function secureMarket({
+async function reconcileAndAuditMarketOrders({
   engine,
-  eventPublisher,
-  drainUserDataEvents,
-  getShutdownBlockers,
-  logger,
   symbol,
-  initialDrainBlockers,
+  blockers,
+  reconciliationBlockers,
+  recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
+  drainUserDataEvents,
   signal,
   stageDiagnostics,
 } = {}) {
-  const blockers = [...initialDrainBlockers]
-  const reconciliationBlockers = [...initialDrainBlockers]
   await reconcileOwnedOrders({
     engine,
     symbol,
@@ -856,7 +1140,6 @@ async function secureMarket({
     signal,
     stageDiagnostics,
   })
-
   await reconcileRecoverySells({
     engine,
     symbol,
@@ -866,10 +1149,41 @@ async function secureMarket({
     signal,
     stageDiagnostics,
   })
-  const coverageResult = await auditRecoverySellCoverage({
+  return auditRecoverySellCoverage({
     engine,
     symbol,
     blockers,
+    recoverySellCoverageProvenSymbols,
+    recoverySellCoverageEvidenceSignatures,
+    drainUserDataEvents,
+    signal,
+    stageDiagnostics,
+  })
+}
+
+async function secureMarket({
+  engine,
+  eventPublisher,
+  drainUserDataEvents,
+  getShutdownBlockers,
+  logger,
+  symbol,
+  initialDrainBlockers,
+  recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
+  signal,
+  stageDiagnostics,
+} = {}) {
+  const blockers = [...initialDrainBlockers]
+  const reconciliationBlockers = [...initialDrainBlockers]
+  const coverageResult = await reconcileAndAuditMarketOrders({
+    engine,
+    symbol,
+    blockers,
+    reconciliationBlockers,
+    recoverySellCoverageProvenSymbols,
+    recoverySellCoverageEvidenceSignatures,
+    drainUserDataEvents,
     signal,
     stageDiagnostics,
   })
@@ -936,6 +1250,8 @@ async function secureUnsafeMarket({
   logger,
   symbol,
   initialDrainBlockers,
+  recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
   signal,
   stageDiagnostics,
 } = {}) {
@@ -949,6 +1265,8 @@ async function secureUnsafeMarket({
       logger,
       symbol,
       initialDrainBlockers,
+      recoverySellCoverageProvenSymbols,
+      recoverySellCoverageEvidenceSignatures,
       signal,
       stageDiagnostics,
     })
@@ -979,10 +1297,13 @@ async function secureUnsafeMarkets({
   getShutdownBlockers,
   logger,
   initialDrainBlockers,
+  recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
+  forceAllMarkets = false,
   signal,
   stageDiagnostics,
 } = {}) {
-  const unsafeMarkets = initialDrainBlockers.length > 0
+  const unsafeMarkets = initialDrainBlockers.length > 0 || forceAllMarkets
     ? snapshot.markets
     : snapshot.markets.filter((market) => market.status !== "SAFE_TO_SHUTDOWN")
   const results = await Promise.all(unsafeMarkets.map(({ symbol }) => secureUnsafeMarket({
@@ -993,6 +1314,8 @@ async function secureUnsafeMarkets({
     logger,
     symbol,
     initialDrainBlockers,
+    recoverySellCoverageProvenSymbols,
+    recoverySellCoverageEvidenceSignatures,
     signal,
     stageDiagnostics,
   })))
@@ -1017,6 +1340,7 @@ function createSafetyReevaluationLimitFailures({ snapshot } = {}) {
     }))
 }
 
+
 async function prepareConservativeShutdown({
   engine,
   drainUserDataEvents,
@@ -1024,11 +1348,9 @@ async function prepareConservativeShutdown({
   stageDiagnostics,
 } = {}) {
   throwIfShutdownAborted(signal)
-  await runStage({
+  const initialCancellationBlockers = await runStage({
     stage: "INITIAL_OWNED_BUY_CANCELLATION",
-    operation: () => engine.cancelOwnedBuyOrdersForShutdown({
-      strategyId: StrategyId.COIN_GRABBER,
-    }),
+    operation: () => engine.cancelOwnedBuysForShutdown(),
     signal,
     symbol: "*",
     stageDiagnostics,
@@ -1040,7 +1362,10 @@ async function prepareConservativeShutdown({
     stageDiagnostics,
   })
   throwIfShutdownAborted(signal)
-  return initialDrainBlockers
+  return {
+    initialCancellationBlockers,
+    initialDrainBlockers,
+  }
 }
 
 async function waitForConservativeMarkets({
@@ -1049,10 +1374,15 @@ async function waitForConservativeMarkets({
   drainUserDataEvents,
   getShutdownBlockers,
   logger,
+  recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
   signal,
   stageDiagnostics = new Map(),
 } = {}) {
-  const initialDrainBlockers = await prepareConservativeShutdown({
+  const {
+    initialCancellationBlockers,
+    initialDrainBlockers,
+  } = await prepareConservativeShutdown({
     engine,
     drainUserDataEvents,
     signal,
@@ -1069,6 +1399,9 @@ async function waitForConservativeMarkets({
       getShutdownBlockers,
       logger,
       initialDrainBlockers,
+      forceAllMarkets: initialCancellationBlockers.length > 0,
+      recoverySellCoverageProvenSymbols,
+      recoverySellCoverageEvidenceSignatures,
       signal,
       stageDiagnostics,
     })
@@ -1098,6 +1431,8 @@ function createWaitUntilSafe({
   drainUserDataEvents,
   getShutdownBlockers,
   logger,
+  recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
   stageDiagnostics,
 } = {}) {
   return async function waitUntilSafe({ signal } = {}) {
@@ -1140,6 +1475,8 @@ function createWaitUntilSafe({
       drainUserDataEvents,
       getShutdownBlockers,
       logger,
+      recoverySellCoverageProvenSymbols,
+      recoverySellCoverageEvidenceSignatures,
       signal,
       stageDiagnostics,
     })
@@ -1189,6 +1526,8 @@ export function createConservativeShutdownParticipant({
     throw new TypeError("Conservative shutdown participant requires its trading engine")
   }
   const stageDiagnostics = new Map()
+  const recoverySellCoverageProvenSymbols = new Set()
+  const recoverySellCoverageEvidenceSignatures = new Map()
   return Object.freeze({
     strategyId: StrategyId.COIN_GRABBER,
     beginShutdown: () => engine.beginShutdown(),
@@ -1198,6 +1537,8 @@ export function createConservativeShutdownParticipant({
       drainUserDataEvents,
       getShutdownBlockers,
       logger,
+      recoverySellCoverageProvenSymbols,
+      recoverySellCoverageEvidenceSignatures,
       stageDiagnostics,
     }),
     isSafeToShutdown: () => engine.getShutdownSafetySnapshot().markets

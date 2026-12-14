@@ -136,7 +136,8 @@ nodeTest("strategy-scoped pending SELL cancellation normalizes canonical ownersh
 
   assert.equal(result.ok, true)
   assert.equal(result.data.deferred, true)
-  assert.equal(state.replacementIntents.has("ADAUSDT"), true)
+  assert.equal(state.replacementIntents.has("ADAUSDT"), false,
+    "LPR pending SELLs must not mutate Conservative replacement state.")
 })
 
 nodeTest("recovery SELL cancellation fails closed and pauses when the owned order state is unknown", async () => {
@@ -259,7 +260,11 @@ function configureCanonicalSellCancellationContext({
   context.reconcileTerminalOrderFills = async () => ({ ok: true })
 }
 
-function createUnknownRecoverySellerOrderFixture({ canceledStatus = "CANCELED", canceledExecutedQuantity = "0" } = {}) {
+function createUnknownRecoverySellerOrderFixture({
+  canceledStatus = "CANCELED",
+  canceledExecutedQuantity = "0",
+  strategyId = "RS_recoverySeller",
+} = {}) {
   const baseAsset = new Asset({
     id: "asset:ADA",
     code: "ADA",
@@ -294,7 +299,7 @@ function createUnknownRecoverySellerOrderFixture({ canceledStatus = "CANCELED", 
     executedQuantity: canceledExecutedQuantity,
   })
   const ownership = {
-    strategyId: "RS_recoverySeller",
+    strategyId,
     positionId: "position-1",
     cycleId: "cycle-1",
   }
@@ -399,10 +404,15 @@ function createUnknownRecoverySellerRuntimeFixture({
 }
 
 
-function createOpenRecoverySellerRuntimeFixture({ canceledExecutedQuantity = "0" } = {}) {
+function createOpenRecoverySellerRuntimeFixture({
+  canceledStatus = "CANCELED",
+  canceledExecutedQuantity = "0",
+  strategyId = "RS_recoverySeller",
+} = {}) {
   const orderFixture = createUnknownRecoverySellerOrderFixture({
-    canceledStatus: "CANCELED",
+    canceledStatus,
     canceledExecutedQuantity,
+    strategyId,
   })
   const registryFixture = createRecoverySellerOrderRegistry({
     initialOrder: orderFixture.canonicalOpenOrder,
@@ -635,6 +645,7 @@ nodeTest("preserves symbol and order context when Recovery SELL cycle completion
   const orderFixture = createUnknownRecoverySellerOrderFixture({
     canceledStatus: "FILLED",
     canceledExecutedQuantity: "10",
+    strategyId: "CG_coinGrabber",
   })
   const runtimeFixture = createUnknownRecoverySellerRuntimeFixture({
     orderFixture,
@@ -658,7 +669,7 @@ nodeTest("preserves symbol and order context when Recovery SELL cycle completion
     context: runtimeFixture.context,
     symbol: "ADAUSDT",
     marketId: orderFixture.market.id,
-    strategyId: "RS_recoverySeller",
+    strategyId: "CG_coinGrabber",
     positionId: runtimeFixture.ownership.positionId,
     cycleId: runtimeFixture.ownership.cycleId,
   })
@@ -674,6 +685,7 @@ nodeTest("publishes successful completion after a fully filled Recovery SELL is 
   const orderFixture = createUnknownRecoverySellerOrderFixture({
     canceledStatus: "FILLED",
     canceledExecutedQuantity: "10",
+    strategyId: "CG_coinGrabber",
   })
   const runtimeFixture = createUnknownRecoverySellerRuntimeFixture({
     orderFixture,
@@ -705,7 +717,7 @@ nodeTest("publishes successful completion after a fully filled Recovery SELL is 
     context: runtimeFixture.context,
     symbol: "ADAUSDT",
     marketId: orderFixture.market.id,
-    strategyId: "RS_recoverySeller",
+    strategyId: "CG_coinGrabber",
     positionId: runtimeFixture.ownership.positionId,
     cycleId: runtimeFixture.ownership.cycleId,
   })
@@ -891,6 +903,7 @@ nodeTest("fails closed when terminal FILLED SELL execution cannot be reconciled"
   const orderFixture = createUnknownRecoverySellerOrderFixture({
     canceledStatus: "FILLED",
     canceledExecutedQuantity: "10",
+    strategyId: "CG_coinGrabber",
   })
   const fixture = createUnknownRecoverySellerRuntimeFixture({ orderFixture })
   Object.assign(fixture.state, {
@@ -908,7 +921,7 @@ nodeTest("fails closed when terminal FILLED SELL execution cannot be reconciled"
     context: fixture.context,
     symbol: "ADAUSDT",
     marketId: orderFixture.market.id,
-    strategyId: "RS_recoverySeller",
+    strategyId: "CG_coinGrabber",
     positionId: fixture.ownership.positionId,
     cycleId: fixture.ownership.cycleId,
   })
@@ -926,6 +939,7 @@ nodeTest("blocks a fully filled SELL when recovery cycle completion is not eligi
   const orderFixture = createUnknownRecoverySellerOrderFixture({
     canceledStatus: "FILLED",
     canceledExecutedQuantity: "10",
+    strategyId: "CG_coinGrabber",
   })
   const fixture = createUnknownRecoverySellerRuntimeFixture({ orderFixture })
   Object.assign(fixture.state, {
@@ -954,7 +968,7 @@ nodeTest("blocks a fully filled SELL when recovery cycle completion is not eligi
     context: fixture.context,
     symbol: "ADAUSDT",
     marketId: orderFixture.market.id,
-    strategyId: "RS_recoverySeller",
+    strategyId: "CG_coinGrabber",
     positionId: fixture.ownership.positionId,
     cycleId: fixture.ownership.cycleId,
   })
@@ -1104,4 +1118,111 @@ nodeTest("rejects a broker cancellation response that is not a canonical order",
   assert.equal(result.ok, false, "A non-canonical broker response must fail closed.")
   assert.equal(result.errors[0], responseError, "The operational cancellation failure must be preserved.")
   assert.equal(failureCalls, 1, "The cancellation failure must be durably classified exactly once.")
+})
+
+
+nodeTest("reconciles a filled aggressive grid SELL without completing a Conservative recovery cycle", async () => {
+  const runtimeFixture = createOpenRecoverySellerRuntimeFixture({
+    canceledStatus: "FILLED",
+    canceledExecutedQuantity: "10",
+    strategyId: "GC-aggressive",
+  })
+  runtimeFixture.context.strategyId = "CG_coinGrabber"
+  let conservativeCycleCompletions = 0
+  runtimeFixture.context.assertReconciledSellExecution = () => {}
+  runtimeFixture.context.completeRecoveryCycle = async () => {
+    conservativeCycleCompletions += 1
+    return { ok: true }
+  }
+
+  const result = await runtimeFixture.workflow({
+    context: runtimeFixture.context,
+    symbol: "ADAUSDT",
+    marketId: runtimeFixture.orderFixture.market.id,
+    strategyId: "GC-aggressive",
+    positionId: runtimeFixture.orderFixture.ownership.positionId,
+    cycleId: runtimeFixture.orderFixture.ownership.cycleId,
+  })
+
+  assert.equal(result.ok, true, JSON.stringify(result.errors?.map((error) => ({
+    code: error.code,
+    message: error.message,
+    context: error.context,
+  }))))
+  assert.equal(conservativeCycleCompletions, 0)
+  assert.equal(
+    runtimeFixture.state.reconciledTerminalOrderClientIds.has(
+      runtimeFixture.orderFixture.canonicalOpenOrder.clientOrderId,
+    ),
+    true,
+    "The terminal exchange fill must still be reconciled through the shared execution path.",
+  )
+})
+
+
+
+nodeTest("reconciles a filled Legacy Position Reducer SELL without completing a Conservative recovery cycle", async () => {
+  const runtimeFixture = createOpenRecoverySellerRuntimeFixture({
+    canceledStatus: "FILLED",
+    canceledExecutedQuantity: "10",
+    strategyId: "legacy-position-reducer",
+  })
+  runtimeFixture.context.strategyId = "CG_coinGrabber"
+  let conservativeCycleCompletions = 0
+  runtimeFixture.context.assertReconciledSellExecution = () => {}
+  runtimeFixture.context.completeRecoveryCycle = async () => {
+    conservativeCycleCompletions += 1
+    return { ok: true }
+  }
+
+  const result = await runtimeFixture.workflow({
+    context: runtimeFixture.context,
+    symbol: "ADAUSDT",
+    marketId: runtimeFixture.orderFixture.market.id,
+    strategyId: "legacy-position-reducer",
+    positionId: runtimeFixture.orderFixture.ownership.positionId,
+    cycleId: runtimeFixture.orderFixture.ownership.cycleId,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(conservativeCycleCompletions, 0)
+  assert.equal(
+    runtimeFixture.state.reconciledTerminalOrderClientIds.has(
+      runtimeFixture.orderFixture.canonicalOpenOrder.clientOrderId,
+    ),
+    true,
+  )
+})
+
+
+nodeTest("reconciles partial SELL fills and remaining quantity when cancellation races with execution", async () => {
+  const runtimeFixture = createOpenRecoverySellerRuntimeFixture({
+    canceledExecutedQuantity: "4",
+  })
+  let reconciledTerminalOrder
+  runtimeFixture.context.reconcileTerminalOrderFills = async ({ order }) => {
+    reconciledTerminalOrder = order
+    return { ok: true }
+  }
+
+  const result = await runtimeFixture.workflow({
+    context: runtimeFixture.context,
+    symbol: "ADAUSDT",
+    marketId: runtimeFixture.orderFixture.market.id,
+    strategyId: runtimeFixture.orderFixture.ownership.strategyId,
+    positionId: runtimeFixture.orderFixture.ownership.positionId,
+    cycleId: runtimeFixture.orderFixture.ownership.cycleId,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(reconciledTerminalOrder.status, "CANCELED")
+  assert.equal(reconciledTerminalOrder.executedQuantity.amount, "4")
+  assert.equal(reconciledTerminalOrder.remainingQuantity.amount, "6")
+  assert.equal(
+    runtimeFixture.state.reconciledTerminalOrderClientIds.has(
+      runtimeFixture.orderFixture.canonicalOpenOrder.clientOrderId,
+    ),
+    true,
+    "Partial execution must be reconciled before shutdown treats the cancellation as terminal.",
+  )
 })

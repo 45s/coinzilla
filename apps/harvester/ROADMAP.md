@@ -7,6 +7,14 @@
 
 ## Current priorities
 
+### P0 — terminal proof for every owned order at process shutdown (active 2026-12-14)
+
+The December 13 TESTNET evidence is tracked in [#2123](https://github.com/45s/coinzilla/issues/2123): runtime `b524b547-5c62-4145-97e4-ff414dc3e6fa`, PID `16232`, source commit `c6ec55acc11f9e57de8744911dbcecb89a322220`. LINK BUY `631080` / client `f28f7d8534d34810bc8e2738e0a4dabe` and ADA BUY `202333` / client `b9e02b49f8fe4272b5e7fcb482e22703` were last recorded OPEN; cancellation was requested for LINK at `2026-12-13T21:12:17.339Z`. The capture ends during `STRATEGY_SHUTDOWN_SAFETY`; final exchange states and process exit are UNKNOWN. Missing capture evidence is not proof that the process exited with orders open.
+
+Source review verified two unsafe paths at the incident commit and current baseline: (1) Conservative `prepareConservativeShutdown()` discarded the blocker array returned by the initial owned-BUY cancellation stage, allowing a previously SAFE market snapshot to bypass per-market retry/reconciliation; (2) Conservative safety treated OPEN/PARTIALLY_FILLED recovery SELLs as covered rather than unresolved, so a valid market recovery SELL could remain open at process shutdown. The incident capture does not establish that either source defect caused the missing terminal event.
+
+[PR #2124](https://github.com/45s/coinzilla/pull/2124) adds owner-scoped BUY/SELL cancellation and authoritative reconciliation, a final cross-strategy registry barrier, structured unresolved-order evidence, fill-race handling, and one coordinated 120-second safety deadline. It must remain open until exact-head CI, the remaining acceptance matrix, and user review are complete. No exchange operation or Harvester runtime start/restart is authorized.
+
 ### P0 — trading lifecycle (resolved 2026-12-01)
 
 The historical P0 [#1962](https://github.com/45s/coinzilla/issues/1962) is closed after recovering the exact archived incident session. The reported current-process ZRO/DOGE SELLs (`1074121`/`2107781`) were registered, acknowledged OPEN and had zero executed quantity. The rejected fills were prior-process orders (`1073742`/`2106677`) already present as unowned in PREFLIGHT. The old reserved-prefix heuristic misclassified their `h-...` client IDs and paused the current strategy.

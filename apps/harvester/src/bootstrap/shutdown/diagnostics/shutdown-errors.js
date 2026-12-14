@@ -1,14 +1,18 @@
 import { SystemCustomError } from "@coinzilla/utils"
 
 export class ShutdownSafetyProofError extends SystemCustomError {
-  constructor({ code, message } = {}) {
+  constructor({ code, message, unresolvedOrders = [] } = {}) {
     super(message, {
       code,
       context: {
         phase: "STRATEGY_SHUTDOWN_SAFETY",
+        ...(unresolvedOrders.length > 0
+          ? { unresolvedOrdersJson: JSON.stringify(unresolvedOrders) }
+          : {}),
       },
     })
     this.phase = "STRATEGY_SHUTDOWN_SAFETY"
+    this.unresolvedOrders = Object.freeze([...unresolvedOrders])
   }
 }
 

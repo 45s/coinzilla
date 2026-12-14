@@ -4,7 +4,7 @@ This is the entry point for Harvester-specific documentation. Repository-wide ru
 
 ## Current Harvester priority — P0 trading reliability
 
-**The only P0 is a working, correct trading application.** When the trading runtime fails, investigate and fix that failure first. Recovery/restart restoration, durable facts/ledger expansion, SQLite/relational history, history APIs/projections, observability, architecture, and roadmap cleanup are secondary; none may delay trading repair or be represented as trading progress. Existing safeguards remain in force, but do not expand secondary systems while core trading is broken. See [TRADING_FIRST.md](./TRADING_FIRST.md) and the active [2026-11-27 trading incident #1962](https://github.com/45s/coinzilla/issues/1962).
+**P0 is reserved for trading correctness and safety.** The trading-startup incident [#1962](https://github.com/45s/coinzilla/issues/1962) was resolved and closed. The active shutdown-safety P0 is [#2123](https://github.com/45s/coinzilla/issues/2123): a process must not report successful shutdown while any registered bot-owned exchange order is open or unresolved. This is a narrow order-terminality safety fix, not authorization to expand restart restoration, Ledger persistence, SQLite/relational history, history APIs/projections, or unrelated observability. Existing trading and ownership safeguards remain mandatory. See [TRADING_FIRST.md](./TRADING_FIRST.md) and [ADR-0009: shutdown requires terminal owned orders](./architecture/decisions/0009-shutdown-requires-terminal-owned-orders.md).
 
 **One-off user-authorized Ledger exception (2026-11-30):** the standalone Ledger implementation in [#2039](https://github.com/45s/coinzilla/issues/2039) / [PR #2040](https://github.com/45s/coinzilla/pull/2040) was explicitly ordered to proceed in parallel with open trading P0 #1962. This does not change the P0, claim trading is repaired, or authorize changes to current-process trading behavior; other secondary work remains deferred.
 
@@ -65,6 +65,8 @@ Shared deterministic broker/runtime fixtures live in `test/bootstrap/start-harve
 - [Harvester Reliability Engineering Baseline](audits/reports/2026-11-26_harvester-reliability-engineering-baseline.md) — source-backed baseline, active incident evidence, fault-domain model, audit gaps and next verification steps; tracked by [issue #1639](https://github.com/45s/coinzilla/issues/1639). The report is dated evidence, not a runtime behavior contract.
 
 ## Current architecture and domain contracts
+
+- [ADR-0009 — Process shutdown requires terminal proof for every Harvester-owned order](./architecture/decisions/0009-shutdown-requires-terminal-owned-orders.md) — cancellation acknowledgement is not terminal proof; all strategy-owned orders must be reconciled before process shutdown can succeed.
 
 - [Application architecture](architecture.md) and [architecture index](architecture/README.md)
 - [Strategy extensibility architecture discussion](architecture/strategy-extensibility-audit-roadmap.md) — historical pointer only; the owner-approved direction was implemented in merged PRs #1476 and #1515, and issue #1475 is closed. The full discussion is preserved in the dated archive; use the current Harvester and Legacy Position Reducer roadmaps for active priorities.

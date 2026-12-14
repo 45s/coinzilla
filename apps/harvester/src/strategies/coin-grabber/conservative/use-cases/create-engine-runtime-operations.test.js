@@ -268,6 +268,62 @@ nodeTest("composes the full Conservative runtime operations and exposes its publ
   assert.equal(typeof context.getOperatorMarketSnapshots, "function")
 })
 
+
+nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with normalized symbol scopes", async () => {
+  const invalidations = []
+  const context = {
+    invalidateShutdownSafety: (input) => invalidations.push(input),
+    state: {
+      shutdownBuyGate: false,
+      deferredEvaluations: new Set(),
+      registry: {
+        orders: [],
+        getOwnership: () => undefined,
+      },
+    },
+    dependencies: {
+      isStopping: () => true,
+    },
+    pairs: {},
+    getCurrentMarketMetadata: () => undefined,
+    cancelOwnedBuyOrdersForShutdown: async () => ({ ok: true }),
+    reconcileOwnedOrders: async () => ({ ok: true }),
+    cancelAndReconcileRecoverySells: async () => ({ ok: true }),
+    runTransition: async ({ task }) => task(),
+  }
+
+  createShutdownSafetyOperations({ context })
+
+  await context.cancelOwnedBuysForShutdown({ symbol: "DOGEUSDT" })
+  await context.reconcileOwnedOrdersForShutdown({ symbol: "ADAUSDT" })
+  await context.cancelOwnedSellsForShutdown({ symbols: ["LINKUSDT", "ADAUSDT"] })
+  await context.cancelOwnedBuysForShutdown({})
+  await context.reconcileOwnedOrdersForShutdown({})
+
+  assert.deepEqual(invalidations, [
+    {
+      symbols: ["DOGEUSDT"],
+      reason: "ALL_OWNED_BUY_CANCELLATION",
+    },
+    {
+      symbols: ["ADAUSDT"],
+      reason: "ALL_OWNED_ORDER_RECONCILIATION",
+    },
+    {
+      symbols: ["LINKUSDT", "ADAUSDT"],
+      reason: "OWNED_SELL_CANCELLATION",
+    },
+    {
+      symbols: [],
+      reason: "ALL_OWNED_BUY_CANCELLATION",
+    },
+    {
+      symbols: [],
+      reason: "ALL_OWNED_ORDER_RECONCILIATION",
+    },
+  ])
+})
+
 nodeTest("composes an injected Aggressive stop workflow with strategy-owned state capabilities", () => {
   const calls = []
   const context = {
