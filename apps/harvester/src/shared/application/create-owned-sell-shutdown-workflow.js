@@ -250,15 +250,16 @@ function recordUnknownOwnedSellReconciliationAttempt({
   unresolvedOrders,
   reconciliation,
 } = {}) {
-  recordUnknownOwnedSellReconciliationAttempt({
-    attempts,
+  attempts.push({
     attempt,
-    scope,
-    unresolvedOrders,
-    reconciliation,
+    strategyId: scope.strategyId,
+    operation: "authoritativeUnknownOrderReconciliation",
+    ok: reconciliation?.ok === true && reconciliation.data?.deferred !== true,
+    error: reconciliation?.errors?.[0]?.message ?? null,
+    unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
   })
 }
- 
+
 async function cancelReconciledUnknownOwnedSellIfActive({
   dependencies,
   symbol,
@@ -319,13 +320,12 @@ async function reconcileUnknownOwnedSellScopeAndCancelIfActive({
     symbol,
     scope,
   })
-  attempts.push({
+  recordUnknownOwnedSellReconciliationAttempt({
+    attempts,
     attempt,
-    strategyId: scope.strategyId,
-    operation: "authoritativeUnknownOrderReconciliation",
-    ok: reconciliation?.ok === true && reconciliation.data?.deferred !== true,
-    error: reconciliation?.errors?.[0]?.message ?? null,
-    unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
+    scope,
+    unresolvedOrders,
+    reconciliation,
   })
   if (reconciliation?.ok !== true || reconciliation.data?.deferred === true) {
     return {
