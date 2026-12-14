@@ -892,7 +892,10 @@ function canReconcileUnknownRecoverySell({
 } = {}) {
   if (isLegacyPositionReducerStrategyId(strategyId)) {
     return typeof allowUnknownOrderReconciliation === "function" &&
-      allowUnknownOrderReconciliation({ strategyId, order }) === true
+      allowUnknownOrderReconciliation({
+        strategyId,
+        order,
+      }) === true
   }
   if (typeof strategyId !== "string" ||
       typeof context.broker?.getCanonicalOrder !== "function" ||
