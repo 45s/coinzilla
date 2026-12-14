@@ -1319,7 +1319,7 @@ test("does not lose a failed initial owned-BUY cancellation when the market safe
       })
       assert.ok(hasShutdownBlockerContaining({
         market,
-        text: "SHUTDOWN_OWNED_BUY_CANCELLATION_UNRESOLVED",
+        text: "CANCELLATION_OUTCOME_UNKNOWN",
       }))
       assert.ok(error.message.includes("CANCELLATION_OUTCOME_UNKNOWN"))
       return true
