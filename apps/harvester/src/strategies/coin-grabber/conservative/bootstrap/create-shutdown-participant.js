@@ -607,6 +607,18 @@ async function reconcileRecoverySells({
   })
 }
 
+
+function appendRecoverySellCoverageBlockers({ result, blockers, failureStage } = {}) {
+  const findings = result?.data?.findings ?? []
+  if (findings.length === 0) {
+    blockers.push(`${failureStage}_UNVERIFIED`)
+    return
+  }
+  for (const finding of findings) {
+    blockers.push(`${failureStage}:${finding.reason}`)
+  }
+}
+
 function recordRecoverySellCoverageResult({
   result,
   blockers,
@@ -614,27 +626,23 @@ function recordRecoverySellCoverageResult({
   stageDiagnostics,
   stage,
 } = {}) {
-  if (result?.ok === true && result.data?.covered === true) {
-    updateStageDiagnostics({
-      stageDiagnostics,
-      symbol,
-      stage,
-      status: "COMPLETED",
-    })
-    return result
-  }
+  const covered = result?.ok === true && result.data?.covered === true
   updateStageDiagnostics({
     stageDiagnostics,
     symbol,
     stage,
-    status: "FAILED",
-    error: result?.errors?.[0] ?? new Error("Owned SELL terminality was not confirmed"),
+    status: covered ? "COMPLETED" : "FAILED",
+    ...(covered ? {} : {
+      error: result?.errors?.[0] ?? new Error("Owned SELL terminality was not confirmed"),
+    }),
   })
-  const findings = result?.data?.findings ?? []
-  const failureStage = result?.data?.failureStage ?? "OWNED_SELL_TERMINALITY"
-  blockers.push(...(findings.length > 0
-    ? findings.map((finding) => `${failureStage}:${finding.reason}`)
-    : [`${failureStage}_UNVERIFIED`]))
+  if (!covered) {
+    appendRecoverySellCoverageBlockers({
+      result,
+      blockers,
+      failureStage: result?.data?.failureStage ?? "OWNED_SELL_TERMINALITY",
+    })
+  }
   return result
 }
 
@@ -702,27 +710,6 @@ function isSellAuditCovered(result) {
   return result?.ok === true && result.data?.covered === true
 }
 
-function combineOwnedSellAuditResults({ coverage, terminality, symbol } = {}) {
-  const findings = [
-    ...(coverage?.data?.findings ?? []),
-    ...(terminality?.data?.findings ?? []),
-  ]
-  const covered = isSellAuditCovered(coverage) && isSellAuditCovered(terminality)
-  const errors = [
-    ...(coverage?.errors ?? []),
-    ...(terminality?.errors ?? []),
-  ]
-  return {
-    ok: covered,
-    ...(errors.length > 0 ? { errors } : {}),
-    data: {
-      covered,
-      findings,
-      symbols: [symbol],
-    },
-  }
-}
-
 function getShutdownBuyEvidenceSignature({ engine, symbol } = {}) {
   if (typeof engine.getOrders !== "function") {
     return null
@@ -737,46 +724,67 @@ function getShutdownBuyEvidenceSignature({ engine, symbol } = {}) {
       order.executedQuantity?.amount ?? order.executedQuantity ?? null,
       order.remainingQuantity?.amount ?? order.remainingQuantity ?? null,
     ])
-    .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
+    .sort((...orders) => {
+      const [left, right] = orders
+      return String(left[0]).localeCompare(String(right[0]))
+    })
   return JSON.stringify(evidence)
 }
 
-async function auditOwnedSellCoverageAndTerminality({
-  engine,
+function invalidateRecoverySellCoverageForLateBuy({ engine,
   symbol,
-  recoverySellCoverageProvenSymbols,
-  recoverySellCoverageEvidenceSignatures,
-} = {}) {
-  const currentBuyEvidenceSignature = getShutdownBuyEvidenceSignature({
-    engine,
-    symbol,
-  })
-  if (recoverySellCoverageProvenSymbols.has(symbol) &&
-      (currentBuyEvidenceSignature === null ||
-        currentBuyEvidenceSignature !== recoverySellCoverageEvidenceSignatures.get(symbol))) {
-    recoverySellCoverageProvenSymbols.delete(symbol)
+  provenSymbols,
+  evidenceSignatures,
+  currentSignature } = {}) {
+  if (!provenSymbols.has(symbol)) {
+    return
   }
-  if (!recoverySellCoverageProvenSymbols.has(symbol)) {
-    if (typeof engine.auditShutdownRecoverySellCoverage !== "function") {
-      return createUnavailableSellAuditResult({
-        code: "RECOVERY_SELL_COVERAGE_AUDIT_UNAVAILABLE",
-        message: "Conservative recovery SELL coverage audit is unavailable",
-      })
-    }
-    const coverage = await engine.auditShutdownRecoverySellCoverage({
-      symbols: [symbol],
+  if (currentSignature === null || currentSignature !== evidenceSignatures.get(symbol)) {
+    provenSymbols.delete(symbol)
+  }
+}
+
+function createBuyEvidenceChangedFailure({ symbol } = {}) {
+  return {
+    ok: false,
+    data: {
+      covered: false,
+      failureStage: "RECOVERY_SELL_COVERAGE",
+      findings: [{
+        symbol,
+        reason: "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
+      }],
+    },
+  }
+}
+
+async function proveRecoverySellCoverage({ engine, symbol, provenSymbols } = {}) {
+  if (provenSymbols.has(symbol)) {
+    return undefined
+  }
+  if (typeof engine.auditShutdownRecoverySellCoverage !== "function") {
+    return createUnavailableSellAuditResult({
+      code: "RECOVERY_SELL_COVERAGE_AUDIT_UNAVAILABLE",
+      message: "Conservative recovery SELL coverage audit is unavailable",
     })
-    if (!isSellAuditCovered(coverage)) {
-      return {
-        ...coverage,
-        data: {
-          ...coverage?.data,
-          failureStage: "RECOVERY_SELL_COVERAGE",
-        },
-      }
-    }
-    recoverySellCoverageProvenSymbols.add(symbol)
   }
+  const coverage = await engine.auditShutdownRecoverySellCoverage({
+    symbols: [symbol],
+  })
+  if (!isSellAuditCovered(coverage)) {
+    return {
+      ...coverage,
+      data: {
+        ...coverage?.data,
+        failureStage: "RECOVERY_SELL_COVERAGE",
+      },
+    }
+  }
+  provenSymbols.add(symbol)
+  return undefined
+}
+
+async function cancelAndAuditOwnedSells({ engine, symbol } = {}) {
   if (typeof engine.cancelOwnedSellsForShutdown !== "function") {
     return createUnavailableSellAuditResult({
       code: "OWNED_SELL_CANCELLATION_UNAVAILABLE",
@@ -801,8 +809,38 @@ async function auditOwnedSellCoverageAndTerminality({
       message: "Cross-strategy owned SELL terminality audit is unavailable",
     })
   }
-  const terminality = await engine.auditOwnedSellTerminality({
+  return engine.auditOwnedSellTerminality({
     symbols: [symbol],
+  })
+}
+
+async function auditOwnedSellCoverageAndTerminality({
+  engine,
+  symbol,
+  recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
+} = {}) {
+  const currentBuyEvidenceSignature = getShutdownBuyEvidenceSignature({
+    engine,
+    symbol,
+  })
+  invalidateRecoverySellCoverageForLateBuy({
+    symbol,
+    provenSymbols: recoverySellCoverageProvenSymbols,
+    evidenceSignatures: recoverySellCoverageEvidenceSignatures,
+    currentSignature: currentBuyEvidenceSignature,
+  })
+  const coverageFailure = await proveRecoverySellCoverage({
+    engine,
+    symbol,
+    provenSymbols: recoverySellCoverageProvenSymbols,
+  })
+  if (coverageFailure) {
+    return coverageFailure
+  }
+  const terminality = await cancelAndAuditOwnedSells({
+    engine,
+    symbol,
   })
   const finalBuyEvidenceSignature = getShutdownBuyEvidenceSignature({
     engine,
@@ -810,23 +848,10 @@ async function auditOwnedSellCoverageAndTerminality({
   })
   if (finalBuyEvidenceSignature !== currentBuyEvidenceSignature) {
     recoverySellCoverageProvenSymbols.delete(symbol)
-    return {
-      ok: false,
-      data: {
-        covered: false,
-        failureStage: "RECOVERY_SELL_COVERAGE",
-        findings: [{
-          symbol,
-          reason: "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
-        }],
-      },
-    }
+    return createBuyEvidenceChangedFailure({ symbol })
   }
   if (isSellAuditCovered(terminality)) {
-    recoverySellCoverageEvidenceSignatures.set(
-      symbol,
-      finalBuyEvidenceSignature,
-    )
+    recoverySellCoverageEvidenceSignatures.set(symbol, finalBuyEvidenceSignature)
   }
   return {
     ...terminality,
