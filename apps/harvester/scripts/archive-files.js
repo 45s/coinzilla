@@ -22,26 +22,42 @@ export async function assertRealDirectory(directory) {
  * @param {{directory: string, relative?: string}} options
  * @returns {Promise<string[]>} Sorted, portable relative paths.
  */
-export async function listRegularFiles({ directory, relative = "" } = {}) {
+export async function listRegularFiles({
+  directory,
+  relative = "",
+  includeEntry = () => true,
+  entryContext,
+} = {}) {
   const current = relative ? path.join(directory, relative) : directory
   const entries = await readdir(current, { withFileTypes: true })
   const files = []
   for (const entry of entries) {
     const childRelative = relative ? path.join(relative, entry.name) : entry.name
+    if (!includeEntry({ entry, relativePath: childRelative })) {
+      continue
+    }
     const filename = path.join(directory, childRelative)
     const fileStats = await lstat(filename)
     if (fileStats.isSymbolicLink()) {
-      throw new Error(`Archive contains a symbolic link: ${filename}`)
+      const message = entryContext === "DEV data"
+        ? `Refusing to inspect a symbolic link in DEV data: ${filename}`
+        : `Archive contains a symbolic link: ${filename}`
+      throw new Error(message)
     }
     if (fileStats.isDirectory()) {
       files.push(...await listRegularFiles({
         directory,
         relative: childRelative,
+        includeEntry,
+        entryContext,
       }))
     } else if (fileStats.isFile()) {
       files.push(childRelative.split(path.sep).join("/"))
     } else {
-      throw new Error(`Archive contains a non-regular file: ${filename}`)
+      const message = entryContext === "DEV data"
+        ? `DEV data contains a non-regular file: ${filename}`
+        : `Archive contains a non-regular file: ${filename}`
+      throw new Error(message)
     }
   }
   return files.sort()
@@ -53,8 +69,12 @@ export async function listRegularFiles({ directory, relative = "" } = {}) {
  * @param {string} directory
  * @returns {Promise<{files: string[], totalBytes: number}>}
  */
-export async function getTreeSize(directory) {
-  const files = await listRegularFiles({ directory })
+export async function getTreeSize(directory, { includeEntry, entryContext } = {}) {
+  const files = await listRegularFiles({
+    directory,
+    includeEntry,
+    entryContext,
+  })
   let totalBytes = 0
   for (const relativePath of files) {
     totalBytes += (await stat(path.join(directory, relativePath))).size
@@ -95,6 +115,8 @@ export async function copyRegularTree({
     await copyFile(sourcePath, destinationPath)
     return sourceStats.size
   },
+  includeEntry = () => true,
+  entryContext,
   onFileCopied,
 } = {}) {
   const source = relative ? path.join(sourceDirectory, relative) : sourceDirectory
@@ -105,11 +127,18 @@ export async function copyRegularTree({
   })
   const entries = await readdir(source, { withFileTypes: true })
   for (const entry of entries) {
-    const sourcePath = path.join(source, entry.name)
-    const destinationPath = path.join(destination, entry.name)
+    const relativePath = path.join(relative, entry.name)
+    if (!includeEntry({ entry, relativePath })) {
+      continue
+    }
+    const sourcePath = path.join(sourceDirectory, relativePath)
+    const destinationPath = path.join(destinationDirectory, relativePath)
     const sourceStats = await lstat(sourcePath)
     if (sourceStats.isSymbolicLink()) {
-      throw new Error(`Refusing to archive a symbolic link: ${sourcePath}`)
+      const message = entryContext === "DEV data"
+        ? `Refusing to archive a symbolic link in DEV data: ${sourcePath}`
+        : `Refusing to archive a symbolic link: ${sourcePath}`
+      throw new Error(message)
     }
     if (sourceStats.isDirectory()) {
       await mkdir(destinationPath, {
@@ -119,8 +148,10 @@ export async function copyRegularTree({
       await copyRegularTree({
         sourceDirectory,
         destinationDirectory,
-        relative: path.join(relative, entry.name),
+        relative: relativePath,
         copyRegularFile,
+        includeEntry,
+        entryContext,
         onFileCopied,
       })
     } else if (sourceStats.isFile()) {
@@ -130,11 +161,14 @@ export async function copyRegularTree({
         sourceStats,
       })
       await onFileCopied?.({
-        relativePath: path.join(relative, entry.name).split(path.sep).join("/"),
+        relativePath: relativePath.split(path.sep).join("/"),
         size: copiedSize ?? sourceStats.size,
       })
     } else {
-      throw new Error(`Refusing to archive a non-regular session entry: ${sourcePath}`)
+      const message = entryContext === "DEV data"
+        ? `Refusing to archive a non-regular DEV data entry: ${sourcePath}`
+        : `Refusing to archive a non-regular session entry: ${sourcePath}`
+      throw new Error(message)
     }
   }
 }
