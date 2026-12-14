@@ -158,6 +158,55 @@ function getUnresolvedOrderEvidenceKey(order) {
 
 const FINAL_OWNED_ORDER_SWEEP_MAX_PASSES = 2
 
+async function executeOwnedOrderSweepPass({ tradingEngine, operations, pass } = {}) {
+  let ordersBeforePass = []
+  try {
+    ordersBeforePass = getUnresolvedOwnedOrders({ tradingEngine })
+  } catch {
+    // The final reconciliation below must recover the registry before success.
+  }
+  const knownOrderEvidence = new Set(ordersBeforePass.map(getUnresolvedOrderEvidenceKey))
+  let finalReconciliationSucceeded = false
+  const passFailures = []
+  for (const operationName of operations) {
+    const operationFailures = await executeFinalOwnedOrderOperation({
+      tradingEngine,
+      operationName,
+    })
+    passFailures.push(...operationFailures)
+    if (operationName === "reconcileOwnedOrdersForShutdown" &&
+        operationFailures.length === 0) {
+      finalReconciliationSucceeded = true
+    }
+  }
+  let registryUnresolvedOrders = []
+  let registryReadSucceeded = false
+  try {
+    registryUnresolvedOrders = getUnresolvedOwnedOrders({ tradingEngine })
+    registryReadSucceeded = true
+  } catch (error) {
+    passFailures.push({
+      operation: "finalOwnedOrderRegistryRead",
+      error,
+    })
+  }
+  const complete = finalReconciliationSucceeded &&
+    registryReadSucceeded &&
+    registryUnresolvedOrders.length === 0
+  const discoveredNewOrder = registryUnresolvedOrders.some(
+    (order) => !knownOrderEvidence.has(getUnresolvedOrderEvidenceKey(order)),
+  )
+  return {
+    complete,
+    passFailures: passFailures.map((failure) => ({
+      ...failure,
+      pass,
+    })),
+    registryUnresolvedOrders,
+    discoveredNewOrder,
+  }
+}
+
 async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
   const operations = [
     "cancelOwnedBuysForShutdown",
@@ -167,57 +216,19 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
   const failures = []
   let registryUnresolvedOrders = []
   for (let pass = 1; pass <= FINAL_OWNED_ORDER_SWEEP_MAX_PASSES; pass += 1) {
-    let ordersBeforePass = []
-    try {
-      ordersBeforePass = getUnresolvedOwnedOrders({ tradingEngine })
-    } catch {
-      // The final reconciliation below must recover the registry before success.
-    }
-    const knownOrderEvidence = new Set(ordersBeforePass.map(getUnresolvedOrderEvidenceKey))
-    let finalReconciliationSucceeded = false
-    const passFailures = []
-    for (const operationName of operations) {
-      const operationFailures = await executeFinalOwnedOrderOperation({
-        tradingEngine,
-        operationName,
-      })
-      passFailures.push(...operationFailures)
-      if (operationName === "reconcileOwnedOrdersForShutdown" &&
-          operationFailures.length === 0) {
-        finalReconciliationSucceeded = true
-      }
-    }
-    let registryReadSucceeded = false
-    try {
-      registryUnresolvedOrders = getUnresolvedOwnedOrders({
-        tradingEngine,
-      })
-      registryReadSucceeded = true
-    } catch (error) {
-      passFailures.push({
-        operation: "finalOwnedOrderRegistryRead",
-        error,
-      })
-    }
-    if (finalReconciliationSucceeded &&
-        registryReadSucceeded &&
-        registryUnresolvedOrders.length === 0) {
+    const result = await executeOwnedOrderSweepPass({
+      tradingEngine,
+      operations,
+      pass,
+    })
+    registryUnresolvedOrders = result.registryUnresolvedOrders
+    if (result.complete) {
       return
     }
-    failures.push(...passFailures.map((failure) => ({
-      ...failure,
-      pass,
-    })))
-    const reconciliationDiscoveredUnresolvedOrder = registryUnresolvedOrders.some(
-      (order) => !knownOrderEvidence.has(getUnresolvedOrderEvidenceKey(order)),
-    )
-    if (pass === FINAL_OWNED_ORDER_SWEEP_MAX_PASSES ||
-        !reconciliationDiscoveredUnresolvedOrder) {
+    failures.push(...result.passFailures)
+    if (!result.discoveredNewOrder) {
       break
     }
-    // Reconciliation can discover an order or reveal a new authoritative
-    // status after the initial cancellation pass. Cancel that new evidence
-    // before declaring shutdown incomplete.
   }
   throw createFinalOwnedOrderSweepError({
     failures,
