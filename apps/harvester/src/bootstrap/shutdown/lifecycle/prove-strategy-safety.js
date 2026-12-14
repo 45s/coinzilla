@@ -253,10 +253,12 @@ async function executeOwnedOrderSweepPass({ tradingEngine, operations, pass } = 
     registryReadSucceeded &&
     registryUnresolvedOrders.length === 0 &&
     reportedUnresolvedOrders.length === 0
-  const discoveredNewOrder = [
-    ...registryUnresolvedOrders,
-    ...reportedUnresolvedOrders,
-  ].some((order) => !knownOrderEvidence.has(getUnresolvedOrderEvidenceKey(order)))
+  // Only registry evidence can establish that a new order appeared during this
+  // pass. A cancellation error may report the same unresolved order with fewer
+  // fields than the registry snapshot; that is not evidence of a newly-created
+  // order and must not trigger a duplicate cancellation pass.
+  const discoveredNewOrder = registryUnresolvedOrders.some((order) =>
+    !knownOrderEvidence.has(getUnresolvedOrderEvidenceKey(order)))
   return {
     complete,
     passFailures: passFailures.map((failure) => ({
