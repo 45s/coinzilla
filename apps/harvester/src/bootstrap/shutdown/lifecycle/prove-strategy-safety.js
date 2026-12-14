@@ -288,10 +288,6 @@ function getRemainingShutdownSafetyTimeout({ context, deadlineAt } = {}) {
 }
 
 function assertStrategyShutdownParticipants(context) {
-  assertStrategyShutdownParticipants(context)
-}
-
-async function proveStrategySafety(context) {
   const participants = context.strategyShutdownCoordinator.getSafetySnapshot()
   if (context.tradingEnabled && participants.length === 0) {
     throw new ShutdownSafetyProofError({
@@ -299,6 +295,10 @@ async function proveStrategySafety(context) {
       message: "Trading is enabled but no strategy shutdown participant is registered",
     })
   }
+}
+
+async function proveStrategySafety(context) {
+  assertStrategyShutdownParticipants(context)
   const safetyDeadlineAt = context.shutdownRequestedAt +
     DEFAULT_STRATEGY_SHUTDOWN_TIMEOUT_MS
   const initialProofTimeoutMs = getRemainingShutdownSafetyTimeout({
