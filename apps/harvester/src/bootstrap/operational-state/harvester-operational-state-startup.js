@@ -70,21 +70,6 @@ function assertOperationalStateProjection({ existingProjection } = {}) {
   throw new Error(`Harvester cannot restart from an unprojectable Operational State Store history: ${cause.message ?? String(cause)}`, { cause })
 }
 
-function assertNoUnresolvedAccountSafetyBlockers({ projection } = {}) {
-  const blockers = (projection?.data?.stickySafetyBlockers ?? [])
-    .filter((blocker) =>
-      blocker.scope === "ACCOUNT" &&
-      !isLegacyPositionReducerStopRestartBlocker(blocker)
-    )
-  if (blockers.length === 0) {
-    return
-  }
-  const reasons = [...new Set(blockers.map((blocker) => blocker.reason))].join(", ")
-  throw new Error(
-    `Harvester cannot start with ${blockers.length} unresolved account-scoped safety blocker(s): ${reasons}`,
-  )
-}
-
 async function readVerifiedOperationalStateHistory({ operationalStateStore } = {}) {
   const existingFacts = await operationalStateStore.readAll()
   assertVerifiedOperationalStateHistory({ existingFacts })
