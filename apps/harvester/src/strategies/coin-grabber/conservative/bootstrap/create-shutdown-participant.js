@@ -484,7 +484,10 @@ async function reconcileOwnedOrders({
     },
     {
       stage: "FINAL_OWNED_ORDER_RECONCILIATION",
-      operation: () => engine.reconcileOwnedOrdersForShutdown({ symbol }),
+      operation: () => engine.reconcileOwnedOrders({
+        symbol,
+        strategyId: StrategyId.COIN_GRABBER,
+      }),
     },
   ]
   for (const { stage, operation } of stages) {
