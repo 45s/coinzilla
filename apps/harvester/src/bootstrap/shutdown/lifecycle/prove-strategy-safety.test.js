@@ -616,13 +616,23 @@ test("fails closed when the final registry read throws after cancellation and re
 })
 
 test("fails closed when an owner-wide cancellation capability is missing", async () => {
-  const context = createContext()
+  const order = {
+    clientOrderId: "missing-cancel-capability",
+    brokerOrderId: "exchange-missing-cancel-capability",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "LINKUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[order.clientOrderId, { strategyId: "CG_coinGrabber" }]]),
+  })
   delete context.tradingEngine.cancelOwnedBuysForShutdown
 
   await assert.rejects(
     proveStrategySafety(context),
     (error) => {
-      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
       assert.ok(error.failures.some((failure) =>
         failure.operation === "cancelOwnedBuysForShutdown" &&
         failure.code === "OWNED_ORDER_SHUTDOWN_WORKFLOW_UNAVAILABLE"))
@@ -701,13 +711,23 @@ test("fails closed when ownership lookup throws for an active exchange order", a
 })
 
 test("uses an explicit fallback failure when a shutdown operation returns no error evidence", async () => {
-  const context = createContext()
+  const order = {
+    clientOrderId: "missing-cancel-error-evidence",
+    brokerOrderId: "exchange-missing-cancel-error-evidence",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "LINKUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[order.clientOrderId, { strategyId: "CG_coinGrabber" }]]),
+  })
   context.tradingEngine.cancelOwnedBuysForShutdown = async () => ({ ok: false })
 
   await assert.rejects(
     proveStrategySafety(context),
     (error) => {
-      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
       assert.ok(error.failures.some((failure) =>
         failure.operation === "cancelOwnedBuysForShutdown" &&
         failure.message === "No authoritative success result"))
@@ -717,7 +737,17 @@ test("uses an explicit fallback failure when a shutdown operation returns no err
 })
 
 test("preserves thrown shutdown operation failures in structured final evidence", async () => {
-  const context = createContext()
+  const order = {
+    clientOrderId: "thrown-sell-cancellation",
+    brokerOrderId: "exchange-thrown-sell-cancellation",
+    side: "SELL",
+    status: "OPEN",
+    market: { symbol: "DOGEUSDT" },
+  }
+  const context = createContext({
+    orders: [order],
+    ownershipByClientId: new Map([[order.clientOrderId, { strategyId: "legacy-position-reducer" }]]),
+  })
   context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
     throw Object.assign(new Error("SELL cancellation transport failed"), {
       code: "CANCELLATION_TRANSPORT_FAILED",
@@ -727,7 +757,7 @@ test("preserves thrown shutdown operation failures in structured final evidence"
   await assert.rejects(
     proveStrategySafety(context),
     (error) => {
-      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
       assert.ok(error.failures.some((failure) =>
         failure.operation === "cancelOwnedSellsForShutdown" &&
         failure.code === "CANCELLATION_TRANSPORT_FAILED"))
@@ -767,14 +797,8 @@ test("does not treat a reported unresolved order as open after the registry prov
     }),
   })
 
-  await assert.rejects(
-    proveStrategySafety(context),
-    (error) => {
-      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
-      assert.deepEqual(error.unresolvedOrders, [])
-      return true
-    },
-  )
+  await assert.doesNotReject(proveStrategySafety(context))
+  assert.equal(terminalOrder.status, "CANCELED")
 })
 
 test("accepts a transient cancellation failure only after final reconciliation proves every order terminal", async () => {
