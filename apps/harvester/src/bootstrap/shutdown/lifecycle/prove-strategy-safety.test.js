@@ -160,7 +160,10 @@ test("shares one 120-second deadline across participant proof, final sweep and r
   const phases = []
   context.now = () => currentTime
   context.strategyShutdownCoordinator.waitUntilSafe = async ({ timeoutMs }) => {
-    phases.push({ phase: "participant", timeoutMs })
+    phases.push({
+      phase: "participant",
+      timeoutMs,
+    })
     if (phases.length === 1) {
       currentTime += 40_000
     }
@@ -173,7 +176,10 @@ test("shares one 120-second deadline across participant proof, final sweep and r
   }
   context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => ({ ok: true })
   context.failureRecorder.runPhaseSafely = async ({ phase, operation, timeoutMs }) => {
-    phases.push({ phase, timeoutMs })
+    phases.push({
+      phase,
+      timeoutMs,
+    })
     try {
       await operation()
       return { ok: true }
@@ -191,9 +197,18 @@ test("shares one 120-second deadline across participant proof, final sweep and r
   )
 
   assert.deepEqual(phases, [
-    { phase: "STRATEGY_SHUTDOWN_SAFETY", timeoutMs: 120_000 },
-    { phase: "participant", timeoutMs: 120_000 },
-    { phase: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP", timeoutMs: 80_000 },
+    {
+      phase: "STRATEGY_SHUTDOWN_SAFETY",
+      timeoutMs: 120_000,
+    },
+    {
+      phase: "participant",
+      timeoutMs: 120_000,
+    },
+    {
+      phase: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
+      timeoutMs: 80_000,
+    },
   ], "The final participant re-proof must not receive a fresh 120-second budget after the shared deadline expires.")
 })
 
