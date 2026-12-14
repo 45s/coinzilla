@@ -75,7 +75,10 @@ test("CLI identity uses the default shell-free Git runner when no executor is in
 test("CLI entry-point detection resolves absolute and relative argv paths", () => {
   const modulePath = fileURLToPath(import.meta.url)
   assert.equal(
-    isDirectExecution({ moduleUrl: import.meta.url, argvPath: modulePath }),
+    isDirectExecution({
+      moduleUrl: import.meta.url,
+      argvPath: modulePath,
+    }),
     true,
     "an absolute argv path matching the module URL must be direct execution",
   )
@@ -91,12 +94,18 @@ test("CLI entry-point detection resolves absolute and relative argv paths", () =
 
 test("CLI entry-point detection rejects imported modules and missing argv paths", () => {
   assert.equal(
-    isDirectExecution({ moduleUrl: import.meta.url, argvPath: "/another/cli.js" }),
+    isDirectExecution({
+      moduleUrl: import.meta.url,
+      argvPath: "/another/cli.js",
+    }),
     false,
     "a different argv path must not run this module as a CLI",
   )
   assert.equal(
-    isDirectExecution({ moduleUrl: import.meta.url, argvPath: null }),
+    isDirectExecution({
+      moduleUrl: import.meta.url,
+      argvPath: null,
+    }),
     false,
     "an absent argv path must indicate that the module was imported",
   )

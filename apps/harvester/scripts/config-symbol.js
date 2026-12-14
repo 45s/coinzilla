@@ -1,7 +1,6 @@
-import { isDirectExecution } from "../../../scripts/cli-identity.js"
 import { createInterface } from "node:readline/promises"
 import { stdin, stdout, stderr } from "node:process"
-import { fileURLToPath } from "node:url"
+import { pathToFileURL, fileURLToPath } from "node:url"
 import { normalizeSymbolInput, normalizeTradingEnvironment } from "./config-symbol/configuration.js"
 import { fetchBinanceSpotMetadata } from "./config-symbol/binance-client.js"
 import { writeTokenSpecificationAtomically } from "./config-symbol/write-token-specification.js"
@@ -88,7 +87,10 @@ output: stdout })
   }
 }
 
-if (isDirectExecution({ moduleUrl: import.meta.url })) {
+const isDirectExecution = process.argv[1]
+  && pathToFileURL(process.argv[1]).href === import.meta.url
+
+if (isDirectExecution) {
   try {
     await main()
   } catch (error) {
