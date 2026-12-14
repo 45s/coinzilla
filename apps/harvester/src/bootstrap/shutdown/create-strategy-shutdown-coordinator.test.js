@@ -52,6 +52,37 @@ test("activates every strategy gate synchronously before starting safety work", 
   )
 })
 
+test("uses the remaining coordinated shutdown deadline instead of resetting the participant timeout", async () => {
+  let capturedTimeoutMs
+  const coordinator = createStrategyShutdownCoordinator({
+    timeoutMs: 120_000,
+    setTimeoutFn: (callback, timeoutMs) => {
+      capturedTimeoutMs = timeoutMs
+      callback()
+      return 1
+    },
+    clearTimeoutFn: () => undefined,
+    participants: [{
+      strategyId: "CONSERVATIVE",
+      beginShutdown() {},
+      waitUntilSafe: () => new Promise(() => {}),
+      isSafeToShutdown: () => false,
+    }],
+  })
+
+  await assert.rejects(
+    coordinator.waitUntilSafe({ timeoutMs: 2_500 }),
+    (error) => {
+      assert.equal(error.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN")
+      assert.equal(error.shutdownDiagnostics.strategyBlockers[0].status, "TIMED_OUT")
+      return true
+    },
+  )
+
+  assert.equal(capturedTimeoutMs, 2_500,
+    "A later proof phase must use only the remaining shared deadline, never a fresh participant timeout.")
+})
+
 test("retries the begin phase after a participant gate fails", async () => {
   let beginAttempts = 0
   const coordinator = createStrategyShutdownCoordinator({
