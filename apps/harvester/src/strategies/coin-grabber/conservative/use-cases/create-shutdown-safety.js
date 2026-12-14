@@ -188,7 +188,10 @@ function getBuyEvidenceSignatureFromState({ state, symbol } = {}) {
       order.executedQuantity?.amount ?? order.executedQuantity ?? null,
       order.remainingQuantity?.amount ?? order.remainingQuantity ?? null,
     ])
-    .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
+    .sort((...orders) => {
+      const [left, right] = orders
+      return String(left[0]).localeCompare(String(right[0]))
+    })
   return JSON.stringify(evidence)
 }
 
@@ -203,21 +206,29 @@ function getMarketSafetyBlockers({
   const blockers = []
 
   if (state.shutdownBuyGate !== true) {
-    addBlocker({ blockers,
-      reason: "CONSERVATIVE_BUY_GATE_INACTIVE" })
+    addBlocker({
+      blockers,
+      reason: "CONSERVATIVE_BUY_GATE_INACTIVE",
+    })
   }
   if (reconciliationComplete !== true) {
-    addBlocker({ blockers,
-      reason: "ORDER_OR_FILL_RECONCILIATION_INCOMPLETE" })
+    addBlocker({
+      blockers,
+      reason: "ORDER_OR_FILL_RECONCILIATION_INCOMPLETE",
+    })
   }
   if (journalDurable !== true) {
-    addBlocker({ blockers,
-      reason: "JOURNAL_NOT_DURABLE" })
+    addBlocker({
+      blockers,
+      reason: "JOURNAL_NOT_DURABLE",
+    })
   }
 
-  getCoverageBlockers({ coverageResult,
+  getCoverageBlockers({
+    coverageResult,
     symbol,
-    blockers })
+    blockers,
+  })
   const expectedBuyEvidenceSignature = coverageResult?.data?.buyEvidenceSignature
   if (typeof expectedBuyEvidenceSignature === "string" &&
       getBuyEvidenceSignatureFromState({ state, symbol }) !== expectedBuyEvidenceSignature) {
@@ -226,9 +237,11 @@ function getMarketSafetyBlockers({
       reason: "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
     })
   }
-  getMarketOrderBlockers({ state,
+  getMarketOrderBlockers({
+    state,
     symbol,
-    blockers })
+    blockers,
+  })
 
   for (const blocker of externalBlockers ?? []) {
     addBlocker({
