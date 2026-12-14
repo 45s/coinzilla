@@ -503,11 +503,6 @@ async function reconcileOwnedOrders({
 }
 
 async function reconcileRecoverySellsWithFreshPrice({ engine, symbol, signal } = {}) {
-  if (typeof engine.cancelOwnedSellsForShutdown === "function") {
-    return engine.cancelOwnedSellsForShutdown({
-      symbols: [symbol],
-    })
-  }
   const result = await engine.reconcileRecoverySellsForShutdown({
     symbols: [symbol],
   })
@@ -516,7 +511,12 @@ async function reconcileRecoverySellsWithFreshPrice({ engine, symbol, signal } =
     !isRefreshableRecoveryPriceFailure(result) ||
     typeof engine.waitForFreshMarketPrice !== "function"
   ) {
-    return result
+    if (result?.ok !== true) {
+      return result
+    }
+    return typeof engine.cancelOwnedSellsForShutdown === "function"
+      ? engine.cancelOwnedSellsForShutdown({ symbols: [symbol] })
+      : result
   }
   try {
     await engine.waitForFreshMarketPrice({
@@ -534,9 +534,15 @@ async function reconcileRecoverySellsWithFreshPrice({ engine, symbol, signal } =
     })
   }
   throwIfShutdownAborted(signal)
-  return engine.reconcileRecoverySellsForShutdown({
+  const refreshedResult = await engine.reconcileRecoverySellsForShutdown({
     symbols: [symbol],
   })
+  if (refreshedResult?.ok !== true) {
+    return refreshedResult
+  }
+  return typeof engine.cancelOwnedSellsForShutdown === "function"
+    ? engine.cancelOwnedSellsForShutdown({ symbols: [symbol] })
+    : refreshedResult
 }
 
 async function reconcileRecoverySells({
@@ -1035,21 +1041,9 @@ async function prepareConservativeShutdown({
     symbol: "*",
     stageDiagnostics,
   })
-  const initialSellCancellationBlockers = await runStage({
-    stage: "INITIAL_OWNED_SELL_CANCELLATION",
-    operation: () => typeof engine.cancelOwnedSellsForShutdown === "function"
-      ? engine.cancelOwnedSellsForShutdown()
-      : { ok: true },
-    signal,
-    symbol: "*",
-    stageDiagnostics,
-  })
   throwIfShutdownAborted(signal)
   return {
-    initialCancellationBlockers: [
-      ...initialCancellationBlockers,
-      ...initialSellCancellationBlockers,
-    ],
+    initialCancellationBlockers,
     initialDrainBlockers,
   }
 }
