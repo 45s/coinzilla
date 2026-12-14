@@ -4,8 +4,16 @@ import { selectOperationalStateFactsWhenRecoveryDisabled } from "./harvester-ope
 
 function createHistoricalConservativeSellFacts() {
   const sellOrders = [
-    { clientOrderId: "cg-sell-1", sequence: "3", fillId: "cg-fill-1" },
-    { clientOrderId: "cg-sell-2", sequence: "6", fillId: "cg-fill-2" },
+    {
+      clientOrderId: "cg-sell-1",
+      sequence: "3",
+      fillId: "cg-fill-1",
+    },
+    {
+      clientOrderId: "cg-sell-2",
+      sequence: "6",
+      fillId: "cg-fill-2",
+    },
   ]
 
   return sellOrders.flatMap(({ clientOrderId, sequence, fillId }) => [
