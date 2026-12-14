@@ -905,18 +905,31 @@ test("fails closed when the shared owned-order registry capability is unavailabl
 
   await assert.rejects(
     proveStrategySafety(context),
-    (error) => error.code === "OWNED_ORDER_REGISTRY_UNAVAILABLE",
+    (error) => {
+      assert.equal(
+        getShutdownFailure({
+          error,
+          operation: "finalOwnedOrderRegistryRead",
+        })?.code,
+        "OWNED_ORDER_REGISTRY_UNAVAILABLE",
+      )
+      return true
+    },
     "Shutdown must not claim terminality when the shared owned-order registry cannot be read.",
   )
 })
 
 test("fails when a strategy invalidates its shutdown safety marker after the final order sweep", async () => {
   const context = createContext()
-  context.strategyShutdownCoordinator.isSafeToShutdown = () => false
+  let safetyMarkerChecks = 0
+  context.strategyShutdownCoordinator.isSafeToShutdown = () => {
+    safetyMarkerChecks += 1
+    return safetyMarkerChecks === 1
+  }
 
   await assert.rejects(
     proveStrategySafety(context),
     (error) => error.code === "STRATEGY_SHUTDOWN_SAFETY_INVALIDATED_AFTER_ORDER_SWEEP",
-    "The final registry sweep must not override a strategy safety marker invalidated during that proof.",
+    "A marker invalidated after successful participant re-proof must fail the final global shutdown barrier.",
   )
 })
