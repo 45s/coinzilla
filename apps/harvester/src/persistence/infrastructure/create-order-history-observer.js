@@ -1,5 +1,5 @@
 import { defaultLogger } from "@coinzilla/utils"
-import { assertOrderHistoryRepository } from "../../application/ports/order-history-repository.js"
+import { assertOrderHistoryRepository } from "../application/ports/order-history-repository.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { createOrderHistoryRecord } from "../../domain/order-history/order-history-record.js"
 import { OrderHistoryPersistenceError } from "./order-history-persistence-error.js"

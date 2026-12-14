@@ -1,6 +1,6 @@
 import { defaultLogger } from "@coinzilla/utils"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
-import { assertFillHistoryRepository } from "../../application/ports/fill-history-repository.js"
+import { assertFillHistoryRepository } from "../application/ports/fill-history-repository.js"
 import { OrderHistoryPersistenceError } from "./order-history-persistence-error.js"
 import { publishTradingHistoryChange } from "./publish-trading-history-change.js"
 

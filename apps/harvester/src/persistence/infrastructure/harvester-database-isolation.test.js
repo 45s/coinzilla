@@ -15,7 +15,7 @@ import {
 
 const CHILD_SCRIPT = `
 import { createDatabase, createSqliteProvider } from "@coinzilla/db"
-import { assertHarvesterDatabaseIsolation } from "./src/infrastructure/persistence/resolve-harvester-database-filename.js"
+import { assertHarvesterDatabaseIsolation } from "./src/persistence/infrastructure/resolve-harvester-database-filename.js"
 
 const filename = await assertHarvesterDatabaseIsolation({
   tradingMode: process.env.TRADING_MODE,
