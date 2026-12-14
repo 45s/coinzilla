@@ -84,7 +84,7 @@ function getUnresolvedOrdersForStrategy({ state, strategyId, symbol } = {}) {
   })
 }
 
-function snapshotUnresolvedOrdersForStrategy({ state, orders, strategyId, symbol } = {}) {
+function snapshotUnresolvedOrdersForStrategy({ orders, strategyId, symbol } = {}) {
   return snapshotOwnedBuyOrders({
     orders,
     strategyId,
@@ -142,7 +142,6 @@ async function reconcileOwnedStrategyForShutdown({
   return createOwnedOrderReconciliationFailure({
     strategyId,
     unresolvedOrders: snapshotUnresolvedOrdersForStrategy({
-      state,
       orders: unresolvedOrders,
       strategyId,
       symbol,
@@ -169,11 +168,11 @@ async function reconcileOwnedOrdersForShutdown({ dependencies, symbol, strategyI
     strategyId,
   })
   const failures = []
-  for (const strategyId of strategyIds) {
+  for (const ownerStrategyId of strategyIds) {
     const failure = await reconcileOwnedStrategyForShutdown({
       state,
       reconcileOwnedOrders,
-      strategyId,
+      strategyId: ownerStrategyId,
       symbol,
     })
     if (failure) {
@@ -236,12 +235,6 @@ function hasTerminalOwnedBuyCancellation({ cancellation, unresolvedOrders } = {}
   return cancellation?.ok === true && unresolvedOrders.length === 0
 }
 
-function recordOwnedBuyReconciliation({ attempts, reconciliation } = {}) {
-  recordOwnedBuyReconciliation({
-    attempts,
-    reconciliation,
-  })
-}
 
 async function runOwnedBuyCancellationAttempt({
   state,
@@ -276,7 +269,10 @@ async function runOwnedBuyCancellationAttempt({
     symbol,
     strategyId,
   })
-  if (hasTerminalOwnedBuyCancellation({ cancellation, unresolvedOrders })) {
+  if (hasTerminalOwnedBuyCancellation({
+    cancellation,
+    unresolvedOrders,
+  })) {
     return {
       terminal: true,
       unresolvedOrders,
@@ -334,7 +330,7 @@ async function cancelOwnedBuysForStrategy({
       reconcileOwnedOrders,
       attempts,
     })
-    ({ unresolvedOrders } = result)
+    unresolvedOrders = result.unresolvedOrders
     if (unresolvedOrders.length > 0) {
       lastObservedOrders = snapshotOwnedBuyOrders({
         orders: unresolvedOrders,
@@ -378,11 +374,11 @@ async function cancelOwnedBuysForShutdown({ dependencies, symbol, strategyId } =
     strategyId,
   })
   const failures = []
-  for (const strategyId of strategyIds) {
+  for (const ownerStrategyId of strategyIds) {
     const failure = await cancelOwnedBuysForStrategy({
       state,
       symbol,
-      strategyId,
+      strategyId: ownerStrategyId,
       cancelOwnedBuyOrdersForShutdown,
       reconcileOwnedOrders,
     })
