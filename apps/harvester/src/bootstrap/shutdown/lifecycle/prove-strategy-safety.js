@@ -246,7 +246,7 @@ async function runFinalOwnedOrderSweep({ context, timeoutMs } = {}) {
     auditReason: "FINAL_OWNED_ORDER_TERMINALITY_UNPROVEN",
   })
   if (result?.ok === false) {
-    throw result.errors?.[0] ?? new ShutdownSafetyProofError({
+    throw initialResult.errors?.[0] ?? new ShutdownSafetyProofError({
       code: "FINAL_OWNED_ORDER_SWEEP_FAILED",
       message: "The final owned-order shutdown sweep failed",
     })
@@ -290,14 +290,17 @@ function getRemainingShutdownSafetyTimeout({ context, deadlineAt } = {}) {
 function getParticipantSafetyBlockerCodes(error) {
   const strategyBlockers = error?.strategyBlockers ??
     error?.shutdownDiagnostics?.strategyBlockers ?? []
-  return strategyBlockers.flatMap((strategyBlocker) =>
-    (strategyBlocker.markets ?? []).flatMap((market) =>
-      (market.blockers ?? []).map((blocker) => {
-        if (typeof blocker === "string") {
-          return blocker
-        }
-        return blocker?.code ?? blocker?.reason ?? blocker?.message ?? ""
-      })))
+  const codes = []
+  for (const strategyBlocker of strategyBlockers) {
+    for (const market of strategyBlocker.markets ?? []) {
+      for (const blocker of market.blockers ?? []) {
+        codes.push(typeof blocker === "string"
+          ? blocker
+          : blocker?.code ?? blocker?.reason ?? blocker?.message ?? "")
+      }
+    }
+  }
+  return codes
 }
 
 function canReproveAfterOwnedOrderSweep(result) {
@@ -319,6 +322,49 @@ function assertStrategyShutdownParticipants(context) {
     throw new ShutdownSafetyProofError({
       code: "NO_STRATEGY_SHUTDOWN_PARTICIPANTS",
       message: "Trading is enabled but no strategy shutdown participant is registered",
+    })
+  }
+}
+
+async function runFinalSafetySweepAndReproof({
+  context,
+  safetyDeadlineAt,
+  initialResult,
+} = {}) {
+  // Even when strategy trading is disabled, a constructed engine may still own
+  // orders from earlier decisions in this process. Never skip the terminality sweep.
+  // Even if a participant reports unsafe, attempt the complete owner-wide sweep.
+  // The subsequent participant re-proof decides whether the transient failure
+  // was resolved; an unsafe participant can never be hidden by a successful sweep.
+  const finalSweepTimeoutMs = getRemainingShutdownSafetyTimeout({
+    context,
+    deadlineAt: safetyDeadlineAt,
+  })
+  await runFinalOwnedOrderSweep({
+    context,
+    timeoutMs: finalSweepTimeoutMs,
+  })
+  if (!canReproveAfterOwnedOrderSweep(initialResult)) {
+    throw result.errors?.[0] ?? new ShutdownSafetyProofError({
+      code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
+      message: "A non-order safety participant failed; a successful order sweep cannot override it",
+    })
+  }
+  const reproofTimeoutMs = getRemainingShutdownSafetyTimeout({
+    context,
+    deadlineAt: safetyDeadlineAt,
+  })
+  await reproveStrategyShutdownSafety({
+    context,
+    timeoutMs: reproofTimeoutMs,
+  })
+  // The shared registry is the final cross-strategy barrier: no owner may leave
+  // an active or unknown exchange order behind, and unclassifiable orders fail closed.
+  assertNoUnresolvedOwnedOrders(context)
+  if (!context.strategyShutdownCoordinator.isSafeToShutdown()) {
+    throw new ShutdownSafetyProofError({
+      code: "STRATEGY_SHUTDOWN_SAFETY_INVALIDATED_AFTER_ORDER_SWEEP",
+      message: "A strategy invalidated its shutdown safety marker during the final owned-order proof",
     })
   }
 }
@@ -357,42 +403,11 @@ async function proveStrategySafety(context) {
     return
   }
 
-  // Even when strategy trading is disabled, a constructed engine may still own
-  // orders from earlier decisions in this process. Never skip the terminality sweep.
-  // Even if a participant reports unsafe, attempt the complete owner-wide sweep.
-  // The subsequent participant re-proof decides whether the transient failure
-  // was resolved; an unsafe participant can never be hidden by a successful sweep.
-  const finalSweepTimeoutMs = getRemainingShutdownSafetyTimeout({
+  await runFinalSafetySweepAndReproof({
     context,
-    deadlineAt: safetyDeadlineAt,
+    safetyDeadlineAt,
+    initialResult: result,
   })
-  await runFinalOwnedOrderSweep({
-    context,
-    timeoutMs: finalSweepTimeoutMs,
-  })
-  if (!canReproveAfterOwnedOrderSweep(result)) {
-    throw result.errors?.[0] ?? new ShutdownSafetyProofError({
-      code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
-      message: "A non-order safety participant failed; a successful order sweep cannot override it",
-    })
-  }
-  const reproofTimeoutMs = getRemainingShutdownSafetyTimeout({
-    context,
-    deadlineAt: safetyDeadlineAt,
-  })
-  await reproveStrategyShutdownSafety({
-    context,
-    timeoutMs: reproofTimeoutMs,
-  })
-  // The shared registry is the final cross-strategy barrier: no owner may leave
-  // an active or unknown exchange order behind, and unclassifiable orders fail closed.
-  assertNoUnresolvedOwnedOrders(context)
-  if (!context.strategyShutdownCoordinator.isSafeToShutdown()) {
-    throw new ShutdownSafetyProofError({
-      code: "STRATEGY_SHUTDOWN_SAFETY_INVALIDATED_AFTER_ORDER_SWEEP",
-      message: "A strategy invalidated its shutdown safety marker during the final owned-order proof",
-    })
-  }
 }
 
 export { proveStrategySafety }
