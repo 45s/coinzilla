@@ -50,6 +50,10 @@ function summarizeUnresolvedOrder(order) {
   }
 }
 
+function getShutdownFailure({ error, operation } = {}) {
+  return error.failures.find((failure) => failure.operation === operation)
+}
+
 function createIncidentOrderFixture() {
   const orders = [
     {
@@ -607,9 +611,10 @@ test("fails closed when the final registry read throws after cancellation and re
     proveStrategySafety(context),
     (error) => {
       assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
-      assert.ok(error.failures.some((failure) =>
-        failure.operation === "finalOwnedOrderRegistryRead" &&
-        failure.message === "owned order registry read failed"))
+      assert.equal(
+        getShutdownFailure({ error, operation: "finalOwnedOrderRegistryRead" })?.message,
+        "owned order registry read failed",
+      )
       return true
     },
   )
@@ -633,9 +638,10 @@ test("fails closed when an owner-wide cancellation capability is missing", async
     proveStrategySafety(context),
     (error) => {
       assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
-      assert.ok(error.failures.some((failure) =>
-        failure.operation === "cancelOwnedBuysForShutdown" &&
-        failure.code === "OWNED_ORDER_SHUTDOWN_WORKFLOW_UNAVAILABLE"))
+      assert.equal(
+        getShutdownFailure({ error, operation: "cancelOwnedBuysForShutdown" })?.code,
+        "OWNED_ORDER_SHUTDOWN_WORKFLOW_UNAVAILABLE",
+      )
       return true
     },
   )
@@ -679,9 +685,10 @@ test("rejects an invalid registry result instead of treating it as an empty orde
     proveStrategySafety(context),
     (error) => {
       assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
-      assert.ok(error.failures.some((failure) =>
-        failure.operation === "finalOwnedOrderRegistryRead" &&
-        failure.code === "OWNED_ORDER_REGISTRY_INVALID"))
+      assert.equal(
+        getShutdownFailure({ error, operation: "finalOwnedOrderRegistryRead" })?.code,
+        "OWNED_ORDER_REGISTRY_INVALID",
+      )
       return true
     },
   )
@@ -728,9 +735,10 @@ test("uses an explicit fallback failure when a shutdown operation returns no err
     proveStrategySafety(context),
     (error) => {
       assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
-      assert.ok(error.failures.some((failure) =>
-        failure.operation === "cancelOwnedBuysForShutdown" &&
-        failure.message === "No authoritative success result"))
+      assert.equal(
+        getShutdownFailure({ error, operation: "cancelOwnedBuysForShutdown" })?.message,
+        "No authoritative success result",
+      )
       return true
     },
   )
@@ -758,9 +766,10 @@ test("preserves thrown shutdown operation failures in structured final evidence"
     proveStrategySafety(context),
     (error) => {
       assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
-      assert.ok(error.failures.some((failure) =>
-        failure.operation === "cancelOwnedSellsForShutdown" &&
-        failure.code === "CANCELLATION_TRANSPORT_FAILED"))
+      assert.equal(
+        getShutdownFailure({ error, operation: "cancelOwnedSellsForShutdown" })?.code,
+        "CANCELLATION_TRANSPORT_FAILED",
+      )
       return true
     },
   )
