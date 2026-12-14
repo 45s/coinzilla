@@ -144,10 +144,7 @@ test("rejects stores without an initialize capability and reports initialization
     confirmed: true,
     directory: "/tmp/recovery-facts",
     processLockDirectory: "/tmp/process-locks",
-    acquireProcessLock: async () => ({
-      ok: true,
-      release: async () => ({ ok: true }),
-    }),
+    acquireProcessLock: async () => ({ ok: true, release: async () => ({ ok: true }) }),
     createStore: () => ({}),
   })
   assert.equal(invalidStore.ok, false)
@@ -157,10 +154,7 @@ test("rejects stores without an initialize capability and reports initialization
     confirmed: true,
     directory: "/tmp/recovery-facts",
     processLockDirectory: "/tmp/process-locks",
-    acquireProcessLock: async () => ({
-      ok: true,
-      release: async () => ({ ok: true }),
-    }),
+    acquireProcessLock: async () => ({ ok: true, release: async () => ({ ok: true }) }),
     createStore: () => ({ initialize: async () => { throw new Error("disk failure") } }),
   })
   assert.equal(thrown.ok, false)
@@ -176,10 +170,7 @@ test("rejects unsuccessful and incomplete durable initialization acknowledgement
       confirmed: true,
       directory: "/tmp/recovery-facts",
       processLockDirectory: "/tmp/process-locks",
-      acquireProcessLock: async () => ({
-      ok: true,
-      release: async () => ({ ok: true }),
-    }),
+      acquireProcessLock: async () => ({ ok: true, release: async () => ({ ok: true }) }),
       createStore: () => ({ initialize }),
     })
     assert.equal(result.ok, false)
@@ -198,13 +189,7 @@ test("reports a thrown process-lock release failure after successful initializat
     createStore: () => ({
       initialize: async () => ({
         ok: true,
-        data: {
-          durable: true,
-          record: {
-            sequence: "0",
-            digest: "b".repeat(64),
-          },
-        },
+        data: { durable: true, record: { sequence: "0", digest: "b".repeat(64) } },
       }),
     }),
   })

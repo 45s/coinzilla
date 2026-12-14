@@ -347,7 +347,12 @@ it("logs nested synchronization causes and tolerates diagnostic logger failures"
       saveOrderCursor: async () => null,
       saveTradeCursor: async () => null,
     },
-    synchronizeAccountHistoryUseCase: async () => { throw new Error("expected failure") },
+    synchronizeAccountHistoryUseCase: async () => {
+      const root = new Error("root cause")
+      const error = new Error("broker failure", { cause: root })
+      error.errors = [new TypeError("nested failure")]
+      throw error
+    },
     logger,
     now: () => 1_800_000_000_000,
     idFactory: () => "run-logger-failure",
