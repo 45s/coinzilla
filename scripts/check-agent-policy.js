@@ -2,14 +2,16 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { maskJavaScriptNonCode } from './javascript-lexer.js';
+import { findMarkdownDocuments } from './lib/markdown/find-markdown-documents.js';
+import { removeCodeExamples } from './lib/markdown/remove-code-examples.js';
+import { removeHtmlComments } from './lib/markdown/html-comments.js';
+
+export { findMarkdownDocuments, removeCodeExamples, removeHtmlComments };
 
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const domainAreas = ['apps', 'packages'];
 
-const ignoredMarkdownDirectories = new Set([
-  '.git', 'node_modules', '.pnpm-store', '.cache', '.turbo', '.next',
-  'coverage', 'dist', 'build', 'vendor', 'tmp',
-]);
+
 
 /**
  * Discover all repository Markdown/MDX files, excluding generated/vendor trees.
@@ -17,35 +19,6 @@ const ignoredMarkdownDirectories = new Set([
  * @param {string} root Repository root.
  * @returns {{ path: string, content: string }[]} Sorted Markdown documents.
  */
-export function findMarkdownDocuments(root) {
-  const documents = [];
-
-  function visit(...args) {
-    const [directory, relativeDirectory] = args;
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (entry.isDirectory()) {
-        if (ignoredMarkdownDirectories.has(entry.name)) {continue;}
-        visit(
-          join(directory, entry.name),
-          relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name,
-        );
-        continue;
-      }
-
-      if (!entry.isFile() || !/\.mdx?$/i.test(entry.name)) {continue;}
-      const path = relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name;
-      documents.push({ path,
-content: readFileSync(join(directory, entry.name), 'utf8') });
-    }
-  }
-
-  visit(root, '');
-  return documents.sort((...args) => {
-    const [left, right] = args;
-    return left.path.localeCompare(right.path);
-  });
-}
-
 /**
  * Ensure canonical documentation entry points remain present.
  *
@@ -65,52 +38,6 @@ export function findMissingRequiredDocuments(...args) {
  * @param {string} content
  * @returns {string}
  */
-export function removeCodeExamples(content) {
-  const output = [];
-  let activeFence = null;
-
-  for (const line of content.split(/\r?\n/)) {
-    const fence = line.match(/^ {0,3}(`{3,}|~{3,})/);
-    if (activeFence) {
-      if (fence && fence[1][0] === activeFence.character && fence[1].length >= activeFence.length &&
-          /^ {0,3}(?:`{3,}|~{3,})\s*$/.test(line)) {
-        activeFence = null;
-      }
-      continue;
-    }
-    if (fence) {
-      activeFence = { character: fence[1][0],
-length: fence[1].length };
-      continue;
-    }
-    output.push(line);
-  }
-
-  return output.join('\n').replace(/(`+)[\s\S]*?\1/g, '');
-}
-/**
- * Remove HTML comments without treating arbitrary regular-expression matches as markup.
- * Unterminated comments are removed through the end of the document, as HTML parsers do.
- * @param {string} content
- * @returns {string}
- */
-export function removeHtmlComments(content) {
-  let output = '';
-  let cursor = 0;
-  while (cursor < content.length) {
-    const opening = content.indexOf('<!--', cursor);
-    if (opening === -1) {
-      output += content.slice(cursor);
-      break;
-    }
-    output += content.slice(cursor, opening);
-    const closing = content.indexOf('-->', opening + 4);
-    if (closing === -1) { break; }
-    cursor = closing + 3;
-  }
-  return output;
-}
-
 /**
  * Decode the HTML character references used by Markdown heading text.
  * @param {string} value
