@@ -752,7 +752,8 @@ async function auditOwnedSellCoverageAndTerminality({
     symbol,
   })
   if (recoverySellCoverageProvenSymbols.has(symbol) &&
-      currentBuyEvidenceSignature !== recoverySellCoverageEvidenceSignatures.get(symbol)) {
+      (currentBuyEvidenceSignature === null ||
+        currentBuyEvidenceSignature !== recoverySellCoverageEvidenceSignatures.get(symbol))) {
     recoverySellCoverageProvenSymbols.delete(symbol)
   }
   if (!recoverySellCoverageProvenSymbols.has(symbol)) {
