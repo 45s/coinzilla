@@ -1258,6 +1258,7 @@ async function cancelRecoverySells({
   const activeSells = getOwnedActiveOrders({
     state: context.state,
     marketId,
+    strategyId,
   }).filter((order) => isRecoverySellCancellationTarget({
     context,
     order,
