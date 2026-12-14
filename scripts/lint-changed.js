@@ -23,7 +23,10 @@ const strictRules = {
 };
 
 function runGit({ cwd, args }) {
-  const result = runGitCommand({ cwd, args });
+  const result = runGitCommand({
+    cwd,
+    args,
+  });
   if (result.error) {
     throw result.error;
   }
