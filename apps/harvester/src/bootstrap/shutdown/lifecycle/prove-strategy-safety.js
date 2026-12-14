@@ -239,6 +239,7 @@ async function executeOwnedOrderSweepPass({ tradingEngine, operations, pass } = 
     registryUnresolvedOrders = getUnresolvedOwnedOrders({ tradingEngine })
     registryReadSucceeded = true
   } catch (error) {
+    registryUnresolvedOrders = ordersBeforePass
     passFailures.push({
       operation: "finalOwnedOrderRegistryRead",
       error,
