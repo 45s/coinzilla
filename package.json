@@ -27,7 +27,7 @@
     "lint": "eslint . --max-warnings 0",
     "lint:changed": "node scripts/lint-changed.js",
     "lint:fix": "eslint . --fix",
-    "test": "node --test scripts/ddd-layer-boundaries.test.js scripts/cli-identity.test.js scripts/lib/git/run-git-command.test.js scripts/report-source-reachability.test.js scripts/source-reachability.test.js && pnpm --recursive --if-present test",
+    "test": "node --test scripts/ddd-layer-boundaries.test.js scripts/cli-identity.test.js scripts/lib/git/run-git-command.test.js scripts/task-preflight.test.js scripts/task-preflight/html-comments.test.js scripts/report-source-reachability.test.js scripts/source-reachability.test.js && pnpm --recursive --if-present test",
     "test:coverage": "pnpm --filter './packages/*' --filter './apps/*' --recursive exec node --test --experimental-test-coverage",
     "test:external-links": "node --test scripts/check-external-links.test.js",
     "test:module-dependency-analysis": "node --test scripts/ddd-layer-boundaries.test.js scripts/module-import-analysis.test.js scripts/module-import-resolution.test.js scripts/module-dependency-graph.test.js scripts/module-dependency-cycles.test.js scripts/repository-module-discovery.test.js scripts/repository-module-graph-report.test.js scripts/source-reachability.test.js scripts/report-source-reachability.test.js",
