@@ -13,7 +13,11 @@ import {
   RecoverySellCancellationError,
 } from "../domain/orders/recovery-sell-cancellation-error.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { normalizeStrategyId, StrategyId } from "../domain/strategy-ids.js"
+import {
+  isLegacyPositionReducerStrategyId,
+  normalizeStrategyId,
+  StrategyId,
+} from "../domain/strategy-ids.js"
 import { failureResult, withFailure } from "../../use-cases/recovery-failure.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import {
@@ -880,6 +884,30 @@ async function reconcileUnknownRecoverySellOrder({ context, order, symbol } = {}
   })
 }
 
+function canReconcileUnknownRecoverySell({
+  context,
+  order,
+  strategyId,
+  allowUnknownOrderReconciliation,
+} = {}) {
+  if (isLegacyPositionReducerStrategyId(strategyId)) {
+    return typeof allowUnknownOrderReconciliation === "function" &&
+      allowUnknownOrderReconciliation({ strategyId, order }) === true
+  }
+  if (typeof strategyId !== "string" ||
+      typeof context.broker?.getCanonicalOrder !== "function" ||
+      typeof context.reconcileOwnedOrderFills !== "function") {
+    return false
+  }
+  const ownership = context.state.registry.getOwnership({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  return typeof ownership?.strategyId === "string" &&
+    normalizeStrategyId({ strategyId: ownership.strategyId }) ===
+      normalizeStrategyId({ strategyId })
+}
+
 async function resolveRecoverySellOrderBeforeCancellation({
   context,
   order,
@@ -890,11 +918,12 @@ async function resolveRecoverySellOrderBeforeCancellation({
   if (order.status !== "UNKNOWN") {
     return toResult({ data: { order } })
   }
-  if (typeof allowUnknownOrderReconciliation === "function" &&
-      allowUnknownOrderReconciliation({
-        strategyId,
-        order,
-      }) === true) {
+  if (canReconcileUnknownRecoverySell({
+    context,
+    order,
+    strategyId,
+    allowUnknownOrderReconciliation,
+  })) {
     return reconcileUnknownRecoverySellOrder({
       context,
       order,
