@@ -5235,6 +5235,11 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "retries a transient per-market owned-BUY cancellation failure within the bounded safety passes",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
           "name": "invalidates recovery coverage when a late BUY fill races owned SELL cancellation",
           "kind": "failure"
         },
@@ -5260,7 +5265,8 @@
         "Only the owning strategy may cancel/reconcile its orders and apply strategy-specific fill accounting; unowned/manual orders are never cancelled.",
         "New BUY decisions are gated before cancellation. Late and partial fills are drained, reconciled and included in a fresh recovery-coverage proof.",
         "A failed or timed-out safety participant remains incomplete unless a new authoritative proof after an order-related recovery succeeds; non-order durability failures cannot be cleared by an order sweep.",
-        "The final cross-strategy barrier blocks successful shutdown for every open, pending, unknown or ownership-ambiguous order."
+        "The final cross-strategy barrier blocks successful shutdown for every open, pending, unknown or ownership-ambiguous order.",
+        "A bounded retry may repeat only markets with owned-order reconciliation, cancellation or SELL-terminality blockers, and only after fresh reconciliation while that market remains unsafe; Journal durability, user-data drain, recovery-input and recovery-coverage failures remain immediate fail-closed blockers."
       ]
     }
   ],
@@ -6902,9 +6908,9 @@
         "functions": 95
       },
       "latestObserved": {
-        "lines": 88.36,
-        "branches": 83.82,
-        "functions": 98.18
+        "lines": 88.39,
+        "branches": 80.9,
+        "functions": 96.19
       }
     },
     {
@@ -8812,19 +8818,19 @@
     ]
   },
   "latestCoverageMeasurement": {
-    "measuredAt": "2026-12-11T03:58:10Z",
-    "branch": "refactor/harvester/recovery-seller-accounting-helpers-2106",
-    "prHeadSha": "8fb94d46f6648142634b746678a84b99a891fcdd",
-    "baseDevelopSha": "6847f46e1b89dc68b04812edcf00b9cdc84e937f",
-    "workflowRunId": 48709438691,
-    "harvesterJobId": 149728825461,
+    "measuredAt": "2026-12-14T15:58:58Z",
+    "branch": "fix/conservative-shutdown-retry-failed-market-pass",
+    "prHeadSha": "922012eb8d3cde1f3403668713c2c5ce8178915c",
+    "baseDevelopSha": "54688bfcdeeab20346f717b97d6ea7e93ad8b0d6",
+    "workflowRunId": 49327957539,
+    "harvesterJobId": 151789215664,
     "aggregate": {
-      "lines": 91.59,
-      "branches": 85.38,
-      "functions": 96.54
+      "lines": 91.93,
+      "branches": 85.72,
+      "functions": 96.68
     },
-    "checkedCriticalModuleCount": 173,
+    "checkedCriticalModuleCount": 223,
     "gatePassed": true,
-    "note": "Exact synchronized PR #2118 head passed the Harvester critical-module coverage gate for all 173 modules. The read-only Binance TESTNET integration step was skipped by CI policy; no LIVE or TESTNET exchange writes were performed."
+    "note": "Exact PR #2139 implementation and regression-test head passed the Harvester critical-module coverage gate for all 223 modules. The Conservative shutdown participant measured 88.39% lines, 80.90% branches and 96.19% functions, above its existing 85%/80%/95% floors. All six PR workflows passed on this head; the final subsequent commit updates coverage metadata only."
   }
 }

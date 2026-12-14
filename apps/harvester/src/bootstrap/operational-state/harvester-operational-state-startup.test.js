@@ -5,6 +5,7 @@ import {
   publishInitialUserDataReadiness,
   startPendingUserDataRecovery,
   throwIfStartupCleanupFailed,
+  excludeRecoveryCycleFactsWhenRecoveryDisabled,
 } from "./harvester-operational-state-startup.js"
 
 test("publishes initial user-data readiness only after startup preflight confirms readiness", () => {
@@ -102,5 +103,43 @@ test("preserves startup and cleanup errors when startup cleanup is incomplete", 
       cleanupErrors: [],
     }),
     "Successful cleanup must not replace the original startup failure",
+  )
+})
+
+test("excludes Conservative recovery-cycle outcomes when the recovery component is disabled", () => {
+  const records = [
+    {
+      factType: "PROCESS_STARTED",
+      runtimeSessionId: "previous-session",
+      data: { tradingEnabled: true },
+    },
+    {
+      factType: "EXECUTION_FILL_APPLIED",
+      runtimeSessionId: "previous-session",
+      data: {
+        marketId: "binance:ADAUSDT",
+        fillId: "fill-1",
+      },
+    },
+    {
+      factType: "RECOVERY_CYCLE_COMPLETED",
+      runtimeSessionId: "previous-session",
+      data: {
+        marketId: "binance:ADAUSDT",
+        appliedFillIds: [],
+      },
+    },
+  ]
+  const recoveryDisabledRecords = excludeRecoveryCycleFactsWhenRecoveryDisabled(records)
+
+  assert.deepEqual(
+    recoveryDisabledRecords.map((record) => record.factType),
+    ["PROCESS_STARTED", "EXECUTION_FILL_APPLIED"],
+    "Disabled recovery must omit only recovery-cycle outcome facts while retaining process and safety evidence.",
+  )
+  assert.equal(
+    recoveryDisabledRecords.some((record) => record.factType === "RECOVERY_CYCLE_COMPLETED"),
+    false,
+    "A malformed Conservative recovery-cycle completion must not enter the disabled-component projection.",
   )
 })

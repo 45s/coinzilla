@@ -85,11 +85,20 @@ function assertNoUnresolvedAccountSafetyBlockers({ projection } = {}) {
   )
 }
 
-async function readVerifiedOperationalStateHistory({ operationalStateStore } = {}) {
+export function excludeRecoveryCycleFactsWhenRecoveryDisabled(records) {
+  return records.filter((record) =>
+    !["RECOVERY_CYCLE_COMPLETED", "RECOVERY_CYCLE_NOT_COMPLETED"].includes(record.factType)
+  )
+}
+
+async function readVerifiedOperationalStateHistory({ operationalStateStore, recoveryCyclesEnabled = true } = {}) {
   const existingFacts = await operationalStateStore.readAll()
   assertVerifiedOperationalStateHistory({ existingFacts })
+  const records = recoveryCyclesEnabled
+    ? existingFacts.data.records
+    : excludeRecoveryCycleFactsWhenRecoveryDisabled(existingFacts.data.records)
   const existingProjection = projectHarvesterOperationalState({
-    records: existingFacts.data.records,
+    records,
     createLegacyPositionReducerAccountingError,
     validateStrategySubmissionOwnership,
   })
@@ -210,7 +219,7 @@ function assertOperationalStateCanStart({
   )
 }
 
-async function verifyOperationalStateStore({ operationalStateStore,
+export async function verifyOperationalStateStore({ operationalStateStore,
   recoveryEnabled } = {}) {
   if (operationalStateStore === undefined) {
     return { previousProcessStarted: false }
@@ -230,11 +239,17 @@ async function verifyOperationalStateStore({ operationalStateStore,
       accountRecoverySnapshotRequired,
     }
   }
-  const history = await readVerifiedOperationalStateHistory({ operationalStateStore })
+  const history = await readVerifiedOperationalStateHistory({
+    operationalStateStore,
+    recoveryCyclesEnabled: false,
+  })
+  // Recovery-cycle outcomes are excluded because this component is disabled,
+  // but the remaining operational history is still projected so unresolved
+  // ACCOUNT blockers and the independent LPR STOP latch remain fail-closed.
   assertNoUnresolvedAccountSafetyBlockers({ projection: history.projection })
   return {
     previousProcessStarted: history.records.some((record) => record.factType === "PROCESS_STARTED"),
-    accountRecoverySnapshotRequired: requiresAccountRecoverySnapshot(history.records),
+    accountRecoverySnapshotRequired: false,
   }
 }
 
