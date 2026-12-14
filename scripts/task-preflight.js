@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { captureBuildMetadata } from '../packages/utils/src/index.js';
+import { runGitCommand } from './lib/git/run-git-command.js';
+import { breakHtmlCommentOpeners, removeHtmlComments } from './task-preflight/html-comments.js';
 
 export const REQUIRED_INSTRUCTION_PATHS = ['AGENTS.md','docs/engineering/AI_TASK_COMPLIANCE_STANDARD.md','ENGINEERING_STANDARDS.md','AI_AGENT_WORKFLOW.md','docs/engineering/TASK_WORKFLOWS.md','docs/DOCUMENTATION_GOVERNANCE.md','docs/MARKDOWN_STYLE.md'];
 export const REQUIRED_ISSUE_SECTIONS = ['Problem','Expected behavior','Investigation','Possible solutions','Implementation plan','Acceptance criteria','Verification','Resolution'];
@@ -80,76 +81,6 @@ export function validateInstructionSnapshot({ report, actual, required }) {
   }
   return errors;
 }
-/**
- * Finds the first HTML comment terminator after an opening delimiter.
- *
- * HTML allows abrupt empty-comment closures and the incorrectly closed
- * end-bang form. An unterminated comment consumes the remaining input.
- */
-function findHtmlCommentEnd({ text, startIndex }) {
-  if (text[startIndex] === '>') {
-    return startIndex + 1;
-  }
-  if (text[startIndex] === '-' && text[startIndex + 1] === '>') {
-    return startIndex + 2;
-  }
-
-  const commentEnd = text.indexOf('-->', startIndex);
-  const commentEndBang = text.indexOf('--!>', startIndex);
-
-  if (commentEnd === -1) {
-    return commentEndBang === -1 ? text.length : commentEndBang + 4;
-  }
-  if (commentEndBang === -1) {
-    return commentEnd + 3;
-  }
-  return Math.min(commentEnd + 3, commentEndBang + 4);
-}
-
-/**
- * Removes HTML comments while preserving text outside their token boundaries.
- */
-function removeHtmlComments(text) {
-  let output = '';
-  let cursor = 0;
-
-  while (cursor < text.length) {
-    const commentStart = text.indexOf('<!--', cursor);
-    if (commentStart === -1) {
-      return output + text.slice(cursor);
-    }
-
-    output += text.slice(cursor, commentStart);
-    cursor = findHtmlCommentEnd({
-      text,
-      startIndex: commentStart + 4,
-    });
-  }
-
-  return output;
-}
-
-/**
- * Separates comment openers recreated by subsequent text-normalization steps.
- */
-function breakHtmlCommentOpeners(text) {
-  const commentStart = '<!--';
-  let output = '';
-  let cursor = 0;
-
-  while (cursor < text.length) {
-    const commentIndex = text.indexOf(commentStart, cursor);
-    if (commentIndex === -1) {
-      return output + text.slice(cursor);
-    }
-
-    output += `${text.slice(cursor, commentIndex)}<! --`;
-    cursor = commentIndex + commentStart.length;
-  }
-
-  return output;
-}
-
 /**
  * Normalizes issue text while removing HTML comments and preventing delimiter reintroduction.
  *
@@ -343,8 +274,16 @@ errors });
   }));
   return errors;
 }
-function git(args) { return execFileSync('git',args,{encoding:'utf8',
-stdio:['ignore','pipe','pipe']}); }
+function git(args) {
+  const result = runGitCommand({
+    cwd: process.cwd(),
+    args,
+  });
+  if (result.error) {
+    throw result.error;
+  }
+  return result.stdout;
+}
 function workHash({ root, path }) {
   const file = join(root, path);
   return existsSync(file) ? calculateGitBlobSha(readFileSync(file, 'utf8')) : null;
