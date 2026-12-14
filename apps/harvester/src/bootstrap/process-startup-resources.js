@@ -65,6 +65,21 @@ function createOrderHistoryPersistenceFailure({ error, profiles, composition, lo
   })
 }
 
+function createOrderHistoryPersistenceUnavailable({ profiles, composition }) {
+  const code = "HARVESTER_ORDER_HISTORY_PERSISTENCE_INITIALIZATION_FAILED"
+  const health = composition?.reportHealth("tradingHistory", {
+    state: "initialization_failed",
+    code,
+  })
+  return Object.freeze({
+    available: false,
+    state: "initialization_failed",
+    provider: profiles.tradingHistory.provider,
+    code,
+    ...(health === undefined ? {} : { health }),
+  })
+}
+
 async function initializeOrderHistoryPersistence({
   runtimeConfig,
   env,
@@ -91,12 +106,7 @@ async function initializeOrderHistoryPersistence({
       ? await composition.initializeOnce("tradingHistory", initializePersistence)
       : await initializePersistence()
     if (!persistence) {
-      return createOrderHistoryPersistenceFailure({
-        error: new Error("Order history persistence initialization returned no resource"),
-        profiles,
-        composition,
-        logger,
-      })
+      return createOrderHistoryPersistenceUnavailable({ profiles, composition })
     }
     const health = persistence.health ?? composition?.reportHealth("tradingHistory", {
       state: persistence.state ?? "connected",
