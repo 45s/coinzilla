@@ -28,15 +28,15 @@ function createProgressWriter(progress) {
   return (message) => progress.push(message)
 }
 
-function hasCommand(calls, command) {
+function hasCommand({ calls, command }) {
   return calls.some((args) => args[0] === command)
 }
 
-function findCommand(calls, command) {
+function findCommand({ calls, command }) {
   return calls.find((args) => args[0] === command)
 }
 
-function hasProgressMessage(progress, fragment) {
+function hasProgressMessage({ progress, fragment }) {
   return progress.some((message) => message.includes(fragment))
 }
 
@@ -113,16 +113,16 @@ test("publishes a new archive, verifies the remote commit and every blob, and cl
       fileCount: 1,
       alreadyPublished: false,
     })
-    const clone = findCommand(calls, "clone")
+    const clone = findCommand({ calls, command: "clone" })
     const checkout = clone.at(-1)
     assert.equal(
       await readFile(path.join(checkout, "archives/session-1/evidence.txt"), "utf8"),
       "local",
     )
-    assert.ok(hasCommand(calls, "push"), "new archives must be pushed")
-    assert.ok(hasCommand(calls, "hash-object"), "published blobs must be verified")
+    assert.ok(hasCommand({ calls, command: "push" }), "new archives must be pushed")
+    assert.ok(hasCommand({ calls, command: "hash-object" }), "published blobs must be verified")
     assert.ok(
-      hasProgressMessage(progress, "push finished"),
+      hasProgressMessage({ progress, fragment: "push finished" }),
       "publication progress must be reported",
     )
     await assert.rejects(readFile(path.dirname(checkout)), { code: "ENOENT" })
@@ -151,8 +151,8 @@ test("accepts an existing archive only when inventory and blobs match", async ()
       fileCount: 1,
       alreadyPublished: true,
     })
-    assert.equal(calls.some((args) => args[0] === "push"), false)
-    assert.equal(hasCommand(calls, "commit"), false)
+    assert.equal(hasCommand({ calls, command: "push" }), false)
+    assert.equal(hasCommand({ calls, command: "commit" }), false)
   })
 })
 
