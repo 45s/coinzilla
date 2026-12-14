@@ -995,7 +995,7 @@ async function processRecoverySellCancellation({
   })
 }
 
-function resolveReconciledActiveRecoverySellFills({ context, order, symbol, reconciledOrder }) {
+function resolveReconciledActiveRecoverySellFills({ context, order, symbol, strategyId, reconciledOrder }) {
   if (!reconciledOrder) {
     return rejectUnknownRecoverySellOrder({
       context,
@@ -1017,6 +1017,7 @@ function resolveReconciledActiveRecoverySellFills({ context, order, symbol, reco
       order: reconciledOrder,
       canceledOrder: reconciledOrder,
       symbol,
+      strategyId,
     })
   }
   if (["OPEN", "PARTIALLY_FILLED"].includes(reconciledOrder.status)) {
@@ -1042,7 +1043,7 @@ function resolveReconciledActiveRecoverySellFills({ context, order, symbol, reco
   })
 }
 
-async function reconcileActiveRecoverySellFills({ context, order, symbol }) {
+async function reconcileActiveRecoverySellFills({ context, order, symbol, strategyId }) {
   if (typeof context.reconcileOwnedOrderFills !== "function") {
     return rejectUnknownRecoverySellOrder({
       context,
@@ -1066,6 +1067,7 @@ async function reconcileActiveRecoverySellFills({ context, order, symbol }) {
     context,
     order,
     symbol,
+    strategyId,
     reconciledOrder: result.data?.order,
   })
 }
