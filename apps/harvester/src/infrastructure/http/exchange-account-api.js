@@ -175,7 +175,10 @@ async function handleExchangeAccountResourceRequest({ request, pathname, respons
   if (providerInstanceId === null) {
     return true
   }
-  const account = resolveAccount({ exchangeAccounts, providerInstanceId })
+  const account = resolveAccount({
+    exchangeAccounts,
+    providerInstanceId,
+  })
   if (!account) {
     sendFailure({
       response,
@@ -186,9 +189,16 @@ async function handleExchangeAccountResourceRequest({ request, pathname, respons
     return true
   }
   if (isPositionsRequest) {
-    await handleExchangeAccountPositionsRequest({ request, response, account })
+    await handleExchangeAccountPositionsRequest({
+      request,
+      response,
+      account,
+    })
   } else {
-    await handleExchangeAccountDetailRequest({ response, account })
+    await handleExchangeAccountDetailRequest({
+      response,
+      account,
+    })
   }
   return true
 }
@@ -216,8 +226,16 @@ export async function handleExchangeAccountRequest({
     return true
   }
   if (pathname === ROUTE) {
-    handleExchangeAccountListRequest({ response, exchangeAccounts })
+    handleExchangeAccountListRequest({
+      response,
+      exchangeAccounts,
+    })
     return true
   }
-  return handleExchangeAccountResourceRequest({ request, pathname, response, exchangeAccounts })
+  return handleExchangeAccountResourceRequest({
+    request,
+    pathname,
+    response,
+    exchangeAccounts,
+  })
 }
