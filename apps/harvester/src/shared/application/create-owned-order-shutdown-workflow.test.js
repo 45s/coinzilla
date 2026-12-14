@@ -36,7 +36,10 @@ function createOwnedSellShutdownHarness({ cancel,
       if (options.reconcileOnly === true) {
         calls.unknownReconcile += 1
         return reconcileUnknown
-          ? reconcileUnknown({ order, calls })
+          ? reconcileUnknown({
+            order,
+            calls,
+          })
           : {
             ok: false,
             errors: [new Error("UNKNOWN order reconciliation unavailable")],
@@ -44,8 +47,14 @@ function createOwnedSellShutdownHarness({ cancel,
       }
       calls.cancel += 1
       return cancel
-        ? cancel({ order, calls })
-        : { ok: true, data: { canceled: 1 } }
+        ? cancel({
+          order,
+          calls,
+        })
+        : {
+          ok: true,
+          data: { canceled: 1 },
+        }
     },
     reconcileOwnedOrders: async () => {
       calls.reconcile += 1
@@ -205,7 +214,11 @@ function cancelMultiMarketOwnedSells({ orders, owners, calls } = {}) {
 
 function cancelMultiStrategyOwnedSells({ orders, owners, calls } = {}) {
   return async ({ strategyId, positionId, cycleId }) => {
-    calls.push({ strategyId, positionId, cycleId })
+    calls.push({
+      strategyId,
+      positionId,
+      cycleId,
+    })
     for (const order of orders) {
       const owner = owners.get(order.clientOrderId)
       if (owner.strategyId === strategyId &&
@@ -334,11 +347,17 @@ nodeTest("resolves an UNKNOWN owned SELL before requesting cancellation", async 
   const harness = createOwnedSellShutdownHarness({
     reconcileUnknown: async ({ order }) => {
       order.status = "OPEN"
-      return { ok: true, data: { reconciled: true } }
+      return {
+        ok: true,
+        data: { reconciled: true },
+      }
     },
     cancel: async ({ order }) => {
       order.status = "CANCELED"
-      return { ok: true, data: { canceled: 1 } }
+      return {
+        ok: true,
+        data: { canceled: 1 },
+      }
     },
   })
   harness.order.status = "UNKNOWN"
