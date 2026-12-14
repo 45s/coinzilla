@@ -1,6 +1,8 @@
 import { spawn as spawnProcess } from "node:child_process"
 import process from "node:process"
 
+const MAX_STREAMED_GIT_DIAGNOSTIC_LENGTH = 16_384
+
 /**
  * Run a Git command for archive workflows, streaming clone/push progress.
  *
@@ -36,6 +38,7 @@ export function runArchiveGit(...parameters) {
     child.stderr.setEncoding("utf8")
     child.stderr.on("data", (chunk) => {
       if (streamProgress) {
+        stderr = `${stderr}${chunk}`.slice(-MAX_STREAMED_GIT_DIAGNOSTIC_LENGTH)
         writeProgress(chunk)
       } else {
         stderr += chunk
