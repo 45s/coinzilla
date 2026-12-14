@@ -11,7 +11,7 @@ const scope = Object.freeze({
   }),
 })
 
-function createDependencies({ synchronizeAccountHistoryUseCase } = {}) {
+function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true } = {}) {
   const savedStatuses = []
   const logEntries = []
   const logger = {
@@ -32,7 +32,7 @@ function createDependencies({ synchronizeAccountHistoryUseCase } = {}) {
   const executionRepository = {
     upsertExecution: async (input) => {
       savedExecutions.push(input)
-      return { inserted: true }
+      return { inserted }
     },
     saveSyncStatus: async (input) => {
       savedStatuses.push(input)
@@ -288,6 +288,7 @@ it("rejects invalid scope identity and invalid broker-history inputs", async () 
 
 it("counts duplicate executions and rejects fills outside the active synchronization scope", async () => {
   const duplicate = createDependencies({
+    inserted: false,
     synchronizeAccountHistoryUseCase: async ({ fillRepository, environment }) => {
       await fillRepository.upsert({
         canonicalFill: { id: "same" },
