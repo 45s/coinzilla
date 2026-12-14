@@ -551,6 +551,7 @@ async function completeFilledOwnedSellCancellation({ context,
   order,
   symbol,
   strategyId } = {}) {
+  ensureConservativeRecoverySellMarkers(context.state)
   context.state.completedOrderTransitions.add(order.clientOrderId)
   if (!isConservativeRecoverySell({ strategyId })) {
     return toResult({
@@ -561,7 +562,6 @@ async function completeFilledOwnedSellCancellation({ context,
       },
     })
   }
-  ensureConservativeRecoverySellMarkers(context.state)
   context.state.completedRecoverySellSymbols.add(symbol)
   context.state.completedRecoverySellOrdersBySymbol.set(symbol, order)
   return finishFilledRecoverySell({
