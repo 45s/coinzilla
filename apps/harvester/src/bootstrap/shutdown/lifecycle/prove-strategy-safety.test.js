@@ -363,6 +363,24 @@ test("does not let a successful order sweep override a participant that remains 
   ])
 })
 
+test("rejects a safety marker invalidated during the final registry proof", async () => {
+  const context = createContext()
+  const getOrders = context.tradingEngine.getOrders
+  let registryReads = 0
+  context.tradingEngine.getOrders = () => {
+    registryReads += 1
+    if (registryReads === 2) {
+      context.strategyShutdownCoordinator.isSafeToShutdown = () => false
+    }
+    return getOrders()
+  }
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => error.code === "STRATEGY_SHUTDOWN_SAFETY_INVALIDATED_AFTER_ORDER_SWEEP",
+  )
+})
+
 test("retains unresolved order identity after an incomplete shutdown and retries it on the next attempt", async () => {
   const fixture = createRetryShutdownFixture()
   const { context, order } = fixture
