@@ -140,8 +140,9 @@ export async function copyRegularTree({
 }
 
 /**
- * Read JSON only from a regular file. Missing callers can distinguish an unsafe
- * or absent entry (null) from malformed JSON (a rejected promise).
+ * Read JSON only from a regular file. Symbolic links and non-regular entries
+ * return null; missing files reject with ENOENT, and malformed JSON rejects
+ * with the JSON parser error.
  *
  * @param {string} filename
  * @returns {Promise<unknown|null>}
