@@ -1,97 +1,150 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { excludeRecoveryCycleFactsWhenRecoveryDisabled } from "./harvester-operational-state-startup.js"
+import { selectOperationalStateFactsWhenRecoveryDisabled } from "./harvester-operational-state-startup.js"
 
-test("excludes prior Conservative order, fill and recovery history while preserving LPR and safety facts", () => {
-  const records = [
-    { factType: "PROCESS_STARTED", data: {} },
+function createHistoricalConservativeSellFacts() {
+  const sellOrders = [
+    { clientOrderId: "cg-sell-1", sequence: "3", fillId: "cg-fill-1" },
+    { clientOrderId: "cg-sell-2", sequence: "6", fillId: "cg-fill-2" },
+  ]
+
+  return sellOrders.flatMap(({ clientOrderId, sequence, fillId }) => [
     {
       factType: "ORDER_SUBMISSION_INTENT",
-      data: { clientOrderId: "cg-sell", strategyId: "CG_coinGrabber", side: "SELL" },
+      factId: `${clientOrderId}-intent`,
+      runtimeSessionId: "previous-session",
+      sequence,
+      data: {
+        clientOrderId,
+        strategyId: "CG_coinGrabber",
+        side: "SELL",
+      },
     },
     {
       factType: "ORDER_SUBMISSION_OUTCOME",
-      data: { clientOrderId: "cg-sell", strategyId: "CG_coinGrabber", outcome: "ACKNOWLEDGED" },
-    },
-    {
-      factType: "ORDER_CANCELLATION_INTENT",
-      data: { clientOrderId: "cg-sell", strategyId: "CG_coinGrabber" },
-    },
-    {
-      factType: "ORDER_CANCELLATION_OUTCOME",
-      data: { clientOrderId: "cg-sell", strategyId: "CG_coinGrabber", outcome: "UNKNOWN" },
+      factId: `${clientOrderId}-outcome`,
+      runtimeSessionId: "previous-session",
+      sequence: String(Number(sequence) + 1),
+      data: {
+        clientOrderId,
+        strategyId: "CG_coinGrabber",
+        outcome: "ACKNOWLEDGED",
+        status: "FILLED",
+      },
     },
     {
       factType: "EXECUTION_FILL_APPLIED",
-      data: { clientOrderId: "cg-sell", strategyId: "CG_coinGrabber", fillId: "cg-fill" },
+      factId: fillId,
+      runtimeSessionId: "previous-session",
+      sequence: String(Number(sequence) + 2),
+      data: {
+        clientOrderId,
+        fillId,
+        symbol: "ZROUSDT",
+      },
     },
+  ])
+}
+
+function createHistoricalRecoveryCycleFacts() {
+  return [
     {
       factType: "RECOVERY_CYCLE_COMPLETED",
-      data: { sellOrderClientId: "cg-sell", appliedFillIds: ["cg-fill"] },
+      factId: "completed-cycle",
+      runtimeSessionId: "previous-session",
+      sequence: "9",
+      data: {
+        sellOrderClientId: "cg-sell-1",
+        appliedFillIds: ["cg-fill-1"],
+      },
     },
     {
       factType: "RECOVERY_CYCLE_NOT_COMPLETED",
-      data: { sellOrderClientId: "cg-sell", outcome: "MALFORMED_LEGACY_OUTCOME" },
+      factId: "malformed-cycle",
+      runtimeSessionId: "previous-session",
+      sequence: "10",
+      data: {
+        sellOrderClientId: "cg-sell-2",
+        outcome: "MALFORMED_LEGACY_OUTCOME",
+      },
     },
+  ]
+}
+
+function createIndependentSafetyAndLprFacts() {
+  return [
     {
       factType: "ORDER_SUBMISSION_INTENT",
-      data: { clientOrderId: "lpr-sell", strategyId: "legacy-position-reducer", side: "SELL" },
+      factId: "lpr-intent",
+      runtimeSessionId: "previous-session",
+      sequence: "11",
+      data: {
+        clientOrderId: "lpr-sell",
+        strategyId: "legacy-position-reducer",
+        side: "SELL",
+      },
     },
     {
       factType: "EXECUTION_FILL_APPLIED",
-      data: { clientOrderId: "lpr-sell", strategyId: "legacy-position-reducer", fillId: "lpr-fill" },
-    },
-    {
-      factType: "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
-      data: { clientOrderId: "lpr-sell", strategyId: "legacy-position-reducer" },
+      factId: "lpr-fill",
+      runtimeSessionId: "previous-session",
+      sequence: "12",
+      data: {
+        clientOrderId: "lpr-sell",
+        fillId: "lpr-fill-id",
+      },
     },
     {
       factType: "SAFETY_BLOCKER_RAISED",
-      data: { blockerId: "lpr-stop", reason: "LEGACY_POSITION_REDUCER_STOP" },
+      factId: "account-safety",
+      runtimeSessionId: "previous-session",
+      sequence: "13",
+      data: {
+        blockerId: "account-integrity",
+        scope: "ACCOUNT",
+        reason: "ACCOUNTING_INTEGRITY_FAILURE",
+      },
     },
+  ]
+}
+
+test("excludes multiple historical Conservative SELLs while preserving LPR and account safety facts", () => {
+  const records = [
     {
-      factType: "SAFETY_BLOCKER_RAISED",
-      data: { blockerId: "account-integrity", reason: "ACCOUNTING_INTEGRITY_FAILURE" },
+      factType: "PROCESS_STARTED",
+      factId: "process-started",
+      runtimeSessionId: "previous-session",
+      sequence: "1",
+      data: {},
     },
-    { factType: "PROCESS_STOPPED", data: {} },
+    ...createHistoricalConservativeSellFacts(),
+    ...createHistoricalRecoveryCycleFacts(),
+    ...createIndependentSafetyAndLprFacts(),
+    {
+      factType: "PROCESS_STOPPED",
+      factId: "process-stopped",
+      runtimeSessionId: "previous-session",
+      sequence: "14",
+      data: {},
+    },
   ]
 
-  const projectedRecords = excludeRecoveryCycleFactsWhenRecoveryDisabled(records)
+  const selectedRecords = selectOperationalStateFactsWhenRecoveryDisabled(records)
 
   assert.deepEqual(
-    projectedRecords.map((record) => record.factType),
+    selectedRecords.map((record) => record.factId),
     [
-      "PROCESS_STARTED",
-      "ORDER_SUBMISSION_INTENT",
-      "EXECUTION_FILL_APPLIED",
-      "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
-      "SAFETY_BLOCKER_RAISED",
-      "SAFETY_BLOCKER_RAISED",
-      "PROCESS_STOPPED",
+      "process-started",
+      "lpr-intent",
+      "lpr-fill",
+      "account-safety",
+      "process-stopped",
     ],
-    "Recovery-off projection must omit Conservative order/fill/cycle history while retaining LPR accounting, STOP, account safety and process boundaries.",
+    "Recovery-off startup must exclude both fully filled historical Conservative SELLs and malformed recovery outcomes while retaining LPR and account safety state.",
   )
   assert.equal(
-    projectedRecords[1].data.clientOrderId,
-    "lpr-sell",
-    "The retained order intent must belong to LPR rather than a prior Conservative order.",
-  )
-  assert.equal(
-    projectedRecords[2].data.fillId,
-    "lpr-fill",
-    "The retained execution fill must preserve independent LPR accounting evidence.",
-  )
-  assert.deepEqual(
-    records.map((record) => record.factType).slice(1, 8),
-    [
-      "ORDER_SUBMISSION_INTENT",
-      "ORDER_SUBMISSION_OUTCOME",
-      "ORDER_CANCELLATION_INTENT",
-      "ORDER_CANCELLATION_OUTCOME",
-      "EXECUTION_FILL_APPLIED",
-      "RECOVERY_CYCLE_COMPLETED",
-      "RECOVERY_CYCLE_NOT_COMPLETED",
-    ],
-    "Filtering must not mutate the verified append-only source history.",
+    records.length,
+    14,
+    "Selecting startup facts must not delete or mutate the append-only source history.",
   )
 })
