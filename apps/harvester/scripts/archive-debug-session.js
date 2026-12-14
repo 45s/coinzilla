@@ -23,12 +23,17 @@ import { captureBuildMetadata } from "@coinzilla/utils"
 import packageMetadata from "../package.json" with { type: "json" }
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
 import { isHarvesterProcessAlive } from "../src/infrastructure/process-lock/acquire-harvester-process-lock.js"
-import { UUID_PATTERN, createHarvesterArchiveDirectoryName, formatBytes, validateArchiveRemote } from "./archive-metadata.js"
+import {
+  UUID_PATTERN,
+  createHarvesterArchiveDirectoryName,
+  formatBytes,
+  validateArchiveRemote,
+} from "./archive-metadata.js"
 
 const PACKAGE_DIRECTORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const SOURCE_DIRECTORIES = Object.freeze(["logs", "recovery-facts"])
 const EXCLUDED_ARCHIVE_PATHS = Object.freeze(["data/** (all databases and backups)", "logs/cumulative/**"])
- /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
 
 const runGitDefault = (...parameters) => {
   const [args, { cwd } = {}] = parameters
