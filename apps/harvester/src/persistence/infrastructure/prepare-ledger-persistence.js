@@ -831,20 +831,20 @@ async function prepareConfiguredLedgerPersistence({
   logger,
 }) {
   const providerName = profile.provider
-  if (providerName !== "mongodb") {
-    throw Object.assign(
-      new TypeError(`Unsupported Ledger persistence provider: ${providerName}. Ledger requires MongoDB.`),
-      { code: "HARVESTER_PERSISTENCE_PROVIDER_UNSUPPORTED" },
-    )
-  }
-  if (!profile.enabled) {
-    return createDisabledLedgerPersistence({ profile,
-providerName,
-persistenceComposition })
-  }
   const lifecycle = createPersistenceLifecycle()
   const preparation = { databaseName: null }
   try {
+    if (providerName !== "mongodb") {
+      throw Object.assign(
+        new TypeError(`Unsupported Ledger persistence provider: ${providerName}. Ledger requires MongoDB.`),
+        { code: "HARVESTER_PERSISTENCE_PROVIDER_UNSUPPORTED" },
+      )
+    }
+    if (!profile.enabled) {
+      return createDisabledLedgerPersistence({ profile,
+providerName,
+persistenceComposition })
+    }
     return await connectLedgerPersistence({
       profile,
       providerName,
