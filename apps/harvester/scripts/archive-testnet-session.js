@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto"
+import { randomUUID } from "node:crypto"
 import {
   copyFile,
   lstat,
@@ -23,6 +23,7 @@ import packageMetadata from "../package.json" with { type: "json" }
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
 import { assertHarvesterProcessStopped } from "./assert-harvester-process-stopped.js"
 import {
+import { assertRealDirectory, getTreeSize, listRegularFiles, sha256File } from "./archive-files.js"
   UUID_PATTERN,
   createHarvesterArchiveDirectoryName,
   formatBytes,
@@ -77,18 +78,6 @@ const reportProgress = (...parameters) => {
   onProgress?.(message)
 }
 
-const getTreeSize = async (directory) => {
-  const files = await listRegularFiles({ directory })
-  let totalBytes = 0
-  for (const relativePath of files) {
-    totalBytes += (await stat(path.join(directory, relativePath))).size
-  }
-  return {
-    files,
-    totalBytes,
-  }
-}
-
 function resolveArchiveDataDirectory({ packageDirectory, env } = {}) {
   const configuredDirectory = env.HARVESTER_DATABASE_DIRECTORY
   if (configuredDirectory === undefined) {
@@ -107,13 +96,6 @@ function resolveArchiveDataDirectory({ packageDirectory, env } = {}) {
     throw new TypeError("HARVESTER_DATABASE_DIRECTORY must not be a filesystem root before archiving.")
   }
   return resolvedDirectory
-}
-
-async function assertRealDirectory(directory) {
-  const directoryStats = await lstat(directory)
-  if (directoryStats.isSymbolicLink() || !directoryStats.isDirectory()) {
-    throw new Error(`Expected a real directory, not a symbolic link: ${directory}`)
-  }
 }
 
 async function copyRegularTree({
@@ -441,31 +423,6 @@ async function copyCumulativeTailTree({
   }
 }
 
-async function listRegularFiles({ directory, relative = "" } = {}) {
-  const current = relative ? path.join(directory, relative) : directory
-  const entries = await readdir(current, { withFileTypes: true })
-  const files = []
-  for (const entry of entries) {
-    const childRelative = relative ? path.join(relative, entry.name) : entry.name
-    const filename = path.join(directory, childRelative)
-    const fileStats = await lstat(filename)
-    if (fileStats.isSymbolicLink()) {
-      throw new Error(`Archive contains a symbolic link: ${filename}`)
-    }
-    if (fileStats.isDirectory()) {
-      files.push(...await listRegularFiles({
-        directory,
-        relative: childRelative,
-      }))
-    } else if (fileStats.isFile()) {
-      files.push(childRelative.split(path.sep).join("/"))
-    } else {
-      throw new Error(`Archive contains a non-regular file: ${filename}`)
-    }
-  }
-  return files.sort()
-}
-
 async function getDevelopmentDataTreeSize(directory) {
   const entries = await readdir(directory, { withFileTypes: true })
   const files = []
@@ -532,14 +489,6 @@ async function copyDevelopmentDataTree({ sourceDirectory, destinationDirectory, 
       throw new Error(`Refusing to archive a non-regular DEV data entry: ${sourcePath}`)
     }
   }
-}
-
-async function sha256File(filename) {
-  const hash = createHash("sha256")
-  for await (const chunk of createReadStream(filename)) {
-    hash.update(chunk)
-  }
-  return hash.digest("hex")
 }
 
 async function readLatestRecoveryCheckpoint(recoveryFactsDirectory) {
