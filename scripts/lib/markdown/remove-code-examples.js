@@ -1,4 +1,5 @@
-const BACKTICK = String.fromCharCode(96)
+// The delimiter is built dynamically so the source does not need embedded backticks.
+const BACKTICK = String.fromCharCode(0x60)
 
 /**
  * Remove fenced and inline code before scanning Markdown destinations.
@@ -10,19 +11,7 @@ export function removeCodeExamples(content) {
   const output = []
   let activeFence = null
   const fencePattern = new RegExp(`^ {0,3}(${BACKTICK}{3,}|~{3,})`)
-  const closingFencePattern = new RegExp(`^ {0,3}(?:${BACKTICK}{3,}|~{3,})\\s*const BACKTICK = String.fromCharCode(96)
-
-/**
- * Remove fenced and inline code before scanning Markdown destinations.
- *
- * @param {string} content
- * @returns {string}
- */
-export function removeCodeExamples(content) {
-  const output = []
-  let activeFence = null
-  const fencePattern = new RegExp(`^ {0,3}(${BACKTICK}{3,}|~{3,})`)
-  const closingFencePattern = )
+  const closingFencePattern = new RegExp(`^ {0,3}(?:${BACKTICK}{3,}|~{3,})\\s*$`)
   const inlineCodePattern = new RegExp(`(${BACKTICK}+)[\\s\\S]*?\\1`, "g")
 
   for (const line of content.split(/\r?\n/)) {
