@@ -15,6 +15,7 @@ import { execFileSync } from "node:child_process";
  * @param {string} options.cwd
  * @param {string[]} options.args
  * @param {typeof execFileSync} [options.execFileSyncImpl]
+ * @param {import("node:child_process").StdioOptions} [options.stdio]
  * @param {boolean} [options.windowsHide]
  * @returns {GitCommandResult}
  */
@@ -22,14 +23,15 @@ export function runGitCommand({
   cwd,
   args,
   execFileSyncImpl = execFileSync,
+  stdio = ["ignore", "pipe", "pipe"],
   windowsHide = false,
 }) {
   try {
     const stdout = execFileSyncImpl("git", args, {
       cwd,
       encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide,
+      stdio,
+      ...(windowsHide ? { windowsHide: true } : {}),
     });
 
     return {
