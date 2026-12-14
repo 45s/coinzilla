@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url"
 import process from "node:process"
 
-import { findMarkdownDocuments } from "./check-agent-policy.js"
+import { findMarkdownDocuments } from "./lib/markdown/find-markdown-documents.js"
 import {
   isHistoricalPath,
   isTemplateHeadingExempt as isTemplateHeadingPathExempt,
