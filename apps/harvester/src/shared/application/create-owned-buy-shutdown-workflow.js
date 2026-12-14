@@ -112,7 +112,10 @@ function recordOwnedOrderReconciliationAttempt({ attempts, attempt, result, unre
   })
 }
 
-function isOwnedStrategyReconciled({ result, unresolvedOrders } = {}) {
+function isOwnedStrategyReconciled({
+  result,
+  unresolvedOrders,
+} = {}) {
   return result?.ok === true && unresolvedOrders.length === 0
 }
 
@@ -249,6 +252,37 @@ function hasTerminalOwnedBuyCancellation({ cancellation, unresolvedOrders } = {}
 }
 
 
+
+async function reconcileAfterOwnedBuyCancellation({
+  state,
+  symbol,
+  strategyId,
+  cancellationInput,
+  reconcileOwnedOrders,
+  attempts,
+} = {}) {
+  const reconciliation = await invokeOwnedBuyShutdownOperation({
+    operation: reconcileOwnedOrders,
+    input: {
+      ...cancellationInput,
+      activeOnly: true,
+    },
+  })
+  const lastAttempt = attempts[attempts.length - 1]
+  lastAttempt.reconciliationOk = reconciliation?.ok === true
+  lastAttempt.reconciliationError = reconciliation?.errors?.[0]?.message ?? null
+  lastAttempt.reconciliationErrorCode = reconciliation?.errors?.[0]?.code ?? null
+  const unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
+    state,
+    symbol,
+    strategyId,
+  })
+  return {
+    terminal: reconciliation?.ok === true && unresolvedOrders.length === 0,
+    unresolvedOrders,
+  }
+}
+
 async function runOwnedBuyCancellationAttempt({
   state,
   symbol,
@@ -292,26 +326,14 @@ async function runOwnedBuyCancellationAttempt({
     }
   }
 
-  const reconciliation = await invokeOwnedBuyShutdownOperation({
-    operation: reconcileOwnedOrders,
-    input: {
-      ...cancellationInput,
-      activeOnly: true,
-    },
-  })
-  const lastAttempt = attempts[attempts.length - 1]
-  lastAttempt.reconciliationOk = reconciliation?.ok === true
-  lastAttempt.reconciliationError = reconciliation?.errors?.[0]?.message ?? null
-  lastAttempt.reconciliationErrorCode = reconciliation?.errors?.[0]?.code ?? null
-  unresolvedOrders = getUnresolvedOwnedBuysForShutdown({
+  return reconcileAfterOwnedBuyCancellation({
     state,
     symbol,
     strategyId,
+    cancellationInput,
+    reconcileOwnedOrders,
+    attempts,
   })
-  return {
-    terminal: reconciliation?.ok === true && unresolvedOrders.length === 0,
-    unresolvedOrders,
-  }
 }
 
 
