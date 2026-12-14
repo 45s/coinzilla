@@ -518,6 +518,11 @@ test("logs the failing Ledger API route and safe database provider context", asy
       collection: "ledger_executions",
       connectionString: "mongodb://private-secret",
     },
+    cause: Object.assign(new Error("private server error"), {
+      name: "MongoCommandError",
+      code: 13,
+      codeName: "Unauthorized",
+    }),
   })
   const { baseUrl } = await startApi({
     t,
@@ -546,6 +551,10 @@ test("logs the failing Ledger API route and safe database provider context", asy
     "The diagnostic must preserve the safe database provider operation.")
   assert.equal(logEntries[0].providerCollection, "ledger_executions",
     "The diagnostic must preserve the safe database collection.")
+  assert.deepEqual(logEntries[0].providerCauseChain, [
+    { name: "Error", code: "DB_PROVIDER_OPERATION_FAILED" },
+    { name: "MongoCommandError", code: 13, codeName: "Unauthorized" },
+  ], "The diagnostic must preserve safe nested provider error codes without exposing raw messages.")
   assert.equal(JSON.stringify(logEntries[0]).includes("private"), false,
     "Connection strings and arbitrary provider error messages must never leak into logs.")
 })
