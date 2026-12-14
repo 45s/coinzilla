@@ -222,87 +222,107 @@ test("shared archive verification rejects inventory and checksum mismatches", as
 })
 
 
+async function createFilteredArchiveTreeFixture(directory) {
+  const source = path.join(directory, "source")
+  const destination = path.join(directory, "destination")
+  await mkdir(path.join(source, "production"), { recursive: true })
+  await mkdir(path.join(source, "testnet"), { recursive: true })
+  await mkdir(path.join(source, "nested", "production"), { recursive: true })
+  await writeFile(path.join(source, "production", "private.db"), "must not copy")
+  await writeFile(path.join(directory, "outside"), "outside target")
+  await symlink(path.join(directory, "outside"), path.join(source, "production", "linked.db"))
+  await writeFile(path.join(source, "testnet", "trades.db"), "safe")
+  await writeFile(path.join(source, "nested", "production", "ordinary.txt"), "nested")
+  return {
+    source,
+    destination,
+    includeEntry: ({ relativePath }) => relativePath !== "production",
+    expectedFiles: ["nested/production/ordinary.txt", "testnet/trades.db"],
+    expectedBytes: Buffer.byteLength("nested") + Buffer.byteLength("safe"),
+  }
+}
+
+async function assertFilteredArchiveTreeContents({ source, destination, includeEntry, expectedFiles, expectedBytes } = {}) {
+  assert.deepEqual(
+    await listRegularFiles({
+      directory: source,
+      includeEntry,
+    }),
+    expectedFiles,
+    "tree discovery must omit only entries rejected by the caller policy",
+  )
+  assert.deepEqual(
+    await getTreeSize({
+      directory: source,
+      includeEntry,
+    }),
+    {
+      files: expectedFiles,
+      totalBytes: expectedBytes,
+    },
+    "tree sizing must use the same exclusion policy as tree discovery",
+  )
+
+  const copied = []
+  await copyRegularTree({
+    sourceDirectory: source,
+    destinationDirectory: destination,
+    includeEntry,
+    onFileCopied: (entry) => copied.push(entry),
+  })
+  assert.deepEqual(
+    copied.map(({ relativePath }) => relativePath).sort(),
+    expectedFiles,
+    "tree copying must report only files accepted by the shared exclusion policy",
+  )
+  assert.equal(
+    await readFile(path.join(destination, "testnet", "trades.db"), "utf8"),
+    "safe",
+    "included regular files must retain their contents",
+  )
+  assert.equal(
+    await readFile(path.join(destination, "nested", "production", "ordinary.txt"), "utf8"),
+    "nested",
+    "nested entries must remain included when the caller excludes only the root production directory",
+  )
+  await assert.rejects(
+    readFile(path.join(destination, "production", "private.db")),
+    { code: "ENOENT" },
+    "excluded production evidence must not be copied",
+  )
+}
+
+async function assertFilteredArchiveTreeSafety({ directory, source, includeEntry } = {}) {
+  await symlink(path.join(directory, "outside"), path.join(source, "testnet", "linked.db"))
+  await assert.rejects(
+    getTreeSize({
+      directory: source,
+      includeEntry,
+      entryContext: "DEV data",
+    }),
+    /Refusing to inspect a symbolic link in DEV data/,
+    "included DEV-data symlinks must retain the existing inspection diagnostic",
+  )
+  await assert.rejects(
+    copyRegularTree({
+      sourceDirectory: source,
+      destinationDirectory: path.join(directory, "unsafe-destination"),
+      includeEntry,
+      entryContext: "DEV data",
+    }),
+    /Refusing to archive a symbolic link in DEV data/,
+    "included DEV-data symlinks must retain the existing copy diagnostic",
+  )
+}
+
 test("shared archive tree utilities apply one caller-owned entry exclusion policy", async () => {
   await withDirectory(async (directory) => {
-    const source = path.join(directory, "source")
-    const destination = path.join(directory, "destination")
-    await mkdir(path.join(source, "production"), { recursive: true })
-    await mkdir(path.join(source, "testnet"), { recursive: true })
-    await mkdir(path.join(source, "nested", "production"), { recursive: true })
-    await writeFile(path.join(source, "production", "private.db"), "must not copy")
-    await writeFile(path.join(directory, "outside"), "outside target")
-    await symlink(path.join(directory, "outside"), path.join(source, "production", "linked.db"))
-    await writeFile(path.join(source, "testnet", "trades.db"), "safe")
-    await writeFile(path.join(source, "nested", "production", "ordinary.txt"), "nested")
-
-    const includeEntry = ({ relativePath }) => relativePath !== "production"
-    const expectedFiles = ["nested/production/ordinary.txt", "testnet/trades.db"]
-    const expectedBytes = Buffer.byteLength("nested") + Buffer.byteLength("safe")
-
-    assert.deepEqual(
-      await listRegularFiles({
-        directory: source,
-        includeEntry,
-      }),
-      expectedFiles,
-      "tree discovery must omit only entries rejected by the caller policy",
-    )
-    assert.deepEqual(
-      await getTreeSize({
-        directory: source,
-        includeEntry,
-      }),
-      { files: expectedFiles, totalBytes: expectedBytes },
-      "tree sizing must use the same exclusion policy as tree discovery",
-    )
-
-    const copied = []
-    await copyRegularTree({
-      sourceDirectory: source,
-      destinationDirectory: destination,
-      includeEntry,
-      onFileCopied: (entry) => copied.push(entry),
+    const fixture = await createFilteredArchiveTreeFixture(directory)
+    await assertFilteredArchiveTreeContents(fixture)
+    await assertFilteredArchiveTreeSafety({
+      directory,
+      source: fixture.source,
+      includeEntry: fixture.includeEntry,
     })
-    assert.deepEqual(
-      copied.map(({ relativePath }) => relativePath).sort(),
-      expectedFiles,
-      "tree copying must report only files accepted by the shared exclusion policy",
-    )
-    assert.equal(
-      await readFile(path.join(destination, "testnet", "trades.db"), "utf8"),
-      "safe",
-      "included regular files must retain their contents",
-    )
-    assert.equal(
-      await readFile(path.join(destination, "nested", "production", "ordinary.txt"), "utf8"),
-      "nested",
-      "nested entries must remain included when the caller excludes only the root production directory",
-    )
-    await assert.rejects(
-      readFile(path.join(destination, "production", "private.db")),
-      { code: "ENOENT" },
-      "excluded production evidence must not be copied",
-    )
-
-    await symlink(path.join(directory, "outside"), path.join(source, "testnet", "linked.db"))
-    await assert.rejects(
-      getTreeSize({
-        directory: source,
-        includeEntry,
-        entryContext: "DEV data",
-      }),
-      /Refusing to inspect a symbolic link in DEV data/,
-      "included DEV-data symlinks must retain the existing inspection diagnostic",
-    )
-    await assert.rejects(
-      copyRegularTree({
-        sourceDirectory: source,
-        destinationDirectory: path.join(directory, "unsafe-destination"),
-        includeEntry,
-        entryContext: "DEV data",
-      }),
-      /Refusing to archive a symbolic link in DEV data/,
-      "included DEV-data symlinks must retain the existing copy diagnostic",
-    )
   })
 })
