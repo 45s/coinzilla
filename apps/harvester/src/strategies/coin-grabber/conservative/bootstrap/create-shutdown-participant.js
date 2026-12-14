@@ -723,12 +723,12 @@ function combineOwnedSellAuditResults({ coverage, terminality, symbol } = {}) {
   }
 }
 
-function getShutdownOrderEvidenceSignature({ engine, symbol } = {}) {
+function getShutdownBuyEvidenceSignature({ engine, symbol } = {}) {
   if (typeof engine.getOrders !== "function") {
     return null
   }
   const evidence = engine.getOrders()
-    .filter((order) => order.market?.symbol === symbol)
+    .filter((order) => order.side === "BUY" && order.market?.symbol === symbol)
     .map((order) => [
       order.clientOrderId ?? null,
       order.brokerOrderId ?? null,
@@ -747,12 +747,12 @@ async function auditOwnedSellCoverageAndTerminality({
   recoverySellCoverageProvenSymbols,
   recoverySellCoverageEvidenceSignatures,
 } = {}) {
-  const currentEvidenceSignature = getShutdownOrderEvidenceSignature({
+  const currentBuyEvidenceSignature = getShutdownBuyEvidenceSignature({
     engine,
     symbol,
   })
   if (recoverySellCoverageProvenSymbols.has(symbol) &&
-      currentEvidenceSignature !== recoverySellCoverageEvidenceSignatures.get(symbol)) {
+      currentBuyEvidenceSignature !== recoverySellCoverageEvidenceSignatures.get(symbol)) {
     recoverySellCoverageProvenSymbols.delete(symbol)
   }
   if (!recoverySellCoverageProvenSymbols.has(symbol)) {
@@ -803,10 +803,28 @@ async function auditOwnedSellCoverageAndTerminality({
   const terminality = await engine.auditOwnedSellTerminality({
     symbols: [symbol],
   })
+  const finalBuyEvidenceSignature = getShutdownBuyEvidenceSignature({
+    engine,
+    symbol,
+  })
+  if (finalBuyEvidenceSignature !== currentBuyEvidenceSignature) {
+    recoverySellCoverageProvenSymbols.delete(symbol)
+    return {
+      ok: false,
+      data: {
+        covered: false,
+        failureStage: "RECOVERY_SELL_COVERAGE",
+        findings: [{
+          symbol,
+          reason: "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
+        }],
+      },
+    }
+  }
   if (isSellAuditCovered(terminality)) {
     recoverySellCoverageEvidenceSignatures.set(
       symbol,
-      getShutdownOrderEvidenceSignature({ engine, symbol }),
+      finalBuyEvidenceSignature,
     )
   }
   return {
