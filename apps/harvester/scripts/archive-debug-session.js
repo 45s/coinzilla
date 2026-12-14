@@ -653,7 +653,6 @@ function resolveArchiveSessionLoggerCompletionStatus({
   isHarvesterSession,
   processId,
   activeProcessOwner,
-  recoveryCheckpoint,
   completionStatus,
 } = {}) {
   if (hasCompleteLoggerCompletion({
@@ -801,7 +800,6 @@ function createArchiveSessionEvidenceRecord({
     isHarvesterSession,
     processId,
     activeProcessOwner,
-    recoveryCheckpoint,
     completionStatus,
   })
   return {
@@ -1306,6 +1304,33 @@ function createArchiveLogSelectionCorrelation({
   }
 }
 
+function createArchiveLogSelectionResultWarnings({
+  sessions,
+  recoveryCheckpoint,
+  primarySelectedRuntime,
+  runtimeCorrelationStatus,
+  runtimeCorrelationConflicts,
+  status,
+  activeProcessOwner,
+} = {}) {
+  const warnings = createArchiveLogSelectionWarnings({
+    sessions,
+    recoveryCheckpoint,
+    primarySelectedRuntime,
+    runtimeCorrelationStatus,
+    runtimeCorrelationConflicts,
+    status,
+  })
+  if (activeProcessOwner?.status === "unverified") {
+    warnings.push({
+      code: "ACTIVE_PROCESS_LOCK_NAMESPACE_INCOMPLETE",
+      owners: activeProcessOwner.owners,
+      message: "The active process lock namespace pair is incomplete; process ownership is unverified.",
+    })
+  }
+  return warnings
+}
+
 function createArchiveLogSelectionResult({
   sessions,
   runtimeSelection,
@@ -1330,21 +1355,15 @@ function createArchiveLogSelectionResult({
     status,
     matchingTradingLogsAvailable,
   })
-  const warnings = createArchiveLogSelectionWarnings({
+  const warnings = createArchiveLogSelectionResultWarnings({
     sessions,
     recoveryCheckpoint,
     primarySelectedRuntime: runtimeSelection.primarySelectedRuntime,
     runtimeCorrelationStatus: correlation.runtimeCorrelationStatus,
     runtimeCorrelationConflicts: correlation.conflicts,
     status,
+    activeProcessOwner,
   })
-  if (activeProcessOwner?.status === "unverified") {
-    warnings.push({
-      code: "ACTIVE_PROCESS_LOCK_NAMESPACE_INCOMPLETE",
-      owners: activeProcessOwner.owners,
-      message: "The active process lock namespace pair is incomplete; process ownership is unverified.",
-    })
-  }
   const primaryRuntimeSessionId = runtimeSelection.primarySelectedRuntime?.runtimeSessionId ?? null
   return {
     sessions,
@@ -2704,8 +2723,8 @@ async function readActiveHarvesterProcessOwner({ lockDirectory, hostname = os.ho
   const owners = []
   const lockEntries = entries
     .filter((candidate) => candidate.name.endsWith(".lock"))
-    .sort((...entries) => {
-      const [left, right] = entries
+    .sort((...sortArguments) => {
+      const [left, right] = sortArguments
       return left.name.localeCompare(right.name)
     })
   for (const entry of lockEntries) {

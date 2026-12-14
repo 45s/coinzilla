@@ -538,7 +538,7 @@ test("does not replace an explicit session PID that conflicts with durable proce
       assert.equal(manifest.evidenceIntegrity.validForPublication, false)
     },
   }))
-  assert.equal(result.matchingTradingLogsAvailable, true, "Log ownership remains tied to the session runtime ID even while process provenance is conflicting.")
+  assert.equal(result.matchingTradingLogsAvailable, false, "Conflicting process provenance must not be promoted to a verified trading-log match.")
 })
 
 test("does not borrow a durable PID when the session start timestamp differs", async (t) => {
@@ -1369,7 +1369,8 @@ test("retains an active process with an incomplete lock pair as unverified evide
     isProcessAlive: () => true,
   }))
   assert.equal(result.matchingTradingLogsAvailable, false)
-  const manifest = await readArchiveManifest(result.directory)
+  const manifest = await readArchiveManifest(result.localArchive)
+  assert.equal(manifest.runtimeCorrelation.activeProcessOwner.status, "unverified", "An incomplete lock pair must remain explicitly unverified.")
   assert.notEqual(manifest.runtimeCorrelation.sessionCompletion.status, "complete")
   assert.equal(manifest.evidenceIntegrity.validForPublication, false)
   assert.deepEqual(await readFile(lockPath), applicationLockBefore, "The incomplete lock pair must not be modified.")
