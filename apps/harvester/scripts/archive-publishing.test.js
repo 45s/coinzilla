@@ -203,7 +203,10 @@ test("refuses an existing archive with a different inventory and never pushes", 
         remote: REMOTE,
         commitMessage: "chore(archive): add Harvester session session-3",
         runGit,
-        createTemporaryDirectory: createTemporaryDirectoryFactory(root),
+        createTemporaryDirectory: createTemporaryDirectoryFactory({
+          root,
+          state: {},
+        }),
       }),
       /different file inventory/,
     )
