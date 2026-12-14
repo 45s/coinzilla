@@ -231,7 +231,10 @@ function getMarketSafetyBlockers({
   })
   const expectedBuyEvidenceSignature = coverageResult?.data?.buyEvidenceSignature
   if (typeof expectedBuyEvidenceSignature === "string" &&
-      getBuyEvidenceSignatureFromState({ state, symbol }) !== expectedBuyEvidenceSignature) {
+      getBuyEvidenceSignatureFromState({
+        state,
+        symbol,
+      }) !== expectedBuyEvidenceSignature) {
     addBlocker({
       blockers,
       reason: "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
