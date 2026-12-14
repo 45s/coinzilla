@@ -307,7 +307,7 @@
       @for (account of binanceAccounts(); track account.providerInstanceId) {
         <section class="ledger-panel binance-balances">
           <div class="panel-heading">
-            <div><h2>Binance Spot balances</h2><p>{{ formatEnvironment(account.environment) }} · {{ account.accountId }} · {{ account.providerInstanceId }}</p><p>Current exchange-reported asset balances · snapshot {{ account.accountSnapshot?.sourceTime | date:'mediumTime' }}</p></div>
+            <div><h2>Binance Spot balances</h2><p>{{ formatEnvironment(account.environment) }} · {{ account.accountId }} · {{ account.providerInstanceId }}</p><p>Current exchange-reported asset balances · source {{ account.accountSnapshot?.sourceTime | date:'mediumTime' }}</p><p>Harvester feed: {{ exchangeLiveStatus() }} · received {{ exchangeLastUpdated() | date:'mediumTime' }}</p></div>
             <span class="status-tag" [class.connected]="account.connected" [class.failed]="!account.connected">{{ account.connected ? 'Connected' : 'Disconnected' }}</span>
           </div>
           @if (account.errors.accountSnapshot; as message) {
