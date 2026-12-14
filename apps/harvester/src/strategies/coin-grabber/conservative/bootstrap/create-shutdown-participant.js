@@ -731,7 +731,7 @@ function getShutdownBuyEvidenceSignature({ engine, symbol } = {}) {
       order.brokerOrderId ?? null,
       order.executedQuantity?.amount ?? order.executedQuantity ?? null,
     ])
-    .sort((orders) => {
+    .sort((...orders) => {
       const [left, right] = orders
       return String(left[0]).localeCompare(String(right[0]))
     })
