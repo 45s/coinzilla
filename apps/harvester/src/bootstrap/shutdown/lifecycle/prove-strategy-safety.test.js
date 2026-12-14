@@ -586,6 +586,80 @@ test("attempts every owned-order cancellation and reconciliation operation even 
 })
 
 
+
+test("fails closed when trading is enabled but the shared order registry is unavailable", async () => {
+  const context = createContext()
+  context.tradingEngine = undefined
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => error.code === "OWNED_ORDER_REGISTRY_UNAVAILABLE",
+  )
+})
+
+test("fails closed when the final registry read throws after cancellation and reconciliation", async () => {
+  const context = createContext()
+  context.tradingEngine.getOrders = () => {
+    throw new Error("owned order registry read failed")
+  }
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.ok(error.failures.some((failure) =>
+        failure.operation === "finalOwnedOrderRegistryRead" &&
+        failure.message === "owned order registry read failed"))
+      return true
+    },
+  )
+})
+
+test("fails closed when an owner-wide cancellation capability is missing", async () => {
+  const context = createContext()
+  delete context.tradingEngine.cancelOwnedBuysForShutdown
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.ok(error.failures.some((failure) =>
+        failure.operation === "cancelOwnedBuysForShutdown" &&
+        failure.code === "OWNED_ORDER_SHUTDOWN_WORKFLOW_UNAVAILABLE"))
+      return true
+    },
+  )
+})
+
+test("preserves a direct cancellation error and unresolved identity in the final sweep report", async () => {
+  const context = createContext()
+  const cancellationError = Object.assign(
+    new Error("exchange did not confirm cancellation"),
+    {
+      code: "CANCELLATION_OUTCOME_UNKNOWN",
+      unresolvedOrders: [{
+        clientOrderId: "direct-error-order",
+        brokerOrderId: "exchange-direct-error-order",
+        status: "UNKNOWN",
+      }],
+    },
+  )
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => ({
+    ok: false,
+    error: cancellationError,
+  })
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
+      assert.equal(error.unresolvedOrders[0].clientOrderId, "direct-error-order")
+      assert.equal(error.failures[0].code, "CANCELLATION_OUTCOME_UNKNOWN")
+      return true
+    },
+  )
+})
+
 test("accepts a transient cancellation failure only after final reconciliation proves every order terminal", async () => {
   const order = {
     clientOrderId: "transient-cancel-order",
