@@ -23,7 +23,7 @@ export function createHarvesterArchiveCliIdentity({
   return [
     `${metadata.application} ${metadata.version}`,
     `commit ${source.commit ?? "unknown"}`,
-    `worktree ${source.workingTree}`,
+    `worktree ${source.workingTree ?? "unknown"}`,
     `node ${process.version}`,
   ].join(" | ")
 }
