@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { isIP } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +6,7 @@ import { isLocalHostname } from './external-link-address-policy.js';
 import { fetchPinned } from './external-link-network.js';
 import { findMarkdownDocuments, removeCodeExamples, removeHtmlComments } from './check-agent-policy.js';
 import { isHistoricalPath } from './check-markdown-style.js';
+import { runGitCommand } from "./lib/git/run-git-command.js"
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
@@ -590,10 +590,14 @@ export function getChangedMarkdownDocuments(...args) {
   if (typeof baseSha !== 'string' || !/^[a-f0-9]{40}$/i.test(baseSha)) {
     throw new TypeError('Changed-document mode requires a 40-character base commit SHA');
   }
-  const changedText = execFileSync('git', ['diff', '--name-only', baseSha, 'HEAD'], {
+  const gitResult = runGitCommand({
     cwd: root,
-    encoding: 'utf8',
+    args: ['diff', '--name-only', baseSha, 'HEAD'],
   });
+  if (gitResult.error) {
+    throw gitResult.error;
+  }
+  const changedText = gitResult.stdout;
   const changedPaths = changedText.split(/\r?\n/).filter(Boolean);
   return selectChangedMarkdownDocuments(findMarkdownDocuments(root), changedPaths);
 }
