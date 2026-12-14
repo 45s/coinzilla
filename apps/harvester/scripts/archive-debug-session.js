@@ -22,9 +22,9 @@ import { captureBuildMetadata } from "@coinzilla/utils"
 import packageMetadata from "../package.json" with { type: "json" }
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
 import { isHarvesterProcessAlive } from "../src/infrastructure/process-lock/acquire-harvester-process-lock.js"
-import {
 import { assertRealDirectory, getTreeSize, listRegularFiles, sha256File } from "./archive-files.js"
 import { runArchiveGit } from "./archive-git.js"
+import {
   UUID_PATTERN,
   createHarvesterArchiveDirectoryName,
   formatBytes,
