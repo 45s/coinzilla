@@ -125,9 +125,17 @@ async function executeFinalOwnedOrderOperation({ tradingEngine, operationName } 
 }
 
 function getReportedUnresolvedOrders({ tradingEngine, failures } = {}) {
-  const orders = tradingEngine.getOrders()
   const reports = failures.flatMap(({ error }) =>
     Array.isArray(error?.unresolvedOrders) ? error.unresolvedOrders : [])
+  let orders
+  try {
+    orders = tradingEngine.getOrders()
+  } catch {
+    return reports
+  }
+  if (!Array.isArray(orders)) {
+    return reports
+  }
   return reports.filter((report) => {
     const currentOrder = orders.find((order) =>
       (!report.clientOrderId ||
