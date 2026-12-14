@@ -2614,7 +2614,7 @@ async function copyArchiveEvidence({
   lockDirectory, isProcessAlive, onProgress, tradingMode,
 } = {}) {
   const recoverySource = sourcePaths.find((source) => source.directoryName === "recovery-facts")
-  const recoverySize = await getTreeSize(recoverySource.sourceDirectory)
+  const recoverySize = await getTreeSize({ directory: recoverySource.sourceDirectory })
   let retainedFiles = 0
   let copiedBytes = 0
   const onFileCopied = ({ size }) => {
