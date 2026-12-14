@@ -839,6 +839,29 @@ async function drainUserDataAfterSellCancellation({
   })
 }
 
+function verifyBuyEvidenceUnchanged({
+  engine,
+  symbol,
+  currentSignature,
+  provenSymbols,
+} = {}) {
+  const finalSignature = getShutdownBuyEvidenceSignature({
+    engine,
+    symbol,
+  })
+  if (finalSignature !== currentSignature) {
+    provenSymbols.delete(symbol)
+    return {
+      ok: false,
+      error: createBuyEvidenceChangedFailure({ symbol }),
+    }
+  }
+  return {
+    ok: true,
+    signature: finalSignature,
+  }
+}
+
 async function auditOwnedSellCoverageAndTerminality({
   engine,
   symbol,
@@ -885,14 +908,16 @@ async function auditOwnedSellCoverageAndTerminality({
       },
     }
   }
-  const finalBuyEvidenceSignature = getShutdownBuyEvidenceSignature({
+  const finalBuyEvidence = verifyBuyEvidenceUnchanged({
     engine,
     symbol,
+    currentSignature: currentBuyEvidenceSignature,
+    provenSymbols: recoverySellCoverageProvenSymbols,
   })
-  if (finalBuyEvidenceSignature !== currentBuyEvidenceSignature) {
-    recoverySellCoverageProvenSymbols.delete(symbol)
-    return createBuyEvidenceChangedFailure({ symbol })
+  if (!finalBuyEvidence.ok) {
+    return finalBuyEvidence.error
   }
+  const finalBuyEvidenceSignature = finalBuyEvidence.signature
   if (isSellAuditCovered(terminality)) {
     recoverySellCoverageEvidenceSignatures.set(symbol, finalBuyEvidenceSignature)
   }
