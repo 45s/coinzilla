@@ -56,6 +56,7 @@ function unavailable({
   state,
   databaseName = null,
   cause,
+  operation,
   providerName = null,
   persistenceComposition,
   required = false,
@@ -72,6 +73,13 @@ function unavailable({
     code,
     databaseName,
   })
+  const diagnostic = cause === undefined
+    ? null
+    : Object.freeze({
+      errorName: typeof cause?.name === "string" ? cause.name : "Error",
+      errorCode: normalizeDiagnosticCode(cause?.code) ?? code,
+      causeChain: describeErrorChain(cause),
+    })
   return Object.freeze({
     available: false,
     code,
@@ -87,9 +95,21 @@ function unavailable({
       latencyMs: null,
       collections: null,
       errorCode: code,
+      failedOperation: cause === undefined ? null : operation ?? "initialize",
+      diagnostic,
     }),
     close: async () => {},
   })
+}
+
+function normalizeDiagnosticCode(value) {
+  if (typeof value === "string" && value.trim()) {
+    return value
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value)
+  }
+  return null
 }
 
 function redactDiagnosticText(value) {
@@ -108,7 +128,7 @@ function describeErrorChain(error) {
     }
     chain.push(Object.freeze({
       name: typeof current.name === "string" ? current.name : "Error",
-      code: typeof current.code === "string" ? current.code : null,
+      code: normalizeDiagnosticCode(current.code),
       message: redactDiagnosticText(current.message ?? current),
     }))
     if (current.cause) {
@@ -138,7 +158,7 @@ function logHealthFailure({ logger, error, operation, databaseName, latencyMs, p
       operation: error?.operation ?? operation,
       databaseName,
       latencyMs,
-      errorName: error?.name ?? "Error",
+      errorName: typeof error?.name === "string" ? error.name : "Error",
       errorCode: error?.code ?? `LEDGER_${providerName.toUpperCase()}_HEALTH_CHECK_FAILED`,
       causeChain: describeErrorChain(error),
     })
@@ -457,6 +477,8 @@ function createUnavailableStorageStatus({
   databaseName,
   checkedAt,
   latencyMs,
+  operation,
+  error,
 }) {
   const errorCode = `LEDGER_${providerName.toUpperCase()}_HEALTH_CHECK_FAILED`
   const health = persistenceComposition?.reportHealth("ledger", {
@@ -483,6 +505,12 @@ function createUnavailableStorageStatus({
     latencyMs,
     collections: null,
     errorCode,
+    failedOperation: operation,
+    diagnostic: Object.freeze({
+      errorName: error?.name ?? "Error",
+      errorCode: normalizeDiagnosticCode(error?.code) ?? errorCode,
+      causeChain: describeErrorChain(error),
+    }),
   })
 }
 
@@ -554,6 +582,8 @@ providerName })
         databaseName,
         checkedAt,
         latencyMs,
+        operation: error?.operation ?? operation,
+        error,
       })
     }
   }
@@ -738,6 +768,7 @@ async function createLedgerPreparationFailure({
     state: isMisconfigured ? "misconfigured" : "initialization_failed",
     databaseName: databaseName ?? null,
     cause: error,
+    operation: error?.operation ?? "initialize",
     providerName,
     persistenceComposition,
     required: profile.required,

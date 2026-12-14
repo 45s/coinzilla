@@ -8,7 +8,8 @@ import type {
   LedgerSyncStartResult,
   LedgerSyncStatus,
 } from './contracts';
-import type { LedgerGateway } from './application/ports';
+import type { ExchangeAccountPositions } from '../exchanges/contracts';
+import type { BinancePositionGateway, LedgerGateway } from './application/ports';
 
 interface ApiEnvelope<T> {
   readonly ok: true;
@@ -16,9 +17,20 @@ interface ApiEnvelope<T> {
 }
 
 @Injectable({ providedIn: 'root' })
-export class LedgerApi implements LedgerGateway {
+export class LedgerApi implements LedgerGateway, BinancePositionGateway {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = 'http://127.0.0.1:4201/api/v1/trading/ledger';
+
+  getBinancePositions(
+    providerInstanceId: string,
+    { forceRefresh = false }: { readonly forceRefresh?: boolean } = {},
+  ): Promise<ExchangeAccountPositions> {
+    const encodedId = encodeURIComponent(providerInstanceId);
+    const refreshQuery = forceRefresh ? '?refresh=true' : '';
+    return firstValueFrom(this.http.get<ApiEnvelope<ExchangeAccountPositions>>(
+      `http://127.0.0.1:4201/api/v1/exchanges/accounts/${encodedId}/positions${refreshQuery}`,
+    ).pipe(map((response) => response.data)));
+  }
 
   getSnapshot(): Promise<LedgerSnapshot> {
     return this.get<LedgerSnapshot>('');

@@ -194,7 +194,7 @@ describe('LedgerComponent', () => {
   });
 
 
-  it('separates persisted MongoDB positions from current Binance Spot balances', async () => {
+  it('separates persisted MongoDB positions from Binance execution-derived positions', async () => {
     fixture.detectChanges();
     http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
       ok: true,
@@ -220,16 +220,58 @@ describe('LedgerComponent', () => {
     expect(root.textContent).toContain('Remaining cost basis');
 
     binanceTab.click();
+    const positionsRequest = http.expectOne('http://127.0.0.1:4201/api/v1/exchanges/accounts/binance-primary/positions');
+    positionsRequest.flush({
+      ok: true,
+      data: {
+        status: 'available',
+        source: 'BINANCE_SPOT_EXECUTIONS',
+        providerInstanceId: 'binance-primary',
+        accountId: 'account-one',
+        environment: 'testnet',
+        historyStartTime: 0,
+        marketsQueried: ['DOGEUSDT'],
+        marketHistoryPagesComplete: true,
+        marketUniverseComplete: false,
+        complete: false,
+        observedAt: '2026-12-14T12:01:00.000Z',
+        errorCode: null,
+        positions: [{
+          symbol: 'DOGEUSDT',
+          baseAssetCode: 'DOGE',
+          quoteAssetCode: 'USDT',
+          accountingStatus: 'available',
+          positionStatus: 'open',
+          errorCode: null,
+          quantity: '1.25',
+          averagePrice: '10',
+          invested: '12.5',
+          currentPrice: '12',
+          realizedProfitLoss: '2',
+          unrealizedProfitLoss: '2.5',
+          unrealizedProfitLossPercent: '20',
+          fees: [{ assetCode: 'USDT', amount: '0.01' }],
+          valuationStatus: 'available',
+        }],
+      },
+    });
+    await vi.waitFor(() => expect(fixture.componentInstance.binancePositionsLoading()).toBe(false));
     fixture.detectChanges();
 
     const rendered = root.textContent ?? '';
     expect(binanceTab.getAttribute('aria-selected')).toBe('true');
-    expect(rendered).toContain('Binance Spot balances');
-    expect(rendered).toContain('USDT');
-    expect(rendered).toContain('100.25');
-    expect(rendered).toContain('110.25');
-    expect(rendered).toContain('DOGE');
+    expect(rendered).toContain('Binance Spot positions');
+    expect(rendered).toContain('DOGEUSDT');
+    expect(rendered).toContain('1.25 DOGE');
+    expect(rendered).toContain('12.5 USDT');
+    expect(rendered).toContain('20%');
+    expect(rendered).toContain('2.5 USDT');
+    expect(rendered).toContain('0.01 USDT');
+    expect(rendered).toContain('Account-wide history: incomplete');
     expect(rendered).not.toContain('MongoDB storage');
+    expect(rendered).not.toContain('Binance Spot balances');
+    expect(rendered).not.toContain('100.25');
+    expect(rendered).not.toContain('110.25');
   });
 
   it('starts a one-shot sync and displays the returned account status', async () => {
@@ -344,6 +386,46 @@ describe('Ledger empty MongoDB state', () => {
     fixture.destroy();
     http.verify();
     TestBed.resetTestingModule();
+  });
+
+  it('shows actionable and sanitized MongoDB initialization diagnostics', async () => {
+    fixture.detectChanges();
+    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+      ok: true,
+      data: { marketSummaries: [], positions: [], executions: [], syncStatuses: [] },
+    });
+    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({ ok: true, data: [] });
+    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/storage-status').flush({
+      ok: true,
+      data: {
+        state: 'initialization_failed',
+        configured: true,
+        databaseName: 'coinzilla_ledger',
+        checkedAt: '2026-12-14T12:00:00.000Z',
+        latencyMs: null,
+        collections: null,
+        errorCode: 'LEDGER_MONGODB_UNAVAILABLE',
+        failedOperation: 'initialize',
+        diagnostic: {
+          errorName: 'DatabaseProviderError',
+          errorCode: 'MONGO_UNAVAILABLE',
+          causeChain: [{
+            name: 'MongoServerError',
+            code: 'AuthenticationFailed',
+            message: 'Authentication rejected',
+          }],
+        },
+      },
+    });
+    await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
+    fixture.detectChanges();
+
+    const rendered = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(rendered).toContain('MongoDB is unavailable');
+    expect(rendered).toContain('operation: initialize');
+    expect(rendered).toContain('MONGO_UNAVAILABLE');
+    expect(rendered).toContain('AuthenticationFailed');
+    expect(rendered).toContain('Authentication rejected');
   });
 
   it('distinguishes a connected empty database from an unavailable database', async () => {

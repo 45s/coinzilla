@@ -7,6 +7,7 @@ function createRuntimeResources({ accountSnapshot, tradingEngine } = {}) {
     broker: {
       getCanonicalOrderHistory: () => ["orders"],
       getFills: () => ["fills"],
+      getPrices: () => ["prices"],
       getAccountSnapshot: () => accountSnapshot,
       getOpenOrders: () => ["open-order"],
     },

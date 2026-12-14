@@ -9,7 +9,7 @@
       @for (environment of environmentLabels(); track environment) {
         <span class="environment-tag" [class.live]="environment === 'LIVE'">{{ environment }}</span>
       }
-      <button type="button" class="quiet-button" [disabled]="state().loading" (click)="refresh()">Refresh</button>
+      <button type="button" class="quiet-button" [disabled]="state().loading || (activeTab() === 'binance' && binancePositionsLoading())" (click)="refresh()">Refresh</button>
       @if (activeTab() === 'mongodb') {
         <button type="button" class="sync-button" [disabled]="!canSynchronize()" (click)="synchronizeHistory()">
           {{ state().synchronizing ? 'Starting…' : syncRunning() ? 'Sync running' : 'Sync history' }}
@@ -46,8 +46,20 @@
       </div>
       @if (storage.state === 'not_configured') {
         <div class="storage-message">Set HARVESTER_LEDGER_MONGODB_URI in Harvester's local environment, then restart Harvester.</div>
-      } @else if (storage.state === 'unavailable') {
-        <div class="storage-message failure-detail">MongoDB could not be reached. Check the Harvester logs and connection settings. {{ storage.errorCode }}</div>
+      } @else if (storage.state === 'unavailable' || storage.state === 'initialization_failed' || storage.state === 'misconfigured') {
+        <div class="storage-message failure-detail">
+          MongoDB is unavailable · {{ storage.errorCode }} · operation: {{ storage.failedOperation ?? 'unknown' }}
+          @if (storage.diagnostic; as diagnostic) {
+            <strong>{{ diagnostic.errorName }}{{ diagnostic.errorCode ? ' · ' + diagnostic.errorCode : '' }}</strong>
+            @for (cause of diagnostic.causeChain; track $index) {
+              <span class="diagnostic-cause">{{ cause.name }}{{ cause.code ? ' (' + cause.code + ')' : '' }}: {{ cause.message }}</span>
+            }
+          } @else { Check Harvester logs for the underlying connection or permission error. }
+        </div>
+      } @else if (storage.state === 'disabled') {
+        <div class="storage-message">Ledger persistence is disabled by Harvester configuration.</div>
+      } @else if (storage.state === 'initializing') {
+        <div class="storage-message">Harvester is initializing Ledger persistence.</div>
       } @else if (!storage.collections?.executions) {
         <div class="storage-message">MongoDB is connected, but no executions have been recorded yet. New live fills appear automatically; use Sync history to import earlier broker-confirmed trades.</div>
       }
@@ -300,26 +312,94 @@
     }
   } @else {
     @if (exchangeLoading() && binanceAccounts().length === 0) {
-      <div class="state-panel" role="status"><span class="loading-mark"></span><strong>Waiting for Binance account snapshot…</strong><p>Harvester supplies the current read-only Spot account balances.</p></div>
+      <div class="state-panel" role="status"><span class="loading-mark"></span><strong>Waiting for Binance account…</strong><p>Harvester supplies read-only exchange data.</p></div>
     } @else if (binanceAccounts().length === 0) {
-      <div class="state-panel"><strong>No active Binance account snapshot</strong><p>{{ exchangeErrorMessage() ?? 'Start Harvester with an active Binance provider account. No browser-side Binance connection is created.' }}</p></div>
+      <div class="state-panel"><strong>No active Binance account</strong><p>{{ exchangeErrorMessage() ?? 'Start Harvester with an active Binance provider account.' }}</p></div>
     } @else {
+      @if (binancePositionsLoading()) {
+        <div class="storage-message" role="status">Loading execution history from Binance…</div>
+      }
       @for (account of binanceAccounts(); track account.providerInstanceId) {
-        <section class="ledger-panel binance-balances">
+        <section class="ledger-panel binance-positions">
           <div class="panel-heading">
-            <div><h2>Binance Spot balances</h2><p>{{ formatEnvironment(account.environment) }} · {{ account.accountId }} · {{ account.providerInstanceId }}</p><p>Current exchange-reported asset balances · source {{ account.accountSnapshot?.sourceTime | date:'mediumTime' }}</p><p>Harvester feed: {{ exchangeLiveStatus() }} · received {{ exchangeLastUpdated() | date:'mediumTime' }}</p></div>
+            <div>
+              <h2>Binance Spot positions</h2>
+              <p>{{ formatEnvironment(account.environment) }} · {{ account.accountId }} · {{ account.providerInstanceId }}</p>
+              <p>Source: Binance Spot trade executions · price and execution data read by Harvester · no MongoDB-derived values.</p>
+            </div>
             <span class="status-tag" [class.connected]="account.connected" [class.failed]="!account.connected">{{ account.connected ? 'Connected' : 'Disconnected' }}</span>
           </div>
-          @if (account.errors.accountSnapshot; as message) {
-            <div class="storage-message failure-detail" role="alert">{{ message }}</div>
-          } @else if (balances(account).length === 0) {
-            <div class="empty-state">Binance returned no asset balance rows for this account snapshot.</div>
-          } @else {
-            <div class="table-scroll"><table><thead><tr><th>Asset</th><th>Free</th><th>Locked</th><th>Total</th></tr></thead><tbody>
-              @for (balance of balances(account); track balance.code) {
-                <tr><td><strong>{{ balance.code }}</strong></td><td class="numeric">{{ balance.free }}</td><td class="numeric">{{ balance.locked }}</td><td class="numeric">{{ balance.total }}</td></tr>
+          @if (binancePositions()[account.providerInstanceId]; as result) {
+            @if (result.error) {
+              <div class="storage-message failure-detail" role="alert">{{ result.error }}</div>
+            } @else if (result.data; as data) {
+              <div class="position-coverage">
+                <span>Read at {{ data.observedAt | date:'mediumTime' }}</span>
+                <span>{{ data.marketsQueried.length }} configured markets queried</span>
+                <span>Market pages: {{ data.marketHistoryPagesComplete ? 'complete' : 'incomplete' }}</span>
+                <span>Account-wide history: incomplete</span>
+              </div>
+              <div class="storage-message">
+                Binance trade history is symbol-scoped. This view scans Harvester's configured execution markets only; it cannot prove coverage of delisted or unconfigured symbols. Missing history, fees, or prices remain unavailable rather than being estimated.
+              </div>
+              @if (data.status === 'unavailable') {
+                <div class="storage-message failure-detail" role="alert">Binance execution accounting is unavailable · {{ data.errorCode }}</div>
+              } @else if (data.status === 'partially_unavailable') {
+                <div class="storage-message failure-detail" role="alert">Some configured markets could not be accounted for. Their rows remain explicitly unavailable · {{ data.errorCode }}</div>
               }
-            </tbody></table></div>
+              @if (data.positions.length === 0 && data.status === 'available') {
+                <div class="empty-state">No open positions or closed execution history were found in the queried Binance markets.</div>
+              } @else if (data.positions.length > 0) {
+                <div class="table-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Token</th>
+                        <th>Quantity</th>
+                        <th>Avg price</th>
+                        <th>Invested</th>
+                        <th>Current price</th>
+                        <th>PnL %</th>
+                        <th>PnL $</th>
+                        <th>Realized PnL</th>
+                        <th>Fees</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (position of data.positions; track position.symbol) {
+                        <tr>
+                          <td><strong>{{ position.symbol }}</strong><small>{{ formatPositionStatus(position.positionStatus) }}</small></td>
+                          @if (position.accountingStatus === 'available') {
+                            <td class="numeric">{{ position.quantity }} {{ position.baseAssetCode }}</td>
+                            <td class="numeric">{{ position.averagePrice ?? '—' }} {{ position.quoteAssetCode }}</td>
+                            <td class="numeric">{{ position.invested ?? '—' }} {{ position.quoteAssetCode }}</td>
+                            <td class="numeric">{{ position.currentPrice ?? 'Unavailable' }} {{ position.quoteAssetCode }}</td>
+                            <td class="numeric" [class.positive]="position.unrealizedProfitLossPercent !== null && !position.unrealizedProfitLossPercent.startsWith('-')" [class.negative]="position.unrealizedProfitLossPercent?.startsWith('-')">{{ position.unrealizedProfitLossPercent === null ? '—' : position.unrealizedProfitLossPercent + '%' }}</td>
+                            <td class="numeric" [class.positive]="position.unrealizedProfitLoss !== null && !position.unrealizedProfitLoss.startsWith('-')" [class.negative]="position.unrealizedProfitLoss?.startsWith('-')">{{ position.unrealizedProfitLoss === null ? '—' : position.unrealizedProfitLoss + ' ' + position.quoteAssetCode }}</td>
+                            <td class="numeric">{{ position.realizedProfitLoss ?? '—' }} {{ position.quoteAssetCode }}</td>
+                            <td class="numeric">
+                              @if (position.fees.length === 0) {
+                                —
+                              } @else {
+                                @for (fee of position.fees; track fee.assetCode) {
+                                  <span class="fee-line">{{ fee.amount }} {{ fee.assetCode }}</span>
+                                }
+                              }
+                            </td>
+                          } @else {
+                            <td colspan="8" class="unavailable-cell">{{ position.errorCode }}</td>
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            } @else {
+              <div class="empty-state">Binance position history has not been loaded. Select Refresh to retry.</div>
+            }
+          } @else {
+            <div class="empty-state">Select the Binance tab to load exchange execution history.</div>
           }
         </section>
       }

@@ -1,3 +1,4 @@
+import { Asset, Market } from "@coinzilla/entities"
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
@@ -168,4 +169,57 @@ test("ignores providers without a subscription and non-function disposers", () =
   const dispose = createExchangeAccountUpdateSubscription({ runtime })(() => undefined)
 
   assert.doesNotThrow(() => dispose())
+})
+
+
+test("exposes on-demand execution positions only for Binance Spot account readers", async () => {
+  const market = new Market({
+    venue: "binance",
+    symbol: "BTCUSDT",
+    baseAsset: new Asset({ id: "btc", code: "BTC" }),
+    quoteAsset: new Asset({ id: "usdt", code: "USDT" }),
+  })
+  let historyCalls = 0
+  const runtime = {
+    providerInstanceId: "binance-testnet",
+    providerType: "binance",
+    accountId: "primary",
+    tradingMode: "testnet",
+    connected: true,
+    executionSymbols: ["BTCUSDT"],
+    getExchangeAccountSnapshot: async () => ({ ok: true, data: { balances: [] } }),
+    getExchangeOpenOrders: async () => ({ ok: true, data: [] }),
+    getMarketMetadata: ({ symbol }) => symbol === "BTCUSDT" ? { market } : undefined,
+    getBrokerHistoryReader: () => ({
+      getFills: async () => {
+        historyCalls += 1
+        return { ok: true, data: [] }
+      },
+      getPrices: async ({ symbol }) => ({ ok: true, data: { symbol, price: "100" } }),
+    }),
+  }
+  const [reader] = createExchangeAccountReaders({ runtime })
+  const result = await reader.readPositions()
+
+  assert.equal(result.status, "available")
+  assert.equal(result.source, "BINANCE_SPOT_EXECUTIONS")
+  assert.deepEqual(result.marketsQueried, ["BTCUSDT"])
+  assert.deepEqual(result.positions, [])
+  assert.equal(result.marketUniverseComplete, false)
+  await reader.readPositions()
+  assert.equal(
+    historyCalls,
+    1,
+    "Repeated position reads within the cache window must reuse the exchange history result",
+  )
+  await reader.readPositions({ forceRefresh: true })
+  assert.equal(historyCalls, 2, "An explicit refresh must bypass the cached exchange history result")
+
+  const [bitunixReader] = createExchangeAccountReaders({
+    runtime: {
+      ...runtime,
+      providerType: "bitunix",
+    },
+  })
+  assert.equal(bitunixReader.readPositions, undefined)
 })

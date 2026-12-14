@@ -64,7 +64,7 @@ function createDatabaseDouble({ connectError } = {}) {
     },
     async readMany({ collection }) {
       if (calls.readFailure === collection) {
-        throw new Error("private driver detail")
+        throw calls.readFailureError ?? new Error("private driver detail")
       }
       return calls.records?.[collection] ?? []
     },
@@ -117,7 +117,9 @@ it("composes Ledger repositories over the configured provider-neutral MongoDB da
 
 it("keeps Harvester startup available when MongoDB connection fails", async () => {
   const database = createDatabaseDouble({
-    connectError: Object.assign(new Error("Connection failed"), {
+    connectError: Object.assign(new Error(
+      "Connection failed for mongodb+srv://ledger-user:private-password@cluster.example/coinzilla?token=private-token",
+    ), {
       code: "MONGO_UNAVAILABLE",
     }),
   })
@@ -135,12 +137,22 @@ it("keeps Harvester startup available when MongoDB connection fails", async () =
   const status = await result.getStorageStatus()
   assert.equal(status.state, "initialization_failed", "A failed initial connection must remain explicitly uninitialized.")
   assert.equal(status.errorCode, "LEDGER_MONGODB_UNAVAILABLE", "A safe stable code must be returned instead of the raw driver error.")
+  assert.equal(status.failedOperation, "initialize", "Connection failures must identify the failed initialization stage.")
+  assert.equal(status.diagnostic.errorName, "Error", "Initialization failures must retain their safe error type.")
+  assert.equal(status.diagnostic.causeChain.some((entry) => entry.code === "MONGO_UNAVAILABLE"), true, "The provider cause code must remain actionable.")
+  const serializedStatus = JSON.stringify(status)
+  assert.equal(serializedStatus.includes("private-password"), false, "Initialization diagnostics must redact MongoDB URI credentials.")
+  assert.equal(serializedStatus.includes("private-token"), false, "Initialization diagnostics must redact MongoDB URI query secrets.")
 })
 
 
 it("reports an unavailable health probe without exposing raw MongoDB errors", async () => {
   const database = createDatabaseDouble()
   database.calls.readFailure = "ledger_executions"
+  database.calls.readFailureError = Object.assign(new Error(
+    "MongoDB authentication failed for mongodb+srv://ledger-user:private-password@cluster.example/coinzilla?retryWrites=true&token=private-token",
+    { cause: Object.assign(new Error("authentication rejected"), { code: "AUTH_FAILED" }) },
+  ), { code: 13 })
   const result = await prepareLedgerPersistence({
     env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
     createDatabase: () => database,
@@ -150,7 +162,13 @@ it("reports an unavailable health probe without exposing raw MongoDB errors", as
   const status = await result.getStorageStatus()
   assert.equal(status.state, "unavailable", "A failed round-trip probe must not report MongoDB connected.")
   assert.equal(status.errorCode, "LEDGER_MONGODB_HEALTH_CHECK_FAILED", "The health response must use a safe stable failure code.")
-  assert.equal(JSON.stringify(status).includes("private driver detail"), false, "Raw driver errors must never reach the API health DTO.")
+  assert.equal(status.failedOperation, "read-executions", "The health response must identify the failed collection operation.")
+  assert.equal(status.diagnostic.errorName, "Error", "The health response must identify the underlying driver failure type.")
+  assert.equal(status.diagnostic.causeChain.some((entry) => entry.message.includes("REDACTED_MONGODB_URI")), true, "The sanitized cause chain must retain a safe explanation of the failed URI operation.")
+  assert.equal(status.diagnostic.causeChain.some((entry) => entry.code === "AUTH_FAILED"), true, "Nested driver causes and error codes must remain actionable.")
+  const serializedStatus = JSON.stringify(status)
+  assert.equal(serializedStatus.includes("private-password"), false, "MongoDB URI passwords must never reach the API DTO.")
+  assert.equal(serializedStatus.includes("private-token"), false, "MongoDB URI query secrets must never reach the API DTO.")
 })
 
 
