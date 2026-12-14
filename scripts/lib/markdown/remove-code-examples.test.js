@@ -14,7 +14,7 @@ test("removes fenced examples while retaining surrounding Markdown", () => {
 
 test("removes inline code spans using their matching backtick delimiter", () => {
   const delimiter = String.fromCharCode(96)
-  const source = "Keep [link](https://example.com) but ignore " + delimiter + "[code](https://invalid.example)" + delimiter
+  const source = `Keep [link](https://example.com) but ignore ${delimiter}[code](https://invalid.example)${delimiter}`
   const result = removeCodeExamples(source)
 
   assert.match(result, /Keep \[link\]/, "ordinary Markdown links must remain available for scanning")
