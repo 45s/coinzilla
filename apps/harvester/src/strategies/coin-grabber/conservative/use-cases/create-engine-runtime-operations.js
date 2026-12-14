@@ -48,7 +48,7 @@ function createOwnedOrderShutdownOperations({ context } = {}) {
   return createOwnedOrderShutdownWorkflow({
     state: context.state,
     pairs: context.pairs ?? {},
-    isStopping: dependencies.isStopping ?? (() => false),
+    isStopping: dependencies.isStopping ?? (() => context.state?.shutdownBuyGate === true),
     getCurrentMarketMetadata: context.getCurrentMarketMetadata ?? (() => undefined),
     cancelOwnedBuyOrdersForShutdown: context.cancelOwnedBuyOrdersForShutdown,
     reconcileOwnedOrders: context.reconcileOwnedOrders,
