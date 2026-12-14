@@ -162,7 +162,11 @@ test("serves execution-derived positions through a read-only account route", asy
     source: "BINANCE_SPOT_EXECUTIONS",
     complete: false,
     marketUniverseComplete: false,
-    positions: [{ symbol: "BTCUSDT", quantity: "0.1", invested: "100" }],
+    positions: [{
+      symbol: "BTCUSDT",
+      quantity: "0.1",
+      invested: "100",
+    }],
   }
   const exchangeAccounts = [{
     providerInstanceId: "binance-live",
@@ -177,7 +181,10 @@ test("serves execution-derived positions through a read-only account route", asy
   }]
 
   const handled = await handleExchangeAccountRequest({
-    request: { method: "GET", url: "/api/v1/exchanges/accounts/binance-live/positions?refresh=true" },
+    request: {
+      method: "GET",
+      url: "/api/v1/exchanges/accounts/binance-live/positions?refresh=true",
+    },
     response,
     pathname: "/api/v1/exchanges/accounts/binance-live/positions",
     exchangeAccounts,
