@@ -22,6 +22,7 @@ export function resolveCliIdentity({
       cwd: repositoryRoot,
       args,
       execFileSyncImpl: exec,
+      stdio: ["ignore", "pipe", "ignore"],
     })
     return result.status === 0 ? result.stdout.trim() : null
   }
