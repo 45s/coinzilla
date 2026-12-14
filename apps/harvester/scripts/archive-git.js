@@ -1,5 +1,5 @@
-import { spawn as spawnProcess } from "node:child_process";
-import process from "node:process";
+import { spawn as spawnProcess } from "node:child_process"
+import process from "node:process"
 
 /**
  * Run a Git command for archive workflows, streaming clone/push progress.
@@ -24,32 +24,32 @@ export function runArchiveGit(
       cwd,
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    const streamProgress = args[0] === "clone" || args[0] === "push";
+    })
+    let stdout = ""
+    let stderr = ""
+    const streamProgress = args[0] === "clone" || args[0] === "push"
 
-    child.stdout.setEncoding("utf8");
+    child.stdout.setEncoding("utf8")
     child.stdout.on("data", (chunk) => {
-      stdout += chunk;
-    });
-    child.stderr.setEncoding("utf8");
+      stdout += chunk
+    })
+    child.stderr.setEncoding("utf8")
     child.stderr.on("data", (chunk) => {
       if (streamProgress) {
-        writeProgress(chunk);
+        writeProgress(chunk)
       } else {
-        stderr += chunk;
+        stderr += chunk
       }
-    });
-    child.on("error", reject);
+    })
+    child.on("error", reject)
     child.on("close", (code) => {
       if (code === 0) {
-        resolve(stdout.trim());
-        return;
+        resolve(stdout.trim())
+        return
       }
       reject(new Error(
         `git ${args[0]} failed with exit code ${code}: ${stderr.trim()}`,
-      ));
-    });
-  });
+      ))
+    })
+  })
 }
