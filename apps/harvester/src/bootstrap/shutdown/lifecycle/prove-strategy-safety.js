@@ -86,6 +86,16 @@ function assertNoUnresolvedOwnedOrders(context) {
 
 
 
+function getFinalOwnedOrderOperationErrors(result) {
+  if (result?.errors?.length > 0) {
+    return result.errors
+  }
+  if (result?.error) {
+    return [result.error]
+  }
+  return [new Error("No authoritative success result")]
+}
+
 async function executeFinalOwnedOrderOperation({ tradingEngine, operationName } = {}) {
   const operation = tradingEngine?.[operationName]
   if (typeof operation !== "function") {
@@ -102,12 +112,7 @@ async function executeFinalOwnedOrderOperation({ tradingEngine, operationName } 
     if (result?.ok === true) {
       return []
     }
-    const errors = result?.errors?.length
-      ? result.errors
-      : result?.error
-        ? [result.error]
-        : [new Error("No authoritative success result")]
-    return errors.map((error) => ({
+    return getFinalOwnedOrderOperationErrors(result).map((error) => ({
       operation: operationName,
       error,
     }))
