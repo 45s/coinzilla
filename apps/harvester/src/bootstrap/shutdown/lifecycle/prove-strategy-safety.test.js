@@ -660,6 +660,123 @@ test("preserves a direct cancellation error and unresolved identity in the final
   )
 })
 
+
+test("rejects an invalid registry result instead of treating it as an empty order list", async () => {
+  const context = createContext()
+  context.tradingEngine.getOrders = () => null
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.ok(error.failures.some((failure) =>
+        failure.operation === "finalOwnedOrderRegistryRead" &&
+        failure.code === "OWNED_ORDER_REGISTRY_INVALID"))
+      return true
+    },
+  )
+})
+
+test("fails closed when ownership lookup throws for an active exchange order", async () => {
+  const order = {
+    clientOrderId: "ownership-lookup-failed",
+    brokerOrderId: "exchange-ownership-lookup-failed",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "LINKUSDT" },
+  }
+  const context = createContext({ orders: [order] })
+  context.tradingEngine.getOrderOwnership = () => {
+    throw new Error("ownership registry unavailable")
+  }
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
+      assert.equal(error.unresolvedOrders[0].reason, "ORDER_OWNERSHIP_UNPROVEN")
+      return true
+    },
+  )
+})
+
+test("uses an explicit fallback failure when a shutdown operation returns no error evidence", async () => {
+  const context = createContext()
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => ({ ok: false })
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.ok(error.failures.some((failure) =>
+        failure.operation === "cancelOwnedBuysForShutdown" &&
+        failure.message === "No authoritative success result"))
+      return true
+    },
+  )
+})
+
+test("preserves thrown shutdown operation failures in structured final evidence", async () => {
+  const context = createContext()
+  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
+    throw Object.assign(new Error("SELL cancellation transport failed"), {
+      code: "CANCELLATION_TRANSPORT_FAILED",
+    })
+  }
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.ok(error.failures.some((failure) =>
+        failure.operation === "cancelOwnedSellsForShutdown" &&
+        failure.code === "CANCELLATION_TRANSPORT_FAILED"))
+      return true
+    },
+  )
+})
+
+test("rejects trading shutdown when no strategy safety participants are registered", async () => {
+  const context = createContext()
+  context.strategyShutdownCoordinator.getSafetySnapshot = () => []
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => error.code === "NO_STRATEGY_SHUTDOWN_PARTICIPANTS",
+  )
+})
+
+test("does not treat a reported unresolved order as open after the registry proves it terminal", async () => {
+  const terminalOrder = {
+    clientOrderId: "terminal-reported-order",
+    brokerOrderId: "exchange-terminal-reported-order",
+    side: "BUY",
+    status: "CANCELED",
+    market: { symbol: "ADAUSDT" },
+  }
+  const context = createContext({ orders: [terminalOrder] })
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => ({
+    ok: false,
+    error: Object.assign(new Error("stale cancellation error report"), {
+      code: "CANCELLATION_OUTCOME_UNKNOWN",
+      unresolvedOrders: [{
+        clientOrderId: terminalOrder.clientOrderId,
+        brokerOrderId: terminalOrder.brokerOrderId,
+        status: "OPEN",
+      }],
+    }),
+  })
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    (error) => {
+      assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
+      assert.deepEqual(error.unresolvedOrders, [])
+      return true
+    },
+  )
+})
+
 test("accepts a transient cancellation failure only after final reconciliation proves every order terminal", async () => {
   const order = {
     clientOrderId: "transient-cancel-order",
