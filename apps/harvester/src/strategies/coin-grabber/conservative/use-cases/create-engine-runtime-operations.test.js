@@ -300,12 +300,10 @@ nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with norma
 
   assert.deepEqual(invalidations, [
     {
-      symbol: "DOGEUSDT",
       symbols: ["DOGEUSDT"],
       reason: "ALL_OWNED_BUY_CANCELLATION",
     },
     {
-      symbol: "ADAUSDT",
       symbols: ["ADAUSDT"],
       reason: "ALL_OWNED_ORDER_RECONCILIATION",
     },

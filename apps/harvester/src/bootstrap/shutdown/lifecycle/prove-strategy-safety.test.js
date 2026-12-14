@@ -612,7 +612,10 @@ test("fails closed when the final registry read throws after cancellation and re
     (error) => {
       assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
       assert.equal(
-        getShutdownFailure({ error, operation: "finalOwnedOrderRegistryRead" })?.message,
+        getShutdownFailure({
+          error,
+          operation: "finalOwnedOrderRegistryRead",
+        })?.message,
         "owned order registry read failed",
       )
       return true
@@ -639,7 +642,10 @@ test("fails closed when an owner-wide cancellation capability is missing", async
     (error) => {
       assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
       assert.equal(
-        getShutdownFailure({ error, operation: "cancelOwnedBuysForShutdown" })?.code,
+        getShutdownFailure({
+          error,
+          operation: "cancelOwnedBuysForShutdown",
+        })?.code,
         "OWNED_ORDER_SHUTDOWN_WORKFLOW_UNAVAILABLE",
       )
       return true
@@ -686,7 +692,10 @@ test("rejects an invalid registry result instead of treating it as an empty orde
     (error) => {
       assert.equal(error.code, "FINAL_OWNED_ORDER_SWEEP_FAILED")
       assert.equal(
-        getShutdownFailure({ error, operation: "finalOwnedOrderRegistryRead" })?.code,
+        getShutdownFailure({
+          error,
+          operation: "finalOwnedOrderRegistryRead",
+        })?.code,
         "OWNED_ORDER_REGISTRY_INVALID",
       )
       return true
@@ -736,7 +745,10 @@ test("uses an explicit fallback failure when a shutdown operation returns no err
     (error) => {
       assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
       assert.equal(
-        getShutdownFailure({ error, operation: "cancelOwnedBuysForShutdown" })?.message,
+        getShutdownFailure({
+          error,
+          operation: "cancelOwnedBuysForShutdown",
+        })?.message,
         "No authoritative success result",
       )
       return true
@@ -767,7 +779,10 @@ test("preserves thrown shutdown operation failures in structured final evidence"
     (error) => {
       assert.equal(error.code, "UNRESOLVED_OWNED_ORDERS_REMAIN")
       assert.equal(
-        getShutdownFailure({ error, operation: "cancelOwnedSellsForShutdown" })?.code,
+        getShutdownFailure({
+          error,
+          operation: "cancelOwnedSellsForShutdown",
+        })?.code,
         "CANCELLATION_TRANSPORT_FAILED",
       )
       return true
