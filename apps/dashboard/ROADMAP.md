@@ -6,7 +6,7 @@
 
 ## Active priorities
 
-- **Persisted trading-history workspace usability:** [#2134](https://github.com/45s/coinzilla/issues/2134) / [PR #2135](https://github.com/45s/coinzilla/pull/2135) keeps the horizontal workspace navigation sticky and improves persisted Fills/Commissions references and HTTP 503 diagnostics. Harvester persistence recovery remains independently tracked in [#1854](https://github.com/45s/coinzilla/issues/1854); this Dashboard task does not fabricate records or change backend persistence.
+- **Persisted trading-history workspace usability:** [#2134](https://github.com/45s/coinzilla/issues/2134) / [PR #2135](https://github.com/45s/coinzilla/pull/2135) keeps the horizontal workspace navigation sticky and improves persisted Fills/Commissions references and HTTP 503 diagnostics. Follow-up [#2136](https://github.com/45s/coinzilla/issues/2136) / [PR #2137](https://github.com/45s/coinzilla/pull/2137) fixes nested vertical scrollbars and sticky-navigation hit testing. Harvester persistence recovery remains independently tracked in [#1854](https://github.com/45s/coinzilla/issues/1854); Dashboard does not fabricate records or change backend persistence.
 
 - **Framework-independent architecture audit:** [#2022](https://github.com/45s/coinzilla/issues/2022) completed in [PR #2025](https://github.com/45s/coinzilla/pull/2025), merged at `452221855b5f6535a8be0d4ca7b1ddaf4da6ac95` from exact PR head `3b059d0ea95b7a2703faf9a556e85d01fdf2d47f`; all architecture, build, test, coverage, strict lint and repository quality gates passed. Angular remains a replaceable presentation adapter; browser/runtime effects are isolated behind tested platform adapters; Harvester remains the owner of trading behavior.
 
