@@ -605,6 +605,17 @@ function createScenarioUserDataEventAdapter({
           },
         }
       }
+      if (runtime.state.requiresReconciliation || runtime.state.ready !== true) {
+        return {
+          ok: false,
+          errors: [],
+          failure: runtime.state.retryableRecoveryFailure ?? {
+            category: "REST_RECONCILIATION",
+            stage: "POST_FILL_REEVALUATION_INCOMPLETE",
+            retryable: true,
+          },
+        }
+      }
       return {
         ok: true,
         data: {
