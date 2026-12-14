@@ -1,8 +1,8 @@
+import { isDirectExecution } from "./cli-identity.js";
 import { readdirSync } from "node:fs";
-import { extname, join, resolve } from "node:path";
+import { extname, join } from "node:path";
 import { runChildProcess } from "./lib/process/run-child-process.js";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
 
 const sourceDirectories = ["apps", "packages"];
 const javascriptExtensions = new Set([".js", ".mjs", ".cjs"]);
@@ -47,9 +47,7 @@ function checkJavaScriptSyntax({ files }) {
   return true;
 }
 
-const isMainModule =
-  process.argv[1] &&
-  fileURLToPath(import.meta.url) === resolve(process.argv[1]);
+const isMainModule = isDirectExecution({ moduleUrl: import.meta.url });
 
 if (isMainModule) {
   const root = process.cwd();

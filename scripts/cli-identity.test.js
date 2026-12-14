@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { fileURLToPath } from "node:url"
+import { relative } from "node:path"
 import { formatCliIdentity, isDirectExecution, resolveCliIdentity } from "./cli-identity.js"
 
 const packageMetadata = JSON.stringify({
