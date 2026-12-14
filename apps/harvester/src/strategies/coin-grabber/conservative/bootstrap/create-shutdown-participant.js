@@ -731,8 +731,7 @@ function getShutdownBuyEvidenceSignature({ engine, symbol } = {}) {
   return JSON.stringify(evidence)
 }
 
-function invalidateRecoverySellCoverageForLateBuy({ engine,
-  symbol,
+function invalidateRecoverySellCoverageForLateBuy({ symbol,
   provenSymbols,
   evidenceSignatures,
   currentSignature } = {}) {
@@ -1024,6 +1023,46 @@ async function assessMarketSafety({
   })
 }
 
+async function reconcileAndAuditMarketOrders({
+  engine,
+  symbol,
+  blockers,
+  reconciliationBlockers,
+  recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
+  drainUserDataEvents,
+  signal,
+  stageDiagnostics,
+} = {}) {
+  await reconcileOwnedOrders({
+    engine,
+    symbol,
+    blockers,
+    reconciliationBlockers,
+    drainUserDataEvents,
+    signal,
+    stageDiagnostics,
+  })
+  await reconcileRecoverySells({
+    engine,
+    symbol,
+    blockers,
+    reconciliationBlockers,
+    drainUserDataEvents,
+    signal,
+    stageDiagnostics,
+  })
+  return auditRecoverySellCoverage({
+    engine,
+    symbol,
+    blockers,
+    recoverySellCoverageProvenSymbols,
+    recoverySellCoverageEvidenceSignatures,
+    signal,
+    stageDiagnostics,
+  })
+}
+
 async function secureMarket({
   engine,
   eventPublisher,
@@ -1039,31 +1078,14 @@ async function secureMarket({
 } = {}) {
   const blockers = [...initialDrainBlockers]
   const reconciliationBlockers = [...initialDrainBlockers]
-  await reconcileOwnedOrders({
+  const coverageResult = await reconcileAndAuditMarketOrders({
     engine,
     symbol,
     blockers,
     reconciliationBlockers,
-    drainUserDataEvents,
-    signal,
-    stageDiagnostics,
-  })
-
-  await reconcileRecoverySells({
-    engine,
-    symbol,
-    blockers,
-    reconciliationBlockers,
-    drainUserDataEvents,
-    signal,
-    stageDiagnostics,
-  })
-  const coverageResult = await auditRecoverySellCoverage({
-    engine,
-    symbol,
-    blockers,
     recoverySellCoverageProvenSymbols,
     recoverySellCoverageEvidenceSignatures,
+    drainUserDataEvents,
     signal,
     stageDiagnostics,
   })
@@ -1356,6 +1378,7 @@ function createWaitUntilSafe({
       getShutdownBlockers,
       logger,
       recoverySellCoverageProvenSymbols,
+      recoverySellCoverageEvidenceSignatures,
       signal,
       stageDiagnostics,
     })
