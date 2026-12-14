@@ -5,7 +5,8 @@ import {
   publishInitialUserDataReadiness,
   startPendingUserDataRecovery,
   throwIfStartupCleanupFailed,
-  excludeRecoveryCycleFactsWhenRecoveryDisabled,
+  selectOperationalStateFactsWhenRecoveryDisabled,
+  verifyOperationalStateStore,
 } from "./harvester-operational-state-startup.js"
 
 test("publishes initial user-data readiness only after startup preflight confirms readiness", () => {
@@ -106,40 +107,172 @@ test("preserves startup and cleanup errors when startup cleanup is incomplete", 
   )
 })
 
-test("excludes Conservative recovery-cycle outcomes when the recovery component is disabled", () => {
-  const records = [
+function createRecoveryDisabledOrderFacts() {
+  return [
+    ["cg-order", "CG_coinGrabber", "cg-intent", "3"],
+    ["lpr-order", "legacy-position-reducer", "lpr-intent", "4"],
+  ].map(([clientOrderId, strategyId, factId, sequence]) => ({
+    factType: "ORDER_SUBMISSION_INTENT",
+    factId,
+    runtimeSessionId: "old",
+    sequence,
+    data: {
+      clientOrderId,
+      strategyId,
+    },
+  }))
+}
+
+function createRecoveryDisabledFillFacts() {
+  return [
+    ["cg-order", "cg-fill", "5"],
+    ["lpr-order", "lpr-fill", "6"],
+  ].map(([clientOrderId, factId, sequence]) => ({
+    factType: "EXECUTION_FILL_APPLIED",
+    factId,
+    runtimeSessionId: "old",
+    sequence,
+    data: {
+      clientOrderId,
+    },
+  }))
+}
+
+function createRecoveryDisabledSelectionRecords() {
+  return [
     {
-      factType: "PROCESS_STARTED",
-      runtimeSessionId: "previous-session",
-      data: { tradingEnabled: true },
+      factType: "CONFIGURATION_BASELINE",
+      factId: "baseline",
+      runtimeSessionId: "old",
+      sequence: "1",
+      data: {},
     },
     {
-      factType: "EXECUTION_FILL_APPLIED",
-      runtimeSessionId: "previous-session",
+      factType: "PROCESS_STARTED",
+      factId: "started",
+      runtimeSessionId: "old",
+      sequence: "2",
+      data: {},
+    },
+    ...createRecoveryDisabledOrderFacts(),
+    ...createRecoveryDisabledFillFacts(),
+    {
+      factType: "RECOVERY_CYCLE_COMPLETED",
+      factId: "recovery-cycle",
+      runtimeSessionId: "old",
+      sequence: "7",
+      data: {},
+    },
+    {
+      factType: "SAFETY_BLOCKER_RAISED",
+      factId: "account-blocker",
+      runtimeSessionId: "old",
+      sequence: "8",
       data: {
-        marketId: "binance:ADAUSDT",
-        fillId: "fill-1",
+        scope: "ACCOUNT",
       },
     },
     {
-      factType: "RECOVERY_CYCLE_COMPLETED",
-      runtimeSessionId: "previous-session",
+      factType: "STRATEGY_MARKET_PAUSED",
+      factId: "lpr-stop",
+      runtimeSessionId: "old",
+      sequence: "9",
       data: {
-        marketId: "binance:ADAUSDT",
-        appliedFillIds: [],
+        strategyId: "legacy-position-reducer",
       },
     },
   ]
-  const recoveryDisabledRecords = excludeRecoveryCycleFactsWhenRecoveryDisabled(records)
+}
+
+function createInvalidConservativeRecoveryHistory() {
+  return [
+    {
+      factId: "baseline",
+      factType: "CONFIGURATION_BASELINE",
+      runtimeSessionId: "previous-session",
+      sequence: "1",
+      data: {
+        schemaVersion: 1,
+        fingerprint: "a".repeat(64),
+        strategyName: "CG_coinGrabber",
+        markets: ["ADAUSDT"],
+      },
+    },
+    {
+      factId: "started",
+      factType: "PROCESS_STARTED",
+      runtimeSessionId: "previous-session",
+      sequence: "2",
+      data: {
+        configurationFingerprint: "a".repeat(64),
+        strategyName: "CG_coinGrabber",
+        markets: ["ADAUSDT"],
+        tradingEnabled: true,
+      },
+    },
+    {
+      factId: "conservative-sell-fill",
+      factType: "EXECUTION_FILL_APPLIED",
+      runtimeSessionId: "previous-session",
+      sequence: "3",
+      data: {
+        clientOrderId: "old-conservative-sell",
+        fillId: "old-fill",
+        symbol: "ZROUSDT",
+      },
+    },
+    {
+      factId: "conservative-cycle",
+      factType: "RECOVERY_CYCLE_COMPLETED",
+      runtimeSessionId: "previous-session",
+      sequence: "4",
+      data: {},
+    },
+  ]
+}
+
+function createVerifiedOperationalStateStore(records) {
+  return {
+    append: async () => ({ ok: true }),
+    verify: async () => ({
+      ok: true,
+      data: {
+        valid: true,
+        durableWriteSupported: true,
+      },
+    }),
+    readAll: async () => ({
+      ok: true,
+      data: {
+        durableWriteSupported: true,
+        records,
+      },
+    }),
+  }
+}
+
+test("recovery-disabled startup excludes Conservative history but preserves LPR and account safety facts", () => {
+  const selected = selectOperationalStateFactsWhenRecoveryDisabled(
+    createRecoveryDisabledSelectionRecords(),
+  )
 
   assert.deepEqual(
-    recoveryDisabledRecords.map((record) => record.factType),
-    ["PROCESS_STARTED", "EXECUTION_FILL_APPLIED"],
-    "Disabled recovery must omit only recovery-cycle outcome facts while retaining process and safety evidence.",
+    selected.map((record) => record.factId),
+    ["baseline", "started", "lpr-intent", "lpr-fill", "account-blocker", "lpr-stop"],
+    "Disabled Conservative recovery must not replay prior Conservative orders/fills/cycles.",
   )
-  assert.equal(
-    recoveryDisabledRecords.some((record) => record.factType === "RECOVERY_CYCLE_COMPLETED"),
-    false,
-    "A malformed Conservative recovery-cycle completion must not enter the disabled-component projection.",
+})
+
+test("does not project historical Conservative recovery failures when recovery is disabled", async () => {
+  const store = createVerifiedOperationalStateStore(
+    createInvalidConservativeRecoveryHistory(),
   )
+
+  const state = await verifyOperationalStateStore({
+    operationalStateStore: store,
+    recoveryEnabled: false,
+  })
+
+  assert.equal(state.previousProcessStarted, true)
+  assert.equal(state.accountRecoverySnapshotRequired, false)
 })
