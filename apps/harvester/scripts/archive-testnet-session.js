@@ -4,6 +4,7 @@ import {
   mkdir,
   readFile,
   readdir,
+  stat,
   writeFile,
 } from "node:fs/promises"
 import { createReadStream, createWriteStream } from "node:fs"
