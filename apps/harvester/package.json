@@ -215,7 +215,6 @@
       "src/strategies/coin-grabber/conservative/use-cases/submission-durability.integration.test.js",
       "src/use-cases/order-event-workflow.test.js",
       "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
-      "test/scenarios/legacy-position-reducer/buy-sell-buy/production-simple-cycle/execution.test.js",
       "src/use-cases/record-order-submission-intent.test.js",
       "src/use-cases/record-order-submission-outcome.test.js",
       "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.test.js",
