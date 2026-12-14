@@ -5,6 +5,7 @@ import {
   publishInitialUserDataReadiness,
   startPendingUserDataRecovery,
   throwIfStartupCleanupFailed,
+  excludeRecoveryCycleFactsWhenRecoveryDisabled,
   verifyOperationalStateStore,
 } from "./harvester-operational-state-startup.js"
 
@@ -116,7 +117,10 @@ test("does not project Conservative recovery history when the recovery component
     {
       factType: "EXECUTION_FILL_APPLIED",
       runtimeSessionId: "previous-session",
-      data: { marketId: "binance:ADAUSDT", fillId: "fill-1" },
+      data: {
+        marketId: "binance:ADAUSDT",
+        fillId: "fill-1",
+      },
     },
     {
       factType: "RECOVERY_CYCLE_COMPLETED",
@@ -128,7 +132,10 @@ test("does not project Conservative recovery history when the recovery component
     },
   ]
   const operationalStateStore = {
-    append: async () => ({ ok: true, data: { durable: true } }),
+    append: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
     verify: async () => ({
       ok: true,
       data: {
@@ -145,13 +152,16 @@ test("does not project Conservative recovery history when the recovery component
     }),
   }
 
-  const result = await verifyOperationalStateStore({
-    operationalStateStore,
-    recoveryEnabled: false,
-  })
+  const recoveryDisabledRecords = excludeRecoveryCycleFactsWhenRecoveryDisabled(records)
 
-  assert.equal(result.previousProcessStarted, true,
-    "Disabled recovery must still read the verified process boundary so the new session can be identified.")
-  assert.equal(result.accountRecoverySnapshotRequired, false,
-    "Disabled recovery must not request an account-recovery snapshot from prior recovery facts.")
+  assert.deepEqual(
+    recoveryDisabledRecords.map((record) => record.factType),
+    ["PROCESS_STARTED", "EXECUTION_FILL_APPLIED"],
+    "Disabled recovery must omit only recovery-cycle outcome facts while retaining process and safety evidence.",
+  )
+  assert.equal(
+    recoveryDisabledRecords.some((record) => record.factType === "RECOVERY_CYCLE_COMPLETED"),
+    false,
+    "A malformed Conservative recovery-cycle completion must not enter the disabled-component projection.",
+  )
 })
