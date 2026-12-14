@@ -18,7 +18,7 @@ import {
 } from "./order-row-mapping.js"
 import { closeHarvesterPersistence } from "./close-harvester-persistence.js"
 import { createFillHistoryObserver } from "./create-fill-history-observer.js"
-import { configureHarvesterLogging } from "../logging/configure-harvester-logging.js"
+import { configureHarvesterLogging } from "../../infrastructure/logging/configure-harvester-logging.js"
 import { prepareOrderHistoryPersistence } from "./prepare-order-history-persistence.js"
 import { resolveHarvesterDatabaseFilename } from "./resolve-harvester-database-filename.js"
 import { HARVESTER_RELATIONAL_MIGRATIONS } from "./relational-migrations.js"
