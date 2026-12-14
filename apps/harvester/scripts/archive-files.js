@@ -103,6 +103,81 @@ export async function sha256File(filename) {
 }
 
 
+function createArchiveTreeEntryError({ sourcePath, entryContext, kind } = {}) {
+  if (kind === "symbolic-link") {
+    const message = entryContext === "DEV data"
+      ? `Refusing to archive a symbolic link in DEV data: ${sourcePath}`
+      : `Refusing to archive a symbolic link: ${sourcePath}`
+    return new Error(message)
+  }
+  const message = entryContext === "DEV data"
+    ? `Refusing to archive a non-regular DEV data entry: ${sourcePath}`
+    : `Refusing to archive a non-regular session entry: ${sourcePath}`
+  return new Error(message)
+}
+
+async function copyRegularTreeEntry({
+  entry,
+  sourceDirectory,
+  destinationDirectory,
+  relative,
+  copyRegularFile,
+  includeEntry,
+  entryContext,
+  onFileCopied,
+} = {}) {
+  const relativePath = path.join(relative, entry.name)
+  if (!includeEntry({
+    entry,
+    relativePath,
+  })) {
+    return
+  }
+  const sourcePath = path.join(sourceDirectory, relativePath)
+  const destinationPath = path.join(destinationDirectory, relativePath)
+  const sourceStats = await lstat(sourcePath)
+  if (sourceStats.isSymbolicLink()) {
+    throw createArchiveTreeEntryError({
+      sourcePath,
+      entryContext,
+      kind: "symbolic-link",
+    })
+  }
+  if (sourceStats.isDirectory()) {
+    await mkdir(destinationPath, {
+      recursive: false,
+      mode: 0o700,
+    })
+    await copyRegularTree({
+      sourceDirectory,
+      destinationDirectory,
+      relative: relativePath,
+      copyRegularFile,
+      includeEntry,
+      entryContext,
+      onFileCopied,
+    })
+    return
+  }
+  if (sourceStats.isFile()) {
+    const copiedSize = await copyRegularFile({
+      sourcePath,
+      destinationPath,
+      sourceStats,
+    })
+    await onFileCopied?.({
+      relativePath: relativePath.split(path.sep).join("/"),
+      size: copiedSize ?? sourceStats.size,
+    })
+    return
+  }
+  throw createArchiveTreeEntryError({
+    sourcePath,
+    entryContext,
+    kind: "special-entry",
+  })
+}
+
 /**
  * Copy a regular directory tree without following links or accepting special files.
  * A caller may inject a stronger file-copy operation (for example, a stable snapshot).
@@ -130,55 +205,18 @@ export async function copyRegularTree({
   })
   const entries = await readdir(source, { withFileTypes: true })
   for (const entry of entries) {
-    const relativePath = path.join(relative, entry.name)
-    if (!includeEntry({
+    await copyRegularTreeEntry({
       entry,
-      relativePath,
-    })) {
-      continue
-    }
-    const sourcePath = path.join(sourceDirectory, relativePath)
-    const destinationPath = path.join(destinationDirectory, relativePath)
-    const sourceStats = await lstat(sourcePath)
-    if (sourceStats.isSymbolicLink()) {
-      const message = entryContext === "DEV data"
-        ? `Refusing to archive a symbolic link in DEV data: ${sourcePath}`
-        : `Refusing to archive a symbolic link: ${sourcePath}`
-      throw new Error(message)
-    }
-    if (sourceStats.isDirectory()) {
-      await mkdir(destinationPath, {
-        recursive: false,
-        mode: 0o700,
-      })
-      await copyRegularTree({
-        sourceDirectory,
-        destinationDirectory,
-        relative: relativePath,
-        copyRegularFile,
-        includeEntry,
-        entryContext,
-        onFileCopied,
-      })
-    } else if (sourceStats.isFile()) {
-      const copiedSize = await copyRegularFile({
-        sourcePath,
-        destinationPath,
-        sourceStats,
-      })
-      await onFileCopied?.({
-        relativePath: relativePath.split(path.sep).join("/"),
-        size: copiedSize ?? sourceStats.size,
-      })
-    } else {
-      const message = entryContext === "DEV data"
-        ? `Refusing to archive a non-regular DEV data entry: ${sourcePath}`
-        : `Refusing to archive a non-regular session entry: ${sourcePath}`
-      throw new Error(message)
-    }
+      sourceDirectory,
+      destinationDirectory,
+      relative,
+      copyRegularFile,
+      includeEntry,
+      entryContext,
+      onFileCopied,
+    })
   }
 }
-
 /**
  * Read JSON only from a regular file. Symbolic links and non-regular entries
  * return null; missing files reject with ENOENT, and malformed JSON rejects
