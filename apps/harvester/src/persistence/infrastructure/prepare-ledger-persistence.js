@@ -768,7 +768,7 @@ async function createLedgerPreparationFailure({
     state: isMisconfigured ? "misconfigured" : "initialization_failed",
     databaseName: databaseName ?? null,
     cause: error,
-    operation: error?.operation ?? "initialize",
+    operation: resolveInitializationOperation(error),
     providerName,
     persistenceComposition,
     required: profile.required,
