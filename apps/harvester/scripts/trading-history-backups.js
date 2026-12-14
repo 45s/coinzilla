@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url"
 import { defaultLogger } from "@coinzilla/utils"
-import { createHarvesterTradingHistoryBackupService } from "../src/infrastructure/persistence/trading-history-backups/index.js"
+import { createHarvesterTradingHistoryBackupService } from "../src/persistence/infrastructure/trading-history-backups/index.js"
 
 function parseArguments(args) {
   const [command, ...rest] = args

@@ -9,7 +9,7 @@ const FORBIDDEN_IMPORTS = [
   /from\s+["']@coinzilla\/db["']/u,
   /from\s+["']node:sqlite["']/u,
   /from\s+["'](?:node:fs(?:\/promises)?|node:path|fs|path|mongodb|better-sqlite3|sqlite3|pg|mysql2)["']/u,
-  /from\s+["'][^"']*infrastructure\/persistence/u,
+  /from\s+["'][^"']*persistence\/infrastructure/u,
   /import\s*\(\s*["'](?:@coinzilla\/db|node:sqlite|node:fs(?:\/promises)?|node:path|mongodb|better-sqlite3|sqlite3|pg|mysql2)["']\s*\)/u,
 ]
 
@@ -60,7 +60,7 @@ layer: "Strategies" })
 
 it("keeps provider construction inside the persistence infrastructure boundary", async () => {
   const files = await collectJavaScriptFiles(sourceRoot)
-  const allowedPrefix = join(sourceRoot, "infrastructure", "persistence")
+  const allowedPrefix = join(sourceRoot, "persistence", "infrastructure")
   const providerImports = [
     /from\s+["']@coinzilla\/db["']/u,
     /from\s+["']node:sqlite["']/u,

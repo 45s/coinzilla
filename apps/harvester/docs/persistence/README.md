@@ -126,7 +126,7 @@ A fill's `order_id` is a nullable foreign key to `orders.id`. Fill records requi
 
 The existing collection is stored in the generic `db_records` table. It remains available and continues to be written by the PR #1469 observer while relational history is introduced.
 
-Harvester owns the physical schema and versioned migrations in `src/infrastructure/persistence/relational-migrations.js`. It uses the public `createSqliteDatabase` API from `@coinzilla/db`; it does not import `node:sqlite` or change `packages/db`.
+Harvester owns the physical schema and versioned migrations in `src/persistence/infrastructure/relational-migrations.js`. It uses the public `createSqliteDatabase` API from `@coinzilla/db`; it does not import `node:sqlite` or change `packages/db`.
 
 Migration version 1:
 

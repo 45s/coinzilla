@@ -16,7 +16,7 @@ import { startHarvester } from "./bootstrap/start-harvester.js"
 import { loadAppConfig } from "./infrastructure/config/load-app-config.js"
 import { configureHarvesterLogging } from "./infrastructure/logging/configure-harvester-logging.js"
 import { createLogCommandInterface } from "./infrastructure/logging/create-log-command-interface.js"
-import { prepareOrderHistoryPersistence as prepareOrderHistoryPersistenceDefault } from "./infrastructure/persistence/prepare-order-history-persistence.js"
+import { prepareOrderHistoryPersistence as prepareOrderHistoryPersistenceDefault } from "./persistence/infrastructure/prepare-order-history-persistence.js"
 import {
   closeObservability,
   createDefaultJournalService,

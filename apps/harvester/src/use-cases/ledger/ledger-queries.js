@@ -12,7 +12,7 @@ import {
   subtractDecimal,
 } from "@coinzilla/utils"
 import { calculateMarketLedger } from "../../domain/ledger/calculate-market-ledger.js"
-import { assertLedgerExecutionQueryRepository } from "../../application/ports/ledger-execution-query-repository.js"
+import { assertLedgerExecutionQueryRepository } from "../../persistence/application/ports/ledger-execution-query-repository.js"
 
 const EXECUTION_PAGE_SIZE = 10_000
 const DEFAULT_HISTORY_LIMIT = 100

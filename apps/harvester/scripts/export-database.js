@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite"
 import { existsSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { resolveHarvesterDatabaseFilename } from "../src/infrastructure/persistence/resolve-harvester-database-filename.js"
+import { resolveHarvesterDatabaseFilename } from "../src/persistence/infrastructure/resolve-harvester-database-filename.js"
 
 
 function resolveExporterCommit() {

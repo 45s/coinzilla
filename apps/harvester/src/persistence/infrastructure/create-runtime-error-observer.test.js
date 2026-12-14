@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createHarvesterRuntimeErrorBuffer } from "../logging/create-harvester-runtime-error-buffer.js"
+import { createHarvesterRuntimeErrorBuffer } from "../../infrastructure/logging/create-harvester-runtime-error-buffer.js"
 import { createRuntimeErrorObserver } from "./create-runtime-error-observer.js"
 
 function createEntry(message) {
