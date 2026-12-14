@@ -258,6 +258,44 @@ function recordUnknownOwnedSellReconciliationAttempt({
     reconciliation,
   })
 }
+ 
+async function cancelReconciledUnknownOwnedSellIfActive({
+  dependencies,
+  symbol,
+  marketId,
+  scope,
+  currentOrders,
+  attempt,
+  attempts,
+} = {}) {
+  if (currentOrders.length === 0) {
+    return {
+      terminal: true,
+      unresolvedOrders: currentOrders,
+    }
+  }
+  const activeOrders = currentOrders.filter((order) =>
+    ["OPEN", "NEW", "PARTIALLY_FILLED", "PARTIAL"].includes(order.status))
+  if (activeOrders.length === 0) {
+    return {
+      terminal: false,
+      unresolvedOrders: currentOrders,
+    }
+  }
+  const cancellation = await cancelOwnedSellScopeAndRecord({
+    dependencies,
+    symbol,
+    marketId,
+    scope,
+    activeOrders,
+    attempt,
+    attempts,
+  })
+  return {
+    terminal: cancellation.confirmedTerminal,
+    unresolvedOrders: cancellation.unresolvedOrders,
+  }
+}
 
 async function reconcileUnknownOwnedSellScopeAndCancelIfActive({
   dependencies,
@@ -295,33 +333,15 @@ async function reconcileUnknownOwnedSellScopeAndCancelIfActive({
       unresolvedOrders: currentOrders,
     }
   }
-  if (currentOrders.length === 0) {
-    return {
-      terminal: true,
-      unresolvedOrders: currentOrders,
-    }
-  }
-  const activeOrders = currentOrders.filter((order) =>
-    ["OPEN", "NEW", "PARTIALLY_FILLED", "PARTIAL"].includes(order.status))
-  if (activeOrders.length === 0) {
-    return {
-      terminal: false,
-      unresolvedOrders: currentOrders,
-    }
-  }
-  const cancellation = await cancelOwnedSellScopeAndRecord({
+  return cancelReconciledUnknownOwnedSellIfActive({
     dependencies,
     symbol,
     marketId,
     scope,
-    activeOrders,
+    currentOrders,
     attempt,
     attempts,
   })
-  return {
-    terminal: cancellation.confirmedTerminal,
-    unresolvedOrders: cancellation.unresolvedOrders,
-  }
 }
 
 async function cancelActiveOwnedSellScopeAndConfirm({
