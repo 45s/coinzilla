@@ -60,7 +60,7 @@ layer: "Strategies" })
 
 it("keeps provider construction inside the persistence infrastructure boundary", async () => {
   const files = await collectJavaScriptFiles(sourceRoot)
-  const allowedPrefix = join(sourceRoot, "persistence", "infrastructure)
+  const allowedPrefix = join(sourceRoot, "persistence", "infrastructure")
   const providerImports = [
     /from\s+["']@coinzilla\/db["']/u,
     /from\s+["']node:sqlite["']/u,
