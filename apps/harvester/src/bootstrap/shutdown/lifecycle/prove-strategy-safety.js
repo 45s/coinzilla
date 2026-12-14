@@ -386,11 +386,31 @@ function getParticipantSafetyBlockerCodes(error) {
   return codes
 }
 
+function hasPendingParticipantSafetyOperation(error) {
+  const blockers = error?.strategyBlockers ??
+    error?.shutdownDiagnostics?.strategyBlockers ?? []
+  const pendingOperations = error?.shutdownDiagnostics?.pendingOperations ?? []
+  return pendingOperations.some((operation) =>
+    operation?.pendingOperation === true ||
+    operation?.status === "TIMED_OUT" ||
+    operation?.status === "PENDING") ||
+    blockers.some((blocker) =>
+      blocker?.pendingOperation === true ||
+      blocker?.status === "TIMED_OUT" ||
+      blocker?.status === "PENDING")
+}
+
 function canReproveAfterOwnedOrderSweep(result) {
   if (result?.ok !== false) {
     return true
   }
   const error = result.errors?.[0]
+  // A timed-out participant may still be executing and ignoring abort. Do not
+  // start a second wait against the same participant or replace TIMED_OUT with
+  // a misleading PENDING blocker; preserve the original incomplete proof.
+  if (hasPendingParticipantSafetyOperation(error)) {
+    return false
+  }
   const blockerCodes = getParticipantSafetyBlockerCodes(error)
   if (blockerCodes.length === 0) {
     return true
