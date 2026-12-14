@@ -148,6 +148,7 @@ function getUnresolvedOrderEvidenceKey(order) {
     order.clientOrderId,
     order.brokerOrderId,
     order.market,
+    order.strategyId,
     order.side,
     order.status,
     order.executedQuantity?.amount ?? order.executedQuantity ?? null,
