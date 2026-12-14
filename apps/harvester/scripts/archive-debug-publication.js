@@ -4,6 +4,7 @@ import path from "node:path"
 import { copyRegularTree, listRegularFiles } from "./archive-files.js"
 import { validateArchiveRemote } from "./archive-metadata.js"
 import {
+  copyStableFile,
   publishArchive,
   verifyArchive,
 } from "./archive-debug-session.js"
@@ -260,6 +261,10 @@ export async function runHarvesterDebugArchivePublication({
     await copyRegularTree({
       sourceDirectory: directory,
       destinationDirectory: immutableSnapshot,
+      copyRegularFile: ({ sourcePath, destinationPath }) => copyStableFile({
+        sourcePath,
+        destinationPath,
+      }),
     })
     await validateCompletedArchive(immutableSnapshot)
     const published = await publishArchiveFn({

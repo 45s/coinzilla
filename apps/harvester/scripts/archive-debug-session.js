@@ -87,7 +87,7 @@ export async function copyFileRange({ sourcePath, destinationPath, size, compres
     }))
 }
 
-async function copyStableFile({ sourcePath, destinationPath } = {}) {
+export async function copyStableFile({ sourcePath, destinationPath } = {}) {
   const before = await lstat(sourcePath)
   if (before.isSymbolicLink() || !before.isFile()) {
     throw new Error(`Refusing to snapshot a non-regular file: ${sourcePath}`)
