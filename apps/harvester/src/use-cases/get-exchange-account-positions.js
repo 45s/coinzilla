@@ -41,11 +41,11 @@ function createFees(fills) {
   const totals = new Map()
   for (const fill of fills) {
     for (const commission of fill.commissions) {
-      const asset = commission.amount.asset
+      const { asset, amount } = commission.amount
       const previous = totals.get(asset.code) ?? "0"
       totals.set(asset.code, addDecimal({
         left: previous,
-        right: commission.amount.amount,
+        right: amount,
       }))
     }
   }
@@ -95,8 +95,14 @@ async function readCurrentPrice({ broker, market }) {
   if (result?.ok !== true || typeof amount !== "string") {
     return null
   }
-  assertDecimalString({ value: amount, field: "Binance current price" })
-  if (compareDecimal({ left: amount, right: "0" }) <= 0) {
+  assertDecimalString({
+    value: amount,
+    field: "Binance current price",
+  })
+  if (compareDecimal({
+    left: amount,
+    right: "0",
+  }) <= 0) {
     return null
   }
   return amount
@@ -136,7 +142,10 @@ function calculateUnrealizedProfitLossPercent({ summary, currentPrice, unrealize
   if (!summary.hasActivePosition
     || currentPrice === null
     || unrealizedProfitLoss === null
-    || compareDecimal({ left: summary.remainingCostBasis, right: "0" }) === 0) {
+    || compareDecimal({
+      left: summary.remainingCostBasis,
+      right: "0",
+    }) === 0) {
     return null
   }
   return multiplyDecimal({
@@ -152,14 +161,23 @@ function calculateUnrealizedProfitLossPercent({ summary, currentPrice, unrealize
 
 async function createMarketPosition({ account, market, fills, broker } = {}) {
   try {
-    const scopedFills = fills.map((fill) => scopeBrokerFill({ fill, account }))
-    const summary = calculateMarketLedger({ market, fills: scopedFills })
+    const scopedFills = fills.map((fill) => scopeBrokerFill({
+      fill,
+      account,
+    }))
+    const summary = calculateMarketLedger({
+      market,
+      fills: scopedFills,
+    })
     if (scopedFills.length === 0) {
       return null
     }
     let currentPrice = null
     try {
-      currentPrice = await readCurrentPrice({ broker, market })
+      currentPrice = await readCurrentPrice({
+        broker,
+        market,
+      })
     } catch {
       currentPrice = null
     }
@@ -198,7 +216,10 @@ async function createMarketPosition({ account, market, fills, broker } = {}) {
       valuationStatus: currentPrice === null ? "unavailable" : "available",
     })
   } catch (error) {
-    return createUnavailablePosition({ market, error })
+    return createUnavailablePosition({
+      market,
+      error,
+    })
   }
 }
 
@@ -286,17 +307,12 @@ function createAccountPositionResult({
  *
  * @param {object} options
  * @param {object} options.account - Active provider identity, symbols, broker and market metadata reader.
- * @param {number} [options.requestDelayMs=200] - Minimum delay between history requests, in milliseconds.
+ * @param {number} [options.requestDelayMs=500] - Minimum delay between history requests, in milliseconds.
  * @param {number} [options.pageSize=1000] - Maximum fills requested per history page.
  * @param {(input: {durationMs: number}) => Promise<void>} [options.sleep] - Injectable delay used between symbols.
  * @returns {Promise<object>} Execution-derived positions and explicit history coverage metadata.
  */
-export async function getExchangeAccountPositions({
-  account,
-  requestDelayMs = DEFAULT_REQUEST_DELAY_MS,
-  pageSize = DEFAULT_PAGE_SIZE,
-  sleep = defaultSleep,
-} = {}) {
+function resolvePositionReadContext({ account } = {}) {
   const broker = account?.broker
   const symbols = account?.symbols
   if (typeof broker?.getFills !== "function"
@@ -304,13 +320,26 @@ export async function getExchangeAccountPositions({
     || symbols.length === 0
     || typeof account?.getMarketMetadata !== "function"
     || !account?.providerIdentity) {
-    return unavailableResult({ account })
+    return null
   }
-  const uniqueSymbols = [...new Set(symbols)]
+  return {
+    broker,
+    symbols: [...new Set(symbols)],
+  }
+}
+
+async function readConfiguredMarkets({
+  account,
+  broker,
+  symbols,
+  requestDelayMs,
+  pageSize,
+  sleep,
+} = {}) {
   const positions = []
   const marketsQueried = []
   let marketHistoryPagesComplete = true
-  for (const [index, symbol] of uniqueSymbols.entries()) {
+  for (const [index, symbol] of symbols.entries()) {
     if (index > 0 && requestDelayMs > 0) {
       await sleep({ durationMs: requestDelayMs })
     }
@@ -329,11 +358,46 @@ export async function getExchangeAccountPositions({
       positions.push(result.position)
     }
   }
-  return createAccountPositionResult({
-    account,
+  return {
     positions,
     marketsQueried,
     marketHistoryPagesComplete,
-    marketCount: uniqueSymbols.length,
+  }
+}
+
+/**
+ * Read execution-derived Binance Spot positions from the active Harvester broker.
+ * Configured execution symbols are paginated independently; Binance's symbol-scoped
+ * history cannot prove account-wide coverage of delisted or unconfigured markets.
+ *
+ * @param {object} options
+ * @param {object} options.account - Active provider identity, symbols, broker and market metadata reader.
+ * @param {number} [options.requestDelayMs=500] - Minimum delay between history requests, in milliseconds.
+ * @param {number} [options.pageSize=1000] - Maximum fills requested per history page.
+ * @param {(input: {durationMs: number}) => Promise<void>} [options.sleep] - Injectable delay used between symbols.
+ * @returns {Promise<object>} Execution-derived positions and explicit history coverage metadata.
+ */
+export async function getExchangeAccountPositions({
+  account,
+  requestDelayMs = DEFAULT_REQUEST_DELAY_MS,
+  pageSize = DEFAULT_PAGE_SIZE,
+  sleep = defaultSleep,
+} = {}) {
+  const context = resolvePositionReadContext({ account })
+  if (context === null) {
+    return unavailableResult({ account })
+  }
+  const marketResults = await readConfiguredMarkets({
+    account,
+    broker: context.broker,
+    symbols: context.symbols,
+    requestDelayMs,
+    pageSize,
+    sleep,
+  })
+  return createAccountPositionResult({
+    account,
+    ...marketResults,
+    marketCount: context.symbols.length,
   })
 }
