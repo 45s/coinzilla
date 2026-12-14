@@ -1256,6 +1256,13 @@ function isRetryableConservativeShutdownFailure({ failedMarkets } = {}) {
   })
 }
 
+function throwIfConservativeShutdownFailureCannotRetry({ failedMarkets } = {}) {
+  if (failedMarkets.length > 0 &&
+      !isRetryableConservativeShutdownFailure({ failedMarkets })) {
+    throwForUnsafeConservativeMarkets({ failedMarkets })
+  }
+}
+
 function throwForUnsafeConservativeMarkets({ failedMarkets } = {}) {
   if (failedMarkets.length === 0) {
     return
@@ -1446,10 +1453,7 @@ async function waitForConservativeMarkets({
     })
     ;({ snapshot, failedMarkets } = result)
     throwIfShutdownAborted(signal)
-    if (failedMarkets.length > 0 &&
-        !isRetryableConservativeShutdownFailure({ failedMarkets })) {
-      return throwForUnsafeConservativeMarkets({ failedMarkets })
-    }
+    throwIfConservativeShutdownFailureCannotRetry({ failedMarkets })
     if (failedMarkets.length === 0 &&
         snapshot.markets.every((market) => market.status === "SAFE_TO_SHUTDOWN")) {
       return {
