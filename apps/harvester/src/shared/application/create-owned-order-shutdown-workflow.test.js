@@ -550,6 +550,21 @@ nodeTest("cancels BUYs for every registered strategy owner through owner-scoped 
   assert.equal(harness.orders.every((order) => order.status === "CANCELED"), true)
 })
 
+nodeTest("honors a requested canonical strategy scope without cancelling sibling BUY owners", async () => {
+  const harness = createOwnedBuyShutdownHarness()
+
+  const result = await harness.workflow.cancelOwnedBuysForShutdown({
+    symbol: "ADAUSDT",
+    strategyId: "legacy-position-reducer",
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(harness.calls.cancel, ["legacy-position-reducer"])
+  assert.equal(harness.orders.find((order) => order.clientOrderId === "lpr-buy").status, "CANCELED")
+  assert.equal(harness.orders.find((order) => order.clientOrderId === "cg-buy").status, "OPEN")
+  assert.equal(harness.orders.find((order) => order.clientOrderId === "aggressive-buy").status, "OPEN")
+})
+
 nodeTest("does not accept a successful BUY cancellation response while an owned order remains OPEN", async () => {
   const harness = createOwnedBuyShutdownHarness({
     cancel: async () => ({ ok: true }),
