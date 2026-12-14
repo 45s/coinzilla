@@ -61,47 +61,31 @@ function resolveArchiveDataDirectory({ packageDirectory, env } = {}) {
 }
 
 async function copyCompressedTree({ sourceDirectory, destinationDirectory, relative = "", onFileCopied } = {}) {
-  const source = relative ? path.join(sourceDirectory, relative) : sourceDirectory
-  const destination = relative ? path.join(destinationDirectory, relative) : destinationDirectory
-  await mkdir(destination, {
-    recursive: true,
-    mode: 0o700,
-  })
-  for (const entry of await readdir(source, { withFileTypes: true })) {
-    const childRelative = relative ? path.join(relative, entry.name) : entry.name
-    const sourcePath = path.join(sourceDirectory, childRelative)
-    const sourceStats = await lstat(sourcePath)
-    if (sourceStats.isSymbolicLink()) {
-      throw new Error(`Refusing to archive a symbolic link: ${sourcePath}`)
-    }
-    if (sourceStats.isDirectory()) {
-      await copyCompressedTree({
-        sourceDirectory,
-        destinationDirectory,
-        relative: childRelative,
-        onFileCopied,
-      })
-    } else if (sourceStats.isFile()) {
+  await copyRegularTree({
+    sourceDirectory,
+    destinationDirectory,
+    relative,
+    copyRegularFile: async ({ sourcePath, destinationPath }) => {
+      const childRelative = path.relative(destinationDirectory, destinationPath)
       const compressedRelative = `${childRelative}.gz`
-      const destinationPath = path.join(destinationDirectory, compressedRelative)
+      const compressedPath = path.join(destinationDirectory, compressedRelative)
       await pipeline(
         createReadStream(sourcePath),
         createGzip({ level: 6 }),
-        createWriteStream(destinationPath, {
+        createWriteStream(compressedPath, {
           flags: "w",
           mode: 0o600,
         }),
       )
+      const size = (await stat(compressedPath)).size
       await onFileCopied?.({
         relativePath: compressedRelative.split(path.sep).join("/"),
-        size: (await stat(destinationPath)).size,
+        size,
       })
-    } else {
-      throw new Error(`Refusing to archive a non-regular session entry: ${sourcePath}`)
-    }
-  }
+      return size
+    },
+  })
 }
-
 function isCompletedTestnetSession({ identity, completion } = {}) {
   return (
     identity?.application === "harvester"
