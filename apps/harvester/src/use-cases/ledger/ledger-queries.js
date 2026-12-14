@@ -12,6 +12,7 @@ import {
   subtractDecimal,
 } from "@coinzilla/utils"
 import { calculateMarketLedger } from "../../domain/ledger/calculate-market-ledger.js"
+import { assertLedgerExecutionQueryRepository } from "../../application/ports/ledger-execution-query-repository.js"
 
 const EXECUTION_PAGE_SIZE = 10_000
 const DEFAULT_HISTORY_LIMIT = 100
@@ -366,10 +367,7 @@ async function createAccountSnapshot({ account, executionRepository, currentPric
 }
 
 export function createLedgerQueries({ executionRepository, currentPriceReader, logger = defaultLogger } = {}) {
-  if (typeof executionRepository?.listExecutions !== "function"
-    || typeof executionRepository?.getSyncStatus !== "function") {
-    throw new TypeError("Ledger queries require an execution repository")
-  }
+  assertLedgerExecutionQueryRepository({ repository: executionRepository })
   return Object.freeze({
     async getSnapshot({ accounts, historyLimit = DEFAULT_HISTORY_LIMIT } = {}) {
       if (!Array.isArray(accounts)) {

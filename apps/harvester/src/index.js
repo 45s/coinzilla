@@ -177,6 +177,8 @@ function createInitialProcessResources() {
     }),
     runtimeStartAttempted: false,
     orderHistoryPersistence: null,
+    persistenceComposition: null,
+    persistenceConfig: null,
     tradingHistoryApi: null,
   }
 }

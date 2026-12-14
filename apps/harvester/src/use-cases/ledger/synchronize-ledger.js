@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto"
 import { defaultLogger } from "@coinzilla/utils"
 import { synchronizeAccountHistory } from "../synchronize-account-history/index.js"
+import { assertLedgerExecutionRepository } from "../../application/ports/ledger-execution-repository.js"
+import { assertLedgerOrderHistoryRepository } from "../../application/ports/ledger-order-history-repository.js"
+import { assertLedgerHistoryCursorRepository } from "../../application/ports/ledger-history-cursor-repository.js"
 
 const VALID_ENVIRONMENTS = new Set(["testnet", "live"])
 
@@ -435,14 +438,6 @@ async function executeSynchronization({
   }
 }
 
-function assertPort({ port, methods, name } = {}) {
-  for (const method of methods) {
-    if (typeof port?.[method] !== "function") {
-      throw new TypeError(["Ledger synchronization requires ", name].join(""))
-    }
-  }
-}
-
 function assertSynchronizationDependencies({
   executionRepository,
   orderRepository,
@@ -451,21 +446,9 @@ function assertSynchronizationDependencies({
   now,
   idFactory,
 } = {}) {
-  assertPort({
-    port: executionRepository,
-    methods: ["upsertExecution", "saveSyncStatus", "getSyncStatus"],
-    name: "an execution and status repository",
-  })
-  assertPort({
-    port: orderRepository,
-    methods: ["upsertHistorical", "findByExchangeOrderIdentity", "getOldestPendingOrderId"],
-    name: "an order-history repository",
-  })
-  assertPort({
-    port: cursorRepository,
-    methods: ["get", "saveOrderCursor", "saveTradeCursor"],
-    name: "a history cursor repository",
-  })
+  assertLedgerExecutionRepository({ repository: executionRepository })
+  assertLedgerOrderHistoryRepository({ repository: orderRepository })
+  assertLedgerHistoryCursorRepository({ repository: cursorRepository })
   if (typeof synchronizeAccountHistoryUseCase !== "function"
     || typeof now !== "function"
     || typeof idFactory !== "function") {
