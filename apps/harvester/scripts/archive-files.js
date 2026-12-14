@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { createReadStream } from "node:fs"
-import { lstat, readdir, stat } from "node:fs/promises"
+import { copyFile, lstat, mkdir, readFile, readdir, stat } from "node:fs/promises"
 import path from "node:path"
 
 /**
@@ -77,4 +77,146 @@ export async function sha256File(filename) {
     hash.update(chunk)
   }
   return hash.digest("hex")
+}
+
+
+/**
+ * Copy a regular directory tree without following links or accepting special files.
+ * A caller may inject a stronger file-copy operation (for example, a stable snapshot).
+ *
+ * @param {{sourceDirectory: string, destinationDirectory: string, relative?: string, copyRegularFile?: (input: {sourcePath: string, destinationPath: string, sourceStats: import("node:fs").Stats}) => Promise<number|void>, onFileCopied?: (input: {relativePath: string, size: number}) => void}} options
+ * @returns {Promise<void>}
+ */
+export async function copyRegularTree({
+  sourceDirectory,
+  destinationDirectory,
+  relative = "",
+  copyRegularFile = async ({ sourcePath, destinationPath, sourceStats }) => {
+    await copyFile(sourcePath, destinationPath)
+    return sourceStats.size
+  },
+  onFileCopied,
+} = {}) {
+  const source = relative ? path.join(sourceDirectory, relative) : sourceDirectory
+  const destination = relative ? path.join(destinationDirectory, relative) : destinationDirectory
+  await mkdir(destination, {
+    recursive: true,
+    mode: 0o700,
+  })
+  const entries = await readdir(source, { withFileTypes: true })
+  for (const entry of entries) {
+    const sourcePath = path.join(source, entry.name)
+    const destinationPath = path.join(destination, entry.name)
+    const sourceStats = await lstat(sourcePath)
+    if (sourceStats.isSymbolicLink()) {
+      throw new Error(`Refusing to archive a symbolic link: ${sourcePath}`)
+    }
+    if (sourceStats.isDirectory()) {
+      await mkdir(destinationPath, {
+        recursive: false,
+        mode: 0o700,
+      })
+      await copyRegularTree({
+        sourceDirectory,
+        destinationDirectory,
+        relative: path.join(relative, entry.name),
+        copyRegularFile,
+        onFileCopied,
+      })
+    } else if (sourceStats.isFile()) {
+      const copiedSize = await copyRegularFile({
+        sourcePath,
+        destinationPath,
+        sourceStats,
+      })
+      await onFileCopied?.({
+        relativePath: path.join(relative, entry.name).split(path.sep).join("/"),
+        size: copiedSize ?? sourceStats.size,
+      })
+    } else {
+      throw new Error(`Refusing to archive a non-regular session entry: ${sourcePath}`)
+    }
+  }
+}
+
+/**
+ * Read JSON only from a regular file. Missing callers can distinguish an unsafe
+ * or absent entry (null) from malformed JSON (a rejected promise).
+ *
+ * @param {string} filename
+ * @returns {Promise<unknown|null>}
+ */
+export async function readRegularJsonFile(filename) {
+  const fileStats = await lstat(filename)
+  if (fileStats.isSymbolicLink() || !fileStats.isFile()) {
+    return null
+  }
+  return JSON.parse(await readFile(filename, "utf8"))
+}
+
+/**
+ * Hash every regular file in an archive and report monotonic progress.
+ *
+ * @param {{directory: string, artifactProvenance?: Array<{archivePath: string, sourcePath: string}>, onFileHashed?: (progress: object) => void}} options
+ * @returns {Promise<Array<{path: string, size: number, sha256: string, sourcePath?: string}>>}
+ */
+export async function createArchiveFileEntries({
+  directory,
+  artifactProvenance = [],
+  onFileHashed,
+} = {}) {
+  const { files, totalBytes } = await getTreeSize(directory)
+  const provenanceByArchivePath = new Map(
+    artifactProvenance.map((artifact) => [artifact.archivePath, artifact]),
+  )
+  const entries = []
+  let completedBytes = 0
+  for (const relativePath of files) {
+    const filename = path.join(directory, relativePath)
+    const fileStats = await stat(filename)
+    const provenance = provenanceByArchivePath.get(relativePath)
+    entries.push({
+      path: relativePath,
+      size: fileStats.size,
+      sha256: await sha256File(filename),
+      ...(provenance ? { sourcePath: provenance.sourcePath } : {}),
+    })
+    completedBytes += fileStats.size
+    await onFileHashed?.({
+      relativePath,
+      completedFiles: entries.length,
+      totalFiles: files.length,
+      completedBytes,
+      totalBytes,
+    })
+  }
+  return entries
+}
+
+/**
+ * Verify the manifest inventory, file sizes and hashes. Optional per-file
+ * validation lets callers enforce formats such as readable gzip streams.
+ *
+ * @param {{directory: string, manifest: {files: Array<{path: string, size: number, sha256: string}>}, verifyFile?: (input: {filename: string, entry: object}) => Promise<void>}} options
+ * @returns {Promise<void>}
+ */
+export async function verifyArchiveFiles({
+  directory,
+  manifest,
+  verifyFile,
+} = {}) {
+  const expectedPaths = manifest.files.map((entry) => entry.path).sort()
+  const actualPaths = (await listRegularFiles({ directory }))
+    .filter((filename) => filename !== "manifest.json")
+  if (JSON.stringify(expectedPaths) !== JSON.stringify(actualPaths)) {
+    throw new Error("Archive file inventory does not match its manifest.")
+  }
+  for (const entry of manifest.files) {
+    const filename = path.join(directory, entry.path)
+    const fileStats = await stat(filename)
+    if (fileStats.size !== entry.size || await sha256File(filename) !== entry.sha256) {
+      throw new Error(`Archive checksum or size verification failed: ${entry.path}`)
+    }
+    await verifyFile?.({ filename, entry })
+  }
 }

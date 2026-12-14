@@ -7,9 +7,13 @@ import test from "node:test"
 
 import {
   assertRealDirectory,
+  copyRegularTree,
+  createArchiveFileEntries,
   getTreeSize,
   listRegularFiles,
+  readRegularJsonFile,
   sha256File,
+  verifyArchiveFiles,
 } from "./archive-files.js"
 
 async function withDirectory(callback) {
@@ -102,6 +106,90 @@ test("hashes complete file contents with SHA-256", async () => {
       await sha256File(filename),
       createHash("sha256").update("archive evidence").digest("hex"),
       "archive file hashes must cover the complete file contents",
+    )
+  })
+})
+
+
+test("copies regular trees and reports portable paths and byte sizes", async () => {
+  await withDirectory(async (directory) => {
+    const source = path.join(directory, "source")
+    const destination = path.join(directory, "destination")
+    await mkdir(path.join(source, "nested"), { recursive: true })
+    await writeFile(path.join(source, "nested", "a.log"), "hello")
+    const copied = []
+    await copyRegularTree({
+      sourceDirectory: source,
+      destinationDirectory: destination,
+      onFileCopied: (entry) => copied.push(entry),
+    })
+    assert.equal(await (await import("node:fs/promises")).readFile(path.join(destination, "nested", "a.log"), "utf8"), "hello")
+    assert.deepEqual(copied, [{ relativePath: "nested/a.log", size: 5 }])
+  })
+})
+
+test("regular tree copy rejects symbolic links and special entries", async () => {
+  await withDirectory(async (directory) => {
+    const source = path.join(directory, "source")
+    await mkdir(source)
+    await writeFile(path.join(directory, "outside"), "secret")
+    await symlink(path.join(directory, "outside"), path.join(source, "linked"))
+    await assert.rejects(
+      copyRegularTree({ sourceDirectory: source, destinationDirectory: path.join(directory, "destination") }),
+      /symbolic link/,
+    )
+  })
+})
+
+test("regular JSON reader returns null for symlinks and parses regular files", async () => {
+  await withDirectory(async (directory) => {
+    const filename = path.join(directory, "evidence.json")
+    await writeFile(filename, JSON.stringify({ safe: true }))
+    assert.deepEqual(await readRegularJsonFile(filename), { safe: true })
+    const linked = path.join(directory, "linked.json")
+    await symlink(filename, linked)
+    assert.equal(await readRegularJsonFile(linked), null)
+  })
+})
+
+test("shared manifest entry creation records hashes, provenance and progress", async () => {
+  await withDirectory(async (directory) => {
+    await writeFile(path.join(directory, "evidence.log"), "1234")
+    const progress = []
+    const entries = await createArchiveFileEntries({
+      directory,
+      artifactProvenance: [{ archivePath: "evidence.log", sourcePath: "logs/source.log" }],
+      onFileHashed: (entry) => progress.push(entry),
+    })
+    assert.deepEqual(entries, [{
+      path: "evidence.log",
+      size: 4,
+      sha256: createHash("sha256").update("1234").digest("hex"),
+      sourcePath: "logs/source.log",
+    }])
+    assert.equal(progress[0].totalBytes, 4)
+    assert.equal(progress[0].completedFiles, 1)
+  })
+})
+
+test("shared archive verification rejects inventory and checksum mismatches", async () => {
+  await withDirectory(async (directory) => {
+    await writeFile(path.join(directory, "evidence.log"), "1234")
+    const manifest = {
+      files: [{
+        path: "evidence.log",
+        size: 4,
+        sha256: createHash("sha256").update("1234").digest("hex"),
+      }],
+    }
+    await assert.doesNotReject(verifyArchiveFiles({ directory, manifest }))
+    await assert.rejects(
+      verifyArchiveFiles({ directory, manifest: { files: [] } }),
+      /inventory/,
+    )
+    await assert.rejects(
+      verifyArchiveFiles({ directory, manifest: { files: [{ ...manifest.files[0], sha256: "0".repeat(64) }] } }),
+      /checksum or size/,
     )
   })
 })

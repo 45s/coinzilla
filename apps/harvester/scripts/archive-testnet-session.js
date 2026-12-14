@@ -21,7 +21,9 @@ import { captureBuildMetadata } from "@coinzilla/utils"
 import packageMetadata from "../package.json" with { type: "json" }
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
 import { assertHarvesterProcessStopped } from "./assert-harvester-process-stopped.js"
-import { assertRealDirectory, getTreeSize, listRegularFiles, sha256File } from "./archive-files.js"
+import { assertRealDirectory, copyRegularTree, createArchiveFileEntries, getTreeSize, listRegularFiles, readRegularJsonFile, sha256File, verifyArchiveFiles } from "./archive-files.js"
+import { publishHarvesterArchive } from "./archive-publishing.js"
+import { assertPathsDoNotOverlap } from "./archive-paths.js"
 import { runArchiveGit } from "./archive-git.js"
 import {
   UUID_PATTERN,
@@ -58,49 +60,6 @@ function resolveArchiveDataDirectory({ packageDirectory, env } = {}) {
     throw new TypeError("HARVESTER_DATABASE_DIRECTORY must not be a filesystem root before archiving.")
   }
   return resolvedDirectory
-}
-
-async function copyRegularTree({
-  sourceDirectory,
-  destinationDirectory,
-  relative = "",
-  onFileCopied,
-} = {}) {
-  const source = relative ? path.join(sourceDirectory, relative) : sourceDirectory
-  const destination = relative ? path.join(destinationDirectory, relative) : destinationDirectory
-  await mkdir(destination, {
-    recursive: true,
-    mode: 0o700,
-  })
-  const entries = await readdir(source, { withFileTypes: true })
-  for (const entry of entries) {
-    const sourcePath = path.join(source, entry.name)
-    const destinationPath = path.join(destination, entry.name)
-    const sourceStats = await lstat(sourcePath)
-    if (sourceStats.isSymbolicLink()) {
-      throw new Error(`Refusing to archive a symbolic link: ${sourcePath}`)
-    }
-    if (sourceStats.isDirectory()) {
-      await mkdir(destinationPath, {
-        recursive: false,
-        mode: 0o700,
-      })
-      await copyRegularTree({
-        sourceDirectory,
-        destinationDirectory,
-        relative: path.join(relative, entry.name),
-        onFileCopied,
-      })
-    } else if (sourceStats.isFile()) {
-      await copyFile(sourcePath, destinationPath)
-      await onFileCopied?.({
-        relativePath: path.join(relative, entry.name).split(path.sep).join("/"),
-        size: sourceStats.size,
-      })
-    } else {
-      throw new Error(`Refusing to archive a non-regular session entry: ${sourcePath}`)
-    }
-  }
 }
 
 async function copyCompressedTree({ sourceDirectory, destinationDirectory, relative = "", onFileCopied } = {}) {
@@ -143,14 +102,6 @@ async function copyCompressedTree({ sourceDirectory, destinationDirectory, relat
       throw new Error(`Refusing to archive a non-regular session entry: ${sourcePath}`)
     }
   }
-}
-
-async function readRegularJsonFile(filename) {
-  const fileStats = await lstat(filename)
-  if (fileStats.isSymbolicLink() || !fileStats.isFile()) {
-    return null
-  }
-  return JSON.parse(await readFile(filename, "utf8"))
 }
 
 function isCompletedTestnetSession({ identity, completion } = {}) {
@@ -492,27 +443,10 @@ async function readLatestRecoveryCheckpoint(recoveryFactsDirectory) {
 }
 
 async function createArchiveManifest({ directory, createdAt, logRuntimeSessionId, onFileHashed } = {}) {
-  const files = await listRegularFiles({ directory })
-  const entries = []
-  let completedBytes = 0
-  const { totalBytes } = await getTreeSize(directory)
-  for (const relativePath of files) {
-    const filename = path.join(directory, relativePath)
-    const fileStats = await stat(filename)
-    entries.push({
-      path: relativePath,
-      size: fileStats.size,
-      sha256: await sha256File(filename),
-    })
-    completedBytes += fileStats.size
-    await onFileHashed?.({
-      relativePath,
-      completedFiles: entries.length,
-      totalFiles: files.length,
-      completedBytes,
-      totalBytes,
-    })
-  }
+  const entries = await createArchiveFileEntries({
+    directory,
+    onFileHashed,
+  })
   const recoveryCheckpoint = await readLatestRecoveryCheckpoint(path.join(directory, "recovery-facts"))
   const dataCommitHash = (await readFile(path.join(directory, "data_commit_hash"), "utf8")).trim()
   return {
@@ -535,215 +469,11 @@ async function createArchiveManifest({ directory, createdAt, logRuntimeSessionId
   }
 }
 
-async function verifyArchive({ directory, manifest } = {}) {
-  const expectedPaths = manifest.files.map((entry) => entry.path).sort()
-  const actualPaths = (await listRegularFiles({ directory }))
-    .filter((filename) => filename !== "manifest.json")
-  if (JSON.stringify(expectedPaths) !== JSON.stringify(actualPaths)) {
-    throw new Error("Archive file inventory does not match its manifest.")
-  }
-  for (const entry of manifest.files) {
-    const filename = path.join(directory, entry.path)
-    const fileStats = await stat(filename)
-    if (fileStats.size !== entry.size || await sha256File(filename) !== entry.sha256) {
-      throw new Error(`Archive checksum or size verification failed: ${entry.path}`)
-    }
-  }
-}
-
-async function createRemoteArchiveDirectory({ checkout, archiveName } = {}) {
-  const remoteDirectory = path.join(checkout, "archives", archiveName)
-  try {
-    await mkdir(remoteDirectory, {
-      recursive: false,
-      mode: 0o700,
-    })
-    return {
-      directory: remoteDirectory,
-      alreadyExists: false,
-    }
-  } catch (error) {
-    if (error.code !== "EEXIST") {
-      throw error
-    }
-    const existingStats = await lstat(remoteDirectory)
-    if (existingStats.isSymbolicLink() || !existingStats.isDirectory()) {
-      throw new Error(`Remote archive destination is not a regular directory: archives/${archiveName}`, {
-        cause: error,
-      })
-    }
-    return {
-      directory: remoteDirectory,
-      alreadyExists: true,
-    }
-  }
-}
-
-async function verifyRemoteArchiveFiles({ directory, archiveName, localFiles, checkout, runGit } = {}) {
-  for (const relativePath of localFiles) {
-    const localBlob = await runGit(["hash-object", path.join(directory, relativePath)])
-    const remotePath = `HEAD:archives/${archiveName}/${relativePath.split(path.sep).join("/")}`
-    const remoteBlob = await runGit(["rev-parse", remotePath], { cwd: checkout })
-    if (localBlob !== remoteBlob) {
-      throw new Error(`Remote archive content verification failed: ${relativePath}`)
-    }
-  }
-}
-
-async function verifyExistingArchive({
-  directory,
-  archiveName,
-  remote,
-  runGit,
-  checkout,
-  onProgress,
-} = {}) {
-  const localFiles = await listRegularFiles({ directory })
-  const remoteFilesOutput = await runGit(
-    ["ls-tree", "-r", "--name-only", "HEAD", "--", `archives/${archiveName}`],
-    { cwd: checkout },
-  )
-  const remotePrefix = `archives/${archiveName}/`
-  const remoteFiles = remoteFilesOutput
-    ? remoteFilesOutput.split("\n").map((filename) => filename.slice(remotePrefix.length)).sort()
-    : []
-  if (JSON.stringify(localFiles) !== JSON.stringify(remoteFiles)) {
-    throw new Error("Remote archive already exists with a different file inventory; refusing to overwrite.")
-  }
-  await verifyRemoteArchiveFiles({
-    directory,
-    archiveName,
-    localFiles,
-    checkout,
-    runGit,
+async function publishArchive(options = {}) {
+  return publishHarvesterArchive({
+    ...options,
+    commitMessage: `chore(archive): add Harvester session ${options.archiveName}`,
   })
-  const existingCommit = await runGit(["rev-parse", "HEAD"], { cwd: checkout })
-  const remoteHead = await runGit(["ls-remote", "--heads", remote, "refs/heads/main"])
-  if (remoteHead.split(/\s+/)[0] !== existingCommit) {
-    throw new Error("The archive exists in the cloned remote history, but remote main advanced during verification.")
-  }
-  reportProgress(onProgress, "Publishing: existing archive verified; no upload needed.")
-  return {
-    commit: existingCommit,
-    fileCount: localFiles.length,
-    alreadyPublished: true,
-  }
-}
-
-async function publishNewArchive({
-  directory,
-  archiveName,
-  remote,
-  runGit,
-  checkout,
-  remoteArchiveDirectory,
-  onProgress,
-} = {}) {
-  await copyRegularTree({
-    sourceDirectory: directory,
-    destinationDirectory: remoteArchiveDirectory,
-  })
-  reportProgress(onProgress, "Publishing: copied archive into checkout; staging files...")
-  await runGit(["add", "--", `archives/${archiveName}`], { cwd: checkout })
-  await runGit([
-    "-c", "user.name=Coinzilla Harvester",
-    "-c", "user.email=harvester-archive@users.noreply.github.com",
-    "commit", "-m", `chore(archive): add Harvester session ${archiveName}`,
-  ], { cwd: checkout })
-  const localCommit = await runGit(["rev-parse", "HEAD"], { cwd: checkout })
-  reportProgress(onProgress, "Publishing: pushing to GitHub (Git transfer progress follows)...")
-  await runGit(["push", "--progress", "origin", "main"], { cwd: checkout })
-  reportProgress(onProgress, "Publishing: push finished; verifying remote commit and file contents...")
-  const remoteHead = await runGit(["ls-remote", "--heads", remote, "refs/heads/main"])
-  if (remoteHead.split(/\s+/)[0] !== localCommit) {
-    throw new Error("The archive push completed but remote main does not point to the published commit.")
-  }
-  const localFiles = await listRegularFiles({ directory })
-  await verifyRemoteArchiveFiles({
-    directory,
-    archiveName,
-    localFiles,
-    checkout,
-    runGit,
-  })
-  return {
-    commit: localCommit,
-    fileCount: localFiles.length,
-    alreadyPublished: false,
-  }
-}
-
-async function publishArchive({
-  directory,
-  archiveName,
-  remote,
-  runGit = runArchiveGit,
-  createTemporaryDirectory = (prefix) => mkdtemp(path.join(os.tmpdir(), prefix)),
-  removeTemporaryDirectory = (filename) => rm(filename, {
-    recursive: true,
-    force: true,
-  }),
-  onProgress,
-} = {}) {
-  const temporaryRoot = await createTemporaryDirectory(".archive-push-")
-  const checkout = path.join(temporaryRoot, "checkout")
-  try {
-    reportProgress(onProgress, "Publishing: cloning the private archive repository...")
-    await runGit(["clone", "--progress", "--branch", "main", "--single-branch", remote, checkout])
-    reportProgress(onProgress, "Publishing: repository cloned; preparing archive files...")
-    await mkdir(path.join(checkout, "archives"), {
-      recursive: true,
-      mode: 0o700,
-    })
-    const remoteDirectory = await createRemoteArchiveDirectory({
-      checkout,
-      archiveName,
-    })
-    if (remoteDirectory.alreadyExists) {
-      return await verifyExistingArchive({
-        directory,
-        archiveName,
-        remote,
-        runGit,
-        checkout,
-        onProgress,
-      })
-    }
-    return await publishNewArchive({
-      directory,
-      archiveName,
-      remote,
-      runGit,
-      checkout,
-      remoteArchiveDirectory: remoteDirectory.directory,
-      onProgress,
-    })
-  } finally {
-    await removeTemporaryDirectory(temporaryRoot)
-  }
-}
-
-function isPathWithin({ parent, candidate }) {
-  const relative = path.relative(parent, candidate)
-  return relative === ""
-    || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
-}
-
-function assertPathsDoNotOverlap({ firstPath, secondPath }) {
-  const first = path.resolve(firstPath)
-  const second = path.resolve(secondPath)
-  if (
-    isPathWithin({
-      parent: first,
-      candidate: second,
-    })
-    || isPathWithin({
-      parent: second,
-      candidate: first,
-    })
-  ) {
-    throw new Error(`Archive source directories must not overlap: ${first} and ${second}`)
-  }
 }
 
 function resolveArchiveSourcePaths({ packageDirectory, env } = {}) {
@@ -877,7 +607,7 @@ async function writeAndVerifyLocalArchive({ localArchive, createdAt, logSessionI
     },
   )
   reportProgress(onProgress, "Verifying local archive checksums...")
-  await verifyArchive({
+  await verifyArchiveFiles({
     directory: localArchive,
     manifest,
   })
