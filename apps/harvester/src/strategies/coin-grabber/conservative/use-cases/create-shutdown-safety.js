@@ -197,9 +197,7 @@ function getBuyEvidenceSignatureFromState({ state, symbol } = {}) {
     .map((order) => [
       order.clientOrderId ?? null,
       order.brokerOrderId ?? null,
-      order.status ?? null,
       order.executedQuantity?.amount ?? order.executedQuantity ?? null,
-      order.remainingQuantity?.amount ?? order.remainingQuantity ?? null,
     ])
     .sort((...orders) => {
       const [left, right] = orders
