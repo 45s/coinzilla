@@ -55,6 +55,7 @@ test("Git command runner preserves platform-specific window handling when reques
     cwd: "/fixture",
     args: ["status", "--short"],
     stdio: ["ignore", "pipe", "ignore"],
+    maxBuffer: 1024,
     windowsHide: true,
     execFileSyncImpl: (_command, _args, suppliedOptions) => {
       options = suppliedOptions;
@@ -64,4 +65,24 @@ test("Git command runner preserves platform-specific window handling when reques
 
   assert.equal(options.windowsHide, true);
   assert.deepEqual(options.stdio, ["ignore", "pipe", "ignore"]);
+  assert.equal(options.maxBuffer, 1024);
+});
+
+test("Git command runner normalizes failures without an exit status", () => {
+  const cause = Object.assign(new Error("git executable is unavailable"), {
+    code: "ENOENT",
+  });
+
+  const result = runGitCommand({
+    cwd: "/fixture",
+    args: ["status"],
+    execFileSyncImpl: () => {
+      throw cause;
+    },
+  });
+
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.equal(result.stderr, "git executable is unavailable");
+  assert.equal(result.error, cause);
 });
