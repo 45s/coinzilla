@@ -258,7 +258,11 @@ async function reconcileUnknownOwnedSellScopeAndCancelIfActive({
     symbol,
     strategyId: scope.strategyId,
   })
-  const currentOrders = getSellScopeOrders({ state, symbol, scope })
+  const currentOrders = getSellScopeOrders({
+    state,
+    symbol,
+    scope,
+  })
   attempts.push({
     attempt,
     strategyId: scope.strategyId,
@@ -268,10 +272,16 @@ async function reconcileUnknownOwnedSellScopeAndCancelIfActive({
     unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
   })
   if (reconciliation?.ok !== true) {
-    return { terminal: false, unresolvedOrders: currentOrders }
+    return {
+      terminal: false,
+      unresolvedOrders: currentOrders,
+    }
   }
   if (currentOrders.length === 0) {
-    return { terminal: true, unresolvedOrders: currentOrders }
+    return {
+      terminal: true,
+      unresolvedOrders: currentOrders,
+    }
   }
   const activeOrders = currentOrders.filter((order) =>
     ["OPEN", "NEW", "PARTIALLY_FILLED", "PARTIAL"].includes(order.status))
