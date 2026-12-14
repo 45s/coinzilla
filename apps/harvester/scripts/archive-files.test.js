@@ -87,7 +87,7 @@ test("reports the sorted file inventory and total bytes for a tree", async () =>
     await writeFile(path.join(directory, "nested", "a.log"), "12")
 
     assert.deepEqual(
-      await getTreeSize(directory),
+      await getTreeSize({ directory }),
       {
         files: ["b.log", "nested/a.log"],
         totalBytes: 5,
@@ -240,12 +240,18 @@ test("shared archive tree utilities apply one caller-owned entry exclusion polic
     const expectedBytes = Buffer.byteLength("nested") + Buffer.byteLength("safe")
 
     assert.deepEqual(
-      await listRegularFiles({ directory: source, includeEntry }),
+      await listRegularFiles({
+        directory: source,
+        includeEntry,
+      }),
       expectedFiles,
       "tree discovery must omit only entries rejected by the caller policy",
     )
     assert.deepEqual(
-      await getTreeSize(source, { includeEntry }),
+      await getTreeSize({
+        directory: source,
+        includeEntry,
+      }),
       { files: expectedFiles, totalBytes: expectedBytes },
       "tree sizing must use the same exclusion policy as tree discovery",
     )
@@ -280,7 +286,11 @@ test("shared archive tree utilities apply one caller-owned entry exclusion polic
 
     await symlink(path.join(directory, "outside"), path.join(source, "testnet", "linked.db"))
     await assert.rejects(
-      getTreeSize(source, { includeEntry, entryContext: "DEV data" }),
+      getTreeSize({
+        directory: source,
+        includeEntry,
+        entryContext: "DEV data",
+      }),
       /Refusing to inspect a symbolic link in DEV data/,
       "included DEV-data symlinks must retain the existing inspection diagnostic",
     )
