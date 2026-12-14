@@ -8818,19 +8818,19 @@
     ]
   },
   "latestCoverageMeasurement": {
-    "measuredAt": "2026-12-14T15:53:39Z",
+    "measuredAt": "2026-12-14T15:58:58Z",
     "branch": "fix/conservative-shutdown-retry-failed-market-pass",
-    "prHeadSha": "6014088d406d3212e5ca7de0d4d9a24d30f376cd",
+    "prHeadSha": "922012eb8d3cde1f3403668713c2c5ce8178915c",
     "baseDevelopSha": "54688bfcdeeab20346f717b97d6ea7e93ad8b0d6",
-    "workflowRunId": 49326907152,
-    "harvesterJobId": 151785418117,
+    "workflowRunId": 49327957539,
+    "harvesterJobId": 151789215664,
     "aggregate": {
-      "lines": 91.94,
+      "lines": 91.93,
       "branches": 85.72,
       "functions": 96.68
     },
     "checkedCriticalModuleCount": 223,
     "gatePassed": true,
-    "note": "Exact PR #2139 implementation head passed the Harvester critical-module coverage gate for all 223 modules. The Conservative shutdown participant measured 88.39% lines, 80.90% branches and 96.19% functions, above its existing 85%/80%/95% floors. The read-only Binance TESTNET integration step was skipped by CI policy; no exchange writes were performed."
+    "note": "Exact PR #2139 implementation and regression-test head passed the Harvester critical-module coverage gate for all 223 modules. The Conservative shutdown participant measured 88.39% lines, 80.90% branches and 96.19% functions, above its existing 85%/80%/95% floors. All six PR workflows passed on this head; the final subsequent commit updates coverage metadata only."
   }
 }
