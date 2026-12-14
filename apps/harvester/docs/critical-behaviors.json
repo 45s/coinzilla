@@ -2359,20 +2359,11 @@
       "id": "SHUTDOWN_PROCESS_OWNERSHIP",
       "title": "Shutdown ordering, process-lock retention and safe release",
       "sourceModules": [
-        "src/index.js",
-        "src/infrastructure/process-lock/acquire-harvester-process-locks.js",
-        "src/infrastructure/process-lock/acquire-harvester-process-lock.js",
-        "src/infrastructure/process/harvester-process-shutdown.js",
-        "src/bootstrap/shutdown/create-shutdown-handler.js",
-        "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js",
-        "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.js",
-        "src/infrastructure/process/create-harvester-process-identity.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
         "src/bootstrap/providers/start-provider-accounts.js",
-        "src/bootstrap/shutdown/create-shutdown-phase-runner.js",
-        "src/bootstrap/shutdown/shutdown-phase-errors.js",
-        "src/bootstrap/shutdown/shutdown-diagnostics.js",
         "src/bootstrap/shutdown/create-shutdown-coordinator.js",
+        "src/bootstrap/shutdown/create-shutdown-handler.js",
+        "src/bootstrap/shutdown/create-shutdown-phase-runner.js",
+        "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.js",
         "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.js",
         "src/bootstrap/shutdown/diagnostics/shutdown-error-summary.js",
         "src/bootstrap/shutdown/diagnostics/shutdown-errors.js",
@@ -2389,8 +2380,20 @@
         "src/bootstrap/shutdown/phases/execute-phase.js",
         "src/bootstrap/shutdown/phases/phase-timeout.js",
         "src/bootstrap/shutdown/phases/track-pending-operation.js",
+        "src/bootstrap/shutdown/shutdown-diagnostics.js",
+        "src/bootstrap/shutdown/shutdown-phase-errors.js",
+        "src/index.js",
+        "src/infrastructure/process-lock/acquire-harvester-process-lock.js",
+        "src/infrastructure/process-lock/acquire-harvester-process-locks.js",
+        "src/infrastructure/process/create-harvester-process-identity.js",
+        "src/infrastructure/process/harvester-process-shutdown.js",
+        "src/shared/application/create-owned-buy-shutdown-workflow.js",
+        "src/shared/application/create-owned-order-shutdown-workflow.js",
+        "src/shared/application/create-owned-sell-shutdown-workflow.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-operations.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-operations.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js"
       ],
       "tests": [
         {
@@ -2731,6 +2734,21 @@
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-operations.test.js",
           "name": "fails closed when Aggressive markets are configured without the injected stop capability",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
+          "name": "cancels only registered owner orders and fails closed on non-terminal states",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
+          "name": "repeats the final sweep when authoritative reconciliation discovers a new owned order",
+          "kind": "integration"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.test.js",
+          "name": "treats cancel-pending and submission-unknown BUY/SELL states as unresolved",
           "kind": "failure"
         }
       ],
