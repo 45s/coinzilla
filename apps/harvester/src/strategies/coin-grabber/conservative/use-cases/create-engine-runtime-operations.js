@@ -1,6 +1,7 @@
 import { toResult } from "@coinzilla/utils"
 import { createConservativeOperatorMarketSnapshotsGetter } from "./create-operator-market-snapshots.js"
 import { createMarketEventOperations } from "./create-market-event-operations.js"
+import { createOwnedOrderShutdownWorkflow } from "../../../../shared/application/create-owned-order-shutdown-workflow.js"
 
 
 function createShutdownOperation({ context, operation, reason, getScope } = {}) {
@@ -43,7 +44,22 @@ function createResumeDeferredEvaluations({ context } = {}) {
 }
 
 function createShutdownSafetyOperations({ context } = {}) {
-  const { auditOwnedSellTerminality } = context
+  const ownedOrderShutdown = createOwnedOrderShutdownWorkflow({
+    state: context.state,
+    pairs: context.pairs,
+    isStopping: context.dependencies.isStopping,
+    getCurrentMarketMetadata: context.getCurrentMarketMetadata,
+    cancelOwnedBuyOrdersForShutdown: context.cancelOwnedBuyOrdersForShutdown,
+    reconcileOwnedOrders: context.reconcileOwnedOrders,
+    cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
+    runTransition: context.runTransition,
+  })
+  const {
+    cancelOwnedBuysForShutdown,
+    reconcileOwnedOrdersForShutdown,
+    cancelOwnedSellsForShutdown,
+    auditOwnedSellTerminality,
+  } = ownedOrderShutdown
   const scopeBySymbol = (options) =>
     typeof options.symbol === "string" ? { symbol: options.symbol } : {}
   const scopeBySymbols = (options) =>
@@ -74,19 +90,19 @@ function createShutdownSafetyOperations({ context } = {}) {
   })
   context.cancelOwnedBuysForShutdown = createShutdownOperation({
     context,
-    operation: context.cancelOwnedBuysForShutdown,
+    operation: cancelOwnedBuysForShutdown,
     reason: "ALL_OWNED_BUY_CANCELLATION",
     getScope: scopeSymbolAsSymbols,
   })
   context.reconcileOwnedOrdersForShutdown = createShutdownOperation({
     context,
-    operation: context.reconcileOwnedOrdersForShutdown,
+    operation: reconcileOwnedOrdersForShutdown,
     reason: "ALL_OWNED_ORDER_RECONCILIATION",
     getScope: scopeSymbolAsSymbols,
   })
   context.cancelOwnedSellsForShutdown = createShutdownOperation({
     context,
-    operation: context.cancelOwnedSellsForShutdown,
+    operation: cancelOwnedSellsForShutdown,
     reason: "OWNED_SELL_CANCELLATION",
     getScope: scopeBySymbols,
   })
