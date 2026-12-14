@@ -125,7 +125,7 @@ function createQueries(overrides = {}) {
   }
 }
 
-async function startApi({ t, queries, exchangeAccounts = [], ledger } = {}) {
+async function startApi({ t, queries, exchangeAccounts = [], ledger, logger = { error() {} } } = {}) {
   const module = await loadApi()
   assert.ok(module, "Harvester must provide a versioned trading-history HTTP adapter.")
   const api = await module.startTradingHistoryApiServer({
@@ -134,9 +134,7 @@ async function startApi({ t, queries, exchangeAccounts = [], ledger } = {}) {
     port: 0,
     exchangeAccounts,
     ledger,
-    logger: {
-      error() {},
-    },
+    logger,
   })
   t.after(async () => {
     await api.close()
@@ -508,4 +506,46 @@ test("serves runtime operator status while persisted history reports database un
   const historyFailure = await historyMetadata.json()
   assert.equal(historyFailure.error.code, "HARVESTER_TRADING_HISTORY_PERSISTENCE_UNAVAILABLE",
     "The history response must identify the missing relational persistence explicitly.")
+})
+
+test("logs the failing Ledger API route and safe database provider context", async (t) => {
+  const logEntries = []
+  const { queries } = createQueries()
+  const providerFailure = Object.assign(new Error("private MongoDB URI must not be logged"), {
+    code: "DB_PROVIDER_OPERATION_FAILED",
+    context: {
+      operation: "readMany",
+      collection: "ledger_executions",
+      connectionString: "mongodb://private-secret",
+    },
+  })
+  const { baseUrl } = await startApi({
+    t,
+    queries,
+    ledger: {
+      available: true,
+      getSnapshot: async () => {
+        throw providerFailure
+      },
+    },
+    logger: {
+      error: (entry) => logEntries.push(entry),
+    },
+  })
+
+  const response = await fetch(`${baseUrl}/api/v1/trading/ledger`)
+  assert.equal(response.status, 500, "A failed Ledger read must remain an explicit API failure.")
+  assert.equal(logEntries.length, 1, "The failed request must emit one actionable server-side diagnostic.")
+  assert.equal(logEntries[0].component, "trading-history-api",
+    "The diagnostic must identify the API component.")
+  assert.equal(logEntries[0].operation, "snapshot",
+    "The diagnostic must identify the Ledger operation.")
+  assert.equal(logEntries[0].route, "/api/v1/trading/ledger",
+    "The diagnostic must identify the exact API route.")
+  assert.equal(logEntries[0].providerOperation, "readMany",
+    "The diagnostic must preserve the safe database provider operation.")
+  assert.equal(logEntries[0].providerCollection, "ledger_executions",
+    "The diagnostic must preserve the safe database collection.")
+  assert.equal(JSON.stringify(logEntries[0]).includes("private"), false,
+    "Connection strings and arbitrary provider error messages must never leak into logs.")
 })
