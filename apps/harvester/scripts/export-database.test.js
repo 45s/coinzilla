@@ -255,7 +255,7 @@ test("exporter commit discovery uses the shared Git runner and preserves the sho
       gitOptions = options
       return {
         status: 0,
-        stdout: "123456789abc\\n",
+        stdout: "123456789abc\n",
         stderr: "",
         error: null,
       }
