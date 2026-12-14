@@ -1,5 +1,5 @@
 // The delimiter is built dynamically so the source does not need embedded backticks.
-const BACKTICK = String.fromCharCode(0x60)
+const BACKTICK = "`"
 
 /**
  * Remove fenced and inline code before scanning Markdown destinations.
