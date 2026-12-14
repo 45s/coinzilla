@@ -59,6 +59,47 @@ test("keeps a hard strategy safety pause as a shutdown blocker", async () => {
   assert.deepEqual(result.data.markets[0].blockers, ["STRATEGY_SAFETY_PAUSED"])
 })
 
+test("invalidates recovery coverage when BUY execution evidence changes before the safety marker", async () => {
+  const state = createState()
+  state.registry.orders.push({
+    clientOrderId: "late-buy-fill",
+    brokerOrderId: "broker-late-buy-fill",
+    side: "BUY",
+    status: "FILLED",
+    executedQuantity: { amount: "1" },
+    remainingQuantity: { amount: "0" },
+    market: { symbol: "BTCUSDT" },
+  })
+  const safety = createConservativeShutdownSafety({
+    state,
+    pairs: {
+      BTCUSDT: { enabled: true },
+    },
+    runTransition: ({ task }) => task(),
+  })
+
+  safety.beginShutdown()
+  const result = await safety.auditShutdownSafety({
+    symbol: "BTCUSDT",
+    reconciliationComplete: true,
+    journalDurable: true,
+    coverageResult: {
+      ok: true,
+      data: {
+        covered: true,
+        buyEvidenceSignature: "stale-buy-evidence",
+        symbols: ["BTCUSDT"],
+        findings: [],
+      },
+    },
+  })
+
+  assert.equal(result.data.markets[0].status, "UNSAFE")
+  assert.ok(
+    result.data.markets[0].blockers.includes("LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE"),
+  )
+})
+
 test("keeps a non-recovery-managed in-memory pause as a shutdown blocker", async () => {
   const state = createState()
   state.paused.add("BTCUSDT")
