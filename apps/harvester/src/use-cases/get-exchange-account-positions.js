@@ -159,6 +159,33 @@ function calculateUnrealizedProfitLossPercent({ summary, currentPrice, unrealize
   })
 }
 
+function createAvailableMarketPosition({
+  market,
+  summary,
+  currentPrice,
+  unrealizedProfitLoss,
+  unrealizedProfitLossPercent,
+  fills,
+} = {}) {
+  return Object.freeze({
+    symbol: market.symbol,
+    baseAssetCode: market.baseAsset.code,
+    quoteAssetCode: market.quoteAsset.code,
+    accountingStatus: "available",
+    positionStatus: summary.hasActivePosition ? "open" : "closed",
+    errorCode: null,
+    quantity: summary.hasActivePosition ? summary.remainingQuantity : "0",
+    averagePrice: summary.averageEntryPrice,
+    invested: summary.hasActivePosition ? summary.remainingCostBasis : "0",
+    currentPrice,
+    realizedProfitLoss: summary.realizedProfitLoss,
+    unrealizedProfitLoss,
+    unrealizedProfitLossPercent,
+    fees: createFees(fills),
+    valuationStatus: currentPrice === null ? "unavailable" : "available",
+  })
+}
+
 async function createMarketPosition({ account, market, fills, broker } = {}) {
   try {
     const scopedFills = fills.map((fill) => scopeBrokerFill({
@@ -198,22 +225,13 @@ async function createMarketPosition({ account, market, fills, broker } = {}) {
       currentPrice,
       unrealizedProfitLoss,
     })
-    return Object.freeze({
-      symbol: market.symbol,
-      baseAssetCode: market.baseAsset.code,
-      quoteAssetCode: market.quoteAsset.code,
-      accountingStatus: "available",
-      positionStatus: summary.hasActivePosition ? "open" : "closed",
-      errorCode: null,
-      quantity: summary.hasActivePosition ? summary.remainingQuantity : "0",
-      averagePrice: summary.averageEntryPrice,
-      invested: summary.hasActivePosition ? summary.remainingCostBasis : "0",
+    return createAvailableMarketPosition({
+      market,
+      summary,
       currentPrice,
-      realizedProfitLoss: summary.realizedProfitLoss,
       unrealizedProfitLoss,
       unrealizedProfitLossPercent,
-      fees: createFees(scopedFills),
-      valuationStatus: currentPrice === null ? "unavailable" : "available",
+      fills: scopedFills,
     })
   } catch (error) {
     return createUnavailablePosition({
