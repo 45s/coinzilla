@@ -57,8 +57,8 @@ test("Git command runner preserves platform-specific window handling when reques
     stdio: ["ignore", "pipe", "ignore"],
     maxBuffer: 1024,
     windowsHide: true,
-    execFileSyncImpl: (_command, _args, suppliedOptions) => {
-      options = suppliedOptions;
+    execFileSyncImpl: (...parameters) => {
+      options = parameters[2];
       return "";
     },
   });
