@@ -176,8 +176,14 @@ test("exposes on-demand execution positions only for Binance Spot account reader
   const market = new Market({
     venue: "binance",
     symbol: "BTCUSDT",
-    baseAsset: new Asset({ id: "btc", code: "BTC" }),
-    quoteAsset: new Asset({ id: "usdt", code: "USDT" }),
+    baseAsset: new Asset({
+      id: "btc",
+      code: "BTC",
+    }),
+    quoteAsset: new Asset({
+      id: "usdt",
+      code: "USDT",
+    }),
   })
   let historyCalls = 0
   const runtime = {
@@ -187,15 +193,30 @@ test("exposes on-demand execution positions only for Binance Spot account reader
     tradingMode: "testnet",
     connected: true,
     executionSymbols: ["BTCUSDT"],
-    getExchangeAccountSnapshot: async () => ({ ok: true, data: { balances: [] } }),
-    getExchangeOpenOrders: async () => ({ ok: true, data: [] }),
+    getExchangeAccountSnapshot: async () => ({
+      ok: true,
+      data: { balances: [] },
+    }),
+    getExchangeOpenOrders: async () => ({
+      ok: true,
+      data: [],
+    }),
     getMarketMetadata: ({ symbol }) => symbol === "BTCUSDT" ? { market } : undefined,
     getBrokerHistoryReader: () => ({
       getFills: async () => {
         historyCalls += 1
-        return { ok: true, data: [] }
+        return {
+          ok: true,
+          data: [],
+        }
       },
-      getPrices: async ({ symbol }) => ({ ok: true, data: { symbol, price: "100" } }),
+      getPrices: async ({ symbol }) => ({
+        ok: true,
+        data: {
+          symbol,
+          price: "100",
+        },
+      }),
     }),
   }
   const [reader] = createExchangeAccountReaders({ runtime })
