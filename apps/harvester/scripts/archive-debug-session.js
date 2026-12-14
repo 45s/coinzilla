@@ -22,6 +22,7 @@ import { resolveOperationalStateDirectory } from "../src/infrastructure/operatio
 import { isHarvesterProcessAlive } from "../src/infrastructure/process-lock/acquire-harvester-process-lock.js"
 import { assertRealDirectory, copyRegularTree, createArchiveFileEntries, getTreeSize, listRegularFiles, readRegularJsonFile, sha256File, verifyArchiveFiles } from "./archive-files.js"
 import { publishHarvesterArchive } from "./archive-publishing.js"
+import { readRecoveryFactsCheckpoint } from "./archive-recovery-facts.js"
 import { createHarvesterArchiveCliIdentity } from "./archive-cli-identity.js"
 import { assertPathsDoNotOverlap } from "./archive-paths.js"
 import {
@@ -1582,44 +1583,6 @@ async function copySelectedLogs({ sourceDirectory, destinationDirectory, recover
   }
 }
 
-async function readRecoveryFactLines({ recoveryFactsDirectory } = {}) {
-  const manifestContent = await readFile(path.join(recoveryFactsDirectory, "manifest.jsonl"), "utf8")
-  const factsContent = await readFile(path.join(recoveryFactsDirectory, "facts.jsonl"), "utf8")
-  const manifestLines = manifestContent.split("\n").filter((line) => line.length > 0)
-  const factLines = factsContent.split("\n").filter((line) => line.length > 0)
-  if (manifestLines.length === 0 || factLines.length === 0) {
-    throw new Error("Recovery-facts manifest and facts ledger must both contain committed records.")
-  }
-  return {
-    manifestLines,
-    factLines,
-  }
-}
-
-function parseRecoveryFactLines({ manifestLines, factLines } = {}) {
-  try {
-    return {
-      latestManifest: JSON.parse(manifestLines.at(-1)),
-      facts: factLines.map((line) => JSON.parse(line)),
-    }
-  } catch (error) {
-    throw new Error("A recovery-facts manifest/fact record is not valid JSON.", { cause: error })
-  }
-}
-
-function validateRecoveryFactsCheckpoint({ manifestLines, factLines, latestManifest, latestFact } = {}) {
-  const dataCommitHash = latestManifest.lastCommittedDigest
-  const isValidDigest = typeof dataCommitHash === "string" && /^[a-f0-9]{64}$/i.test(dataCommitHash)
-  const manifestMatches = latestFact.digest === dataCommitHash &&
-    String(latestManifest.sequence) === String(latestFact.sequence) &&
-    manifestLines.length === factLines.length &&
-    Number(latestManifest.recordCount) === factLines.length
-  if (!isValidDigest || !manifestMatches || !UUID_PATTERN.test(latestFact.runtimeSessionId ?? "")) {
-    throw new Error("The latest recovery-facts manifest does not match the final committed fact record.")
-  }
-  return dataCommitHash
-}
-
 function resolveRecoveryProcessIdentity({ facts, runtimeSessionId } = {}) {
   const processStartFacts = facts.filter((fact) =>
     fact.factType === "PROCESS_STARTED" && fact.runtimeSessionId === runtimeSessionId
@@ -1664,17 +1627,8 @@ function resolveRecoveryProcessIdentity({ facts, runtimeSessionId } = {}) {
 }
 
 async function readLatestRecoveryCheckpoint(recoveryFactsDirectory) {
-  const { manifestLines, factLines } = await readRecoveryFactLines({ recoveryFactsDirectory })
-  const { latestManifest, facts } = parseRecoveryFactLines({
-    manifestLines,
-    factLines,
-  })
-  const latestFact = facts.at(-1)
-  const dataCommitHash = validateRecoveryFactsCheckpoint({
-    manifestLines,
-    factLines,
-    latestManifest,
-    latestFact,
+  const { facts, latestFact, dataCommitHash } = await readRecoveryFactsCheckpoint({
+    recoveryFactsDirectory,
   })
   const { processIdentity, processIdentityWarnings } = resolveRecoveryProcessIdentity({
     facts,
@@ -1699,8 +1653,6 @@ async function readLatestRecoveryCheckpoint(recoveryFactsDirectory) {
     processIdentityWarnings,
   }
 }
-
-
 function createDuplicateArchiveArtifactGroups({ artifactProvenance } = {}) {
   const groups = new Map()
   for (const artifact of artifactProvenance) {
