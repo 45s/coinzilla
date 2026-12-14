@@ -166,6 +166,16 @@ function createFakeEngineOrderOperations({ calls } = {}) {
         },
       }
     },
+    async auditOwnedSellTerminality({ symbols } = {}) {
+      calls.push(`terminality:${symbols[0]}`)
+      return {
+        ok: true,
+        data: {
+          covered: true,
+          findings: [],
+        },
+      }
+    },
     ...createFakeOwnedOrderCancellationOperations({
       calls,
       orderOperationInputs,
