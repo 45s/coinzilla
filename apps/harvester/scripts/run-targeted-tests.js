@@ -1,5 +1,5 @@
 import { Console } from "node:console"
-import { spawnSync } from "node:child_process"
+import { runChildProcess } from "../../../scripts/lib/process/run-child-process.js"
 import { existsSync, readFileSync, statSync, appendFileSync } from "node:fs"
 import { isAbsolute, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -205,17 +205,19 @@ for (let index = 0; index < configuredFiles.length; index += 1) {
   cliConsole.log("BEGIN TEST OUTPUT")
 
   const testStarted = process.hrtime.bigint()
-  const child = spawnSync(
-    process.execPath,
-    ["--trace-uncaught", "--test", "--test-reporter=spec", configuredPath],
-    {
+  const child = runChildProcess({
+    command: process.execPath,
+    args: ["--trace-uncaught", "--test", "--test-reporter=spec", configuredPath],
+    options: {
       cwd: packageDirectory,
       stdio: "inherit",
       timeout: perFileTimeoutMs,
-      env: { ...process.env,
-FORCE_COLOR: colorEnabled ? "1" : "0" },
+      env: {
+        ...process.env,
+        FORCE_COLOR: colorEnabled ? "1" : "0",
+      },
     },
-  )
+  })
   const durationMs = Number(process.hrtime.bigint() - testStarted) / 1_000_000
   let status = "PASS"
   let details = ""

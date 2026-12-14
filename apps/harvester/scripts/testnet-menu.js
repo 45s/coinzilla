@@ -1,8 +1,8 @@
-import { spawnSync } from "node:child_process"
+import { isDirectExecution } from "../../../scripts/cli-identity.js"
+import { runChildProcess } from "../../../scripts/lib/process/run-child-process.js"
 import { emitKeypressEvents } from "node:readline"
 import { createInterface as createPromptInterface } from "node:readline/promises"
 import { stdin, stdout } from "node:process"
-import { pathToFileURL } from "node:url"
 
 import {
   buildTestnetMenuArguments,
@@ -85,11 +85,11 @@ const runAction = async (action) => {
   const args = await collectArguments(action)
   stdout.write(`\nExecuting: ${action.script}${args.length ? ` ${args.join(" ")}` : ""}\n\n`)
 
-  const result = spawnSync(
-    process.execPath,
-    ["--env-file=.env.development", `scripts/${action.script}`, ...args],
-    { stdio: "inherit" },
-  )
+  const result = runChildProcess({
+    command: process.execPath,
+    args: ["--env-file=.env.development", `scripts/${action.script}`, ...args],
+    options: { stdio: "inherit" },
+  })
 
   if (result.error) {
     stderrWrite(`Unable to start script: ${result.error.message}\n`)
@@ -165,10 +165,7 @@ export const runTestnetMenu = async () => {
   }
 }
 
-const isDirectExecution = process.argv[1]
-  && pathToFileURL(process.argv[1]).href === import.meta.url
-
-if (isDirectExecution) {
+if (isDirectExecution({ moduleUrl: import.meta.url })) {
   runTestnetMenu().catch((error) => {
     stderrWrite(`\nUnable to open TESTNET menu: ${error.message}\n`)
     process.exitCode = 1

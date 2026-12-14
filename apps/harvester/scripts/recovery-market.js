@@ -1,6 +1,6 @@
+import { isDirectExecution } from "../../../scripts/cli-identity.js"
 import { readFile } from "node:fs/promises"
 import path from "node:path"
-import { pathToFileURL } from "node:url"
 import { defaultLogger } from "@coinzilla/utils"
 import { createFileOperationalStateStore } from "../src/infrastructure/operational-state/create-file-store.js"
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
@@ -140,9 +140,6 @@ error: value }),
   }
 }
 
-const isDirectExecution = process.argv[1]
-  && pathToFileURL(process.argv[1]).href === import.meta.url
-
-if (isDirectExecution) {
+if (isDirectExecution({ moduleUrl: import.meta.url })) {
   process.exitCode = await runRecoveryMarketCommand()
 }

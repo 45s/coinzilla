@@ -1,12 +1,13 @@
-import { createInterface } from "node:readline"
 import { resolve } from "node:path"
-import { Broker } from "../../../src/index.js"
 import {
   createCaptureRestClientFactory,
   createProbeMarker,
   runBitunixOrderProbeAttempt,
 } from "./order-probe-attempt.js"
 import { assertInteractiveTerminal } from "../helpers/validate-order-attempt.js"
+import { askForTerminalConfirmation } from "./terminal-confirmation.js"
+import { reportBitunixOperatorFailure } from "./failure-report.js"
+import { createOperatorBroker } from "./create-broker.js"
 import {
   parseApiCredentials,
   redactApiSecrets,
@@ -14,67 +15,34 @@ import {
 import { getBitunixOrderProbe } from "./order-probe-matrix.js"
 import { assertBitunixOrderProbeMatrixCanContinue } from "./order-probe-matrix-guard.js"
 
-function createBroker({ credentials, allowLiveOrderMutations, capture }) {
-  return new Broker({
-    provider: "bitunix",
-    apiKey: credentials.apiKey,
-    apiSecret: credentials.apiSecret,
-    tradingMode: "live",
-    providerOptions: {
-      allowLiveOrderMutations,
-      ...(capture === undefined ? {} : {
-        dependencies: {
-          restClientFactory: createCaptureRestClientFactory({
-            capture,
-          }),
-        },
-      }),
-    },
-  })
-}
-
 function askForOrderProbeConfirmation({ preflight, stdin, stdout }) {
   const { probe } = preflight
   const fundedBuy = probe.spendingAmount !== undefined
-  const unknownSellBalance = probe.side === "SELL" &&
-    probe.type === "LIMIT" &&
-    preflight.baseBalanceUnreported === true
-  const readline = createInterface({
-    input: stdin,
-    output: stdout,
-  })
-  return new Promise((resolveAnswer) => {
-    let settled = false
-    const finish = (approved) => {
-      if (settled) {
-        return
-      }
-      settled = true
-      readline.close()
-      resolveAnswer(approved)
-    }
-    readline.once("close", () => finish(false))
-    let question
+  const unknownSellBalance = probe.side === "SELL"
+    && probe.type === "LIMIT"
+    && preflight.baseBalanceUnreported === true
+  let question
+  if (fundedBuy) {
+    question = "Submit LIVE order? [y/N]: "
+  } else if (unknownSellBalance) {
+    question = `HYPE balance was not returned. Type "I ACCEPT UNKNOWN HYPE BALANCE" to submit this LIVE SELL probe "${probe.id}", or anything else to decline: `
+  } else {
+    question = `Press ENTER to submit this LIVE ${probe.side} ${probe.type} HYPEUSDT probe "${probe.id}", or type anything to decline: `
+  }
+  const isApproved = (answer) => {
     if (fundedBuy) {
-      question = "Submit LIVE order? [y/N]: "
-    } else if (unknownSellBalance) {
-      question = `HYPE balance was not returned. Type "I ACCEPT UNKNOWN HYPE BALANCE" to submit this LIVE SELL probe "${probe.id}", or anything else to decline: `
-    } else {
-      question = `Press ENTER to submit this LIVE ${probe.side} ${probe.type} HYPEUSDT probe "${probe.id}", or type anything to decline: `
+      return answer.trim().toLowerCase() === "y"
     }
-    const isApproved = (answer) => {
-      if (fundedBuy) {
-        return answer.trim().toLowerCase() === "y"
-      }
-      if (unknownSellBalance) {
-        return answer === "I ACCEPT UNKNOWN HYPE BALANCE"
-      }
-      return answer === ""
+    if (unknownSellBalance) {
+      return answer === "I ACCEPT UNKNOWN HYPE BALANCE"
     }
-    readline.question(
-      question,
-      (answer) => finish(isApproved(answer)),
-    )
+    return answer === ""
+  }
+  return askForTerminalConfirmation({
+    question,
+    isApproved,
+    stdin,
+    stdout,
   })
 }
 
@@ -110,14 +78,18 @@ export async function runOperatorOrderProbeCommand({
   }
   return runBitunixOrderProbeAttempt({
     probeId,
-    readBroker: createBroker({
+    readBroker: createOperatorBroker({
       credentials,
       allowLiveOrderMutations: false,
     }),
-    createOrderBroker: () => createBroker({
+    createOrderBroker: () => createOperatorBroker({
       credentials,
       allowLiveOrderMutations: true,
-      capture,
+      dependencies: {
+        restClientFactory: createCaptureRestClientFactory({
+          capture,
+        }),
+      },
     }),
     confirm: ({ preflight }) => askForOrderProbeConfirmation({
       preflight,
@@ -146,34 +118,10 @@ export async function runOperatorOrderProbeCommand({
  *
  * @param {{error: unknown, env: NodeJS.ProcessEnv, stderr?: NodeJS.WriteStream}} input
  */
-export function reportOrderProbeFailure({
-  error,
-  env,
-  stderr = process.stderr,
-} = {}) {
-  const secrets = [
-    env.BITUNIX_API_KEY,
-    env.BITUNIX_API_SECRET,
-  ]
-  const message = redactApiSecrets({
-    message: error?.message ?? error,
-    secrets,
+export function reportOrderProbeFailure(options = {}) {
+  reportBitunixOperatorFailure({
+    ...options,
+    label: "Bitunix order probe stopped",
+    safetyInstruction: "If the probe marker exists or dispatch may have started, do not rerun this probe. Inspect its local marker and investigate before another order attempt.",
   })
-  stderr.write(`Bitunix order probe stopped: ${message}\n`)
-  for (const [label, value] of [
-    ["Broker error code", error?.code],
-    ["Bitunix exchange code", error?.exchangeCode],
-    ["HTTP status", error?.status],
-    ["Error kind", error?.kind],
-  ]) {
-    if (value !== undefined && value !== null) {
-      stderr.write(`${label}: ${redactApiSecrets({
-        message: String(value),
-        secrets,
-      })}\n`)
-    }
-  }
-  stderr.write(
-    "If the probe marker exists or dispatch may have started, do not rerun this probe. Inspect its local marker and investigate before another order attempt.\n",
-  )
 }

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { execFileSync } from "node:child_process"
+import { runGitCommand } from "./lib/git/run-git-command.js"
 
 const SOURCE_AREAS = ["apps", "packages", "scripts"]
 const IGNORED_DIRECTORIES = new Set([
@@ -157,14 +157,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (changedNames && !baseSha) {
     violations = ["Changed module-name check requires an exact 40-character base SHA"]
   } else if (changedNames) {
-    const diffOutput = execFileSync(
-      "git",
-      ["diff", "--name-only", `${baseSha}..HEAD`],
-      {
-        cwd: root,
-        encoding: "utf8",
-      },
-    )
+    const gitResult = runGitCommand({
+      cwd: root,
+      args: ["diff", "--name-only", `${baseSha}..HEAD`],
+    })
+    if (gitResult.error) {
+      throw gitResult.error
+    }
+    const diffOutput = gitResult.stdout
     violations = findChangedModuleNamingViolations({
       root,
       changedPaths: diffOutput.split(/\r?\n/).filter(Boolean),

@@ -1,11 +1,12 @@
 import { lstat, mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { copyRegularTree, listRegularFiles } from "./archive-files.js"
+import { validateArchiveRemote } from "./archive-metadata.js"
+import { readRecoveryFactsCheckpoint } from "./archive-recovery-facts.js"
 import {
-  copyRegularTree,
-  listRegularFiles,
+  copyStableFile,
   publishArchive,
-  validateArchiveRemote,
   verifyArchive,
 } from "./archive-debug-session.js"
 
@@ -50,37 +51,39 @@ function validateLogStreamPresence(manifest) {
 }
 
 async function readArchiveRecoveryFacts({ directory } = {}) {
-  const factsContent = await readFile(path.join(directory, "recovery-facts", "facts.jsonl"), "utf8")
-  const checkpointContent = await readFile(path.join(directory, "recovery-facts", "manifest.jsonl"), "utf8")
-  const factLines = factsContent.split("\n").filter((line) => line.length > 0)
-  const checkpointLines = checkpointContent.split("\n").filter((line) => line.length > 0)
-  if (factLines.length === 0 || checkpointLines.length === 0 || factLines.length !== checkpointLines.length) {
-    throw new Error("Recovery-facts evidence is missing or has an incomplete committed checkpoint.")
-  }
-  const facts = factLines.map((line) => JSON.parse(line))
-  const checkpoints = checkpointLines.map((line) => JSON.parse(line))
+  const checkpoint = await readRecoveryFactsCheckpoint({
+    recoveryFactsDirectory: path.join(directory, "recovery-facts"),
+  })
   const dataCommitHash = (await readFile(path.join(directory, "data_commit_hash"), "utf8")).trim()
   return {
-    facts,
-    checkpoints,
-    factCount: factLines.length,
+    facts: checkpoint.facts,
+    checkpoints: checkpoint.manifests,
+    factCount: checkpoint.recordCount,
     dataCommitHash,
+    ledgerDataCommitHash: checkpoint.dataCommitHash,
   }
 }
 
-function assertRecoveryCheckpointIntegrity({ facts, checkpoints, factCount, dataCommitHash, manifest } = {}) {
+function assertRecoveryCheckpointIntegrity({
+  facts,
+  checkpoints,
+  factCount,
+  dataCommitHash,
+  ledgerDataCommitHash,
+  manifest,
+} = {}) {
   const latestFact = facts.at(-1)
   const latestCheckpoint = checkpoints.at(-1)
   const checkpointMatches = latestFact.digest === latestCheckpoint.lastCommittedDigest
     && String(latestFact.sequence) === String(latestCheckpoint.sequence)
     && Number(latestCheckpoint.recordCount) === factCount
-    && latestCheckpoint.lastCommittedDigest === dataCommitHash
+    && latestCheckpoint.lastCommittedDigest === ledgerDataCommitHash
+    && ledgerDataCommitHash === dataCommitHash
     && manifest.dataCommitHash === dataCommitHash
   if (!checkpointMatches) {
     throw new Error("Recovery-facts manifest, data_commit_hash and final fact record do not identify the same committed checkpoint.")
   }
 }
-
 function assertManifestRecoveryRuntimeIdentity({ facts, manifest } = {}) {
   const latestFact = facts.at(-1)
   const expectedRuntimeId = latestFact.runtimeSessionId
@@ -225,6 +228,20 @@ function resolvePublicationRemote(env) {
 }
 
 // Publish collected evidence; runtime ownership and completion status remain explicit metadata, not publication gates.
+async function createImmutableArchiveSnapshot({ directory, temporaryRoot, archiveName } = {}) {
+  const immutableSnapshot = path.join(temporaryRoot, archiveName)
+  await mkdir(immutableSnapshot, {
+    recursive: false,
+    mode: 0o700,
+  })
+  await copyRegularTree({
+    sourceDirectory: directory,
+    destinationDirectory: immutableSnapshot,
+    copyRegularFile: copyStableFile,
+  })
+  return immutableSnapshot
+}
+
 export async function runHarvesterDebugArchivePublication({
   args = [],
   env = process.env,
@@ -252,15 +269,11 @@ export async function runHarvesterDebugArchivePublication({
   const { archiveName } = await validateCompletedArchive(directory)
   const remote = resolvePublicationRemote(env)
   const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), ".harvester-debug-publish-"))
-  const immutableSnapshot = path.join(temporaryRoot, archiveName)
   try {
-    await mkdir(immutableSnapshot, {
-      recursive: false,
-      mode: 0o700,
-    })
-    await copyRegularTree({
-      sourceDirectory: directory,
-      destinationDirectory: immutableSnapshot,
+    const immutableSnapshot = await createImmutableArchiveSnapshot({
+      directory,
+      temporaryRoot,
+      archiveName,
     })
     await validateCompletedArchive(immutableSnapshot)
     const published = await publishArchiveFn({
