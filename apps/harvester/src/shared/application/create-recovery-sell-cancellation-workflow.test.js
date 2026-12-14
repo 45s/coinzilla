@@ -1139,7 +1139,11 @@ nodeTest("reconciles a filled aggressive grid SELL without completing a Conserva
     cycleId: runtimeFixture.orderFixture.ownership.cycleId,
   })
 
-  assert.equal(result.ok, true)
+  assert.equal(result.ok, true, JSON.stringify(result.errors?.map((error) => ({
+    code: error.code,
+    message: error.message,
+    context: error.context,
+  }))))
   assert.equal(conservativeCycleCompletions, 0)
   assert.equal(
     runtimeFixture.state.reconciledTerminalOrderClientIds.has(
