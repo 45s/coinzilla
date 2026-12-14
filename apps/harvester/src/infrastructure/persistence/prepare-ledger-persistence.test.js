@@ -450,7 +450,8 @@ it("allows bounded MongoDB cleanup to complete when Atlas write latency exceeds 
 })
 
 it("closes a partially initialized Ledger database through the persistence lifecycle", async () => {
-  const calls = { connected: false, closed: false }
+  const calls = { connected: false,
+closed: false }
   const database = {
     state: "open",
     async connect() {
@@ -465,7 +466,8 @@ it("closes a partially initialized Ledger database through the persistence lifec
     env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
     createDatabase: () => database,
     createMongoProvider: () => ({}),
-    logger: { info() {}, error() {} },
+    logger: { info() {},
+error() {} },
   })
   assert.equal(calls.connected, true)
   assert.equal(calls.closed, true)

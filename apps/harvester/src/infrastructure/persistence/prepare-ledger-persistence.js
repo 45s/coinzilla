@@ -322,7 +322,8 @@ async function runCrudProbe({ database, deadline, onOperation, providerName = "m
       deadline,
       action: () => createHealthProbeRecordInDatabase({
         database,
-        record: createHealthProbeRecord({ id, providerName }),
+        record: createHealthProbeRecord({ id,
+providerName }),
       }),
     })
     created = true

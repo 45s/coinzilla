@@ -27,8 +27,9 @@ function createDatabaseDouble() {
     },
     async update({ collection, id, changes }) {
       const existing = records.get(key(collection, id))
-      if (!existing) return null
-      const updated = { ...existing, ...changes }
+      if (!existing) {return null}
+      const updated = { ...existing,
+...changes }
       records.set(key(collection, id), updated)
       return updated
     },
@@ -50,14 +51,17 @@ it("uses the provider-neutral Ledger repositories with an isolated SQLite databa
       tradingMode: "testnet",
       env: { HARVESTER_DATABASE_DIRECTORY: directory },
       persistenceConfig: {
-        ledger: { provider: "sqlite", enabled: true, required: false },
+        ledger: { provider: "sqlite",
+enabled: true,
+required: false },
       },
       createDatabase: ({ provider }) => {
         providerOptions = provider
         return database
       },
       createSqliteProvider: (options) => options,
-      logger: { info() {}, error() {} },
+      logger: { info() {},
+error() {} },
     })
 
     assert.equal(result.available, true)
@@ -77,7 +81,8 @@ it("uses the provider-neutral Ledger repositories with an isolated SQLite databa
     await result.close()
     assert.equal(database.closed, true)
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, { recursive: true,
+force: true })
   }
 })
 
@@ -86,13 +91,16 @@ it("does not open a provider when the optional Ledger profile is disabled", asyn
   const result = await prepareLedgerPersistence({
     env: {},
     persistenceConfig: {
-      ledger: { provider: "mongodb", enabled: false, required: false },
+      ledger: { provider: "mongodb",
+enabled: false,
+required: false },
     },
     createDatabase: () => {
       opened = true
       throw new Error("must not open a disabled provider")
     },
-    logger: { info() {}, error() {} },
+    logger: { info() {},
+error() {} },
   })
 
   assert.equal(result.available, false)
@@ -108,14 +116,17 @@ it("verifies real SQLite CRUD and reopens the same Ledger database after close",
     HARVESTER_DATABASE_DIRECTORY: directory,
   }
   const persistenceConfig = {
-    ledger: { provider: "sqlite", enabled: true, required: false },
+    ledger: { provider: "sqlite",
+enabled: true,
+required: false },
   }
   try {
     const first = await prepareLedgerPersistence({
       env,
       tradingMode: "testnet",
       persistenceConfig,
-      logger: { info() {}, error() {} },
+      logger: { info() {},
+error() {} },
     })
     assert.equal(first.available, true)
     assert.equal(first.provider, "sqlite")
@@ -134,7 +145,8 @@ it("verifies real SQLite CRUD and reopens the same Ledger database after close",
       env,
       tradingMode: "testnet",
       persistenceConfig,
-      logger: { info() {}, error() {} },
+      logger: { info() {},
+error() {} },
     })
     assert.equal(restarted.available, true)
     const restartedStatus = await restarted.getStorageStatus()
@@ -150,7 +162,8 @@ it("verifies real SQLite CRUD and reopens the same Ledger database after close",
     assert.equal(executions[0].quoteQuantity.amount, "0.0001518435000000")
     await restarted.close()
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, { recursive: true,
+force: true })
   }
 })
 
@@ -160,13 +173,16 @@ it("reports invalid Ledger SQLite environment selection as misconfigured before 
     tradingMode: "unknown",
     env: {},
     persistenceConfig: {
-      ledger: { provider: "sqlite", enabled: true, required: false },
+      ledger: { provider: "sqlite",
+enabled: true,
+required: false },
     },
     createDatabase: () => {
       opened = true
       throw new Error("provider must not open")
     },
-    logger: { info() {}, error() {} },
+    logger: { info() {},
+error() {} },
   })
   assert.equal(result.state, "misconfigured")
   assert.equal(result.code, "LEDGER_SQLITE_TRADING_MODE_INVALID")

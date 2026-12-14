@@ -34,7 +34,8 @@ export function createHarvesterPersistenceComposition({
     if (!profiles[profileName]) {
       throw new PersistenceConfigurationError(
         `Unknown Harvester persistence profile: ${profileName}.`,
-        { code: "HARVESTER_PERSISTENCE_PROFILE_UNKNOWN", profile: profileName },
+        { code: "HARVESTER_PERSISTENCE_PROFILE_UNKNOWN",
+profile: profileName },
       )
     }
     if (typeof initializer !== "function") {
@@ -54,13 +55,15 @@ export function createHarvesterPersistenceComposition({
     if (profileName === "operationalState") {
       throw new PersistenceConfigurationError(
         "Operational State Store uses its dedicated ADR-0001 adapter, not the database provider factory.",
-        { code: "HARVESTER_PERSISTENCE_PROFILE_NOT_DATABASE", profile: profileName },
+        { code: "HARVESTER_PERSISTENCE_PROFILE_NOT_DATABASE",
+profile: profileName },
       )
     }
     if (!profile) {
       throw new PersistenceConfigurationError(
         `Unknown Harvester persistence profile: ${profileName}.`,
-        { code: "HARVESTER_PERSISTENCE_PROFILE_UNKNOWN", profile: profileName },
+        { code: "HARVESTER_PERSISTENCE_PROFILE_UNKNOWN",
+profile: profileName },
       )
     }
     return createHarvesterPersistenceProvider({
@@ -75,19 +78,22 @@ export function createHarvesterPersistenceComposition({
     if (!profile) {
       throw new PersistenceConfigurationError(
         `Unknown Harvester persistence profile: ${profileName}.`,
-        { code: "HARVESTER_PERSISTENCE_PROFILE_UNKNOWN", profile: profileName },
+        { code: "HARVESTER_PERSISTENCE_PROFILE_UNKNOWN",
+profile: profileName },
       )
     }
     if (!profile.enabled && !["disabled", "not_required"].includes(details.state)) {
       throw new PersistenceConfigurationError(
         `Disabled persistence profile "${profileName}" cannot report state "${details.state}".`,
-        { code: "HARVESTER_PERSISTENCE_HEALTH_STATE_INVALID", profile: profileName },
+        { code: "HARVESTER_PERSISTENCE_HEALTH_STATE_INVALID",
+profile: profileName },
       )
     }
     if (profile.enabled && ["not_required", "disabled"].includes(details.state)) {
       throw new PersistenceConfigurationError(
         `Enabled persistence profile "${profileName}" cannot report not_required.`,
-        { code: "HARVESTER_PERSISTENCE_HEALTH_STATE_INVALID", profile: profileName },
+        { code: "HARVESTER_PERSISTENCE_HEALTH_STATE_INVALID",
+profile: profileName },
       )
     }
     const status = createPersistenceHealthStatus({

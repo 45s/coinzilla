@@ -30,7 +30,8 @@ async function* iterateCollection({ database, collection }) {
     const page = await database.readMany({
       collection,
       query: {
-        sort: [{ field: "id", direction: "asc" }],
+        sort: [{ field: "id",
+direction: "asc" }],
         limit: PAGE_SIZE,
         offset,
       },
@@ -55,7 +56,8 @@ async function snapshotCollection({ database, collection }) {
   const hash = createHash("sha256")
   let count = 0
   let previousId = null
-  for await (const record of iterateCollection({ database, collection })) {
+  for await (const record of iterateCollection({ database,
+collection })) {
     if (previousId !== null && previousId >= record.id) {
       throw new TypeError(`Ledger migration provider returned non-unique or unordered IDs in ${collection}`)
     }
@@ -84,8 +86,8 @@ async function copyCollection({ sourceDatabase, targetDatabase, collection }) {
       targetDatabase,
       collection,
     })
-    if (outcome === "inserted") counts.inserted += 1
-    else counts.alreadyPresent += 1
+    if (outcome === "inserted") {counts.inserted += 1}
+    else {counts.alreadyPresent += 1}
   }
   return counts
 }
@@ -118,7 +120,8 @@ async function copyRecord({ sourceRecord, targetDatabase, collection }) {
     if (stableSerialize(existing) !== stableSerialize(sourceRecord)) {
       const error = new Error(`Ledger migration found conflicting target data for ${collection}/${sourceRecord.id}`)
       error.code = "LEDGER_PROVIDER_MIGRATION_IDENTITY_CONFLICT"
-      error.context = { collection, id: sourceRecord.id }
+      error.context = { collection,
+id: sourceRecord.id }
       throw error
     }
     return "already_present"
@@ -139,7 +142,8 @@ async function copyRecord({ sourceRecord, targetDatabase, collection }) {
     }
     const error = new Error(`Ledger migration could not create ${collection}/${sourceRecord.id}`, { cause })
     error.code = "LEDGER_PROVIDER_MIGRATION_WRITE_FAILED"
-    error.context = { collection, id: sourceRecord.id }
+    error.context = { collection,
+id: sourceRecord.id }
     throw error
   }
 }
@@ -253,7 +257,9 @@ export function parseLedgerProviderMigrationArguments(args) {
   if (!flags.has("--confirm-source-backup")) {
     throw new TypeError("Ledger migration requires --confirm-source-backup after a verified source backup has been taken")
   }
-  return { sourceProvider, targetProvider, environment }
+  return { sourceProvider,
+targetProvider,
+environment }
 }
 
 function readSqliteRecordSnapshot(database) {
@@ -366,7 +372,8 @@ async function openProviderDatabase({ providerName, role, environment, env }) {
     const databaseName = env[role === "source"
       ? "HARVESTER_LEDGER_MIGRATION_SOURCE_MONGODB_DATABASE"
       : "HARVESTER_LEDGER_MIGRATION_TARGET_MONGODB_DATABASE"] ?? "coinzilla_ledger"
-    provider = createMongoProvider({ uri, databaseName })
+    provider = createMongoProvider({ uri,
+databaseName })
   }
   const database = createDatabase({ provider })
   await database.connect()

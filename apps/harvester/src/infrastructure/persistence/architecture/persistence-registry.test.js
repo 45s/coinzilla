@@ -48,13 +48,17 @@ it("creates only the registered infrastructure adapter after capability validati
   const provider = { kind: "sqlite-adapter" }
   const result = createHarvesterPersistenceProvider({
     profileName: "ledger",
-    profile: { provider: "sqlite", enabled: true, required: false },
+    profile: { provider: "sqlite",
+enabled: true,
+required: false },
     factories: { sqlite: () => provider },
   })
   assert.equal(result, provider)
   assert.throws(() => createHarvesterPersistenceProvider({
     profileName: "ledger",
-    profile: { provider: "sqlite", enabled: true, required: false },
+    profile: { provider: "sqlite",
+enabled: true,
+required: false },
     factories: {},
   }), (error) => error.code === "HARVESTER_PERSISTENCE_PROVIDER_NOT_REGISTERED")
 })

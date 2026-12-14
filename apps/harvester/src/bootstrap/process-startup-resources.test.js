@@ -120,7 +120,9 @@ nodeTest("reports explicitly disabled order-history persistence without invoking
     processIdentity: { runtimeSessionId: "session-1" },
     errorBuffer: [],
     persistenceConfig: {
-      tradingHistory: { provider: "sqlite", enabled: false, required: false },
+      tradingHistory: { provider: "sqlite",
+enabled: false,
+required: false },
     },
   })
   assert.equal(result.available, false)

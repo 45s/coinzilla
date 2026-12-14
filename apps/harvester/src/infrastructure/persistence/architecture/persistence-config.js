@@ -43,7 +43,8 @@ function readBoolean({ env, name, fallback, profile }) {
   }
   throw new PersistenceConfigurationError(
     `${name} must be exactly "true" or "false".`,
-    { code: "HARVESTER_PERSISTENCE_BOOLEAN_INVALID", profile },
+    { code: "HARVESTER_PERSISTENCE_BOOLEAN_INVALID",
+profile },
   )
 }
 
@@ -52,7 +53,8 @@ function readProvider({ env, name, fallback, allowed, profile }) {
   if (typeof value !== "string" || !allowed.includes(value)) {
     throw new PersistenceConfigurationError(
       `${name} must be one of: ${allowed.join(", ")}.`,
-      { code: "HARVESTER_PERSISTENCE_PROVIDER_UNSUPPORTED", profile },
+      { code: "HARVESTER_PERSISTENCE_PROVIDER_UNSUPPORTED",
+profile },
     )
   }
   return value
@@ -76,7 +78,8 @@ function createProfile({ env, profile, providerName, providerFallback, providers
   if (!enabled && defaults.required) {
     throw new PersistenceConfigurationError(
       `Required persistence profile "${profile}" cannot be disabled.`,
-      { code: "HARVESTER_REQUIRED_PERSISTENCE_DISABLED", profile },
+      { code: "HARVESTER_REQUIRED_PERSISTENCE_DISABLED",
+profile },
     )
   }
   return Object.freeze({

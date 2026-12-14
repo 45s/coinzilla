@@ -16,7 +16,8 @@ it("places the Ledger SQLite file beside the environment-specific trading-histor
     assert.equal(filename.includes(join("testnet", "ledger.db")), true)
     assert.notEqual(filename, join(directory, "testnet", "harvester.db"))
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, { recursive: true,
+force: true })
   }
 })
 
@@ -32,11 +33,13 @@ it("rejects TESTNET and LIVE Ledger paths that alias the same filesystem file", 
     await writeFile(testnetFilename, "ledger")
     await link(testnetFilename, liveFilename)
     await assert.rejects(
-      () => resolveLedgerSqliteFilename({ tradingMode: "testnet", env }),
+      () => resolveLedgerSqliteFilename({ tradingMode: "testnet",
+env }),
       /separate, safe Harvester persistence database files/,
     )
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, { recursive: true,
+force: true })
   }
 })
 
@@ -53,10 +56,12 @@ it("rejects a Ledger database symbolic link", async () => {
     await rm(filename, { force: true })
     await symlink(target, filename)
     await assert.rejects(
-      () => resolveLedgerSqliteFilename({ tradingMode: "testnet", env }),
+      () => resolveLedgerSqliteFilename({ tradingMode: "testnet",
+env }),
       /separate, safe Harvester persistence database files/,
     )
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, { recursive: true,
+force: true })
   }
 })

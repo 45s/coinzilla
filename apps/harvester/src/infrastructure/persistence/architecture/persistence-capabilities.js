@@ -101,14 +101,16 @@ export function assertHarvesterPersistenceCapabilities({ profileName, providerNa
   if (!requirements || !capabilities) {
     throw new PersistenceConfigurationError(
       `Unknown persistence profile/provider combination: ${profileName}/${providerName}.`,
-      { code: "HARVESTER_PERSISTENCE_CAPABILITY_UNKNOWN", profile: profileName },
+      { code: "HARVESTER_PERSISTENCE_CAPABILITY_UNKNOWN",
+profile: profileName },
     )
   }
   const missing = requirements.filter((capability) => capabilities[capability] !== true)
   if (missing.length > 0) {
     throw new PersistenceConfigurationError(
       `Provider "${providerName}" cannot satisfy "${profileName}"; missing capabilities: ${missing.join(", ")}.`,
-      { code: "HARVESTER_PERSISTENCE_CAPABILITY_UNSUPPORTED", profile: profileName },
+      { code: "HARVESTER_PERSISTENCE_CAPABILITY_UNSUPPORTED",
+profile: profileName },
     )
   }
   return capabilities

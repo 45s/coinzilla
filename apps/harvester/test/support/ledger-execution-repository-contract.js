@@ -2,8 +2,10 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 
-const baseAsset = new Asset({ id: "asset:DOGE", code: "DOGE" })
-const quoteAsset = new Asset({ id: "asset:USDT", code: "USDT" })
+const baseAsset = new Asset({ id: "asset:DOGE",
+code: "DOGE" })
+const quoteAsset = new Asset({ id: "asset:USDT",
+code: "USDT" })
 const market = new Market({
   venue: "binance",
   symbol: "DOGEUSDT",
@@ -82,7 +84,8 @@ export async function verifyLedgerExecutionRepositoryContract({
       direction: "asc",
     })
     assert.equal(executions.filter((item) => item.id === record.id).length, 1)
-    return Object.freeze({ record, scope: Object.freeze(scope) })
+    return Object.freeze({ record,
+scope: Object.freeze(scope) })
   } finally {
     if (cleanup && record && database) {
       assert.equal(await database.delete({
