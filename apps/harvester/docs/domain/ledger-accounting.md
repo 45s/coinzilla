@@ -30,7 +30,7 @@ All calculations use the shared exact decimal-string arithmetic in the Utils pac
 
 ## Data availability and integrity
 
-The Fill commissionStatus must be COMPLETE. PARTIAL and UNKNOWN commission data are not zero-fee executions and cannot produce a complete accounting projection. Third-asset fees require an explicit quote-currency valuation stored with the commission. A SELL exceeding known remaining inventory is an integrity error; Ledger must not create negative inventory or infer missing BUY history from current balances.
+The Fill commissionStatus must be COMPLETE. PARTIAL and UNKNOWN commission data are not zero-fee executions and cannot produce a complete accounting projection. Third-asset fees require an explicit quote-currency valuation stored with the commission. A SELL exceeding known remaining inventory is an integrity error; Ledger must not create negative inventory or infer missing BUY history from current balances. The failed projection diagnostic identifies the exact execution ID, broker trade ID, side and execution timestamp, plus exact debit/available-inventory values. A fee-over-quote failure likewise identifies the execution and stable invariant code. These diagnostics do not change the fail-closed accounting result.
 
 A fully closed market remains in historical summaries with realized P/L intact, but hasActivePosition is false and no active position is emitted. A zero numeric value is distinct from unavailable or incomplete accounting data.
 

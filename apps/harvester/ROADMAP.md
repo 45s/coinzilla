@@ -1,5 +1,18 @@
 # Harvester roadmap
 
+## Ledger/API/order-history projection diagnostics — issue #2148
+
+In progress in [PR #2148](https://github.com/45s/coinzilla/pull/2148), branch
+`fix/harvester/2148-ledger-persistence-diagnostics`.
+
+The 2026-12-14 runtime log contains three independent reporting failures: a Ledger API database-provider error, an order-history write failure, and Ledger accounting `RangeError` projections for ZROUSDT and DOGEUSDT. These paths are read-side/reporting persistence; they must not alter strategy decisions, recovery, broker submissions, or canonical fill accounting.
+
+- Regression tests first reproduced the missing API route/provider context, order-history provider operation/collection, and exact Ledger execution identity in the diagnostics. The exact-head Harvester Unit Tests run failed only at those three new assertions (4,892 passed, 3 failed); this is the expected RED checkpoint.
+- The implementation adds sanitized API method/route and provider operation/collection context, including nested provider causes. Order-history diagnostics retain provider operation/collection without logging arbitrary provider messages or database paths.
+- Ledger accounting range failures now carry stable invariant codes and exact execution identity plus relevant exact-decimal facts. The projection remains unavailable on an inventory/fee invariant failure; no validation is weakened.
+- This increment improves source-level diagnostics. The original ZRO/DOGE persisted execution records and underlying provider failure were not present in the supplied log, so a data-specific accounting correction or provider root-cause claim is not yet justified. Use the new diagnostics to identify those exact records/operations before applying any data correction.
+
+No exchange operations, account mutations, DB reads/writes, resets, or bot restarts are part of this task.
 **Scope:** current Harvester priorities only. Issue threads own task details and status; domain specifications and ADRs own behavior.
 **Last reviewed:** 2026-12-13
 
