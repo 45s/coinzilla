@@ -287,6 +287,13 @@ function getRemainingShutdownSafetyTimeout({ context, deadlineAt } = {}) {
   return remainingMs
 }
 
+function getParticipantSafetyBlockerCode(blocker) {
+  if (typeof blocker === "string") {
+    return blocker
+  }
+  return blocker?.code ?? blocker?.reason ?? blocker?.message ?? ""
+}
+
 function getParticipantSafetyBlockerCodes(error) {
   const strategyBlockers = error?.strategyBlockers ??
     error?.shutdownDiagnostics?.strategyBlockers ?? []
@@ -294,9 +301,7 @@ function getParticipantSafetyBlockerCodes(error) {
   for (const strategyBlocker of strategyBlockers) {
     for (const market of strategyBlocker.markets ?? []) {
       for (const blocker of market.blockers ?? []) {
-        codes.push(typeof blocker === "string"
-          ? blocker
-          : blocker?.code ?? blocker?.reason ?? blocker?.message ?? "")
+        codes.push(getParticipantSafetyBlockerCode(blocker))
       }
     }
   }
