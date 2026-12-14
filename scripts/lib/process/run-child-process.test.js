@@ -8,26 +8,65 @@ test("child process runner forwards command, arguments, and execution options", 
   const result = runChildProcess({
     command: process.execPath,
     args: ["--version"],
-    options: { cwd: "/fixture", encoding: "utf8", stdio: "pipe" },
+    options: {
+      cwd: "/fixture",
+      encoding: "utf8",
+      stdio: "pipe",
+    },
     spawnSyncImpl: (...parameters) => {
       calls.push(parameters);
-      return { status: 0, signal: null, stdout: "v24.0.0", stderr: "", error: undefined };
+      return {
+        status: 0,
+        signal: null,
+        stdout: "v24.0.0",
+        stderr: "",
+        error: undefined,
+      };
     },
   });
 
   assert.equal(calls.length, 1, "the runner must start exactly one child process");
   assert.equal(calls[0][0], process.execPath, "the runner must preserve the requested executable");
-  assert.deepEqual(calls[0][1], ["--version"], "the runner must preserve argument boundaries without shell parsing");
-  assert.deepEqual(calls[0][2], { cwd: "/fixture", encoding: "utf8", stdio: "pipe" }, "the runner must forward process options unchanged");
-  assert.deepEqual(result, { status: 0, signal: null, stdout: "v24.0.0", stderr: "", error: null }, "the runner must normalize successful process results");
+  assert.deepEqual(
+    calls[0][1],
+    ["--version"],
+    "the runner must preserve argument boundaries without shell parsing",
+  );
+  assert.deepEqual(
+    calls[0][2],
+    { cwd: "/fixture", encoding: "utf8", stdio: "pipe" },
+    "the runner must forward process options unchanged",
+  );
+  assert.deepEqual(
+    result,
+    {
+      status: 0,
+      signal: null,
+      stdout: "v24.0.0",
+      stderr: "",
+      error: null,
+    },
+    "the runner must normalize successful process results",
+  );
 });
 
 test("child process runner preserves non-zero exits and signals", () => {
-  const cause = Object.assign(new Error("terminated"), { status: null, signal: "SIGTERM", stdout: Buffer.from("partial"), stderr: Buffer.from("stopped") });
+  const cause = Object.assign(new Error("terminated"), {
+    status: null,
+    signal: "SIGTERM",
+    stdout: Buffer.from("partial"),
+    stderr: Buffer.from("stopped"),
+  });
   const result = runChildProcess({
     command: "node",
     args: ["script.js"],
-    spawnSyncImpl: () => ({ status: null, signal: "SIGTERM", stdout: Buffer.from("partial"), stderr: Buffer.from("stopped"), error: cause }),
+    spawnSyncImpl: () => ({
+      status: null,
+      signal: "SIGTERM",
+      stdout: Buffer.from("partial"),
+      stderr: Buffer.from("stopped"),
+      error: cause,
+    }),
   });
 
   assert.equal(result.status, null, "a signal-terminated process must not be reported as a successful exit");
@@ -38,11 +77,19 @@ test("child process runner preserves non-zero exits and signals", () => {
 });
 
 test("child process runner reports unavailable executables", () => {
-  const cause = Object.assign(new Error("spawn ENOENT"), { code: "ENOENT" });
+  const cause = Object.assign(new Error("spawn ENOENT"), {
+    code: "ENOENT",
+  });
   const result = runChildProcess({
     command: "missing-executable",
     args: [],
-    spawnSyncImpl: () => ({ error: cause, status: null, signal: null, stdout: null, stderr: null }),
+    spawnSyncImpl: () => ({
+      error: cause,
+      status: null,
+      signal: null,
+      stdout: null,
+      stderr: null,
+    }),
   });
 
   assert.equal(result.status, null, "an unavailable executable must not be represented as a zero exit");

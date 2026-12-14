@@ -13,11 +13,11 @@ import { spawnSync } from "node:child_process";
  * Run a child process synchronously without shell interpolation and normalize
  * its result for script callers, including spawn failures and signal exits.
  *
- * @param {object} input
- * @param {string} input.command
- * @param {string[]} input.args
- * @param {import("node:child_process").SpawnSyncOptions} [input.options]
- * @param {typeof spawnSync} [input.spawnSyncImpl]
+ * @param {object} options
+ * @param {string} options.command
+ * @param {string[]} options.args
+ * @param {import("node:child_process").SpawnSyncOptions} [options.options]
+ * @param {typeof spawnSync} [options.spawnSyncImpl]
  * @returns {ChildProcessResult}
  */
 export function runChildProcess({
