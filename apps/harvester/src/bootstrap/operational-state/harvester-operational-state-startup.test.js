@@ -107,38 +107,42 @@ test("preserves startup and cleanup errors when startup cleanup is incomplete", 
   )
 })
 
-test("recovery-disabled startup excludes Conservative history but preserves LPR and account safety facts", () => {
-  const records = [
-    { factType: "CONFIGURATION_BASELINE", factId: "baseline", runtimeSessionId: "old", sequence: "1", data: {} },
-    { factType: "PROCESS_STARTED", factId: "started", runtimeSessionId: "old", sequence: "2", data: {} },
+function createRecoveryDisabledSelectionRecords() {
+  return [
     {
+      factType: "CONFIGURATION_BASELINE",
+      factId: "baseline",
+      runtimeSessionId: "old",
+      sequence: "1",
+      data: {},
+    },
+    {
+      factType: "PROCESS_STARTED",
+      factId: "started",
+      runtimeSessionId: "old",
+      sequence: "2",
+      data: {},
+    },
+    ...[
+      ["cg-order", "CG_coinGrabber", "cg-intent", "3"],
+      ["lpr-order", "legacy-position-reducer", "lpr-intent", "4"],
+    ].map(([clientOrderId, strategyId, factId, sequence]) => ({
       factType: "ORDER_SUBMISSION_INTENT",
-      factId: "cg-intent",
+      factId,
       runtimeSessionId: "old",
-      sequence: "3",
-      data: { clientOrderId: "cg-order", strategyId: "CG_coinGrabber" },
-    },
-    {
-      factType: "ORDER_SUBMISSION_INTENT",
-      factId: "lpr-intent",
-      runtimeSessionId: "old",
-      sequence: "4",
-      data: { clientOrderId: "lpr-order", strategyId: "legacy-position-reducer" },
-    },
-    {
+      sequence,
+      data: { clientOrderId, strategyId },
+    })),
+    ...[
+      ["cg-order", "cg-fill", "5"],
+      ["lpr-order", "lpr-fill", "6"],
+    ].map(([clientOrderId, factId, sequence]) => ({
       factType: "EXECUTION_FILL_APPLIED",
-      factId: "cg-fill",
+      factId,
       runtimeSessionId: "old",
-      sequence: "5",
-      data: { clientOrderId: "cg-order" },
-    },
-    {
-      factType: "EXECUTION_FILL_APPLIED",
-      factId: "lpr-fill",
-      runtimeSessionId: "old",
-      sequence: "6",
-      data: { clientOrderId: "lpr-order" },
-    },
+      sequence,
+      data: { clientOrderId },
+    })),
     {
       factType: "RECOVERY_CYCLE_COMPLETED",
       factId: "recovery-cycle",
@@ -161,19 +165,10 @@ test("recovery-disabled startup excludes Conservative history but preserves LPR 
       data: { strategyId: "legacy-position-reducer" },
     },
   ]
+}
 
-  const selected = selectOperationalStateFactsWhenRecoveryDisabled(records)
-
-  assert.deepEqual(
-    selected.map((record) => record.factId),
-    ["baseline", "started", "lpr-intent", "lpr-fill", "account-blocker", "lpr-stop"],
-    "Disabled Conservative recovery must not replay its prior orders/fills/cycles, while retaining process, LPR and account-safety facts.",
-  )
-})
-
-
-test("does not project historical Conservative recovery failures when the recovery component is disabled", async () => {
-  const records = [
+function createInvalidConservativeRecoveryHistory() {
+  return [
     {
       factId: "baseline",
       factType: "CONFIGURATION_BASELINE",
@@ -217,7 +212,10 @@ test("does not project historical Conservative recovery failures when the recove
       data: {},
     },
   ]
-  const store = {
+}
+
+function createVerifiedOperationalStateStore(records) {
+  return {
     append: async () => ({ ok: true }),
     verify: async () => ({
       ok: true,
@@ -228,6 +226,24 @@ test("does not project historical Conservative recovery failures when the recove
       data: { durableWriteSupported: true, records },
     }),
   }
+}
+
+test("recovery-disabled startup excludes Conservative history but preserves LPR and account safety facts", () => {
+  const selected = selectOperationalStateFactsWhenRecoveryDisabled(
+    createRecoveryDisabledSelectionRecords(),
+  )
+
+  assert.deepEqual(
+    selected.map((record) => record.factId),
+    ["baseline", "started", "lpr-intent", "lpr-fill", "account-blocker", "lpr-stop"],
+    "Disabled Conservative recovery must not replay prior Conservative orders/fills/cycles.",
+  )
+})
+
+test("does not project historical Conservative recovery failures when recovery is disabled", async () => {
+  const store = createVerifiedOperationalStateStore(
+    createInvalidConservativeRecoveryHistory(),
+  )
 
   const state = await verifyOperationalStateStore({
     operationalStateStore: store,
