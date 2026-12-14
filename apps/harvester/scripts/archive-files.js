@@ -19,7 +19,7 @@ export async function assertRealDirectory(directory) {
 /**
  * List regular files recursively, rejecting symlinks and special filesystem entries.
  *
- * @param {{directory: string, relative?: string, includeEntry?: (input: {entry: import('node:fs').Dirent, relativePath: string}) => boolean, entryContext?: string}} options
+ * @param {{directory: string, relative?: string, includeEntry?: (input: {entry: import('node:fs').Dirent, relativePath: string}) => boolean, entryContext?: "DEV data"}} options
  * @returns {Promise<string[]>} Sorted, portable relative paths.
  */
 export async function listRegularFiles({
@@ -67,7 +67,7 @@ export async function listRegularFiles({
  * Inventory a regular archive tree and calculate its total byte size.
  *
  * @param {string} directory
- * @param {{includeEntry?: (input: {entry: import('node:fs').Dirent, relativePath: string}) => boolean, entryContext?: string}} options
+ * @param {{includeEntry?: (input: {entry: import('node:fs').Dirent, relativePath: string}) => boolean, entryContext?: "DEV data"}} options
  * @returns {Promise<{files: string[], totalBytes: number}>}
  */
 export async function getTreeSize(directory, { includeEntry, entryContext } = {}) {
@@ -105,7 +105,7 @@ export async function sha256File(filename) {
  * Copy a regular directory tree without following links or accepting special files.
  * A caller may inject a stronger file-copy operation (for example, a stable snapshot).
  *
- * @param {{sourceDirectory: string, destinationDirectory: string, relative?: string, copyRegularFile?: (input: {sourcePath: string, destinationPath: string, sourceStats: import("node:fs").Stats}) => Promise<number|void>, includeEntry?: (input: {entry: import("node:fs").Dirent, relativePath: string}) => boolean, entryContext?: string, onFileCopied?: (input: {relativePath: string, size: number}) => void}} options
+ * @param {{sourceDirectory: string, destinationDirectory: string, relative?: string, copyRegularFile?: (input: {sourcePath: string, destinationPath: string, sourceStats: import("node:fs").Stats}) => Promise<number|void>, includeEntry?: (input: {entry: import("node:fs").Dirent, relativePath: string}) => boolean, entryContext?: "DEV data", onFileCopied?: (input: {relativePath: string, size: number}) => void}} options
  * @returns {Promise<void>}
  */
 export async function copyRegularTree({
