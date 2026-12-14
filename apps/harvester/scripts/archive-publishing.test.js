@@ -113,16 +113,28 @@ test("publishes a new archive, verifies the remote commit and every blob, and cl
       fileCount: 1,
       alreadyPublished: false,
     })
-    const clone = findCommand({ calls, command: "clone" })
+    const clone = findCommand({
+      calls,
+      command: "clone",
+    })
     const checkout = clone.at(-1)
     assert.equal(
       await readFile(path.join(checkout, "archives/session-1/evidence.txt"), "utf8"),
       "local",
     )
-    assert.ok(hasCommand({ calls, command: "push" }), "new archives must be pushed")
-    assert.ok(hasCommand({ calls, command: "hash-object" }), "published blobs must be verified")
+    assert.ok(hasCommand({
+      calls,
+      command: "push",
+    }), "new archives must be pushed")
+    assert.ok(hasCommand({
+      calls,
+      command: "hash-object",
+    }), "published blobs must be verified")
     assert.ok(
-      hasProgressMessage({ progress, fragment: "push finished" }),
+      hasProgressMessage({
+        progress,
+        fragment: "push finished",
+      }),
       "publication progress must be reported",
     )
     await assert.rejects(readFile(path.dirname(checkout)), { code: "ENOENT" })
@@ -177,7 +189,10 @@ test("refuses an existing archive with a different inventory and never pushes", 
       }),
       /different file inventory/,
     )
-    assert.equal(calls.some((args) => args[0] === "push"), false)
+    assert.equal(hasCommand({
+      calls,
+      command: "push",
+    }), false)
   })
 })
 
