@@ -10,7 +10,12 @@ test("changed-file discovery does not invoke Git when comparison SHAs are unavai
     env: {},
     runGit: () => {
       gitWasCalled = true
-      return { status: 0, stdout: "", stderr: "", error: null }
+      return {
+        status: 0,
+        stdout: "",
+        stderr: "",
+        error: null,
+      }
     },
   })
 
