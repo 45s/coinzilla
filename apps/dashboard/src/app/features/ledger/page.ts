@@ -60,6 +60,8 @@ export class LedgerComponent implements OnInit, OnDestroy {
   readonly binanceAccounts = computed(() => this.exchangesApi.accounts().filter((account) => account.providerType.toLowerCase() === 'binance'));
   readonly exchangeLoading = this.exchangesApi.loading;
   readonly exchangeErrorMessage = this.exchangesApi.errorMessage;
+  readonly exchangeLiveStatus = this.exchangesApi.liveStatus;
+  readonly exchangeLastUpdated = this.exchangesApi.lastUpdated;
   readonly marketSummaries = computed(() => this.snapshot()?.marketSummaries ?? []);
   readonly positions = computed(() => this.snapshot()?.positions ?? []);
   readonly executions = computed(() => this.snapshot()?.executions ?? []);
