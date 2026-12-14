@@ -230,6 +230,8 @@ test("shared archive tree utilities apply one caller-owned entry exclusion polic
     await mkdir(path.join(source, "testnet"), { recursive: true })
     await mkdir(path.join(source, "nested", "production"), { recursive: true })
     await writeFile(path.join(source, "production", "private.db"), "must not copy")
+    await writeFile(path.join(directory, "outside"), "outside target")
+    await symlink(path.join(directory, "outside"), path.join(source, "production", "linked.db"))
     await writeFile(path.join(source, "testnet", "trades.db"), "safe")
     await writeFile(path.join(source, "nested", "production", "ordinary.txt"), "nested")
 
