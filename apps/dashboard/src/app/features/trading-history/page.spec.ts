@@ -100,7 +100,6 @@ function createFill(id: string) {
     executionPrice: '65000.00000000',
     executedBaseQuantity: '0.00012500',
     executedQuoteQuantity: '8.12500000',
-    executedQuoteQuantity: '8.12500000',
     liquidityRole: 'MAKER',
     commissionStatus: 'RECORDED',
     exchangeExecutedAt: '2026-11-20T10:00:00.000Z',
