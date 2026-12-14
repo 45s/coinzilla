@@ -17,7 +17,6 @@ import { createGzip, createGunzip } from "node:zlib"
 import path from "node:path"
 import os from "node:os"
 import { fileURLToPath } from "node:url"
-import packageMetadata from "../package.json" with { type: "json" }
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
 import { isHarvesterProcessAlive } from "../src/infrastructure/process-lock/acquire-harvester-process-lock.js"
 import { assertRealDirectory, copyRegularTree, createArchiveFileEntries, getTreeSize, listRegularFiles, readRegularJsonFile, sha256File, verifyArchiveFiles } from "./archive-files.js"
@@ -2840,7 +2839,6 @@ async function main() {
   if (args.length === 1 && args[0] === "--version") {
     process.stdout.write(`${createHarvesterArchiveCliIdentity({
       application: "harvester-debug-archive",
-      version: packageMetadata.version,
       packageDirectory: PACKAGE_DIRECTORY,
     })}\n`)
     return
@@ -2850,7 +2848,6 @@ async function main() {
   }
   process.stdout.write(`${createHarvesterArchiveCliIdentity({
       application: "harvester-debug-archive",
-      version: packageMetadata.version,
       packageDirectory: PACKAGE_DIRECTORY,
     })}\n`)
   const result = await runHarvesterDebugArchive({ args })
