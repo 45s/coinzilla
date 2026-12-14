@@ -64,7 +64,10 @@ function createHarvesterRuntimePropertyDescriptors({
   })
   return {
     getOperator: value(() => startup.operatorControlLifecycle?.getOperator?.()),
-    ...createBrokerHistoryReaderDescriptor({ resources, value }),
+    ...createBrokerHistoryReaderDescriptor({
+      resources,
+      value,
+    }),
     userDataReady: getter(() => resources.userDataState.ready),
     userDataStatus: getter(() => resources.userDataState.status),
     portfolio: getter(() => portfolio.getPortfolio()),
@@ -74,7 +77,10 @@ function createHarvesterRuntimePropertyDescriptors({
     refreshAccountSnapshot: value(accountSnapshots.refreshAccountSnapshot),
     getExchangeOpenOrders: value(() => resources.broker.getOpenOrders()),
     getOrderOwnership: value((input) => resources.tradingEngine?.getOrderOwnership(input)),
-    ...createExchangeAccountUpdateDescriptor({ resources, value }),
+    ...createExchangeAccountUpdateDescriptor({
+      resources,
+      value,
+    }),
     getVolatilityData: value(({ symbol } = {}) => resources.candleHistoryService.getSnapshot({ symbol })),
     getVolatilityProtectionState: value(({ symbol } = {}) => resources.tradingEngine?.getVolatilityProtectionState({ symbol })),
     ...createAggressiveRuntimeControlDescriptors({
