@@ -47,8 +47,8 @@ test("changed-file discovery parses NUL-delimited paths and strips the Harvester
     "changed-file discovery must preserve its exact Git diff contract",
   )
   assert.equal(
-    path.basename(gitOptions.cwd) === "harvester",
-    true,
+    path.basename(gitOptions.cwd),
+    "harvester",
     "the Git comparison must run from the Harvester package root",
   )
 })
