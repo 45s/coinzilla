@@ -166,11 +166,14 @@ function createFinalOwnedOrderSweepError({
     code: error?.code ?? "UNKNOWN_FAILURE",
     message: error?.message ?? String(error),
   }))
+  const message = unresolvedOrders.length > 0
+    ? `The final owned-order shutdown sweep could not prove terminality for ${unresolvedOrders.length} order(s): ${JSON.stringify(unresolvedOrders)}. Operation failures: ${JSON.stringify(report)}`
+    : `The final owned-order shutdown sweep failed in ${failures.length} operation(s): ${JSON.stringify(report)}`
   const error = new ShutdownSafetyProofError({
     code: unresolvedOrders.length > 0
       ? "UNRESOLVED_OWNED_ORDERS_REMAIN"
       : "FINAL_OWNED_ORDER_SWEEP_FAILED",
-    message: `The final owned-order shutdown sweep attempted every cancellation/reconciliation operation but ${failures.length} operation(s) failed: ${JSON.stringify(report)}`,
+    message,
     unresolvedOrders,
   })
   error.failures = Object.freeze(report.map((failure) => Object.freeze(failure)))
