@@ -631,9 +631,10 @@ function recordRecoverySellCoverageResult({
     error: result?.errors?.[0] ?? new Error("Owned SELL terminality was not confirmed"),
   })
   const findings = result?.data?.findings ?? []
+  const failureStage = result?.data?.failureStage ?? "OWNED_SELL_TERMINALITY"
   blockers.push(...(findings.length > 0
-    ? findings.map((finding) => `OWNED_SELL_TERMINALITY:${finding.reason}`)
-    : ["OWNED_SELL_TERMINALITY_UNVERIFIED"]))
+    ? findings.map((finding) => `${failureStage}:${finding.reason}`)
+    : [`${failureStage}_UNVERIFIED`]))
   return result
 }
 
@@ -738,7 +739,13 @@ async function auditOwnedSellCoverageAndTerminality({
       symbols: [symbol],
     })
     if (!isSellAuditCovered(coverage)) {
-      return coverage
+      return {
+        ...coverage,
+        data: {
+          ...coverage?.data,
+          failureStage: "RECOVERY_SELL_COVERAGE",
+        },
+      }
     }
     recoverySellCoverageProvenSymbols.add(symbol)
   }
@@ -752,7 +759,13 @@ async function auditOwnedSellCoverageAndTerminality({
     symbols: [symbol],
   })
   if (cancellation?.ok !== true) {
-    return cancellation
+    return {
+      ...cancellation,
+      data: {
+        ...cancellation?.data,
+        failureStage: "OWNED_SELL_CANCELLATION",
+      },
+    }
   }
   if (typeof engine.auditOwnedSellTerminality !== "function") {
     return createUnavailableSellAuditResult({
@@ -760,9 +773,16 @@ async function auditOwnedSellCoverageAndTerminality({
       message: "Cross-strategy owned SELL terminality audit is unavailable",
     })
   }
-  return engine.auditOwnedSellTerminality({
+  const terminality = await engine.auditOwnedSellTerminality({
     symbols: [symbol],
   })
+  return {
+    ...terminality,
+    data: {
+      ...terminality?.data,
+      failureStage: "OWNED_SELL_TERMINALITY",
+    },
+  }
 }
 
 async function auditRecoverySellCoverage({
