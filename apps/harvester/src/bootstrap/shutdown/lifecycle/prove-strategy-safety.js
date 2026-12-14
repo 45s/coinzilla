@@ -256,7 +256,9 @@ async function runFinalOwnedOrderSweep({ context, timeoutMs } = {}) {
 async function reproveStrategyShutdownSafety({ context, timeoutMs } = {}) {
   const result = await context.failureRecorder.runPhaseSafely({
     phase: "FINAL_STRATEGY_SHUTDOWN_REPROOF",
-    operation: () => context.strategyShutdownCoordinator.waitUntilSafe(),
+    operation: () => context.strategyShutdownCoordinator.waitUntilSafe({
+      timeoutMs,
+    }),
     timeoutMs,
     stage: "FINAL_STRATEGY_SHUTDOWN_REPROOF",
     message: "Strategy shutdown safety could not be re-proven after the final order sweep",
