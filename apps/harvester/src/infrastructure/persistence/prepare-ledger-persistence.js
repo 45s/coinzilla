@@ -322,6 +322,10 @@ function createHealthProbeFailure({ operation, cause, providerName }) {
   })
 }
 
+function throwHealthProbeFailures({ probeError, cleanupError, providerName }) {
+  throwHealthProbeFailures({ probeError, cleanupError, providerName })
+}
+
 async function runCrudProbe({ database, deadline, onOperation, providerName = "mongodb" } = {}) {
   const id = `ledger-health-${randomUUID()}`
   let created = false
@@ -339,8 +343,10 @@ async function runCrudProbe({ database, deadline, onOperation, providerName = "m
       deadline,
       action: () => createHealthProbeRecordInDatabase({
         database,
-        record: createHealthProbeRecord({ id,
-providerName }),
+        record: createHealthProbeRecord({
+          id,
+          providerName,
+        }),
       }),
     })
     created = true
@@ -375,14 +381,7 @@ providerName }),
       })
     }
   }
-  const error = createCleanupFailure({
-    probeError,
-    cleanupError,
-    providerName,
-  })
-  if (error) {
-    throw error
-  }
+  throwHealthProbeFailures({ probeError, cleanupError, providerName })
 }
 
 async function readLedgerCollectionPresence({ database, deadline, onOperation } = {}) {
@@ -729,6 +728,60 @@ async function createAndConnectLedgerDatabase({ provider, createDatabaseFactory,
   return database
 }
 
+function createDisabledLedgerPersistence({ profile, providerName, persistenceComposition }) {
+  return unavailable({
+    code: "LEDGER_PERSISTENCE_DISABLED",
+    state: "disabled",
+    providerName,
+    persistenceComposition,
+    required: profile.required,
+  })
+}
+
+async function connectLedgerPersistence({
+  profile,
+  providerName,
+  env,
+  tradingMode,
+  persistenceComposition,
+  createDatabaseFactory,
+  createMongoProviderFactory,
+  createSqliteProviderFactory,
+  healthCheckTimeoutMs,
+  logger,
+  lifecycle,
+  preparation,
+}) {
+  const resolvedProvider = await resolveLedgerProvider({
+    profile,
+    providerName,
+    env,
+    tradingMode,
+    persistenceComposition,
+    createMongoProviderFactory,
+    createSqliteProviderFactory,
+  })
+  if (resolvedProvider.unavailable) {
+    return resolvedProvider.unavailable
+  }
+  preparation.databaseName = resolvedProvider.databaseName
+  const database = await createAndConnectLedgerDatabase({
+    provider: resolvedProvider.provider,
+    createDatabaseFactory,
+    lifecycle,
+  })
+  return createLedgerPersistenceResources({
+    database,
+    databaseName: preparation.databaseName,
+    providerName,
+    healthCheckTimeoutMs,
+    logger,
+    persistenceComposition,
+    required: profile.required,
+    lifecycle,
+  })
+}
+
 async function prepareConfiguredLedgerPersistence({
   profile,
   env,
@@ -742,44 +795,24 @@ async function prepareConfiguredLedgerPersistence({
 }) {
   const providerName = profile.provider
   if (!profile.enabled) {
-    return unavailable({
-      code: "LEDGER_PERSISTENCE_DISABLED",
-      state: "disabled",
-      providerName,
-      persistenceComposition,
-      required: profile.required,
-    })
+    return createDisabledLedgerPersistence({ profile, providerName, persistenceComposition })
   }
   const lifecycle = createPersistenceLifecycle()
-  let databaseName
+  const preparation = { databaseName: null }
   try {
-    const resolvedProvider = await resolveLedgerProvider({
+    return await connectLedgerPersistence({
       profile,
       providerName,
       env,
       tradingMode,
       persistenceComposition,
+      createDatabaseFactory,
       createMongoProviderFactory,
       createSqliteProviderFactory,
-    })
-    if (resolvedProvider.unavailable) {
-      return resolvedProvider.unavailable
-    }
-    databaseName = resolvedProvider.databaseName
-    const database = await createAndConnectLedgerDatabase({
-      provider: resolvedProvider.provider,
-      createDatabaseFactory,
-      lifecycle,
-    })
-    return createLedgerPersistenceResources({
-      database,
-      databaseName,
-      providerName,
       healthCheckTimeoutMs,
       logger,
-      persistenceComposition,
-      required: profile.required,
       lifecycle,
+      preparation,
     })
   } catch (error) {
     return createLedgerPreparationFailure({
@@ -787,7 +820,7 @@ async function prepareConfiguredLedgerPersistence({
       lifecycle,
       logger,
       providerName,
-      databaseName,
+      databaseName: preparation.databaseName,
       profile,
       persistenceComposition,
     })
