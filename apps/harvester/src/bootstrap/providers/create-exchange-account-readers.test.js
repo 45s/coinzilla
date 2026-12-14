@@ -172,8 +172,8 @@ test("ignores providers without a subscription and non-function disposers", () =
 })
 
 
-test("exposes on-demand execution positions only for Binance Spot account readers", async () => {
-  const market = new Market({
+function createBtcMarket() {
+  return new Market({
     venue: "binance",
     symbol: "BTCUSDT",
     baseAsset: new Asset({
@@ -185,8 +185,10 @@ test("exposes on-demand execution positions only for Binance Spot account reader
       code: "USDT",
     }),
   })
-  let historyCalls = 0
-  const runtime = {
+}
+
+function createBinancePositionRuntime({ market, onHistoryRead } = {}) {
+  return {
     providerInstanceId: "binance-testnet",
     providerType: "binance",
     accountId: "primary",
@@ -204,7 +206,7 @@ test("exposes on-demand execution positions only for Binance Spot account reader
     getMarketMetadata: ({ symbol }) => symbol === "BTCUSDT" ? { market } : undefined,
     getBrokerHistoryReader: () => ({
       getFills: async () => {
-        historyCalls += 1
+        onHistoryRead()
         return {
           ok: true,
           data: [],
@@ -219,6 +221,17 @@ test("exposes on-demand execution positions only for Binance Spot account reader
       }),
     }),
   }
+}
+
+test("exposes on-demand execution positions only for Binance Spot account readers", async () => {
+  let historyCalls = 0
+  const market = createBtcMarket()
+  const runtime = createBinancePositionRuntime({
+    market,
+    onHistoryRead: () => {
+      historyCalls += 1
+    },
+  })
   const [reader] = createExchangeAccountReaders({ runtime })
   const result = await reader.readPositions()
 
