@@ -170,7 +170,7 @@ test("prepares the LPR safety store when process-restart recovery is disabled", 
   assert.equal(calls, 1, "The LPR-owned durable safety requirement must construct the store exactly once.")
 })
 
-test("does not create RS-only dependencies when both RS and CG process recovery are disabled", async () => {
+test("does not create the Operational State Store when restart recovery and LPR are both disabled", async () => {
   let calls = 0
   const actual = await prepareProcessOperationalStateStore({
     appConfig: {
@@ -182,7 +182,7 @@ test("does not create RS-only dependencies when both RS and CG process recovery 
   })
 
   assert.equal(actual, undefined)
-  assert.equal(calls, 0, "No Operational State Store should be created when neither process recovery nor RS needs it.")
+  assert.equal(calls, 0, "No Operational State Store is needed when process restoration and every strategy-owned durable requirement are disabled.")
 })
 
 test("uses the documented default directory when restart recovery is enabled", async () => {
