@@ -412,7 +412,10 @@ test("applies the default delay between configured Binance markets", async () =>
   const ethMarket = new Market({
     venue: "binance",
     symbol: "ETHUSDT",
-    baseAsset: new Asset({ id: "asset:ETH", code: "ETH" }),
+    baseAsset: new Asset({
+      id: "asset:ETH",
+      code: "ETH",
+    }),
     quoteAsset,
   })
   const fixture = createAccount({
