@@ -135,13 +135,10 @@ function hasEnabledLegacyPositionReducerMarket({ legacyPositionReducerConfig } =
  * @returns {boolean}
  */
 export function requiresOperationalStateStore({ appConfig } = {}) {
-  // The application-wide recovery switch owns every recovery capability,
-  // including Legacy Position Reducer durable STOP facts. Do not let the strategy's
-  // static enabled flag bypass the operator-selected master OFF state.
-  if (appConfig?.components?.recovery?.enabled === false) {
-    return false
-  }
-  const processRecoveryEnabled =
+  // Process-restart restoration is optional; enabled LPR still requires
+  // durable STOP and process-boundary facts independently of that capability.
+  const recoveryComponentEnabled = appConfig?.components?.recovery?.enabled !== false
+  const processRecoveryEnabled = recoveryComponentEnabled &&
     appConfig?.strategies?.[StrategyId.COIN_GRABBER]?.settings?.recovery?.enabled === true
   const legacyPositionReducerEnabled = hasEnabledLegacyPositionReducerMarket({
     legacyPositionReducerConfig: appConfig?.strategies?.[StrategyId.LEGACY_POSITION_REDUCER],
