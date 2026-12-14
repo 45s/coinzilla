@@ -862,6 +862,57 @@ function verifyBuyEvidenceUnchanged({
   }
 }
 
+async function runOwnedSellTerminalityPass({
+  engine,
+  symbol,
+  currentBuyEvidenceSignature,
+  drainUserDataEvents,
+  signal,
+  stageDiagnostics,
+  recoverySellCoverageProvenSymbols,
+  recoverySellCoverageEvidenceSignatures,
+} = {}) {
+  const terminality = await cancelAndAuditOwnedSells({ engine, symbol })
+  const drained = await drainUserDataAfterSellCancellation({
+    drainUserDataEvents,
+    symbol,
+    signal,
+    stageDiagnostics,
+  })
+  if (drained?.ok === false) {
+    return {
+      ...drained,
+      data: {
+        ...drained.data,
+        failureStage: "POST_SELL_CANCELLATION_USER_DATA_DRAIN",
+      },
+    }
+  }
+  const finalBuyEvidence = verifyBuyEvidenceUnchanged({
+    engine,
+    symbol,
+    currentSignature: currentBuyEvidenceSignature,
+    provenSymbols: recoverySellCoverageProvenSymbols,
+  })
+  if (!finalBuyEvidence.ok) {
+    return finalBuyEvidence.error
+  }
+  if (isSellAuditCovered(terminality)) {
+    recoverySellCoverageEvidenceSignatures.set(
+      symbol,
+      finalBuyEvidence.signature,
+    )
+  }
+  return {
+    ...terminality,
+    data: {
+      ...terminality?.data,
+      failureStage: "OWNED_SELL_TERMINALITY",
+      buyEvidenceSignature: finalBuyEvidence.signature,
+    },
+  }
+}
+
 async function auditOwnedSellCoverageAndTerminality({
   engine,
   symbol,
@@ -889,46 +940,16 @@ async function auditOwnedSellCoverageAndTerminality({
   if (coverageFailure) {
     return coverageFailure
   }
-  const terminality = await cancelAndAuditOwnedSells({
+  return runOwnedSellTerminalityPass({
     engine,
     symbol,
-  })
-  const drained = await drainUserDataAfterSellCancellation({
+    currentBuyEvidenceSignature,
     drainUserDataEvents,
-    symbol,
     signal,
     stageDiagnostics,
+    recoverySellCoverageProvenSymbols,
+    recoverySellCoverageEvidenceSignatures,
   })
-  if (drained?.ok === false) {
-    return {
-      ...drained,
-      data: {
-        ...drained.data,
-        failureStage: "POST_SELL_CANCELLATION_USER_DATA_DRAIN",
-      },
-    }
-  }
-  const finalBuyEvidence = verifyBuyEvidenceUnchanged({
-    engine,
-    symbol,
-    currentSignature: currentBuyEvidenceSignature,
-    provenSymbols: recoverySellCoverageProvenSymbols,
-  })
-  if (!finalBuyEvidence.ok) {
-    return finalBuyEvidence.error
-  }
-  const finalBuyEvidenceSignature = finalBuyEvidence.signature
-  if (isSellAuditCovered(terminality)) {
-    recoverySellCoverageEvidenceSignatures.set(symbol, finalBuyEvidenceSignature)
-  }
-  return {
-    ...terminality,
-    data: {
-      ...terminality?.data,
-      failureStage: "OWNED_SELL_TERMINALITY",
-      buyEvidenceSignature: finalBuyEvidenceSignature,
-    },
-  }
 }
 
 async function auditRecoverySellCoverage({
