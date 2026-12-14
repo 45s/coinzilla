@@ -5235,6 +5235,11 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "retries a transient per-market owned-BUY cancellation failure within the bounded safety passes",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
           "name": "invalidates recovery coverage when a late BUY fill races owned SELL cancellation",
           "kind": "failure"
         },
@@ -5260,7 +5265,8 @@
         "Only the owning strategy may cancel/reconcile its orders and apply strategy-specific fill accounting; unowned/manual orders are never cancelled.",
         "New BUY decisions are gated before cancellation. Late and partial fills are drained, reconciled and included in a fresh recovery-coverage proof.",
         "A failed or timed-out safety participant remains incomplete unless a new authoritative proof after an order-related recovery succeeds; non-order durability failures cannot be cleared by an order sweep.",
-        "The final cross-strategy barrier blocks successful shutdown for every open, pending, unknown or ownership-ambiguous order."
+        "The final cross-strategy barrier blocks successful shutdown for every open, pending, unknown or ownership-ambiguous order.",
+        "A bounded retry may repeat only markets with owned-order reconciliation, cancellation or SELL-terminality blockers, and only after fresh reconciliation while that market remains unsafe; Journal durability, user-data drain, recovery-input and recovery-coverage failures remain immediate fail-closed blockers."
       ]
     }
   ],
