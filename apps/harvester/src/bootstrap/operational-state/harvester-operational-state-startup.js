@@ -70,11 +70,35 @@ function assertOperationalStateProjection({ existingProjection } = {}) {
   throw new Error(`Harvester cannot restart from an unprojectable Operational State Store history: ${cause.message ?? String(cause)}`, { cause })
 }
 
-async function readVerifiedOperationalStateHistory({ operationalStateStore } = {}) {
+function assertNoUnresolvedAccountSafetyBlockers({ projection } = {}) {
+  const blockers = (projection?.data?.stickySafetyBlockers ?? [])
+    .filter((blocker) =>
+      blocker.scope === "ACCOUNT" &&
+      !isLegacyPositionReducerStopRestartBlocker(blocker)
+    )
+  if (blockers.length === 0) {
+    return
+  }
+  const reasons = [...new Set(blockers.map((blocker) => blocker.reason))].join(", ")
+  throw new Error(
+    `Harvester cannot start with ${blockers.length} unresolved account-scoped safety blocker(s): ${reasons}`,
+  )
+}
+
+export function excludeRecoveryCycleFactsWhenRecoveryDisabled(records) {
+  return records.filter((record) =>
+    !["RECOVERY_CYCLE_COMPLETED", "RECOVERY_CYCLE_NOT_COMPLETED"].includes(record.factType)
+  )
+}
+
+async function readVerifiedOperationalStateHistory({ operationalStateStore, recoveryCyclesEnabled = true } = {}) {
   const existingFacts = await operationalStateStore.readAll()
   assertVerifiedOperationalStateHistory({ existingFacts })
+  const records = recoveryCyclesEnabled
+    ? existingFacts.data.records
+    : excludeRecoveryCycleFactsWhenRecoveryDisabled(existingFacts.data.records)
   const existingProjection = projectHarvesterOperationalState({
-    records: existingFacts.data.records,
+    records,
     createLegacyPositionReducerAccountingError,
     validateStrategySubmissionOwnership,
   })
@@ -215,14 +239,16 @@ export async function verifyOperationalStateStore({ operationalStateStore,
       accountRecoverySnapshotRequired,
     }
   }
-  const existingFacts = await operationalStateStore.readAll()
-  assertVerifiedOperationalStateHistory({ existingFacts })
-  // With the recovery component disabled, retain only the process-boundary
-  // signal needed to identify the prior session. Do not project Conservative
-  // recovery cycles or apply recovery-owned restart blockers. LPR's independent
-  // durable STOP workflow is restored by its owning strategy during bootstrap.
+  const history = await readVerifiedOperationalStateHistory({
+    operationalStateStore,
+    recoveryCyclesEnabled: false,
+  })
+  // Recovery-cycle outcomes are excluded because this component is disabled,
+  // but the remaining operational history is still projected so unresolved
+  // ACCOUNT blockers and the independent LPR STOP latch remain fail-closed.
+  assertNoUnresolvedAccountSafetyBlockers({ projection: history.projection })
   return {
-    previousProcessStarted: existingFacts.data.records.some((record) => record.factType === "PROCESS_STARTED"),
+    previousProcessStarted: history.records.some((record) => record.factType === "PROCESS_STARTED"),
     accountRecoverySnapshotRequired: false,
   }
 }
