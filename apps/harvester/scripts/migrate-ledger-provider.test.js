@@ -24,8 +24,8 @@ function createDatabaseDouble(...args) {
       const values = [...records.entries()]
         .filter(([key]) => key.startsWith(`${collection}:`))
         .map(([, value]) => structuredClone(value))
-        .sort((...values) => {
-          const [left, right] = values
+        .sort((...sortArguments) => {
+          const [left, right] = sortArguments
           if (left.id < right.id) {
             return -1
           }
@@ -249,10 +249,13 @@ quantity: "2.00" },
 
 it("migrates collections larger than one page with bounded reads", async () => {
   const source = createDatabaseDouble({
-    ledger_executions: Array.from({ length: 1_201 }, (_, index) => ({
-      id: `execution-${String(index).padStart(5, "0")}`,
-      quantity: `${index}.00000000`,
-    })),
+    ledger_executions: Array.from({ length: 1_201 }, (...callbackArguments) => {
+      const index = callbackArguments[1]
+      return {
+        id: `execution-${String(index).padStart(5, "0")}`,
+        quantity: `${index}.00000000`,
+      }
+    }),
   })
   const target = createDatabaseDouble()
   const result = await migrateLedgerProvider({

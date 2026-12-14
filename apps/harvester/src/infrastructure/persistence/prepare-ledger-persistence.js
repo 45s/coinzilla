@@ -477,6 +477,20 @@ function createUnavailableStorageStatus({
   })
 }
 
+async function runStorageHealthProbe({ database, deadline, providerName, onOperation }) {
+  await runCrudProbe({
+    database,
+    deadline,
+    providerName,
+    onOperation,
+  })
+  return readLedgerCollectionPresence({
+    database,
+    deadline,
+    onOperation,
+  })
+}
+
 function createStorageStatusReader({
   database,
   databaseName,
@@ -491,28 +505,18 @@ function createStorageStatusReader({
     const startedAt = Date.now()
     const deadline = startedAt + timeoutMs
     let operation = "create"
+    const onOperation = (nextOperation) => {
+      operation = nextOperation
+    }
     try {
-      await runCrudProbe({
+      const collections = await runStorageHealthProbe({
         database,
         deadline,
         providerName,
-        onOperation: (nextOperation) => {
-          operation = nextOperation
-        },
-      })
-      const collections = await readLedgerCollectionPresence({
-        database,
-        deadline,
-        onOperation: (nextOperation) => {
-          operation = nextOperation
-        },
+        onOperation,
       })
       const latencyMs = Date.now() - startedAt
-      logHealthSuccess({ logger,
-databaseName,
-latencyMs,
-collections,
-providerName })
+      logHealthSuccess({ logger, databaseName, latencyMs, collections, providerName })
       return createConnectedStorageStatus({
         persistenceComposition,
         providerName,
@@ -524,12 +528,7 @@ providerName })
       })
     } catch (error) {
       const latencyMs = Date.now() - startedAt
-      logHealthFailure({ logger,
-error,
-operation,
-databaseName,
-latencyMs,
-providerName })
+      logHealthFailure({ logger, error, operation, databaseName, latencyMs, providerName })
       return createUnavailableStorageStatus({
         persistenceComposition,
         providerName,
@@ -550,6 +549,50 @@ function createLedgerProviderFactory({ persistenceComposition, profile }) {
     }))
 }
 
+function createMongoLedgerProvider({ providerFactory, createMongoProviderFactory, providerName, env, persistenceComposition, profile }) {
+  const uri = env.HARVESTER_LEDGER_MONGODB_URI
+  if (typeof uri !== "string" || uri.trim() === "") {
+    return {
+      unavailable: unavailable({
+        code: "LEDGER_MONGODB_NOT_CONFIGURED",
+        state: "not_configured",
+        providerName,
+        persistenceComposition,
+        required: profile.required,
+      }),
+    }
+  }
+  const databaseName = env.HARVESTER_LEDGER_MONGODB_DATABASE ?? "coinzilla_ledger"
+  return {
+    provider: providerFactory({
+      profileName: "ledger",
+      factories: {
+        mongodb: () => createMongoProviderFactory({ uri, databaseName }),
+      },
+    }),
+    databaseName,
+  }
+}
+
+async function createSqliteLedgerProvider({ providerFactory, env, tradingMode, createSqliteProviderFactory }) {
+  if (tradingMode !== "testnet" && tradingMode !== "live") {
+    throw Object.assign(
+      new TypeError("TRADING_MODE must be explicitly testnet or live for Ledger SQLite persistence"),
+      { code: "LEDGER_SQLITE_TRADING_MODE_INVALID" },
+    )
+  }
+  const filename = await resolveLedgerSqliteFilename({ tradingMode, env })
+  return {
+    provider: providerFactory({
+      profileName: "ledger",
+      factories: {
+        sqlite: () => createSqliteProviderFactory({ filename, timeout: 5_000 }),
+      },
+    }),
+    databaseName: basename(filename),
+  }
+}
+
 async function resolveLedgerProvider({
   profile,
   providerName,
@@ -564,49 +607,22 @@ async function resolveLedgerProvider({
     profile,
   })
   if (providerName === "mongodb") {
-    const uri = env.HARVESTER_LEDGER_MONGODB_URI
-    if (typeof uri !== "string" || uri.trim() === "") {
-      return {
-        unavailable: unavailable({
-          code: "LEDGER_MONGODB_NOT_CONFIGURED",
-          state: "not_configured",
-          providerName,
-          persistenceComposition,
-          required: profile.required,
-        }),
-      }
-    }
-    const databaseName = env.HARVESTER_LEDGER_MONGODB_DATABASE ?? "coinzilla_ledger"
-    return {
-      provider: providerFactory({
-        profileName: "ledger",
-        factories: {
-          mongodb: () => createMongoProviderFactory({ uri,
-databaseName }),
-        },
-      }),
-      databaseName,
-    }
+    return createMongoLedgerProvider({
+      providerFactory,
+      createMongoProviderFactory,
+      providerName,
+      env,
+      persistenceComposition,
+      profile,
+    })
   }
   if (providerName === "sqlite") {
-    if (tradingMode !== "testnet" && tradingMode !== "live") {
-      throw Object.assign(
-        new TypeError("TRADING_MODE must be explicitly testnet or live for Ledger SQLite persistence"),
-        { code: "LEDGER_SQLITE_TRADING_MODE_INVALID" },
-      )
-    }
-    const filename = await resolveLedgerSqliteFilename({ tradingMode,
-env })
-    return {
-      provider: providerFactory({
-        profileName: "ledger",
-        factories: {
-          sqlite: () => createSqliteProviderFactory({ filename,
-timeout: 5_000 }),
-        },
-      }),
-      databaseName: basename(filename),
-    }
+    return createSqliteLedgerProvider({
+      providerFactory,
+      env,
+      tradingMode,
+      createSqliteProviderFactory,
+    })
   }
   throw Object.assign(
     new TypeError(`Unsupported Ledger persistence provider: ${providerName}`),
