@@ -53,9 +53,11 @@ nodeTest("keeps optional order-history persistence failure non-blocking and diag
     },
     errorBuffer: [],
   })
-  assert.equal(result, null, "Optional order-history persistence must not block Harvester startup.")
+  assert.equal(result.available, false, "Optional order-history persistence must not block Harvester startup.")
+  assert.equal(result.state, "initialization_failed", "The persistence profile must expose its initialization failure state.")
+  assert.equal(result.code, "HARVESTER_ORDER_HISTORY_PERSISTENCE_INITIALIZATION_FAILED")
   assert.equal(logged.length, 1, "The unavailable optional persistence must be logged.")
-  assert.equal(logged[0].errorCode, "HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED")
+  assert.equal(logged[0].errorCode, "HARVESTER_ORDER_HISTORY_PERSISTENCE_INITIALIZATION_FAILED")
 })
 
 nodeTest("rolls back acquired provider locks in reverse order when later acquisition fails", async () => {
@@ -102,4 +104,29 @@ nodeTest("rolls back acquired provider locks in reverse order when later acquisi
     ["acquire", "provider-2"],
     ["release", "provider-1"],
   ], "Previously acquired provider locks must be rolled back after later acquisition fails.")
+})
+
+nodeTest("reports explicitly disabled order-history persistence without invoking its adapter", async () => {
+  let prepared = false
+  const result = await prepareOrderHistoryPersistenceResources({
+    runtimeConfig: { tradingMode: "testnet" },
+    env: {},
+    logger: {},
+    eventBus: {},
+    prepareOrderHistoryPersistence: async () => {
+      prepared = true
+      return {}
+    },
+    processIdentity: { runtimeSessionId: "session-1" },
+    errorBuffer: [],
+    persistenceConfig: {
+      tradingHistory: { provider: "sqlite",
+enabled: false,
+required: false },
+    },
+  })
+  assert.equal(result.available, false)
+  assert.equal(result.state, "disabled")
+  assert.equal(result.code, "HARVESTER_TRADING_HISTORY_DISABLED")
+  assert.equal(prepared, false)
 })

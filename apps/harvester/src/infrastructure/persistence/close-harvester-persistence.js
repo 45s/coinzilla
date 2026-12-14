@@ -1,4 +1,5 @@
 import { OrderHistoryPersistenceError } from "./order-history-persistence-error.js"
+import { createPersistenceLifecycle } from "./architecture/persistence-lifecycle.js"
 
 function reportCloseFailure({ logger, error, stage } = {}) {
   try {
@@ -60,48 +61,63 @@ async function closeDatabase({ database, logger, stage } = {}) {
 /**
  * Drain every projection observer before closing either SQLite connection.
  *
- * @param {{observer?: object, relationalOrderObserver?: object, fillObserver?: object, runtimeErrorObserver?: object, database?: object, relationalDatabase?: object, logger?: object}} input
+ * @param {{observer?: object, legacyObserver?: object, relationalOrderObserver?: object, fillObserver?: object, runtimeErrorObserver?: object, database?: object, relationalDatabase?: object, logger?: object}} input
  * @returns {Promise<Error[]>} Cleanup failures for process shutdown diagnostics.
  */
-export async function closeHarvesterPersistence({
+function registerPersistenceResourceClosers({
+  lifecycle,
   observer,
+  legacyObserver,
   relationalOrderObserver,
   fillObserver,
   runtimeErrorObserver,
   database,
   relationalDatabase,
   logger,
-} = {}) {
-  const errors = []
-  errors.push(...await closeObserver({
-    observer,
-    logger,
-    stage: "legacy-observer-close",
-  }))
-  errors.push(...await closeObserver({
-    observer: relationalOrderObserver,
-    logger,
-    stage: "relational-order-observer-close",
-  }))
-  errors.push(...await closeObserver({
-    observer: fillObserver,
-    logger,
-    stage: "fill-observer-close",
-  }))
-  errors.push(...await closeObserver({
-    observer: runtimeErrorObserver,
-    logger,
-    stage: "runtime-error-observer-close",
-  }))
-  errors.push(...await closeDatabase({
-    database,
-    logger,
-    stage: "legacy-database-close",
-  }))
-  errors.push(...await closeDatabase({
-    database: relationalDatabase,
-    logger,
-    stage: "relational-database-close",
-  }))
-  return errors
+}) {
+  lifecycle.register({
+    name: "relational-database",
+    close: () => closeDatabase({
+      database: relationalDatabase,
+      logger,
+      stage: "relational-database-close",
+    }),
+  })
+  lifecycle.register({
+    name: "legacy-database",
+    close: () => closeDatabase({
+      database,
+      logger,
+      stage: "legacy-database-close",
+    }),
+  })
+  const observers = [
+    ["runtime-error-observer", runtimeErrorObserver, "runtime-error-observer-close"],
+    ["fill-observer", fillObserver, "fill-observer-close"],
+    ["relational-order-observer", relationalOrderObserver, "relational-order-observer-close"],
+    ["legacy-order-observer", legacyObserver ?? observer, "legacy-observer-close"],
+  ]
+  for (const [name, resource, stage] of observers) {
+    lifecycle.register({
+      name,
+      close: () => closeObserver({ observer: resource,
+logger,
+stage }),
+    })
+  }
+}
+
+/**
+ * Drain every projection observer before closing either SQLite connection.
+ *
+ * @param {{observer?: object, legacyObserver?: object, relationalOrderObserver?: object, fillObserver?: object, runtimeErrorObserver?: object, database?: object, relationalDatabase?: object, logger?: object}} input
+ * @returns {Promise<Error[]>} Cleanup failures for process shutdown diagnostics.
+ */
+export async function closeHarvesterPersistence(input = {}) {
+  const lifecycle = createPersistenceLifecycle()
+  registerPersistenceResourceClosers({
+    ...input,
+    lifecycle,
+  })
+  return lifecycle.closeAll()
 }

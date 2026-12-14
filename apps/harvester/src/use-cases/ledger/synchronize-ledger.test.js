@@ -11,7 +11,7 @@ const scope = Object.freeze({
   }),
 })
 
-function createDependencies({ synchronizeAccountHistoryUseCase } = {}) {
+function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true } = {}) {
   const savedStatuses = []
   const logEntries = []
   const logger = {
@@ -32,13 +32,14 @@ function createDependencies({ synchronizeAccountHistoryUseCase } = {}) {
   const executionRepository = {
     upsertExecution: async (input) => {
       savedExecutions.push(input)
-      return { inserted: true }
+      return { inserted }
     },
     saveSyncStatus: async (input) => {
       savedStatuses.push(input)
       return input.status
     },
     getSyncStatus: async () => null,
+    listExecutions: async () => [],
   }
   const orderRepository = {
     upsertHistorical: async () => null,
@@ -266,4 +267,143 @@ it("releases the account synchronization guard after failure so a retry can run"
   assert.equal(failed.status, "failed", "An unexpected broker exception must be reported as a failed synchronization.")
   assert.equal(retried.status, "completed", "A retry must be allowed after the failed synchronization releases its account guard.")
   assert.equal(attempt, 2, "The retry must execute a new broker-history synchronization.")
+})
+
+
+it("rejects invalid scope identity and invalid broker-history inputs", async () => {
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: async () => ({
+      ok: true,
+      data: {},
+    }),
+  })
+  assert.throws(() => dependencies.service.start(createSyncInput({ environment: "paper" })), /environment must be testnet or live/)
+  assert.throws(() => dependencies.service.start(createSyncInput({
+    providerIdentity: {
+      ...scope.providerIdentity,
+      accountId: " account-testnet ",
+    },
+  })), /stable accountId/)
+  assert.throws(() => dependencies.service.start(createSyncInput({ broker: {} })), /canonical broker order and fill readers/)
+  assert.throws(() => dependencies.service.start(createSyncInput({ symbols: [] })), /configured market symbols/)
+  assert.throws(() => dependencies.service.start(createSyncInput({ symbols: ["DOGEUSDT", "DOGEUSDT"] })), /must be unique/)
+})
+
+it("counts duplicate executions and rejects fills outside the active synchronization scope", async () => {
+  const duplicate = createDependencies({
+    inserted: false,
+    synchronizeAccountHistoryUseCase: async ({ fillRepository, environment }) => {
+      await fillRepository.upsert({
+        canonicalFill: { id: "same" },
+        environment,
+      })
+      return {
+        ok: true,
+        data: {},
+      }
+    },
+  })
+  const result = await duplicate.service.synchronize(createSyncInput())
+  assert.equal(result.executionsDuplicate, 1)
+
+  const invalid = createDependencies({
+    synchronizeAccountHistoryUseCase: async ({ fillRepository }) => {
+      await fillRepository.upsert({
+        canonicalFill: null,
+        environment: "testnet",
+      })
+      return {
+        ok: true,
+        data: {},
+      }
+    },
+  })
+  const failed = await invalid.service.synchronize(createSyncInput())
+  assert.equal(failed.status, "failed")
+  assert.equal(failed.errorCode, "LEDGER_SYNCHRONIZATION_FAILED")
+})
+
+it("exposes persisted status when no synchronization remains active", async () => {
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: async () => ({
+      ok: true,
+      data: {},
+    }),
+  })
+  const current = await dependencies.service.getStatus(scope)
+  assert.equal(current, null)
+})
+
+it("logs nested synchronization causes and tolerates diagnostic logger failures", async () => {
+  const logger = {
+    info() { throw new Error("logger unavailable") },
+    warn() { throw new Error("logger unavailable") },
+    error() { throw new Error("logger unavailable") },
+  }
+  const service = createLedgerSynchronization({
+    executionRepository: {
+      upsertExecution: async () => ({ inserted: false }),
+      saveSyncStatus: async () => {},
+      getSyncStatus: async () => null,
+      listExecutions: async () => [],
+    },
+    orderRepository: {
+      upsertHistorical: async () => null,
+      findByExchangeOrderIdentity: async () => null,
+      getOldestPendingOrderId: async () => null,
+    },
+    cursorRepository: {
+      get: async () => null,
+      saveOrderCursor: async () => null,
+      saveTradeCursor: async () => null,
+    },
+    synchronizeAccountHistoryUseCase: async () => {
+      const root = new Error("root cause")
+      const error = new Error("broker failure", { cause: root })
+      error.errors = [new TypeError("nested failure")]
+      throw error
+    },
+    logger,
+    now: () => 1_800_000_000_000,
+    idFactory: () => "run-logger-failure",
+  })
+  const result = await service.synchronize(createSyncInput())
+  assert.equal(result.status, "failed")
+})
+
+it("reports a failed synchronization when durable running-status persistence fails", async () => {
+  let writes = 0
+  const executionRepository = {
+    upsertExecution: async () => ({ inserted: false }),
+    saveSyncStatus: async () => {
+      writes += 1
+      if (writes === 1) {
+        throw new Error("status store unavailable")
+      }
+    },
+    getSyncStatus: async () => null,
+    listExecutions: async () => [],
+  }
+  const service = createLedgerSynchronization({
+    executionRepository,
+    orderRepository: {
+      upsertHistorical: async () => null,
+      findByExchangeOrderIdentity: async () => null,
+      getOldestPendingOrderId: async () => null,
+    },
+    cursorRepository: {
+      get: async () => null,
+      saveOrderCursor: async () => null,
+      saveTradeCursor: async () => null,
+    },
+    synchronizeAccountHistoryUseCase: async () => ({
+      ok: true,
+      data: {},
+    }),
+    now: () => 1_800_000_000_000,
+    idFactory: () => "run-status-error",
+  })
+  const result = await service.synchronize(createSyncInput())
+  assert.equal(result.status, "failed")
+  assert.equal(result.errorCode, "LEDGER_SYNCHRONIZATION_FAILED")
 })

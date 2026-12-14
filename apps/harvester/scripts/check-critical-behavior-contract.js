@@ -108,7 +108,7 @@ function isValidTestCase(testCase) {
 
 function hasNamedTestCase({ testSource, name }) {
   const expectedTitle = JSON.stringify(name)
-  const callNames = ["nodeTest", "test", "runDogeTradingReplayTest"]
+  const callNames = ["nodeTest", "test", "it", "runDogeTradingReplayTest"]
   for (const line of testSource.split("\n")) {
     const candidate = line.trimStart()
     for (const callName of callNames) {
