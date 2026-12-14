@@ -21,7 +21,7 @@ import { captureBuildMetadata } from "@coinzilla/utils"
 import packageMetadata from "../package.json" with { type: "json" }
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
 import { assertHarvesterProcessStopped } from "./assert-harvester-process-stopped.js"
-import { assertRealDirectory, copyRegularTree, createArchiveFileEntries, getTreeSize, listRegularFiles, readRegularJsonFile, sha256File, verifyArchiveFiles } from "./archive-files.js"
+import { assertRealDirectory, copyRegularTree, createArchiveFileEntries, getTreeSize, listRegularFiles, readRegularJsonFile, verifyArchiveFiles } from "./archive-files.js"
 import { publishHarvesterArchive } from "./archive-publishing.js"
 import { assertPathsDoNotOverlap } from "./archive-paths.js"
 import { runArchiveGit } from "./archive-git.js"

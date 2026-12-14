@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import test from "node:test"
@@ -123,7 +123,7 @@ test("copies regular trees and reports portable paths and byte sizes", async () 
       destinationDirectory: destination,
       onFileCopied: (entry) => copied.push(entry),
     })
-    assert.equal(await (await import("node:fs/promises")).readFile(path.join(destination, "nested", "a.log"), "utf8"), "hello")
+    assert.equal(await readFile(path.join(destination, "nested", "a.log"), "utf8"), "hello")
     assert.deepEqual(copied, [{ relativePath: "nested/a.log", size: 5 }])
   })
 })
