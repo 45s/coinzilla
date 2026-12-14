@@ -1,3 +1,4 @@
+import { isDirectExecution } from "./cli-identity.js";
 import { fileURLToPath } from "node:url"
 import process from "node:process"
 
@@ -62,7 +63,7 @@ export function checkMaintainedLocalAnchors() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectExecution({ moduleUrl: import.meta.url })) {
   try {
     checkMaintainedLocalAnchors()
   } catch (error) {

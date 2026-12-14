@@ -1,3 +1,4 @@
+import { isDirectExecution } from "./cli-identity.js";
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -614,4 +615,4 @@ function main() {
 
   process.stdout.write(`Agent policy check passed (${directories.length} domain instruction files; ${markdownDocuments.length} Markdown/MDX files; ownership maps, roadmaps, required entry points, balanced Markdown fences, inline/reference-style local paths, and application/package console boundaries are valid; heading anchors are report-only).\n`);
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) {main();}
+if (isDirectExecution({ moduleUrl: import.meta.url })) {main();}

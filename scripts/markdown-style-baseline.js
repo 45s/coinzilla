@@ -1,3 +1,4 @@
+import { isDirectExecution } from "./cli-identity.js";
 import { fileURLToPath } from "node:url"
 import { findMarkdownDocuments } from "./lib/markdown/find-markdown-documents.js"
 
@@ -788,6 +789,6 @@ export function reportMarkdownStyleBaseline() {
   return report
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectExecution({ moduleUrl: import.meta.url })) {
   reportMarkdownStyleBaseline()
 }
