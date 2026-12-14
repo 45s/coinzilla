@@ -6,7 +6,6 @@ import {
   startPendingUserDataRecovery,
   throwIfStartupCleanupFailed,
   excludeRecoveryCycleFactsWhenRecoveryDisabled,
-  verifyOperationalStateStore,
 } from "./harvester-operational-state-startup.js"
 
 test("publishes initial user-data readiness only after startup preflight confirms readiness", () => {
@@ -107,7 +106,7 @@ test("preserves startup and cleanup errors when startup cleanup is incomplete", 
   )
 })
 
-test("does not project Conservative recovery history when the recovery component is disabled", async () => {
+test("excludes Conservative recovery-cycle outcomes when the recovery component is disabled", () => {
   const records = [
     {
       factType: "PROCESS_STARTED",
@@ -131,27 +130,6 @@ test("does not project Conservative recovery history when the recovery component
       },
     },
   ]
-  const operationalStateStore = {
-    append: async () => ({
-      ok: true,
-      data: { durable: true },
-    }),
-    verify: async () => ({
-      ok: true,
-      data: {
-        valid: true,
-        durableWriteSupported: true,
-      },
-    }),
-    readAll: async () => ({
-      ok: true,
-      data: {
-        durableWriteSupported: true,
-        records,
-      },
-    }),
-  }
-
   const recoveryDisabledRecords = excludeRecoveryCycleFactsWhenRecoveryDisabled(records)
 
   assert.deepEqual(
