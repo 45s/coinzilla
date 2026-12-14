@@ -1,19 +1,26 @@
-import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { normalizeStrategyId, StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { allocateOrderCommitments } from "../../../../domain/orders/allocate-order-commitments.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "../../../../use-cases/create-market-price-transition-handler.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
 import { createRecoverySellCancellationWorkflow } from "../../../../shared/application/create-recovery-sell-cancellation-workflow.js"
 import { createTrailingBuyCancellationWorkflow } from "./create-trailing-buy-cancellation-workflow.js"
 import { createConservativeTrailingBuyReplacementWorkflow } from "./create-trailing-buy-replacement-workflow.js"
-import { getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
 import { matchesOwnedBuyExecutionIdentity } from "./create-owned-buy-cancellation-workflow.js"
 
 function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
   const workflow = createRecoverySellCancellationWorkflow({
-    getOwnedActiveOrders: ({ state, marketId }) => getConservativeOwnedActiveOrders({
-      state,
-      marketId,
-    }),
+    getOwnedActiveOrders: ({ state, marketId, strategyId }) => {
+      const expectedStrategyId = strategyId ?? StrategyId.COIN_GRABBER
+      return state.registry.getActiveOrders({ marketId }).filter((order) => {
+        const ownership = state.registry.getOwnership({
+          clientOrderId: order.clientOrderId,
+          brokerOrderId: order.brokerOrderId,
+        })
+        return typeof ownership?.strategyId === "string" &&
+          normalizeStrategyId({ strategyId: ownership.strategyId }) ===
+            normalizeStrategyId({ strategyId: expectedStrategyId })
+      })
+    },
     allowUnknownOrderReconciliation: dependencies.allowUnknownOrderReconciliation,
     validateCancellationScope: dependencies.validateRecoverySellCancellationScope,
   })

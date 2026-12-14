@@ -301,6 +301,22 @@ function getBuyCancellationReasonPrefix({ reason }) {
   return "ACCOUNT_INTEGRITY_HALT"
 }
 
+const RECONCILIATION_REQUIRED_BUY_STATUSES = new Set([
+  "UNKNOWN",
+  "SUBMISSION_UNKNOWN",
+  "PENDING",
+  "PENDING_SUBMISSION",
+  "CANCEL_PENDING",
+  "CANCEL_UNKNOWN",
+])
+
+const CANCELLABLE_BUY_STATUSES = new Set([
+  "OPEN",
+  "NEW",
+  "PARTIALLY_FILLED",
+  "PARTIAL",
+])
+
 function getUnknownOwnedBuyOrders({ state, symbol, strategyId } = {}) {
   return (state.registry.orders ?? []).filter((order) => {
     const ownership = state.registry.getOwnership({
@@ -308,7 +324,7 @@ function getUnknownOwnedBuyOrders({ state, symbol, strategyId } = {}) {
       brokerOrderId: order.brokerOrderId,
     })
     return order.side === "BUY" &&
-      order.status === "UNKNOWN" &&
+      RECONCILIATION_REQUIRED_BUY_STATUSES.has(order.status) &&
       (strategyId === undefined || ownership?.strategyId === strategyId) &&
       (symbol === undefined || order.market?.symbol === symbol)
   })
@@ -330,7 +346,7 @@ function getActiveBuyOrdersToCancel({ state, onlySymbol, strategyId }) {
     })
   return activeOrders.filter((order) =>
     order.side === "BUY" &&
-    ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
+    CANCELLABLE_BUY_STATUSES.has(order.status))
 }
 
 function createBuyCancellationFailure({ error, errors, pauseReason }) {

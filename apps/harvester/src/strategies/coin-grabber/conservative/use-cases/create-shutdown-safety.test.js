@@ -59,6 +59,47 @@ test("keeps a hard strategy safety pause as a shutdown blocker", async () => {
   assert.deepEqual(result.data.markets[0].blockers, ["STRATEGY_SAFETY_PAUSED"])
 })
 
+test("invalidates recovery coverage when BUY execution evidence changes before the safety marker", async () => {
+  const state = createState()
+  state.registry.orders.push({
+    clientOrderId: "late-buy-fill",
+    brokerOrderId: "broker-late-buy-fill",
+    side: "BUY",
+    status: "FILLED",
+    executedQuantity: { amount: "1" },
+    remainingQuantity: { amount: "0" },
+    market: { symbol: "BTCUSDT" },
+  })
+  const safety = createConservativeShutdownSafety({
+    state,
+    pairs: {
+      BTCUSDT: { enabled: true },
+    },
+    runTransition: ({ task }) => task(),
+  })
+
+  safety.beginShutdown()
+  const result = await safety.auditShutdownSafety({
+    symbol: "BTCUSDT",
+    reconciliationComplete: true,
+    journalDurable: true,
+    coverageResult: {
+      ok: true,
+      data: {
+        covered: true,
+        buyEvidenceSignature: "stale-buy-evidence",
+        symbols: ["BTCUSDT"],
+        findings: [],
+      },
+    },
+  })
+
+  assert.equal(result.data.markets[0].status, "UNSAFE")
+  assert.ok(
+    result.data.markets[0].blockers.includes("LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE"),
+  )
+})
+
 test("keeps a non-recovery-managed in-memory pause as a shutdown blocker", async () => {
   const state = createState()
   state.paused.add("BTCUSDT")
@@ -200,4 +241,89 @@ test("drains in-flight transitions before clearing deferred evaluations for shut
     false,
     "shutdown must clear deferred work after the transition that could add it has drained",
   )
+})
+
+
+test("treats every open or partially filled owned SELL as unsafe at process shutdown", async () => {
+  const state = createState()
+  const openSell = {
+    clientOrderId: "owned-recovery-sell",
+    side: "SELL",
+    status: "OPEN",
+    market: { symbol: "BTCUSDT" },
+  }
+  state.registry.orders.push(openSell)
+  state.registry.getActiveOrders = () => [openSell]
+  const safety = createConservativeShutdownSafety({
+    state,
+    pairs: {
+      BTCUSDT: { enabled: true },
+    },
+    runTransition: ({ task }) => task(),
+  })
+
+  safety.beginShutdown()
+  const result = await safety.auditShutdownSafety({
+    symbol: "BTCUSDT",
+    reconciliationComplete: true,
+    journalDurable: true,
+    coverageResult: {
+      ok: true,
+      data: {
+        covered: true,
+        symbols: ["BTCUSDT"],
+        findings: [],
+      },
+    },
+  })
+
+  assert.equal(result.data.markets[0].status, "UNSAFE")
+  assert.ok(
+    result.data.markets[0].blockers.includes("OWNED_SELL_ORDER_UNRESOLVED"),
+    "Recovery coverage does not make an OPEN owned exchange order terminal or safe to stop.",
+  )
+})
+
+
+test("treats cancel-pending and submission-unknown BUY/SELL states as unresolved", async () => {
+  const state = createState()
+  state.registry.orders.push(
+    {
+      clientOrderId: "buy-submission-unknown",
+      side: "BUY",
+      status: "SUBMISSION_UNKNOWN",
+      market: { symbol: "BTCUSDT" },
+    },
+    {
+      clientOrderId: "sell-cancel-pending",
+      side: "SELL",
+      status: "CANCEL_PENDING",
+      market: { symbol: "BTCUSDT" },
+    },
+  )
+  state.registry.getActiveOrders = () => []
+  const safety = createConservativeShutdownSafety({
+    state,
+    pairs: { BTCUSDT: { enabled: true } },
+    runTransition: ({ task }) => task(),
+  })
+
+  safety.beginShutdown()
+  const result = await safety.auditShutdownSafety({
+    symbol: "BTCUSDT",
+    reconciliationComplete: true,
+    journalDurable: true,
+    coverageResult: {
+      ok: true,
+      data: {
+        covered: true,
+        symbols: ["BTCUSDT"],
+        findings: [],
+      },
+    },
+  })
+
+  assert.equal(result.data.markets[0].status, "UNSAFE")
+  assert.ok(result.data.markets[0].blockers.includes("OWNED_BUY_ORDER_UNRESOLVED"))
+  assert.ok(result.data.markets[0].blockers.includes("OWNED_SELL_ORDER_UNRESOLVED"))
 })

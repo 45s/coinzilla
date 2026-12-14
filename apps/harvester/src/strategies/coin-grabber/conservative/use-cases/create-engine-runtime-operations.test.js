@@ -268,6 +268,64 @@ nodeTest("composes the full Conservative runtime operations and exposes its publ
   assert.equal(typeof context.getOperatorMarketSnapshots, "function")
 })
 
+
+nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with normalized symbol scopes", async () => {
+  const invalidations = []
+  const context = {
+    invalidateShutdownSafety: (input) => invalidations.push(input),
+    state: {
+      shutdownBuyGate: false,
+      deferredEvaluations: new Set(),
+      registry: {
+        orders: [],
+        getOwnership: () => undefined,
+      },
+    },
+    dependencies: {
+      isStopping: () => true,
+    },
+    pairs: {},
+    getCurrentMarketMetadata: () => undefined,
+    cancelOwnedBuyOrdersForShutdown: async () => ({ ok: true }),
+    reconcileOwnedOrders: async () => ({ ok: true }),
+    cancelAndReconcileRecoverySells: async () => ({ ok: true }),
+    runTransition: async ({ task }) => task(),
+  }
+
+  createShutdownSafetyOperations({ context })
+
+  await context.cancelOwnedBuysForShutdown({ symbol: "DOGEUSDT" })
+  await context.reconcileOwnedOrdersForShutdown({ symbol: "ADAUSDT" })
+  await context.cancelOwnedSellsForShutdown({ symbols: ["LINKUSDT", "ADAUSDT"] })
+  await context.cancelOwnedBuysForShutdown({})
+  await context.reconcileOwnedOrdersForShutdown({})
+  await context.cancelOwnedSellsForShutdown({})
+
+  assert.deepEqual(invalidations, [
+    {
+      symbols: ["DOGEUSDT"],
+      reason: "ALL_OWNED_BUY_CANCELLATION",
+    },
+    {
+      symbols: ["ADAUSDT"],
+      reason: "ALL_OWNED_ORDER_RECONCILIATION",
+    },
+    {
+      symbols: ["LINKUSDT", "ADAUSDT"],
+      reason: "OWNED_SELL_CANCELLATION",
+    },
+    {
+      reason: "ALL_OWNED_BUY_CANCELLATION",
+    },
+    {
+      reason: "ALL_OWNED_ORDER_RECONCILIATION",
+    },
+    {
+      reason: "OWNED_SELL_CANCELLATION",
+    },
+  ])
+})
+
 nodeTest("composes an injected Aggressive stop workflow with strategy-owned state capabilities", () => {
   const calls = []
   const context = {
@@ -302,4 +360,59 @@ nodeTest("composes an injected Aggressive stop workflow with strategy-owned stat
   assert.equal(typeof context.resumeAggressiveMarket, "function")
   assert.equal(context.isAggressiveMarketStopped(), false)
   assert.equal(calls.length, 1, "The bootstrap must compose the injected strategy-owned stop workflow once.")
+})
+
+
+nodeTest("fails closed when configured Aggressive markets have no injected stop capability", () => {
+  const context = {
+    dependencies: {
+      aggressivePairs: {
+        ADAUSDT: {},
+      },
+    },
+  }
+
+  assert.throws(
+    () => createAggressiveStopOperations({ context }),
+    /Configured Aggressive markets require the shared bootstrap to inject the Aggressive stop capability/,
+    "Configured Aggressive markets must never silently omit their stop capability.",
+  )
+})
+
+
+nodeTest("defaults Aggressive market configuration to an empty map when the shared bootstrap omits it", () => {
+  let receivedOptions
+  const workflow = {
+    stopAggressiveMarket: () => ({ ok: true }),
+    resumeAggressiveMarket: () => ({ ok: true }),
+    isAggressiveMarketStopped: () => false,
+  }
+  const context = {
+    dependencies: {
+      createAggressiveStopWorkflow: (options) => {
+        receivedOptions = options
+        return workflow
+      },
+    },
+    aggressiveStoppedMarkets: new Set(),
+    state: {
+      registry: {
+        orders: [],
+        getOwnership: () => undefined,
+      },
+    },
+    runTransition: async ({ task }) => task(),
+    cancelOwnedBuyOrdersForShutdown: async () => ({ ok: true }),
+    reconcileOwnedOrders: async () => ({ ok: true }),
+    evaluateLatest: async () => ({ ok: true }),
+  }
+
+  createAggressiveStopOperations({ context })
+
+  assert.deepEqual(
+    receivedOptions.aggressivePairs,
+    {},
+    "An omitted Aggressive market configuration must be normalized to an empty map.",
+  )
+  assert.equal(context.stopAggressiveMarket, workflow.stopAggressiveMarket)
 })

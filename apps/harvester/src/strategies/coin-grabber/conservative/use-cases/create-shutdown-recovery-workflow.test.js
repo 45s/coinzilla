@@ -68,3 +68,5 @@ nodeTest("reconciles an empty market scope only while stopping", async () => {
   assert.equal(result.ok, true, "An empty requested market scope must reconcile successfully while stopping")
   assert.deepEqual(result.data.reconciledSymbols, [], "No market must be reported as changed when none was requested")
 })
+
+

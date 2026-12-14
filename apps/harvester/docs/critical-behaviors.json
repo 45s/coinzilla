@@ -2370,20 +2370,11 @@
       "id": "SHUTDOWN_PROCESS_OWNERSHIP",
       "title": "Shutdown ordering, process-lock retention and safe release",
       "sourceModules": [
-        "src/index.js",
-        "src/infrastructure/process-lock/acquire-harvester-process-locks.js",
-        "src/infrastructure/process-lock/acquire-harvester-process-lock.js",
-        "src/infrastructure/process/harvester-process-shutdown.js",
-        "src/bootstrap/shutdown/create-shutdown-handler.js",
-        "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js",
-        "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.js",
-        "src/infrastructure/process/create-harvester-process-identity.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
         "src/bootstrap/providers/start-provider-accounts.js",
-        "src/bootstrap/shutdown/create-shutdown-phase-runner.js",
-        "src/bootstrap/shutdown/shutdown-phase-errors.js",
-        "src/bootstrap/shutdown/shutdown-diagnostics.js",
         "src/bootstrap/shutdown/create-shutdown-coordinator.js",
+        "src/bootstrap/shutdown/create-shutdown-handler.js",
+        "src/bootstrap/shutdown/create-shutdown-phase-runner.js",
+        "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.js",
         "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.js",
         "src/bootstrap/shutdown/diagnostics/shutdown-error-summary.js",
         "src/bootstrap/shutdown/diagnostics/shutdown-errors.js",
@@ -2400,8 +2391,20 @@
         "src/bootstrap/shutdown/phases/execute-phase.js",
         "src/bootstrap/shutdown/phases/phase-timeout.js",
         "src/bootstrap/shutdown/phases/track-pending-operation.js",
+        "src/bootstrap/shutdown/shutdown-diagnostics.js",
+        "src/bootstrap/shutdown/shutdown-phase-errors.js",
+        "src/index.js",
+        "src/infrastructure/process-lock/acquire-harvester-process-lock.js",
+        "src/infrastructure/process-lock/acquire-harvester-process-locks.js",
+        "src/infrastructure/process/create-harvester-process-identity.js",
+        "src/infrastructure/process/harvester-process-shutdown.js",
+        "src/shared/application/create-owned-buy-shutdown-workflow.js",
+        "src/shared/application/create-owned-order-shutdown-workflow.js",
+        "src/shared/application/create-owned-sell-shutdown-workflow.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-operations.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-operations.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js"
       ],
       "tests": [
         {
@@ -2742,6 +2745,21 @@
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-operations.test.js",
           "name": "fails closed when Aggressive markets are configured without the injected stop capability",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
+          "name": "cancels an owned open SELL and verifies terminality before shutdown can pass",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
+          "name": "repeats the final sweep when authoritative reconciliation discovers a new owned order",
+          "kind": "integration"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.test.js",
+          "name": "treats cancel-pending and submission-unknown BUY/SELL states as unresolved",
           "kind": "failure"
         }
       ],
@@ -5162,6 +5180,87 @@
           "name": "marks accounting unavailable instead of treating unknown commissions as zero",
           "kind": "failure"
         }
+      ]
+    },
+    {
+      "id": "SHUTDOWN_OWNED_ORDER_TERMINALITY",
+      "title": "Owned-order cancellation, terminal reconciliation and fail-closed shutdown",
+      "sourceModules": [
+        "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.js",
+        "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.js",
+        "src/shared/application/create-owned-buy-shutdown-workflow.js",
+        "src/shared/application/create-owned-order-shutdown-workflow.js",
+        "src/shared/application/create-owned-sell-shutdown-workflow.js",
+        "src/shared/application/create-recovery-sell-cancellation-workflow.js",
+        "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js"
+      ],
+      "integrationRequired": true,
+      "tests": [
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
+          "name": "LINK-like and ADA-like open BUYs remain in the final report without cancellation acknowledgements",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
+          "name": "retains unresolved order identity after an incomplete shutdown and retries it on the next attempt",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
+          "name": "does not let a successful order sweep override a participant that remains unsafe",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.test.js",
+          "name": "returns a participant-specific timeout blocker and aborts its safety signal",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
+          "name": "processes proven-owned SELLs across markets without cancelling unknown-owner orders",
+          "kind": "integration"
+        },
+        {
+          "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
+          "name": "cancels BUYs for every registered strategy owner through owner-scoped workflows",
+          "kind": "integration"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "activates the BUY gate and starts owned BUY cancellation before draining user data",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "invalidates recovery coverage when a late BUY fill races owned SELL cancellation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.test.js",
+          "name": "treats every open or partially filled owned SELL as unsafe at process shutdown",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/application/create-recovery-sell-cancellation-workflow.test.js",
+          "name": "reconciles a filled aggressive grid SELL without completing a Conservative recovery cycle",
+          "kind": "integration"
+        },
+        {
+          "path": "src/shared/application/create-recovery-sell-cancellation-workflow.test.js",
+          "name": "reconciles a filled Legacy Position Reducer SELL without completing a Conservative recovery cycle",
+          "kind": "integration"
+        }
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "A cancellation request or response is not terminal proof; every owned order must be reconciled to FILLED, CANCELED, EXPIRED or REJECTED.",
+        "Only the owning strategy may cancel/reconcile its orders and apply strategy-specific fill accounting; unowned/manual orders are never cancelled.",
+        "New BUY decisions are gated before cancellation. Late and partial fills are drained, reconciled and included in a fresh recovery-coverage proof.",
+        "A failed or timed-out safety participant remains incomplete unless a new authoritative proof after an order-related recovery succeeds; non-order durability failures cannot be cleared by an order sweep.",
+        "The final cross-strategy barrier blocks successful shutdown for every open, pending, unknown or ownership-ambiguous order."
       ]
     }
   ],
@@ -8662,6 +8761,33 @@
     },
     {
       "path": "src/use-cases/ledger/ledger-queries.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/application/create-owned-buy-shutdown-workflow.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/application/create-owned-order-shutdown-workflow.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/application/create-owned-sell-shutdown-workflow.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

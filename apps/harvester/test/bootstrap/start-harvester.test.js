@@ -300,7 +300,26 @@ asset: baseAsset }),
       state.canonicalOrders.set(submitted.brokerOrderId, submitted)
       return toResult({ data: submitted })
     },
-    cancelOrder: async () => toResult({ error: new Error('Unexpected cancellation') }),
+    cancelOrder: async ({ order } = {}) => {
+      const currentOrder = state.canonicalOrders.get(String(order.brokerOrderId)) ?? order
+      const canceledOrder = new CanonicalOrder({
+        clientOrderId: currentOrder.clientOrderId,
+        brokerOrderId: currentOrder.brokerOrderId,
+        market: currentOrder.market,
+        side: currentOrder.side,
+        type: currentOrder.type,
+        limitPrice: currentOrder.limitPrice,
+        originalQuantity: currentOrder.originalQuantity,
+        executedQuantity: currentOrder.executedQuantity,
+        status: "CANCELED",
+        createdAt: currentOrder.createdAt,
+        acknowledgedAt: currentOrder.acknowledgedAt,
+        updatedAt: 2,
+        completedAt: 2,
+      })
+      state.canonicalOrders.set(String(canceledOrder.brokerOrderId), canceledOrder)
+      return toResult({ data: canceledOrder })
+    },
     getOpenOrders: async () => {
       state.openOrderSnapshotCalls += 1
       return toResult({
@@ -525,8 +544,8 @@ function assertOrdinaryTradeShutdown({ context, state, market } = {}) {
   )
   assert.equal(
     state.openOrderSnapshotCalls,
-    5,
-    "the ordinary TRADE scenario must audit open orders at startup, reconcile before BUY cancellation, reconcile after user-data draining, verify after recovery SELL replanning, and capture the final CLOSING order set",
+    8,
+    "the ordinary TRADE scenario must audit startup, pre-cancel and post-drain state, verify recovery SELL replanning, drain after SELL cancellation, complete the owner-wide reconciliation and strategy re-proof, and capture the final CLOSING order set",
   )
   assert.equal(context.portfolio.getPosition({ marketId: market.id }).baseQuantity.amount, '10')
 }

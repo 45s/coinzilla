@@ -1,36 +1,21 @@
 import { toResult } from "@coinzilla/utils"
 import { createConservativeOperatorMarketSnapshotsGetter } from "./create-operator-market-snapshots.js"
 import { createMarketEventOperations } from "./create-market-event-operations.js"
+import { createOwnedOrderShutdownWorkflow } from "../../../../shared/application/create-owned-order-shutdown-workflow.js"
 
-function createShutdownSafetyOperations({ context } = {}) {
-  const {
-    reconcileOwnedOrders,
-    cancelOwnedBuyOrdersForShutdown,
-    reconcileRecoverySellsForShutdown,
-  } = context
-  context.reconcileOwnedOrders = (options = {}) => {
+
+function createShutdownOperation({ context, operation, reason, getScope } = {}) {
+  return (options = {}) => {
     context.invalidateShutdownSafety({
-      ...(typeof options.symbol === "string" ? { symbol: options.symbol } : {}),
-      ...(Array.isArray(options.symbols) ? { symbols: options.symbols } : {}),
-      reason: "OWNED_ORDER_RECONCILIATION",
+      ...getScope(options),
+      reason,
     })
-    return reconcileOwnedOrders(options)
+    return operation(options)
   }
-  context.cancelOwnedBuyOrdersForShutdown = (options = {}) => {
-    context.invalidateShutdownSafety({
-      ...(typeof options.symbol === "string" ? { symbol: options.symbol } : {}),
-      reason: "OWNED_BUY_CANCELLATION",
-    })
-    return cancelOwnedBuyOrdersForShutdown(options)
-  }
-  context.reconcileRecoverySellsForShutdown = (options = {}) => {
-    context.invalidateShutdownSafety({
-      ...(Array.isArray(options.symbols) ? { symbols: options.symbols } : {}),
-      reason: "RECOVERY_SELL_RECONCILIATION",
-    })
-    return reconcileRecoverySellsForShutdown(options)
-  }
-  context.resumeDeferredEvaluations = () => context.runTransition({
+}
+
+function createResumeDeferredEvaluations({ context } = {}) {
+  return () => context.runTransition({
     task: async () => {
       if (context.state.shutdownBuyGate === true) {
         return toResult({
@@ -44,12 +29,91 @@ function createShutdownSafetyOperations({ context } = {}) {
       const results = []
       for (const symbol of [...context.state.deferredEvaluations]) {
         const result = await context.evaluateLatestTransition({ symbol })
-        results.push({ symbol,
-result })
+        results.push({
+          symbol,
+          result,
+        })
       }
-      return toResult({ data: { results } })
+      return toResult({
+        data: {
+          results,
+        },
+      })
     },
   })
+}
+
+function createOwnedOrderShutdownOperations({ context } = {}) {
+  const dependencies = context.dependencies ?? {}
+  return createOwnedOrderShutdownWorkflow({
+    state: context.state,
+    pairs: context.pairs ?? {},
+    isStopping: dependencies.isStopping ?? (() => context.state?.shutdownBuyGate === true),
+    getCurrentMarketMetadata: context.getCurrentMarketMetadata ?? (() => undefined),
+    cancelOwnedBuyOrdersForShutdown: context.cancelOwnedBuyOrdersForShutdown,
+    reconcileOwnedOrders: context.reconcileOwnedOrders,
+    cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
+    runTransition: context.runTransition,
+  })
+}
+
+function createShutdownSafetyOperations({ context } = {}) {
+  const ownedOrderShutdown = createOwnedOrderShutdownOperations({ context })
+  const {
+    cancelOwnedBuysForShutdown,
+    reconcileOwnedOrdersForShutdown,
+    cancelOwnedSellsForShutdown,
+    auditOwnedSellTerminality,
+  } = ownedOrderShutdown
+  const scopeBySymbol = (options) =>
+    typeof options.symbol === "string" ? { symbol: options.symbol } : {}
+  const scopeBySymbols = (options) =>
+    Array.isArray(options.symbols) ? { symbols: options.symbols } : {}
+  const scopeSymbolAsSymbols = (options) =>
+    typeof options.symbol === "string" ? { symbols: [options.symbol] } : {}
+
+  context.reconcileOwnedOrders = createShutdownOperation({
+    context,
+    operation: context.reconcileOwnedOrders,
+    reason: "OWNED_ORDER_RECONCILIATION",
+    getScope: (options) => ({
+      ...scopeBySymbol(options),
+      ...scopeBySymbols(options),
+    }),
+  })
+  context.cancelOwnedBuyOrdersForShutdown = createShutdownOperation({
+    context,
+    operation: context.cancelOwnedBuyOrdersForShutdown,
+    reason: "OWNED_BUY_CANCELLATION",
+    getScope: scopeBySymbol,
+  })
+  context.reconcileRecoverySellsForShutdown = createShutdownOperation({
+    context,
+    operation: context.reconcileRecoverySellsForShutdown,
+    reason: "RECOVERY_SELL_RECONCILIATION",
+    getScope: scopeBySymbols,
+  })
+  context.cancelOwnedBuysForShutdown = createShutdownOperation({
+    context,
+    operation: cancelOwnedBuysForShutdown,
+    reason: "ALL_OWNED_BUY_CANCELLATION",
+    getScope: scopeSymbolAsSymbols,
+  })
+  context.reconcileOwnedOrdersForShutdown = createShutdownOperation({
+    context,
+    operation: reconcileOwnedOrdersForShutdown,
+    reason: "ALL_OWNED_ORDER_RECONCILIATION",
+    getScope: scopeSymbolAsSymbols,
+  })
+  context.cancelOwnedSellsForShutdown = createShutdownOperation({
+    context,
+    operation: cancelOwnedSellsForShutdown,
+    reason: "OWNED_SELL_CANCELLATION",
+    getScope: scopeBySymbols,
+  })
+  context.auditOwnedSellTerminality = (options = {}) =>
+    auditOwnedSellTerminality(options)
+  context.resumeDeferredEvaluations = createResumeDeferredEvaluations({ context })
 }
 
 function createAggressiveStopOperations({ context } = {}) {
@@ -96,4 +160,6 @@ function createConservativeEngineRuntimeOperations({ context } = {}) {
   })
 }
 
-export { createAggressiveStopOperations, createConservativeEngineRuntimeOperations, createShutdownSafetyOperations }
+export { createAggressiveStopOperations,
+  createConservativeEngineRuntimeOperations,
+  createShutdownSafetyOperations }

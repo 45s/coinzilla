@@ -104,7 +104,13 @@ function createShutdownDefaults() {
     bookSubscriptions: [],
     userDataSubscription: {},
     logger: {},
-    getTradingEngine: () => undefined,
+    getTradingEngine: () => ({
+      getOrders: () => [],
+      getOrderOwnership: () => undefined,
+      cancelOwnedBuysForShutdown: async () => ({ ok: true }),
+      cancelOwnedSellsForShutdown: async () => ({ ok: true }),
+      reconcileOwnedOrdersForShutdown: async () => ({ ok: true }),
+    }),
   }
 }
 
@@ -829,9 +835,9 @@ test("drains accepted market work and re-proves safety before stopping user-data
     },
   })
 
-  assert.equal(safetyChecks, 2, "Shutdown must re-prove strategy safety after accepted market work has drained.")
-  assert.ok(calls.indexOf("market-task-drained") < calls.indexOf("wait:2"), "The final strategy proof must observe every accepted market task.")
-  assert.ok(calls.indexOf("wait:2") < calls.indexOf("closing-audit:COMPLETE"), "The CLOSING audit must follow the safety proof for drained market work.")
+  assert.equal(safetyChecks, 4, "Each strategy proof must include the owner-wide terminal-order sweep and its post-sweep re-proof.")
+  assert.ok(calls.indexOf("market-task-drained") < calls.indexOf("wait:3"), "The post-drain strategy proof must observe every accepted market task.")
+  assert.ok(calls.indexOf("wait:4") < calls.indexOf("closing-audit:COMPLETE"), "The CLOSING audit must follow the safety proof for drained market work.")
   assert.ok(calls.indexOf("closing-audit:COMPLETE") < calls.indexOf("market-intake-stop"), "Market subscriptions must remain connected until the CLOSING barrier succeeds.")
   assert.ok(calls.indexOf("market-intake-stop") < calls.indexOf("user-data-stop"), "Market subscriptions must stop before user-data intake.")
   assert.ok(calls.indexOf("user-data-stop") < calls.indexOf("operator-control-stop"), "Operator control must remain available until user-data work is drained.")
@@ -867,7 +873,7 @@ test("keeps user-data and broker services alive when post-market-drain safety ca
     waitUntilSafe: async () => {
       safetyChecks += 1
       calls.push(`wait:${safetyChecks}`)
-      if (safetyChecks === 1) {
+      if (safetyChecks < 3) {
         safe = true
         return { ok: true }
       }
@@ -903,7 +909,7 @@ test("keeps user-data and broker services alive when post-market-drain safety ca
     failure,
   })
 
-  assert.equal(safetyChecks, 2, "Shutdown must repeat the strategy proof after quiescing and draining accepted market work.")
+  assert.equal(safetyChecks, 4, "Shutdown must prove safety before and after the final order sweep and again after quiescing accepted market work.")
   assert.equal(calls.includes("market-intake-stop"), false, "Market subscriptions must remain connected when the post-drain safety proof fails.")
   assert.equal(fixture.state.marketIntakeStopped, false, "Market callback processing must resume when the pre-unsubscribe safety proof fails.")
   assert.equal(calls.includes("user-data-stop"), false, "User-data intake must remain connected when the final market-drain safety proof fails.")
@@ -1018,7 +1024,7 @@ test("allows a new shutdown attempt after an earlier safety failure", async () =
 
   await assert.rejects(fixture.stop())
   await fixture.stop()
-  assert.equal(attempts, 2)
+  assert.equal(attempts, 4)
   assert.equal(fixture.state.status, "STOPPED")
   assert.equal(calls.filter((call) => call === "gate:CONSERVATIVE").length, 1)
 })

@@ -1,4 +1,4 @@
-const DEFAULT_STRATEGY_SHUTDOWN_TIMEOUT_MS = 120_000
+export const DEFAULT_STRATEGY_SHUTDOWN_TIMEOUT_MS = 120_000
 const MAX_STRATEGY_SHUTDOWN_SAFETY_PROOF_ATTEMPTS = 2
 
 function getParticipantSnapshot(participant) {
@@ -24,14 +24,17 @@ function getPendingParticipantWait({ activeParticipantWaits, strategyId, now } =
   if (!pending) {
     return undefined
   }
+  const elapsedMs = Math.max(0, now() - pending.startedAt)
   return Object.freeze({
     strategyId,
-    status: "PENDING",
+    status: pending.timedOut === true || elapsedMs >= pending.timeoutMs
+      ? "TIMED_OUT"
+      : "PENDING",
     operation: "waitUntilSafe",
     pendingOperation: true,
     startedAt: pending.startedAt,
     timeoutMs: pending.timeoutMs,
-    elapsedMs: Math.max(0, now() - pending.startedAt),
+    elapsedMs,
   })
 }
 
@@ -252,10 +255,15 @@ function createParticipantTimeoutPromise({
   now,
   startedAt,
   timeoutState,
+  activeParticipantWaits,
 } = {}) {
   let timeoutHandle
   const promise = new Promise((resolve) => {
     timeoutHandle = setTimeoutFn(() => {
+      const pending = activeParticipantWaits.get(participant.strategyId)
+      if (pending) {
+        pending.timedOut = true
+      }
       const reason = createParticipantTimeoutError({
         participant,
         timeoutMs,
@@ -407,6 +415,7 @@ async function waitForParticipantWithDeadline({
     now,
     startedAt,
     timeoutState,
+    activeParticipantWaits,
   })
   const abort = createParticipantAbortPromise({
     signal,
@@ -621,24 +630,42 @@ function createBeginShutdownHandler({ participants, state, now } = {}) {
     state.beginPromise = operation.promise
     state.beginCompleted = operation.completed
     state.beginError = operation.error ?? null
-    if (!state.beginCompleted) {
-      state.beginPromise.then(
-        () => {
+    const { beginPromise } = state
+    beginPromise.then(
+      () => {
+        if (state.beginPromise === beginPromise) {
           state.beginCompleted = true
-        },
-        (error) => {
-          state.beginCompleted = true
-          state.beginError = error
-        },
-      )
-    }
+        }
+      },
+      () => {
+        if (state.beginPromise === beginPromise) {
+          state.beginPromise = null
+          state.beginCompleted = false
+          state.beginError = null
+        }
+      },
+    )
     state.beginPromise.catch(() => {})
     return state.beginPromise
   }
 }
 
+function resolveParticipantWaitTimeout({ configuredTimeoutMs, requestedTimeoutMs } = {}) {
+  if (requestedTimeoutMs === undefined) {
+    return configuredTimeoutMs
+  }
+  if (!Number.isSafeInteger(requestedTimeoutMs) || requestedTimeoutMs <= 0) {
+    throw new TypeError("Strategy shutdown wait timeoutMs must be a positive safe integer")
+  }
+  return Math.min(configuredTimeoutMs, requestedTimeoutMs)
+}
+
 function createWaitUntilSafeHandler({ participants, state, timeoutMs, setTimeoutFn, clearTimeoutFn, now, beginShutdown } = {}) {
-  return async ({ signal } = {}) => {
+  return async ({ signal, timeoutMs: requestedTimeoutMs } = {}) => {
+    const effectiveTimeoutMs = resolveParticipantWaitTimeout({
+      configuredTimeoutMs: timeoutMs,
+      requestedTimeoutMs,
+    })
     const pendingBegin = beginShutdown()
     if (!state.beginCompleted) {
       await pendingBegin
@@ -649,7 +676,7 @@ function createWaitUntilSafeHandler({ participants, state, timeoutMs, setTimeout
     return waitForStrategyShutdownParticipants({
       participants,
       signal,
-      timeoutMs,
+      timeoutMs: effectiveTimeoutMs,
       setTimeoutFn,
       clearTimeoutFn,
       activeParticipantWaits: state.activeParticipantWaits,
