@@ -643,6 +643,7 @@ nodeTest("preserves symbol and order context when Recovery SELL cycle completion
   const orderFixture = createUnknownRecoverySellerOrderFixture({
     canceledStatus: "FILLED",
     canceledExecutedQuantity: "10",
+    strategyId: "CG_coinGrabber",
   })
   const runtimeFixture = createUnknownRecoverySellerRuntimeFixture({
     orderFixture,
@@ -666,7 +667,7 @@ nodeTest("preserves symbol and order context when Recovery SELL cycle completion
     context: runtimeFixture.context,
     symbol: "ADAUSDT",
     marketId: orderFixture.market.id,
-    strategyId: "RS_recoverySeller",
+    strategyId: "CG_coinGrabber",
     positionId: runtimeFixture.ownership.positionId,
     cycleId: runtimeFixture.ownership.cycleId,
   })
