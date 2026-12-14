@@ -144,11 +144,8 @@ async function copyRegularTreeEntry({
     })
   }
   if (sourceStats.isDirectory()) {
-    await mkdir(destinationPath, {
-      recursive: false,
-      mode: 0o700,
-    })
-    await copyRegularTree({
+    await mkdir(destinationPath, { recursive: false, mode: 0o700 })
+    return copyRegularTree({
       sourceDirectory,
       destinationDirectory,
       relative: relativePath,
@@ -157,7 +154,6 @@ async function copyRegularTreeEntry({
       entryContext,
       onFileCopied,
     })
-    return
   }
   if (sourceStats.isFile()) {
     const copiedSize = await copyRegularFile({
