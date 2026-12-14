@@ -249,26 +249,27 @@ async function proveStrategySafety(context) {
     message: "Strategy shutdown safety could not be proven",
     auditReason: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
   })
-  if (result?.ok === false) {
-    throw result.errors?.[0] ?? new Error("Strategy shutdown safety could not be proven")
+  if (!context.tradingEnabled) {
+    if (result?.ok === false) {
+      throw result.errors?.[0] ?? new Error("Strategy shutdown safety could not be proven")
+    }
+    if (!context.strategyShutdownCoordinator.isSafeToShutdown()) {
+      throw new ShutdownSafetyProofError({
+        code: "STRATEGY_SHUTDOWN_SAFETY_INVALIDATED",
+        message: "At least one strategy invalidated its shutdown safety marker",
+      })
+    }
+    return
   }
-  if (!context.strategyShutdownCoordinator.isSafeToShutdown()) {
-    throw new ShutdownSafetyProofError({
-      code: "STRATEGY_SHUTDOWN_SAFETY_INVALIDATED",
-      message: "At least one strategy invalidated its shutdown safety marker",
-    })
-  }
-  if (context.tradingEnabled) {
-    // Re-sweep after every strategy participant has stopped. This closes the
-    // gap between participant-local market lists and the complete shared order
-    // registry, including orders created by another strategy or a late event.
-    await runFinalOwnedOrderSweep(context)
-    // The sweep invalidates safety markers while mutating/reconciling orders.
-    // Re-prove all participants before the final registry read.
-    await reproveStrategyShutdownSafety(context)
-  }
+
+  // Even if a participant reports unsafe, attempt the complete owner-wide sweep.
+  // The subsequent participant re-proof decides whether the transient failure
+  // was resolved; an unsafe participant can never be hidden by a successful sweep.
+  await runFinalOwnedOrderSweep(context)
+  await reproveStrategyShutdownSafety(context)
   // The shared registry is the final cross-strategy barrier: no owner may leave
   // an active or unknown exchange order behind, and unclassifiable orders fail closed.
   assertNoUnresolvedOwnedOrders(context)
 }
+
 export { proveStrategySafety }
