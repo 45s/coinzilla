@@ -577,15 +577,15 @@ async function reconcileCanceledRecoverySell({ context,
   return undefined
 }
 
-function isConservativeRecoverySell({ context,
-  order } = {}) {
-  const strategyId = context.state.registry.getOwnership({
+function isConservativeRecoverySell({ context, order } = {}) {
+  const ownerStrategyId = context.state.registry.getOwnership({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })?.strategyId
-  return strategyId === undefined ||
-    normalizeStrategyId({ strategyId }) ===
-      normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER })
+  return context.strategyId === undefined ||
+    (typeof ownerStrategyId === "string" &&
+      normalizeStrategyId({ strategyId: ownerStrategyId }) ===
+        normalizeStrategyId({ strategyId: context.strategyId }))
 }
 
 async function completeFilledRecoverySell({ context,
