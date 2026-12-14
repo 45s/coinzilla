@@ -264,3 +264,68 @@ it("reports canonical-fill validation as not-persisted and never attempts the up
   assert.equal(record.persistenceStage, "CANONICALIZE_FILL", "The failure must identify canonical-fill validation")
   assert.equal("errorCode" in record, false, "A pre-persistence validation failure must not use the database failure code")
 })
+
+it("retries one definitely-unsent MongoDB transport failure and persists the same immutable fill", async () => {
+  const { account, event } = createLiveFillFixture()
+  const captured = createLogger()
+  const notSentTransportError = Object.assign(
+    new Error("MongoDB transport is not connected"),
+    { outcomeUnknown: false },
+  )
+  const providerError = Object.assign(
+    new Error("Database provider failed during create", { cause: notSentTransportError }),
+    { code: "DB_PROVIDER_OPERATION_FAILED" },
+  )
+  const attempts = []
+  const { deliver } = createSubscription({
+    accounts: [account],
+    executionRepository: {
+      async upsertExecution(input) {
+        attempts.push(input.fill.id)
+        if (attempts.length === 1) {
+          throw providerError
+        }
+        return { inserted: true }
+      },
+    },
+    logger: captured.logger,
+  })
+
+  await deliver(event)
+
+  assert.equal(attempts.length, 2, "A definitely-unsent transport failure must receive exactly one bounded retry.")
+  assert.equal(attempts[0], event.data.fillId, "The first attempt must use the broker-confirmed execution identity.")
+  assert.equal(attempts[1], event.data.fillId, "The retry must reuse the exact same immutable execution identity.")
+  assert.equal(captured.records.warn[0].persistenceStatus, "retrying", "The retry attempt must be observable.")
+  assert.equal(captured.records.info[0].persistenceStatus, "succeeded", "The recovered upsert must be reported as persisted.")
+})
+
+it("never retries a MongoDB write with an unknown outcome", async () => {
+  const { account, event } = createLiveFillFixture()
+  const captured = createLogger()
+  const ambiguousTransportError = Object.assign(
+    new Error("MongoDB connection closed before command completed"),
+    { outcomeUnknown: true },
+  )
+  const providerError = Object.assign(
+    new Error("Database operation outcome is unknown", { cause: ambiguousTransportError }),
+    { code: "DB_OPERATION_OUTCOME_UNKNOWN" },
+  )
+  let attempts = 0
+  const { deliver } = createSubscription({
+    accounts: [account],
+    executionRepository: {
+      async upsertExecution() {
+        attempts += 1
+        throw providerError
+      },
+    },
+    logger: captured.logger,
+  })
+
+  await deliver(event)
+
+  assert.equal(attempts, 1, "An ambiguous write must never be replayed by the Ledger subscriber.")
+  assert.equal(captured.records.error[0].persistenceStatus, "failed", "The ambiguous outcome must remain explicitly failed/unknown.")
+  assert.equal(captured.records.error[0].errorCode, "DB_OPERATION_OUTCOME_UNKNOWN", "The stable ambiguous-outcome code must be preserved.")
+})
