@@ -220,3 +220,60 @@ test("shared archive verification rejects inventory and checksum mismatches", as
     )
   })
 })
+
+
+test("shared archive tree utilities apply one caller-owned entry exclusion policy", async () => {
+  await withDirectory(async (directory) => {
+    const source = path.join(directory, "source")
+    const destination = path.join(directory, "destination")
+    await mkdir(path.join(source, "production"), { recursive: true })
+    await mkdir(path.join(source, "testnet"), { recursive: true })
+    await mkdir(path.join(source, "nested", "production"), { recursive: true })
+    await writeFile(path.join(source, "production", "private.db"), "must not copy")
+    await writeFile(path.join(source, "testnet", "trades.db"), "safe")
+    await writeFile(path.join(source, "nested", "production", "ordinary.txt"), "nested")
+
+    const includeEntry = ({ relativePath }) => relativePath !== "production"
+    const expectedFiles = ["nested/production/ordinary.txt", "testnet/trades.db"]
+    const expectedBytes = Buffer.byteLength("nested") + Buffer.byteLength("safe")
+
+    assert.deepEqual(
+      await listRegularFiles({ directory: source, includeEntry }),
+      expectedFiles,
+      "tree discovery must omit only entries rejected by the caller policy",
+    )
+    assert.deepEqual(
+      await getTreeSize(source, { includeEntry }),
+      { files: expectedFiles, totalBytes: expectedBytes },
+      "tree sizing must use the same exclusion policy as tree discovery",
+    )
+
+    const copied = []
+    await copyRegularTree({
+      sourceDirectory: source,
+      destinationDirectory: destination,
+      includeEntry,
+      onFileCopied: (entry) => copied.push(entry),
+    })
+    assert.deepEqual(
+      copied.map(({ relativePath }) => relativePath).sort(),
+      expectedFiles,
+      "tree copying must report only files accepted by the shared exclusion policy",
+    )
+    assert.equal(
+      await readFile(path.join(destination, "testnet", "trades.db"), "utf8"),
+      "safe",
+      "included regular files must retain their contents",
+    )
+    assert.equal(
+      await readFile(path.join(destination, "nested", "production", "ordinary.txt"), "utf8"),
+      "nested",
+      "nested entries must remain included when the caller excludes only the root production directory",
+    )
+    await assert.rejects(
+      readFile(path.join(destination, "production", "private.db")),
+      { code: "ENOENT" },
+      "excluded production evidence must not be copied",
+    )
+  })
+})
