@@ -24,14 +24,15 @@ function getPendingParticipantWait({ activeParticipantWaits, strategyId, now } =
   if (!pending) {
     return undefined
   }
+  const elapsedMs = Math.max(0, now() - pending.startedAt)
   return Object.freeze({
     strategyId,
-    status: "PENDING",
+    status: elapsedMs >= pending.timeoutMs ? "TIMED_OUT" : "PENDING",
     operation: "waitUntilSafe",
     pendingOperation: true,
     startedAt: pending.startedAt,
     timeoutMs: pending.timeoutMs,
-    elapsedMs: Math.max(0, now() - pending.startedAt),
+    elapsedMs,
   })
 }
 
