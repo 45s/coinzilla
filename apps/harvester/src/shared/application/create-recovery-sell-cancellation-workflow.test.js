@@ -136,7 +136,8 @@ nodeTest("strategy-scoped pending SELL cancellation normalizes canonical ownersh
 
   assert.equal(result.ok, true)
   assert.equal(result.data.deferred, true)
-  assert.equal(state.replacementIntents.has("ADAUSDT"), true)
+  assert.equal(state.replacementIntents.has("ADAUSDT"), false,
+    "LPR pending SELLs must not mutate Conservative replacement state.")
 })
 
 nodeTest("recovery SELL cancellation fails closed and pauses when the owned order state is unknown", async () => {
@@ -714,7 +715,7 @@ nodeTest("publishes successful completion after a fully filled Recovery SELL is 
     context: runtimeFixture.context,
     symbol: "ADAUSDT",
     marketId: orderFixture.market.id,
-    strategyId: "RS_recoverySeller",
+    strategyId: "CG_coinGrabber",
     positionId: runtimeFixture.ownership.positionId,
     cycleId: runtimeFixture.ownership.cycleId,
   })
@@ -917,7 +918,7 @@ nodeTest("fails closed when terminal FILLED SELL execution cannot be reconciled"
     context: fixture.context,
     symbol: "ADAUSDT",
     marketId: orderFixture.market.id,
-    strategyId: "RS_recoverySeller",
+    strategyId: "CG_coinGrabber",
     positionId: fixture.ownership.positionId,
     cycleId: fixture.ownership.cycleId,
   })
@@ -963,7 +964,7 @@ nodeTest("blocks a fully filled SELL when recovery cycle completion is not eligi
     context: fixture.context,
     symbol: "ADAUSDT",
     marketId: orderFixture.market.id,
-    strategyId: "RS_recoverySeller",
+    strategyId: "CG_coinGrabber",
     positionId: fixture.ownership.positionId,
     cycleId: fixture.ownership.cycleId,
   })
