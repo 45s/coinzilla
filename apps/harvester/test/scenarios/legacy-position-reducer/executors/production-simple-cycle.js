@@ -532,7 +532,7 @@ function createScenarioUserDataEventRuntime({
       lastEvaluation = await evaluateLatestTransition({ symbol })
       return lastEvaluation
     },
-    getOrders: () => accounting.getOrderRegistry().getActiveOrders(),
+    getOrders: () => accounting.getOrderRegistry().orders,
   }
   const handler = createUserDataEventHandler({
     state,
