@@ -20,7 +20,7 @@ The historical `apps/harvester/scripts/recovery-seller-stop.js` path is a thin c
 
 ## Inventory boundary and remaining work
 
-This is an incremental inventory, not a claim that every repository script is a user-facing CLI. The Legacy Position Reducer STOP command is migrated. Other Harvester operational commands and root developer-maintenance commands still require entrypoint-by-entrypoint classification and migration under [issue #1631](https://github.com/45s/coinzilla). Test files, helper modules, generated files, and non-user-invoked tooling are not treated as independent operational CLIs. Record each justified exception before declaring the repository-wide inventory complete.
+This is an incremental inventory, not a claim that every repository script is a user-facing CLI. The Legacy Position Reducer STOP command is migrated. Archive collection/publication commands now use `scripts/cli-identity.js` for exact-checkout commit and worktree resolution while preserving their established application-specific banner prefix; package-qualified banner normalization remains tracked under [issue #1631](https://github.com/45s/coinzilla/issues/1631). Other Harvester operational commands and root developer-maintenance commands still require entrypoint-by-entrypoint classification and migration under that issue. Test files, helper modules, generated files, and non-user-invoked tooling are not treated as independent operational CLIs. Record each justified exception before declaring the repository-wide inventory complete.
 
 ## Verification
 

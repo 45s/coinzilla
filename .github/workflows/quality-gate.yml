@@ -69,10 +69,10 @@ jobs:
         run: node scripts/check-syntax.js
 
       - name: Test strict ESLint policy
-        run: node --test scripts/eslint-policy.test.js scripts/lint-changed.test.js
+        run: node --test scripts/eslint-policy.test.js scripts/lint-changed.test.js scripts/cli-identity.test.js scripts/lib/git/run-git-command.test.js scripts/task-preflight.test.js scripts/task-preflight/html-comments.test.js scripts/lib/markdown/remove-code-examples.test.js
 
       - name: Check agent policy and domain ownership
-        run: node --test scripts/check-agent-policy.test.js && node scripts/check-agent-policy.js
+        run: node --test scripts/check-agent-policy.test.js scripts/javascript-lexer.test.js && node scripts/check-agent-policy.js
 
       - name: Test AST module dependency analysis
         run: pnpm run test:module-dependency-analysis

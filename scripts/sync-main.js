@@ -1,34 +1,26 @@
-import { execFileSync } from 'node:child_process';
+import { runGitCommand } from './lib/git/run-git-command.js';
 
 const expectedBranch = 'main-work';
 const remoteBranch = 'refs/remotes/origin/main';
 
 function runGit({ cwd, args, allowFailure = false }) {
-  try {
-    const stdout = execFileSync('git', args, {
-      cwd,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-    });
-    return {
-      status: 0,
-      stdout: stdout.trim(),
-      stderr: '',
-    };
-  } catch (error) {
-    const result = {
-      status: error.status ?? 1,
-      stdout: error.stdout?.toString().trim() ?? '',
-      stderr: error.stderr?.toString().trim() ?? error.message,
-    };
-    if (allowFailure) {
-      return result;
-    }
-    throw new Error(result.stderr || `git ${args.join(' ')} failed with status ${result.status}`, {
-      cause: error,
-    });
+  const result = runGitCommand({
+    cwd,
+    args,
+    windowsHide: true,
+  });
+  const normalized = {
+    status: result.status,
+    stdout: result.stdout.trim(),
+    stderr: result.stderr.trim(),
+  };
+
+  if (normalized.status === 0 || allowFailure) {
+    return normalized;
   }
+  throw new Error(normalized.stderr || `git ${args.join(' ')} failed with status ${normalized.status}`, {
+    cause: result.error,
+  });
 }
 
 function requireWorktreeRoot() {

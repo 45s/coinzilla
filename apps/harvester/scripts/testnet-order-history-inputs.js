@@ -1,4 +1,5 @@
-const MAX_ORDER_HISTORY_LIMIT = 1000
+import { isValidBinanceSpotSymbol } from "../src/domain/binance-market-symbol.js"
+import { isValidBinanceHistoryLimit, MAX_BINANCE_HISTORY_LIMIT } from "./binance-testnet-history-constraints.js"
 
 function validateOrderId({ orderId, index }) {
   const validStringId = typeof orderId === "string" && /^\d+$/.test(orderId)
@@ -66,8 +67,8 @@ export const normalizeOrderHistory = ({ orders, limit = 20 }) => {
   if (!Array.isArray(orders)) {
     throw new TypeError("Binance order history must be an array")
   }
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_ORDER_HISTORY_LIMIT) {
-    throw new RangeError(`Order history limit must be an integer between 1 and ${MAX_ORDER_HISTORY_LIMIT}`)
+  if (!isValidBinanceHistoryLimit(limit)) {
+    throw new RangeError(`Order history limit must be an integer between 1 and ${MAX_BINANCE_HISTORY_LIMIT}`)
   }
 
   const normalizedOrders = []
@@ -97,13 +98,13 @@ export const parseOrderHistoryArguments = ({ args = [] } = {}) => {
   }
 
   const symbol = String(args[0] ?? "ZROUSDT").toUpperCase()
-  if (!/^[A-Z0-9]{5,20}$/.test(symbol)) {
+  if (!isValidBinanceSpotSymbol(symbol)) {
     throw new TypeError("Symbol must contain 5-20 letters or numbers")
   }
 
   const limit = args[1] === undefined ? 20 : Number(args[1])
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_ORDER_HISTORY_LIMIT) {
-    throw new RangeError(`Limit must be an integer between 1 and ${MAX_ORDER_HISTORY_LIMIT}`)
+  if (!isValidBinanceHistoryLimit(limit)) {
+    throw new RangeError(`Limit must be an integer between 1 and ${MAX_BINANCE_HISTORY_LIMIT}`)
   }
 
   return {

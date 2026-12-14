@@ -1,4 +1,5 @@
-const MAX_TRADE_HISTORY_LIMIT = 1000
+import { isValidBinanceSpotSymbol } from "../src/domain/binance-market-symbol.js"
+import { isValidBinanceHistoryLimit, MAX_BINANCE_HISTORY_LIMIT } from "./binance-testnet-history-constraints.js"
 const TRADE_AMOUNT_FIELDS = ["price", "qty", "quoteQty", "commission"]
 const TRADE_IDENTITY_FIELDS = ["id", "orderId", "time"]
 const DECIMAL_PATTERN = /^(?:0|[1-9]\d*)(?:\.\d+)?$/
@@ -108,7 +109,7 @@ export const normalizeTradeHistory = ({ trades }) => {
 
 const parseTradeHistorySymbol = ({ args }) => {
   const symbol = String(args[0] ?? "DOGEUSDT").toUpperCase()
-  if (!/^[A-Z0-9]{5,20}$/.test(symbol)) {
+  if (!isValidBinanceSpotSymbol(symbol)) {
     throw new TypeError("Symbol must contain 5-20 letters or numbers")
   }
 
@@ -116,9 +117,9 @@ const parseTradeHistorySymbol = ({ args }) => {
 }
 
 const parseTradeHistoryLimit = ({ args }) => {
-  const limit = args[1] === undefined ? MAX_TRADE_HISTORY_LIMIT : Number(args[1])
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_TRADE_HISTORY_LIMIT) {
-    throw new RangeError(`Limit must be an integer between 1 and ${MAX_TRADE_HISTORY_LIMIT}`)
+  const limit = args[1] === undefined ? MAX_BINANCE_HISTORY_LIMIT : Number(args[1])
+  if (!isValidBinanceHistoryLimit(limit)) {
+    throw new RangeError(`Limit must be an integer between 1 and ${MAX_BINANCE_HISTORY_LIMIT}`)
   }
 
   return limit

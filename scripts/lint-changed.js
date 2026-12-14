@@ -1,7 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
+
+import { runGitCommand } from "./lib/git/run-git-command.js";
 
 const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const javascriptExtensions = /\.(?:js|mjs|cjs)$/i;
@@ -22,11 +23,14 @@ const strictRules = {
 };
 
 function runGit({ cwd, args }) {
-  return execFileSync("git", args, {
+  const result = runGitCommand({
     cwd,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
+    args,
   });
+  if (result.error) {
+    throw result.error;
+  }
+  return result.stdout;
 }
 
 /**

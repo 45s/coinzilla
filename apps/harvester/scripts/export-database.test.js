@@ -8,6 +8,7 @@ import test from "node:test"
 import { DatabaseSync } from "node:sqlite"
 import {
   exportDatabase,
+  resolveExporterCommit,
   runDatabaseExport,
 } from "./export-database.js"
 
@@ -243,5 +244,62 @@ test("prints concise usage when the command argument is invalid", () => {
     result.stderr.trim(),
     "Usage: pnpm run db:export <testnet|live>",
     "The CLI must show usage instead of forwarding an invalid value to database resolution.",
+  )
+})
+
+
+test("exporter commit discovery uses the shared Git runner and preserves the short revision format", () => {
+  let gitOptions
+  const commit = resolveExporterCommit({
+    runGit: (options) => {
+      gitOptions = options
+      return {
+        status: 0,
+        stdout: "123456789abc\n",
+        stderr: "",
+        error: null,
+      }
+    },
+  })
+
+  assert.equal(commit, "123456789abc", "successful exporter identity must retain the established 12-character commit display")
+  assert.deepEqual(
+    gitOptions.args,
+    ["rev-parse", "--short=12", "HEAD"],
+    "exporter identity must continue resolving the current checkout's short Git revision",
+  )
+  assert.deepEqual(
+    gitOptions.stdio,
+    ["ignore", "pipe", "ignore"],
+    "exporter identity must keep Git diagnostics out of the export command's terminal output",
+  )
+  assert.equal(
+    path.basename(gitOptions.cwd),
+    "coinzilla",
+    "exporter identity must resolve Git from the repository root",
+  )
+})
+
+test("exporter commit discovery reports unavailable when Git cannot resolve the revision", () => {
+  assert.equal(
+    resolveExporterCommit({
+      runGit: () => ({
+        status: 128,
+        stdout: "",
+        stderr: "not a repository",
+        error: new Error("git failed"),
+      }),
+    }),
+    "unavailable",
+    "a failed Git revision lookup must retain the established unavailable fallback",
+  )
+  assert.equal(
+    resolveExporterCommit({
+      runGit: () => {
+        throw new Error("runner unavailable")
+      },
+    }),
+    "unavailable",
+    "an unexpected Git runner failure must not prevent a read-only database export",
   )
 })

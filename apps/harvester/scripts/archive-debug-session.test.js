@@ -17,10 +17,10 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { gzipSync, gunzipSync } from "node:zlib"
+import { createHarvesterArchiveDirectoryName } from "./archive-metadata.js"
 import {
   assertSourceFileStable,
   copyFileRange,
-  createHarvesterArchiveDirectoryName,
   runHarvesterDebugArchive,
 } from "./archive-debug-session.js"
 
@@ -357,7 +357,8 @@ test("adds _debug to the existing timestamp and archive-ID directory name", () =
   assert.equal(
     createHarvesterArchiveDirectoryName({
       createdAt: CREATED_AT,
-      archiveId: ARCHIVE_ID
+      archiveId: ARCHIVE_ID,
+      suffix: "_debug",
     }),
     "2026-11-24T18-30-00Z_123e4567_debug",
     "Debug archive directory must retain the established timestamp/ID format with the debug suffix",

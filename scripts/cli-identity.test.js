@@ -57,3 +57,15 @@ test("CLI identity explicitly reports unavailable Git metadata", () => {
     "formatted identity must visibly disclose unavailable Git metadata",
   )
 })
+
+test("CLI identity uses the default shell-free Git runner when no executor is injected", () => {
+  const identity = resolveCliIdentity({
+    packageRoot: "/repo/packages/notifiers",
+    repositoryRoot: process.cwd(),
+    scriptName: "telegram:smoke",
+    readFile: () => packageMetadata,
+  })
+
+  assert.match(identity.commitSha, /^[0-9a-f]{40}$/, "default Git execution must resolve the current commit")
+  assert.match(identity.worktree, /^(?:clean|dirty)$/, "default Git execution must resolve worktree state")
+})
