@@ -49,6 +49,36 @@ export function createTradingHistoryFilters(input: {
   return filters;
 }
 
+export function formatTradingHistoryAmountLabel({ resource }: {
+  readonly resource: TradingHistoryResource;
+}): string {
+  if (resource === 'orders') return 'Executed / original';
+  if (resource === 'fills') return 'Base quantity';
+  return 'Fee amount';
+}
+
+export function formatTradingHistoryQuoteAmount({ record }: {
+  readonly record: TradingHistoryRecord;
+}): string {
+  if ('executedQuoteQuantity' in record) return record.executedQuoteQuantity;
+  if ('cumulativeQuoteQuantity' in record) return record.cumulativeQuoteQuantity ?? 'Not recorded';
+  return 'Not recorded';
+}
+
+export function formatTradingHistoryTradeReference({ record }: {
+  readonly record: TradingHistoryRecord;
+}): string {
+  return 'exchangeTradeId' in record && record.exchangeTradeId ? `Trade ID ${record.exchangeTradeId}` : 'Not recorded';
+}
+
+export function formatTradingHistoryOrderReference({ record }: {
+  readonly record: TradingHistoryRecord;
+}): string {
+  if ('exchangeOrderId' in record && record.exchangeOrderId) return `Order ID ${record.exchangeOrderId}`;
+  if ('clientOrderId' in record && record.clientOrderId) return `Client ID ${record.clientOrderId}`;
+  return 'Not recorded';
+}
+
 export function formatTradingHistoryPriceLabel({ resource }: {
   readonly resource: TradingHistoryResource;
 }): string {

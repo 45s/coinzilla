@@ -1,5 +1,6 @@
 <div class="app-shell">
   <main class="main-panel" id="overview">
+    <div class="workspace-header">
     <header class="topbar">
       <a class="brand" href="#overview" aria-label="Coinzilla dashboard home" (click)="selectSection('overview')">
         <span class="brand-mark">C</span>
@@ -108,6 +109,7 @@
         }
       </nav>
     }
+    </div>
     <section class="page-content" [class.page-content-wide]="activePage() === 'scenario-runner' || activePage() === 'github-prs'">
       @if (activePage() === 'overview') {
         <app-overview />

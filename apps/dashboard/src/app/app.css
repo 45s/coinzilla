@@ -184,6 +184,12 @@
   margin-left: 248px;
 }
 
+.workspace-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
 .topbar {
   position: sticky;
   top: 0;
@@ -563,6 +569,9 @@
 }
 
 .topbar {
+  position: relative;
+  top: auto;
+  z-index: auto;
   min-height: 66px;
   justify-content: flex-start;
   gap: 12px;
