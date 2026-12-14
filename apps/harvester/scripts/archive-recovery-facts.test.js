@@ -52,7 +52,7 @@ test("reads the complete ledger and validates its final committed checkpoint", a
   })
 })
 
-test("rejects incomplete or mismatched manifest and fact record counts", async () => {
+test("rejects a checkpoint whose recordCount does not match the fact ledger", async () => {
   await withRecoveryDirectory(
     async (recoveryFactsDirectory) => {
       await assert.rejects(
@@ -62,6 +62,21 @@ test("rejects incomplete or mismatched manifest and fact record counts", async (
       )
     },
     { manifests: [{ sequence: 1, recordCount: 2, lastCommittedDigest: DATA_COMMIT_HASH }] },
+  )
+})
+
+
+test("rejects manifest and fact ledgers with different line counts", async () => {
+  const firstFact = createRecords().fact
+  await withRecoveryDirectory(
+    async (recoveryFactsDirectory) => {
+      await assert.rejects(
+        readRecoveryFactsCheckpoint({ recoveryFactsDirectory }),
+        /matching committed records/,
+        "manifest and fact ledgers with different record counts must not be accepted",
+      )
+    },
+    { facts: [firstFact, { ...firstFact, sequence: 2 }] },
   )
 })
 
