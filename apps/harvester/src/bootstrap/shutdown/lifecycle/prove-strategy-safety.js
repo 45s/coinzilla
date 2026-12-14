@@ -122,9 +122,9 @@ function getReportedUnresolvedOrders({ tradingEngine, failures } = {}) {
     Array.isArray(error?.unresolvedOrders) ? error.unresolvedOrders : [])
   return reports.filter((report) => {
     const currentOrder = orders.find((order) =>
-      (report.clientOrderId &&
-        order.clientOrderId === report.clientOrderId) ||
-      (report.brokerOrderId &&
+      (!report.clientOrderId ||
+        order.clientOrderId === report.clientOrderId) &&
+      (!report.brokerOrderId ||
         order.brokerOrderId === report.brokerOrderId))
     return !currentOrder || !TERMINAL_ORDER_STATUSES.has(currentOrder.status)
   })
