@@ -66,8 +66,6 @@ Shared deterministic broker/runtime fixtures live in `test/bootstrap/start-harve
 
 - [ADR-0009 — Process shutdown requires terminal proof for every Harvester-owned order](./architecture/decisions/0009-shutdown-requires-terminal-owned-orders.md) — cancellation acknowledgement is not terminal proof; all strategy-owned orders must be reconciled before process shutdown can succeed.
 
-
-
 - [Application architecture](architecture.md) and [architecture index](architecture/README.md)
 - [Strategy extensibility architecture discussion](architecture/strategy-extensibility-audit-roadmap.md) — historical pointer only; the owner-approved direction was implemented in merged PRs #1476 and #1515, and issue #1475 is closed. The full discussion is preserved in the dated archive; use the current Harvester and Legacy Position Reducer roadmaps for active priorities.
 - [SQLite integration blueprint](persistence/sqlite-integration-blueprint.md) — historical source-verified design/audit snapshot; current implementation is governed by the Harvester persistence README.
