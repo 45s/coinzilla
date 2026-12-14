@@ -39,11 +39,7 @@ import {
   createTradingHistoryDetailEntries,
   createTradingHistoryFilters,
   formatTradingHistoryAmount,
-  formatTradingHistoryAmountLabel,
   formatTradingHistoryAsset,
-  formatTradingHistoryOrderReference,
-  formatTradingHistoryQuoteAmount,
-  formatTradingHistoryTradeReference,
   formatTradingHistoryPrice,
   formatTradingHistoryPriceLabel,
   formatTradingHistoryReference,
@@ -268,22 +264,6 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
 
   recordStatus(record: TradingHistoryRecord): string {
     return formatTradingHistoryStatus({ record });
-  }
-
-  recordAmountLabel(): string {
-    return formatTradingHistoryAmountLabel({ resource: this.currentResource() });
-  }
-
-  recordQuoteAmount(record: TradingHistoryRecord): string {
-    return formatTradingHistoryQuoteAmount({ record });
-  }
-
-  recordTradeReference(record: TradingHistoryRecord): string {
-    return formatTradingHistoryTradeReference({ record });
-  }
-
-  recordOrderReference(record: TradingHistoryRecord): string {
-    return formatTradingHistoryOrderReference({ record });
   }
 
   recordAmount(record: TradingHistoryRecord): string {

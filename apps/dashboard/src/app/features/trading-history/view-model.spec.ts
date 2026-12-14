@@ -5,7 +5,11 @@ import {
   createTradingHistoryDetailEntries,
   createTradingHistoryFilters,
   formatTradingHistoryAmount,
+  formatTradingHistoryAmountLabel,
   formatTradingHistoryAsset,
+  formatTradingHistoryOrderReference,
+  formatTradingHistoryQuoteAmount,
+  formatTradingHistoryTradeReference,
   formatTradingHistoryPrice,
   formatTradingHistoryPriceLabel,
   formatTradingHistoryReference,
@@ -21,6 +25,7 @@ function record(value: Record<string, unknown>): TradingHistoryRecord {
 describe('trading history view model', () => {
   it('maps resource-specific labels and API filter field names', () => {
     const resources: readonly TradingHistoryResource[] = ['orders', 'fills', 'commissions'];
+    expect(resources.map((resource) => formatTradingHistoryAmountLabel({ resource })), 'Each resource must identify the amount represented in its table.').toEqual(['Executed / original', 'Base quantity', 'Fee amount']);
     expect(resources.map((resource) => formatTradingHistoryPriceLabel({ resource })), 'Each resource must have its correct price-column label.').toEqual([
       'Limit price',
       'Execution price',
@@ -89,6 +94,9 @@ describe('trading history view model', () => {
     });
     expect(formatTradingHistoryReference({ record: fill }), 'Exchange trade IDs must take precedence for fills.').toBe('Trade trade-1');
     expect(formatTradingHistoryAmount({ record: fill }), 'Fill quantity must preserve the source decimal string.').toBe('0.12500000');
+    expect(formatTradingHistoryQuoteAmount({ record: record({ ...fill, executedQuoteQuantity: '8.12500000' }) }), 'Fill quote quantity must preserve the exact persisted decimal string.').toBe('8.12500000');
+    expect(formatTradingHistoryTradeReference({ record: fill }), 'The exchange trade ID must be independently visible.').toBe('Trade ID trade-1');
+    expect(formatTradingHistoryOrderReference({ record: record({ ...fill, exchangeOrderId: 'order-1' }) }), 'The exchange order ID must be independently visible.').toBe('Order ID order-1');
     expect(formatTradingHistoryPrice({ record: fill }), 'Fill price must preserve the source decimal string.').toBe('65000.00000000');
     expect(formatTradingHistoryStatus({ record: fill }), 'Fill status must use the commission status field.').toBe('PAID');
     expect(formatTradingHistoryTimestamp({ record: fill }), 'Fill timestamps must use the exchange execution time when available.').toBe('2026-11-29T10:01:00.000Z');

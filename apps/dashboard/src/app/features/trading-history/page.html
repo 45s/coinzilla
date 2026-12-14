@@ -108,10 +108,9 @@
           <table>
             <thead>
               <tr>
-                <th>Market / reference</th>
+                <th>Market</th>
                 <th>Side</th>
-                <th>{{ recordAmountLabel() }}</th>
-                @if (currentResource() !== 'commissions') { <th>Quote quantity</th> }
+                <th>{{ currentResource() === 'commissions' ? 'Fee amount' : 'Quantity' }}</th>
                 <th>{{ recordPriceLabel() }}</th>
                 <th>{{ recordStatusLabel() }}</th>
                 <th>Observed / exchange time</th>
@@ -123,12 +122,10 @@
                 <tr>
                   <td>
                     <strong>{{ record.symbol }}</strong>
-                    @if (recordTradeReference(record) !== 'Not recorded') { <small>{{ recordTradeReference(record) }}</small> }
-                    @if (recordOrderReference(record) !== 'Not recorded') { <small>{{ recordOrderReference(record) }}</small> }
+                    <small [title]="record.id">{{ recordReference(record) }}</small>
                   </td>
                   <td><span class="side-tag" [class.sell]="record.side === 'SELL'">{{ record.side }}</span></td>
                   <td class="numeric">{{ recordAmount(record) }}</td>
-                  @if (currentResource() !== 'commissions') { <td class="numeric">{{ recordQuoteAmount(record) }}</td> }
                   <td class="numeric">{{ recordPrice(record) }}</td>
                   <td>{{ currentResource() === 'commissions' ? recordAsset(record) : recordStatus(record) }}</td>
                   <td>{{ recordTimestamp(record) }}</td>
