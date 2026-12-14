@@ -570,8 +570,19 @@ async function reconcileCanceledRecoverySell({ context,
   const result = await context.reconcileTerminalOrderFills({
     order,
   })
-  if (!result?.ok) {
-    return result
+  if (result?.ok !== true) {
+    return result?.ok === false
+      ? result
+      : toResult({
+        error: new RecoverySellCancellationError({
+          message: "Terminal Recovery SELL execution reconciliation returned no authoritative success result",
+          code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.TERMINAL_FILL_RECONCILIATION_FAILED,
+          symbol: order.market?.symbol,
+          order,
+          stage: "RECOVERY_SELL_TERMINAL_FILL_RECONCILIATION",
+          operation: "reconcileTerminalOrderFills",
+        }),
+      })
   }
   context.state.reconciledTerminalOrderClientIds.add(order.clientOrderId)
   return undefined
