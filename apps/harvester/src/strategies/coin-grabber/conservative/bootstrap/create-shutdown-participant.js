@@ -715,12 +715,9 @@ function getShutdownBuyEvidenceSignature({ engine, symbol } = {}) {
       typeof engine.getOrderOwnership !== "function") {
     return null
   }
-  const terminalStatuses = new Set(["FILLED", "CANCELED", "EXPIRED", "REJECTED"])
   const evidence = engine.getOrders()
     .filter((order) => {
-      if (order.side !== "BUY" ||
-          order.market?.symbol !== symbol ||
-          terminalStatuses.has(order.status)) {
+      if (order.side !== "BUY" || order.market?.symbol !== symbol) {
         return false
       }
       const ownership = engine.getOrderOwnership({
@@ -825,6 +822,9 @@ async function cancelAndAuditOwnedSells({ engine, symbol } = {}) {
 async function auditOwnedSellCoverageAndTerminality({
   engine,
   symbol,
+  drainUserDataEvents,
+  signal,
+  stageDiagnostics,
   recoverySellCoverageProvenSymbols,
   recoverySellCoverageEvidenceSignatures,
 } = {}) {
@@ -850,6 +850,25 @@ async function auditOwnedSellCoverageAndTerminality({
     engine,
     symbol,
   })
+  if (typeof drainUserDataEvents === "function") {
+    const drained = await awaitWithShutdownSignal({
+      operation: () => drainUserDataEvents({
+        symbol,
+        signal,
+        stageDiagnostics,
+      }),
+      signal,
+    })
+    if (drained?.ok === false) {
+      return {
+        ...drained,
+        data: {
+          ...drained.data,
+          failureStage: "POST_SELL_CANCELLATION_USER_DATA_DRAIN",
+        },
+      }
+    }
+  }
   const finalBuyEvidenceSignature = getShutdownBuyEvidenceSignature({
     engine,
     symbol,
@@ -877,6 +896,7 @@ async function auditRecoverySellCoverage({
   blockers,
   recoverySellCoverageProvenSymbols,
   recoverySellCoverageEvidenceSignatures,
+  drainUserDataEvents,
   signal,
   stageDiagnostics,
 } = {}) {
@@ -900,6 +920,9 @@ async function auditRecoverySellCoverage({
       operation: () => auditOwnedSellCoverageAndTerminality({
         engine,
         symbol,
+        drainUserDataEvents,
+        signal,
+        stageDiagnostics,
         recoverySellCoverageProvenSymbols,
         recoverySellCoverageEvidenceSignatures,
       }),
@@ -1067,6 +1090,7 @@ async function reconcileAndAuditMarketOrders({
     blockers,
     recoverySellCoverageProvenSymbols,
     recoverySellCoverageEvidenceSignatures,
+    drainUserDataEvents,
     signal,
     stageDiagnostics,
   })
