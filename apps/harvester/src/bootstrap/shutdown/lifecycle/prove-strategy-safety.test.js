@@ -381,6 +381,43 @@ test("rejects a safety marker invalidated during the final registry proof", asyn
   )
 })
 
+test("repeats the final sweep when authoritative reconciliation discovers a new owned order", async () => {
+  const orders = []
+  const ownershipByClientId = new Map()
+  const context = createContext({ orders, ownershipByClientId })
+  const discoveredOrder = {
+    clientOrderId: "discovered-during-final-reconcile",
+    brokerOrderId: "exchange-discovered-1",
+    side: "BUY",
+    status: "OPEN",
+    market: { symbol: "LINKUSDT" },
+  }
+  let cancellationCalls = 0
+  let reconciliationCalls = 0
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
+    cancellationCalls += 1
+    for (const order of orders) {
+      order.status = "CANCELED"
+    }
+    return { ok: true }
+  }
+  context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
+    reconciliationCalls += 1
+    if (reconciliationCalls === 1) {
+      orders.push(discoveredOrder)
+      ownershipByClientId.set(discoveredOrder.clientOrderId, {
+        strategyId: "legacy-position-reducer",
+      })
+    }
+    return { ok: true }
+  }
+
+  await assert.doesNotReject(proveStrategySafety(context))
+  assert.equal(cancellationCalls, 2)
+  assert.equal(reconciliationCalls, 2)
+  assert.equal(discoveredOrder.status, "CANCELED")
+})
+
 test("retains unresolved order identity after an incomplete shutdown and retries it on the next attempt", async () => {
   const fixture = createRetryShutdownFixture()
   const { context, order } = fixture
