@@ -715,7 +715,7 @@ async function createLedgerPreparationFailure({
  * unavailable, Ledger endpoints report the exact unavailable state while
  * existing trading runtime and persistence continue independently.
  */
-function createAndConnectLedgerDatabase({ provider, createDatabaseFactory, lifecycle }) {
+async function createAndConnectLedgerDatabase({ provider, createDatabaseFactory, lifecycle }) {
   const database = createDatabaseFactory({ provider })
   lifecycle.register({
     name: "ledger-database",
@@ -725,7 +725,8 @@ function createAndConnectLedgerDatabase({ provider, createDatabaseFactory, lifec
       }
     },
   })
-  return database.connect().then(() => database)
+  await database.connect()
+  return database
 }
 
 async function prepareConfiguredLedgerPersistence({
