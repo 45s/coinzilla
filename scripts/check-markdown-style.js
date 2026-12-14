@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import process from "node:process"
 
@@ -8,6 +7,7 @@ import {
   isTemplateHeadingExempt as isTemplateHeadingPathExempt,
 } from "./markdown-path-policy.js"
 import { collectMarkdownStyleBaseline } from "./markdown-style-baseline.js"
+import { runGitCommand } from "./lib/git/run-git-command.js"
 
 export {
   classifyMarkdownPath,
@@ -312,9 +312,9 @@ export function checkChangedMarkdownStyle(baseSha) {
     throw new TypeError("A 40-character PR base commit SHA is required")
   }
 
-  const diffText = execFileSync(
-    "git",
-    [
+  const gitResult = runGitCommand({
+    cwd: repositoryRoot,
+    args: [
       "diff",
       "--unified=2",
       "--no-ext-diff",
@@ -326,12 +326,12 @@ export function checkChangedMarkdownStyle(baseSha) {
       "*.md",
       "*.mdx",
     ],
-    {
-      cwd: repositoryRoot,
-      encoding: "utf8",
-      maxBuffer: GIT_DIFF_MAX_BUFFER_BYTES,
-    },
-  )
+    maxBuffer: GIT_DIFF_MAX_BUFFER_BYTES,
+  })
+  if (gitResult.error) {
+    throw gitResult.error
+  }
+  const diffText = gitResult.stdout
   const changesByPath = parseChangedMarkdownDiff(diffText)
   const discoveredDocuments = findMarkdownDocuments(repositoryRoot)
   const changedDocuments = discoveredDocuments.filter(({ path }) =>
