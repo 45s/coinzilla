@@ -121,6 +121,15 @@ function describeErrorChain(error) {
   return Object.freeze(chain)
 }
 
+function describeProcessError(error) {
+  const [description] = describeErrorChain(error)
+  return description ?? {
+    name: "Error",
+    code: null,
+    message: "Unknown Ledger provider error",
+  }
+}
+
 function logHealthFailure({ logger, error, operation, databaseName, latencyMs, providerName = "mongodb" } = {}) {
   try {
     logger?.error?.({
@@ -389,7 +398,87 @@ async function readLedgerCollectionPresence({ database, deadline, onOperation } 
   return Object.freeze(Object.fromEntries(collections))
 }
 
-function createStorageStatusReader({ database, databaseName, timeoutMs, logger, providerName = "mongodb", persistenceComposition, required = false } = {}) {
+function createConnectedStorageStatus({
+  persistenceComposition,
+  providerName,
+  required,
+  databaseName,
+  checkedAt,
+  latencyMs,
+  collections,
+}) {
+  const health = persistenceComposition?.reportHealth("ledger", {
+    state: "connected",
+    checkedAt,
+    latencyMs,
+    databaseName,
+    collections,
+  }) ?? createPersistenceHealthStatus({
+    profile: "ledger",
+    provider: providerName,
+    required,
+    state: "connected",
+    checkedAt,
+    latencyMs,
+    databaseName,
+    collections,
+  })
+  return Object.freeze({
+    ...health,
+    configured: true,
+    databaseName,
+    checkedAt,
+    latencyMs,
+    collections,
+    errorCode: null,
+  })
+}
+
+function createUnavailableStorageStatus({
+  persistenceComposition,
+  providerName,
+  required,
+  databaseName,
+  checkedAt,
+  latencyMs,
+}) {
+  const errorCode = `LEDGER_${providerName.toUpperCase()}_HEALTH_CHECK_FAILED`
+  const health = persistenceComposition?.reportHealth("ledger", {
+    state: "unavailable",
+    code: errorCode,
+    checkedAt,
+    latencyMs,
+    databaseName,
+  }) ?? createPersistenceHealthStatus({
+    profile: "ledger",
+    provider: providerName,
+    required,
+    state: "unavailable",
+    code: errorCode,
+    checkedAt,
+    latencyMs,
+    databaseName,
+  })
+  return Object.freeze({
+    ...health,
+    configured: true,
+    databaseName,
+    checkedAt,
+    latencyMs,
+    collections: null,
+    errorCode,
+  })
+}
+
+function createStorageStatusReader({
+  database,
+  databaseName,
+  timeoutMs,
+  logger,
+  providerName = "mongodb",
+  persistenceComposition,
+  required = false,
+} = {}) {
   return async function getStorageStatus() {
     const checkedAt = new Date().toISOString()
     const startedAt = Date.now()
@@ -412,76 +501,191 @@ function createStorageStatusReader({ database, databaseName, timeoutMs, logger, 
         },
       })
       const latencyMs = Date.now() - startedAt
-      logHealthSuccess({
-        logger,
-        databaseName,
-        latencyMs,
-        collections,
+      logHealthSuccess({ logger, databaseName, latencyMs, collections, providerName })
+      return createConnectedStorageStatus({
+        persistenceComposition,
         providerName,
-      })
-      const health = persistenceComposition?.reportHealth("ledger", {
-        state: "connected",
-        checkedAt,
-        latencyMs,
-        databaseName,
-        collections,
-      }) ?? createPersistenceHealthStatus({
-        profile: "ledger",
-        provider: providerName,
         required,
-        state: "connected",
-        checkedAt,
-        latencyMs,
-        databaseName,
-        collections,
-      })
-      return Object.freeze({
-        ...health,
-        configured: true,
         databaseName,
         checkedAt,
         latencyMs,
         collections,
-        errorCode: null,
       })
     } catch (error) {
       const latencyMs = Date.now() - startedAt
-      logHealthFailure({
-        logger,
-        error,
-        operation,
-        databaseName,
-        latencyMs,
+      logHealthFailure({ logger, error, operation, databaseName, latencyMs, providerName })
+      return createUnavailableStorageStatus({
+        persistenceComposition,
         providerName,
-      })
-      const errorCode = `LEDGER_${providerName.toUpperCase()}_HEALTH_CHECK_FAILED`
-      const health = persistenceComposition?.reportHealth("ledger", {
-        state: "unavailable",
-        code: errorCode,
-        checkedAt,
-        latencyMs,
-        databaseName,
-      }) ?? createPersistenceHealthStatus({
-        profile: "ledger",
-        provider: providerName,
         required,
-        state: "unavailable",
-        code: errorCode,
-        checkedAt,
-        latencyMs,
-        databaseName,
-      })
-      return Object.freeze({
-        ...health,
-        configured: true,
         databaseName,
         checkedAt,
         latencyMs,
-        collections: null,
-        errorCode,
       })
     }
   }
+}
+
+function createLedgerProviderFactory({ persistenceComposition, profile }) {
+  return persistenceComposition?.createProvider
+    ?? ((input) => createHarvesterPersistenceProvider({
+      ...input,
+      profile,
+    }))
+}
+
+async function resolveLedgerProvider({
+  profile,
+  providerName,
+  env,
+  tradingMode,
+  persistenceComposition,
+  createMongoProviderFactory,
+  createSqliteProviderFactory,
+}) {
+  const providerFactory = createLedgerProviderFactory({
+    persistenceComposition,
+    profile,
+  })
+  if (providerName === "mongodb") {
+    const uri = env.HARVESTER_LEDGER_MONGODB_URI
+    if (typeof uri !== "string" || uri.trim() === "") {
+      return {
+        unavailable: unavailable({
+          code: "LEDGER_MONGODB_NOT_CONFIGURED",
+          state: "not_configured",
+          providerName,
+          persistenceComposition,
+          required: profile.required,
+        }),
+      }
+    }
+    const databaseName = env.HARVESTER_LEDGER_MONGODB_DATABASE ?? "coinzilla_ledger"
+    return {
+      provider: providerFactory({
+        profileName: "ledger",
+        factories: {
+          mongodb: () => createMongoProviderFactory({ uri, databaseName }),
+        },
+      }),
+      databaseName,
+    }
+  }
+  if (providerName === "sqlite") {
+    if (tradingMode !== "testnet" && tradingMode !== "live") {
+      throw Object.assign(
+        new TypeError("TRADING_MODE must be explicitly testnet or live for Ledger SQLite persistence"),
+        { code: "LEDGER_SQLITE_TRADING_MODE_INVALID" },
+      )
+    }
+    const filename = await resolveLedgerSqliteFilename({ tradingMode, env })
+    return {
+      provider: providerFactory({
+        profileName: "ledger",
+        factories: {
+          sqlite: () => createSqliteProviderFactory({ filename, timeout: 5_000 }),
+        },
+      }),
+      databaseName: basename(filename),
+    }
+  }
+  throw Object.assign(
+    new TypeError(`Unsupported Ledger persistence provider: ${providerName}`),
+    { code: "HARVESTER_PERSISTENCE_PROVIDER_UNSUPPORTED" },
+  )
+}
+
+function createLedgerPersistenceResources({
+  database,
+  databaseName,
+  providerName,
+  healthCheckTimeoutMs,
+  logger,
+  persistenceComposition,
+  required,
+  lifecycle,
+}) {
+  const executionRepository = assertLedgerExecutionRepository({
+    repository: createLedgerExecutionRepository({ database }),
+  })
+  const repositories = createLedgerHistoryRepositories({ database })
+  const orderRepository = assertLedgerOrderHistoryRepository({
+    repository: repositories.orderRepository,
+  })
+  const cursorRepository = assertLedgerHistoryCursorRepository({
+    repository: repositories.cursorRepository,
+  })
+  const getStorageStatus = createStorageStatusReader({
+    database,
+    databaseName,
+    timeoutMs: healthCheckTimeoutMs,
+    logger,
+    providerName,
+    persistenceComposition,
+    required,
+  })
+  const health = persistenceComposition?.reportHealth("ledger", {
+    state: "initializing",
+    databaseName,
+  }) ?? createPersistenceHealthStatus({
+    profile: "ledger",
+    provider: providerName,
+    required,
+    state: "initializing",
+    databaseName,
+  })
+  return Object.freeze({
+    available: true,
+    provider: providerName,
+    state: health.state,
+    health,
+    executionRepository,
+    orderRepository,
+    cursorRepository,
+    getStorageStatus,
+    close: async () => {
+      const errors = await lifecycle.closeAll()
+      if (errors.length > 0) {
+        throw new AggregateError(errors, "Ledger persistence cleanup failed")
+      }
+    },
+  })
+}
+
+async function createLedgerPreparationFailure({
+  error,
+  lifecycle,
+  logger,
+  providerName,
+  databaseName,
+  profile,
+  persistenceComposition,
+}) {
+  const cleanupErrors = await lifecycle.closeAll()
+  for (const cleanupError of cleanupErrors) {
+    logger?.error?.({
+      message: "Ledger persistence cleanup failed after provider preparation error.",
+      component: "ledger-persistence",
+      stage: "PREPARATION_CLEANUP",
+      error: describeProcessError(cleanupError),
+    })
+  }
+  const hasStableCode = typeof error?.code === "string"
+    && (error.code.startsWith("LEDGER_") || error.code.startsWith("HARVESTER_PERSISTENCE_"))
+  const stableCode = hasStableCode
+    ? error.code
+    : `LEDGER_${providerName.toUpperCase()}_UNAVAILABLE`
+  const isMisconfigured = error?.code === "LEDGER_SQLITE_TRADING_MODE_INVALID"
+    || error?.code?.startsWith("HARVESTER_PERSISTENCE_")
+  return unavailable({
+    code: stableCode,
+    state: isMisconfigured ? "misconfigured" : "initialization_failed",
+    databaseName: databaseName ?? null,
+    cause: error,
+    providerName,
+    persistenceComposition,
+    required: profile.required,
+  })
 }
 
 /**
@@ -505,82 +709,34 @@ export async function prepareLedgerPersistence({
   const profile = persistenceComposition?.profiles.ledger
     ?? persistenceConfig?.ledger
     ?? resolveHarvesterPersistenceConfig({ env }).ledger
+  const providerName = profile.provider
   if (!profile.enabled) {
     return unavailable({
       code: "LEDGER_PERSISTENCE_DISABLED",
       state: "disabled",
-      providerName: profile.provider,
+      providerName,
       persistenceComposition,
       required: profile.required,
     })
   }
 
-  const providerName = profile.provider
-  let databaseName
-  let database
   const lifecycle = createPersistenceLifecycle()
+  let databaseName
   try {
-    let provider
-    if (providerName === "mongodb") {
-      const uri = env.HARVESTER_LEDGER_MONGODB_URI
-      if (typeof uri !== "string" || uri.trim() === "") {
-        return unavailable({
-          code: "LEDGER_MONGODB_NOT_CONFIGURED",
-          state: "not_configured",
-          providerName,
-          persistenceComposition,
-          required: profile.required,
-        })
-      }
-      databaseName = env.HARVESTER_LEDGER_MONGODB_DATABASE ?? "coinzilla_ledger"
-      const providerFactory = persistenceComposition?.createProvider
-        ?? ((input) => createHarvesterPersistenceProvider({
-          ...input,
-          profile,
-        }))
-      provider = providerFactory({
-        profileName: "ledger",
-        factories: {
-          mongodb: () => createMongoProviderFactory({
-            uri,
-            databaseName,
-          }),
-        },
-      })
-    } else if (providerName === "sqlite") {
-      if (tradingMode !== "testnet" && tradingMode !== "live") {
-        throw Object.assign(
-          new TypeError("TRADING_MODE must be explicitly testnet or live for Ledger SQLite persistence"),
-          { code: "LEDGER_SQLITE_TRADING_MODE_INVALID" },
-        )
-      }
-      const filename = await resolveLedgerSqliteFilename({
-        tradingMode,
-        env,
-      })
-      databaseName = basename(filename)
-      const providerFactory = persistenceComposition?.createProvider
-        ?? ((input) => createHarvesterPersistenceProvider({
-          ...input,
-          profile,
-        }))
-      provider = providerFactory({
-        profileName: "ledger",
-        factories: {
-          sqlite: () => createSqliteProviderFactory({
-            filename,
-            timeout: 5_000,
-          }),
-        },
-      })
-    } else {
-      throw Object.assign(
-        new TypeError(`Unsupported Ledger persistence provider: ${providerName}`),
-        { code: "HARVESTER_PERSISTENCE_PROVIDER_UNSUPPORTED" },
-      )
+    const resolvedProvider = await resolveLedgerProvider({
+      profile,
+      providerName,
+      env,
+      tradingMode,
+      persistenceComposition,
+      createMongoProviderFactory,
+      createSqliteProviderFactory,
+    })
+    if (resolvedProvider.unavailable) {
+      return resolvedProvider.unavailable
     }
-
-    database = createDatabaseFactory({ provider })
+    databaseName = resolvedProvider.databaseName
+    const database = createDatabaseFactory({ provider: resolvedProvider.provider })
     lifecycle.register({
       name: "ledger-database",
       close: async () => {
@@ -590,77 +746,25 @@ export async function prepareLedgerPersistence({
       },
     })
     await database.connect()
-    const executionRepository = assertLedgerExecutionRepository({
-      repository: createLedgerExecutionRepository({ database }),
-    })
-    const repositories = createLedgerHistoryRepositories({ database })
-    const orderRepository = assertLedgerOrderHistoryRepository({
-      repository: repositories.orderRepository,
-    })
-    const cursorRepository = assertLedgerHistoryCursorRepository({
-      repository: repositories.cursorRepository,
-    })
-    const getStorageStatus = createStorageStatusReader({
+    return createLedgerPersistenceResources({
       database,
       databaseName,
-      timeoutMs: healthCheckTimeoutMs,
-      logger,
       providerName,
+      healthCheckTimeoutMs,
+      logger,
       persistenceComposition,
       required: profile.required,
-    })
-    const health = persistenceComposition?.reportHealth("ledger", {
-      state: "initializing",
-      databaseName,
-    }) ?? createPersistenceHealthStatus({
-      profile: "ledger",
-      provider: providerName,
-      required: profile.required,
-      state: "initializing",
-      databaseName,
-    })
-    return Object.freeze({
-      available: true,
-      provider: providerName,
-      state: health.state,
-      health,
-      executionRepository,
-      orderRepository,
-      cursorRepository,
-      getStorageStatus,
-      close: async () => {
-        const errors = await lifecycle.closeAll()
-        if (errors.length > 0) {
-          throw new AggregateError(errors, "Ledger persistence cleanup failed")
-        }
-      },
+      lifecycle,
     })
   } catch (error) {
-    const cleanupErrors = await lifecycle.closeAll()
-    for (const cleanupError of cleanupErrors) {
-      logger?.error?.({
-        message: "Ledger persistence cleanup failed after provider preparation error.",
-        component: "ledger-persistence",
-        stage: "PREPARATION_CLEANUP",
-        error: describeProcessError(cleanupError),
-      })
-    }
-    const stableCode = typeof error?.code === "string" &&
-      (error.code.startsWith("LEDGER_") || error.code.startsWith("HARVESTER_PERSISTENCE_"))
-      ? error.code
-      : `LEDGER_${providerName.toUpperCase()}_UNAVAILABLE`
-    const failureState = error?.code === "LEDGER_SQLITE_TRADING_MODE_INVALID"
-      || error?.code?.startsWith("HARVESTER_PERSISTENCE_")
-      ? "misconfigured"
-      : "initialization_failed"
-    return unavailable({
-      code: stableCode,
-      state: failureState,
-      databaseName: databaseName ?? null,
-      cause: error,
+    return createLedgerPreparationFailure({
+      error,
+      lifecycle,
+      logger,
       providerName,
+      databaseName,
+      profile,
       persistenceComposition,
-      required: profile.required,
     })
   }
 }

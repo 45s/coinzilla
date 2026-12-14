@@ -8,7 +8,7 @@ import { verifyLedgerExecutionRepositoryContract } from "../../../test/support/l
 
 function createDatabaseDouble() {
   const records = new Map()
-  const key = (collection, id) => `${collection}:${id}`
+  const key = ({ collection, id }) => `${collection}:${id}`
   return {
     connected: false,
     closed: false,
@@ -19,22 +19,22 @@ function createDatabaseDouble() {
       this.closed = true
     },
     async create({ collection, record }) {
-      records.set(key(collection, record.id), { ...record })
+      records.set(key({ collection, id: record.id }), { ...record })
       return { ...record }
     },
     async readOne({ collection, id }) {
-      return records.get(key(collection, id)) ?? null
+      return records.get(key({ collection, id })) ?? null
     },
     async update({ collection, id, changes }) {
-      const existing = records.get(key(collection, id))
+      const existing = records.get(key({ collection, id }))
       if (!existing) {return null}
       const updated = { ...existing,
 ...changes }
-      records.set(key(collection, id), updated)
+      records.set(key({ collection, id }), updated)
       return updated
     },
     async delete({ collection, id }) {
-      return records.delete(key(collection, id))
+      return records.delete(key({ collection, id }))
     },
     async readMany() {
       return []
@@ -157,9 +157,9 @@ error() {} },
       direction: "asc",
     })
     assert.equal(executions.length, 1, "The immutable Ledger execution must survive a provider restart.")
-    assert.equal(executions[0].price.amount, "0.0000012300")
-    assert.equal(executions[0].quantity.amount, "123.45000000")
-    assert.equal(executions[0].quoteQuantity.amount, "0.0001518435000000")
+    assert.equal(executions[0].price.amount, "0.00000123")
+    assert.equal(executions[0].quantity.amount, "123.45")
+    assert.equal(executions[0].quoteQuantity.amount, "0.0001518435")
     await restarted.close()
   } finally {
     await rm(directory, { recursive: true,

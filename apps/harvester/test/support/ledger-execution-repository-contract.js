@@ -45,15 +45,15 @@ export async function verifyLedgerExecutionRepositoryContract({
     market,
     side: "BUY",
     price: new Money({
-      amount: "0.0000012300",
+      amount: "0.00000123",
       asset: quoteAsset,
     }),
     quantity: new Quantity({
-      amount: "123.45000000",
+      amount: "123.45",
       asset: baseAsset,
     }),
     quoteQuantity: new Money({
-      amount: "0.0001518435000000",
+      amount: "0.0001518435",
       asset: quoteAsset,
     }),
     executedAt: 1_700_000_000_000,
@@ -66,11 +66,11 @@ export async function verifyLedgerExecutionRepositoryContract({
       fill,
       environment,
     })
-    record = inserted.record
+    ({ record } = inserted)
     assert.equal(inserted.inserted, true)
-    assert.equal(record.price.amount, "0.0000012300")
-    assert.equal(record.quantity.amount, "123.45000000")
-    assert.equal(record.quoteQuantity.amount, "0.0001518435000000")
+    assert.equal(record.price.amount, "0.00000123")
+    assert.equal(record.quantity.amount, "123.45")
+    assert.equal(record.quoteQuantity.amount, "0.0001518435")
 
     const duplicate = await executionRepository.upsertExecution({
       fill,

@@ -25,7 +25,8 @@ const DEFAULT_PROFILES = Object.freeze({
  * Describe invalid persistence provider configuration with a stable safe code.
  */
 export class PersistenceConfigurationError extends TypeError {
-  constructor(message, { code, profile } = {}) {
+  constructor(message, ...options) {
+    const { code, profile } = options[0] ?? {}
     super(message)
     this.name = "PersistenceConfigurationError"
     this.code = code ?? "HARVESTER_PERSISTENCE_CONFIGURATION_INVALID"

@@ -39,6 +39,7 @@ function createDependencies({ synchronizeAccountHistoryUseCase } = {}) {
       return input.status
     },
     getSyncStatus: async () => null,
+    listExecutions: async () => [],
   }
   const orderRepository = {
     upsertHistorical: async () => null,

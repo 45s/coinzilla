@@ -27,7 +27,7 @@ async function collectJavaScriptFiles(directory) {
   return files
 }
 
-async function assertNoInfrastructurePersistenceImports(directory, layer) {
+async function assertNoInfrastructurePersistenceImports({ directory, layer }) {
   const files = await collectJavaScriptFiles(directory)
   for (const file of files) {
     const source = await readFile(file, "utf8")
@@ -42,16 +42,16 @@ async function assertNoInfrastructurePersistenceImports(directory, layer) {
 }
 
 it("keeps Domain independent from database providers and persistence infrastructure", async () => {
-  await assertNoInfrastructurePersistenceImports(join(sourceRoot, "domain"), "Domain")
+  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "domain"), layer: "Domain" })
 })
 
 it("keeps Application use cases and ports independent from database providers", async () => {
-  await assertNoInfrastructurePersistenceImports(join(sourceRoot, "application"), "Application")
-  await assertNoInfrastructurePersistenceImports(join(sourceRoot, "use-cases"), "Application use cases")
+  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "application"), layer: "Application" })
+  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "use-cases"), layer: "Application use cases" })
 })
 
 it("keeps strategies independent from database providers and persistence infrastructure", async () => {
-  await assertNoInfrastructurePersistenceImports(join(sourceRoot, "strategies"), "Strategies")
+  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "strategies"), layer: "Strategies" })
 })
 
 it("keeps provider construction inside the persistence infrastructure boundary", async () => {

@@ -66,6 +66,7 @@ async function closeDatabase({ database, logger, stage } = {}) {
  */
 export async function closeHarvesterPersistence({
   observer,
+  legacyObserver,
   relationalOrderObserver,
   fillObserver,
   runtimeErrorObserver,
@@ -117,7 +118,7 @@ export async function closeHarvesterPersistence({
   lifecycle.register({
     name: "legacy-order-observer",
     close: () => closeObserver({
-      observer,
+      observer: legacyObserver ?? observer,
       logger,
       stage: "legacy-observer-close",
     }),

@@ -43,7 +43,7 @@ function createDatabase(initial = {}, onCreate) {
       return structuredClone(record)
     },
     replace({ collection, record }) {
-      records.set(\`\${collection}:\${record.id}\`, structuredClone(record))
+      records.set(`${collection}:${record.id}`, structuredClone(record))
     },
   }
 }

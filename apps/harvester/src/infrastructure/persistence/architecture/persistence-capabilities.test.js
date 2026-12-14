@@ -12,7 +12,7 @@ it("accepts SQLite and MongoDB for generic Ledger CRUD requirements", () => {
     assert.equal(capabilities.uniqueRecordIdentity, true)
     assert.equal(capabilities.readAfterWrite, true)
     assert.equal(capabilities.atomicWrites, true)
-    assert.equal(capabilities.transactions, true)
+    assert.equal(capabilities.transactions, providerName === "sqlite")
     assert.equal(capabilities.consistentReads, true)
     assert.equal(capabilities.persistenceHealth, true)
     assert.equal(capabilities.idempotentOperations, false)

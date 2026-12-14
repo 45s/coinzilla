@@ -200,6 +200,53 @@ async function resolveConfiguredProviderResources({
   })
 }
 
+function resolveOperationalStateHealthState({ store, required }) {
+  if (store) {
+    return "connected"
+  }
+  return required ? "unavailable" : "not_required"
+}
+
+async function initializeOperationalStateResources({
+  resources,
+  env,
+  processIdentity,
+  createOperationalStateStore,
+  operationalStateRequired,
+}) {
+  try {
+    resources.operationalStateStore = await resources.persistenceComposition.initializeOnce(
+      "operationalState",
+      () => prepareProcessOperationalStateStore({
+        appConfig: resources.appConfig,
+        env,
+        runtimeSessionId: processIdentity.runtimeSessionId,
+        createOperationalStateStore,
+      }),
+    )
+  } catch (error) {
+    const misconfigured = typeof error?.code === "string"
+      && error.code.startsWith("HARVESTER_PERSISTENCE_")
+    resources.persistenceComposition.reportHealth("operationalState", {
+      state: misconfigured ? "misconfigured" : "initialization_failed",
+      code: misconfigured
+        ? error.code
+        : "HARVESTER_OPERATIONAL_STATE_INITIALIZATION_FAILED",
+    })
+    throw error
+  }
+  const operationalStateHealth = resources.persistenceComposition.reportHealth(
+    "operationalState",
+    {
+      state: resolveOperationalStateHealthState({
+        store: resources.operationalStateStore,
+        required: operationalStateRequired,
+      }),
+    },
+  )
+  assertRequiredPersistenceReady({ status: operationalStateHealth })
+}
+
 async function acquireProcessStartupResources({ options, resources, processStartedDataResult } = {}) {
   const {
     createEventBus,
@@ -231,37 +278,12 @@ async function acquireProcessStartupResources({ options, resources, processStart
     acquireProcessLock,
     logger,
   })
-  try {
-    resources.operationalStateStore = await resources.persistenceComposition.initializeOnce(
-      "operationalState",
-      () => prepareProcessOperationalStateStore({
-        appConfig: resources.appConfig,
-        env,
-        runtimeSessionId: processIdentity.runtimeSessionId,
-        createOperationalStateStore,
-      }),
-    )
-  } catch (error) {
-    const misconfigured = typeof error?.code === "string"
-      && error.code.startsWith("HARVESTER_PERSISTENCE_")
-    resources.persistenceComposition.reportHealth("operationalState", {
-      state: misconfigured ? "misconfigured" : "initialization_failed",
-      code: misconfigured
-        ? error.code
-        : "HARVESTER_OPERATIONAL_STATE_INITIALIZATION_FAILED",
-    })
-    throw error
-  }
-  const operationalStateHealth = resources.persistenceComposition.reportHealth(
-    "operationalState",
-    {
-      state: resources.operationalStateStore
-        ? "connected"
-        : operationalStateRequired ? "unavailable" : "not_required",
-    },
-  )
-  assertRequiredPersistenceReady({
-    status: operationalStateHealth,
+  await initializeOperationalStateResources({
+    resources,
+    env,
+    processIdentity,
+    createOperationalStateStore,
+    operationalStateRequired,
   })
   resources.journalService = createJournalService({
     eventBus: resources.eventBus,

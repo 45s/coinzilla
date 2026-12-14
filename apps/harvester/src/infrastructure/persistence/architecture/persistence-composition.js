@@ -2,6 +2,122 @@ import { createHarvesterPersistenceProvider, validateHarvesterPersistenceConfig 
 import { resolveHarvesterPersistenceConfig, PersistenceConfigurationError } from "./persistence-config.js"
 import { createPersistenceHealthStatus } from "./persistence-health.js"
 
+function createProfileInitializer({ profiles, initializations }) {
+  return function initializeOnce(...args) {
+    const [profileName, initializer] = args
+    if (!profiles[profileName]) {
+      throw new PersistenceConfigurationError(
+        `Unknown Harvester persistence profile: ${profileName}.`,
+        { code: "HARVESTER_PERSISTENCE_PROFILE_UNKNOWN", profile: profileName },
+      )
+    }
+    if (typeof initializer !== "function") {
+      throw new TypeError("Persistence initialization requires an initializer function")
+    }
+    const existing = initializations.get(profileName)
+    if (existing) {
+      return existing
+    }
+    const initialization = Promise.resolve().then(initializer)
+    initializations.set(profileName, initialization)
+    return initialization
+  }
+}
+
+function createProfileProviderFactory({ profiles }) {
+  return function createProvider({ profileName, factories } = {}) {
+    const profile = profiles[profileName]
+    if (profileName === "operationalState") {
+      throw new PersistenceConfigurationError(
+        "Operational State Store uses its dedicated ADR-0001 adapter, not the database provider factory.",
+        { code: "HARVESTER_PERSISTENCE_PROFILE_NOT_DATABASE", profile: profileName },
+      )
+    }
+    if (!profile) {
+      throw new PersistenceConfigurationError(
+        `Unknown Harvester persistence profile: ${profileName}.`,
+        { code: "HARVESTER_PERSISTENCE_PROFILE_UNKNOWN", profile: profileName },
+      )
+    }
+    return createHarvesterPersistenceProvider({ profileName, profile, factories })
+  }
+}
+
+function createProfileHealthReporter({ profiles, health }) {
+  return function reportHealth(...args) {
+    const [profileName, details = {}] = args
+    const profile = profiles[profileName]
+    if (!profile) {
+      throw new PersistenceConfigurationError(
+        `Unknown Harvester persistence profile: ${profileName}.`,
+        { code: "HARVESTER_PERSISTENCE_PROFILE_UNKNOWN", profile: profileName },
+      )
+    }
+    if (!profile.enabled && !["disabled", "not_required"].includes(details.state)) {
+      throw new PersistenceConfigurationError(
+        `Disabled persistence profile "${profileName}" cannot report state "${details.state}".`,
+        { code: "HARVESTER_PERSISTENCE_HEALTH_STATE_INVALID", profile: profileName },
+      )
+    }
+    if (profile.enabled && ["not_required", "disabled"].includes(details.state)) {
+      throw new PersistenceConfigurationError(
+        `Enabled persistence profile "${profileName}" cannot report not_required.`,
+        { code: "HARVESTER_PERSISTENCE_HEALTH_STATE_INVALID", profile: profileName },
+      )
+    }
+    const status = createPersistenceHealthStatus({
+      ...details,
+      profile: profileName,
+      provider: profile.provider,
+      required: profile.required,
+    })
+    health.set(profileName, status)
+    return status
+  }
+}
+
+function resolveDefaultHealthState({ profileName, profile }) {
+  if (profile.enabled) {
+    return "initializing"
+  }
+  return profileName === "operationalState" ? "not_required" : "disabled"
+}
+
+function createProfileHealthSnapshot({ profiles, health }) {
+  const profilesHealth = {}
+  for (const [profileName, profile] of Object.entries(profiles)) {
+    profilesHealth[profileName] = health.get(profileName) ?? createPersistenceHealthStatus({
+      profile: profileName,
+      provider: profile.provider,
+      required: profile.required,
+      state: resolveDefaultHealthState({ profileName, profile }),
+    })
+  }
+  return Object.freeze({
+    operatingProfile: resolveOperatingProfile(Object.values(profilesHealth)),
+    profiles: Object.freeze(profilesHealth),
+  })
+}
+
+function resolveOperatingProfile(statuses) {
+  if (statuses.some((status) => status.required && !status.ready)) {
+    return "required_unavailable"
+  }
+  if (statuses.some((status) => status.state === "initializing")) {
+    return "initializing"
+  }
+  if (statuses.some((status) => status.state === "degraded")) {
+    return "degraded"
+  }
+  if (statuses.some((status) => status.state === "disabled")) {
+    return "optional_disabled"
+  }
+  if (statuses.some((status) => ["not_configured", "unavailable", "initialization_failed", "misconfigured"].includes(status.state))) {
+    return "optional_degraded"
+  }
+  return "full"
+}
+
 /**
  * Resolve and validate all persistence profiles once, then expose the only
  * approved provider factory and the aggregate persistence health snapshot.
@@ -29,113 +145,10 @@ export function createHarvesterPersistenceComposition({
   })
   const health = new Map()
   const initializations = new Map()
-
-  function initializeOnce(profileName, initializer) {
-    if (!profiles[profileName]) {
-      throw new PersistenceConfigurationError(
-        `Unknown Harvester persistence profile: ${profileName}.`,
-        { code: "HARVESTER_PERSISTENCE_PROFILE_UNKNOWN",
-profile: profileName },
-      )
-    }
-    if (typeof initializer !== "function") {
-      throw new TypeError("Persistence initialization requires an initializer function")
-    }
-    const existing = initializations.get(profileName)
-    if (existing) {
-      return existing
-    }
-    const initialization = Promise.resolve().then(initializer)
-    initializations.set(profileName, initialization)
-    return initialization
-  }
-
-  function createProvider({ profileName, factories } = {}) {
-    const profile = profiles[profileName]
-    if (profileName === "operationalState") {
-      throw new PersistenceConfigurationError(
-        "Operational State Store uses its dedicated ADR-0001 adapter, not the database provider factory.",
-        { code: "HARVESTER_PERSISTENCE_PROFILE_NOT_DATABASE",
-profile: profileName },
-      )
-    }
-    if (!profile) {
-      throw new PersistenceConfigurationError(
-        `Unknown Harvester persistence profile: ${profileName}.`,
-        { code: "HARVESTER_PERSISTENCE_PROFILE_UNKNOWN",
-profile: profileName },
-      )
-    }
-    return createHarvesterPersistenceProvider({
-      profileName,
-      profile,
-      factories,
-    })
-  }
-
-  function reportHealth(profileName, details = {}) {
-    const profile = profiles[profileName]
-    if (!profile) {
-      throw new PersistenceConfigurationError(
-        `Unknown Harvester persistence profile: ${profileName}.`,
-        { code: "HARVESTER_PERSISTENCE_PROFILE_UNKNOWN",
-profile: profileName },
-      )
-    }
-    if (!profile.enabled && !["disabled", "not_required"].includes(details.state)) {
-      throw new PersistenceConfigurationError(
-        `Disabled persistence profile "${profileName}" cannot report state "${details.state}".`,
-        { code: "HARVESTER_PERSISTENCE_HEALTH_STATE_INVALID",
-profile: profileName },
-      )
-    }
-    if (profile.enabled && ["not_required", "disabled"].includes(details.state)) {
-      throw new PersistenceConfigurationError(
-        `Enabled persistence profile "${profileName}" cannot report not_required.`,
-        { code: "HARVESTER_PERSISTENCE_HEALTH_STATE_INVALID",
-profile: profileName },
-      )
-    }
-    const status = createPersistenceHealthStatus({
-      ...details,
-      profile: profileName,
-      provider: profile.provider,
-      required: profile.required,
-    })
-    health.set(profileName, status)
-    return status
-  }
-
-  function getHealthSnapshot() {
-    const profilesHealth = {}
-    for (const [profileName, profile] of Object.entries(profiles)) {
-      profilesHealth[profileName] = health.get(profileName) ?? createPersistenceHealthStatus({
-        profile: profileName,
-        provider: profile.provider,
-        required: profile.required,
-        state: profile.enabled
-          ? "initializing"
-          : profileName === "operationalState" ? "not_required" : "disabled",
-      })
-    }
-    const statuses = Object.values(profilesHealth)
-    let operatingProfile = "full"
-    if (statuses.some((status) => status.required && !status.ready)) {
-      operatingProfile = "required_unavailable"
-    } else if (statuses.some((status) => status.state === "initializing")) {
-      operatingProfile = "initializing"
-    } else if (statuses.some((status) => status.state === "degraded")) {
-      operatingProfile = "degraded"
-    } else if (statuses.some((status) => status.state === "disabled")) {
-      operatingProfile = "optional_disabled"
-    } else if (statuses.some((status) => ["not_configured", "unavailable", "initialization_failed", "misconfigured"].includes(status.state))) {
-      operatingProfile = "optional_degraded"
-    }
-    return Object.freeze({
-      operatingProfile,
-      profiles: Object.freeze(profilesHealth),
-    })
-  }
+  const initializeOnce = createProfileInitializer({ profiles, initializations })
+  const createProvider = createProfileProviderFactory({ profiles })
+  const reportHealth = createProfileHealthReporter({ profiles, health })
+  const getHealthSnapshot = () => createProfileHealthSnapshot({ profiles, health })
 
   return Object.freeze({
     profiles,
