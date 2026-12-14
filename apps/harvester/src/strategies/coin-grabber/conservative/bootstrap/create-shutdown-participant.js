@@ -523,9 +523,7 @@ async function reconcileRecoverySellsWithFreshPrice({ engine, symbol, signal } =
     if (result?.ok !== true) {
       return result
     }
-    return typeof engine.cancelOwnedSellsForShutdown === "function"
-      ? engine.cancelOwnedSellsForShutdown({ symbols: [symbol] })
-      : result
+    return result
   }
   try {
     await engine.waitForFreshMarketPrice({
@@ -549,9 +547,7 @@ async function reconcileRecoverySellsWithFreshPrice({ engine, symbol, signal } =
   if (refreshedResult?.ok !== true) {
     return refreshedResult
   }
-  return typeof engine.cancelOwnedSellsForShutdown === "function"
-    ? engine.cancelOwnedSellsForShutdown({ symbols: [symbol] })
-    : refreshedResult
+  return refreshedResult
 }
 
 async function reconcileRecoverySells({
@@ -726,12 +722,37 @@ function combineOwnedSellAuditResults({ coverage, terminality, symbol } = {}) {
   }
 }
 
-async function auditOwnedSellCoverageAndTerminality({ engine, symbol } = {}) {
-  if (typeof engine.auditShutdownRecoverySellCoverage !== "function") {
-    return createUnavailableSellAuditResult({
-      code: "RECOVERY_SELL_COVERAGE_AUDIT_UNAVAILABLE",
-      message: "Conservative recovery SELL coverage audit is unavailable",
+async function auditOwnedSellCoverageAndTerminality({
+  engine,
+  symbol,
+  recoverySellCoverageProvenSymbols,
+} = {}) {
+  if (!recoverySellCoverageProvenSymbols.has(symbol)) {
+    if (typeof engine.auditShutdownRecoverySellCoverage !== "function") {
+      return createUnavailableSellAuditResult({
+        code: "RECOVERY_SELL_COVERAGE_AUDIT_UNAVAILABLE",
+        message: "Conservative recovery SELL coverage audit is unavailable",
+      })
+    }
+    const coverage = await engine.auditShutdownRecoverySellCoverage({
+      symbols: [symbol],
     })
+    if (!isSellAuditCovered(coverage)) {
+      return coverage
+    }
+    recoverySellCoverageProvenSymbols.add(symbol)
+  }
+  if (typeof engine.cancelOwnedSellsForShutdown !== "function") {
+    return createUnavailableSellAuditResult({
+      code: "OWNED_SELL_CANCELLATION_UNAVAILABLE",
+      message: "Owned SELL cancellation workflow is unavailable",
+    })
+  }
+  const cancellation = await engine.cancelOwnedSellsForShutdown({
+    symbols: [symbol],
+  })
+  if (cancellation?.ok !== true) {
+    return cancellation
   }
   if (typeof engine.auditOwnedSellTerminality !== "function") {
     return createUnavailableSellAuditResult({
@@ -739,14 +760,8 @@ async function auditOwnedSellCoverageAndTerminality({ engine, symbol } = {}) {
       message: "Cross-strategy owned SELL terminality audit is unavailable",
     })
   }
-  const [coverage, terminality] = await Promise.all([
-    engine.auditShutdownRecoverySellCoverage({ symbols: [symbol] }),
-    engine.auditOwnedSellTerminality({ symbols: [symbol] }),
-  ])
-  return combineOwnedSellAuditResults({
-    coverage,
-    terminality,
-    symbol,
+  return engine.auditOwnedSellTerminality({
+    symbols: [symbol],
   })
 }
 
@@ -754,6 +769,7 @@ async function auditRecoverySellCoverage({
   engine,
   symbol,
   blockers,
+  recoverySellCoverageProvenSymbols,
   signal,
   stageDiagnostics,
 } = {}) {
@@ -777,6 +793,7 @@ async function auditRecoverySellCoverage({
       operation: () => auditOwnedSellCoverageAndTerminality({
         engine,
         symbol,
+        recoverySellCoverageProvenSymbols,
       }),
       signal,
     })
@@ -915,6 +932,7 @@ async function secureMarket({
   logger,
   symbol,
   initialDrainBlockers,
+  recoverySellCoverageProvenSymbols,
   signal,
   stageDiagnostics,
 } = {}) {
@@ -943,6 +961,7 @@ async function secureMarket({
     engine,
     symbol,
     blockers,
+    recoverySellCoverageProvenSymbols,
     signal,
     stageDiagnostics,
   })
@@ -1009,6 +1028,7 @@ async function secureUnsafeMarket({
   logger,
   symbol,
   initialDrainBlockers,
+  recoverySellCoverageProvenSymbols,
   signal,
   stageDiagnostics,
 } = {}) {
@@ -1022,6 +1042,7 @@ async function secureUnsafeMarket({
       logger,
       symbol,
       initialDrainBlockers,
+      recoverySellCoverageProvenSymbols,
       signal,
       stageDiagnostics,
     })
@@ -1052,6 +1073,7 @@ async function secureUnsafeMarkets({
   getShutdownBlockers,
   logger,
   initialDrainBlockers,
+  recoverySellCoverageProvenSymbols,
   forceAllMarkets = false,
   signal,
   stageDiagnostics,
@@ -1067,6 +1089,7 @@ async function secureUnsafeMarkets({
     logger,
     symbol,
     initialDrainBlockers,
+    recoverySellCoverageProvenSymbols,
     signal,
     stageDiagnostics,
   })))
@@ -1127,6 +1150,7 @@ async function waitForConservativeMarkets({
   drainUserDataEvents,
   getShutdownBlockers,
   logger,
+  recoverySellCoverageProvenSymbols,
   signal,
   stageDiagnostics = new Map(),
 } = {}) {
@@ -1151,6 +1175,7 @@ async function waitForConservativeMarkets({
       logger,
       initialDrainBlockers,
       forceAllMarkets: initialCancellationBlockers.length > 0,
+      recoverySellCoverageProvenSymbols,
       signal,
       stageDiagnostics,
     })
@@ -1180,6 +1205,7 @@ function createWaitUntilSafe({
   drainUserDataEvents,
   getShutdownBlockers,
   logger,
+  recoverySellCoverageProvenSymbols,
   stageDiagnostics,
 } = {}) {
   return async function waitUntilSafe({ signal } = {}) {
@@ -1222,6 +1248,7 @@ function createWaitUntilSafe({
       drainUserDataEvents,
       getShutdownBlockers,
       logger,
+      recoverySellCoverageProvenSymbols,
       signal,
       stageDiagnostics,
     })
@@ -1271,6 +1298,7 @@ export function createConservativeShutdownParticipant({
     throw new TypeError("Conservative shutdown participant requires its trading engine")
   }
   const stageDiagnostics = new Map()
+  const recoverySellCoverageProvenSymbols = new Set()
   return Object.freeze({
     strategyId: StrategyId.COIN_GRABBER,
     beginShutdown: () => engine.beginShutdown(),
@@ -1280,6 +1308,7 @@ export function createConservativeShutdownParticipant({
       drainUserDataEvents,
       getShutdownBlockers,
       logger,
+      recoverySellCoverageProvenSymbols,
       stageDiagnostics,
     }),
     isSafeToShutdown: () => engine.getShutdownSafetySnapshot().markets
