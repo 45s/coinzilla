@@ -360,25 +360,12 @@ function createResolvedHarvesterRuntime({
     tradingMode: env.TRADING_MODE,
     environment: env.NODE_ENV,
   })
-  const recoveryComponentEnabled = configuredAppConfig.components?.recovery?.enabled !== false
-  const configuredLegacyPositionReducerStrategy = configuredAppConfig.strategies?.[StrategyId.LEGACY_POSITION_REDUCER]
-  // Recovery is an application-wide master switch. A statically enabled RS
-  // config or an externally supplied RS route must never reactivate it.
-  let legacyPositionReducerStrategyConfig = configuredLegacyPositionReducerStrategy
-  if (!recoveryComponentEnabled && configuredLegacyPositionReducerStrategy) {
-    legacyPositionReducerStrategyConfig = {
-      ...configuredLegacyPositionReducerStrategy,
-      enabled: false,
-      pairs: {},
-    }
-  }
-  const effectiveExecutionRoutes = executionRoutes === undefined || recoveryComponentEnabled
-    ? executionRoutes
-    : executionRoutes.filter((route) => route?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER)
-  let effectiveExecutionSymbols = executionSymbols
-  if (!recoveryComponentEnabled && executionRoutes !== undefined) {
-    effectiveExecutionSymbols = effectiveExecutionRoutes.map((route) => route.symbol)
-  }
+  const legacyPositionReducerStrategyConfig =
+    configuredAppConfig.strategies?.[StrategyId.LEGACY_POSITION_REDUCER]
+  // LPR is an independent trading strategy. Process-restart recovery controls
+  // state restoration only; it never overrides strategy-owned activation/routes.
+  const effectiveExecutionRoutes = executionRoutes
+  const effectiveExecutionSymbols = executionSymbols
   if (legacyPositionReducerStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined) {
     throw new Error("Enabled LPR markets require explicit strategy/market execution routes")
   }
