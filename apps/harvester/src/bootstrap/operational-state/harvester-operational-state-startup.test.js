@@ -6,6 +6,7 @@ import {
   startPendingUserDataRecovery,
   throwIfStartupCleanupFailed,
   selectOperationalStateFactsWhenRecoveryDisabled,
+  verifyOperationalStateStore,
 } from "./harvester-operational-state-startup.js"
 
 test("publishes initial user-data readiness only after startup preflight confirms readiness", () => {
@@ -168,4 +169,71 @@ test("recovery-disabled startup excludes Conservative history but preserves LPR 
     ["baseline", "started", "lpr-intent", "lpr-fill", "account-blocker", "lpr-stop"],
     "Disabled Conservative recovery must not replay its prior orders/fills/cycles, while retaining process, LPR and account-safety facts.",
   )
+})
+
+
+test("does not project historical Conservative recovery failures when the recovery component is disabled", async () => {
+  const records = [
+    {
+      factId: "baseline",
+      factType: "CONFIGURATION_BASELINE",
+      runtimeSessionId: "previous-session",
+      sequence: "1",
+      data: {
+        schemaVersion: 1,
+        fingerprint: "a".repeat(64),
+        strategyName: "CG_coinGrabber",
+        markets: ["ADAUSDT"],
+      },
+    },
+    {
+      factId: "started",
+      factType: "PROCESS_STARTED",
+      runtimeSessionId: "previous-session",
+      sequence: "2",
+      data: {
+        configurationFingerprint: "a".repeat(64),
+        strategyName: "CG_coinGrabber",
+        markets: ["ADAUSDT"],
+        tradingEnabled: true,
+      },
+    },
+    {
+      factId: "conservative-sell-fill",
+      factType: "EXECUTION_FILL_APPLIED",
+      runtimeSessionId: "previous-session",
+      sequence: "3",
+      data: {
+        clientOrderId: "old-conservative-sell",
+        fillId: "old-fill",
+        symbol: "ZROUSDT",
+      },
+    },
+    {
+      factId: "conservative-cycle",
+      factType: "RECOVERY_CYCLE_COMPLETED",
+      runtimeSessionId: "previous-session",
+      sequence: "4",
+      data: {},
+    },
+  ]
+  const store = {
+    append: async () => ({ ok: true }),
+    verify: async () => ({
+      ok: true,
+      data: { valid: true, durableWriteSupported: true },
+    }),
+    readAll: async () => ({
+      ok: true,
+      data: { durableWriteSupported: true, records },
+    }),
+  }
+
+  const state = await verifyOperationalStateStore({
+    operationalStateStore: store,
+    recoveryEnabled: false,
+  })
+
+  assert.equal(state.previousProcessStarted, true)
+  assert.equal(state.accountRecoverySnapshotRequired, false)
 })
