@@ -833,6 +833,7 @@ async function auditOwnedSellCoverageAndTerminality({
     data: {
       ...terminality?.data,
       failureStage: "OWNED_SELL_TERMINALITY",
+      buyEvidenceSignature: finalBuyEvidenceSignature,
     },
   }
 }
