@@ -398,7 +398,10 @@ test("invalidates recovery coverage when a late BUY fill races owned SELL cancel
     buyOrder.remainingQuantity = { amount: "0" }
     return { ok: true }
   }
-  const participant = createParticipant({ engine, calls })
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
 
   participant.beginShutdown()
   await assert.rejects(
