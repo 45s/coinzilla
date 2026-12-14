@@ -125,7 +125,8 @@ function createFinalOwnedOrderSweepError({ failures, registryUnresolvedOrders = 
   const unresolvedOrders = [...reportedOrders, ...registryUnresolvedOrders]
   const attempts = failures.flatMap(({ error }) =>
     Array.isArray(error?.cancellationAttempts) ? error.cancellationAttempts : [])
-  const report = failures.map(({ operation, error }) => ({
+  const report = failures.map(({ operation, error, pass }) => ({
+    pass,
     operation,
     code: error?.code ?? "UNKNOWN_FAILURE",
     message: error?.message ?? String(error),
@@ -142,6 +143,15 @@ function createFinalOwnedOrderSweepError({ failures, registryUnresolvedOrders = 
 }
 
 
+function getUnresolvedOrderEvidenceKey(order) {
+  return JSON.stringify([
+    order.clientOrderId,
+    order.brokerOrderId,
+    order.market,
+    order.status,
+  ])
+}
+
 const FINAL_OWNED_ORDER_SWEEP_MAX_PASSES = 2
 
 async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
@@ -153,6 +163,13 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
   const failures = []
   let registryUnresolvedOrders = []
   for (let pass = 1; pass <= FINAL_OWNED_ORDER_SWEEP_MAX_PASSES; pass += 1) {
+    let ordersBeforePass = []
+    try {
+      ordersBeforePass = getUnresolvedOwnedOrders({ tradingEngine })
+    } catch {
+      // The final reconciliation below must recover the registry before success.
+    }
+    const knownOrderEvidence = new Set(ordersBeforePass.map(getUnresolvedOrderEvidenceKey))
     let finalReconciliationSucceeded = false
     const passFailures = []
     for (const operationName of operations) {
@@ -187,12 +204,16 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
       ...failure,
       pass,
     })))
-    if (pass === FINAL_OWNED_ORDER_SWEEP_MAX_PASSES) {
+    const reconciliationDiscoveredUnresolvedOrder = registryUnresolvedOrders.some(
+      (order) => !knownOrderEvidence.has(getUnresolvedOrderEvidenceKey(order)),
+    )
+    if (pass === FINAL_OWNED_ORDER_SWEEP_MAX_PASSES ||
+        !reconciliationDiscoveredUnresolvedOrder) {
       break
     }
-    // A successful reconciliation can discover orders that were absent from
-    // the registry at the start of this pass. Run cancellation again before
-    // declaring shutdown incomplete.
+    // Reconciliation can discover an order or reveal a new authoritative
+    // status after the initial cancellation pass. Cancel that new evidence
+    // before declaring shutdown incomplete.
   }
   throw createFinalOwnedOrderSweepError({
     failures,
