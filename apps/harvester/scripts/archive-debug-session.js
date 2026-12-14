@@ -669,7 +669,6 @@ function resolveArchiveSessionLoggerCompletionStatus({
     identity,
     processId,
     activeProcessOwner,
-    recoveryCheckpoint,
   })
     ? "active"
     : "incomplete"
