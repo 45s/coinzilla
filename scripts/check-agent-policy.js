@@ -11,14 +11,6 @@ export { findMarkdownDocuments, removeCodeExamples, removeHtmlComments };
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const domainAreas = ['apps', 'packages'];
 
-
-
-/**
- * Discover all repository Markdown/MDX files, excluding generated/vendor trees.
- *
- * @param {string} root Repository root.
- * @returns {{ path: string, content: string }[]} Sorted Markdown documents.
- */
 /**
  * Ensure canonical documentation entry points remain present.
  *
