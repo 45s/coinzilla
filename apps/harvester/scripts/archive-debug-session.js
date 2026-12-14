@@ -2139,6 +2139,22 @@ async function assertReadableGzipFile({ filename } = {}) {
   }
 }
 
+
+/**
+ * Verify a debug archive manifest, including decompression of every gzip artifact.
+ */
+export async function verifyArchive({ directory, manifest } = {}) {
+  await verifyArchiveFiles({
+    directory,
+    manifest,
+    verifyFile: async ({ filename, entry }) => {
+      if (/\.gz$/i.test(entry.path)) {
+        await assertReadableGzipFile({ filename })
+      }
+    },
+  })
+}
+
 export async function publishArchive(options = {}) {
   return publishHarvesterArchive({
     ...options,
@@ -2764,14 +2780,9 @@ async function writeAndVerifyLocalArchive({
       mode: 0o600,
     },
   )
-  await verifyArchiveFiles({
+  await verifyArchive({
     directory: localArchive,
     manifest,
-    verifyFile: async ({ filename, entry }) => {
-      if (/\\.gz$/i.test(entry.path)) {
-        await assertReadableGzipFile({ filename })
-      }
-    },
   })
   reportProgress(onProgress, "Local archive file inventory and checksums recorded.")
 }

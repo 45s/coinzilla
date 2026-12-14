@@ -1,11 +1,10 @@
 import { lstat, mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { copyRegularTree, listRegularFiles } from "./archive-files.js"
+import { validateArchiveRemote } from "./archive-metadata.js"
 import {
-  copyRegularTree,
-  listRegularFiles,
   publishArchive,
-  validateArchiveRemote,
   verifyArchive,
 } from "./archive-debug-session.js"
 
