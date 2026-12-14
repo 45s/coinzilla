@@ -250,7 +250,7 @@ quantity: "2.00" },
 it("migrates collections larger than one page with bounded reads", async () => {
   const source = createDatabaseDouble({
     ledger_executions: Array.from({ length: 1_201 }, (...callbackArguments) => {
-      const index = callbackArguments[1]
+      const [, index] = callbackArguments
       return {
         id: `execution-${String(index).padStart(5, "0")}`,
         quantity: `${index}.00000000`,
