@@ -1,6 +1,5 @@
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import packageMetadata from "../package.json" with { type: "json" }
 import { runHarvesterDebugArchivePublication } from "./archive-debug-publication.js"
 import { createHarvesterArchiveCliIdentity } from "./archive-cli-identity.js"
 
@@ -11,14 +10,12 @@ async function main() {
   if (args.length === 1 && args[0] === "--version") {
     process.stdout.write(`${createHarvesterArchiveCliIdentity({
       application: "harvester-debug-archive-publish",
-      version: packageMetadata.version,
       packageDirectory: PACKAGE_DIRECTORY,
     })}\n`)
     return
   }
   process.stdout.write(`${createHarvesterArchiveCliIdentity({
       application: "harvester-debug-archive-publish",
-      version: packageMetadata.version,
       packageDirectory: PACKAGE_DIRECTORY,
     })}\n`)
   const result = await runHarvesterDebugArchivePublication({
