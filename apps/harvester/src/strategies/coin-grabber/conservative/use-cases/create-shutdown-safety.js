@@ -175,6 +175,23 @@ function getCoverageBlockers({ coverageResult, symbol, blockers } = {}) {
   }
 }
 
+function getBuyEvidenceSignatureFromState({ state, symbol } = {}) {
+  if (!Array.isArray(state.registry?.orders)) {
+    return null
+  }
+  const evidence = state.registry.orders
+    .filter((order) => order.side === "BUY" && order.market?.symbol === symbol)
+    .map((order) => [
+      order.clientOrderId ?? null,
+      order.brokerOrderId ?? null,
+      order.status ?? null,
+      order.executedQuantity?.amount ?? order.executedQuantity ?? null,
+      order.remainingQuantity?.amount ?? order.remainingQuantity ?? null,
+    ])
+    .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
+  return JSON.stringify(evidence)
+}
+
 function getMarketSafetyBlockers({
   state,
   symbol,
@@ -201,6 +218,14 @@ function getMarketSafetyBlockers({
   getCoverageBlockers({ coverageResult,
     symbol,
     blockers })
+  const expectedBuyEvidenceSignature = coverageResult?.data?.buyEvidenceSignature
+  if (typeof expectedBuyEvidenceSignature === "string" &&
+      getBuyEvidenceSignatureFromState({ state, symbol }) !== expectedBuyEvidenceSignature) {
+    addBlocker({
+      blockers,
+      reason: "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
+    })
+  }
   getMarketOrderBlockers({ state,
     symbol,
     blockers })
