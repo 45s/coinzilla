@@ -221,7 +221,7 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
       operations,
       pass,
     })
-    registryUnresolvedOrders = result.registryUnresolvedOrders
+    ({ registryUnresolvedOrders } = result)
     if (result.complete) {
       return
     }
@@ -236,7 +236,7 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
   })
 }
 
-async function runFinalOwnedOrderSweep(context, timeoutMs) {
+async function runFinalOwnedOrderSweep({ context, timeoutMs } = {}) {
   const result = await context.failureRecorder.runPhaseSafely({
     phase: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
     operation: () => executeFinalOwnedOrderSweep({
@@ -255,7 +255,7 @@ async function runFinalOwnedOrderSweep(context, timeoutMs) {
   }
 }
 
-async function reproveStrategyShutdownSafety(context, timeoutMs) {
+async function reproveStrategyShutdownSafety({ context, timeoutMs } = {}) {
   const result = await context.failureRecorder.runPhaseSafely({
     phase: "FINAL_STRATEGY_SHUTDOWN_REPROOF",
     operation: () => context.strategyShutdownCoordinator.waitUntilSafe(),
@@ -333,12 +333,18 @@ async function proveStrategySafety(context) {
     context,
     deadlineAt: safetyDeadlineAt,
   })
-  await runFinalOwnedOrderSweep(context, finalSweepTimeoutMs)
+  await runFinalOwnedOrderSweep({
+    context,
+    timeoutMs: finalSweepTimeoutMs,
+  })
   const reproofTimeoutMs = getRemainingShutdownSafetyTimeout({
     context,
     deadlineAt: safetyDeadlineAt,
   })
-  await reproveStrategyShutdownSafety(context, reproofTimeoutMs)
+  await reproveStrategyShutdownSafety({
+    context,
+    timeoutMs: reproofTimeoutMs,
+  })
   // The shared registry is the final cross-strategy barrier: no owner may leave
   // an active or unknown exchange order behind, and unclassifiable orders fail closed.
   assertNoUnresolvedOwnedOrders(context)
