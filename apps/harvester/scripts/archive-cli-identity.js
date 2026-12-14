@@ -1,29 +1,28 @@
-import { captureBuildMetadata } from "@coinzilla/utils"
+import path from "node:path"
+
+import { resolveCliIdentity } from "../../../scripts/cli-identity.js"
 
 /**
- * Format consistent source/build identity for Harvester archive commands.
+ * Preserve the archive command's established banner while using the repository-wide
+ * exact-checkout identity resolver for package version, commit, worktree, and Node.
  *
- * @param {{application: string, version: string, packageDirectory: string, env?: NodeJS.ProcessEnv, captureBuildMetadataImpl?: typeof captureBuildMetadata}} options
+ * @param {{application: string, packageDirectory: string, resolveCliIdentityImpl?: typeof resolveCliIdentity}} options
  * @returns {string}
  */
 export function createHarvesterArchiveCliIdentity({
   application,
-  version,
   packageDirectory,
-  env = process.env,
-  captureBuildMetadataImpl = captureBuildMetadata,
+  resolveCliIdentityImpl = resolveCliIdentity,
 } = {}) {
-  const metadata = captureBuildMetadataImpl({
-    application,
-    version,
-    cwd: packageDirectory,
-    env,
+  const identity = resolveCliIdentityImpl({
+    packageRoot: packageDirectory,
+    repositoryRoot: path.resolve(packageDirectory, "../.."),
+    scriptName: application,
   })
-  const { source } = metadata
   return [
-    `${metadata.application} ${metadata.version}`,
-    `commit ${source.commit ?? "unknown"}`,
-    `worktree ${source.workingTree ?? "unknown"}`,
-    `node ${process.version}`,
+    `${application} ${identity.packageVersion}`,
+    `commit ${identity.commitSha ?? "unknown"}`,
+    `worktree ${identity.worktree}`,
+    `node ${identity.nodeVersion}`,
   ].join(" | ")
 }
