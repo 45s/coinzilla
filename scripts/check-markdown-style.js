@@ -1,3 +1,4 @@
+import { isDirectExecution } from "./cli-identity.js";
 import { fileURLToPath } from "node:url"
 import process from "node:process"
 
@@ -369,7 +370,7 @@ export function checkChangedMarkdownStyle(baseSha) {
   throw new Error("Changed maintained Markdown lines violate the style standard")
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectExecution({ moduleUrl: import.meta.url })) {
   try {
     if (process.argv[2] === "--all-maintained") {
       checkFullTreeMarkdownStyle()

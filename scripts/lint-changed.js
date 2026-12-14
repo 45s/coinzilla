@@ -1,3 +1,4 @@
+import { isDirectExecution } from "./cli-identity.js";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
@@ -258,10 +259,9 @@ async function run() {
   );
 }
 
-const isDirectExecution = process.argv[1]
-  && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMainModule = isDirectExecution({ moduleUrl: import.meta.url });
 
-if (isDirectExecution) {
+if (isMainModule) {
   run().catch((error) => {
     process.stderr.write(`Strict changed-file ESLint could not run: ${error.message}\n`);
     process.exitCode = 1;

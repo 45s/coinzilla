@@ -1,3 +1,4 @@
+import { isDirectExecution } from "./cli-identity.js";
 import { isIP } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -680,7 +681,7 @@ export async function main(argv = process.argv.slice(2)) {
   return results;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isDirectExecution({ moduleUrl: import.meta.url })) {
   main().catch((error) => {
     const detail = error instanceof Error ? error.stack ?? error.message : String(error);
     process.stderr.write(`External Markdown link check failed: ${detail}\n`);
