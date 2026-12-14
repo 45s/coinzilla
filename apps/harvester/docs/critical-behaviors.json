@@ -2738,7 +2738,7 @@
         },
         {
           "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
-          "name": "cancels only registered owner orders and fails closed on non-terminal states",
+          "name": "cancels an owned open SELL and verifies terminality before shutdown can pass",
           "kind": "normal"
         },
         {
