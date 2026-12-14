@@ -225,6 +225,20 @@ function resolvePublicationRemote(env) {
 }
 
 // Publish collected evidence; runtime ownership and completion status remain explicit metadata, not publication gates.
+async function createImmutableArchiveSnapshot({ directory, temporaryRoot, archiveName } = {}) {
+  const immutableSnapshot = path.join(temporaryRoot, archiveName)
+  await mkdir(immutableSnapshot, {
+    recursive: false,
+    mode: 0o700,
+  })
+  await copyRegularTree({
+    sourceDirectory: directory,
+    destinationDirectory: immutableSnapshot,
+    copyRegularFile: copyStableFile,
+  })
+  return immutableSnapshot
+}
+
 export async function runHarvesterDebugArchivePublication({
   args = [],
   env = process.env,
@@ -252,19 +266,11 @@ export async function runHarvesterDebugArchivePublication({
   const { archiveName } = await validateCompletedArchive(directory)
   const remote = resolvePublicationRemote(env)
   const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), ".harvester-debug-publish-"))
-  const immutableSnapshot = path.join(temporaryRoot, archiveName)
   try {
-    await mkdir(immutableSnapshot, {
-      recursive: false,
-      mode: 0o700,
-    })
-    await copyRegularTree({
-      sourceDirectory: directory,
-      destinationDirectory: immutableSnapshot,
-      copyRegularFile: ({ sourcePath, destinationPath }) => copyStableFile({
-        sourcePath,
-        destinationPath,
-      }),
+    const immutableSnapshot = await createImmutableArchiveSnapshot({
+      directory,
+      temporaryRoot,
+      archiveName,
     })
     await validateCompletedArchive(immutableSnapshot)
     const published = await publishArchiveFn({
