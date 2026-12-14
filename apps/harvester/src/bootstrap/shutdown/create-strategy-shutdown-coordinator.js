@@ -641,8 +641,22 @@ function createBeginShutdownHandler({ participants, state, now } = {}) {
   }
 }
 
+function resolveParticipantWaitTimeout({ configuredTimeoutMs, requestedTimeoutMs } = {}) {
+  if (requestedTimeoutMs === undefined) {
+    return configuredTimeoutMs
+  }
+  if (!Number.isSafeInteger(requestedTimeoutMs) || requestedTimeoutMs <= 0) {
+    throw new TypeError("Strategy shutdown wait timeoutMs must be a positive safe integer")
+  }
+  return Math.min(configuredTimeoutMs, requestedTimeoutMs)
+}
+
 function createWaitUntilSafeHandler({ participants, state, timeoutMs, setTimeoutFn, clearTimeoutFn, now, beginShutdown } = {}) {
-  return async ({ signal } = {}) => {
+  return async ({ signal, timeoutMs: requestedTimeoutMs } = {}) => {
+    const effectiveTimeoutMs = resolveParticipantWaitTimeout({
+      configuredTimeoutMs: timeoutMs,
+      requestedTimeoutMs,
+    })
     const pendingBegin = beginShutdown()
     if (!state.beginCompleted) {
       await pendingBegin
@@ -653,7 +667,7 @@ function createWaitUntilSafeHandler({ participants, state, timeoutMs, setTimeout
     return waitForStrategyShutdownParticipants({
       participants,
       signal,
-      timeoutMs,
+      timeoutMs: effectiveTimeoutMs,
       setTimeoutFn,
       clearTimeoutFn,
       activeParticipantWaits: state.activeParticipantWaits,
