@@ -221,7 +221,8 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
       operations,
       pass,
     })
-    ({ registryUnresolvedOrders } = result)
+    const { registryUnresolvedOrders: currentRegistryUnresolvedOrders } = result
+    registryUnresolvedOrders = currentRegistryUnresolvedOrders
     if (result.complete) {
       return
     }
