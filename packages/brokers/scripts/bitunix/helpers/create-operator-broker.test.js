@@ -40,7 +40,10 @@ test("requires parsed credentials and an explicit mutation permission", () => {
   )
   assert.throws(
     () => createOperatorBroker({
-      credentials: { apiKey: "key", apiSecret: "secret" },
+      credentials: {
+        apiKey: "key",
+        apiSecret: "secret",
+      },
     }),
     /explicit mutation permission/,
   )

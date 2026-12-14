@@ -28,6 +28,18 @@ function createProgressWriter(progress) {
   return (message) => progress.push(message)
 }
 
+function hasCommand(calls, command) {
+  return calls.some((args) => args[0] === command)
+}
+
+function findCommand(calls, command) {
+  return calls.find((args) => args[0] === command)
+}
+
+function hasProgressMessage(progress, fragment) {
+  return progress.some((message) => message.includes(fragment))
+}
+
 function createUnexpectedGit(state) {
   return async function unexpectedGit() {
     state.invoked = true
@@ -72,7 +84,10 @@ function createGitDouble({ archiveName, existing = false, mismatch = false } = {
     }
     return ""
   }
-  return { runGit, calls }
+  return {
+    runGit,
+    calls,
+  }
 }
 
 test("publishes a new archive, verifies the remote commit and every blob, and cleans up", async () => {
@@ -98,16 +113,16 @@ test("publishes a new archive, verifies the remote commit and every blob, and cl
       fileCount: 1,
       alreadyPublished: false,
     })
-    const clone = calls.find((args) => args[0] === "clone")
+    const clone = findCommand(calls, "clone")
     const checkout = clone.at(-1)
     assert.equal(
       await readFile(path.join(checkout, "archives/session-1/evidence.txt"), "utf8"),
       "local",
     )
-    assert.ok(calls.some((args) => args[0] === "push"), "new archives must be pushed")
-    assert.ok(calls.some((args) => args[0] === "hash-object"), "published blobs must be verified")
+    assert.ok(hasCommand(calls, "push"), "new archives must be pushed")
+    assert.ok(hasCommand(calls, "hash-object"), "published blobs must be verified")
     assert.ok(
-      progress.some((message) => message.includes("push finished")),
+      hasProgressMessage(progress, "push finished"),
       "publication progress must be reported",
     )
     await assert.rejects(readFile(path.dirname(checkout)), { code: "ENOENT" })
@@ -137,7 +152,7 @@ test("accepts an existing archive only when inventory and blobs match", async ()
       alreadyPublished: true,
     })
     assert.equal(calls.some((args) => args[0] === "push"), false)
-    assert.equal(calls.some((args) => args[0] === "commit"), false)
+    assert.equal(hasCommand(calls, "commit"), false)
   })
 })
 
