@@ -15,12 +15,12 @@ import { createGzip } from "node:zlib"
 import path from "node:path"
 import os from "node:os"
 import { fileURLToPath } from "node:url"
-import { captureBuildMetadata } from "@coinzilla/utils"
 import packageMetadata from "../package.json" with { type: "json" }
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
 import { assertHarvesterProcessStopped } from "./assert-harvester-process-stopped.js"
 import { assertRealDirectory, copyRegularTree, createArchiveFileEntries, getTreeSize, listRegularFiles, readRegularJsonFile, verifyArchiveFiles } from "./archive-files.js"
 import { publishHarvesterArchive } from "./archive-publishing.js"
+import { createHarvesterArchiveCliIdentity } from "./archive-cli-identity.js"
 import { assertPathsDoNotOverlap } from "./archive-paths.js"
 import { runArchiveGit } from "./archive-git.js"
 import {
@@ -729,32 +729,24 @@ export async function runHarvesterArchivePush({
   })
 }
 
-function createArchiveCliIdentity({ env = process.env } = {}) {
-  const metadata = captureBuildMetadata({
-    application: "harvester-archive-push",
-    version: packageMetadata.version,
-    cwd: PACKAGE_DIRECTORY,
-    env,
-  })
-  const { source } = metadata
-  return [
-    `${metadata.application} ${metadata.version}`,
-    `commit ${source.commit ?? "unknown"}`,
-    `worktree ${source.workingTree}`,
-    `node ${process.version}`,
-  ].join(" | ")
-}
-
 async function main() {
   const args = process.argv.slice(2)
   if (args.length === 1 && args[0] === "--version") {
-    process.stdout.write(`${createArchiveCliIdentity()}\n`)
+    process.stdout.write(`${createHarvesterArchiveCliIdentity({
+      application: "harvester-archive-push",
+      version: packageMetadata.version,
+      packageDirectory: PACKAGE_DIRECTORY,
+    })}\n`)
     return
   }
   if (args.length > 0) {
     throw new TypeError("Usage: archive:push [--version]")
   }
-  process.stdout.write(`${createArchiveCliIdentity()}\n`)
+  process.stdout.write(`${createHarvesterArchiveCliIdentity({
+      application: "harvester-archive-push",
+      version: packageMetadata.version,
+      packageDirectory: PACKAGE_DIRECTORY,
+    })}\n`)
   const result = await runHarvesterArchivePush({ args })
   const summary = [
     "Harvester local logs/data archive published and remotely verified.",
