@@ -11,15 +11,15 @@ import process from "node:process"
  * @param {(chunk: string) => void} [options.writeProgress]
  * @returns {Promise<string>}
  */
-export function runArchiveGit(
-  args,
-  {
+export function runArchiveGit(...parameters) {
+  const [args, options = {}] = parameters
+  const {
     cwd,
     spawnImpl = spawnProcess,
     writeProgress = (chunk) => process.stderr.write(chunk),
-  } = {},
-) {
-  return new Promise((resolve, reject) => {
+  } = options
+  return new Promise((...promiseParameters) => {
+    const [resolve, reject] = promiseParameters
     const child = spawnImpl("git", args, {
       cwd,
       windowsHide: true,
