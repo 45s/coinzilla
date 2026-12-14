@@ -938,6 +938,7 @@ nodeTest("blocks a fully filled SELL when recovery cycle completion is not eligi
   const orderFixture = createUnknownRecoverySellerOrderFixture({
     canceledStatus: "FILLED",
     canceledExecutedQuantity: "10",
+    strategyId: "CG_coinGrabber",
   })
   const fixture = createUnknownRecoverySellerRuntimeFixture({ orderFixture })
   Object.assign(fixture.state, {
