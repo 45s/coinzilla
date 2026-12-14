@@ -102,9 +102,12 @@ async function executeFinalOwnedOrderOperation({ tradingEngine, operationName } 
     if (result?.ok === true) {
       return []
     }
-    return (result?.errors?.length ? result.errors : [
-      new Error("No authoritative success result"),
-    ]).map((error) => ({
+    const errors = result?.errors?.length
+      ? result.errors
+      : result?.error
+        ? [result.error]
+        : [new Error("No authoritative success result")]
+    return errors.map((error) => ({
       operation: operationName,
       error,
     }))
