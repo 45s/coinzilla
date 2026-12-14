@@ -1,8 +1,8 @@
+import { isDirectExecution } from "../../../scripts/cli-identity.js"
 import { runChildProcess } from "../../../scripts/lib/process/run-child-process.js"
 import { emitKeypressEvents } from "node:readline"
 import { createInterface as createPromptInterface } from "node:readline/promises"
 import { stdin, stdout } from "node:process"
-import { pathToFileURL } from "node:url"
 
 import {
   buildTestnetMenuArguments,
@@ -165,10 +165,7 @@ export const runTestnetMenu = async () => {
   }
 }
 
-const isDirectExecution = process.argv[1]
-  && pathToFileURL(process.argv[1]).href === import.meta.url
-
-if (isDirectExecution) {
+if (isDirectExecution({ moduleUrl: import.meta.url })) {
   runTestnetMenu().catch((error) => {
     stderrWrite(`\nUnable to open TESTNET menu: ${error.message}\n`)
     process.exitCode = 1
