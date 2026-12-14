@@ -8,7 +8,7 @@ describe('trading-history unavailable diagnostics', () => {
     expect(
       message,
       'HTTP 503 must identify the unavailable persisted-history dependency and point to its startup diagnostic.',
-    ).toContain('persisted trading-history storage is unavailable');
+    ).toContain('Persisted trading-history storage is unavailable');
     expect(
       message,
       'HTTP 503 must direct operators to the Harvester persistence startup error.',

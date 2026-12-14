@@ -500,7 +500,7 @@ describe('TradingHistoryComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Harvester API is unavailable');
+    expect(fixture.nativeElement.textContent).toContain('Harvester API is unreachable');
     expect(fixture.nativeElement.textContent).not.toContain('DEMO');
   });
 
@@ -522,4 +522,18 @@ describe('TradingHistoryComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Harvester request failed (HTTP 500)');
     expect(fixture.nativeElement.textContent).not.toContain('DEMO');
   });
+  it('explains that HTTP 503 is persisted-history unavailability rather than an empty result', async () => {
+    const request = await connectToResource(fixture, http, 'fills');
+    request.flush({ ok: false, error: { code: 'TRADING_HISTORY_UNAVAILABLE' } }, {
+      status: 503,
+      statusText: 'Service Unavailable',
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent, 'The Fills page must explain why persisted records cannot be read.').toContain('Persisted trading-history storage is unavailable');
+    expect(fixture.nativeElement.textContent, 'The Fills page must show the Harvester persistence diagnostic to inspect.').toContain('HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED');
+    expect(fixture.nativeElement.textContent, 'An unavailable API response must never be presented as an empty history.').not.toContain('No persisted fills found');
+  });
+
 });
