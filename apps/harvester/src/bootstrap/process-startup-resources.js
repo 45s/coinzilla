@@ -6,8 +6,8 @@ import { resolveProviderInstances } from "./providers/resolve-provider-instances
 import { prepareProcessOperationalStateStore, requiresOperationalStateStore } from "./operational-state/prepare-process-operational-state-store.js"
 import { getCleanupErrors, isProcessLockReleaseConfirmed } from "../infrastructure/process/process-resource-cleanup.js"
 import { createProcessEventPublisher, publishProcessStartedEvidence } from "../infrastructure/process/process-startup-evidence.js"
-import { createHarvesterPersistenceComposition } from "../infrastructure/persistence/architecture/persistence-composition.js"
-import { assertRequiredPersistenceReady } from "../infrastructure/persistence/architecture/persistence-health.js"
+import { createHarvesterPersistenceComposition } from "../persistence/infrastructure/architecture/persistence-composition.js"
+import { assertRequiredPersistenceReady } from "../persistence/infrastructure/architecture/persistence-health.js"
 
 const resolveHostProcessLockDirectory = () =>
   path.join(os.homedir(), ".coinzilla", "harvester", "process-locks")

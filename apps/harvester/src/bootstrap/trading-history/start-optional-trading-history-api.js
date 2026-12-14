@@ -1,5 +1,5 @@
 import { describeProcessError } from "../../infrastructure/logging/describe-process-error.js"
-import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "../../infrastructure/persistence/prepare-ledger-persistence.js"
+import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "../../persistence/infrastructure/prepare-ledger-persistence.js"
 import {
   createExchangeAccountReaders as createExchangeAccountReadersDefault,
   createExchangeAccountUpdateSubscription as createExchangeAccountUpdateSubscriptionDefault,

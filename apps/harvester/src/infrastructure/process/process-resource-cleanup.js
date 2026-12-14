@@ -1,4 +1,4 @@
-import { closeHarvesterPersistence } from "../persistence/close-harvester-persistence.js"
+import { closeHarvesterPersistence } from "../../persistence/infrastructure/close-harvester-persistence.js"
 import { prepareOptionalJournal } from "../journal/prepare-optional-journal.js"
 
 const EVENT_BUS_CLOSE_TIMEOUT_MS = 5000

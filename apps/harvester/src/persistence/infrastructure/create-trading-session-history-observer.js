@@ -1,4 +1,4 @@
-import { assertTradingSessionRepository } from "../../application/ports/trading-session-repository.js"
+import { assertTradingSessionRepository } from "../application/ports/trading-session-repository.js"
 import { createTradingSession } from "../../use-cases/create-trading-session.js"
 import { transitionTradingSession } from "../../use-cases/transition-trading-session.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
