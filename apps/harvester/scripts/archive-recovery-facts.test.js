@@ -40,8 +40,8 @@ async function withRecoveryDirectory({
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-recovery-facts-"))
   try {
     const records = createRecords()
-    const factContent = ${(facts ?? [records.fact]).map((record) => JSON.stringify(record)).join("\n")}\n
-    const manifestContent = ${(manifests ?? [records.manifest]).map((record) => JSON.stringify(record)).join("\n")}\n
+    const factContent = `${(facts ?? [records.fact]).map((record) => JSON.stringify(record)).join("\n")}\n`
+    const manifestContent = `${(manifests ?? [records.manifest]).map((record) => JSON.stringify(record)).join("\n")}\n`
     await writeFile(path.join(directory, "facts.jsonl"), factContent, "utf8")
     await writeFile(path.join(directory, "manifest.jsonl"), manifestContent, "utf8")
     return await callback(directory)
