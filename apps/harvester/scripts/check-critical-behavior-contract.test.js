@@ -29,7 +29,7 @@ test("changed-file discovery parses NUL-delimited paths and strips the Harvester
       gitOptions = options
       return {
         status: 0,
-        stdout: "M\0apps/harvester/src/domain/example.js\0A\0apps/harvester/test/example.test.js\0",
+        stdout: "apps/harvester/src/domain/example.js\0apps/harvester/test/example.test.js\0",
         stderr: "",
         error: null,
       }
