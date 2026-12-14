@@ -131,7 +131,10 @@ function createRecoveryDisabledSelectionRecords() {
       factId,
       runtimeSessionId: "old",
       sequence,
-      data: { clientOrderId, strategyId },
+      data: {
+        clientOrderId,
+        strategyId,
+      },
     })),
     ...[
       ["cg-order", "cg-fill", "5"],
@@ -141,7 +144,9 @@ function createRecoveryDisabledSelectionRecords() {
       factId,
       runtimeSessionId: "old",
       sequence,
-      data: { clientOrderId },
+      data: {
+        clientOrderId,
+      },
     })),
     {
       factType: "RECOVERY_CYCLE_COMPLETED",
@@ -155,14 +160,18 @@ function createRecoveryDisabledSelectionRecords() {
       factId: "account-blocker",
       runtimeSessionId: "old",
       sequence: "8",
-      data: { scope: "ACCOUNT" },
+      data: {
+        scope: "ACCOUNT",
+      },
     },
     {
       factType: "STRATEGY_MARKET_PAUSED",
       factId: "lpr-stop",
       runtimeSessionId: "old",
       sequence: "9",
-      data: { strategyId: "legacy-position-reducer" },
+      data: {
+        strategyId: "legacy-position-reducer",
+      },
     },
   ]
 }
