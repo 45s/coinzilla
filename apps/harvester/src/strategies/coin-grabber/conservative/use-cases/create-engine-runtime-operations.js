@@ -43,17 +43,22 @@ function createResumeDeferredEvaluations({ context } = {}) {
   })
 }
 
-function createShutdownSafetyOperations({ context } = {}) {
-  const ownedOrderShutdown = createOwnedOrderShutdownWorkflow({
+function createOwnedOrderShutdownOperations({ context } = {}) {
+  const dependencies = context.dependencies ?? {}
+  return createOwnedOrderShutdownWorkflow({
     state: context.state,
-    pairs: context.pairs,
-    isStopping: context.dependencies.isStopping,
-    getCurrentMarketMetadata: context.getCurrentMarketMetadata,
+    pairs: context.pairs ?? {},
+    isStopping: dependencies.isStopping ?? (() => false),
+    getCurrentMarketMetadata: context.getCurrentMarketMetadata ?? (() => undefined),
     cancelOwnedBuyOrdersForShutdown: context.cancelOwnedBuyOrdersForShutdown,
     reconcileOwnedOrders: context.reconcileOwnedOrders,
     cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
     runTransition: context.runTransition,
   })
+}
+
+function createShutdownSafetyOperations({ context } = {}) {
+  const ownedOrderShutdown = createOwnedOrderShutdownOperations({ context })
   const {
     cancelOwnedBuysForShutdown,
     reconcileOwnedOrdersForShutdown,
