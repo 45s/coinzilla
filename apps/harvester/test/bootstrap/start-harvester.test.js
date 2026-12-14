@@ -544,8 +544,8 @@ function assertOrdinaryTradeShutdown({ context, state, market } = {}) {
   )
   assert.equal(
     state.openOrderSnapshotCalls,
-    5,
-    "the ordinary TRADE scenario must audit open orders at startup, reconcile before BUY cancellation, reconcile after user-data draining, verify after recovery SELL replanning, and capture the final CLOSING order set",
+    8,
+    "the ordinary TRADE scenario must audit startup, pre-cancel and post-drain state, verify recovery SELL replanning, drain after SELL cancellation, complete the owner-wide reconciliation and strategy re-proof, and capture the final CLOSING order set",
   )
   assert.equal(context.portfolio.getPosition({ marketId: market.id }).baseQuantity.amount, '10')
 }
