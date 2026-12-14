@@ -511,7 +511,7 @@ test("fails closed when the Journal flush capability is unavailable", async () =
 
   for (const market of participant.getSafetySnapshot().markets) {
     assert.equal(market.status, "UNSAFE")
-    assert.ok(market.blockers.includes("JOURNAL_FLUSH:JOURNAL_FLUSH_UNAVAILABLE"))
+    assert.ok(market.blockers.includes("JOURNAL_FLUSH_UNAVAILABLE"))
   }
 })
 
