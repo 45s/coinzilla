@@ -1,6 +1,7 @@
-import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+
+import { runGitCommand } from "./lib/git/run-git-command.js"
 
 /**
  * Resolve source identity from the checkout that owns an executable.
@@ -17,15 +18,12 @@ export function resolveCliIdentity({
 } = {}) {
   const metadata = JSON.parse(readFile(resolve(packageRoot, "package.json"), "utf8"))
   const readGit = (args) => {
-    try {
-      return exec("git", args, {
-        cwd: repositoryRoot,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim()
-    } catch {
-      return null
-    }
+    const result = runGitCommand({
+      cwd: repositoryRoot,
+      args,
+      execFileSyncImpl: exec,
+    })
+    return result.status === 0 ? result.stdout.trim() : null
   }
   const commitSha = readGit(["rev-parse", "HEAD"])
   const status = readGit(["status", "--porcelain"])
