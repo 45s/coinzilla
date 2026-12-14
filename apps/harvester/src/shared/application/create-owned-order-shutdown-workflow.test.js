@@ -3,6 +3,18 @@ import { test as nodeTest } from "node:test"
 
 import { createOwnedOrderShutdownWorkflow } from "./create-owned-order-shutdown-workflow.js"
 
+function createOwnedSellReconciler({ reconcile, calls, order } = {}) {
+  return async () => {
+    calls.reconcile += 1
+    return reconcile
+      ? reconcile({
+        order,
+        calls,
+      })
+      : { ok: true }
+  }
+}
+
 function createOwnedSellShutdownHarness({ cancel,
   reconcile,
   reconcileUnknown,
@@ -56,13 +68,11 @@ function createOwnedSellShutdownHarness({ cancel,
           data: { canceled: 1 },
         }
     },
-    reconcileOwnedOrders: async () => {
-      calls.reconcile += 1
-      return reconcile
-        ? reconcile({ order,
-          calls })
-        : { ok: true }
-    },
+    reconcileOwnedOrders: createOwnedSellReconciler({
+      reconcile,
+      calls,
+      order,
+    }),
   })
   return { workflow,
     order,
