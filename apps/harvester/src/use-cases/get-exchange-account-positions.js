@@ -301,13 +301,17 @@ function createAccountPositionResult({
 }
 
 function resolvePositionReadContext({ account } = {}) {
-  const broker = account?.broker
-  const symbols = account?.symbols
+  const {
+    broker,
+    symbols,
+    getMarketMetadata,
+    providerIdentity,
+  } = account ?? {}
   if (typeof broker?.getFills !== "function"
     || !Array.isArray(symbols)
     || symbols.length === 0
-    || typeof account?.getMarketMetadata !== "function"
-    || !account?.providerIdentity) {
+    || typeof getMarketMetadata !== "function"
+    || !providerIdentity) {
     return null
   }
   return {
