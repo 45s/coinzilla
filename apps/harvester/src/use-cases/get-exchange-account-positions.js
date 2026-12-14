@@ -56,7 +56,7 @@ function createFees(fills) {
 }
 
 function scopeBrokerFill({ fill, account } = {}) {
-  const identity = account.providerIdentity
+  const { providerIdentity: identity } = account
   const suppliedIdentity = [fill.providerType, fill.providerInstanceId, fill.accountId]
   if (suppliedIdentity.some((value) => value !== undefined)
     && suppliedIdentity.some((value) => value === undefined)) {
