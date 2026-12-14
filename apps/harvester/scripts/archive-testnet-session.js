@@ -21,9 +21,9 @@ import { captureBuildMetadata } from "@coinzilla/utils"
 import packageMetadata from "../package.json" with { type: "json" }
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
 import { assertHarvesterProcessStopped } from "./assert-harvester-process-stopped.js"
-import {
 import { assertRealDirectory, getTreeSize, listRegularFiles, sha256File } from "./archive-files.js"
 import { runArchiveGit } from "./archive-git.js"
+import {
   UUID_PATTERN,
   createHarvesterArchiveDirectoryName,
   formatBytes,
