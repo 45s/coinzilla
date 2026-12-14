@@ -20,7 +20,10 @@ function createOwnedSellCanceller({ cancel, reconcileUnknown, calls, order } = {
     if (options.reconcileOnly === true) {
       calls.unknownReconcile += 1
       return reconcileUnknown
-        ? reconcileUnknown({ order, calls })
+        ? reconcileUnknown({
+          order,
+          calls,
+        })
         : {
           ok: false,
           errors: [new Error("UNKNOWN order reconciliation unavailable")],
@@ -28,7 +31,10 @@ function createOwnedSellCanceller({ cancel, reconcileUnknown, calls, order } = {
     }
     calls.cancel += 1
     return cancel
-      ? cancel({ order, calls })
+      ? cancel({
+        order,
+        calls,
+      })
       : {
         ok: true,
         data: { canceled: 1 },
