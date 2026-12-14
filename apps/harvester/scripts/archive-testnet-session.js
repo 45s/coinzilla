@@ -20,6 +20,7 @@ import { resolveOperationalStateDirectory } from "../src/infrastructure/operatio
 import { assertHarvesterProcessStopped } from "./assert-harvester-process-stopped.js"
 import { assertRealDirectory, copyRegularTree, createArchiveFileEntries, getTreeSize, listRegularFiles, readRegularJsonFile, verifyArchiveFiles } from "./archive-files.js"
 import { publishHarvesterArchive } from "./archive-publishing.js"
+import { readRecoveryFactsCheckpoint } from "./archive-recovery-facts.js"
 import { createHarvesterArchiveCliIdentity } from "./archive-cli-identity.js"
 import { assertPathsDoNotOverlap } from "./archive-paths.js"
 import { runArchiveGit } from "./archive-git.js"
@@ -387,43 +388,15 @@ async function copyDevelopmentDataTree({ sourceDirectory, destinationDirectory, 
 }
 
 async function readLatestRecoveryCheckpoint(recoveryFactsDirectory) {
-  const manifestContent = await readFile(path.join(recoveryFactsDirectory, "manifest.jsonl"), "utf8")
-  const factsContent = await readFile(path.join(recoveryFactsDirectory, "facts.jsonl"), "utf8")
-  const manifestLines = manifestContent.split("\n").filter((line) => line.length > 0)
-  const factLines = factsContent.split("\n").filter((line) => line.length > 0)
-  if (manifestLines.length === 0 || factLines.length === 0) {
-    throw new Error("Recovery-facts manifest and facts ledger must both contain committed records.")
-  }
-
-  let latestManifest
-  let latestFact
-  try {
-    latestManifest = JSON.parse(manifestLines.at(-1))
-    latestFact = JSON.parse(factLines.at(-1))
-  } catch (error) {
-    throw new Error("The final recovery-facts manifest/fact record is not valid JSON.", { cause: error })
-  }
-
-  const dataCommitHash = latestManifest.lastCommittedDigest
-  if (
-    typeof dataCommitHash !== "string"
-    || !/^[a-f0-9]{64}$/i.test(dataCommitHash)
-    || latestFact.digest !== dataCommitHash
-    || String(latestManifest.sequence) !== String(latestFact.sequence)
-    || manifestLines.length !== factLines.length
-    || Number(latestManifest.recordCount) !== factLines.length
-    || !UUID_PATTERN.test(latestFact.runtimeSessionId ?? "")
-  ) {
-    throw new Error("The latest recovery-facts manifest does not match the final committed fact record.")
-  }
-
+  const { dataCommitHash, latestFact } = await readRecoveryFactsCheckpoint({
+    recoveryFactsDirectory,
+  })
   return {
     dataCommitHash,
     runtimeSessionId: latestFact.runtimeSessionId,
     sequence: String(latestFact.sequence),
   }
 }
-
 async function createArchiveManifest({ directory, createdAt, logRuntimeSessionId, onFileHashed } = {}) {
   const entries = await createArchiveFileEntries({
     directory,
