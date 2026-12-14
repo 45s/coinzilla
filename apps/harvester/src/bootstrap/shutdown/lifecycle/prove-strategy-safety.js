@@ -116,10 +116,48 @@ async function executeFinalOwnedOrderOperation({ tradingEngine, operationName } 
   }
 }
 
-function createFinalOwnedOrderSweepError({ failures, registryUnresolvedOrders = [] } = {}) {
+function getReportedUnresolvedOrders({ tradingEngine, failures } = {}) {
+  const orders = tradingEngine.getOrders()
+  const reports = failures.flatMap(({ error }) =>
+    Array.isArray(error?.unresolvedOrders) ? error.unresolvedOrders : [])
+  return reports.filter((report) => {
+    const currentOrder = orders.find((order) =>
+      (report.clientOrderId &&
+        order.clientOrderId === report.clientOrderId) ||
+      (report.brokerOrderId &&
+        order.brokerOrderId === report.brokerOrderId))
+    return !currentOrder || !TERMINAL_ORDER_STATUSES.has(currentOrder.status)
+  })
+}
+
+function mergeUnresolvedOrderReports({ reportedOrders, registryOrders } = {}) {
+  const ordersByIdentity = new Map()
+  for (const order of reportedOrders) {
+    ordersByIdentity.set(JSON.stringify([
+      order.clientOrderId ?? null,
+      order.brokerOrderId ?? null,
+    ]), order)
+  }
+  for (const order of registryOrders) {
+    ordersByIdentity.set(JSON.stringify([
+      order.clientOrderId ?? null,
+      order.brokerOrderId ?? null,
+    ]), order)
+  }
+  return [...ordersByIdentity.values()]
+}
+
+function createFinalOwnedOrderSweepError({
+  failures,
+  registryUnresolvedOrders = [],
+  reportedUnresolvedOrders = [],
+} = {}) {
   const reportedOrders = failures.flatMap(({ error }) =>
     Array.isArray(error?.unresolvedOrders) ? error.unresolvedOrders : [])
-  const unresolvedOrders = [...reportedOrders, ...registryUnresolvedOrders]
+  const unresolvedOrders = mergeUnresolvedOrderReports({
+    reportedOrders: [...reportedOrders, ...reportedUnresolvedOrders],
+    registryOrders: registryUnresolvedOrders,
+  })
   const attempts = failures.flatMap(({ error }) =>
     Array.isArray(error?.cancellationAttempts) ? error.cancellationAttempts : [])
   const report = failures.map(({ operation, error, pass }) => ({
@@ -129,7 +167,9 @@ function createFinalOwnedOrderSweepError({ failures, registryUnresolvedOrders = 
     message: error?.message ?? String(error),
   }))
   const error = new ShutdownSafetyProofError({
-    code: "FINAL_OWNED_ORDER_SWEEP_FAILED",
+    code: unresolvedOrders.length > 0
+      ? "UNRESOLVED_OWNED_ORDERS_REMAIN"
+      : "FINAL_OWNED_ORDER_SWEEP_FAILED",
     message: `The final owned-order shutdown sweep attempted every cancellation/reconciliation operation but ${failures.length} operation(s) failed: ${JSON.stringify(report)}`,
     unresolvedOrders,
   })
@@ -187,12 +227,18 @@ async function executeOwnedOrderSweepPass({ tradingEngine, operations, pass } = 
       error,
     })
   }
+  const reportedUnresolvedOrders = getReportedUnresolvedOrders({
+    tradingEngine,
+    failures: passFailures,
+  })
   const complete = finalReconciliationSucceeded &&
     registryReadSucceeded &&
-    registryUnresolvedOrders.length === 0
-  const discoveredNewOrder = registryUnresolvedOrders.some(
-    (order) => !knownOrderEvidence.has(getUnresolvedOrderEvidenceKey(order)),
-  )
+    registryUnresolvedOrders.length === 0 &&
+    reportedUnresolvedOrders.length === 0
+  const discoveredNewOrder = [
+    ...registryUnresolvedOrders,
+    ...reportedUnresolvedOrders,
+  ].some((order) => !knownOrderEvidence.has(getUnresolvedOrderEvidenceKey(order)))
   return {
     complete,
     passFailures: passFailures.map((failure) => ({
@@ -200,6 +246,7 @@ async function executeOwnedOrderSweepPass({ tradingEngine, operations, pass } = 
       pass,
     })),
     registryUnresolvedOrders,
+    reportedUnresolvedOrders,
     discoveredNewOrder,
   }
 }
@@ -212,14 +259,15 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
   ]
   const failures = []
   let registryUnresolvedOrders = []
+  let reportedUnresolvedOrders = []
   for (let pass = 1; pass <= FINAL_OWNED_ORDER_SWEEP_MAX_PASSES; pass += 1) {
     const result = await executeOwnedOrderSweepPass({
       tradingEngine,
       operations,
       pass,
     })
-    const { registryUnresolvedOrders: currentRegistryUnresolvedOrders } = result
-    registryUnresolvedOrders = currentRegistryUnresolvedOrders
+    registryUnresolvedOrders = result.registryUnresolvedOrders
+    reportedUnresolvedOrders = result.reportedUnresolvedOrders
     if (result.complete) {
       return
     }
@@ -231,6 +279,7 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
   throw createFinalOwnedOrderSweepError({
     failures,
     registryUnresolvedOrders,
+    reportedUnresolvedOrders,
   })
 }
 
