@@ -70,7 +70,7 @@ export function breakHtmlCommentOpeners(text) {
       return output + text.slice(cursor)
     }
 
-    output += text.slice(cursor, commentIndex) + "<! --"
+    output += `${text.slice(cursor, commentIndex)}<! --`
     cursor = commentIndex + commentStart.length
   }
 
