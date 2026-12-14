@@ -252,26 +252,28 @@ async function reconcileUnknownOwnedSellScopeAndCancelIfActive({
   attempt,
   attempts,
 } = {}) {
-  const { state, reconcileOwnedOrders } = dependencies
-  const reconciliation = await reconcileOwnedSellScope({
-    reconcileOwnedOrders,
+  const reconciliation = await cancelOwnedSellScopeOrders({
+    runTransition: dependencies.runTransition,
+    cancelAndReconcileRecoverySells: dependencies.cancelAndReconcileRecoverySells,
     symbol,
-    strategyId: scope.strategyId,
+    marketId,
+    scope,
+    reconcileOnly: true,
   })
   const currentOrders = getSellScopeOrders({
-    state,
+    state: dependencies.state,
     symbol,
     scope,
   })
   attempts.push({
     attempt,
     strategyId: scope.strategyId,
-    operation: "reconcileUnknownBeforeCancellation",
-    ok: reconciliation?.ok === true,
+    operation: "authoritativeUnknownOrderReconciliation",
+    ok: reconciliation?.ok === true && reconciliation.data?.deferred !== true,
     error: reconciliation?.errors?.[0]?.message ?? null,
     unresolvedClientOrderIds: unresolvedOrders.map((order) => order.clientOrderId),
   })
-  if (reconciliation?.ok !== true) {
+  if (reconciliation?.ok !== true || reconciliation.data?.deferred === true) {
     return {
       terminal: false,
       unresolvedOrders: currentOrders,
@@ -286,7 +288,10 @@ async function reconcileUnknownOwnedSellScopeAndCancelIfActive({
   const activeOrders = currentOrders.filter((order) =>
     ["OPEN", "NEW", "PARTIALLY_FILLED", "PARTIAL"].includes(order.status))
   if (activeOrders.length === 0) {
-    return { terminal: false, unresolvedOrders: currentOrders }
+    return {
+      terminal: false,
+      unresolvedOrders: currentOrders,
+    }
   }
   const cancellation = await cancelOwnedSellScopeAndRecord({
     dependencies,
@@ -302,7 +307,6 @@ async function reconcileUnknownOwnedSellScopeAndCancelIfActive({
     unresolvedOrders: cancellation.unresolvedOrders,
   }
 }
-
 
 async function cancelActiveOwnedSellScopeAndConfirm({
   dependencies,
