@@ -144,7 +144,10 @@ test("uses fee-aware partial-fill accounting and preserves exact decimal values"
     ],
     price: "4",
   })
-  const result = await getExchangeAccountPositions({ account: fixture.account, requestDelayMs: 0 })
+  const result = await getExchangeAccountPositions({
+    account: fixture.account,
+    requestDelayMs: 0,
+  })
 
   assert.equal(result.status, "available")
   assert.equal(result.positions[0].quantity, "0.3")
@@ -165,7 +168,10 @@ test("reports unavailable accounting instead of inventing cost basis when histor
       quoteQuantity: "120",
     })],
   })
-  const result = await getExchangeAccountPositions({ account: fixture.account, requestDelayMs: 0 })
+  const result = await getExchangeAccountPositions({
+    account: fixture.account,
+    requestDelayMs: 0,
+  })
 
   assert.equal(result.status, "unavailable")
   assert.equal(result.positions[0].accountingStatus, "unavailable")
@@ -178,7 +184,10 @@ test("reports current-price failure without fabricating market valuation", async
     ok: false,
     errors: [new Error("price unavailable")],
   })
-  const result = await getExchangeAccountPositions({ account: fixture.account, requestDelayMs: 0 })
+  const result = await getExchangeAccountPositions({
+    account: fixture.account,
+    requestDelayMs: 0,
+  })
 
   assert.equal(result.status, "available")
   assert.equal(result.positions[0].invested, "200")
@@ -208,7 +217,10 @@ test("rejects broker fills that already carry conflicting account provenance", a
       accountId: "primary",
     })],
   })
-  const result = await getExchangeAccountPositions({ account: fixture.account, requestDelayMs: 0 })
+  const result = await getExchangeAccountPositions({
+    account: fixture.account,
+    requestDelayMs: 0,
+  })
 
   assert.equal(result.status, "unavailable")
   assert.equal(result.positions[0].accountingStatus, "unavailable")
@@ -223,7 +235,10 @@ test("preserves numeric Binance API error codes as stable DTO strings", async ()
       errors: [Object.assign(new Error("rate limit"), { code: -1003 })],
     }),
   })
-  const result = await getExchangeAccountPositions({ account: fixture.account, requestDelayMs: 0 })
+  const result = await getExchangeAccountPositions({
+    account: fixture.account,
+    requestDelayMs: 0,
+  })
 
   assert.equal(result.status, "unavailable")
   assert.equal(result.positions[0].errorCode, "-1003")
@@ -248,7 +263,10 @@ test("retains closed Binance markets with realized PnL and commission history", 
       }),
     ],
   })
-  const result = await getExchangeAccountPositions({ account: fixture.account, requestDelayMs: 0 })
+  const result = await getExchangeAccountPositions({
+    account: fixture.account,
+    requestDelayMs: 0,
+  })
 
   assert.equal(result.status, "available")
   assert.equal(result.positions.length, 1)
@@ -266,7 +284,10 @@ test("rejects partially supplied broker account provenance", async () => {
   const fixture = createAccount({
     fills: [makeFill({ providerInstanceId: "binance-testnet" })],
   })
-  const result = await getExchangeAccountPositions({ account: fixture.account, requestDelayMs: 0 })
+  const result = await getExchangeAccountPositions({
+    account: fixture.account,
+    requestDelayMs: 0,
+  })
 
   assert.equal(result.status, "unavailable")
   assert.equal(result.positions[0].accountingStatus, "unavailable")
@@ -297,7 +318,7 @@ test("paginates Binance trade history to the final trade ID before reporting mar
             quantity: "0.001",
             quoteQuantity: "0.1",
             executedAt: 101,
-          )],
+          })],
       }
     },
   })
@@ -373,7 +394,10 @@ test("reports missing canonical market metadata without inventing a position", a
     symbols: ["DELISTEDUSDT"],
     getMarketMetadata: () => undefined,
   })
-  const result = await getExchangeAccountPositions({ account: fixture.account, requestDelayMs: 0 })
+  const result = await getExchangeAccountPositions({
+    account: fixture.account,
+    requestDelayMs: 0,
+  })
 
   assert.equal(result.status, "unavailable")
   assert.deepEqual(result.marketsQueried, [])
