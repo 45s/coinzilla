@@ -731,7 +731,10 @@ function getShutdownBuyEvidenceSignature({ engine, symbol } = {}) {
       order.brokerOrderId ?? null,
       order.executedQuantity?.amount ?? order.executedQuantity ?? null,
     ])
-    .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
+    .sort((orders) => {
+      const [left, right] = orders
+      return String(left[0]).localeCompare(String(right[0]))
+    })
   return JSON.stringify(evidence)
 }
 
@@ -817,6 +820,25 @@ async function cancelAndAuditOwnedSells({ engine, symbol } = {}) {
   })
 }
 
+async function drainUserDataAfterSellCancellation({
+  drainUserDataEvents,
+  symbol,
+  signal,
+  stageDiagnostics,
+} = {}) {
+  if (typeof drainUserDataEvents !== "function") {
+    return undefined
+  }
+  return awaitWithShutdownSignal({
+    operation: () => drainUserDataEvents({
+      symbol,
+      signal,
+      stageDiagnostics,
+    }),
+    signal,
+  })
+}
+
 async function auditOwnedSellCoverageAndTerminality({
   engine,
   symbol,
@@ -848,23 +870,19 @@ async function auditOwnedSellCoverageAndTerminality({
     engine,
     symbol,
   })
-  if (typeof drainUserDataEvents === "function") {
-    const drained = await awaitWithShutdownSignal({
-      operation: () => drainUserDataEvents({
-        symbol,
-        signal,
-        stageDiagnostics,
-      }),
-      signal,
-    })
-    if (drained?.ok === false) {
-      return {
-        ...drained,
-        data: {
-          ...drained.data,
-          failureStage: "POST_SELL_CANCELLATION_USER_DATA_DRAIN",
-        },
-      }
+  const drained = await drainUserDataAfterSellCancellation({
+    drainUserDataEvents,
+    symbol,
+    signal,
+    stageDiagnostics,
+  })
+  if (drained?.ok === false) {
+    return {
+      ...drained,
+      data: {
+        ...drained.data,
+        failureStage: "POST_SELL_CANCELLATION_USER_DATA_DRAIN",
+      },
     }
   }
   const finalBuyEvidenceSignature = getShutdownBuyEvidenceSignature({
