@@ -345,7 +345,7 @@ async function runFinalSafetySweepAndReproof({
     timeoutMs: finalSweepTimeoutMs,
   })
   if (!canReproveAfterOwnedOrderSweep(initialResult)) {
-    throw result.errors?.[0] ?? new ShutdownSafetyProofError({
+    throw initialResult.errors?.[0] ?? new ShutdownSafetyProofError({
       code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
       message: "A non-order safety participant failed; a successful order sweep cannot override it",
     })
