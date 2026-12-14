@@ -711,21 +711,32 @@ function isSellAuditCovered(result) {
 }
 
 function getShutdownBuyEvidenceSignature({ engine, symbol } = {}) {
-  if (typeof engine.getOrders !== "function") {
+  if (typeof engine.getOrders !== "function" ||
+      typeof engine.getOrderOwnership !== "function") {
     return null
   }
+  const terminalStatuses = new Set(["FILLED", "CANCELED", "EXPIRED", "REJECTED"])
   const evidence = engine.getOrders()
-    .filter((order) => order.side === "BUY" && order.market?.symbol === symbol)
+    .filter((order) => {
+      if (order.side !== "BUY" ||
+          order.market?.symbol !== symbol ||
+          terminalStatuses.has(order.status)) {
+        return false
+      }
+      const ownership = engine.getOrderOwnership({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })
+      return ownership?.strategyId === StrategyId.COIN_GRABBER
+    })
     .map((order) => [
       order.clientOrderId ?? null,
       order.brokerOrderId ?? null,
-      order.side ?? null,
+      order.status ?? null,
       order.executedQuantity?.amount ?? order.executedQuantity ?? null,
+      order.remainingQuantity?.amount ?? order.remainingQuantity ?? null,
     ])
-    .sort((...orders) => {
-      const [left, right] = orders
-      return String(left[0]).localeCompare(String(right[0]))
-    })
+    .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
   return JSON.stringify(evidence)
 }
 
