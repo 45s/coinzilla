@@ -54,6 +54,7 @@ test("Git command runner preserves platform-specific window handling when reques
   runGitCommand({
     cwd: "/fixture",
     args: ["status", "--short"],
+    stdio: ["ignore", "pipe", "ignore"],
     windowsHide: true,
     execFileSyncImpl: (_command, _args, suppliedOptions) => {
       options = suppliedOptions;
@@ -62,4 +63,5 @@ test("Git command runner preserves platform-specific window handling when reques
   });
 
   assert.equal(options.windowsHide, true);
+  assert.deepEqual(options.stdio, ["ignore", "pipe", "ignore"]);
 });
