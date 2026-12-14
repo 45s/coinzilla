@@ -378,3 +378,41 @@ nodeTest("fails closed when configured Aggressive markets have no injected stop 
     "Configured Aggressive markets must never silently omit their stop capability.",
   )
 })
+
+
+nodeTest("defaults Aggressive market configuration to an empty map when the shared bootstrap omits it", () => {
+  let receivedOptions
+  const workflow = {
+    stopAggressiveMarket: () => ({ ok: true }),
+    resumeAggressiveMarket: () => ({ ok: true }),
+    isAggressiveMarketStopped: () => false,
+  }
+  const context = {
+    dependencies: {
+      createAggressiveStopWorkflow: (options) => {
+        receivedOptions = options
+        return workflow
+      },
+    },
+    aggressiveStoppedMarkets: new Set(),
+    state: {
+      registry: {
+        orders: [],
+        getOwnership: () => undefined,
+      },
+    },
+    runTransition: async ({ task }) => task(),
+    cancelOwnedBuyOrdersForShutdown: async () => ({ ok: true }),
+    reconcileOwnedOrders: async () => ({ ok: true }),
+    evaluateLatest: async () => ({ ok: true }),
+  }
+
+  createAggressiveStopOperations({ context })
+
+  assert.deepEqual(
+    receivedOptions.aggressivePairs,
+    {},
+    "An omitted Aggressive market configuration must be normalized to an empty map.",
+  )
+  assert.equal(context.stopAggressiveMarket, workflow.stopAggressiveMarket)
+})
