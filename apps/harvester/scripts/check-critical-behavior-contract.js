@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { defaultLogger } from "@coinzilla/utils"
+import { runGitCommand } from "../../../scripts/lib/git/run-git-command.js"
 
 const APP_ROOT = fileURLToPath(new URL("../", import.meta.url))
 const CONTRACT_PATH = path.join(APP_ROOT, "docs", "critical-behaviors.json")
@@ -17,22 +17,24 @@ function isSafeRelativePath(value) {
     !value.includes("\\")
 }
 
-function readChangedFiles() {
-  const baseSha = process.env.GITHUB_BASE_SHA
-  const headSha = process.env.GITHUB_HEAD_SHA
+export function readChangedFiles({
+  env = process.env,
+  runGit = runGitCommand,
+} = {}) {
+  const baseSha = env.GITHUB_BASE_SHA
+  const headSha = env.GITHUB_HEAD_SHA
   if (!baseSha || !headSha) {
     return []
   }
 
-  const output = execFileSync(
-    "git",
-    ["diff", "--find-renames", "--diff-filter=ACMRT", "--name-only", "-z", `${baseSha}...${headSha}`],
-    {
-      cwd: APP_ROOT,
-      encoding: "utf8",
-    },
-  )
-  return output.split("\0")
+  const result = runGit({
+    cwd: APP_ROOT,
+    args: ["diff", "--find-renames", "--diff-filter=ACMRT", "--name-only", "-z", `${baseSha}...${headSha}`],
+  })
+  if (result.status !== 0) {
+    throw result.error ?? new Error(`Unable to read changed Harvester files: ${result.stderr}`)
+  }
+  return result.stdout.split("\0")
     .filter(Boolean)
     .map((filePath) => filePath.startsWith("apps/harvester/")
       ? filePath.slice("apps/harvester/".length)
