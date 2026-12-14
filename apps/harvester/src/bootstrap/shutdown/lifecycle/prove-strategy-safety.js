@@ -236,13 +236,13 @@ async function executeFinalOwnedOrderSweep({ tradingEngine } = {}) {
   })
 }
 
-async function runFinalOwnedOrderSweep(context) {
+async function runFinalOwnedOrderSweep(context, timeoutMs) {
   const result = await context.failureRecorder.runPhaseSafely({
     phase: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
     operation: () => executeFinalOwnedOrderSweep({
       tradingEngine: context.tradingEngine,
     }),
-    timeoutMs: DEFAULT_STRATEGY_SHUTDOWN_TIMEOUT_MS,
+    timeoutMs,
     stage: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
     message: "The final cross-strategy owned-order cancellation and reconciliation sweep failed",
     auditReason: "FINAL_OWNED_ORDER_TERMINALITY_UNPROVEN",
@@ -255,11 +255,11 @@ async function runFinalOwnedOrderSweep(context) {
   }
 }
 
-async function reproveStrategyShutdownSafety(context) {
+async function reproveStrategyShutdownSafety(context, timeoutMs) {
   const result = await context.failureRecorder.runPhaseSafely({
     phase: "FINAL_STRATEGY_SHUTDOWN_REPROOF",
     operation: () => context.strategyShutdownCoordinator.waitUntilSafe(),
-    timeoutMs: DEFAULT_STRATEGY_SHUTDOWN_TIMEOUT_MS,
+    timeoutMs,
     stage: "FINAL_STRATEGY_SHUTDOWN_REPROOF",
     message: "Strategy shutdown safety could not be re-proven after the final order sweep",
     auditReason: "FINAL_STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
@@ -278,6 +278,17 @@ async function reproveStrategyShutdownSafety(context) {
   }
 }
 
+function getRemainingShutdownSafetyTimeout({ context, deadlineAt } = {}) {
+  const remainingMs = Math.floor(deadlineAt - context.now())
+  if (remainingMs <= 0) {
+    throw new ShutdownSafetyProofError({
+      code: "STRATEGY_SHUTDOWN_DEADLINE_EXCEEDED",
+      message: "The coordinated strategy shutdown safety deadline expired before terminal owned-order proof completed",
+    })
+  }
+  return remainingMs
+}
+
 async function proveStrategySafety(context) {
   const participants = context.strategyShutdownCoordinator.getSafetySnapshot()
   if (context.tradingEnabled && participants.length === 0) {
@@ -286,10 +297,18 @@ async function proveStrategySafety(context) {
       message: "Trading is enabled but no strategy shutdown participant is registered",
     })
   }
+  const safetyDeadlineAt = context.shutdownRequestedAt +
+    DEFAULT_STRATEGY_SHUTDOWN_TIMEOUT_MS
+  const initialProofTimeoutMs = getRemainingShutdownSafetyTimeout({
+    context,
+    deadlineAt: safetyDeadlineAt,
+  })
   const result = await context.failureRecorder.runPhaseSafely({
     phase: "STRATEGY_SHUTDOWN_SAFETY",
-    operation: () => context.strategyShutdownCoordinator.waitUntilSafe(),
-    timeoutMs: null,
+    operation: () => context.strategyShutdownCoordinator.waitUntilSafe({
+      timeoutMs: initialProofTimeoutMs,
+    }),
+    timeoutMs: initialProofTimeoutMs,
     stage: "STRATEGY_SHUTDOWN_SAFETY",
     message: "Strategy shutdown safety could not be proven",
     auditReason: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
@@ -310,8 +329,16 @@ async function proveStrategySafety(context) {
   // Even if a participant reports unsafe, attempt the complete owner-wide sweep.
   // The subsequent participant re-proof decides whether the transient failure
   // was resolved; an unsafe participant can never be hidden by a successful sweep.
-  await runFinalOwnedOrderSweep(context)
-  await reproveStrategyShutdownSafety(context)
+  const finalSweepTimeoutMs = getRemainingShutdownSafetyTimeout({
+    context,
+    deadlineAt: safetyDeadlineAt,
+  })
+  await runFinalOwnedOrderSweep(context, finalSweepTimeoutMs)
+  const reproofTimeoutMs = getRemainingShutdownSafetyTimeout({
+    context,
+    deadlineAt: safetyDeadlineAt,
+  })
+  await reproveStrategyShutdownSafety(context, reproofTimeoutMs)
   // The shared registry is the final cross-strategy barrier: no owner may leave
   // an active or unknown exchange order behind, and unclassifiable orders fail closed.
   assertNoUnresolvedOwnedOrders(context)
