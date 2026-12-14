@@ -61,6 +61,6 @@ describe('createBinancePositionLoader', () => {
   });
 
   it('rejects a missing application gateway', () => {
-    expect(() => createBinancePositionLoader({ gateway: {} })).toThrow(/positions gateway/);
+    expect(() => createBinancePositionLoader({ gateway: {} as never })).toThrow(/positions gateway/);
   });
 });
