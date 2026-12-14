@@ -738,6 +738,10 @@ function createLedgerPersistenceResources({
   })
 }
 
+function resolveInitializationOperation(error) {
+  return error?.operation ?? "initialize"
+}
+
 function resolveLedgerPreparationFailure({ error, providerName } = {}) {
   const hasStableCode = typeof error?.code === "string"
     && (error.code.startsWith("LEDGER_") || error.code.startsWith("HARVESTER_PERSISTENCE_"))
