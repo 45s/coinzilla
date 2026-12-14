@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { executePhaseOperation } from "./execute-phase.js"
+import { executePhaseOperation, isPhaseFailureResult } from "./execute-phase.js"
 
 function createPhaseDependencies({ pendingPhaseOperations = new Map(), logPhase = () => {} } = {}) {
   return {
@@ -218,4 +218,13 @@ test("reports an existing phase operation as pending with its original timeout a
   assert.equal(records[0].pendingOperation, true, "The pending record must expose unresolved work.")
   assert.equal(records[0].pendingOperationStatus, "PENDING", "The pending record must not collapse into FAILED or TIMED_OUT.")
   assert.equal(records[0].failureCode, "SHUTDOWN_PHASE_STILL_RUNNING", "The pending record must use its stable error code.")
+})
+
+
+test("classifies structured and array phase failures without misclassifying successful or empty results", () => {
+  assert.equal(isPhaseFailureResult({ ok: false }), true, "An explicit failed phase result must be classified as a failure.")
+  assert.equal(isPhaseFailureResult([new Error("phase failure")]), true, "A non-empty array of phase outcomes must be classified as a failure.")
+  assert.equal(isPhaseFailureResult({ ok: true }), false, "An explicit successful phase result must remain successful.")
+  assert.equal(isPhaseFailureResult([]), false, "An empty array must not be classified as a phase failure.")
+  assert.equal(isPhaseFailureResult(null), false, "A missing phase result must not be classified as an explicit failure.")
 })
