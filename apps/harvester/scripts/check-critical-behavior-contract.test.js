@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import path from "node:path"
 import test from "node:test"
 
 import { readChangedFiles } from "./check-critical-behavior-contract.js"
@@ -46,7 +47,7 @@ test("changed-file discovery parses NUL-delimited paths and strips the Harvester
     "changed-file discovery must preserve its exact Git diff contract",
   )
   assert.equal(
-    gitOptions.cwd.endsWith("/apps/harvester"),
+    path.basename(gitOptions.cwd) === "harvester",
     true,
     "the Git comparison must run from the Harvester package root",
   )
