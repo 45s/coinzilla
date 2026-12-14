@@ -52,6 +52,6 @@ it("continues closing remaining persistence resources after an observer fails", 
     },
   })
   assert.equal(errors.length, 1)
-  assert.equal(errors[0].message, "observer close failed")
+  assert.equal(errors[0].cause.message, "observer close failed")
   assert.deepEqual(calls, ["legacy-observer", "database"])
 })

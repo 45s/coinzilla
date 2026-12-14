@@ -66,7 +66,8 @@ export async function verifyLedgerExecutionRepositoryContract({
       fill,
       environment,
     })
-    ({ record } = inserted)
+    const { record: persistedRecord } = inserted
+    record = persistedRecord
     assert.equal(inserted.inserted, true)
     assert.equal(record.price.amount, "0.00000123")
     assert.equal(record.quantity.amount, "123.45")

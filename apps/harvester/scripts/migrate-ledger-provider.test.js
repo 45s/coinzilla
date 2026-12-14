@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { mkdtemp, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { createSqliteProvider } from "@coinzilla/db"
+import { createDatabase, createSqliteProvider } from "@coinzilla/db"
 import { it } from "node:test"
 import {
   LEDGER_PROVIDER_MIGRATION_COLLECTIONS,
@@ -11,7 +11,7 @@ import {
   parseLedgerProviderMigrationArguments,
 } from "./migrate-ledger-provider.js"
 
-function createDatabase(initial = {}, onCreate) {
+function createDatabaseDouble(initial = {}, onCreate) {
   const records = new Map()
   for (const [collection, values] of Object.entries(initial)) {
     for (const value of values) {
@@ -49,7 +49,7 @@ function createDatabase(initial = {}, onCreate) {
 }
 
 it("copies Ledger records without changing IDs or exact decimal strings and verifies every collection", async () => {
-  const source = createDatabase({
+  const source = createDatabaseDouble({
     ledger_executions: [{
       id: "execution-stable-id",
       price: { amount: "0.0000012300", asset: "USDT" },
@@ -60,7 +60,7 @@ it("copies Ledger records without changing IDs or exact decimal strings and veri
       lastTradeId: "9007199254740993",
     }],
   })
-  const target = createDatabase()
+  const target = createDatabaseDouble()
   const result = await migrateLedgerProvider({
     sourceDatabase: source,
     targetDatabase: target,
@@ -81,10 +81,10 @@ it("copies Ledger records without changing IDs or exact decimal strings and veri
 })
 
 it("resumes an interrupted copy by accepting only identical pre-existing target records", async () => {
-  const source = createDatabase({
+  const source = createDatabaseDouble({
     ledger_orders: [{ id: "order-1", executedQuantity: "1.00000000" }],
   })
-  const target = createDatabase({
+  const target = createDatabaseDouble({
     ledger_orders: [{ id: "order-1", executedQuantity: "1.00000000" }],
   })
   const result = await migrateLedgerProvider({
@@ -97,10 +97,10 @@ it("resumes an interrupted copy by accepting only identical pre-existing target 
 })
 
 it("rejects a conflicting target record with the same identity", async () => {
-  const source = createDatabase({
+  const source = createDatabaseDouble({
     ledger_executions: [{ id: "execution-1", quantity: "2.00" }],
   })
-  const target = createDatabase({
+  const target = createDatabaseDouble({
     ledger_executions: [{ id: "execution-1", quantity: "2.01" }],
   })
   await assert.rejects(
@@ -114,8 +114,8 @@ it("rejects a conflicting target record with the same identity", async () => {
 })
 
 it("rejects target-only data instead of silently mixing provider histories", async () => {
-  const source = createDatabase()
-  const target = createDatabase({
+  const source = createDatabaseDouble()
+  const target = createDatabaseDouble({
     ledger_orders: [{ id: "target-only", status: "OPEN" }],
   })
   await assert.rejects(
@@ -200,11 +200,11 @@ it("creates and integrity-checks a SQLite source backup before provider migratio
 })
 
 it("detects source mutation across collections during the copy", async () => {
-  const source = createDatabase({
+  const source = createDatabaseDouble({
     ledger_executions: [{ id: "execution-1", quantity: "1.00" }],
     ledger_orders: [{ id: "order-1", status: "FILLED" }],
   })
-  const target = createDatabase({}, async () => {
+  const target = createDatabaseDouble({}, async () => {
     source.replace({
       collection: "ledger_executions",
       record: { id: "execution-1", quantity: "2.00" },
@@ -222,13 +222,13 @@ it("detects source mutation across collections during the copy", async () => {
 })
 
 it("migrates collections larger than one page with bounded reads", async () => {
-  const source = createDatabase({
+  const source = createDatabaseDouble({
     ledger_executions: Array.from({ length: 1_201 }, (_, index) => ({
       id: `execution-${String(index).padStart(5, "0")}`,
       quantity: `${index}.00000000`,
     })),
   })
-  const target = createDatabase()
+  const target = createDatabaseDouble()
   const result = await migrateLedgerProvider({
     sourceDatabase: source,
     targetDatabase: target,
