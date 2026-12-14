@@ -720,9 +720,7 @@ function getShutdownBuyEvidenceSignature({ engine, symbol } = {}) {
       order.clientOrderId ?? null,
       order.brokerOrderId ?? null,
       order.side ?? null,
-      order.status ?? null,
       order.executedQuantity?.amount ?? order.executedQuantity ?? null,
-      order.remainingQuantity?.amount ?? order.remainingQuantity ?? null,
     ])
     .sort((...orders) => {
       const [left, right] = orders
