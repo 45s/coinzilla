@@ -527,7 +527,13 @@ function hasFullRecoverySellExecution({ order }) {
   }) === 0
 }
 
-async function applyRecoverySellCancellation({ context, order, canceledOrder, symbol }) {
+function isConservativeRecoverySell({ strategyId } = {}) {
+  return strategyId === undefined ||
+    normalizeStrategyId({ strategyId }) ===
+      normalizeStrategyId({ strategyId: StrategyId.COIN_GRABBER })
+}
+
+async function applyRecoverySellCancellation({ context, order, canceledOrder, symbol, strategyId }) {
   const resolution = await resolveRecoverySellCancellationOrder({
     context,
     order,
