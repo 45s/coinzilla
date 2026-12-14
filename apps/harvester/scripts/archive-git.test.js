@@ -82,3 +82,28 @@ test("propagates spawn failures without rewriting the original error", async () 
 
   await assert.rejects(result, (error) => error === failure, "spawn errors must propagate unchanged")
 })
+
+
+test("retains streamed clone and push diagnostics when the command fails", async () => {
+  const child = createChild()
+  const progress = []
+  const result = runArchiveGit(["push", "origin", "HEAD"], {
+    spawnImpl: () => child,
+    writeProgress: (chunk) => progress.push(chunk),
+  })
+  const remoteFailure = "remote: protected branch rejected\\nfatal: failed to push some refs"
+
+  child.stderr.write(remoteFailure)
+  child.emit("close", 1)
+
+  await assert.rejects(
+    result,
+    /git push failed with exit code 1: .*protected branch rejected.*failed to push some refs/s,
+    "failed streamed Git operations must retain actionable stderr in the rejection",
+  )
+  assert.deepEqual(
+    progress,
+    [remoteFailure],
+    "failed streamed Git operations must continue forwarding progress to the operator",
+  )
+})
