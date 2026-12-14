@@ -493,6 +493,28 @@ test("does not mark a market safe when Journal durability cannot be proven", asy
   }
 })
 
+
+test("fails closed when the Journal flush capability is unavailable", async () => {
+  const calls = []
+  const participant = createParticipant({
+    engine: createFakeEngine({ calls }),
+    calls,
+    eventPublisher: {},
+  })
+
+  participant.beginShutdown()
+  await assert.rejects(
+    participant.waitUntilSafe(),
+    /JOURNAL_FLUSH_UNAVAILABLE/,
+    "A missing Journal flush capability cannot be treated as durable.",
+  )
+
+  for (const market of participant.getSafetySnapshot().markets) {
+    assert.equal(market.status, "UNSAFE")
+    assert.ok(market.blockers.includes("JOURNAL_FLUSH:JOURNAL_FLUSH_UNAVAILABLE"))
+  }
+})
+
 test("rechecks a market immediately when late evidence invalidates it during another market audit", async () => {
   const calls = []
   let invalidated = false
