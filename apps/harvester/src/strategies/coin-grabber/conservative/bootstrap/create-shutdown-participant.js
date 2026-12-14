@@ -686,6 +686,60 @@ function handleRecoverySellCoverageError({
   }
 }
 
+async function auditOwnedSellCoverageAndTerminality({ engine, symbol } = {}) {
+  if (typeof engine.auditShutdownRecoverySellCoverage !== "function") {
+    return {
+      ok: false,
+      errors: [Object.assign(
+        new Error("Conservative recovery SELL coverage audit is unavailable"),
+        { code: "RECOVERY_SELL_COVERAGE_AUDIT_UNAVAILABLE" },
+      )],
+      data: {
+        covered: false,
+        findings: [],
+      },
+    }
+  }
+  if (typeof engine.auditOwnedSellTerminality !== "function") {
+    return {
+      ok: false,
+      errors: [Object.assign(
+        new Error("Cross-strategy owned SELL terminality audit is unavailable"),
+        { code: "OWNED_SELL_TERMINALITY_AUDIT_UNAVAILABLE" },
+      )],
+      data: {
+        covered: false,
+        findings: [],
+      },
+    }
+  }
+  const [coverage, terminality] = await Promise.all([
+    engine.auditShutdownRecoverySellCoverage({ symbols: [symbol] }),
+    engine.auditOwnedSellTerminality({ symbols: [symbol] }),
+  ])
+  const findings = [
+    ...(coverage?.data?.findings ?? []),
+    ...(terminality?.data?.findings ?? []),
+  ]
+  const covered = coverage?.ok === true &&
+    coverage.data?.covered === true &&
+    terminality?.ok === true &&
+    terminality.data?.covered === true
+  const errors = [
+    ...(coverage?.errors ?? []),
+    ...(terminality?.errors ?? []),
+  ]
+  return {
+    ok: covered,
+    ...(errors.length > 0 ? { errors } : {}),
+    data: {
+      covered,
+      findings,
+      symbols: [symbol],
+    },
+  }
+}
+
 async function auditRecoverySellCoverage({
   engine,
   symbol,
@@ -710,9 +764,10 @@ async function auditRecoverySellCoverage({
   try {
     throwIfShutdownAborted(signal)
     const result = await awaitWithShutdownSignal({
-      operation: () => typeof engine.auditOwnedSellTerminality === "function"
-        ? engine.auditOwnedSellTerminality({ symbols: [symbol] })
-        : engine.auditShutdownRecoverySellCoverage({ symbols: [symbol] }),
+      operation: () => auditOwnedSellCoverageAndTerminality({
+        engine,
+        symbol,
+      }),
       signal,
     })
     throwIfShutdownAborted(signal)
