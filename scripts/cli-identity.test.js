@@ -96,7 +96,7 @@ test("CLI entry-point detection rejects imported modules and missing argv paths"
     "a different argv path must not run this module as a CLI",
   )
   assert.equal(
-    isDirectExecution({ moduleUrl: import.meta.url, argvPath: undefined }),
+    isDirectExecution({ moduleUrl: import.meta.url, argvPath: null }),
     false,
     "an absent argv path must indicate that the module was imported",
   )
