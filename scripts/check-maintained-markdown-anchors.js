@@ -1,10 +1,8 @@
 import { fileURLToPath } from "node:url"
 import process from "node:process"
 
-import {
-  findMarkdownDocuments,
-  findMissingLocalAnchors,
-} from "./check-agent-policy.js"
+import { findMarkdownDocuments } from "./lib/markdown/find-markdown-documents.js"
+import { findMissingLocalAnchors } from "./check-agent-policy.js"
 import { isHistoricalPath } from "./markdown-path-policy.js"
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url))
