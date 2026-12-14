@@ -107,3 +107,92 @@ test("requires the composition root to inject storage and process-lock adapters"
     "Missing infrastructure adapters must produce an actionable dependency error.",
   )
 })
+
+
+test("rejects incomplete initialization configuration before acquiring a process lock", async () => {
+  const result = await initializeHarvesterOperationalStateStore({
+    confirmed: true,
+    directory: " ",
+    processLockDirectory: "/tmp/process-locks",
+    acquireProcessLock: async () => { throw new Error("must not acquire"); },
+    createStore: () => { throw new Error("must not create"); },
+  })
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /requires a directory/)
+})
+
+test("returns lock acquisition errors without creating the store", async () => {
+  for (const lockResult of [
+    { ok: false, errors: [new Error("lock busy")] },
+    { ok: false },
+  ]) {
+    let created = false
+    const result = await initializeHarvesterOperationalStateStore({
+      confirmed: true,
+      directory: "/tmp/recovery-facts",
+      processLockDirectory: "/tmp/process-locks",
+      acquireProcessLock: async () => lockResult,
+      createStore: () => { created = true; return {} },
+    })
+    assert.equal(result.ok, false)
+    assert.equal(created, false)
+  }
+})
+
+test("rejects stores without an initialize capability and reports initialization exceptions", async () => {
+  const invalidStore = await initializeHarvesterOperationalStateStore({
+    confirmed: true,
+    directory: "/tmp/recovery-facts",
+    processLockDirectory: "/tmp/process-locks",
+    acquireProcessLock: async () => ({ ok: true, release: async () => ({ ok: true }) }),
+    createStore: () => ({}),
+  })
+  assert.equal(invalidStore.ok, false)
+  assert.match(invalidStore.errors[0].message, /store\.initialize/)
+
+  const thrown = await initializeHarvesterOperationalStateStore({
+    confirmed: true,
+    directory: "/tmp/recovery-facts",
+    processLockDirectory: "/tmp/process-locks",
+    acquireProcessLock: async () => ({ ok: true, release: async () => ({ ok: true }) }),
+    createStore: () => ({ initialize: async () => { throw new Error("disk failure") } }),
+  })
+  assert.equal(thrown.ok, false)
+  assert.match(thrown.errors[0].message, /disk failure/)
+})
+
+test("rejects unsuccessful and incomplete durable initialization acknowledgements", async () => {
+  for (const initialize of [
+    async () => ({ ok: false }),
+    async () => ({ ok: true, data: { durable: false } }),
+  ]) {
+    const result = await initializeHarvesterOperationalStateStore({
+      confirmed: true,
+      directory: "/tmp/recovery-facts",
+      processLockDirectory: "/tmp/process-locks",
+      acquireProcessLock: async () => ({ ok: true, release: async () => ({ ok: true }) }),
+      createStore: () => ({ initialize }),
+    })
+    assert.equal(result.ok, false)
+  }
+})
+
+test("reports a thrown process-lock release failure after successful initialization", async () => {
+  const result = await initializeHarvesterOperationalStateStore({
+    confirmed: true,
+    directory: "/tmp/recovery-facts",
+    processLockDirectory: "/tmp/process-locks",
+    acquireProcessLock: async () => ({
+      ok: true,
+      release: async () => { throw new Error("release transport failed") },
+    }),
+    createStore: () => ({
+      initialize: async () => ({
+        ok: true,
+        data: { durable: true, record: { sequence: "0", digest: "b".repeat(64) } },
+      }),
+    }),
+  })
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /release transport failed/)
+})
