@@ -482,7 +482,7 @@ test("rejects a safety marker invalidated during the final registry proof", asyn
 
   await assert.rejects(
     proveStrategySafety(context),
-    (error) => error.code === "STRATEGY_SHUTDOWN_SAFETY_INVALIDATED_AFTER_ORDER_SWEEP",
+    (error) => error.code === "FINAL_STRATEGY_SHUTDOWN_SAFETY_INVALIDATED",
   )
 })
 
