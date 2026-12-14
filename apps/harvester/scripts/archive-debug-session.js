@@ -2142,6 +2142,10 @@ async function assertReadableGzipFile({ filename } = {}) {
 export async function publishArchive(options = {}) {
   return publishHarvesterArchive({
     ...options,
+    copyRegularFile: ({ sourcePath, destinationPath }) => copyStableFile({
+      sourcePath,
+      destinationPath,
+    }),
     commitMessage: `chore(archive): add Harvester debug session ${options.archiveName}`,
   })
 }

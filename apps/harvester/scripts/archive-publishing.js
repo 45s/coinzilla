@@ -98,11 +98,13 @@ async function publishNewArchive({
   remoteArchiveDirectory,
   commitMessage,
   remote,
+  copyRegularFile,
   onProgress,
 } = {}) {
   await copyRegularTree({
     sourceDirectory: directory,
     destinationDirectory: remoteArchiveDirectory,
+    copyRegularFile,
   })
   reportProgress({
     onProgress,
@@ -152,6 +154,7 @@ export async function publishHarvesterArchive({
   archiveName,
   remote,
   commitMessage,
+  copyRegularFile,
   runGit = runArchiveGit,
   createTemporaryDirectory = (prefix) => mkdtemp(path.join(os.tmpdir(), prefix)),
   removeTemporaryDirectory = (filename) => rm(filename, {
@@ -201,6 +204,7 @@ export async function publishHarvesterArchive({
       checkout,
       remoteArchiveDirectory: remoteDirectory.directory,
       commitMessage,
+      copyRegularFile,
       onProgress,
     })
   } finally {
