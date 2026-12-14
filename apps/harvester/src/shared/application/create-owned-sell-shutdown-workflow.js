@@ -294,6 +294,34 @@ async function reconcileUnknownOwnedSellScopeAndCancelIfActive({
 }
 
 
+async function cancelActiveOwnedSellScopeAndConfirm({
+  dependencies,
+  symbol,
+  marketId,
+  scope,
+  activeOrders,
+  attempt,
+  attempts,
+} = {}) {
+  const cancellation = await cancelOwnedSellScopeAndRecord({
+    dependencies,
+    symbol,
+    marketId,
+    scope,
+    activeOrders,
+    attempt,
+    attempts,
+  })
+  if (!cancellation.confirmedTerminal) {
+    return undefined
+  }
+  return {
+    terminal: true,
+    unresolvedOrders: cancellation.unresolvedOrders,
+  }
+}
+
+
 
 async function processOwnedSellCancellationAttempt({
   dependencies,
@@ -335,7 +363,7 @@ async function processOwnedSellCancellationAttempt({
       return unknownResolution
     }
   } else {
-    const cancellation = await cancelOwnedSellScopeAndRecord({
+    const cancellation = await cancelActiveOwnedSellScopeAndConfirm({
       dependencies,
       symbol,
       marketId,
@@ -344,11 +372,8 @@ async function processOwnedSellCancellationAttempt({
       attempt,
       attempts,
     })
-    if (cancellation.confirmedTerminal) {
-      return {
-        terminal: true,
-        unresolvedOrders: cancellation.unresolvedOrders,
-      }
+    if (cancellation) {
+      return cancellation
     }
   }
   return reconcileOwnedSellScopeAndRecord({
