@@ -106,6 +106,10 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
   readonly currentPage = computed(() => Math.floor((this.page()?.pagination.offset ?? 0) / TRADING_HISTORY_PAGE_SIZE) + 1);
   readonly hasPreviousPage = computed(() => (this.page()?.pagination.offset ?? 0) > 0);
   readonly hasNextPage = computed(() => this.page()?.pagination.hasMore ?? false);
+  readonly connectionTitle = computed(() => {
+    if (this.connecting()) return 'Connecting to Harvester';
+    return this.errorMessage() ? 'Persisted history unavailable' : 'Connect to Harvester';
+  });
   readonly resourceTitle = computed(() => {
     const resource = this.currentResource();
     return resource[0].toUpperCase() + resource.slice(1);
