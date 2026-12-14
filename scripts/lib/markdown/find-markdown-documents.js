@@ -23,7 +23,7 @@ export function findMarkdownDocuments(root) {
         }
         visit({
           directory: join(directory, entry.name),
-          relativeDirectory: relativeDirectory ? ${relativeDirectory}/${entry.name} : entry.name,
+        ? `${relativeDirectory}/${entry.name}`
         })
         continue
       }
