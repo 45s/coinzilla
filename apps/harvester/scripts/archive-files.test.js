@@ -277,5 +277,22 @@ test("shared archive tree utilities apply one caller-owned entry exclusion polic
       { code: "ENOENT" },
       "excluded production evidence must not be copied",
     )
+
+    await symlink(path.join(directory, "outside"), path.join(source, "testnet", "linked.db"))
+    await assert.rejects(
+      getTreeSize(source, { includeEntry, entryContext: "DEV data" }),
+      /Refusing to inspect a symbolic link in DEV data/,
+      "included DEV-data symlinks must retain the existing inspection diagnostic",
+    )
+    await assert.rejects(
+      copyRegularTree({
+        sourceDirectory: source,
+        destinationDirectory: path.join(directory, "unsafe-destination"),
+        includeEntry,
+        entryContext: "DEV data",
+      }),
+      /Refusing to archive a symbolic link in DEV data/,
+      "included DEV-data symlinks must retain the existing copy diagnostic",
+    )
   })
 })
