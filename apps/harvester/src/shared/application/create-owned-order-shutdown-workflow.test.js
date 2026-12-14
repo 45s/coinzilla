@@ -15,6 +15,27 @@ function createOwnedSellReconciler({ reconcile, calls, order } = {}) {
   }
 }
 
+function createOwnedSellCanceller({ cancel, reconcileUnknown, calls, order } = {}) {
+  return async (options = {}) => {
+    if (options.reconcileOnly === true) {
+      calls.unknownReconcile += 1
+      return reconcileUnknown
+        ? reconcileUnknown({ order, calls })
+        : {
+          ok: false,
+          errors: [new Error("UNKNOWN order reconciliation unavailable")],
+        }
+    }
+    calls.cancel += 1
+    return cancel
+      ? cancel({ order, calls })
+      : {
+        ok: true,
+        data: { canceled: 1 },
+      }
+  }
+}
+
 function createOwnedSellShutdownHarness({ cancel,
   reconcile,
   reconcileUnknown,
@@ -44,30 +65,12 @@ function createOwnedSellShutdownHarness({ cancel,
     isStopping: () => true,
     getCurrentMarketMetadata: () => ({ market: { id: "market-ada" } }),
     runTransition: ({ task }) => task(),
-    cancelAndReconcileRecoverySells: async (options = {}) => {
-      if (options.reconcileOnly === true) {
-        calls.unknownReconcile += 1
-        return reconcileUnknown
-          ? reconcileUnknown({
-            order,
-            calls,
-          })
-          : {
-            ok: false,
-            errors: [new Error("UNKNOWN order reconciliation unavailable")],
-          }
-      }
-      calls.cancel += 1
-      return cancel
-        ? cancel({
-          order,
-          calls,
-        })
-        : {
-          ok: true,
-          data: { canceled: 1 },
-        }
-    },
+    cancelAndReconcileRecoverySells: createOwnedSellCanceller({
+      cancel,
+      reconcileUnknown,
+      calls,
+      order,
+    }),
     reconcileOwnedOrders: createOwnedSellReconciler({
       reconcile,
       calls,
