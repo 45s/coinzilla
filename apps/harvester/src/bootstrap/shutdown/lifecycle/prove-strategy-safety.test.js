@@ -294,6 +294,75 @@ test("does not downgrade a failed final cancellation sweep to successful shutdow
 })
 
 
+test("runs the owner-wide sweep after an initial participant failure and accepts only a successful re-proof", async () => {
+  const calls = []
+  const context = createContext()
+  let participantAttempts = 0
+  context.strategyShutdownCoordinator.waitUntilSafe = async () => {
+    participantAttempts += 1
+    calls.push("participant-proof")
+    if (participantAttempts === 1) {
+      throw new Error("transient participant safety failure")
+    }
+    return { ok: true }
+  }
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
+    calls.push("cancel-buys")
+    return { ok: true }
+  }
+  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
+    calls.push("cancel-sells")
+    return { ok: true }
+  }
+  context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
+    calls.push("reconcile")
+    return { ok: true }
+  }
+
+  await assert.doesNotReject(proveStrategySafety(context))
+  assert.deepEqual(calls, [
+    "participant-proof",
+    "cancel-buys",
+    "cancel-sells",
+    "reconcile",
+    "participant-proof",
+  ])
+})
+
+test("does not let a successful order sweep override a participant that remains unsafe", async () => {
+  const calls = []
+  const context = createContext()
+  context.strategyShutdownCoordinator.waitUntilSafe = async () => {
+    calls.push("participant-proof")
+    throw new Error("one strategy participant remains unsafe")
+  }
+  context.strategyShutdownCoordinator.isSafeToShutdown = () => false
+  context.tradingEngine.cancelOwnedBuysForShutdown = async () => {
+    calls.push("cancel-buys")
+    return { ok: true }
+  }
+  context.tradingEngine.cancelOwnedSellsForShutdown = async () => {
+    calls.push("cancel-sells")
+    return { ok: true }
+  }
+  context.tradingEngine.reconcileOwnedOrdersForShutdown = async () => {
+    calls.push("reconcile")
+    return { ok: true }
+  }
+
+  await assert.rejects(
+    proveStrategySafety(context),
+    /Strategy shutdown safety could not be re-proven/,
+  )
+  assert.deepEqual(calls, [
+    "participant-proof",
+    "cancel-buys",
+    "cancel-sells",
+    "reconcile",
+    "participant-proof",
+  ])
+})
+
 test("retains unresolved order identity after an incomplete shutdown and retries it on the next attempt", async () => {
   const fixture = createRetryShutdownFixture()
   const { context, order } = fixture
