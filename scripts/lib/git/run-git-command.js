@@ -1,0 +1,49 @@
+import { execFileSync } from "node:child_process";
+
+/**
+ * @typedef {object} GitCommandResult
+ * @property {number} status
+ * @property {string} stdout
+ * @property {string} stderr
+ * @property {Error|null} error
+ */
+
+/**
+ * Run Git without a shell and retain its complete output and failure diagnostics.
+ *
+ * @param {object} options
+ * @param {string} options.cwd
+ * @param {string[]} options.args
+ * @param {typeof execFileSync} [options.execFileSyncImpl]
+ * @param {boolean} [options.windowsHide]
+ * @returns {GitCommandResult}
+ */
+export function runGitCommand({
+  cwd,
+  args,
+  execFileSyncImpl = execFileSync,
+  windowsHide = false,
+}) {
+  try {
+    const stdout = execFileSyncImpl("git", args, {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide,
+    });
+
+    return {
+      status: 0,
+      stdout,
+      stderr: "",
+      error: null,
+    };
+  } catch (error) {
+    return {
+      status: error.status ?? 1,
+      stdout: error.stdout?.toString() ?? "",
+      stderr: error.stderr?.toString() ?? error.message,
+      error,
+    };
+  }
+}
