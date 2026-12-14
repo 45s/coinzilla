@@ -1,18 +1,19 @@
-import { execFileSync } from "node:child_process"
 import { DatabaseSync } from "node:sqlite"
 import { existsSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { resolveHarvesterDatabaseFilename } from "../src/infrastructure/persistence/resolve-harvester-database-filename.js"
+import { runGitCommand } from "../../../scripts/lib/git/run-git-command.js"
 
 
-function resolveExporterCommit() {
+export function resolveExporterCommit({ runGit = runGitCommand } = {}) {
   try {
-    return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
+    const result = runGit({
       cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.."),
-      encoding: "utf8",
+      args: ["rev-parse", "--short=12", "HEAD"],
       stdio: ["ignore", "pipe", "ignore"],
-    }).trim()
+    })
+    return result.status === 0 ? result.stdout.trim() : "unavailable"
   } catch {
     return "unavailable"
   }
