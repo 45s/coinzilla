@@ -1325,8 +1325,10 @@ async function secureUnsafeMarkets({
       symbol,
       result,
     }))
-  throwForUnsafeConservativeMarkets({ failedMarkets })
-  return engine.getShutdownSafetySnapshot()
+  return {
+    snapshot: engine.getShutdownSafetySnapshot(),
+    failedMarkets,
+  }
 }
 
 function createSafetyReevaluationLimitFailures({ snapshot } = {}) {
@@ -1389,9 +1391,10 @@ async function waitForConservativeMarkets({
     stageDiagnostics,
   })
   let snapshot = engine.getShutdownSafetySnapshot()
+  let failedMarkets = []
   for (let pass = 0; pass < MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES; pass += 1) {
     throwIfShutdownAborted(signal)
-    snapshot = await secureUnsafeMarkets({
+    const result = await secureUnsafeMarkets({
       engine,
       snapshot,
       eventPublisher,
@@ -1405,8 +1408,11 @@ async function waitForConservativeMarkets({
       signal,
       stageDiagnostics,
     })
+    snapshot = result.snapshot
+    failedMarkets = result.failedMarkets
     throwIfShutdownAborted(signal)
-    if (snapshot.markets.every((market) => market.status === "SAFE_TO_SHUTDOWN")) {
+    if (failedMarkets.length === 0 &&
+        snapshot.markets.every((market) => market.status === "SAFE_TO_SHUTDOWN")) {
       return {
         ok: true,
         data: {
@@ -1417,7 +1423,9 @@ async function waitForConservativeMarkets({
     }
   }
   return throwForUnsafeConservativeMarkets({
-    failedMarkets: createSafetyReevaluationLimitFailures({ snapshot }),
+    failedMarkets: failedMarkets.length > 0
+      ? failedMarkets
+      : createSafetyReevaluationLimitFailures({ snapshot }),
   })
 }
 

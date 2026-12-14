@@ -1453,3 +1453,39 @@ test("retries every market after an unknown initial cancellation and accepts onl
   assert.ok(calls.includes("cancel:DOGEUSDT"))
   assert.ok(calls.includes("cancel:SOLUSDT"))
 })
+
+
+test("retries a transient per-market owned-BUY cancellation failure within the bounded safety passes", async () => {
+  const calls = []
+  const engine = createFakeEngine({ calls })
+  const cancelOwnedBuyOrdersForShutdown = engine.cancelOwnedBuyOrdersForShutdown.bind(engine)
+  let failedFirstDogecoinCancellation = false
+  engine.cancelOwnedBuyOrdersForShutdown = async (options = {}) => {
+    if (options.symbol === "DOGEUSDT" && !failedFirstDogecoinCancellation) {
+      failedFirstDogecoinCancellation = true
+      calls.push("cancel-failed:DOGEUSDT")
+      return {
+        ok: false,
+        errors: [Object.assign(new Error("Temporary cancellation outcome unknown"), {
+          code: "CANCELLATION_OUTCOME_UNKNOWN",
+        })],
+      }
+    }
+    return cancelOwnedBuyOrdersForShutdown(options)
+  }
+  const participant = createParticipant({ engine, calls })
+
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.equal(failedFirstDogecoinCancellation, true, "The first DOGEUSDT cancellation attempt must exercise the transient failure.")
+  assert.ok(
+    calls.indexOf("cancel-failed:DOGEUSDT") < calls.indexOf("cancel:DOGEUSDT"),
+    "The successful DOGEUSDT cancellation must occur after the failed attempt in a later safety pass.",
+  )
+  assert.equal(
+    participant.isSafeToShutdown(),
+    true,
+    "A later authoritative reconciliation and safety audit may prove shutdown only after the transient cancellation failure is resolved.",
+  )
+})
