@@ -233,7 +233,7 @@ async function executeOwnedOrderSweepPass({ tradingEngine, operations, pass } = 
       finalReconciliationSucceeded = true
     }
   }
-  let registryUnresolvedOrders = []
+  let registryUnresolvedOrders
   let registryReadSucceeded = false
   try {
     registryUnresolvedOrders = getUnresolvedOwnedOrders({ tradingEngine })
