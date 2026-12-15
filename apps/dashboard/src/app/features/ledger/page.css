@@ -298,17 +298,17 @@ thead {
 th {
   padding: 10px 12px;
   color: var(--text-muted, var(--muted));
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.7px;
   text-transform: uppercase;
 }
 
 td {
-  padding: 11px 12px;
-  border-top: 1px solid var(--line, var(--line));
-  color: var(--text-secondary, var(--text-soft));
-  font-size: 9px;
+  padding: 12px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--text-soft);
+  font-size: 10px;
 }
 
 td strong,
@@ -318,13 +318,13 @@ td small {
 
 td strong {
   color: var(--text-primary, var(--text));
-  font-size: 10px;
+  font-size: 11px;
 }
 
 td small {
   margin-top: 4px;
   color: var(--text-muted, var(--muted));
-  font-size: 8px;
+  font-size: 9px;
 }
 
 .numeric {
@@ -479,6 +479,8 @@ td, .account-row, .storage-message { border-color: var(--line); }
 .quiet-button { border-color: var(--line); color: var(--text); }
 .quiet-button:hover:not(:disabled) { border-color: var(--accent-blue); color: var(--accent-blue); }
 .table-scroll { overflow: visible; }
+tbody tr:nth-child(even) { background: var(--raised-bg); }
+tbody tr:hover { background: color-mix(in srgb, var(--accent-blue) 5%, var(--surface-bg)); }
 @media (max-width: 760px) {
   .table-scroll { overflow-x: auto; }
   table { min-width: 760px; }
