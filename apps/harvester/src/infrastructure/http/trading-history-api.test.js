@@ -508,8 +508,42 @@ test("serves runtime operator status while persisted history reports database un
     "The history response must identify the missing relational persistence explicitly.")
 })
 
+function assertSafeProviderFailureDiagnostic(entry) {
+  assert.equal(entry.component, "trading-history-api", "The diagnostic must identify the API component.")
+  assert.equal(entry.operation, "snapshot", "The diagnostic must identify the Ledger operation.")
+  assert.equal(entry.route, "/api/v1/trading/ledger", "The diagnostic must identify the exact API route.")
+  assert.equal(entry.providerOperation, "readMany", "The diagnostic must preserve the safe database provider operation.")
+  assert.equal(entry.providerCollection, "ledger_executions", "The diagnostic must preserve the safe database collection.")
+  assert.deepEqual(entry.providerCauseChain, [
+    {
+      name: "Error",
+      code: "DB_PROVIDER_OPERATION_FAILED",
+      safeMessage: "database provider operation failed",
+    },
+    {
+      name: "MongoCommandError",
+      code: 13,
+      codeName: "Unauthorized",
+      safeMessage: "database authorization failed",
+    },
+  ], "The diagnostic must preserve safe nested provider error codes without exposing raw messages.")
+  assert.equal(JSON.stringify(entry).includes("private"), false,
+    "Connection strings and arbitrary provider error messages must never leak into logs.")
+}
+
+async function getLedgerResponse(baseUrl) {
+  const response = await fetch(`${baseUrl}/api/v1/trading/ledger`)
+  const body = await response.json()
+  return {
+    response,
+    body,
+  }
+}
+
 test("logs the failing Ledger API route and safe database provider context", async (t) => {
   const logEntries = []
+  const recoveryEntries = []
+  let failing = true
   const { queries } = createQueries()
   const providerFailure = Object.assign(new Error("private MongoDB URI must not be logged"), {
     code: "DB_PROVIDER_OPERATION_FAILED",
@@ -530,38 +564,37 @@ test("logs the failing Ledger API route and safe database provider context", asy
     ledger: {
       available: true,
       getSnapshot: async () => {
-        throw providerFailure
+        if (failing) {
+          throw providerFailure
+        }
+        return {
+          marketSummaries: [],
+          positions: [],
+          executions: [],
+          syncStatuses: [],
+        }
       },
     },
     logger: {
       error: (entry) => logEntries.push(entry),
+      info: (entry) => recoveryEntries.push(entry),
     },
   })
 
-  const response = await fetch(`${baseUrl}/api/v1/trading/ledger`)
+  const { response } = await getLedgerResponse(baseUrl)
   assert.equal(response.status, 500, "A failed Ledger read must remain an explicit API failure.")
   assert.equal(logEntries.length, 1, "The failed request must emit one actionable server-side diagnostic.")
-  assert.equal(logEntries[0].component, "trading-history-api",
-    "The diagnostic must identify the API component.")
-  assert.equal(logEntries[0].operation, "snapshot",
-    "The diagnostic must identify the Ledger operation.")
-  assert.equal(logEntries[0].route, "/api/v1/trading/ledger",
-    "The diagnostic must identify the exact API route.")
-  assert.equal(logEntries[0].providerOperation, "readMany",
-    "The diagnostic must preserve the safe database provider operation.")
-  assert.equal(logEntries[0].providerCollection, "ledger_executions",
-    "The diagnostic must preserve the safe database collection.")
-  assert.deepEqual(logEntries[0].providerCauseChain, [
-    {
-      name: "Error",
-      code: "DB_PROVIDER_OPERATION_FAILED",
-    },
-    {
-      name: "MongoCommandError",
-      code: 13,
-      codeName: "Unauthorized",
-    },
-  ], "The diagnostic must preserve safe nested provider error codes without exposing raw messages.")
-  assert.equal(JSON.stringify(logEntries[0]).includes("private"), false,
-    "Connection strings and arbitrary provider error messages must never leak into logs.")
+  assertSafeProviderFailureDiagnostic(logEntries[0])
+
+  const { response: repeatedResponse } = await getLedgerResponse(baseUrl)
+  assert.equal(repeatedResponse.status, 500, "Every repeated failed read must still return the underlying API failure.")
+  assert.equal(logEntries.length, 1, "Identical repeated API failures must be rate-limited without hiding the failed response.")
+
+  failing = false
+  const { response: recoveredResponse } = await getLedgerResponse(baseUrl)
+  assert.equal(recoveredResponse.status, 200, "A recovered provider must restore successful Ledger reads.")
+  assert.equal(recoveryEntries[0].message, "Trading-history API request recovered",
+    "The first successful request after a failure must emit an explicit recovery signal.")
+  assert.equal(recoveryEntries[0].route, "/api/v1/trading/ledger",
+    "The recovery signal must be scoped to the route that previously failed.")
 })

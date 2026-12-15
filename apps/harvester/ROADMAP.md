@@ -2,16 +2,22 @@
 
 ## Ledger and MongoDB diagnostics — consolidated in PR #2146
 
-The 2026-12-14 reporting failures tracked by [#2148](https://github.com/45s/coinzilla/issues/2148) are consolidated with the Ledger/Binance execution-position work tracked by [#2145](https://github.com/45s/coinzilla/issues/2145) in [PR #2146](https://github.com/45s/coinzilla/pull/2146). The combined read-side work adds safe API method/route and provider operation/collection context, bounded sanitized nested provider cause chains, exact Ledger execution identity and invariant facts, and order-history observer provider diagnostics. Connection strings, credentials, database paths and arbitrary provider messages are excluded. Accounting remains fail-closed on inventory/fee integrity failures; no strategy decisions, recovery, broker submissions or canonical fill accounting behavior are changed.
+The 2026-12-14 reporting failures tracked by [#2148](https://github.com/45s/coinzilla/issues/2148) are consolidated with the Ledger/Binance execution-position work tracked by [#2145](https://github.com/45s/coinzilla/issues/2145) in [PR #2146](https://github.com/45s/coinzilla/pull/2146). The combined read-side work adds safe API method/route and provider operation/collection context, bounded sanitized nested provider cause chains with safe classifications, exact Ledger execution identity and invariant facts, and order-history observer provider diagnostics. Connection strings, credentials, database paths and arbitrary provider messages are excluded. Accounting remains fail-closed on inventory/fee integrity failures; no strategy decisions, recovery, broker submissions or canonical fill accounting behavior are changed.
 
 The original runtime log did not contain the exact ZRO/DOGE persisted execution records or underlying provider operation. The diagnostics make those failures actionable but do not claim a data-specific correction or unobserved Atlas connectivity repair. Identify the exact records and provider operation from safe runtime diagnostics before considering any data repair.
 
 All Ledger-owned source now lives under `src/ledger/{domain,use-cases,application,infrastructure}/`; shared persistence roots no longer contain duplicate Ledger modules. The active Ledger runtime is MongoDB-only. Dashboard keeps MongoDB Positions and Binance Spot Positions as separate read-only sources; the Binance view uses configured-symbol trade history and explicitly reports its account-wide coverage limitation.
 
 **Scope:** current Harvester priorities only. Issue threads own task details and status; domain specifications and ADRs own behavior.
-**Last reviewed:** 2026-12-14
+**Last reviewed:** 2026-12-15
 
 > Historical delivery notes and the pre-cleanup roadmap are preserved in [the consolidated roadmap archive](../../docs/archive/roadmap-history-2026-11-26.md#harvester-roadmap). Earlier extracted history remains in [the audit roadmap history](docs/audits/ROADMAP_HISTORY.md).
+
+## Issue #2150 — database, history and Ledger failure repair (active in PR #2156)
+
+Source-confirmed fixes under review: same-millisecond Binance fills are ordered by numeric broker trade ID; MongoDB execution pages use a stable timestamp-plus-record-ID secondary sort; malformed execution facts are contained to their own market projection; identical market failures and API request errors are rate-limited with suppressed counts and explicit route/market recovery signals; and relational startup no longer registers only migrations 1–4 when migration 5 is already applied. The full migration list still validates stored names/checksums and genuine drift remains fail-closed. Regression tests were first run RED for each defect before the corresponding production change.
+
+The December 14 API and LINK order-history provider failures still require the sanitized session DEBUG cause chain to attribute the exact route/operation/collection and native provider cause. The December 15 ZRO/DOGE LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY failures still require canonical persisted execution rows to prove whether the ordering defect caused those particular market failures. No private operational database was accessed; no migration history or accounting data was altered. Do not mark #2150 fully resolved until those runtime attributions are verified and exact-head CI is green.
 
 ## Current priorities
 

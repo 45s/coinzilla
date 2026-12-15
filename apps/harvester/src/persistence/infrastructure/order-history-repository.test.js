@@ -60,6 +60,31 @@ test("upserts partial and final fills into one real SQLite order record", async 
   assert.equal(stored.firstSourceEventId, partial.firstSourceEventId, "The first source event must survive later upserts.")
 })
 
+test("replays an identical order event idempotently without creating duplicate rows", async (t) => {
+  const database = await createDatabaseFixture(t)
+  const repository = createOrderHistoryRepository({ database })
+  const record = createOrderHistoryRecordFixture()
+
+  const first = await repository.upsert(record)
+  const replayed = await repository.upsert(record)
+  const stored = await database.readOne({
+    collection: "harvester_orders",
+    id: record.id,
+  })
+  const rows = await database.readMany({
+    collection: "harvester_orders",
+    query: {
+      filter: {
+        id: record.id,
+      },
+    },
+  })
+
+  assert.deepEqual(replayed, first, "Replaying the same event must not change its durable projection.")
+  assert.deepEqual(stored, record, "The single durable row must retain the canonical order event.")
+  assert.equal(rows.length, 1, "Idempotent upsert must never create a duplicate order-history row.")
+})
+
 test("keeps equal client order IDs isolated across provider accounts", async (t) => {
   const database = await createDatabaseFixture(t)
   const repository = createOrderHistoryRepository({ database })

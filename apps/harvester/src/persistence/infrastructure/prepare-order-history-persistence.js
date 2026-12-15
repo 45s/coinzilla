@@ -307,7 +307,12 @@ async function applyRelationalMigrations({ database, filename } = {}) {
     filename,
   })
   try {
-    await database.migrate(HARVESTER_RELATIONAL_MIGRATIONS.slice(0, 4))
+    if (!hasRelationalMigration({
+      database,
+      version: 5,
+    })) {
+      await database.migrate(HARVESTER_RELATIONAL_MIGRATIONS.slice(0, 4))
+    }
   } catch (error) {
     error.stage = "RELATIONAL_MIGRATION_V1_V4"
     throw error

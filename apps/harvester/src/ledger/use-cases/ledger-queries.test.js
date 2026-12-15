@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
 import { it } from "node:test"
-import { createLedgerQueries } from "./ledger-queries.js"
+import {
+  createLedgerQueries,
+  describeLedgerQueryErrorChain,
+  pruneLedgerFailureLogState,
+} from "./ledger-queries.js"
 
 const account = Object.freeze({
   environment: "testnet",
@@ -27,6 +31,17 @@ const market = {
   },
 }
 
+const otherMarket = {
+  id: "binance:ADAUSDT",
+  venue: "binance",
+  symbol: "ADAUSDT",
+  baseAsset: {
+    id: "asset:ADA",
+    code: "ADA",
+  },
+  quoteAsset: market.quoteAsset,
+}
+
 function makeExecution({
   tradeId,
   side,
@@ -34,6 +49,7 @@ function makeExecution({
   quoteQuantity,
   executedAt,
   commissionStatus = "COMPLETE",
+  executionMarket = market,
 } = {}) {
   return {
     id: ["execution-", tradeId].join(""),
@@ -41,19 +57,19 @@ function makeExecution({
     providerType: account.providerIdentity.providerType,
     providerInstanceId: account.providerIdentity.providerInstanceId,
     accountId: account.providerIdentity.accountId,
-    marketId: market.id,
-    market,
+    marketId: executionMarket.id,
+    market: executionMarket,
     tradeId,
     brokerOrderId: ["order-", tradeId].join(""),
     clientOrderId: ["client-", tradeId].join(""),
     side,
     price: {
       amount: "10",
-      asset: market.quoteAsset,
+      asset: executionMarket.quoteAsset,
     },
     quantity: {
       amount: quantity,
-      asset: market.baseAsset,
+      asset: executionMarket.baseAsset,
     },
     quoteQuantity: {
       amount: quoteQuantity,
@@ -93,6 +109,29 @@ function createExecutionRepository(records) {
         runId: "run-1",
         status: "completed",
       }
+    },
+  }
+}
+
+function createLedgerFailureTestLogger(logEntries) {
+  return {
+    error(entry) {
+      logEntries.push({
+        level: "error",
+        ...entry,
+      })
+    },
+    info(entry) {
+      logEntries.push({
+        level: "info",
+        ...entry,
+      })
+    },
+    warn(entry) {
+      logEntries.push({
+        level: "warn",
+        ...entry,
+      })
     },
   }
 }
@@ -305,4 +344,263 @@ it("logs the exact persisted execution when Ledger accounting rejects an invento
     "The diagnostic must classify the failed accounting invariant without exposing raw database data.")
   assert.equal(snapshot.marketSummaries[0].accountingStatus, "unavailable",
     "A rejected inventory shortfall must never be reported as a valid market position.")
+})
+
+it("keeps one malformed market unavailable without blocking valid markets in the same account snapshot", async () => {
+  const repository = createExecutionRepository([
+    makeExecution({
+      tradeId: "invalid",
+      side: "BUY",
+      quantity: "1",
+      quoteQuantity: "10",
+      executedAt: 1,
+      commissionStatus: "INVALID",
+    }),
+    makeExecution({
+      tradeId: "valid",
+      side: "BUY",
+      quantity: "2",
+      quoteQuantity: "20",
+      executedAt: 2,
+      executionMarket: otherMarket,
+    }),
+  ])
+
+  const snapshot = await createLedgerQueries({
+    executionRepository: repository,
+  }).getSnapshot({
+    accounts: [account],
+  })
+
+  const invalidSummary = snapshot.marketSummaries.find((summary) => summary.symbol === "DOGEUSDT")
+  const validSummary = snapshot.marketSummaries.find((summary) => summary.symbol === "ADAUSDT")
+  assert.equal(invalidSummary.accountingStatus, "unavailable", "Malformed DOGE execution facts must remain unavailable.")
+  assert.equal(validSummary.accountingStatus, "available", "A malformed DOGE record must not prevent independent ADA accounting.")
+  assert.equal(validSummary.remainingQuantity, "2", "The valid market must retain its exact independently reconstructed inventory.")
+  assert.deepEqual(snapshot.positions.map((position) => position.symbol), ["ADAUSDT"], "Only the independently verified market may appear as an active position.")
+})
+
+it("rate-limits repeated market accounting failures and emits a recovery signal", async () => {
+  const records = [
+    makeExecution({
+      tradeId: "invalid",
+      side: "BUY",
+      quantity: "1",
+      quoteQuantity: "10",
+      executedAt: 1,
+      commissionStatus: "INVALID",
+    }),
+  ]
+  const logEntries = []
+  let currentTime = 1_000
+  const repository = createExecutionRepository(records)
+  const queries = createLedgerQueries({
+    executionRepository: repository,
+    logger: createLedgerFailureTestLogger(logEntries),
+    now: () => currentTime,
+  })
+
+  const firstSnapshot = await queries.getSnapshot({ accounts: [account] })
+  const secondSnapshot = await queries.getSnapshot({ accounts: [account] })
+  assert.equal(firstSnapshot.marketSummaries[0].accountingStatus, "unavailable")
+  assert.equal(secondSnapshot.marketSummaries[0].accountingStatus, "unavailable")
+  assert.equal(logEntries.filter((entry) => entry.level === "error").length, 1, "Repeated reads must retain the unavailable result without repeating identical error logs.")
+
+  currentTime += 60_001
+  await queries.getSnapshot({ accounts: [account] })
+  const errorEntries = logEntries.filter((entry) => entry.level === "error")
+  assert.equal(errorEntries.length, 2, "A continuing failure must be reported again after the rate-limit window.")
+  assert.equal(errorEntries[1].suppressedCount, 1, "The next report must disclose how many identical failures were suppressed.")
+
+  records[0] = makeExecution({
+    tradeId: "valid",
+    side: "BUY",
+    quantity: "1",
+    quoteQuantity: "10",
+    executedAt: 2,
+  })
+  const recoveredSnapshot = await queries.getSnapshot({ accounts: [account] })
+  assert.equal(recoveredSnapshot.marketSummaries[0].accountingStatus, "available")
+  const recoveryEntry = logEntries.find((entry) => entry.message === "Ledger market accounting projection recovered")
+  assert.equal(recoveryEntry.previousErrorCode, "LEDGER_QUERY_FAILED")
+  assert.equal(recoveryEntry.marketId, market.id, "Recovery must be scoped to the affected market.")
+})
+
+
+it("walks bounded Ledger error causes and aggregate causes without looping", () => {
+  const root = Object.assign(new Error("root"), { name: "RootError" })
+  const nested = Object.assign(new Error("nested"), { name: "NestedError" })
+  const leaf = Object.assign(new Error("leaf"), { name: "LeafError" })
+  const aggregate = Object.assign(new AggregateError([leaf, null], "aggregate"), {
+    name: "AggregateError",
+  })
+  root.cause = nested
+  nested.errors = [aggregate]
+  aggregate.cause = root
+
+  const chain = describeLedgerQueryErrorChain(root)
+  assert.equal(chain.length, 8, "Cause traversal must remain bounded even when provider causes contain cycles.")
+  assert.deepEqual(chain.slice(0, 4).map((entry) => entry.name), [
+    "RootError",
+    "NestedError",
+    "AggregateError",
+    "RootError",
+  ], "Cause links must be traversed before aggregate children.")
+  assert.equal(chain.some((entry) => entry.name === "LeafError"), true,
+    "AggregateError children must also be retained in traversal order.")
+})
+
+it("bounds retained Ledger failure log state", () => {
+  const failureLogState = new Map()
+  for (let index = 0; index < 1_001; index += 1) {
+    failureLogState.set(`failure-${index}`, {})
+  }
+
+  pruneLedgerFailureLogState(failureLogState)
+
+  assert.equal(failureLogState.size, 1_000, "Failure state must remain bounded.")
+  assert.equal(failureLogState.has("failure-0"), false, "The oldest state must be evicted first.")
+  assert.equal(failureLogState.has("failure-1000"), true, "The newest state must be retained.")
+})
+
+it("continues reading full Ledger execution pages before projecting a market", async () => {
+  const firstPage = []
+  for (let index = 0; index < 10_000; index += 1) {
+    firstPage.push(makeExecution({
+      tradeId: String(index + 1),
+      side: "BUY",
+      quantity: "1",
+      quoteQuantity: "10",
+      executedAt: index + 1,
+      commissionStatus: index === 0 ? "INVALID" : "COMPLETE",
+    }))
+  }
+  const secondPage = [
+    makeExecution({
+      tradeId: "10001",
+      side: "BUY",
+      quantity: "1",
+      quoteQuantity: "10",
+      executedAt: 10_001,
+    }),
+  ]
+  const pageOffsets = []
+  const repository = {
+    async listExecutions({ limit, offset }) {
+      if (limit === 10_000) {
+        pageOffsets.push(offset)
+        return offset === 0 ? firstPage : secondPage
+      }
+      return firstPage.slice(0, limit)
+    },
+    async getSyncStatus() {
+      return null
+    },
+  }
+
+  const snapshot = await createLedgerQueries({
+    executionRepository: repository,
+  }).getSnapshot({ accounts: [account] })
+
+  assert.deepEqual(pageOffsets, [0, 10_000], "The full history reader must continue at the exact next page boundary.")
+  assert.equal(snapshot.marketSummaries[0].accountingStatus, "unavailable",
+    "An invalid execution in the complete history must keep its market unavailable.")
+})
+
+it("keeps malformed market metadata unavailable without losing its market identity", async () => {
+  const record = makeExecution({
+    tradeId: "missing-market",
+    side: "BUY",
+    quantity: "1",
+    quoteQuantity: "10",
+    executedAt: 1,
+  })
+  record.market = null
+  const snapshot = await createLedgerQueries({
+    executionRepository: createExecutionRepository([record]),
+  }).getSnapshot({ accounts: [account] })
+
+  assert.equal(snapshot.marketSummaries[0].accountingStatus, "unavailable")
+  assert.equal(snapshot.marketSummaries[0].marketId, market.id)
+  assert.equal(snapshot.marketSummaries[0].symbol, null,
+    "A missing symbol must remain missing rather than being fabricated.")
+})
+
+it("rejects invalid Ledger query configuration before reading executions", async () => {
+  const repository = createExecutionRepository([])
+  assert.throws(
+    () => createLedgerQueries({
+      executionRepository: repository,
+      now: 1,
+    }),
+    /Ledger query clock must be a function/,
+  )
+  const queries = createLedgerQueries({ executionRepository: repository })
+  await assert.rejects(
+    queries.getSnapshot({ accounts: null }),
+    /Ledger snapshot requires configured account scopes/,
+  )
+  await assert.rejects(
+    queries.getSnapshot({
+      accounts: [account],
+      historyLimit: 0,
+    }),
+    /Ledger history limit must be between 1 and 500/,
+  )
+  await assert.rejects(
+    queries.getSnapshot({
+      accounts: [account],
+      historyLimit: 501,
+    }),
+    /Ledger history limit must be between 1 and 500/,
+  )
+})
+
+it("keeps Ledger projections available when failure and recovery diagnostics throw", async () => {
+  const failureRecord = makeExecution({
+    tradeId: "invalid",
+    side: "BUY",
+    quantity: "1",
+    quoteQuantity: "10",
+    executedAt: 1,
+    commissionStatus: "INVALID",
+  })
+  const records = [failureRecord]
+  const repository = createExecutionRepository(records)
+  const failureQueries = createLedgerQueries({
+    executionRepository: repository,
+    logger: {
+      error() {
+        throw new Error("private logger failure")
+      },
+      info() {},
+      warn() {},
+    },
+  })
+  const unavailable = await failureQueries.getSnapshot({ accounts: [account] })
+  assert.equal(unavailable.marketSummaries[0].accountingStatus, "unavailable",
+    "A failing diagnostic logger must not replace the actual unavailable accounting result.")
+
+  const recoveryQueries = createLedgerQueries({
+    executionRepository: repository,
+    logger: {
+      error() {},
+      info() {
+        throw new Error("private recovery logger failure")
+      },
+      warn() {},
+    },
+  })
+  const failed = await recoveryQueries.getSnapshot({ accounts: [account] })
+  assert.equal(failed.marketSummaries[0].accountingStatus, "unavailable")
+  records[0] = makeExecution({
+    tradeId: "valid",
+    side: "BUY",
+    quantity: "1",
+    quoteQuantity: "10",
+    executedAt: 2,
+  })
+  const recovered = await recoveryQueries.getSnapshot({ accounts: [account] })
+  assert.equal(recovered.marketSummaries[0].accountingStatus, "available",
+    "A failing recovery logger must not make a valid projection unavailable.")
 })

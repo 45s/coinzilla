@@ -5,6 +5,10 @@ import { handleOperatorControlRequest } from "./operator-control-api.js"
 import { handleExchangeAccountRequest } from "./exchange-account-api.js"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { isLocalDashboardOrigin } from "./is-local-dashboard-origin.js"
+import {
+  describeSafeDatabaseProviderCauseChain,
+  findSafeDatabaseProviderContext,
+} from "../database/safe-database-provider-diagnostics.js"
 
 const API_PREFIX = "/api/v1/trading"
 const METADATA_ROUTE = `${API_PREFIX}/metadata`
@@ -19,6 +23,10 @@ const MAX_HEADER_SIZE = 8_192
 const REQUEST_TIMEOUT_MS = 5_000
 const HEADERS_TIMEOUT_MS = 6_000
 const KEEP_ALIVE_TIMEOUT_MS = 5_000
+const REQUEST_FAILURE_LOG_INTERVAL_MS = 60_000
+const MAX_RETAINED_REQUEST_FAILURES = 1_000
+const requestFailureLogStates = new WeakMap()
+const defaultRequestFailureLogState = new Map()
 
 const ORDER_FILTERS = new Set([
   "symbol",
@@ -256,88 +264,129 @@ function sendQueryResult({ response,
   })
 }
 
-function findSafeDatabaseProviderContext(error) {
-  const pending = [error]
-  const visited = new Set()
-  while (pending.length > 0) {
-    const current = pending.shift()
-    if (!current || visited.has(current)) {
-      continue
-    }
-    visited.add(current)
-    const { operation, collection } = current.context ?? {}
-    if (
-      typeof operation === "string" &&
-      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(operation) &&
-      typeof collection === "string" &&
-      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(collection)
-    ) {
-      return {
-        providerOperation: operation,
-        providerCollection: collection,
-      }
-    }
-    if (current.cause) {
-      pending.push(current.cause)
-    }
-    if (Array.isArray(current.errors)) {
-      pending.push(...current.errors)
-    }
+function getRequestFailureLogState(logger) {
+  if (!logger || (typeof logger !== "object" && typeof logger !== "function")) {
+    return defaultRequestFailureLogState
   }
-  return {}
+  let state = requestFailureLogStates.get(logger)
+  if (!state) {
+    state = new Map()
+    requestFailureLogStates.set(logger, state)
+  }
+  return state
 }
 
-function describeSafeProviderCauseChain(error) {
-  const pending = [error]
-  const visited = new Set()
-  const chain = []
-  while (pending.length > 0 && chain.length < 8) {
-    const current = pending.shift()
-    if (!current || visited.has(current)) {
-      continue
-    }
-    visited.add(current)
-    const name = typeof current.name === "string" &&
-      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(current.name)
-      ? current.name
-      : "Error"
-    const entry = { name }
-    if (
-      (typeof current.code === "string" &&
-        /^[A-Za-z0-9_.-]{1,64}$/.test(current.code)) ||
-      (typeof current.code === "number" && Number.isSafeInteger(current.code))
-    ) {
-      entry.code = current.code
-    }
-    if (
-      typeof current.codeName === "string" &&
-      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(current.codeName)
-    ) {
-      entry.codeName = current.codeName
-    }
-    chain.push(entry)
-    if (current.cause) {
-      pending.push(current.cause)
-    }
-    if (Array.isArray(current.errors)) {
-      pending.push(...current.errors)
-    }
+function createRequestRouteKey({ method, route } = {}) {
+  return JSON.stringify([method ?? null, route ?? null])
+}
+
+function createRequestFailureKey({ method, route, operation, entry } = {}) {
+  return JSON.stringify([
+    method ?? null,
+    route ?? null,
+    operation ?? null,
+    entry.errorCode,
+    entry.providerOperation ?? null,
+    entry.providerCollection ?? null,
+    entry.providerTable ?? null,
+    entry.providerCauseChain,
+  ])
+}
+
+function reportRateLimitedRequestFailure({ logger, entry, method, route, operation } = {}) {
+  const state = getRequestFailureLogState(logger)
+  const key = createRequestFailureKey({
+    method,
+    route,
+    operation,
+    entry,
+  })
+  const previous = state.get(key)
+  const timestamp = Date.now()
+  if (previous && timestamp - previous.lastLoggedAt < REQUEST_FAILURE_LOG_INTERVAL_MS) {
+    previous.suppressedCount += 1
+    return
   }
-  return chain
+  if (previous?.suppressedCount > 0) {
+    entry.suppressedCount = previous.suppressedCount
+  }
+  logger?.error?.(entry)
+  state.set(key, {
+    routeKey: createRequestRouteKey({
+      method,
+      route,
+    }),
+    errorCode: entry.errorCode,
+    lastLoggedAt: timestamp,
+    suppressedCount: 0,
+  })
+  if (state.size > MAX_RETAINED_REQUEST_FAILURES) {
+    state.delete(state.keys().next().value)
+  }
+}
+
+function logRequestRecovery({ logger, method, route } = {}) {
+  try {
+    if (typeof logger?.info !== "function") {
+      return
+    }
+    const state = getRequestFailureLogState(logger)
+    const routeKey = createRequestRouteKey({
+      method,
+      route,
+    })
+    const recovered = []
+    const recoveredKeys = []
+    for (const [key, failure] of state) {
+      if (failure.routeKey === routeKey) {
+        recovered.push(failure)
+        recoveredKeys.push(key)
+      }
+    }
+    if (recovered.length === 0) {
+      return
+    }
+    const previousErrorCodes = [...new Set(recovered.map((failure) => failure.errorCode))].slice(0, 8)
+    let suppressedCount = 0
+    for (const failure of recovered) {
+      suppressedCount += failure.suppressedCount
+    }
+    logger.info({
+      message: "Trading-history API request recovered",
+      component: "trading-history-api",
+      method,
+      route,
+      previousErrorCode: previousErrorCodes[0],
+      previousErrorCodes,
+      suppressedCount,
+    })
+    for (const key of recoveredKeys) {
+      state.delete(key)
+    }
+  } catch {
+    // API recovery diagnostics must not interrupt the response or server lifecycle.
+  }
 }
 
 function logRequestFailure({ logger, error, operation, route, method } = {}) {
   try {
-    logger?.error?.({
+    const entry = {
       message: "Trading-history API request failed",
       component: "trading-history-api",
       ...(operation === undefined ? {} : { operation }),
       ...(route === undefined ? {} : { route }),
       ...(method === undefined ? {} : { method }),
       ...findSafeDatabaseProviderContext(error),
-      providerCauseChain: describeSafeProviderCauseChain(error),
+      providerCauseChain: describeSafeDatabaseProviderCauseChain(error),
       errorName: error?.name ?? "Error",
       errorCode: error?.code ?? "HARVESTER_TRADING_HISTORY_API_REQUEST_FAILED",
+    }
+    reportRateLimitedRequestFailure({
+      logger,
+      entry,
+      method,
+      route,
+      operation,
     })
   } catch {
     // API diagnostics must not interrupt the response or server lifecycle.
@@ -741,6 +790,53 @@ async function handleTradingHistoryRequest({
   })
 }
 
+function attachRequestRecoveryLogging({ request, response, logger } = {}) {
+  let route
+  try {
+    route = typeof request.url === "string"
+      ? new URL(request.url, "http://127.0.0.1").pathname
+      : undefined
+  } catch {
+    route = undefined
+  }
+  response.once?.("finish", () => {
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      logRequestRecovery({
+        logger,
+        method: request.method,
+        route,
+      })
+    }
+  })
+  return route
+}
+
+function handleRequestFailure({ error, logger, request, response, route } = {}) {
+  if (error instanceof TradingHistoryApiRequestError) {
+    sendApiError({
+      response,
+      status: error.status,
+      code: error.code,
+      message: error.status === 400
+        ? error.message
+        : "Trading-history API request failed.",
+    })
+    return
+  }
+  logRequestFailure({
+    logger,
+    error,
+    method: request.method,
+    route,
+  })
+  sendApiError({
+    response,
+    status: 500,
+    code: "HARVESTER_TRADING_HISTORY_API_REQUEST_FAILED",
+    message: "Trading-history API request failed.",
+  })
+}
+
 function createRequestHandler({ queries,
    environment,
    logger,
@@ -753,6 +849,11 @@ function createRequestHandler({ queries,
    ledger } = {}) {
   return async (...requestArguments) => {
     const [request, response] = requestArguments
+    const requestRoute = attachRequestRecoveryLogging({
+      request,
+      response,
+      logger,
+    })
     response.tradingHistoryOrigin = isLocalDashboardOrigin(request.headers.origin)
       ? request.headers.origin
       : undefined
@@ -773,26 +874,12 @@ function createRequestHandler({ queries,
         ledger,
       })
     } catch (error) {
-      if (error instanceof TradingHistoryApiRequestError) {
-        sendApiError({
-          response,
-          status: error.status,
-          code: error.code,
-          message: error.status === 400
-            ? error.message
-            : "Trading-history API request failed.",
-        })
-        return
-      }
-      logRequestFailure({
-        logger,
+      handleRequestFailure({
         error,
-      })
-      sendApiError({
+        logger,
+        request,
         response,
-        status: 500,
-        code: "HARVESTER_TRADING_HISTORY_API_REQUEST_FAILED",
-        message: "Trading-history API request failed.",
+        route: requestRoute,
       })
     }
   }

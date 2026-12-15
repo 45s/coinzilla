@@ -4,6 +4,10 @@ import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { createOrderHistoryRecord } from "../../domain/order-history/order-history-record.js"
 import { OrderHistoryPersistenceError } from "./order-history-persistence-error.js"
 import { publishTradingHistoryChange } from "./publish-trading-history-change.js"
+import {
+  describeSafeDatabaseProviderCauseChain,
+  findSafeDatabaseProviderContext,
+} from "../../infrastructure/database/safe-database-provider-diagnostics.js"
 
 const ORDER_HISTORY_EVENT_NAMES = new Set([
   HARVESTER_EVENT_NAMES.ORDER_SUBMITTED,
@@ -94,76 +98,6 @@ function getSafeConflictDetails(error) {
   return details
 }
 
-function findSafeDatabaseProviderContext(error) {
-  const pending = [error]
-  const visited = new Set()
-  while (pending.length > 0) {
-    const current = pending.shift()
-    if (!current || visited.has(current)) {
-      continue
-    }
-    visited.add(current)
-    const { operation, collection } = current.context ?? {}
-    if (
-      typeof operation === "string" &&
-      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(operation) &&
-      typeof collection === "string" &&
-      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(collection)
-    ) {
-      return {
-        providerOperation: operation,
-        providerCollection: collection,
-      }
-    }
-    if (current.cause) {
-      pending.push(current.cause)
-    }
-    if (Array.isArray(current.errors)) {
-      pending.push(...current.errors)
-    }
-  }
-  return {}
-}
-
-function describeSafeProviderCauseChain(error) {
-  const pending = [error]
-  const visited = new Set()
-  const chain = []
-  while (pending.length > 0 && chain.length < 8) {
-    const current = pending.shift()
-    if (!current || visited.has(current)) {
-      continue
-    }
-    visited.add(current)
-    const name = typeof current.name === "string" &&
-      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(current.name)
-      ? current.name
-      : "Error"
-    const entry = { name }
-    if (
-      (typeof current.code === "string" &&
-        /^[A-Za-z0-9_.-]{1,64}$/.test(current.code)) ||
-      (typeof current.code === "number" && Number.isSafeInteger(current.code))
-    ) {
-      entry.code = current.code
-    }
-    if (
-      typeof current.codeName === "string" &&
-      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(current.codeName)
-    ) {
-      entry.codeName = current.codeName
-    }
-    chain.push(entry)
-    if (current.cause) {
-      pending.push(current.cause)
-    }
-    if (Array.isArray(current.errors)) {
-      pending.push(...current.errors)
-    }
-  }
-  return chain
-}
-
 function createFailureDiagnostic({ error, event, stage } = {}) {
   const normalized = createObserverError({
     error,
@@ -181,7 +115,7 @@ function createFailureDiagnostic({ error, event, stage } = {}) {
     ...(field ? { field } : {}),
     ...getSafeConflictDetails(normalized),
     ...findSafeDatabaseProviderContext(normalized),
-    providerCauseChain: describeSafeProviderCauseChain(normalized),
+    providerCauseChain: describeSafeDatabaseProviderCauseChain(normalized),
     ...createEventContext(event),
   }
 }
