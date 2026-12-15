@@ -11,6 +11,10 @@ describe('Ledger position value formatting', () => {
     expect(formatPositionValue).toBeTypeOf('function');
   });
 
+  it('renders unavailable nullable position values as an em dash', () => {
+    expect(formatPositionValue?.(null as unknown as string)).toBe('—');
+  });
+
   it('rounds decimal strings to exactly three fractional digits', () => {
     expect(formatPositionValue?.('1.2344')).toBe('1.234');
     expect(formatPositionValue?.('1.2345')).toBe('1.235');
