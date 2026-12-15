@@ -135,5 +135,8 @@ test("keeps the shared console presentation domain-neutral for Ledger accounting
     },
   })
 
-  assert.deepEqual(record.summary.details, {}, "Ledger-specific fields must be formatted by the Ledger-owned presentation adapter, not shared infrastructure.")
+  assert.deepEqual(record.summary.details, {
+    symbol: "DOGEUSDT",
+    errorCode: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+  }, "Shared infrastructure may preserve generic structured fields but must not interpret Ledger execution or accounting facts.")
 })
