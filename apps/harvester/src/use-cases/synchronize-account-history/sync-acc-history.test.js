@@ -247,7 +247,10 @@ test("reconciles an existing legacy Ledger non-destructively from the oldest ava
         orderId: "10",
       }),
     ],
-    fills: [createFill({ tradeId: "1", orderId: "10" })],
+    fills: [createFill({
+      tradeId: "1",
+      orderId: "10",
+    })],
     calls,
   })
 
@@ -291,7 +294,10 @@ test("fails closed when the saved ORDER_ID anchor is absent from broker history"
         orderId: "11",
       }),
     ],
-    fills: [createFill({ tradeId: "51", orderId: "11" })],
+    fills: [createFill({
+      tradeId: "51",
+      orderId: "11",
+    })],
     calls,
   })
 
