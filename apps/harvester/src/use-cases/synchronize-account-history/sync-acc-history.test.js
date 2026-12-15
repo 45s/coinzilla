@@ -241,16 +241,17 @@ test("reconciles an existing legacy Ledger non-destructively from the oldest ava
     orders: [],
     fills: [],
   }
+  const legacyFill = createFill({
+    tradeId: "1",
+    orderId: "10",
+  })
   const broker = createPagedBroker({
     orders: [
       createOrder({
         orderId: "10",
       }),
     ],
-    fills: [createFill({
-      tradeId: "1",
-      orderId: "10",
-    })],
+    fills: [legacyFill],
     calls,
   })
 
@@ -288,16 +289,17 @@ test("fails closed when the saved ORDER_ID anchor is absent from broker history"
     orders: [],
     fills: [],
   }
+  const laterFill = createFill({
+    tradeId: "51",
+    orderId: "11",
+  })
   const broker = createPagedBroker({
     orders: [
       createOrder({
         orderId: "11",
       }),
     ],
-    fills: [createFill({
-      tradeId: "51",
-      orderId: "11",
-    })],
+    fills: [laterFill],
     calls,
   })
 
