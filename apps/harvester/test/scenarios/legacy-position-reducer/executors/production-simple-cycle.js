@@ -1064,7 +1064,10 @@ function assertRestingSellMatchesPlan({ fixture, sellMarketPrice }) {
     "Below the profitable target, the submitted resting SELL limit must remain exactly at the planned minimum.")
   assert.equal(sellOrder.limitPrice.amount, sellAction.plan.price,
     "The offline broker acknowledgement must preserve the profitable SELL plan price.")
-  return { sellOrder, sellAction }
+  return {
+    sellOrder,
+    sellAction,
+  }
 }
 
 async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice, sellMarketPrice }) {
