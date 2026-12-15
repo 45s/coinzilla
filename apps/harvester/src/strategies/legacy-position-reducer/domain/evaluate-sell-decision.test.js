@@ -245,6 +245,8 @@ test("honors an explicit quote-asset SELL commission policy for non-Binance venu
     }),
     pairConfig: {
       ...validInput.pairConfig,
+      makerPercent: 0.1,
+      takerPercent: 0.2,
       sellFeeAsset: "QUOTE",
     },
   })
