@@ -1087,7 +1087,10 @@ function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence, expecte
     }),
   ]
 }
-function hasMatchingSellOrderOwnership({ ownership, sellOrder }) {
+function hasMatchingSellOrderOwnership({
+      ownership,
+      sellOrder,
+    }) {
   return Boolean(
     ownership?.clientOrderId === sellOrder.clientOrderId &&
     ownership?.brokerOrderId === sellOrder.brokerOrderId &&
@@ -1098,7 +1101,11 @@ function hasMatchingSellOrderOwnership({ ownership, sellOrder }) {
   )
 }
 
-function hasMatchingSellIntentOwnership({ intent, ownership, sellOrder }) {
+function hasMatchingSellIntentOwnership({
+      intent,
+      ownership,
+      sellOrder,
+    }) {
   return Boolean(
     intent?.clientOrderId === sellOrder.clientOrderId &&
     intent?.strategyId === ownership.strategyId &&
@@ -1129,12 +1136,19 @@ function hasMatchingSellOutcomeDetails({ outcome, ownership, sellOrder }) {
   )
 }
 
-function hasMatchingSellOutcomeOwnership({ outcome, ownership, sellOrder }) {
+function hasMatchingSellOutcomeOwnership({
+      outcome,
+      ownership,
+      sellOrder,
+    }) {
   return hasMatchingSellOutcomeIdentity({ outcome, sellOrder }) &&
     hasMatchingSellOutcomeDetails({ outcome, ownership, sellOrder })
 }
 
-function hasOrderedSellSubmissionFacts({ intentIndex, outcomeIndex }) {
+function hasOrderedSellSubmissionFacts({
+      intentIndex,
+      outcomeIndex,
+    }) {
   return intentIndex >= 0 && outcomeIndex > intentIndex
 }
 
