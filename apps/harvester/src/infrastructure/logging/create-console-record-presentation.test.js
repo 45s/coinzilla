@@ -119,3 +119,98 @@ test("preserves the full concrete cause and remediation for catalogued persisten
   assert.equal(record.summary.diagnostic.cause, "ERR_SQLITE_ERROR: SQLITE_ERROR: no such column: broker_order_id")
   assert.match(record.summary.details.action, /do not reset/)
 })
+
+
+test("keeps the offending execution and exact inventory facts visible for Ledger accounting failures", () => {
+  const record = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "error",
+    method: "error",
+    data: {
+      message: "Ledger market accounting projection is unavailable",
+      symbol: "DOGEUSDT",
+      errorName: "RangeError",
+      errorCode: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+      execution: {
+        id: "execution-12",
+        tradeId: "12",
+        side: "SELL",
+        executedAt: 1_800_000_000_000,
+      },
+      accountingFacts: {
+        inventoryDebit: "4.01",
+        remainingInventory: "4",
+      },
+      causeChain: [{
+        name: "RangeError",
+        code: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+      }],
+    },
+  })
+
+  assert.equal(record.summary.message, "Ledger market accounting projection is unavailable")
+  assert.deepEqual(record.summary.details, {
+    symbol: "DOGEUSDT",
+    errorCode: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+    errorName: "RangeError",
+    execution: {
+      id: "execution-12",
+      tradeId: "12",
+      side: "SELL",
+      executedAt: 1_800_000_000_000,
+    },
+    accountingFacts: {
+      inventoryDebit: "4.01",
+      remainingInventory: "4",
+    },
+    causeChain: [{
+      name: "RangeError",
+      code: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+    }],
+  }, "The operator console must show the exact offending fill and the inventory invariant facts.")
+})
+
+test("keeps safe market and provider cause details visible for Ledger history sync failures", () => {
+  const record = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "error",
+    method: "error",
+    data: {
+      message: "Ledger history synchronization failed",
+      status: "failed",
+      durationMs: 13_380,
+      currentMarket: "DOGEUSDT",
+      marketsAttempted: ["LINKUSDT", "ZROUSDT", "DOGEUSDT"],
+      marketsQueried: ["LINKUSDT"],
+      marketsFailed: ["ZROUSDT", "DOGEUSDT"],
+      errorCode: "DB_PROVIDER_OPERATION_FAILED",
+      errorName: "DatabaseProviderError",
+      causeChain: [{
+        name: "DatabaseProviderError",
+        code: "DB_PROVIDER_OPERATION_FAILED",
+      }, {
+        name: "MongoServerError",
+        code: 11000,
+      }],
+    },
+  })
+
+  assert.equal(record.summary.message, "Ledger history synchronization failed")
+  assert.deepEqual(record.summary.details, {
+    status: "failed",
+    durationMs: 13_380,
+    currentMarket: "DOGEUSDT",
+    marketsAttempted: ["LINKUSDT", "ZROUSDT", "DOGEUSDT"],
+    marketsQueried: ["LINKUSDT"],
+    marketsFailed: ["ZROUSDT", "DOGEUSDT"],
+    errorCode: "DB_PROVIDER_OPERATION_FAILED",
+    errorName: "DatabaseProviderError",
+    causeChain: [{
+      name: "DatabaseProviderError",
+      code: "DB_PROVIDER_OPERATION_FAILED",
+    }, {
+      name: "MongoServerError",
+      code: 11000,
+    }],
+  }, "The operator console must expose the failed history stage and bounded safe provider cause chain.")
+})
