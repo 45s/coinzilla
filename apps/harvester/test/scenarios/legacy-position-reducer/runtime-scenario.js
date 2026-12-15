@@ -405,7 +405,7 @@ function createRuntimeScenarioBuyFill({
     right: "0",
   }) > 0
     ? [new Commission({
-      amount: new Quantity({
+      amount: new Money({
         amount: buyCommissionAmount,
         asset: baseAsset,
       }),
