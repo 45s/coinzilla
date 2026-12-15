@@ -2,6 +2,7 @@ const METHODS = Object.freeze([
   "get",
   "saveOrderCursor",
   "saveTradeCursor",
+  "beginHistoryReconciliation",
   "markHistoryReconciled",
 ])
 
