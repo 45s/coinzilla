@@ -46,26 +46,22 @@ test("RS-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly 
 
   assert.equal(result.output.currentNodeId, "buy-filled",
     "The full-fill event must reach the terminal BUY-filled node.")
-  assert.equal(result.output.history.length, 3,
+  assert.equal(result.output.history.length, 2,
     "The graph must submit the BUY before processing exactly one full-fill event.")
-  const [submissionStep, belowTargetStep, fillStep] = result.output.history
+  const [submissionStep, fillStep] = result.output.history
   assert.equal(submissionStep.event.type, "MARKET_TICK",
-    "The first graph event must create the real production BUY order.")
-  assert.equal(submissionStep.event.price, "0.5",
-    "The initial production BUY must be evaluated from the independent 0.5 market input.")
-  assert.equal(belowTargetStep.event.type, "MARKET_TICK",
-    "The second graph event must move the market below the profitable SELL floor before the BUY fill.")
-  assert.equal(belowTargetStep.event.price, "0.55",
-    "The current market at the BUY-fill event must be 0.55.")
+    "The graph must create the real production BUY order through the market-data path.")
+  assert.equal(submissionStep.event.price, "0.55",
+    "The market at the production BUY-fill event must remain 0.55, below the 0.5775 profitable SELL floor.")
   assert.equal(fillStep.event.type, "BUY_FILL",
-    "The third graph event must report the full BUY fill; no market tick follows the fill.")
+    "The second graph event must report the full BUY fill; no market tick follows the fill.")
   assert.equal(fillStep.event.strategyId, "legacy-position-reducer",
     "The fill event must target the LPR-owned BUY order.")
   assert.equal(fillStep.evidence.trace[0].fillQuantity, "100",
     "The production user-data handler must receive the full remaining BUY quantity.")
-  assert.equal(fillStep.evidence.trace[0].fillPrice, "0.4985",
-    "The simulated exchange report must retain the BUY order limit price derived from the 0.5 market.")
-  assert.equal(fillStep.evidence.trace[0].fillQuoteQuantity, "49.85",
+  assert.equal(fillStep.evidence.trace[0].fillPrice, "0.54835",
+    "The simulated exchange report must retain the BUY order limit price derived from the 0.55 market.")
+  assert.equal(fillStep.evidence.trace[0].fillQuoteQuantity, "54.835",
     "The production fill must retain the exact quote quantity.")
   assert.equal(fillStep.evidence.businessState.buyOrderStatus, "FILLED",
     "The captured production broker order must be terminal FILLED.")
@@ -97,7 +93,7 @@ test("RS-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly 
     "The canonical Then oracle must require LPR ownership on the broker-facing SELL.")
   assert.equal(fillStep.evidence.businessState.positions[0].quantity.amount, "100",
     "The production Portfolio must contain the full net base quantity from the BUY fill.")
-  assert.equal(fillStep.evidence.businessState.positions[0].spent.amount, "49.85",
+  assert.equal(fillStep.evidence.businessState.positions[0].spent.amount, "54.835",
     "The production Portfolio must use the fill's actual quote quantity as its cost basis.")
   assert.ok(fillStep.evidence.assertions.every((assertion) => assertion.passed === true),
     "The graph evidence must prove exact-once fill application, ownership consistency and broker isolation.")

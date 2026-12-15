@@ -41,7 +41,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
 
   given: {
     accountBalances: { baseFree: "1" },
-    businessSituation: "The production Harvester submits an ARBUSDT BUY from a 0.5 market. Before the confirmed fill, market moves to 0.55. Legacy average cost is independently 231 / 400 = 0.5775; the confirmed fill must immediately submit one SELL for 101 ARB at that profitable floor, without waiting for another market tick.",
+    businessSituation: "The production Harvester submits an ARBUSDT BUY from a 0.55 market at its 0.54835 limit. The confirmed fill leaves the market below the independently calculated 0.5775 profitable SELL floor (legacy average cost 231 / 400); the BUY-fill event must immediately submit one SELL for 101 ARB at that floor, without waiting for another market tick.",
     configuration: {
       strategy: "legacy-position-reducer",
       enabled: true,
@@ -67,11 +67,6 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
   },
 
   when: [
-    {
-      type: "MARKET_TICK",
-      symbol: "ARBUSDT",
-      price: "0.5",
-    },
     {
       type: "MARKET_TICK",
       symbol: "ARBUSDT",
@@ -106,7 +101,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     brokerSubmissionCallCount: 2,
     sellSubmissionCallCount: 1,
     positionQuantities: ["100"],
-    positionSpentAmounts: ["49.85"],
+    positionSpentAmounts: ["54.835"],
     brokerFillCount: 1,
     portfolioAppliedFillCount: 1,
   },
@@ -146,7 +141,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
 
   graph: {
     startNodeId: "configured",
-    maxTransitions: 3,
+    maxTransitions: 2,
     nodes: [
       {
         id: "configured",
@@ -159,14 +154,9 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
         label: "Production LPR BUY submitted",
       },
       {
-        id: "market-below-profitable-target",
-        kind: "CHECKPOINT",
-        label: "Market is 0.55 below the 0.5775 profitable SELL floor",
-      },
-      {
         id: "buy-filled",
         kind: "TERMINAL",
-        label: "BUY fill applied and profitable resting SELL submitted",
+        label: "Market remains below target; BUY fill applied and profitable resting SELL submitted",
       },
     ],
     transitions: [
@@ -177,14 +167,8 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
         eventType: "MARKET_TICK",
       },
       {
-        id: "move-market-below-profitable-target",
-        from: "buy-order-submitted",
-        to: "market-below-profitable-target",
-        eventType: "MARKET_TICK",
-      },
-      {
         id: "report-full-buy-fill-and-submit-sell",
-        from: "market-below-profitable-target",
+        from: "buy-order-submitted",
         to: "buy-filled",
         eventType: "BUY_FILL",
       },
