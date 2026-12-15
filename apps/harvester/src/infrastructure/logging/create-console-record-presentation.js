@@ -239,6 +239,13 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
   if (cataloguedFailure) {
     return cataloguedFailure
   }
+  return summarizeStandardConsoleData({
+    data,
+    message,
+  })
+}
+
+function summarizeStandardConsoleData({ data, message } = {}) {
   const details = Object.fromEntries(
     CONSOLE_DETAIL_KEYS
       .filter((key) => data[key] !== undefined && data[key] !== null)
