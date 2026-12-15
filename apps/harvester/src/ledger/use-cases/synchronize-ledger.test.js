@@ -484,4 +484,9 @@ it("does not abort broker-history synchronization when a progress-status write f
     "Successful exchange-history retrieval and final status persistence must complete despite a failed intermediate progress write.")
   assert.equal(dependencies.savedStatuses.at(-1).status.status, "completed",
     "The final synchronization status must remain durably available.")
+  const progressFailureLog = dependencies.logEntries.find((entry) =>
+    entry.message === "Ledger history synchronization progress could not be persisted")
+  assert.ok(progressFailureLog, "A failed progress snapshot must remain visible as a diagnostic warning.")
+  assert.equal(progressFailureLog.level, "warn")
+  assert.equal(progressFailureLog.errorName, "Error")
 })
