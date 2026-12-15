@@ -129,6 +129,7 @@ function createCursorRepository({ cursors }) {
       lastOrderId: null,
       lastTradeId: null,
       lastExecutedAt: null,
+      reconciliationVersion: null,
     },
     saveOrderCursor: async ({ symbol, lastOrderId }) => {
       const current = cursors.get(symbol) ?? {}
@@ -143,6 +144,13 @@ function createCursorRepository({ cursors }) {
         ...current,
         lastTradeId,
         lastExecutedAt,
+      })
+    },
+    markHistoryReconciled: async ({ symbol, version }) => {
+      const current = cursors.get(symbol) ?? {}
+      cursors.set(symbol, {
+        ...current,
+        reconciliationVersion: version,
       })
     },
   }
@@ -214,6 +222,7 @@ test("reconciles executions by re-reading the saved order anchor instead of skip
     lastOrderId: "10",
     lastTradeId: "999",
     lastExecutedAt: 200,
+    reconciliationVersion: 1,
   })
   const calls = {
     orders: [],
