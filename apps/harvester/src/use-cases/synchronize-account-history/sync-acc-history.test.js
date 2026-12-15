@@ -128,6 +128,7 @@ function createCursorRepository({ cursors }) {
     get: async ({ symbol }) => cursors.get(symbol) ?? {
       lastOrderId: null,
       lastTradeId: null,
+      lastExecutedAt: null,
     },
     saveOrderCursor: async ({ symbol, lastOrderId }) => {
       const current = cursors.get(symbol) ?? {}
@@ -136,11 +137,12 @@ function createCursorRepository({ cursors }) {
         lastOrderId,
       })
     },
-    saveTradeCursor: async ({ symbol, lastTradeId }) => {
+    saveTradeCursor: async ({ symbol, lastTradeId, lastExecutedAt }) => {
       const current = cursors.get(symbol) ?? {}
       cursors.set(symbol, {
         ...current,
         lastTradeId,
+        lastExecutedAt,
       })
     },
   }
@@ -247,6 +249,46 @@ test("paginates configured-market order and trade history and persists exchange 
     calls.fills.map(({ fromId }) => fromId),
     [0, 2],
   )
+})
+
+test("publishes the last persisted execution in market progress after the trade cursor is saved", async () => {
+  const repositories = createRepositories()
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const broker = createPagedBroker({
+    orders: [createOrder()],
+    fills: [createFill()],
+    calls,
+  })
+  const progress = []
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    limit: 1,
+    requestDelayMs: 0,
+    now: () => 300,
+    onProgress: async (diagnostics) => {
+      progress.push({
+        ...diagnostics,
+        cursor: repositories.cursors.get("BTCUSDT"),
+      })
+    },
+  })
+  const persistedPage = progress.find(({ lastPersistedTradeId }) => lastPersistedTradeId === "1")
+
+  assert.equal(result.ok, true, result.errors?.map((error) => error.message).join("; "))
+  assert.ok(persistedPage, "The saved trade page must publish current progress.")
+  assert.equal(persistedPage.currentMarket, "BTCUSDT")
+  assert.equal(persistedPage.lastExecutedAt, 200)
+  assert.equal(persistedPage.cursor.lastTradeId, "1")
+  assert.equal(persistedPage.cursor.lastExecutedAt, 200)
 })
 
 test("rejects exchange orders carrying a different provider or account identity", async () => {
