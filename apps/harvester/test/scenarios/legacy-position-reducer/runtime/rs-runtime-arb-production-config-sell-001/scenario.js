@@ -50,9 +50,15 @@ export const scenario = defineScenario({
     input: RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT,
   },
   when: [
-    { type: "submit-initial-buy-through-production-market-data" },
-    { type: "emit-confirmed-buy-fill-through-production-user-data-pipeline" },
-    { type: "submit-profitable-resting-sell-before-next-market-tick" },
+    {
+      type: "submit-initial-buy-through-production-market-data",
+    },
+    {
+      type: "emit-confirmed-buy-fill-through-production-user-data-pipeline",
+    },
+    {
+      type: "submit-profitable-resting-sell-before-next-market-tick",
+    },
   ],
   then: {
     action: {
