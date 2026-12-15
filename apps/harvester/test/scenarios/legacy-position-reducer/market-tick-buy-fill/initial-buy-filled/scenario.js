@@ -3,9 +3,9 @@ import { defineScenario } from "../../../shared/define-scenario.js"
 export const recoverySellerGraphBuyFilledScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-003",
   family: "RS-RUNTIME",
-  name: "RS BUY fully filled",
+  name: "A confirmed LPR BUY fill submits one profitable resting SELL below target through the production runtime",
   priority: "P0",
-  authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+  authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [],
   covers: {
@@ -41,7 +41,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
 
   given: {
     accountBalances: { baseFree: "1" },
-    businessSituation: "The configured ARBUSDT Legacy Position Reducer market is ready; the graph will submit its initial BUY before the exchange reports a full fill.",
+    businessSituation: "The production Harvester submits an ARBUSDT BUY from a 0.5 market. Before the confirmed fill, market moves to 0.55. Legacy average cost is independently 231 / 400 = 0.5775; the confirmed fill must immediately submit one SELL for 101 ARB at that profitable floor, without waiting for another market tick.",
     configuration: {
       strategy: "legacy-position-reducer",
       enabled: true,
@@ -70,7 +70,12 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     {
       type: "MARKET_TICK",
       symbol: "ARBUSDT",
-      price: "1",
+      price: "0.5",
+    },
+    {
+      type: "MARKET_TICK",
+      symbol: "ARBUSDT",
+      price: "0.55",
     },
     {
       type: "BUY_FILL",
@@ -95,8 +100,13 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     buyExecutedQuantity: "100",
     sellOrderSubmitted: true,
     sellOrderStatus: "OPEN",
+    sellOrderPrice: "0.5775",
+    sellOrderQuantity: "101",
+    sellOrderStrategyId: "legacy-position-reducer",
+    brokerSubmissionCallCount: 2,
+    sellSubmissionCallCount: 1,
     positionQuantities: ["100"],
-    positionSpentAmounts: ["99.7"],
+    positionSpentAmounts: ["49.85"],
     brokerFillCount: 1,
     portfolioAppliedFillCount: 1,
   },
@@ -106,6 +116,8 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     "mark the BUY filled without processing the exchange execution report through the production user-data handler",
     "apply the same fill to the production Portfolio more than once",
     "submit a recovery SELL before the BUY fill is confirmed or before independent profitability and broker-filter gates pass",
+    "wait for a later market tick to submit the SELL after the confirmed BUY-fill event",
+    "report a SELL intent as a broker submission without an actual offline broker placeOrder call",
     "read or import the live legacyPositionReducerPairs configuration",
     "treat legacyPosition as exchange free balance or confirmed custody",
     "connect to a real exchange or submit a real exchange order",
@@ -121,10 +133,10 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/initial-buy-filled/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-003 proves a full BUY fill is processed and applied by the production Harvester runtime",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/initial-buy-filled/execution.test.js",
+    title: "RS-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly one profitable resting SELL below target",
   },
-  status: "PARTIAL",
+  status: "TEST-MAPPED",
   evidence: null,
   executionStatus: "EXECUTABLE",
   executable: true,
@@ -134,22 +146,27 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
 
   graph: {
     startNodeId: "configured",
-    maxTransitions: 2,
+    maxTransitions: 3,
     nodes: [
       {
         id: "configured",
         kind: "STATE",
-        label: "RS configured",
+        label: "LPR configured",
       },
       {
         id: "buy-order-submitted",
         kind: "CHECKPOINT",
-        label: "Production RS BUY submitted",
+        label: "Production LPR BUY submitted",
+      },
+      {
+        id: "market-below-profitable-target",
+        kind: "CHECKPOINT",
+        label: "Market is 0.55 below the 0.5775 profitable SELL floor",
       },
       {
         id: "buy-filled",
         kind: "TERMINAL",
-        label: "Full BUY fill applied to production Portfolio",
+        label: "BUY fill applied and profitable resting SELL submitted",
       },
     ],
     transitions: [
@@ -160,8 +177,14 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
         eventType: "MARKET_TICK",
       },
       {
-        id: "report-full-buy-fill",
+        id: "move-market-below-profitable-target",
         from: "buy-order-submitted",
+        to: "market-below-profitable-target",
+        eventType: "MARKET_TICK",
+      },
+      {
+        id: "report-full-buy-fill-and-submit-sell",
+        from: "market-below-profitable-target",
         to: "buy-filled",
         eventType: "BUY_FILL",
       },
