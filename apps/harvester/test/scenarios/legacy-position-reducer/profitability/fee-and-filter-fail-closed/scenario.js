@@ -143,13 +143,15 @@ export const scenario = defineScenario({
     inputKey: "sellDecisionInput",
     saveAs: "sellDecision",
   }],
-  then: Object.freeze([
-  createExpectedSellDecisionStopResult("Legacy Position Reducer fee policy validation failed: Unsupported Legacy Position Reducer SELL commission asset policy for venue kraken; configure sellFeeAsset as QUOTE, BASE or THIRD"),
-  createExpectedSellDecisionStopResult("Legacy Position Reducer SELL planning failed: Third-asset SELL commission policy requires a positive quote-valued fee reserve"),
-  createExpectedSellDecisionStopResult("Legacy Position Reducer exchange-filter validation failed: Required Legacy Position Reducer exchange filter is unavailable: PRICE_INCREMENT"),
-  createExpectedSellDecisionStopResult("Exchange does not support required Legacy Position Reducer LIMIT SELL orders"),
-  createExpectedSellDecisionStopResult("Legacy Position Reducer fee policy validation failed: makerPercent must be from 0 inclusive to 100 exclusive"),
-]),
+  then: Object.freeze({
+    cases: Object.freeze([
+    createExpectedSellDecisionStopResult("Legacy Position Reducer fee policy validation failed: Unsupported Legacy Position Reducer SELL commission asset policy for venue kraken; configure sellFeeAsset as QUOTE, BASE or THIRD"),
+    createExpectedSellDecisionStopResult("Legacy Position Reducer SELL planning failed: Third-asset SELL commission policy requires a positive quote-valued fee reserve"),
+    createExpectedSellDecisionStopResult("Legacy Position Reducer exchange-filter validation failed: Required Legacy Position Reducer exchange filter is unavailable: PRICE_INCREMENT"),
+    createExpectedSellDecisionStopResult("Exchange does not support required Legacy Position Reducer LIMIT SELL orders"),
+    createExpectedSellDecisionStopResult("Legacy Position Reducer fee policy validation failed: makerPercent must be from 0 inclusive to 100 exclusive"),
+    ]),
+  }),
   mustNot: [
     "submit a SELL when fee policy, profitability, cycle or exchange filters are invalid",
     "replace independently calculated allocation proceeds with gross order value",
