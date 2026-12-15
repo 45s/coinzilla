@@ -1272,7 +1272,7 @@ export async function executeLegacyPositionReducerHarvesterScenario({
   const sellProgress = await submitRecoverySell({
     scenarioContext,
   })
-  const sellOrder = sellProgress.sellOrder
+  const { sellOrder } = sellProgress
   const evidence = collectSellEvidence({
     scenarioContext,
     sellProgress,
