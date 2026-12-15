@@ -196,14 +196,20 @@ test("projects only LPR and unowned active orders while preserving fail-closed v
 
 test("reconstructs the cycle from SELL, BUY, reservation and empty-order evidence", () => {
   const buyOrder = {
-    ...createActiveOrder({ clientOrderId: "buy-1", side: "BUY" }),
+    ...createActiveOrder({
+      clientOrderId: "buy-1",
+      side: "BUY",
+    }),
     ownership: createLprOwnership({
       cycleId: "buy-cycle",
       positionId: "buy-position",
     }),
   }
   const sellOrder = {
-    ...createActiveOrder({ clientOrderId: "sell-1", side: "SELL" }),
+    ...createActiveOrder({
+      clientOrderId: "sell-1",
+      side: "SELL",
+    }),
     ownership: createLprOwnership({
       cycleId: "sell-cycle",
       positionId: "sell-position",

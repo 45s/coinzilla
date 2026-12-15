@@ -3022,3 +3022,5 @@ Focused unit cases target 100% observed function coverage across all 49 producti
 The LPR unit suite is kept beside source modules; added test cases are split by observable behavior so no single test function exceeds the Harvester function-size standard. The measured-baseline coverage contract is preserved and is not weakened to obtain a green result.
 
 The added unit cases retain the repository's small-function standard and use production-facing inputs; no coverage waiver or test-only implementation was introduced.
+
+The latest strict changed-file lint findings were resolved in the same PR branch; no lint suppression or rule relaxation was added.
