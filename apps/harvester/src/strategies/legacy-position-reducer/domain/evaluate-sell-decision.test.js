@@ -172,10 +172,7 @@ test("selects ordinary LIMIT and the higher configured fee when makerPercent is 
       makerPercent: 0.075,
       takerPercent: 0.2,
     },
-    planInput: {
-      ...validInput.planInput,
-      recoveryQuantity: "1.002",
-    },
+    planInput: validInput.planInput,
   })
 
   assert.equal(result.decision.outcome, "SUBMIT",
@@ -209,6 +206,29 @@ test("supports an explicitly configured base-asset SELL commission reserve", () 
     "The explicit base-fee policy must reserve the configured fee against base inventory.")
   assert.equal(result.orderIntent.feeAsset, "BASE",
     "The selected commission asset policy must remain visible on the intent.")
+})
+
+test("supports a third-asset SELL commission when its quote valuation is explicit", () => {
+  const result = evaluateLegacyPositionReducerSellDecision({
+    ...validInput,
+    pairConfig: {
+      ...validInput.pairConfig,
+      sellFeeAsset: "THIRD",
+    },
+    planInput: {
+      ...validInput.planInput,
+      thirdAssetFeeQuoteValue: "0.05",
+    },
+  })
+
+  assert.equal(result.decision.outcome, "SUBMIT",
+    "A positively valued third-asset SELL commission must be included in the profitable plan.")
+  assert.equal(result.orderIntent.quoteFeeRate, "0",
+    "Third-asset commission must not be double-counted as a quote percentage.")
+  assert.equal(result.orderIntent.baseFeeRate, "0",
+    "Third-asset commission must not be double-counted as a base quantity debit.")
+  assert.equal(result.orderIntent.feeAsset, "THIRD",
+    "The explicit third-asset fee policy must be preserved in the order intent.")
 })
 
 test("requires an explicit SELL commission asset policy for non-Binance venues", () => {
