@@ -2282,6 +2282,12 @@ The mapping is intentionally many-to-many where one behavior needs both a domain
 | K.07 | `RS-010-006` |
 | K.08 | `RS-010-007` |
 
+
+### RS-004 profitability and SELL-policy scenario mapping — 2026-12-15
+
+Canonical HSR definitions and paired `execution.test.js` files now exist for `RS-004-001` through `RS-004-011` and `RS-004-013` through `RS-004-020`. The new cases independently assert recovery threshold equality/below/above, legacy break-even/below/above, combined-cycle non-subsidy, third/quote/base fee assets, maker/taker fee reserve, `LIMIT_MAKER` versus `LIMIT`, tick/step rounding, fail-closed fee/filter metadata, absence of SELL intent on blocked gates, and the complete exact SELL plan.
+
+`RS-004-012` and `RS-004-021` remain reserved for their separate H.06 and E.15 crosswalk rows; they are not claimed as covered by this D-family work. The D.01–D.20 cases are TEST-MAPPED only until the exact current PR head passes all required CI and the resulting production-domain outputs are reviewed. Scenario counts and passing CI alone do not promote the family to VERIFIED.
 The issue's separate acceptance/delivery checklist is not another business-scenario family. Track those items as PR-level acceptance evidence (exact test/CI SHA, documentation synchronization, no exchange operations), not as synthetic domain cases. When a checkbox is split, append a letter suffix to its reserved case ID and add the new mapping here; do not silently change the parent ID.
 
 A matrix checkbox is not complete merely because its family is implemented. Keep every missing/blocked/unsupported case visible in the registry and #1780, and only promote it after all required subcases and evidence are complete.
