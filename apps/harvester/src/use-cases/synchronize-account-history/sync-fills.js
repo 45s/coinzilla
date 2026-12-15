@@ -190,6 +190,16 @@ async function fetchFillHistoryForOrder({
       now,
       state,
     })
+    if (page.length > 0) {
+      await repositories.cursorRepository.saveTradeCursor({
+        providerIdentity,
+        environment,
+        symbol,
+        lastTradeId: String(validated.lastTradeId),
+        lastExecutedAt: state.lastExecutedAt,
+        updatedAt: new Date(now()).toISOString(),
+      })
+    }
     lastTradeId = validated.lastTradeId
     if (page.length < limit) {
       return
