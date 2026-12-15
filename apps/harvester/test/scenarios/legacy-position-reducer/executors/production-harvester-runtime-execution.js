@@ -1246,7 +1246,11 @@ function createLegacyPositionReducerScenarioResult({
     sellOrder,
     evidence,
     expectedOrders: definition.then.orders,
-    expectedBuyCommission: definition.then.buyCommission,
+    expectedBuyCommission: definition.then.buyCommission ?? {
+      grossQuantity: buyFill.quantity.amount,
+      commissionAmount: "0",
+      commissionAsset: null,
+    },
   })
   const output = createScenarioOutput({
     definition,
