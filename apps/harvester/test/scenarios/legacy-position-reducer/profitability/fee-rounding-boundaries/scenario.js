@@ -17,10 +17,34 @@ const input = Object.freeze({
     tradingRules: Object.freeze({
       market: BASE_SELL_DECISION_INPUT.marketMetadata.tradingRules.market,
       constraints: Object.freeze([
-        Object.freeze({ type: "PRICE_INCREMENT", status: "SUPPORTED", value: Object.freeze({ amount: "0.05" }) }),
-        Object.freeze({ type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: Object.freeze({ amount: "0.001" }) }),
-        Object.freeze({ type: "MIN_QUANTITY", status: "SUPPORTED", value: Object.freeze({ amount: "0.001" }) }),
-        Object.freeze({ type: "MIN_NOTIONAL", status: "SUPPORTED", value: Object.freeze({ amount: "1" }) }),
+        Object.freeze({
+          type: "PRICE_INCREMENT",
+          status: "SUPPORTED",
+          value: Object.freeze({
+            amount: "0.05",
+          }),
+        }),
+        Object.freeze({
+          type: "QUANTITY_INCREMENT",
+          status: "SUPPORTED",
+          value: Object.freeze({
+            amount: "0.001",
+          }),
+        }),
+        Object.freeze({
+          type: "MIN_QUANTITY",
+          status: "SUPPORTED",
+          value: Object.freeze({
+            amount: "0.001",
+          }),
+        }),
+        Object.freeze({
+          type: "MIN_NOTIONAL",
+          status: "SUPPORTED",
+          value: Object.freeze({
+            amount: "1",
+          }),
+        }),
       ]),
     }),
   }),
