@@ -4,7 +4,7 @@ import * as viewModel from './view-model';
 
 describe('Ledger position value formatting', () => {
   const formatPositionValue = Reflect.get(viewModel, 'formatLedgerPositionValue') as
-    | ((value: string) => string)
+    | ((value: string | null) => string)
     | undefined;
 
   it('exposes a dedicated exact-decimal position formatter', () => {
@@ -12,7 +12,7 @@ describe('Ledger position value formatting', () => {
   });
 
   it('renders unavailable nullable position values as an em dash', () => {
-    expect(formatPositionValue?.(null as unknown as string)).toBe('—');
+    expect(formatPositionValue?.(null)).toBe('—');
   });
 
   it('rounds decimal strings to exactly three fractional digits', () => {
