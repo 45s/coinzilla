@@ -15,6 +15,7 @@ const cycleState = createLegacyPositionReducerCycleState({
 const marketMetadata = {
   market: {
     id: "binance:DOGEUSDT",
+    venue: "binance",
     symbol: "DOGEUSDT",
   },
   orderType: "LIMIT_MAKER",
@@ -22,6 +23,7 @@ const marketMetadata = {
   tradingRules: {
     market: {
       id: "binance:DOGEUSDT",
+      venue: "binance",
     },
     constraints: [
       {
