@@ -59,6 +59,7 @@ function createStatusProgressFields({ diagnostics = {}, counters = {} } = {}) {
     executionsInserted: counters.executionsInserted ?? 0,
     executionsDuplicate: counters.executionsDuplicate ?? 0,
     currentMarket: diagnostics.currentMarket ?? null,
+    lastPersistedOrderId: diagnostics.lastPersistedOrderId ?? null,
     lastPersistedTradeId: diagnostics.lastPersistedTradeId ?? null,
     lastExecutedAt: diagnostics.lastExecutedAt ?? null,
   }
@@ -146,6 +147,7 @@ function createCompletedStatus({
     executionsInserted: counters.executionsInserted,
     executionsDuplicate: counters.executionsDuplicate,
     currentMarket: diagnostics.currentMarket ?? null,
+    lastPersistedOrderId: diagnostics.lastPersistedOrderId ?? null,
     lastPersistedTradeId: diagnostics.lastPersistedTradeId ?? null,
     lastExecutedAt: diagnostics.lastExecutedAt ?? null,
     lastSuccessfulSyncAt: status === "completed" ? completedAtIso : lastSuccessfulSyncAt,
@@ -205,6 +207,7 @@ function createSynchronizationStatusFields(status = {}) {
     executionsInserted: status.executionsInserted ?? 0,
     executionsDuplicate: status.executionsDuplicate ?? 0,
     currentMarket: status.currentMarket ?? null,
+    lastPersistedOrderId: status.lastPersistedOrderId ?? null,
     lastPersistedTradeId: status.lastPersistedTradeId ?? null,
     lastExecutedAt: status.lastExecutedAt ?? null,
     lastSuccessfulSyncAt: status.lastSuccessfulSyncAt ?? null,
