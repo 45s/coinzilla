@@ -52,6 +52,7 @@ test("RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001 executes the real startHarvest
     "the BUY-fill user-data event submits the profitable resting SELL before any later market tick",
     "the SELL intent is recorded before broker acknowledgement",
     "the SELL outcome is recorded after broker acknowledgement",
+    "the durable SELL intent, registered cycle ownership and acknowledged outcome identify the same order",
   ]) {
     assert.ok(
       execution.assertions.some((assertion) =>
