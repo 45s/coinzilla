@@ -146,6 +146,11 @@ test("exposes durable reservation lookups and remaining allocation through the p
     "The public API must report remaining legacy allocation after proportional recovery allocation.",
   )
   assert.equal(
+    operations.getRemainingLegacySellReservationQuantity({ order }),
+    "0.6",
+    "The operations API must expose the same exact remaining legacy allocation.",
+  )
+  assert.equal(
     api.getSellPlanPreviewInput({ snapshot }).verifiedUnreservedLegacyQuantity,
     "49.6",
     "The public API must expose a read-only preview with its own active SELL reservation restored.",
