@@ -180,6 +180,7 @@
               <thead>
                 <tr>
                   <th>Market / account</th>
+                  <th>Broker</th>
                   <th>Bought</th>
                   <th>Avg buy</th>
                   <th>Sold</th>
@@ -197,6 +198,7 @@
                       <strong>{{ summary.symbol }}</strong>
                       <small>{{ formatEnvironment(summary.environment) }} · {{ summary.providerInstanceId }} · {{ summary.accountId }}</small>
                     </td>
+                    <td>{{ formatBroker(summary.providerType) }}</td>
                     @if (summary.accountingStatus === 'available') {
                       <td class="numeric">
                         {{ formatMoney(summary.totalBoughtQuantity, summary.baseAssetCode) }}
@@ -241,6 +243,7 @@
               <thead>
                 <tr>
                   <th>Market / account</th>
+                  <th>Broker</th>
                   <th>Quantity</th>
                   <th>Average entry</th>
                   <th>Remaining cost basis</th>
@@ -256,6 +259,7 @@
                       <strong>{{ position.symbol }}</strong>
                       <small>{{ formatEnvironment(position.environment) }} · {{ position.providerInstanceId }} · {{ position.accountId }}</small>
                     </td>
+                    <td>{{ formatBroker(position.providerType) }}</td>
                     <td class="numeric">{{ formatMoney(position.remainingQuantity, position.baseAssetCode) }}</td>
                     <td class="numeric">{{ formatMoney(position.averageEntryPrice, position.quoteAssetCode) }}</td>
                     <td class="numeric">{{ formatMoney(position.remainingCostBasis, position.quoteAssetCode) }}</td>
@@ -287,6 +291,7 @@
                 <tr>
                   <th>Executed</th>
                   <th>Market</th>
+                  <th>Broker</th>
                   <th>Side</th>
                   <th>Quantity</th>
                   <th>Price</th>
@@ -303,6 +308,7 @@
                       <strong>{{ execution.market.symbol }}</strong>
                       <small>{{ formatEnvironment(execution.environment) }} · {{ execution.providerInstanceId }} · {{ execution.accountId }}</small>
                     </td>
+                    <td>{{ formatBroker(execution.providerType) }}</td>
                     <td><span class="side-tag" [class.sell]="execution.side === 'SELL'">{{ execution.side }}</span></td>
                     <td class="numeric">{{ formatMoney(execution.quantity.amount, execution.quantity.asset.code) }}</td>
                     <td class="numeric">{{ formatMoney(execution.price.amount, execution.price.asset.code) }}</td>
@@ -362,6 +368,7 @@
                     <thead>
                       <tr>
                         <th>Token</th>
+                        <th>Broker</th>
                         <th>Quantity</th>
                         <th>Bought</th>
                         <th>Sold</th>
@@ -378,6 +385,7 @@
                       @for (position of data.positions; track position.symbol) {
                         <tr>
                           <td><strong>{{ position.symbol }}</strong><small>{{ formatPositionStatus(position.positionStatus) }}</small></td>
+                          <td>{{ formatBroker(account.providerType) }}</td>
                           @if (position.accountingStatus === 'available') {
                             <td class="numeric metric-quantity">{{ formatPositionValue(position.quantity) }} {{ position.baseAssetCode }}</td>
                             <td class="numeric">{{ position.totalBoughtQuantity === null ? '—' : formatPositionValue(position.totalBoughtQuantity) + ' ' + position.baseAssetCode }}</td>
