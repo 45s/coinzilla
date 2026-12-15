@@ -524,7 +524,10 @@ it("continues scanning later markets after a progress-status write fails in the 
       },
       getFills: async ({ symbol }) => {
         tradeMarkets.push(symbol)
-        return { ok: true, data: [] }
+        return {
+          ok: true,
+          data: [],
+        }
       },
     },
   }))
