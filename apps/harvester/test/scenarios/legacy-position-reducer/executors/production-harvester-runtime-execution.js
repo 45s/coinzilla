@@ -1061,7 +1061,53 @@ function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence, expecte
   ]
 }
 
-function createPersistenceAssertions({ evidence }) {
+function createSellOwnershipEvidence({ harvester, sellOrder, evidence }) {
+  const ownership = harvester.getOrderOwnership({
+    clientOrderId: sellOrder.clientOrderId,
+    brokerOrderId: sellOrder.brokerOrderId,
+  })
+  const intent = evidence.sellIntent?.data
+  const outcome = evidence.sellOutcome?.data
+  const intentIndex = evidence.records.findIndex((record) =>
+    record.factType === "ORDER_SUBMISSION_INTENT" &&
+    record.data?.clientOrderId === sellOrder.clientOrderId)
+  const outcomeIndex = evidence.records.findIndex((record) =>
+    record.factType === "ORDER_SUBMISSION_OUTCOME" &&
+    record.data?.clientOrderId === sellOrder.clientOrderId)
+  const ownershipMatches = Boolean(
+    ownership?.clientOrderId === sellOrder.clientOrderId &&
+    ownership?.brokerOrderId === sellOrder.brokerOrderId &&
+    ownership?.strategyId === "legacy-position-reducer" &&
+    ownership?.positionId &&
+    ownership?.cycleId &&
+    ownership?.purpose === "RECOVERY_SELL" &&
+    intent?.strategyId === ownership.strategyId &&
+    intent?.positionId === ownership.positionId &&
+    intent?.cycleId === ownership.cycleId &&
+    intent?.purpose === ownership.purpose &&
+    intent?.price === sellOrder.limitPrice.amount &&
+    intent?.quantity === sellOrder.originalQuantity.amount &&
+    outcome?.clientOrderId === sellOrder.clientOrderId &&
+    outcome?.brokerOrderId === sellOrder.brokerOrderId &&
+    outcome?.strategyId === ownership.strategyId &&
+    outcome?.positionId === ownership.positionId &&
+    outcome?.cycleId === ownership.cycleId &&
+    outcome?.purpose === ownership.purpose &&
+    outcome?.price === sellOrder.limitPrice.amount &&
+    outcome?.quantity === sellOrder.originalQuantity.amount &&
+    outcome?.outcome === "ACKNOWLEDGED" &&
+    intentIndex >= 0 &&
+    outcomeIndex > intentIndex,
+  )
+  return Object.freeze({
+    ownership,
+    intentIndex,
+    outcomeIndex,
+    ownershipMatches,
+  })
+}
+
+function createPersistenceAssertions({ evidence, sellOwnershipEvidence }) {
   return [
     createAssertion({
       name: "the SELL intent is recorded before broker acknowledgement",
@@ -1071,6 +1117,11 @@ function createPersistenceAssertions({ evidence }) {
     createAssertion({
       name: "the SELL outcome is recorded after broker acknowledgement",
       actual: evidence.sellOutcome !== undefined,
+      expected: true,
+    }),
+    createAssertion({
+      name: "the durable SELL intent, registered cycle ownership and acknowledged outcome identify the same order",
+      actual: sellOwnershipEvidence.ownershipMatches,
       expected: true,
     }),
     createAssertion({
@@ -1091,7 +1142,7 @@ function createBoundaryAssertions({ evidence }) {
   ]
 }
 
-function createScenarioAssertions({ harvester, buyFill, buyFillResult, buyOrder, sellOrder, evidence, expectedOrders, expectedBuyCommission }) {
+function createScenarioAssertions({ harvester, buyFill, buyFillResult, buyOrder, sellOrder, evidence, sellOwnershipEvidence, expectedOrders, expectedBuyCommission }) {
   return Object.freeze([
     ...createRuntimeStateAssertions({
       harvester,
@@ -1107,6 +1158,7 @@ function createScenarioAssertions({ harvester, buyFill, buyFillResult, buyOrder,
     }),
     ...createPersistenceAssertions({
       evidence,
+      sellOwnershipEvidence,
     }),
     ...createBoundaryAssertions({
       evidence,
@@ -1133,6 +1185,7 @@ function createScenarioOutput({
   assertions,
   buyFill,
   buyFillResult,
+  sellOwnershipEvidence,
 }) {
   return Object.freeze({
     scenarioId: definition.id,
@@ -1164,7 +1217,8 @@ function createScenarioOutput({
     sellRemainedSingleAndUnrepricedAfterMarketTick: evidence.sellRemainedSingleAndUnrepricedAfterMarketTick,
     userDataQueueDrained: buyFillResult.queueDrained === true,
     brokerBoundaryOperations: Object.freeze([...evidence.brokerBoundaryOperations]),
-    reservedSellCycle: evidence.sellIntent !== undefined,
+    durableSellIntentRecorded: evidence.sellIntent !== undefined,
+    sellReservationGatePassed: sellOwnershipEvidence.ownershipMatches,
     stopFactAppended: evidence.stopFactAppended,
     simulationFacts: Object.freeze(evidence.records.map((record) => record.factType)),
   })
@@ -1249,6 +1303,11 @@ function createLegacyPositionReducerScenarioResult({
   sellOrder,
   evidence,
 }) {
+  const sellOwnershipEvidence = createSellOwnershipEvidence({
+    harvester,
+    sellOrder,
+    evidence,
+  })
   const assertions = createScenarioAssertions({
     harvester,
     buyFill,
@@ -1256,8 +1315,9 @@ function createLegacyPositionReducerScenarioResult({
     buyFillResult,
     sellOrder,
     evidence,
+    sellOwnershipEvidence,
     expectedOrders: definition.then.orders,
-    expectedBuyCommission: definition.then.buyCommission ?? {
+    expectedBuyCommission: definition.then.buyFill ?? {
       grossQuantity: buyFill.quantity.amount,
       commissionAmount: "0",
       commissionAsset: null,
@@ -1271,6 +1331,7 @@ function createLegacyPositionReducerScenarioResult({
     assertions,
     buyFill,
     buyFillResult,
+    sellOwnershipEvidence,
   })
   const trace = createScenarioTrace({
     harvester,
