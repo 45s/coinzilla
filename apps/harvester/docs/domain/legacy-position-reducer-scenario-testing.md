@@ -101,6 +101,17 @@ The suite is successful when the matrix is complete and every supported, unblock
 
 A PARTIAL row stays PARTIAL even if every currently written test passes. A BLOCKED or UNSUPPORTED row is an honest outcome, not a test failure to work around.
 
+
+## LPR test-layer placement — mandatory
+
+Keep the three test layers separate; do not turn every assertion into a business scenario.
+
+1. **Unit tests:** every production module/function under `src/strategies/legacy-position-reducer` has its focused `.test.js` beside the source module. Cover exported behavior and meaningful validation/error branches. These tests do not count as scenario evidence.
+2. **Business scenarios (HSR):** canonical scenario definitions, scenario-only fixtures/oracles, and their `execution.test.js` files live only under `apps/harvester/test/scenarios/legacy-position-reducer/<business-case>/<case>/`. Each case contains `scenario.js` and `execution.test.js`; the execution test must invoke that exact canonical definition through HSR. HSR must execute the real production domain/application path (including `startHarvester()` where the business behavior crosses runtime composition). Do not keep a parallel scenario catalogue or expected-value copy in another test directory.
+3. **Application integration tests:** focused tests of cross-module wiring, persistence adapters, event adapters, or runtime composition that are not independently meaningful business scenarios belong under `apps/harvester/test/application/legacy-position-reducer/`. Use production composition and deterministic offline ports. If the test represents an LPR business sequence or must contribute to #1780 scenario evidence, it is not an ordinary integration test: define it in `test/scenarios` and execute it through HSR instead.
+
+Never place LPR scenario definitions in `test/application`, bootstrap tests, or runner infrastructure. Never move ordinary unit tests into the scenario inventory to inflate scenario counts. No LIVE/TESTNET broker mutations or credentials are permitted in any default test layer.
+
 ## 3. Repository map: current files and planned files
 
 ### 3.1 Existing production source tree
