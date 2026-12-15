@@ -194,6 +194,7 @@ export const recoverySellerStopAdmissionScenario = defineScenario({
       quantity: "1",
       quoteFeeRate: "0",
       baseFeeRate: "0",
+      feeAsset: "QUOTE",
       reservedRole: "MAKER",
       recoveryBaseDebitQuantity: "1",
       legacyBaseDebitQuantity: "0",
