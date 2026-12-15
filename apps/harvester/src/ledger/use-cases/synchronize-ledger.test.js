@@ -448,6 +448,7 @@ it("persists per-market progress and preserves the last successful synchronizati
         ordersObserved: 2,
         fillsObserved: 1,
         fillsPersisted: 1,
+        lastPersistedOrderId: "order-12",
         lastPersistedTradeId: "trade-17",
         lastExecutedAt: 1_800_000_000_000,
       })
@@ -457,6 +458,7 @@ it("persists per-market progress and preserves the last successful synchronizati
           marketsAttempted: ["DOGEUSDT"],
           marketsQueried: ["DOGEUSDT"],
           marketsFailed: [],
+          lastPersistedOrderId: "order-12",
           lastPersistedTradeId: "trade-17",
           lastExecutedAt: 1_800_000_000_000,
         },
@@ -468,6 +470,7 @@ it("persists per-market progress and preserves the last successful synchronizati
     status.currentMarket === "DOGEUSDT")
   const completed = dependencies.savedStatuses.at(-1).status
   assert.ok(progress, "The active market must be durably visible while history pages are being imported.")
+  assert.equal(progress.status.lastPersistedOrderId, "order-12")
   assert.equal(progress.status.lastPersistedTradeId, "trade-17")
   assert.equal(progress.status.lastExecutedAt, 1_800_000_000_000)
   assert.equal(completed.lastSuccessfulSyncAt, completed.completedAt,
