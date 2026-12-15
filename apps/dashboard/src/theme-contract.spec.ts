@@ -2,41 +2,34 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const dashboardStyles = readFileSync('src/styles.css', 'utf8');
+const ledgerStyles = readFileSync('src/app/features/ledger/page.css', 'utf8');
 
 describe('dashboard theme surface contract', () => {
-  it('maps feature surface aliases to the active palette tokens', () => {
-    const aliases = dashboardStyles.match(
-      /html\[data-theme\]:not\(\[data-theme="current"\]\):not\(\[data-theme="staradmin"\]\)\s*\{([^}]*)\}/,
-    )?.[1];
-
-    expect(aliases).toContain('--surface: var(--surface-bg);');
-    expect(aliases).toContain('--surface-raised: var(--raised-bg);');
-    expect(aliases).toContain('--border: var(--line);');
+  it('defines only the simple light and dark theme selectors', () => {
+    expect(dashboardStyles).toContain('html[data-theme="light"]');
+    expect(dashboardStyles).toContain('html[data-theme="dark"]');
+    for (const legacyTheme of ['staradmin', 'current', 'midnight', 'oled', 'green', 'arctic', 'warm', 'system']) {
+      expect(dashboardStyles).not.toContain(`data-theme="${legacyTheme}"`);
+    }
   });
 
-  it('keeps System feature surfaces aligned with both OS color schemes', () => {
-    const darkSystem = dashboardStyles.match(
-      /html\[data-theme="system"\]\s*\{([^}]*)\}/,
-    )?.[1];
-    const lightSystem = dashboardStyles.match(
-      /@media\s*\(prefers-color-scheme:\s*light\)\s*\{\s*html\[data-theme="system"\]\s*\{([^}]*)\}/,
-    )?.[1];
-
-    expect(darkSystem).toContain('--panel-bg: #111a27;');
-    expect(darkSystem).toContain('color-scheme: dark;');
-    expect(lightSystem).toContain('--panel-bg: #ffffff;');
-    expect(lightSystem).toContain('--text: #182335;');
-    expect(lightSystem).toContain('color-scheme: light;');
+  it('uses neutral high-contrast surfaces and semantic status colors', () => {
+    for (const token of ['--page-bg', '--surface-bg', '--panel-bg', '--line', '--text', '--text-soft',
+      '--accent-blue', '--success', '--danger', '--warning', '--muted']) {
+      expect(dashboardStyles).toContain(token);
+    }
+    expect(dashboardStyles).toContain('--success: #008a36;');
+    expect(dashboardStyles).toContain('--danger: #d71920;');
+    expect(dashboardStyles).toContain('--warning: #8a6500;');
+    expect(dashboardStyles).toContain('--accent-blue: #0866cc;');
   });
 
-  it('keeps native select controls readable in the selected palette', () => {
-    expect(dashboardStyles).toContain('html[data-theme]:not([data-theme="current"]) select,');
-    expect(dashboardStyles).toContain('background: var(--control-bg);');
-    expect(dashboardStyles).toContain('color: var(--text);');
-  });
-
-  it('applies shared panel surfaces to GitHub PR summaries and tables', () => {
-    expect(dashboardStyles).toContain('html[data-theme]:not([data-theme="current"]) .summary-strip');
-    expect(dashboardStyles).toContain('html[data-theme]:not([data-theme="current"]) .table-scroll');
+  it('keeps Ledger status and profit/loss colors semantic and theme-aware', () => {
+    expect(ledgerStyles).toContain('var(--success)');
+    expect(ledgerStyles).toContain('var(--danger)');
+    expect(ledgerStyles).toContain('var(--warning)');
+    expect(ledgerStyles).toContain('var(--line)');
+    expect(ledgerStyles).not.toContain('#65d6ad');
+    expect(ledgerStyles).not.toContain('#e59a9a');
   });
 });
