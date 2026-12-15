@@ -546,3 +546,24 @@ tbody tr:hover { background: color-mix(in srgb, var(--accent-blue) 5%, var(--sur
   .storage-panel .storage-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sync-panel .account-row { align-items: flex-start; flex-direction: row; }
 }
+
+
+/* Binance position metrics: distinct, theme-aware accents without changing source values. */
+.metric-quantity {
+  color: var(--metric-quantity);
+  font-weight: 700;
+}
+
+.metric-cost {
+  color: var(--metric-cost);
+  font-weight: 650;
+}
+
+.metric-current {
+  color: var(--metric-current);
+  font-weight: 700;
+}
+
+.position-pnl {
+  font-weight: 700;
+}
