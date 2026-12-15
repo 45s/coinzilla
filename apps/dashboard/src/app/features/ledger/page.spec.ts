@@ -243,23 +243,59 @@ describe('LedgerComponent', () => {
         complete: false,
         observedAt: '2026-12-14T12:01:00.000Z',
         errorCode: null,
-        positions: [{
-          symbol: 'DOGEUSDT',
-          baseAssetCode: 'DOGE',
-          quoteAssetCode: 'USDT',
-          accountingStatus: 'available',
-          positionStatus: 'open',
-          errorCode: null,
-          quantity: '1.25',
-          averagePrice: '10',
-          invested: '12.5',
-          currentPrice: '12',
-          realizedProfitLoss: '2',
-          unrealizedProfitLoss: '2.5',
-          unrealizedProfitLossPercent: '20',
-          fees: [{ assetCode: 'USDT', amount: '0.01' }],
-          valuationStatus: 'available',
-        }],
+        positions: [
+          {
+            symbol: 'DOGEUSDT',
+            baseAssetCode: 'DOGE',
+            quoteAssetCode: 'USDT',
+            accountingStatus: 'available',
+            positionStatus: 'open',
+            errorCode: null,
+            quantity: '1.25',
+            averagePrice: '10',
+            invested: '12.5',
+            currentPrice: '12',
+            realizedProfitLoss: '2',
+            unrealizedProfitLoss: '2.5',
+            unrealizedProfitLossPercent: '20',
+            fees: [{ assetCode: 'USDT', amount: '0.01' }],
+            valuationStatus: 'available',
+          },
+          {
+            symbol: 'ADAUSDT',
+            baseAssetCode: 'ADA',
+            quoteAssetCode: 'USDT',
+            accountingStatus: 'available',
+            positionStatus: 'open',
+            errorCode: null,
+            quantity: '5',
+            averagePrice: '0.5',
+            invested: '2.5',
+            currentPrice: '0.4',
+            realizedProfitLoss: '0',
+            unrealizedProfitLoss: '-0.5',
+            unrealizedProfitLossPercent: '-20',
+            fees: [],
+            valuationStatus: 'available',
+          },
+          {
+            symbol: 'XRPUSDT',
+            baseAssetCode: 'XRP',
+            quoteAssetCode: 'USDT',
+            accountingStatus: 'available',
+            positionStatus: 'open',
+            errorCode: null,
+            quantity: '0',
+            averagePrice: null,
+            invested: null,
+            currentPrice: null,
+            realizedProfitLoss: null,
+            unrealizedProfitLoss: null,
+            unrealizedProfitLossPercent: null,
+            fees: [],
+            valuationStatus: 'unavailable',
+          },
+        },
       },
     });
     await vi.waitFor(() => expect(
@@ -282,6 +318,32 @@ describe('LedgerComponent', () => {
     expect(rendered).not.toContain('Binance Spot balances');
     expect(rendered).not.toContain('100.25');
     expect(rendered).not.toContain('110.25');
+
+    const rows = Array.from(root.querySelectorAll('.binance-positions tbody tr'));
+    expect(rows).toHaveLength(3);
+    const positiveRow = rows[0];
+    expect(positiveRow.querySelector('td:nth-child(2)')?.classList.contains('metric-quantity')).toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(3)')?.classList.contains('metric-cost')).toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(4)')?.classList.contains('metric-cost')).toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(5)')?.classList.contains('metric-current')).toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(6)')?.classList.contains('positive')).toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(7)')?.classList.contains('positive')).toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(8)')?.classList.contains('positive')).toBe(true);
+
+    const negativeRow = rows[1];
+    expect(negativeRow.querySelector('td:nth-child(2)')?.classList.contains('metric-quantity')).toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(6)')?.classList.contains('negative')).toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(7)')?.classList.contains('negative')).toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(8)')?.classList.contains('positive')).toBe(true);
+
+    const unavailableValuesRow = rows[2];
+    expect(unavailableValuesRow.querySelector('td:nth-child(3)')?.classList.contains('metric-cost')).toBe(false);
+    expect(unavailableValuesRow.querySelector('td:nth-child(4)')?.classList.contains('metric-cost')).toBe(false);
+    expect(unavailableValuesRow.querySelector('td:nth-child(5)')?.classList.contains('metric-current')).toBe(false);
+    for (const column of [6, 7, 8]) {
+      expect(unavailableValuesRow.querySelector(`td:nth-child(${column})`)?.classList.contains('positive')).toBe(false);
+      expect(unavailableValuesRow.querySelector(`td:nth-child(${column})`)?.classList.contains('negative')).toBe(false);
+    }
   });
 
   it('starts a one-shot sync and displays the returned account status', async () => {
