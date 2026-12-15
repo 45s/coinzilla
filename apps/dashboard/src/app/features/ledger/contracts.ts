@@ -130,6 +130,10 @@ export interface LedgerSyncRunStatus {
   readonly fillsPersisted: number;
   readonly executionsInserted: number;
   readonly executionsDuplicate: number;
+  readonly currentMarket?: string | null;
+  readonly lastPersistedTradeId?: string | null;
+  readonly lastExecutedAt?: number | null;
+  readonly lastSuccessfulSyncAt?: string | null;
   readonly errorCode: string | null;
 }
 
