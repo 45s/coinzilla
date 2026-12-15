@@ -278,10 +278,17 @@ it("restarts only legacy cursor metadata for a full backfill and preserves Ledge
     brokerOrderId: "120",
     status: "FILLED",
   })
-  await database.create({ collection: "ledger_orders", record: order })
+  await database.create({
+    collection: "ledger_orders",
+    record: order,
+  })
   await database.create({
     collection: "ledger_executions",
-    record: { id: "keep-execution", tradeId: "500", amount: "1.25" },
+    record: {
+      id: "keep-execution",
+      tradeId: "500",
+      amount: "1.25",
+    },
   })
   await repositories.cursorRepository.saveOrderCursor({
     ...cursorInput,
@@ -301,8 +308,14 @@ it("restarts only legacy cursor metadata for a full backfill and preserves Ledge
     lastExecutedAt: null,
     reconciliationVersion: 0,
   }, "Only obsolete checkpoint metadata is reset before the one-time full replay.")
-  assert.deepEqual(await database.readOne({ collection: "ledger_orders", id: "keep-order" }), order)
-  assert.deepEqual(await database.readOne({ collection: "ledger_executions", id: "keep-execution" }), {
+  assert.deepEqual(await database.readOne({
+    collection: "ledger_orders",
+    id: "keep-order",
+  }), order)
+  assert.deepEqual(await database.readOne({
+    collection: "ledger_executions",
+    id: "keep-execution",
+  }), {
     id: "keep-execution",
     tradeId: "500",
     amount: "1.25",
