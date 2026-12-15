@@ -15,7 +15,8 @@ export function formatLedgerMoney(amount: string | null, assetCode?: string): st
  * Keeps arithmetic in decimal-string/BigInt space; source values remain untouched.
  * Non-zero values below the display precision remain visibly non-zero.
  */
-export function formatLedgerPositionValue(value: string): string {
+export function formatLedgerPositionValue(value: string | null): string {
+  if (value === null) return '—';
   const match = /^([+-]?)(\d+)(?:\.(\d*))?$/.exec(value);
   if (!match) return value;
 
