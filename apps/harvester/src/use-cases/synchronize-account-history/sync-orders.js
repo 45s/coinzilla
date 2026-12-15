@@ -228,10 +228,12 @@ async function persistOrderPage({
   limit,
   requestDelayMs,
   sleep,
+  orderPageCursor,
 }) {
   for (const [index, order] of orders.entries()) {
     state.currentHistoryType = "orders"
     state.currentOperation = "ORDER_RECORD_PERSIST"
+    state.currentPageCursor = orderPageCursor
     state.currentRecordIndex = index + 1
     state.currentBrokerOrderId = order.brokerOrderId
     state.currentClientOrderId = order.clientOrderId
@@ -268,10 +270,15 @@ async function saveOrderPageCursor({
   environment,
   symbol,
   now,
+  state,
+  orderPageCursor,
 }) {
   if (page.length === 0) {
     return
   }
+  state.currentHistoryType = "orders"
+  state.currentOperation = "ORDER_CURSOR_SAVE"
+  state.currentPageCursor = orderPageCursor
   await repositories.cursorRepository.saveOrderCursor({
     providerIdentity,
     environment,
@@ -294,6 +301,7 @@ async function persistAndAdvanceOrderPage({
   limit,
   requestDelayMs,
   sleep,
+  orderPageCursor,
 }) {
   await persistOrderPage({
     orders: validated.orders,
@@ -307,6 +315,7 @@ async function persistAndAdvanceOrderPage({
     limit,
     requestDelayMs,
     sleep,
+    orderPageCursor,
   })
   const { lastOrderId } = validated
   state.currentOperation = "ORDER_CURSOR_SAVE"
@@ -322,6 +331,8 @@ async function persistAndAdvanceOrderPage({
     environment,
     symbol,
     now,
+    state,
+    orderPageCursor,
   })
   await state.onProgress?.(createHistoryDiagnostics({
     state,
@@ -425,6 +436,7 @@ async function reconcileOrderHistoryPage({
     limit,
     requestDelayMs,
     sleep,
+    orderPageCursor: String(orderId),
   })
   return {
     pageLength: result.page.length,
