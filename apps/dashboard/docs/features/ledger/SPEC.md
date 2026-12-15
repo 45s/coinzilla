@@ -75,7 +75,6 @@ Harvester queries the configured execution symbols from the earliest available t
 
 MongoDB storage failures show the failed CRUD operation and sanitized cause-chain diagnostics. URI credentials and query-string secrets are redacted before display. The UI reports observed failures only and does not claim that Atlas connectivity is repaired without runtime evidence. Successful or partial Binance history reads are briefly cached by Harvester; the explicit refresh query bypasses that cache.
 
-
 ## Layout contract
 
 Ledger occupies the full available workspace width. The route removes only its own page gutters; the sticky workspace navigation and shell remain unchanged. Tables wrap long numeric and identifier values within the available width rather than introducing nested horizontal or vertical scroll containers. Small-screen layouts retain readable wrapping and do not create a second scroll surface.
