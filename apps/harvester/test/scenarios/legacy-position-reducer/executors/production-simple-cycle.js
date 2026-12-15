@@ -10,7 +10,7 @@ import {
   Quantity,
   TradingRules,
 } from "@coinzilla/entities"
-import { addDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
+import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { createSubmissionGate } from "../../../../src/shared/application/create-submission-gate.js"
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
 import { createLegacyPositionReducerActionAuthorizer } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js"
@@ -276,6 +276,7 @@ function createOfflineBroker({ placeOrderFailure = false } = {}) {
 }
 function createSubmitterFixture({ store, accounting, stopWorkflow, broker, canSubmit }) {
   const unresolved = []
+  const submittedActions = []
   const submit = createLegacyPositionReducerOrderSubmitter({
     broker,
     legacyPositionReducerAccountingWorkflow: accounting,
@@ -309,7 +310,11 @@ function createSubmitterFixture({ store, accounting, stopWorkflow, broker, canSu
     canSubmit,
   })
   return {
-    submit,
+    submit: async (input) => {
+      submittedActions.push(input.action)
+      return submit(input)
+    },
+    submittedActions,
     unresolved,
   }
 }
@@ -1041,7 +1046,7 @@ function createLegacyPositionReducerBuyFill({ order, initialBuyPrice }) {
   })
 }
 
-async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice, sellPrice }) {
+async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice, sellMarketPrice }) {
   const fill = createLegacyPositionReducerBuyFill({
     order,
     initialBuyPrice,
@@ -1054,7 +1059,7 @@ async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice
   fixture.offlineBroker.setFills([fill])
   updateExecutionMarketState({
     fixture,
-    price: sellPrice,
+    price: sellMarketPrice,
   })
   const applied = await fixture.orderEvents.processUserDataEvent({
     event: {
@@ -1069,14 +1074,26 @@ async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice
   assert.deepEqual(fixture.orderEvents.eventLifecycleCalls, ["refresh", "evaluate"],
     "The outer user-data handler must refresh account custody before invoking the production evaluator.")
   assert.equal(applied.data?.submitted, true,
-    "The BUY-fill event must submit the recovery SELL when the current market meets the real profitability plan.")
+    "The BUY-fill event must submit the eligible profitable resting SELL even while market price is below its limit target.")
   assert.equal(fixture.accountSnapshotRef.baseQuantity, addDecimal({
     left: String(pairConfig.legacyPosition.quantity),
     right: String(pairConfig.orderQuantity),
   }), "Account Spot custody must include the durably applied BUY Fill before the automatic SELL evaluation.")
   const sellOrder = fixture.offlineBroker.getAcknowledgedOrder()
+  const sellAction = fixture.submitter.submittedActions.at(-1)
   assert.equal(sellOrder.side, "SELL",
     "The recovery SELL must be the order submitted by the BUY-fill event's automatic policy evaluation.")
+  assert.ok(sellAction,
+    "The real LPR order submitter must receive the SELL action produced by the profitable SELL policy.")
+  assert.equal(compareDecimal({
+    left: sellMarketPrice,
+    right: sellAction.plan.price,
+  }) < 0, true,
+  "The deterministic market price must be strictly below the real profitable SELL plan target.")
+  assert.equal(sellAction.price, sellAction.plan.price,
+    "Below the profitable target, the submitted resting SELL limit must remain exactly at the planned minimum.")
+  assert.equal(sellOrder.limitPrice.amount, sellAction.plan.price,
+    "The offline broker acknowledgement must preserve the profitable SELL plan price.")
   assertAppliedBuyFillAccounting({
     fixture,
     order,
@@ -1087,6 +1104,10 @@ async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice
     fill,
     terminalOrder,
     sellOrder,
+    marketBelowProfitableTarget: true,
+    sellLimitPriceMatchesPlan: true,
+    sellLimitPrice: sellOrder.limitPrice.amount,
+    profitableSellTarget: sellAction.plan.price,
     reevaluationTriggered: applied.data?.reevaluationTriggered === true,
     sellSubmittedByBuyFillEvent: applied.data?.submitted === true,
   }
@@ -1184,7 +1205,7 @@ async function submitAndAssertRecoverySell({
   return order
 }
 
-function createLegacyPositionReducerSellFill({ order, sellPrice }) {
+function createLegacyPositionReducerSellFill({ order, sellExecutionPrice }) {
   return new Fill({
     tradeId: "offline-sell-trade-1",
     brokerOrderId: order.brokerOrderId,
@@ -1195,14 +1216,14 @@ function createLegacyPositionReducerSellFill({ order, sellPrice }) {
     market,
     side: "SELL",
     price: new Money({
-      amount: sellPrice,
+      amount: sellExecutionPrice,
       asset: quoteAsset,
     }),
     quantity: order.originalQuantity,
     quoteQuantity: new Money({
       amount: multiplyDecimal({
         left: order.originalQuantity.amount,
-        right: sellPrice,
+        right: sellExecutionPrice,
       }),
       asset: quoteAsset,
     }),
@@ -1212,10 +1233,10 @@ function createLegacyPositionReducerSellFill({ order, sellPrice }) {
   })
 }
 
-async function processRecoverySellTerminalEvent({ fixture, order, sellPrice }) {
+async function processRecoverySellTerminalEvent({ fixture, order, sellExecutionPrice }) {
   const fill = createLegacyPositionReducerSellFill({
     order,
-    sellPrice,
+    sellExecutionPrice,
   })
   const terminalOrder = createFilledOrder({
     order,
@@ -1236,12 +1257,12 @@ async function reconcileRecoverySellFill({
   fixture,
   order,
   cycleId,
-  sellPrice,
+  sellExecutionPrice,
 }) {
   const result = await processRecoverySellTerminalEvent({
     fixture,
     order,
-    sellPrice,
+    sellExecutionPrice,
   })
   assert.equal(result.ok, true, `SELL terminal reconciliation failed: ${JSON.stringify(describeResultErrors(result))}`)
   assert.equal(result.data?.terminalFillHistoryReconciled, true,
@@ -1293,11 +1314,11 @@ async function reconcileRecoverySellFill({
 async function submitNextCycleBuy({
   fixture,
   previousCycleId,
-  sellPrice,
+  sellExecutionPrice,
 }) {
   const result = await dispatchAtPrice({
     fixture,
-    price: sellPrice,
+    price: sellExecutionPrice,
   })
   assert.equal(result.ok, true, result.errors?.[0]?.message)
   assert.equal(result.data.submitted, true,
@@ -1316,7 +1337,7 @@ async function submitNextCycleBuy({
   }
 }
 
-async function completeInitialBuy({ fixture, initialBuyPrice, sellPrice }) {
+async function completeInitialBuy({ fixture, initialBuyPrice, sellMarketPrice }) {
   const initialBuy = await dispatchInitialBuy({
     fixture,
     initialBuyPrice,
@@ -1335,7 +1356,7 @@ async function completeInitialBuy({ fixture, initialBuyPrice, sellPrice }) {
     order: buyOrder,
     ownership,
     initialBuyPrice,
-    sellPrice,
+    sellMarketPrice,
   })
   assert.equal(fixture.accounting.getActiveOrders().length, 1,
     "The confirmed BUY-fill event must leave exactly one active recovery SELL in the shared order registry.")
@@ -1347,6 +1368,10 @@ async function completeInitialBuy({ fixture, initialBuyPrice, sellPrice }) {
     sellOrder: buyFillProgress.sellOrder,
     buyFillReevaluationTriggered: buyFillProgress.reevaluationTriggered,
     sellSubmittedByBuyFillEvent: buyFillProgress.sellSubmittedByBuyFillEvent,
+    marketBelowProfitableTarget: buyFillProgress.marketBelowProfitableTarget,
+    sellLimitPriceMatchesPlan: buyFillProgress.sellLimitPriceMatchesPlan,
+    sellLimitPrice: buyFillProgress.sellLimitPrice,
+    profitableSellTarget: buyFillProgress.profitableSellTarget,
   }
 }
 function assertThreeOrderSubmissionsWereDurable({ fixture }) {
@@ -1372,7 +1397,7 @@ async function runNamedStep({ name, operation } = {}) {
   }
 }
 
-async function completeRecoverySellAndNextCycle({ fixture, buyProgress, sellPrice }) {
+async function completeRecoverySellAndNextCycle({ fixture, buyProgress, sellExecutionPrice }) {
   const sellOrder = await runNamedStep({
     name: "submitAndAssertRecoverySell",
     operation: () => submitAndAssertRecoverySell({
@@ -1387,7 +1412,7 @@ async function completeRecoverySellAndNextCycle({ fixture, buyProgress, sellPric
       fixture,
       order: sellOrder,
       cycleId: buyProgress.ownership.cycleId,
-      sellPrice,
+      sellExecutionPrice,
     }),
   })
   const nextBuy = await runNamedStep({
@@ -1395,7 +1420,7 @@ async function completeRecoverySellAndNextCycle({ fixture, buyProgress, sellPric
     operation: () => submitNextCycleBuy({
       fixture,
       previousCycleId: buyProgress.ownership.cycleId,
-      sellPrice,
+      sellExecutionPrice,
     }),
   })
   await runNamedStep({
@@ -1421,13 +1446,13 @@ async function runRealPolicyRecoverySellScenario({ input }) {
     operation: () => completeInitialBuy({
       fixture,
       initialBuyPrice: input.initialBuyPrice,
-      sellPrice: input.sellPrice,
+      sellMarketPrice: input.sellMarketPrice,
     }),
   })
   const { sellOrder, sellAccounting, nextBuy } = await completeRecoverySellAndNextCycle({
     fixture,
     buyProgress,
-    sellPrice: input.sellPrice,
+    sellExecutionPrice: input.sellExecutionPrice,
   })
   return {
     output: {
@@ -1441,8 +1466,15 @@ async function runRealPolicyRecoverySellScenario({ input }) {
       sellReservationReleased: sellAccounting.reservationReleased,
       nextBuySubmitted: nextBuy.submitted,
       nextCycleIdentityDistinct: nextBuy.nextCycleIdentityDistinct,
+      restingSellSubmittedBelowMarket: buyProgress.marketBelowProfitableTarget,
+      sellLimitPriceMatchesProfitablePlan: buyProgress.sellLimitPriceMatchesPlan,
     },
     evidence: {
+      sellMarketPrice: input.sellMarketPrice,
+      profitableSellTarget: buyProgress.profitableSellTarget,
+      sellLimitPrice: buyProgress.sellLimitPrice,
+      marketBelowProfitableTarget: buyProgress.marketBelowProfitableTarget,
+      sellLimitPriceMatchesPlan: buyProgress.sellLimitPriceMatchesPlan,
       buyFillDurableBeforePortfolioCommit:
         fixture.fillAppendSnapshots[0]?.positionExists === false,
       mixedSellDurableBeforeProjectionCommit:
@@ -1473,6 +1505,8 @@ const EXPECTED_SIMPLE_CYCLE = Object.freeze({
   sellReservationReleased: true,
   nextBuySubmitted: true,
   nextCycleIdentityDistinct: true,
+  restingSellSubmittedBelowMarket: true,
+  sellLimitPriceMatchesProfitablePlan: true,
 })
 
 function createPostFillEventAssertion({ evidence }) {
@@ -1503,6 +1537,26 @@ function createScenarioAssertions({ output, evidence }) {
       expected,
     }))
   assertions.push(createPostFillEventAssertion({ evidence }))
+  assertions.push(Object.freeze({
+    name: "BUY-fill event submits the profitable resting SELL while market is below its target",
+    passed: evidence.marketBelowProfitableTarget &&
+      evidence.sellLimitPriceMatchesPlan &&
+      compareDecimal({
+        left: evidence.sellMarketPrice,
+        right: evidence.profitableSellTarget,
+      }) < 0,
+    actual: {
+      sellMarketPrice: evidence.sellMarketPrice,
+      profitableSellTarget: evidence.profitableSellTarget,
+      sellLimitPrice: evidence.sellLimitPrice,
+      marketBelowProfitableTarget: evidence.marketBelowProfitableTarget,
+      sellLimitPriceMatchesPlan: evidence.sellLimitPriceMatchesPlan,
+    },
+    expected: {
+      marketBelowProfitableTarget: true,
+      sellLimitPriceMatchesPlan: true,
+    },
+  }))
   assertions.push(Object.freeze({
     name: "BUY Fill append precedes Portfolio publication",
     passed: evidence.buyFillDurableBeforePortfolioCommit,
@@ -1562,8 +1616,8 @@ function createScenarioTrace({ evidence }) {
     Object.freeze({
       id: "recovery-sell",
       kind: "production-application",
-      label: "Dispatch the mixed Legacy Position Reducer SELL",
-      source: "createLegacyPositionReducerRuntimeDispatch",
+      label: "Submit the profitable resting mixed SELL during BUY-fill event reevaluation",
+      source: "createUserDataEventHandler → tradingEngine.evaluateLatest → createLegacyPositionReducerRuntimeDispatch",
     }),
     Object.freeze({
       id: "sell-terminal-event",
