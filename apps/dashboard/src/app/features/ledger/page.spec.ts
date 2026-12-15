@@ -74,20 +74,38 @@ function createSnapshot() {
       averageEntryPrice: '10.00000000',
       hasActivePosition: true,
     }],
-    positions: [{
-      environment: 'testnet',
-      ...scope,
-      marketId: 'binance:DOGEUSDT',
-      symbol: 'DOGEUSDT',
-      baseAssetCode: 'DOGE',
-      quoteAssetCode: 'USDT',
-      remainingQuantity: '1.00000000',
-      averageEntryPrice: '10.00000000',
-      remainingCostBasis: '10.00000000',
-      currentPrice: null,
-      unrealizedProfitLoss: null,
-      valuationStatus: 'unavailable' as const,
-    }],
+    positions: [
+      {
+        environment: 'testnet',
+        ...scope,
+        marketId: 'binance:DOGEUSDT',
+        symbol: 'DOGEUSDT',
+        baseAssetCode: 'DOGE',
+        quoteAssetCode: 'USDT',
+        remainingQuantity: '1.00000000',
+        averageEntryPrice: '10.00000000',
+        remainingCostBasis: '10.00000000',
+        currentPrice: null,
+        unrealizedProfitLoss: null,
+        valuationStatus: 'unavailable' as const,
+      },
+      {
+        environment: 'live',
+        providerType: 'bitunix',
+        providerInstanceId: 'bitunix-primary',
+        accountId: 'account-two',
+        marketId: 'bitunix:DOGEUSDT',
+        symbol: 'DOGEUSDT',
+        baseAssetCode: 'DOGE',
+        quoteAssetCode: 'USDT',
+        remainingQuantity: '3.00000000',
+        averageEntryPrice: '0.10000000',
+        remainingCostBasis: '0.30000000',
+        currentPrice: null,
+        unrealizedProfitLoss: null,
+        valuationStatus: 'unavailable' as const,
+      },
+    ],
     executions: [{
       id: 'execution-1',
       environment: 'testnet',
@@ -185,6 +203,11 @@ describe('LedgerComponent', () => {
     expect(rendered).toContain('1.00000000 DOGE');
     expect(rendered).toContain('20.00000000 USDT');
     expect(rendered).toContain('COMPLETE');
+    const openPositionsSection = Array.from(root.querySelectorAll('.ledger-panel'))
+      .find((panel) => panel.querySelector('h2')?.textContent?.includes('Open positions'));
+    expect(openPositionsSection?.textContent, 'Open positions must expose a broker column.').toContain('Broker');
+    expect(openPositionsSection?.textContent, 'Binance must be displayed from the Binance provider identity.').toContain('Binance');
+    expect(openPositionsSection?.textContent, 'Bitunix must be displayed from the Bitunix provider identity.').toContain('Bitunix');
     expect(rendered).toContain('MongoDB storage');
     expect(rendered).toContain('Connected');
     expect(rendered).toContain('Total executions');
