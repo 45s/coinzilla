@@ -13,7 +13,7 @@ export type DashboardPage =
   | TradingHistoryResource;
 
 export type DashboardSection = 'overview' | 'bots' | 'brokers' | 'github' | 'scenario-runner';
-export type DashboardTheme = 'staradmin' | 'current' | 'midnight' | 'light' | 'oled' | 'green' | 'arctic' | 'warm' | 'system';
+export type DashboardTheme = 'light' | 'dark';
 
 export interface DashboardThemeStorageReader {
   getItem(key: string): string | null;
@@ -22,15 +22,8 @@ export interface DashboardThemeStorageReader {
 export const DASHBOARD_THEME_STORAGE_KEY = 'coinzilla.dashboard.theme';
 
 export const DASHBOARD_THEMES: readonly { readonly value: DashboardTheme; readonly label: string }[] = [
-  { value: 'staradmin', label: 'StarAdmin · Warm Light' },
-  { value: 'current', label: 'Current · Emerald' },
-  { value: 'midnight', label: 'Midnight Terminal' },
-  { value: 'light', label: 'Clean Light' },
-  { value: 'oled', label: 'OLED / Neon' },
-  { value: 'green', label: 'Green Terminal' },
-  { value: 'arctic', label: 'Arctic' },
-  { value: 'warm', label: 'Warm Graphite' },
-  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
 ];
 
 export const DASHBOARD_NAVIGATION_ITEMS = [
@@ -64,12 +57,12 @@ export function isDashboardTheme(value: string): value is DashboardTheme {
 export function readSavedDashboardTheme(
   storage: DashboardThemeStorageReader | null | undefined,
 ): DashboardTheme {
-  if (!storage) return 'staradmin';
+  if (!storage) return 'light';
   try {
     const saved = storage.getItem(DASHBOARD_THEME_STORAGE_KEY);
-    return saved !== null && isDashboardTheme(saved) ? saved : 'staradmin';
+    return saved !== null && isDashboardTheme(saved) ? saved : 'light';
   } catch {
-    return 'staradmin';
+    return 'light';
   }
 }
 
