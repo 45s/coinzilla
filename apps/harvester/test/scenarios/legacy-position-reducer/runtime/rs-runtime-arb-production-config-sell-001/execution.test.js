@@ -110,10 +110,16 @@ test("RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester
   const execution = result.output
   const output = execution?.output
 
-  assertExecutionPassed({ execution, result })
+  assertExecutionPassed({
+    execution,
+    result,
+  })
   assertCanonicalOrders({ output })
   assertSellLifecycle({ output })
-  assertDurableSellOwnership({ execution, output })
+  assertDurableSellOwnership({
+    execution,
+    output,
+  })
   assert.ok(
     compareDecimal({
       left: output.action.price,
