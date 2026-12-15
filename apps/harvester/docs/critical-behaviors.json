@@ -62,7 +62,8 @@
     "src/shared/domain/orders/strategy-submission-ownership.js",
     "src/shared/domain/",
     "src/ledger/use-cases/",
-    "src/ledger/infrastructure/logging/"
+    "src/ledger/infrastructure/logging/",
+    "src/ledger/infrastructure/ledger-history-repositories.js"
   ],
   "behaviors": [
     {
@@ -5174,7 +5175,8 @@
         "src/use-cases/synchronize-account-history/sync-orders.js",
         "src/use-cases/synchronize-account-history/sync-fills.js",
         "src/use-cases/synchronize-account-history/helpers/create-history-diagnostics.js",
-        "src/ledger/infrastructure/ledger-history-repositories.js"
+        "src/ledger/infrastructure/ledger-history-repositories.js",
+        "src/use-cases/synchronize-account-history/helpers/validate-input.js"
       ],
       "tests": [
         {
@@ -8970,6 +8972,15 @@
     },
     {
       "path": "src/use-cases/synchronize-account-history/helpers/create-history-diagnostics.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-history-repositories.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
