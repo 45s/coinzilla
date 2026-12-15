@@ -64,82 +64,55 @@ function summarizeOrderHistoryProjectionFailure({ data, message } = {}) {
   }
 }
 
-function summarizeSafeCauseChain(value) {
-  if (!Array.isArray(value)) {
-    return undefined
-  }
-  return value.slice(0, 3).map((cause) => ({
-    name: typeof cause?.name === "string" ? cause.name.slice(0, 64) : "Error",
-    code: typeof cause?.code === "string" || Number.isSafeInteger(cause?.code)
-      ? cause.code
-      : null,
-  }))
-}
-
 function summarizeLedgerAccountingFailure({ data, message } = {}) {
   const details = {}
-  for (const field of ["symbol", "errorCode", "errorName"]) {
-    if (typeof data[field] === "string") {
-      details[field] = data[field].slice(0, 100)
-    }
+  if (typeof data.symbol === "string") {
+    details.symbol = data.symbol.slice(0, 16)
   }
-  if (data.execution && typeof data.execution === "object") {
-    const execution = {}
-    for (const field of ["id", "tradeId", "side"]) {
-      if (typeof data.execution[field] === "string") {
-        execution[field] = data.execution[field].slice(0, 200)
-      }
-    }
-    if (Number.isSafeInteger(data.execution.executedAt)) {
-      execution.executedAt = data.execution.executedAt
-    }
-    details.execution = execution
+  if (typeof data.errorCode === "string") {
+    details.code = data.errorCode.slice(0, 64)
   }
-  if (data.accountingFacts && typeof data.accountingFacts === "object") {
-    const accountingFacts = {}
-    for (const field of ["inventoryDebit", "remainingInventory", "quoteValue"]) {
-      if (typeof data.accountingFacts[field] === "string") {
-        accountingFacts[field] = data.accountingFacts[field].slice(0, 128)
-      }
-    }
-    details.accountingFacts = accountingFacts
+  if (typeof data.execution?.tradeId === "string") {
+    details.trade = data.execution.tradeId.slice(0, 32)
   }
-  const causeChain = summarizeSafeCauseChain(data.causeChain)
-  if (causeChain !== undefined) {
-    details.causeChain = causeChain
+  if (typeof data.execution?.side === "string") {
+    details.side = data.execution.side.slice(0, 8)
+  }
+  if (typeof data.accountingFacts?.inventoryDebit === "string") {
+    details.debit = data.accountingFacts.inventoryDebit.slice(0, 32)
+  }
+  if (typeof data.accountingFacts?.remainingInventory === "string") {
+    details.remaining = data.accountingFacts.remainingInventory.slice(0, 32)
   }
   return { message, details }
 }
 
 function summarizeLedgerHistorySynchronizationFailure({ data, message } = {}) {
   const details = {}
-  for (const field of [
-    "status",
-    "currentMarket",
-    "lastPersistedTradeId",
-    "errorCode",
-    "errorName",
-  ]) {
-    if (typeof data[field] === "string") {
-      details[field] = data[field].slice(0, 200)
-    }
+  if (Number.isSafeInteger(data.durationMs) && data.durationMs >= 0) {
+    details.ms = data.durationMs
   }
-  for (const field of ["durationMs", "lastExecutedAt"]) {
-    if (Number.isSafeInteger(data[field]) && data[field] >= 0) {
-      details[field] = data[field]
-    }
+  if (typeof data.currentMarket === "string") {
+    details.market = data.currentMarket.slice(0, 16)
   }
-  for (const field of ["marketsAttempted", "marketsQueried", "marketsFailed"]) {
-    if (Array.isArray(data[field])) {
-      details[field] = data[field]
-        .filter((symbol) => typeof symbol === "string")
-        .slice(0, 3)
-        .map((symbol) => symbol.slice(0, 16))
-    }
+  if (Array.isArray(data.marketsFailed)) {
+    details.failed = data.marketsFailed
+      .filter((symbol) => typeof symbol === "string")
+      .slice(0, 3)
+      .map((symbol) => symbol.slice(0, 16))
   }
-  const causeChain = summarizeSafeCauseChain(data.causeChain)
-  if (causeChain !== undefined) {
-    details.causeChain = causeChain
+  if (typeof data.errorCode === "string") {
+    details.code = data.errorCode.slice(0, 64)
+  }
+  const cause = Array.isArray(data.causeChain) ? data.causeChain[1] : null
+  const causeName = typeof cause?.name === "string" ? cause.name : data.errorName
+  const causeCode = typeof cause?.code === "string" || Number.isSafeInteger(cause?.code)
+    ? cause.code
+    : null
+  if (typeof causeName === "string") {
+    details.cause = causeCode === null
+      ? causeName.slice(0, 64)
+      : `${causeName.slice(0, 48)}/${causeCode}`
   }
   return { message, details }
 }
