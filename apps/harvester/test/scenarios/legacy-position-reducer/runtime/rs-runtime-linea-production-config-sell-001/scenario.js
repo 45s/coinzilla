@@ -8,7 +8,22 @@ export const scenario = defineScenario({
   priority: "P0",
   authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
-  configFields: [],
+  configFields: [
+    "RS_PAIR.enabled",
+    "RS_PAIR.tradingEnvironment",
+    "RS_PAIR.enableVolatilityProtection",
+    "RS_PAIR.orderQuantity",
+    "RS_PAIR.investment",
+    "RS_PAIR.sellQuantity",
+    "RS_PAIR.legacyPosition.invested",
+    "RS_PAIR.legacyPosition.quantity",
+    "RS_PAIR.minProfit",
+    "RS_PAIR.priceStepPercent",
+    "RS_PAIR.makerPercent",
+    "RS_PAIR.takerPercent",
+    "RS_MARKET.pricePrecision",
+    "RS_MARKET.quantityPrecision",
+  ],
   covers: {
     rules: [
       "RS_BUY_CONFIRMED_FILL_ONLY",
@@ -44,12 +59,18 @@ export const scenario = defineScenario({
     actionQuantity: "7003",
     orders: [{
       side: "BUY",
+      type: "LIMIT_MAKER",
       price: "0.001602",
       quantity: "7000",
+      executedQuantity: "0",
+      status: "OPEN",
     }, {
       side: "SELL",
+      type: "LIMIT",
       price: "0.016017",
       quantity: "7003",
+      executedQuantity: "0",
+      status: "OPEN",
     }],
     buyCommission: {
       grossQuantity: "7000",
