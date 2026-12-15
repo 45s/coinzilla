@@ -64,7 +64,10 @@ function summarizeLedgerHistorySynchronizationFailure({ data, message } = {}) {
   if (cause !== undefined) {
     details.cause = cause
   }
-  return { message, details }
+  return {
+    message,
+    details,
+  }
 }
 
 function summarizeLedgerConsoleFailure({ data, message } = {}) {
@@ -88,6 +91,13 @@ function summarizeLedgerConsoleFailure({ data, message } = {}) {
   return null
 }
 
+/**
+ * Create a Ledger-aware console summary using the shared presentation adapter.
+ *
+ * @param {object} options - Console record and shared presentation dependency.
+ * @param {Function} options.basePresentation - Domain-neutral presentation function.
+ * @returns {object} Shared console presentation with a bounded Ledger summary when applicable.
+ */
 export function createLedgerConsoleRecordPresentation({
   timestamp,
   level,
@@ -98,7 +108,12 @@ export function createLedgerConsoleRecordPresentation({
   if (typeof basePresentation !== "function") {
     throw new TypeError("Ledger console presentation requires the shared presentation adapter")
   }
-  const base = basePresentation({ timestamp, level, method, data })
+  const base = basePresentation({
+    timestamp,
+    level,
+    method,
+    data,
+  })
   const ledgerSummary = summarizeLedgerConsoleFailure({
     data: data && typeof data === "object" && !Array.isArray(data) ? data : {},
     message: String(data?.message ?? ""),
