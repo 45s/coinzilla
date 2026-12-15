@@ -11,9 +11,33 @@ const scope = Object.freeze({
   }),
 })
 
+function createExecutionRepository({
+  savedStatuses,
+  savedExecutions,
+  inserted,
+  failStatusWriteAt,
+} = {}) {
+  let statusWriteCount = 0
+  return {
+    upsertExecution: async (input) => {
+      savedExecutions.push(input)
+      return { inserted }
+    },
+    saveSyncStatus: async (input) => {
+      statusWriteCount += 1
+      if (statusWriteCount === failStatusWriteAt) {
+        throw new Error("progress status store unavailable")
+      }
+      savedStatuses.push(input)
+      return input.status
+    },
+    getSyncStatus: async () => null,
+    listExecutions: async () => [],
+  }
+}
+
 function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true, failStatusWriteAt } = {}) {
   const savedStatuses = []
-  let statusWriteCount = 0
   const logEntries = []
   const logger = {
     info: (entry) => logEntries.push({
@@ -30,22 +54,12 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
     }),
   }
   const savedExecutions = []
-  const executionRepository = {
-    upsertExecution: async (input) => {
-      savedExecutions.push(input)
-      return { inserted }
-    },
-    saveSyncStatus: async (input) => {
-      statusWriteCount += 1
-      if (statusWriteCount === failStatusWriteAt) {
-        throw new Error("progress status store unavailable")
-      }
-      savedStatuses.push(input)
-      return input.status
-    },
-    getSyncStatus: async () => null,
-    listExecutions: async () => [],
-  }
+  const executionRepository = createExecutionRepository({
+    savedStatuses,
+    savedExecutions,
+    inserted,
+    failStatusWriteAt,
+  })
   const orderRepository = {
     upsertHistorical: async () => null,
     findByExchangeOrderIdentity: async () => null,
