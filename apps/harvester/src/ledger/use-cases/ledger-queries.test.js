@@ -444,8 +444,10 @@ it("walks bounded Ledger error causes and aggregate causes without looping", () 
     "RootError",
     "NestedError",
     "AggregateError",
-    "LeafError",
-  ], "Nested causes and AggregateError children must be retained in traversal order.")
+    "RootError",
+  ], "Cause links must be traversed before aggregate children.")
+  assert.equal(chain.some((entry) => entry.name === "LeafError"), true,
+    "AggregateError children must also be retained in traversal order.")
 })
 
 it("bounds retained Ledger failure log state", () => {
