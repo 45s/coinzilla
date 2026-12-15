@@ -27,20 +27,21 @@ test("RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester
   )
   assert.deepEqual(
     output.buyFill,
-    scenario.then.buyCommission,
+    scenario.then.buyFill,
     "The canonical BUY Fill must preserve the configured gross quantity and actual base-asset commission.",
   )
-  assert.equal(output.action.side, "SELL")
-  assert.equal(output.action.price, scenario.then.orders[1].price)
-  assert.equal(output.action.quantity, scenario.then.orders[1].quantity)
-  assert.equal(output.sellSubmittedByBuyFillEvent, true,
+  assert.deepEqual(output.action, scenario.then.action,
+    "The production action must be the exact independently specified profitable SELL.")
+  assert.equal(output.sellSubmittedByBuyFillEvent, scenario.then.sellSubmittedByBuyFillEvent,
     "The confirmed BUY-fill user-data event itself must submit the first recovery SELL.")
-  assert.equal(output.sellRemainedSingleAndUnrepricedAfterMarketTick, true)
-  assert.equal(output.buySubmissionCallCount, 1)
-  assert.equal(output.sellSubmissionCallCount, 1)
-  assert.equal(output.brokerSubmissionCallCount, 2)
-  assert.equal(output.reservedSellCycle, true)
-  assert.equal(output.userDataQueueDrained, true)
+  assert.equal(output.sellRemainedSingleAndUnrepricedAfterMarketTick, scenario.then.sellRemainedSingleAndUnrepricedAfterMarketTick)
+  assert.equal(output.buySubmissionCallCount, scenario.then.buySubmissionCallCount)
+  assert.equal(output.sellSubmissionCallCount, scenario.then.sellSubmissionCallCount)
+  assert.equal(output.brokerSubmissionCallCount, scenario.then.brokerSubmissionCallCount)
+  assert.equal(output.durableSellIntentRecorded, scenario.then.durableSellIntentRecorded)
+  assert.equal(output.sellReservationGatePassed, scenario.then.sellReservationGatePassed)
+  assert.equal(output.stopFactAppended, scenario.then.stopFactAppended)
+  assert.equal(output.userDataQueueDrained, scenario.then.userDataQueueDrained)
   assert.ok(
     Number(output.action.price) > Number(scenario.input.marketPrice),
     "A market price below the profitability floor must leave a profitable resting SELL, not suppress it.",
