@@ -1549,11 +1549,10 @@ function countLegacyPositionReducerGraphSubmissions({ scenarioContext, side }) {
   return scenarioContext.submissions.filter((submission) => submission.side === side).length
 }
 
-function createLegacyPositionReducerGraphOrderBusinessState({
+function createLegacyPositionReducerGraphOrderLifecycleState({
   buyOrder,
   recoveryBuyOrder,
   sellOrder,
-  scenarioContext,
 }) {
   return {
     decision: createLegacyPositionReducerGraphDecision({ recoveryBuyOrder }),
@@ -1584,11 +1583,6 @@ function createLegacyPositionReducerGraphOrderBusinessState({
       field: "strategyId",
       fallback: null,
     }),
-    brokerSubmissionCallCount: scenarioContext.submissions.length,
-    sellSubmissionCallCount: countLegacyPositionReducerGraphSubmissions({
-      scenarioContext,
-      side: "SELL",
-    }),
     recoveryBuyOrderStatus: readLegacyPositionReducerGraphOrderField({
       order: recoveryBuyOrder,
       field: "status",
@@ -1609,6 +1603,32 @@ function createLegacyPositionReducerGraphOrderBusinessState({
       field: "executedQuantity",
       fallback: "0",
     }),
+  }
+}
+
+function createLegacyPositionReducerGraphSubmissionState({ scenarioContext }) {
+  return {
+    brokerSubmissionCallCount: scenarioContext.submissions.length,
+    sellSubmissionCallCount: countLegacyPositionReducerGraphSubmissions({
+      scenarioContext,
+      side: "SELL",
+    }),
+  }
+}
+
+function createLegacyPositionReducerGraphOrderBusinessState({
+  buyOrder,
+  recoveryBuyOrder,
+  sellOrder,
+  scenarioContext,
+}) {
+  return {
+    ...createLegacyPositionReducerGraphOrderLifecycleState({
+      buyOrder,
+      recoveryBuyOrder,
+      sellOrder,
+    }),
+    ...createLegacyPositionReducerGraphSubmissionState({ scenarioContext }),
   }
 }
 
