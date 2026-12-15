@@ -35,7 +35,7 @@ export const scenario = defineScenario({
     input: RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT,
   },
   when: [{
-    type: "confirmed-buy-fill",
+    type: "execute-production-runtime-scenario",
     scenarioId: "RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001",
   }],
   then: {
