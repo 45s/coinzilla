@@ -82,10 +82,15 @@ describe('Ledger position visual semantics', () => {
   });
 
   it('applies metric colors only to the matching Binance position columns', () => {
-    expect(ledgerTemplate).toContain('class="numeric" [class.metric-quantity]="true"');
+    expect(ledgerTemplate).toContain('class="numeric metric-quantity"');
     expect(ledgerTemplate).toContain('[class.metric-cost]="position.averagePrice !== null"');
     expect(ledgerTemplate).toContain('[class.metric-cost]="position.invested !== null"');
     expect(ledgerTemplate).toContain('[class.metric-current]="position.currentPrice !== null"');
     expect(ledgerTemplate).toContain("position.realizedProfitLoss !== null && !position.realizedProfitLoss.startsWith('-')");
+    expect(ledgerStyles).toContain('.metric-quantity {');
+    expect(ledgerStyles).toContain('color: var(--metric-quantity);');
+    expect(ledgerStyles).toContain('color: var(--metric-cost);');
+    expect(ledgerStyles).toContain('color: var(--metric-current);');
+    expect(ledgerStyles).toContain('.position-pnl {');
   });
 });
