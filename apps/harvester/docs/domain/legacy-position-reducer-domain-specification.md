@@ -529,3 +529,12 @@ New terminal mixed-SELL reconciliation writes use fact type `LEGACY_POSITION_RED
 ## Repricing without an eligible replacement plan
 
 After a confirmed BUY fill, a refreshed target that does not produce an eligible SELL intent is not evidence that the existing SELL should be canceled. Durably latch the Legacy Position Reducer STOP, retain the existing active SELL and the original BUY, and defer repricing. Only cancel the exact owned SELL after an eligible replacement target has been calculated; if STOP persistence fails, fail closed through the user-data safety blocker. A failed durable SELL-intent write before registration must still durably latch the run-local account STOP and block new LPR BUY admission, but must not register a phantom active order or call the broker. For a pure target preview, derive a valid hypothetical ACCUMULATING cycle by clearing the previous SELL identity, terminal order status, terminal reconciliation flag and prior profitability result. Never mutate the real submitted cycle or its reservation during preview.
+
+## Scenario rule identifiers added by the 2026-12-15 coverage audit
+
+- `RS_SELL_PROFITABLE_LIMIT_RESTS_BELOW_MARKET`: an eligible profitable SELL plan is a minimum LIMIT floor, not a market-price trigger; submit at `max(current market, plan floor)` rounded upward, preserving all independent profitability gates.
+- `RS_SELL_SUPPORTED_EXCHANGE_FILTERS_MUST_PASS`: validate the actual candidate against all supported price/quantity increments, min/max price, min/max quantity and min/max notional filters. A violation latches STOP; do not adjust, split, retry or classify as dust.
+- `RS_SELL_REQUIRED_TRADING_RULES_METADATA_REQUIRED`: missing, stale, contradictory or incomplete required TradingRules metadata fails closed before order submission and latches the configured safety blocker; never substitute guessed/default filters.
+- `RS_SHARED_MARKET_VOLATILITY_CONFIGURATION_MUST_AGREE`: strategies sharing a market data stream must agree on the market-level volatility configuration; conflicting values fail readiness rather than allowing strategy-dependent interpretation of one shared market event.
+
+These identifiers are the scenario registry's traceability keys. Each mapped scenario still needs its own expected business result and execution evidence; the identifiers alone do not prove behavior.
