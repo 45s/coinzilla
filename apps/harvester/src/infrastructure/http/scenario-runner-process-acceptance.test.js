@@ -9,6 +9,8 @@ import { legacyPositionReducerScenarioRegistry } from "../../../test/scenarios/l
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
 import { createScenarioGraphExecutionPayload } from "../../../test/scenarios/shared/create-scenario-graph-execution-payload.js"
 
+const MAX_STORED_SCENARIO_RUNS = 100
+
 function assertLegacyPositionReducerRuntimeScenarioResult({ result }) {
   assert.equal(result.status, "Completed", JSON.stringify(result))
   assert.equal(result.output.source, "production-harvester-runtime")
