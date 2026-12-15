@@ -1110,18 +1110,28 @@ function hasMatchingSellIntentOwnership({ intent, ownership, sellOrder }) {
   )
 }
 
-function hasMatchingSellOutcomeOwnership({ outcome, ownership, sellOrder }) {
+function hasMatchingSellOutcomeIdentity({ outcome, sellOrder }) {
   return Boolean(
     outcome?.clientOrderId === sellOrder.clientOrderId &&
     outcome?.brokerOrderId === sellOrder.brokerOrderId &&
+    outcome?.outcome === "ACKNOWLEDGED",
+  )
+}
+
+function hasMatchingSellOutcomeDetails({ outcome, ownership, sellOrder }) {
+  return Boolean(
     outcome?.strategyId === ownership.strategyId &&
     outcome?.positionId === ownership.positionId &&
     outcome?.cycleId === ownership.cycleId &&
     outcome?.purpose === ownership.purpose &&
     outcome?.price === sellOrder.limitPrice.amount &&
-    outcome?.quantity === sellOrder.originalQuantity.amount &&
-    outcome?.outcome === "ACKNOWLEDGED",
+    outcome?.quantity === sellOrder.originalQuantity.amount,
   )
+}
+
+function hasMatchingSellOutcomeOwnership({ outcome, ownership, sellOrder }) {
+  return hasMatchingSellOutcomeIdentity({ outcome, sellOrder }) &&
+    hasMatchingSellOutcomeDetails({ outcome, ownership, sellOrder })
 }
 
 function hasOrderedSellSubmissionFacts({ intentIndex, outcomeIndex }) {
