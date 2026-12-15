@@ -18,7 +18,7 @@
     </div>
   </header>
 
-  <p class="page-description">Two independent sources: persisted execution accounting in MongoDB and current Binance Spot balances from Harvester.</p>
+  <p class="page-description">Two independent sources: persisted MongoDB execution accounting and Binance Spot positions derived from trade executions.</p>
 
   <nav class="ledger-tabs" role="tablist" aria-label="Ledger data source">
     <button type="button" role="tab" class="ledger-tab" [class.active]="activeTab() === 'mongodb'" [attr.aria-selected]="activeTab() === 'mongodb'" (click)="selectTab('mongodb')">MongoDB Positions</button>
