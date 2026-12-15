@@ -160,6 +160,37 @@ async function saveOrderTradeCursor({ repositories, providerIdentity, environmen
   })
 }
 
+async function persistOrderFillPageAndCursor({
+  page,
+  validated,
+  repositories,
+  providerIdentity,
+  environment,
+  symbol,
+  now,
+  state,
+}) {
+  await persistOrderFillPage({
+    fills: validated.fills,
+    repositories,
+    providerIdentity,
+    environment,
+    now,
+    state,
+  })
+  if (page.length > 0) {
+    await saveOrderTradeCursor({
+      repositories,
+      providerIdentity,
+      environment,
+      symbol,
+      validated,
+      now,
+      state,
+    })
+  }
+}
+
 async function reconcileOrderFillPage({
   broker,
   order,
@@ -193,25 +224,16 @@ async function reconcileOrderFillPage({
     lastTradeId,
     state,
   })
-  await persistOrderFillPage({
-    fills: validated.fills,
+  await persistOrderFillPageAndCursor({
+    page,
+    validated,
     repositories,
     providerIdentity,
     environment,
+    symbol,
     now,
     state,
   })
-  if (page.length > 0) {
-    await saveOrderTradeCursor({
-      repositories,
-      providerIdentity,
-      environment,
-      symbol,
-      validated,
-      now,
-      state,
-    })
-  }
   return {
     pageLength: page.length,
     lastTradeId: validated.lastTradeId,
