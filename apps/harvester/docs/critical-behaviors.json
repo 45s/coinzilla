@@ -5268,6 +5268,41 @@
         "The final cross-strategy barrier blocks successful shutdown for every open, pending, unknown or ownership-ambiguous order.",
         "A bounded retry may repeat only markets with owned-order reconciliation, cancellation or SELL-terminality blockers, and only after fresh reconciliation while that market remains unsafe; Journal durability, user-data drain, recovery-input and recovery-coverage failures remain immediate fail-closed blockers."
       ]
+    },
+    {
+      "id": "BINANCE_EXECUTION_POSITION_ACCOUNTING",
+      "title": "Read-only Binance Spot position accounting from canonical execution history",
+      "sourceModules": [
+        "src/use-cases/get-exchange-account-positions.js"
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "Open and closed position quantities, weighted-average cost basis and realized profit/loss are derived only from canonical, account-scoped trade fills; conflicting or insufficient execution facts fail closed.",
+        "Current-price failures suppress valuation without fabricating a price or changing execution accounting; wallet balances are never used as cost-basis evidence.",
+        "Pagination completeness for configured symbols is distinct from market-universe completeness and must never be reported as account-wide history completeness."
+      ],
+      "tests": [
+        {
+          "path": "src/use-cases/get-exchange-account-positions.test.js",
+          "name": "calculates Binance positions from paginated execution history and current prices",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/get-exchange-account-positions.test.js",
+          "name": "reports unavailable accounting instead of inventing cost basis when history is invalid",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/get-exchange-account-positions.test.js",
+          "name": "reports current-price failure without fabricating market valuation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/get-exchange-account-positions.test.js",
+          "name": "rejects broker fills that already carry conflicting account provenance",
+          "kind": "failure"
+        }
+      ]
     }
   ],
   "coverageBaseline": {
@@ -8794,6 +8829,15 @@
     },
     {
       "path": "src/shared/application/create-owned-sell-shutdown-workflow.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/get-exchange-account-positions.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
