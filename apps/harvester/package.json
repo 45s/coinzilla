@@ -340,8 +340,6 @@
       "src/persistence/infrastructure/architecture/persistence-composition.test.js",
       "src/persistence/infrastructure/close-harvester-persistence.test.js",
       "src/ledger/infrastructure/ledger-execution-repository.mongodb.integration.test.js",
-      "test/scenarios/legacy-position-reducer/runtime/rs-runtime-arb-production-config-sell-001/execution.test.js",
-      "test/scenarios/legacy-position-reducer/runtime/rs-runtime-linea-production-config-sell-001/execution.test.js",
       "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
       "src/strategies/legacy-position-reducer/index.test.js"
     ]
