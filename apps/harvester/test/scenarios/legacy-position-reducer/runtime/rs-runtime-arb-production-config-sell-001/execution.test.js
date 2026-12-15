@@ -19,7 +19,11 @@ test("RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester
       output: execution,
     })}`,
   )
-  assert.equal(output.productionAssertionsPass, true)
+  assert.equal(
+    output.productionAssertionsPass,
+    true,
+    "Every independent production lifecycle, persistence, ownership and broker-boundary assertion must pass.",
+  )
   assert.deepEqual(
     output.orders,
     scenario.then.orders,
@@ -34,14 +38,46 @@ test("RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester
     "The production action must be the exact independently specified profitable SELL.")
   assert.equal(output.sellSubmittedByBuyFillEvent, scenario.then.sellSubmittedByBuyFillEvent,
     "The confirmed BUY-fill user-data event itself must submit the first recovery SELL.")
-  assert.equal(output.sellRemainedSingleAndUnrepricedAfterMarketTick, scenario.then.sellRemainedSingleAndUnrepricedAfterMarketTick)
-  assert.equal(output.buySubmissionCallCount, scenario.then.buySubmissionCallCount)
-  assert.equal(output.sellSubmissionCallCount, scenario.then.sellSubmissionCallCount)
-  assert.equal(output.brokerSubmissionCallCount, scenario.then.brokerSubmissionCallCount)
-  assert.equal(output.durableSellIntentRecorded, scenario.then.durableSellIntentRecorded)
-  assert.equal(output.sellReservationGatePassed, scenario.then.sellReservationGatePassed)
-  assert.equal(output.stopFactAppended, scenario.then.stopFactAppended)
-  assert.equal(output.userDataQueueDrained, scenario.then.userDataQueueDrained)
+  assert.equal(
+    output.sellRemainedSingleAndUnrepricedAfterMarketTick,
+    scenario.then.sellRemainedSingleAndUnrepricedAfterMarketTick,
+    "A later market tick must not duplicate or reprice the already-reserved profitable SELL.",
+  )
+  assert.equal(
+    output.buySubmissionCallCount,
+    scenario.then.buySubmissionCallCount,
+    "The production runtime must make exactly one configured recovery BUY submission.",
+  )
+  assert.equal(
+    output.sellSubmissionCallCount,
+    scenario.then.sellSubmissionCallCount,
+    "The production BUY-fill event must create exactly one recovery SELL submission.",
+  )
+  assert.equal(
+    output.brokerSubmissionCallCount,
+    scenario.then.brokerSubmissionCallCount,
+    "The production BUY and SELL must be the only broker placement calls in this scenario.",
+  )
+  assert.equal(
+    output.durableSellIntentRecorded,
+    scenario.then.durableSellIntentRecorded,
+    "The SELL intent must be durably recorded before the broker placement side effect.",
+  )
+  assert.equal(
+    output.sellReservationGatePassed,
+    scenario.then.sellReservationGatePassed,
+    "The acknowledged SELL must retain the exact registered Position/cycle ownership from its durable intent.",
+  )
+  assert.equal(
+    output.stopFactAppended,
+    scenario.then.stopFactAppended,
+    "A valid first profitable SELL must not latch a safety STOP.",
+  )
+  assert.equal(
+    output.userDataQueueDrained,
+    scenario.then.userDataQueueDrained,
+    "The confirmed BUY-fill event must be fully processed before the scenario evaluates the SELL.",
+  )
   assert.ok(
     Number(output.action.price) > Number(scenario.input.marketPrice),
     "A market price below the profitability floor must leave a profitable resting SELL, not suppress it.",
