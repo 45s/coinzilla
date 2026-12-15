@@ -8,7 +8,9 @@
 
 - **Automatic Ledger history sync and live progress:** [#2163](https://github.com/45s/coinzilla/issues/2163) / [PR #2164](https://github.com/45s/coinzilla/pull/2164) extends the existing Ledger page to show Harvester's automatic startup synchronization, current market, last persisted execution checkpoint and last successful sync. The existing manual Sync history action uses the same backend service; Dashboard remains read-only.
 
-- **Ledger position metric readability:** [#2159](https://github.com/45s/coinzilla/issues/2159) / [PR #2160](https://github.com/45s/coinzilla/pull/2160) adds responsive outer gutters, theme-aware metric colors, and three-decimal display formatting for Binance Spot positions. The Binance execution table also reports cumulative gross BUY and SELL quantities separately from remaining inventory. Source decimal strings and accounting precision remain unchanged; sub-0.001 non-zero values stay visibly non-zero. Missing values and fees remain neutral.
+- **Ledger position metric readability:** [#2159](https://github.com/45s/coinzilla/issues/2159) / [PR #2160](https://github.com/45s/coinzilla/pull/2160) adds responsive outer gutters, theme-aware metric colors, and three-decimal display formatting for Binance Spot positions. Source decimal strings and accounting precision remain unchanged; sub-0.001 non-zero values stay visibly non-zero. Missing values and fees remain neutral.
+
+- **Ledger gross trade-volume columns:** [#2150](https://github.com/45s/coinzilla/issues/2150) / [PR #2166](https://github.com/45s/coinzilla/pull/2166) adds cumulative gross BUY and SELL quantities to each read-only Binance Spot position row, separate from fee-adjusted remaining inventory.
 
 - **Ledger metric color cascade regression:** [#2161](https://github.com/45s/coinzilla/issues/2161) / [PR #2162](https://github.com/45s/coinzilla/pull/2162) fixes the global themed table-cell selector overriding Ledger's quantity, cost, current-price and sign-aware PnL colors. Scoped component selectors now win the cascade in both Light and Dark themes.
 
