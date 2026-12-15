@@ -504,7 +504,7 @@ function createFillWriteFailureScenario() {
     fills: [],
   }
   const broker = createPagedBroker({
-    orders: [],
+    orders: [createOrder({ orderId: "10" })],
     fills: [
       createFill({
         tradeId: "1",
@@ -513,7 +513,7 @@ function createFillWriteFailureScenario() {
       }),
       createFill({
         tradeId: "2",
-        orderId: "11",
+        orderId: "10",
         clientOrderId: null,
       }),
     ],
@@ -556,10 +556,10 @@ function assertFillWriteFailure({ failed, repositories }) {
   assert.equal(diagnostics.failureCount, 1, "The failed trade page must produce one market failure.")
   assert.equal(failure.historyType, "trades", "The failure must identify trade history.")
   assert.equal(failure.failureStage, "FILL_RECORD_PERSIST", "The failure must identify fill-record persistence.")
-  assert.equal(failure.pageCursor, "0", "The failed trade page must retain its original cursor.")
+  assert.equal(failure.pageCursor, "order:10/trade:0", "The failed order-scoped trade page must retain its original cursor.")
   assert.equal(failure.recordIndex, 2, "The failure must identify the 1-based second fill position.")
   assert.equal(failure.tradeId, "2", "The failure must retain the exchange trade ID.")
-  assert.equal(failure.brokerOrderId, "11", "The failed fill must retain its exchange order ID.")
+  assert.equal(failure.brokerOrderId, "10", "The failed fill must retain its exchange order ID.")
   assert.equal(failure.lastPersistedTradeId, "1", "The failure must retain the last successfully persisted trade ID.")
   assert.equal(diagnostics.fillPagesChecked, 1, "The failed trade page request must count as checked.")
   assert.equal(diagnostics.fillsPersisted, 1, "The successful first fill write must be counted.")
@@ -601,7 +601,7 @@ test("rejects a historical fill carrying a different provider or account identit
     fills: [],
   }
   const broker = createPagedBroker({
-    orders: [],
+    orders: [createOrder()],
     fills: [createFill({
       providerIdentity: {
         ...identity,
@@ -687,7 +687,7 @@ test("replays a fully persisted trade page when its cursor write fails", async (
     fills: [],
   }
   const broker = createPagedBroker({
-    orders: [],
+    orders: [createOrder()],
     fills: [createFill({
       clientOrderId: null,
     })],
@@ -719,7 +719,7 @@ test("replays a fully persisted trade page when its cursor write fails", async (
   const [failureResult] = failed.errors
   const [failure] = failureResult.historyDiagnostics.failures
   assert.equal(failure.failureStage, "TRADE_CURSOR_SAVE", "Diagnostics must distinguish cursor persistence from fill-record persistence.")
-  assert.equal(failure.pageCursor, "0", "Trade cursor failures must retain the original page start.")
+  assert.equal(failure.pageCursor, "order:10/trade:0", "Trade cursor failures must retain the order-scoped page start.")
   assert.equal(failure.lastPersistedTradeId, "1", "Trade cursor failures must report the final persisted trade before advancement.")
   assert.equal(repositories.fills.length, 1, "The fill page may be fully persisted before its cursor write fails.")
   assert.equal(repositories.cursors.get("BTCUSDT")?.lastTradeId, undefined, "The failed trade cursor write must leave the durable cursor unchanged.")
@@ -727,7 +727,7 @@ test("replays a fully persisted trade page when its cursor write fails", async (
   failCursorWrite = false
   const retried = await synchronizeAccountHistory(input)
   assert.equal(retried.ok, true, "The fully persisted trade page must replay successfully after cursor storage recovers.")
-  assert.deepEqual(calls.fills.map(({ fromId }) => fromId), [0, 0, 2], "The trade page must replay from its original cursor before advancing.")
+  assert.deepEqual(calls.fills.map(({ fromId }) => fromId), [0, 0, 2], "The order-scoped trade page must replay from its original cursor before advancing.")
   assert.equal(repositories.fills.length, 1, "The replay must remain idempotent at the execution identity.")
   assert.equal(repositories.cursors.get("BTCUSDT").lastTradeId, "1", "The trade cursor may advance after the replayed page is complete.")
 })
@@ -874,8 +874,8 @@ test("resumes from durable per-market cursors without re-persisting prior pages"
     calls.fills.map(({ fromId }) => fromId),
     [0, 2, 2],
   )
-  assert.equal(second.data.ordersPersisted, 0)
-  assert.equal(second.data.fillsPersisted, 0)
+  assert.equal(second.data.ordersPersisted, 1, "The saved order anchor is deliberately re-read and idempotently upserted.")
+  assert.equal(second.data.fillsPersisted, 1, "The anchor order's fills are replayed to discover late partial executions.")
 })
 
 
@@ -981,14 +981,21 @@ function createMarketFailureBroker({ calls, orderFailure, tradeFailure }) {
       if (orderFailure && symbol === "BTCUSDT") {
         throw orderFailure
       }
+      const orderMarket = symbol === "BTCUSDT" ? market : new Market({
+        venue: "binance",
+        symbol,
+        baseAsset: new Asset({ id: "eth", code: "ETH" }),
+        quoteAsset,
+      })
       return {
         ok: true,
-        data: [],
+        data: [createOrder({ orderMarket })],
       }
     },
-    getFills: async ({ symbol, fromId }) => {
+    getFills: async ({ symbol, orderId, fromId }) => {
       calls.fills.push({
         symbol,
+        orderId,
         fromId,
       })
       if (tradeFailure && symbol === "BTCUSDT") {
@@ -1076,13 +1083,13 @@ test("continues independent markets after a trade-history failure", async () => 
   assert.ok(error.cause instanceof AggregateError, "The aggregate error must retain an AggregateError cause.")
   assert.equal(error.cause.errors[0], tradeFailure, "The original trade-history error object must remain the cause.")
   assert.deepEqual(calls.orders.map(({ symbol }) => symbol), ["BTCUSDT", "ETHUSDT"], "Both configured markets must receive an order-history attempt.")
-  assert.deepEqual(calls.fills.map(({ symbol }) => symbol), ["BTCUSDT", "ETHUSDT"], "The later market must still receive a fill-history attempt.")
+  assert.deepEqual(calls.fills.map(({ symbol }) => symbol), ["BTCUSDT", "ETHUSDT"], "The later market must still receive an order-scoped fill-history attempt.")
   assert.deepEqual(diagnostics.orderMarketsQueried, ["BTCUSDT", "ETHUSDT"], "Both markets must complete order history before fill scanning.")
   assert.deepEqual(diagnostics.fillMarketsQueried, ["ETHUSDT"], "Only the later market may complete fill history.")
   assert.deepEqual(diagnostics.marketsQueried, ["ETHUSDT"], "Only fully synchronized markets may be marked queried.")
   assert.deepEqual(diagnostics.marketsFailed, ["BTCUSDT"], "The failed market must remain in diagnostics.")
   assert.equal(diagnostics.failures[0].historyType, "trades", "The failure record must identify trade history.")
-  assert.equal(diagnostics.failures[0].failureStage, "TRADE_PAGE_FETCH", "The failure record must identify the trade-page fetch stage.")
-  assert.equal(diagnostics.failures[0].pageCursor, "0", "The failure record must preserve the failed trade-page cursor.")
+  assert.equal(diagnostics.failures[0].failureStage, "ORDER_TRADE_PAGE_FETCH", "The failure record must identify the order-scoped trade-page fetch stage.")
+  assert.equal(diagnostics.failures[0].pageCursor, "order:10/trade:0", "The failure record must preserve the failed order-scoped trade-page cursor.")
   assert.equal(repositories.cursors.has("BTCUSDT"), false, "A failed market must not persist a cursor.")
 })
