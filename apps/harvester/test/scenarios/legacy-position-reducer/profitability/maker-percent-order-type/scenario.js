@@ -8,7 +8,7 @@ import {
   EXPECTED_QUOTE_FEE_MAKER_ROLE_ORDER_INTENT,
 } from "../sell-decision-fixtures.js"
 
-const input = Object.freeze({
+const sellDecisionInput = Object.freeze({
   cases: Object.freeze([
     Object.freeze({
       ...BASE_SELL_DECISION_INPUT,
@@ -43,7 +43,7 @@ const input = Object.freeze({
 export const scenario = defineScenario({
   id: "RS-004-016",
   inputSchema: SELL_DECISION_CASES_SCHEMA,
-  input,
+  input: Object.freeze({}),
   execution: {
     executorId: "recovery-seller.sell-decision",
   },
@@ -83,12 +83,10 @@ export const scenario = defineScenario({
     ],
   },
   given: {
-    sellDecisionInput: input,
+    sellDecisionCases: sellDecisionInput.cases,
   },
   when: [{
     type: "evaluate-production-sell-decision",
-    inputKey: "sellDecisionInput",
-    saveAs: "sellDecision",
   }],
   then: Object.freeze({
     cases: Object.freeze([
