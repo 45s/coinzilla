@@ -353,6 +353,7 @@ function createLedgerFacade({ runtime, ledgerPersistence, eventBus, logger } = {
     getSnapshot,
     getStorageStatus: ledgerPersistence.getStorageStatus,
     ...synchronizationActions,
+    startStartupSynchronization: () => synchronizationActions.startSynchronization(),
     close: () => liveFillSubscription.unsubscribe(),
   })
 }
@@ -420,6 +421,27 @@ function createTradingHistoryScenarioRunnerHost({ eventBus, env, platform } = {}
   })
 }
 
+
+function startStartupLedgerSynchronization({ startSynchronization, logger } = {}) {
+  if (typeof startSynchronization !== "function") {
+    return
+  }
+  Promise.resolve()
+    .then(() => startSynchronization())
+    .catch((error) => {
+      try {
+        logger?.error?.({
+          message: "Automatic MongoDB Ledger history synchronization could not start",
+          component: "ledger-history-sync",
+          errorName: error?.name ?? "Error",
+          errorCode: error?.code ?? "LEDGER_STARTUP_SYNCHRONIZATION_FAILED",
+        })
+      } catch {
+        // Optional Ledger diagnostics must never interrupt trading startup.
+      }
+    })
+}
+
 async function openConfiguredTradingHistoryApi({
   configuration,
   startServer,
@@ -436,12 +458,16 @@ async function openConfiguredTradingHistoryApi({
   marketData,
 } = {}) {
   const queries = createQueryFacade({ database })
-  const ledger = createLedgerFacade({
+  const ledgerFacade = createLedgerFacade({
     runtime,
     ledgerPersistence,
     eventBus,
     logger,
   })
+  const {
+    startStartupSynchronization,
+    ...ledger
+  } = ledgerFacade
   const runnerHost = createTradingHistoryScenarioRunnerHost({
     eventBus,
     env,
@@ -460,6 +486,10 @@ async function openConfiguredTradingHistoryApi({
       marketData,
       runnerHost,
       ledger,
+    })
+    startStartupLedgerSynchronization({
+      startSynchronization: startStartupSynchronization,
+      logger,
     })
     return {
       server,

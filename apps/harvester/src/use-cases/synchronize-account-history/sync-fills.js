@@ -6,6 +6,7 @@ import {
   mapCanonicalFill,
 } from "./helpers/map-history-records.js"
 import { waitBeforeRequest } from "./wait-before-request.js"
+import { createHistoryDiagnostics } from "./helpers/create-history-diagnostics.js"
 
 function validateCanonicalFill({ fill, symbol, lastTradeId, state }) {
   if (!(fill instanceof Fill) || fill.market.symbol !== symbol || fill.market.venue !== "binance") {
@@ -62,6 +63,7 @@ async function persistCanonicalFill({ fill, repositories, providerIdentity, envi
   })
   state.fillsPersisted += 1
   state.lastPersistedTradeId = fill.tradeId
+  state.lastExecutedAt = fill.executedAt
 }
 
 async function resolveTradeHistoryCursor({ repositories, providerIdentity, environment, symbol, state }) {
@@ -170,6 +172,7 @@ async function saveTradePageCursor({
   providerIdentity,
   environment,
   symbol,
+  lastExecutedAt,
   now,
 }) {
   if (page.length === 0) {
@@ -180,6 +183,7 @@ async function saveTradePageCursor({
     environment,
     symbol,
     lastTradeId: String(lastTradeId),
+    lastExecutedAt,
     updatedAt: new Date(now()).toISOString(),
   })
 }
@@ -215,8 +219,13 @@ async function persistAndAdvanceTradePage({
     providerIdentity,
     environment,
     symbol,
+    lastExecutedAt: state.lastExecutedAt,
     now,
   })
+  await state.onProgress?.(createHistoryDiagnostics({
+    state,
+    historyPagesComplete: false,
+  }))
   return lastTradeId
 }
 

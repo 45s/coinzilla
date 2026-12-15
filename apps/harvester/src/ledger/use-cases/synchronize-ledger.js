@@ -48,20 +48,39 @@ function validateSynchronizationInput({ input } = {}) {
   }
 }
 
-function createRunningStatus({ runId, startedAt } = {}) {
+function createStatusProgressFields({ diagnostics = {}, counters = {} } = {}) {
+  return {
+    marketsAttempted: Object.freeze([...(diagnostics.marketsAttempted ?? [])]),
+    marketsQueried: Object.freeze([...(diagnostics.marketsQueried ?? [])]),
+    marketsFailed: Object.freeze([...(diagnostics.marketsFailed ?? [])]),
+    ordersObserved: diagnostics.ordersObserved ?? 0,
+    fillsObserved: diagnostics.fillsObserved ?? 0,
+    fillsPersisted: diagnostics.fillsPersisted ?? 0,
+    executionsInserted: counters.executionsInserted ?? 0,
+    executionsDuplicate: counters.executionsDuplicate ?? 0,
+    currentMarket: diagnostics.currentMarket ?? null,
+    lastPersistedTradeId: diagnostics.lastPersistedTradeId ?? null,
+    lastExecutedAt: diagnostics.lastExecutedAt ?? null,
+  }
+}
+
+function createRunningStatus({
+  runId,
+  startedAt,
+  diagnostics = {},
+  counters = {},
+  lastSuccessfulSyncAt = null,
+} = {}) {
   return Object.freeze({
     runId,
     status: "running",
     startedAt: new Date(startedAt).toISOString(),
     completedAt: null,
-    marketsAttempted: Object.freeze([]),
-    marketsQueried: Object.freeze([]),
-    marketsFailed: Object.freeze([]),
-    ordersObserved: 0,
-    fillsObserved: 0,
-    fillsPersisted: 0,
-    executionsInserted: 0,
-    executionsDuplicate: 0,
+    ...createStatusProgressFields({
+      diagnostics,
+      counters,
+    }),
+    lastSuccessfulSyncAt,
     errorCode: null,
   })
 }
@@ -97,15 +116,27 @@ function createFillRepository({ executionRepository, scope, counters } = {}) {
     }
     return result
   }
-  return Object.freeze({ upsert })
+  return Object.freeze({
+    upsert,
+  })
 }
 
-function createCompletedStatus({ runId, startedAt, completedAt, status, diagnostics, counters, errorCode } = {}) {
+function createCompletedStatus({
+  runId,
+  startedAt,
+  completedAt,
+  status,
+  diagnostics,
+  counters,
+  errorCode,
+  lastSuccessfulSyncAt = null,
+} = {}) {
+  const completedAtIso = new Date(completedAt).toISOString()
   return Object.freeze({
     runId,
     status,
     startedAt: new Date(startedAt).toISOString(),
-    completedAt: new Date(completedAt).toISOString(),
+    completedAt: completedAtIso,
     marketsAttempted: Object.freeze([...(diagnostics.marketsAttempted ?? [])]),
     marketsQueried: Object.freeze([...(diagnostics.marketsQueried ?? [])]),
     marketsFailed: Object.freeze([...(diagnostics.marketsFailed ?? [])]),
@@ -114,11 +145,22 @@ function createCompletedStatus({ runId, startedAt, completedAt, status, diagnost
     fillsPersisted: diagnostics.fillsPersisted ?? 0,
     executionsInserted: counters.executionsInserted,
     executionsDuplicate: counters.executionsDuplicate,
+    currentMarket: diagnostics.currentMarket ?? null,
+    lastPersistedTradeId: diagnostics.lastPersistedTradeId ?? null,
+    lastExecutedAt: diagnostics.lastExecutedAt ?? null,
+    lastSuccessfulSyncAt: status === "completed" ? completedAtIso : lastSuccessfulSyncAt,
     errorCode: errorCode ?? null,
   })
 }
 
-function createFailedStatus({ runId, startedAt, completedAt, counters, errorCode } = {}) {
+function createFailedStatus({
+  runId,
+  startedAt,
+  completedAt,
+  counters,
+  errorCode,
+  lastSuccessfulSyncAt,
+} = {}) {
   return createCompletedStatus({
     runId,
     startedAt,
@@ -127,10 +169,9 @@ function createFailedStatus({ runId, startedAt, completedAt, counters, errorCode
     diagnostics: {},
     counters,
     errorCode: errorCode ?? "LEDGER_SYNCHRONIZATION_FAILED",
+    lastSuccessfulSyncAt,
   })
-}
-
-function describeSynchronizationErrorChain(error) {
+}function describeSynchronizationErrorChain(error) {
   const pending = [error]
   const chain = []
   while (pending.length > 0 && chain.length < 8) {
@@ -163,10 +204,12 @@ function createSynchronizationStatusFields(status = {}) {
     fillsPersisted: status.fillsPersisted ?? 0,
     executionsInserted: status.executionsInserted ?? 0,
     executionsDuplicate: status.executionsDuplicate ?? 0,
+    currentMarket: status.currentMarket ?? null,
+    lastPersistedTradeId: status.lastPersistedTradeId ?? null,
+    lastExecutedAt: status.lastExecutedAt ?? null,
+    lastSuccessfulSyncAt: status.lastSuccessfulSyncAt ?? null,
   }
-}
-
-function resolveSynchronizationErrorCode({ status, error } = {}) {
+}function resolveSynchronizationErrorCode({ status, error } = {}) {
   return status?.errorCode ?? error?.code ?? null
 }
 
@@ -249,10 +292,13 @@ async function saveStatus({ executionRepository, scope, status } = {}) {
 async function runAccountHistorySynchronization({
   input,
   scope,
+  runId,
+  startedAt,
   executionRepository,
   orderRepository,
   cursorRepository,
   counters,
+  lastSuccessfulSyncAt,
   synchronizeAccountHistoryUseCase,
 } = {}) {
   return synchronizeAccountHistoryUseCase({
@@ -267,16 +313,39 @@ async function runAccountHistorySynchronization({
       counters,
     }),
     cursorRepository,
+    onProgress: async (diagnostics) => {
+      await saveStatus({
+        executionRepository,
+        scope,
+        status: createRunningStatus({
+          runId,
+          startedAt,
+          diagnostics,
+          counters,
+          lastSuccessfulSyncAt,
+        }),
+      })
+    },
   })
-}
-
-async function handleSynchronizationFailure({ error, executionRepository, scope, input, runId, startedAt, counters, now, logger } = {}) {
+}async function handleSynchronizationFailure({
+  error,
+  executionRepository,
+  scope,
+  input,
+  runId,
+  startedAt,
+  counters,
+  lastSuccessfulSyncAt,
+  now,
+  logger,
+} = {}) {
   const status = createFailedStatus({
     runId,
     startedAt,
     completedAt: now(),
     counters,
     errorCode: error?.code,
+    lastSuccessfulSyncAt,
   })
   let statusPersistenceError
   try {
@@ -313,30 +382,36 @@ async function handleSynchronizationFailure({ error, executionRepository, scope,
       : error,
   })
   return status
-}
-
-function createStatusFromSynchronization({ result, runId, startedAt, counters, now } = {}) {
+}function createStatusFromSynchronization({
+  result,
+  runId,
+  startedAt,
+  counters,
+  lastSuccessfulSyncAt,
+  now,
+} = {}) {
   const diagnostics = resolveDiagnostics({ result })
+  const status = resolveFinalStatus({
+    result,
+    diagnostics,
+  })
   return createCompletedStatus({
     runId,
     startedAt,
     completedAt: now(),
-    status: resolveFinalStatus({
-      result,
-      diagnostics,
-    }),
+    status,
     diagnostics,
     counters,
     errorCode: result?.ok === true ? null : result?.error?.code,
+    lastSuccessfulSyncAt,
   })
-}
-
-async function runAndPersistSynchronization({
+}async function runAndPersistSynchronization({
   input,
   scope,
   runId,
   startedAt,
   counters,
+  lastSuccessfulSyncAt,
   executionRepository,
   orderRepository,
   cursorRepository,
@@ -347,10 +422,13 @@ async function runAndPersistSynchronization({
   const result = await runAccountHistorySynchronization({
     input,
     scope,
+    runId,
+    startedAt,
     executionRepository,
     orderRepository,
     cursorRepository,
     counters,
+    lastSuccessfulSyncAt,
     synchronizeAccountHistoryUseCase,
   })
   const status = createStatusFromSynchronization({
@@ -358,6 +436,7 @@ async function runAndPersistSynchronization({
     runId,
     startedAt,
     counters,
+    lastSuccessfulSyncAt,
     now,
   })
   await saveStatus({
@@ -375,6 +454,32 @@ async function runAndPersistSynchronization({
     result,
   })
   return status
+}async function initializeSynchronizationStatus({
+  executionRepository,
+  scope,
+  runId,
+  startedAt,
+} = {}) {
+  const previousStatus = await executionRepository.getSyncStatus({ scope })
+  const lastSuccessfulSyncAt = previousStatus?.lastSuccessfulSyncAt
+    ?? (previousStatus?.status === "completed" ? previousStatus.completedAt : null)
+  await saveStatus({
+    executionRepository,
+    scope,
+    status: createRunningStatus({
+      runId,
+      startedAt,
+      lastSuccessfulSyncAt,
+    }),
+  })
+  return lastSuccessfulSyncAt
+}
+
+function createExecutionCounters() {
+  return {
+    executionsInserted: 0,
+    executionsDuplicate: 0,
+  }
 }
 
 async function executeSynchronization({
@@ -389,10 +494,8 @@ async function executeSynchronization({
   logger,
 } = {}) {
   const startedAt = now()
-  const counters = {
-    executionsInserted: 0,
-    executionsDuplicate: 0,
-  }
+  const counters = createExecutionCounters()
+  let lastSuccessfulSyncAt = null
   logSynchronizationStart({
     logger,
     input,
@@ -402,13 +505,11 @@ async function executeSynchronization({
     now,
   })
   try {
-    await saveStatus({
+    lastSuccessfulSyncAt = await initializeSynchronizationStatus({
       executionRepository,
       scope,
-      status: createRunningStatus({
-        runId,
-        startedAt,
-      }),
+      runId,
+      startedAt,
     })
     return await runAndPersistSynchronization({
       input,
@@ -416,6 +517,7 @@ async function executeSynchronization({
       runId,
       startedAt,
       counters,
+      lastSuccessfulSyncAt,
       executionRepository,
       orderRepository,
       cursorRepository,
@@ -432,12 +534,12 @@ async function executeSynchronization({
       runId,
       startedAt,
       counters,
+      lastSuccessfulSyncAt,
       now,
       logger,
     })
   }
 }
-
 function assertSynchronizationDependencies({
   executionRepository,
   orderRepository,

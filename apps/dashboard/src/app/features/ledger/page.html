@@ -134,6 +134,18 @@
                   <strong>{{ accountLabel(entry) }}</strong>
                   @if (entry.status) {
                     <span>Run {{ entry.status.runId }} · {{ entry.status.fillsObserved }} fills observed · {{ entry.status.executionsInserted }} new executions</span>
+                    @if (entry.status.currentMarket) {
+                      <span>Current market: {{ entry.status.currentMarket }}</span>
+                    }
+                    @if (entry.status.lastPersistedTradeId) {
+                      <span>Last saved trade: {{ entry.status.lastPersistedTradeId }}</span>
+                    }
+                    @if (entry.status.lastExecutedAt !== null && entry.status.lastExecutedAt !== undefined) {
+                      <span>Last execution: {{ formatTimestamp(entry.status.lastExecutedAt) }}</span>
+                    }
+                    @if (entry.status.lastSuccessfulSyncAt) {
+                      <span>Last successful sync: {{ entry.status.lastSuccessfulSyncAt }}</span>
+                    }
                     @if (entry.status.marketsFailed.length > 0) {
                       <span class="failure-detail">Markets failed: {{ entry.status.marketsFailed.join(', ') }}</span>
                     }

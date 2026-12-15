@@ -181,9 +181,14 @@ it("prevents concurrent synchronizations for the same provider account", async (
     finishSynchronization = resolve
   })
   let invocationCount = 0
+  let resolveInvocation
+  const invocationStarted = new Promise((resolve) => {
+    resolveInvocation = resolve
+  })
   const dependencies = createDependencies({
     synchronizeAccountHistoryUseCase: async () => {
       invocationCount += 1
+      resolveInvocation()
       await synchronization
       return {
         ok: true,
@@ -196,7 +201,7 @@ it("prevents concurrent synchronizations for the same provider account", async (
     },
   })
   const first = dependencies.service.synchronize(createSyncInput())
-  await Promise.resolve()
+  await invocationStarted
   const second = await dependencies.service.synchronize(createSyncInput())
 
   assert.equal(second.status, "already_running", "A second request for the same account must not start a competing broker-history scan.")
@@ -406,4 +411,40 @@ it("reports a failed synchronization when durable running-status persistence fai
   const result = await service.synchronize(createSyncInput())
   assert.equal(result.status, "failed")
   assert.equal(result.errorCode, "LEDGER_SYNCHRONIZATION_FAILED")
+})
+
+
+it("persists per-market progress and preserves the last successful synchronization timestamp", async () => {
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: async ({ onProgress }) => {
+      await onProgress?.({
+        currentMarket: "DOGEUSDT",
+        marketsAttempted: ["DOGEUSDT"],
+        ordersObserved: 2,
+        fillsObserved: 1,
+        fillsPersisted: 1,
+        lastPersistedTradeId: "trade-17",
+        lastExecutedAt: 1_800_000_000_000,
+      })
+      return {
+        ok: true,
+        data: {
+          marketsAttempted: ["DOGEUSDT"],
+          marketsQueried: ["DOGEUSDT"],
+          marketsFailed: [],
+          lastPersistedTradeId: "trade-17",
+          lastExecutedAt: 1_800_000_000_000,
+        },
+      }
+    },
+  })
+  await dependencies.service.synchronize(createSyncInput())
+  const progress = dependencies.savedStatuses.find(({ status }) =>
+    status.currentMarket === "DOGEUSDT")
+  const completed = dependencies.savedStatuses.at(-1).status
+  assert.ok(progress, "The active market must be durably visible while history pages are being imported.")
+  assert.equal(progress.status.lastPersistedTradeId, "trade-17")
+  assert.equal(progress.status.lastExecutedAt, 1_800_000_000_000)
+  assert.equal(completed.lastSuccessfulSyncAt, completed.completedAt,
+    "A successful run must advance the durable last-success timestamp.")
 })

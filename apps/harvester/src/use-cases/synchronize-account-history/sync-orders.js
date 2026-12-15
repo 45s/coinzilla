@@ -6,6 +6,7 @@ import {
   validateCanonicalOrderProviderIdentity,
 } from "./helpers/map-history-records.js"
 import { waitBeforeRequest } from "./wait-before-request.js"
+import { createHistoryDiagnostics } from "./helpers/create-history-diagnostics.js"
 
 function validateCanonicalOrder({ order, symbol, lastOrderId, state, providerIdentity }) {
   if (!(order instanceof CanonicalOrder) || order.market.symbol !== symbol || order.market.venue !== "binance") {
@@ -253,6 +254,10 @@ async function persistAndAdvanceOrderPage({
     symbol,
     now,
   })
+  await state.onProgress?.(createHistoryDiagnostics({
+    state,
+    historyPagesComplete: false,
+  }))
   return lastOrderId
 }
 

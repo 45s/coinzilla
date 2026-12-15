@@ -206,6 +206,12 @@ it("keeps order and trade history cursors monotonic and account-scoped", async (
   await repositories.cursorRepository.saveTradeCursor({
     ...cursorInput,
     lastTradeId: "8",
+    lastExecutedAt: 1_800_000_000_000,
+  })
+  await repositories.cursorRepository.saveTradeCursor({
+    ...cursorInput,
+    lastTradeId: "4",
+    lastExecutedAt: 1_700_000_000_000,
   })
   const cursor = await repositories.cursorRepository.get(cursorInput)
   const otherAccountCursor = await repositories.cursorRepository.get({
@@ -219,9 +225,11 @@ it("keeps order and trade history cursors monotonic and account-scoped", async (
   assert.deepEqual(cursor, {
     lastOrderId: "20",
     lastTradeId: "8",
-  }, "Broker history cursors must never move backwards when a retried page is older.")
+    lastExecutedAt: 1_800_000_000_000,
+  }, "Broker history cursors and execution timestamps must never move backwards on an older retry.")
   assert.deepEqual(otherAccountCursor, {
     lastOrderId: null,
     lastTradeId: null,
+    lastExecutedAt: null,
   }, "Broker history cursors must not leak across account boundaries.")
 })

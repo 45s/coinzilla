@@ -25,6 +25,7 @@ function createInput({
   requestDelayMs = DEFAULT_REQUEST_DELAY_MS,
   sleep = defaultSleep,
   now = Date.now,
+  onProgress,
 } = {}) {
   return {
     broker,
@@ -38,6 +39,7 @@ function createInput({
     requestDelayMs,
     sleep,
     now,
+    onProgress,
   }
 }
 
@@ -111,6 +113,10 @@ async function synchronizeMarket({ input, state, symbol }) {
   resetCurrentMarketContext(state)
   state.currentMarket = symbol
   state.marketsAttempted.push(symbol)
+  await state.onProgress?.(createHistoryDiagnostics({
+    state,
+    historyPagesComplete: false,
+  }))
   try {
     await fetchOrderHistoryForMarket({
       ...input,
@@ -134,6 +140,10 @@ async function synchronizeMarket({ input, state, symbol }) {
   } finally {
     state.currentMarket = null
     resetCurrentMarketContext(state)
+    await state.onProgress?.(createHistoryDiagnostics({
+    state,
+    historyPagesComplete: false,
+  }))
   }
 }
 
@@ -147,7 +157,7 @@ async function synchronizeMarkets({ input, state }) {
   }
 }
 
-function createInitialState() {
+function createInitialState({ onProgress } = {}) {
   return {
     requestCount: 0,
     orderPagesChecked: 0,
@@ -162,6 +172,8 @@ function createInitialState() {
     marketsQueried: [],
     marketsFailed: [],
     currentMarket: null,
+    onProgress,
+    lastExecutedAt: null,
     currentHistoryType: null,
     currentOperation: null,
     currentPageCursor: null,
@@ -240,8 +252,8 @@ function createMarketFailureResult({ state, input, diagnostics }) {
  * or the exchange's retention horizon.
  */
 export async function synchronizeAccountHistory(options = {}) {
-  const state = createInitialState()
   const input = createInput(options)
+  const state = createInitialState({ onProgress: input.onProgress })
   try {
     validateOptions(input)
     await synchronizeMarkets({

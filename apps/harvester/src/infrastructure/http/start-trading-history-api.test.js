@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { resolve } from "node:path"
 import test from "node:test"
+import { setTimeout as delay } from "node:timers/promises"
 import { EventBus } from "@coinzilla/event-bus"
 import { startTradingHistoryApi } from "./start-trading-history-api.js"
 import { createLedgerExecutionRepository } from "../../ledger/infrastructure/ledger-execution-repository.js"
@@ -1032,5 +1033,142 @@ test("persists each broker-confirmed live fill to the MongoDB Ledger without wai
   } finally {
     await service.close()
     await eventBus.close()
+  }
+})
+
+
+
+
+
+
+
+function createStartupSyncBroker() {
+  let releaseHistoryPage
+  let resolveRunning
+  let fillRequests = 0
+  const historyPageGate = new Promise((resolveGate) => {
+    releaseHistoryPage = resolveGate
+  })
+  const running = new Promise((resolveGate) => {
+    resolveRunning = resolveGate
+  })
+  const broker = {
+    async getCanonicalOrderHistory() {
+      return {
+        ok: true,
+        data: [],
+      }
+    },
+    async getFills() {
+      fillRequests += 1
+      resolveRunning()
+      await historyPageGate
+      return {
+        ok: true,
+        data: [],
+      }
+    },
+  }
+  return {
+    broker,
+    running,
+    releaseHistoryPage,
+    fillRequests: () => fillRequests,
+  }
+}
+
+function createStartupSyncPersistence({ onCompleted } = {}) {
+  const persistence = createEmptyLedgerPersistence()
+  const statuses = new Map()
+  persistence.executionRepository.saveSyncStatus = async ({ scope, status }) => {
+    statuses.set(JSON.stringify(scope), status)
+    if (status.status === "completed") {
+      onCompleted(status)
+    }
+    return status
+  }
+  persistence.executionRepository.getSyncStatus = async ({ environment, providerIdentity }) =>
+    statuses.get(JSON.stringify({
+      environment,
+      providerIdentity,
+    })) ?? null
+  return persistence
+}
+
+async function createStartupLedgerSyncFixture() {
+  const eventBus = new EventBus()
+  const { broker, running, releaseHistoryPage, fillRequests } = createStartupSyncBroker()
+  let resolveCompleted
+  const completed = new Promise((resolveGate) => {
+    resolveCompleted = resolveGate
+  })
+  const persistence = createStartupSyncPersistence({
+    onCompleted: resolveCompleted,
+  })
+  let serverInput
+  const service = await startTradingHistoryApi({
+    database: createDatabase(),
+    eventBus,
+    ledgerPersistence: persistence,
+    runtime: {
+      accountRuntimes: [{
+        tradingMode: "testnet",
+        providerType: "binance",
+        providerInstanceId: "binance-testnet-primary",
+        accountId: "binance-primary",
+        executionSymbols: ["DOGEUSDT"],
+        getBrokerHistoryReader: () => broker,
+      }],
+    },
+    env: {
+      TRADING_MODE: "testnet",
+    },
+    logger: {
+      info() {},
+      warn() {},
+      error() {},
+    },
+    startServer: async (input) => {
+      serverInput = input
+      return {
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
+        close: async () => {},
+      }
+    },
+  })
+  return {
+    eventBus,
+    service,
+    serverInput,
+    running,
+    completed,
+    fillRequests,
+    releaseHistoryPage,
+  }
+}
+
+test("automatically synchronizes MongoDB Ledger history during API startup and shares the account guard with manual sync", async () => {
+  const fixture = await createStartupLedgerSyncFixture()
+  try {
+    await Promise.race([
+      fixture.running,
+      delay(2_000).then(() => {
+        throw new Error("Startup did not begin the configured account's Ledger history synchronization")
+      }),
+    ])
+    assert.equal(fixture.fillRequests(), 1, "Harvester startup must automatically start one broker trade-history scan for the configured account.")
+    const manualResults = await fixture.serverInput.ledger.startSynchronization()
+    assert.equal(manualResults[0].status, "already_running", "The Dashboard manual trigger must reuse the active startup synchronization guard.")
+    fixture.releaseHistoryPage()
+    const finalStatus = await fixture.completed
+    assert.equal(finalStatus.status, "completed", "The startup synchronization must persist its successful final status.")
+    assert.equal(finalStatus.marketsQueried[0], "DOGEUSDT", "The startup synchronization must report the market whose broker history was scanned.")
+  } finally {
+    fixture.releaseHistoryPage()
+    await fixture.service.close()
+    await fixture.eventBus.close()
   }
 })
