@@ -191,6 +191,7 @@ async function fetchFillHistoryForOrder({
       state,
     })
     if (page.length > 0) {
+      state.currentOperation = "TRADE_CURSOR_SAVE"
       await repositories.cursorRepository.saveTradeCursor({
         providerIdentity,
         environment,
