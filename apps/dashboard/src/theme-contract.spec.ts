@@ -66,8 +66,8 @@ describe('compact Ledger density contract', () => {
 
 describe('Ledger position visual semantics', () => {
   it('defines distinct metric colors in both themes', () => {
-    const lightPalette = dashboardStyles.match(/html\\[data-theme="light"\\]\\s*\\{([^}]*)\\}/)?.[1] ?? '';
-    const darkPalette = dashboardStyles.match(/html\\[data-theme="dark"\\]\\s*\\{([^}]*)\\}/)?.[1] ?? '';
+    const lightPalette = dashboardStyles.match(/html\[data-theme="light"\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    const darkPalette = dashboardStyles.match(/html\[data-theme="dark"\]\s*\{([^}]*)\}/)?.[1] ?? '';
     for (const palette of [lightPalette, darkPalette]) {
       expect(palette).toContain('--metric-quantity:');
       expect(palette).toContain('--metric-cost:');
