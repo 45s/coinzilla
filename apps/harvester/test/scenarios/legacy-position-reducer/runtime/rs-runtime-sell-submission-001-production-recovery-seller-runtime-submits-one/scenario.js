@@ -8,17 +8,7 @@ export const scenario = defineScenario({
     priority: "P0",
     authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
     layer: "APPLICATION",
-    configFields: [
-      "RUNTIME_SELL_SUBMISSION_INPUT.initialBuyPrice",
-      "RUNTIME_SELL_SUBMISSION_INPUT.marketPrice",
-      "RUNTIME_SELL_SUBMISSION_INPUT.orderQuantity",
-      "RUNTIME_SELL_SUBMISSION_INPUT.sellQuantity",
-      "RUNTIME_SELL_SUBMISSION_INPUT.minProfit",
-      "RUNTIME_SELL_SUBMISSION_INPUT.legacyInvested",
-      "RUNTIME_SELL_SUBMISSION_INPUT.legacyQuantity",
-      "RUNTIME_SELL_SUBMISSION_INPUT.priceIncrement",
-      "RUNTIME_SELL_SUBMISSION_INPUT.quantityIncrement",
-    ],
+    configFields: [],
     covers: {
       rules: [
         "RS_BUY_CONFIRMED_FILL_ONLY",
