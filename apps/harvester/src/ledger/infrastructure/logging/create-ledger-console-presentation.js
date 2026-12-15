@@ -24,7 +24,10 @@ function summarizeLedgerAccountingFailure({ data, message } = {}) {
   if (typeof data.accountingFacts?.remainingInventory === "string") {
     details.remaining = data.accountingFacts.remainingInventory.slice(0, 32)
   }
-  return { message, details }
+  return {
+    message,
+    details,
+  }
 }
 
 function summarizeLedgerSyncCause({ causeChain, errorName } = {}) {
@@ -66,7 +69,10 @@ function summarizeLedgerHistorySynchronizationFailure({ data, message } = {}) {
 
 function summarizeLedgerConsoleFailure({ data, message } = {}) {
   if (message === "Ledger market accounting projection is unavailable") {
-    return summarizeLedgerAccountingFailure({ data, message })
+    return summarizeLedgerAccountingFailure({
+      data,
+      message,
+    })
   }
   if ([
     "Ledger history synchronization failed",
@@ -74,7 +80,10 @@ function summarizeLedgerConsoleFailure({ data, message } = {}) {
     "Ledger history synchronization partially completed",
     "Ledger history synchronization progress could not be persisted",
   ].includes(message)) {
-    return summarizeLedgerHistorySynchronizationFailure({ data, message })
+    return summarizeLedgerHistorySynchronizationFailure({
+      data,
+      message,
+    })
   }
   return null
 }
