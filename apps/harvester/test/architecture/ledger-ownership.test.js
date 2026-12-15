@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { readFile, stat } from "node:fs/promises"
+import { stat } from "node:fs/promises"
 import { join } from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
@@ -20,7 +20,7 @@ const canonicalFiles = [
   "ledger/infrastructure/resolve-ledger-sqlite-filename.js",
   "ledger/infrastructure/subscribe-live-ledger-executions.js",
 ]
-const compatibilityFacades = [
+const legacyPaths = [
   "domain/ledger/calculate-market-ledger.js",
   "use-cases/ledger/ledger-queries.js",
   "use-cases/ledger/synchronize-ledger.js",
@@ -36,14 +36,16 @@ const compatibilityFacades = [
   "persistence/infrastructure/subscribe-live-ledger-executions.js",
 ]
 
-test("keeps Ledger implementations in the Ledger bounded context", async () => {
+test("keeps all Ledger implementations in the Ledger bounded context", async () => {
   for (const relativePath of canonicalFiles) {
     const details = await stat(join(sourceRoot, relativePath))
     assert.equal(details.isFile(), true, `Canonical Ledger module is missing: ${relativePath}`)
   }
-  for (const relativePath of compatibilityFacades) {
-    const source = await readFile(join(sourceRoot, relativePath), "utf8")
-    assert.match(source, /^export \* from ["'][^"']+["']$/u,
-      `Legacy Ledger path must remain a thin compatibility re-export: ${relativePath}`)
+  for (const relativePath of legacyPaths) {
+    await assert.rejects(
+      stat(join(sourceRoot, relativePath)),
+      (error) => error.code === "ENOENT",
+      `Legacy Ledger implementation path must be removed: ${relativePath}`,
+    )
   }
 })

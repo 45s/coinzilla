@@ -60,7 +60,8 @@
     "src/strategies/coin-grabber/conservative/",
     "src/strategies/legacy-position-reducer/",
     "src/shared/domain/orders/strategy-submission-ownership.js",
-    "src/shared/domain/"
+    "src/shared/domain/",
+    "src/ledger/use-cases/"
   ],
   "behaviors": [
     {
