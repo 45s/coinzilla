@@ -196,7 +196,8 @@ describe('LedgerComponent', () => {
     await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
     fixture.detectChanges();
 
-    const rendered = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    const root = fixture.nativeElement as HTMLElement;
+    const rendered = root.textContent ?? '';
     expect(rendered).toContain('Ledger');
     expect(rendered).toContain('DOGEUSDT');
     expect(rendered).toContain('5.00000000 USDT');
@@ -214,7 +215,6 @@ describe('LedgerComponent', () => {
     expect(rendered).toContain('BUY executions');
     expect(rendered).toContain('SELL executions');
     expect(rendered).not.toContain('DEMO');
-    const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('.ledger-page'), 'Ledger must retain its page root for compact layout rules.').not.toBeNull();
     expect(root.querySelector('.storage-panel'), 'MongoDB diagnostics must remain available in the compact storage panel.').not.toBeNull();
     expect(root.querySelector('.metrics-grid'), 'Execution summary metrics must remain visible in a compact row.').not.toBeNull();
