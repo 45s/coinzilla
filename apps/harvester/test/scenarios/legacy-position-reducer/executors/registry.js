@@ -34,17 +34,21 @@ function evaluateSellDecisionInput(input) {
 async function executeSellDecisionScenario({
   definition,
   runId,
-  input,
   signal,
 }) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const actual = Array.isArray(input.cases)
+  const sellDecisionCases = definition.given.sellDecisionCases
+  const sellDecisionInputs = sellDecisionCases ?? [
+    definition.given.sellDecisionInput,
+  ]
+  const evaluatedCases = sellDecisionInputs.map(evaluateSellDecisionInput)
+  const actual = sellDecisionCases
     ? Object.freeze({
-      cases: Object.freeze(input.cases.map(evaluateSellDecisionInput)),
+      cases: Object.freeze(evaluatedCases),
     })
-    : evaluateSellDecisionInput(input)
+    : evaluatedCases[0]
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
@@ -60,7 +64,7 @@ async function executeSellDecisionScenario({
     strategyId: "legacy-position-reducer",
     scenarioId: definition.id,
     scenarioName: definition.name,
-    input,
+    input: definition.given,
     output: actual,
     expected,
     assertions: Object.freeze([assertion]),
@@ -70,14 +74,14 @@ async function executeSellDecisionScenario({
         id: "input-1",
         kind: "input",
         label: "Canonical production SELL policy inputs",
-        inputs: input,
+        inputs: definition.given,
       }),
       Object.freeze({
         id: "decision-1",
         kind: "production-domain-function",
         label: "Legacy Position Reducer SELL decision",
         source: "evaluateLegacyPositionReducerSellDecision",
-        inputs: input,
+        inputs: definition.given,
         outputs: actual,
       }),
       Object.freeze({
