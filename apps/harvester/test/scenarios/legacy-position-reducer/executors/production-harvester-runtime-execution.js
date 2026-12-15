@@ -1268,7 +1268,7 @@ export async function executeLegacyPositionReducerHarvesterScenario({
     scenarioContext,
     buyOrder,
   })
-  const buyFill = buyFillResult.fill
+  const { fill: buyFill } = buyFillResult
   const sellProgress = await submitRecoverySell({
     scenarioContext,
   })
