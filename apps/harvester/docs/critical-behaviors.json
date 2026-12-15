@@ -5163,7 +5163,11 @@
       ],
       "sourceModules": [
         "src/ledger/use-cases/synchronize-ledger.js",
-        "src/ledger/use-cases/ledger-queries.js"
+        "src/ledger/use-cases/ledger-queries.js",
+        "src/use-cases/synchronize-account-history/sync-acc-history.js",
+        "src/use-cases/synchronize-account-history/sync-orders.js",
+        "src/use-cases/synchronize-account-history/sync-fills.js",
+        "src/use-cases/synchronize-account-history/helpers/create-history-diagnostics.js"
       ],
       "tests": [
         {
@@ -5185,6 +5189,26 @@
           "path": "src/ledger/use-cases/ledger-queries.test.js",
           "name": "marks accounting unavailable instead of treating unknown commissions as zero",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "publishes the last persisted execution in market progress after the trade cursor is saved",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "persists per-market progress and preserves the last successful synchronization timestamp",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "keeps order and trade history cursors monotonic and account-scoped",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/http/start-trading-history-api.test.js",
+          "name": "automatically synchronizes MongoDB Ledger history during API startup and shares the account guard with manual sync",
+          "kind": "integration"
         }
       ]
     },
@@ -8844,6 +8868,42 @@
     },
     {
       "path": "src/ledger/use-cases/get-exchange-account-positions.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/synchronize-account-history/sync-acc-history.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/synchronize-account-history/sync-orders.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/synchronize-account-history/sync-fills.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/synchronize-account-history/helpers/create-history-diagnostics.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
