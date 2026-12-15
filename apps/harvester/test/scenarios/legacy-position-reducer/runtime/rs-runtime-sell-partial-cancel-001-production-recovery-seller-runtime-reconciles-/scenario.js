@@ -10,11 +10,33 @@ export const scenario = defineScenario({
     layer: "APPLICATION",
     configFields: [],
     covers: {
-      rules: [],
-      decisions: [],
-      states: [],
-      transitions: [],
-      invariants: [],
+      rules: [
+        "RS_CANONICAL_FILL_EXACT_ONCE",
+        "RS_RECONCILIATION_CONTINUES",
+        "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
+        "RS_UNKNOWN_OUTCOME_NO_RETRY",
+        "RS_ACCOUNT_BASE_RESERVATION",
+      ],
+      decisions: [
+        "RS_ORDER_LIFECYCLE",
+        "RS_TERMINAL_RECONCILIATION",
+      ],
+      states: [
+        "SELL_SUBMITTED",
+        "RECONCILIATION_REQUIRED",
+        "UNRESOLVED",
+      ],
+      transitions: [
+        "RS_SELL_SUBMITTED_TO_RECONCILIATION_REQUIRED",
+        "RS_RECONCILIATION_REQUIRED_TO_UNRESOLVED",
+      ],
+      invariants: [
+        "RS_EXACT_ONCE",
+        "RS_CONFLICT_REJECTION",
+        "RS_RESERVATION_CONSERVATION",
+        "RS_RECONCILIATION_CONTINUES",
+        "RS_CYCLE_CLOSURE_GUARD",
+      ],
     },
     given: {
       fixture: RUNTIME_FIXTURE.name,
