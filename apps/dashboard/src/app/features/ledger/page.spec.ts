@@ -252,6 +252,8 @@ describe('LedgerComponent', () => {
             positionStatus: 'open',
             errorCode: null,
             quantity: '1.25',
+            totalBoughtQuantity: '2',
+            totalSoldQuantity: '0.75',
             averagePrice: '10',
             invested: '12.5',
             currentPrice: '12',
@@ -269,6 +271,8 @@ describe('LedgerComponent', () => {
             positionStatus: 'open',
             errorCode: null,
             quantity: '5',
+            totalBoughtQuantity: '5',
+            totalSoldQuantity: '0',
             averagePrice: '0.5',
             invested: '2.5',
             currentPrice: '0.4',
@@ -286,6 +290,8 @@ describe('LedgerComponent', () => {
             positionStatus: 'open',
             errorCode: null,
             quantity: '0',
+            totalBoughtQuantity: null,
+            totalSoldQuantity: null,
             averagePrice: null,
             invested: null,
             currentPrice: null,
@@ -309,6 +315,10 @@ describe('LedgerComponent', () => {
     expect(rendered).toContain('Binance Spot positions');
     expect(rendered).toContain('DOGEUSDT');
     expect(rendered).toContain('1.250 DOGE');
+    expect(rendered).toContain('2.000 DOGE');
+    expect(rendered).toContain('0.750 DOGE');
+    expect(rendered).toContain('Bought');
+    expect(rendered).toContain('Sold');
     expect(rendered).toContain('10.000 USDT');
     expect(rendered).toContain('12.500 USDT');
     expect(rendered).toContain('12.000 USDT');
