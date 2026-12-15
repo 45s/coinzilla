@@ -334,18 +334,25 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
 
-    const select = fixture.nativeElement.querySelector('select[aria-label="Dashboard theme"]') as HTMLSelectElement;
-    expect(select.value, 'A new Dashboard installation must select Light automatically.').toBe('light');
+    const root = fixture.nativeElement as HTMLElement;
+    const themeToggle = root.querySelector('button.theme-toggle') as HTMLButtonElement | null;
+    expect(root.querySelector('select[aria-label="Dashboard theme"]'), 'Theme selection must not use a dropdown.').toBeNull();
+    expect(themeToggle, 'The top bar must expose a direct one-click theme toggle.').not.toBeNull();
+    expect(themeToggle?.getAttribute('aria-label'), 'A Light theme must announce the action to switch to Dark.').toBe('Switch to Dark theme');
+    expect(themeToggle?.getAttribute('aria-pressed'), 'The toggle must expose Dark as inactive while Light is selected.').toBe('false');
     expect(document.documentElement.dataset['theme'], 'The root document must receive the default Light palette.').toBe('light');
-    expect(select.options.length, 'The theme picker must expose exactly two canonical choices.').toBe(2);
-    expect(Array.from(select.options).map((option) => option.value), 'The only available theme choices must be Light and Dark.').toEqual(['light', 'dark']);
 
-    select.value = 'dark';
-    select.dispatchEvent(new Event('change'));
+    themeToggle?.click();
     fixture.detectChanges();
 
-    expect(document.documentElement.dataset['theme'], 'Selecting Dark must update the active document palette.').toBe('dark');
+    expect(document.documentElement.dataset['theme'], 'One click must activate the Dark palette.').toBe('dark');
     expect(window.localStorage.getItem('coinzilla.dashboard.theme'), 'The selected Dark palette must persist across page reloads.').toBe('dark');
+    expect(themeToggle?.getAttribute('aria-label'), 'A Dark theme must announce the action to switch back to Light.').toBe('Switch to Light theme');
+    expect(themeToggle?.getAttribute('aria-pressed'), 'The toggle must expose Dark as active after selection.').toBe('true');
+
+    themeToggle?.click();
+    fixture.detectChanges();
+    expect(document.documentElement.dataset['theme'], 'A second click must restore the Light palette.').toBe('light');
 
     fixture.destroy();
     window.localStorage.removeItem('coinzilla.dashboard.theme');
