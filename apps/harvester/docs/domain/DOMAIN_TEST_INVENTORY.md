@@ -516,3 +516,9 @@ The canonical LPR scenario tree contains 82 `scenario.js` definitions and 82 sib
 - RS-005-016-A/B and RS-RUNTIME-SELL-SUBMISSION-001 explicitly map profitable resting SELL submission below market during BUY-fill event handling.
 
 The count and mappings are not verification. The affected families remain PARTIAL until exact-head scenario assertions, independent financial/quantity oracles and production-flow/persistence evidence meet #1780 acceptance. Do not mark all LPR logic VERIFIED merely because each definition is registered or has a non-empty `covers` mapping.
+
+## LPR scenario coverage expansion — PR #2167 (2026-12-15)
+
+The earlier PR #2149 snapshot recorded 82 canonical scenario definitions. PR #2167 expands the current inventory to 102 `scenario.js` definitions with 102 sibling `execution.test.js` files. The added RS-004-013…RS-004-020 cases exercise third-asset/base/quote fee valuation, maker/taker reserve selection, LIMIT_MAKER versus LIMIT, exact allocation gross-up and rounding, exchange-filter fail-closed behavior, blocked SELL intent, and exact SELL-plan outputs.
+
+All 102 scenarios are discovered by the shared registry and HSR test discovery; 101 are executable and one is explicitly blocked pending separate production proof. The Windows and public DSR acceptance tests execute all 101 eligible scenarios and verify the latest 100 retained history records according to the runner's bounded 100-record policy. This does not promote RS-004 or the broader #1780 matrix to VERIFIED.
