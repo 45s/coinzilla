@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 const dashboardStyles = readFileSync('src/styles.css', 'utf8');
 const ledgerStyles = readFileSync('src/app/features/ledger/page.css', 'utf8');
+const appStyles = readFileSync('src/app/app.css', 'utf8');
+const ledgerTemplate = readFileSync('src/app/features/ledger/page.html', 'utf8');
 const dashboardHtml = readFileSync('src/index.html', 'utf8');
 
 describe('dashboard theme surface contract', () => {
@@ -58,5 +60,37 @@ describe('compact Ledger density contract', () => {
     expect(ledgerStyles, 'Summary cards must use compact padding.').toContain('.metrics-grid .metric-card { gap: 3px; padding: 8px 12px;');
     expect(ledgerStyles, 'Synchronization account rows must use compact padding.').toContain('.sync-panel .account-row { padding: 6px 12px;');
     expect(ledgerStyles, 'Ledger table cells must use compact padding.').toContain('.ledger-table th, .ledger-table td { padding: 6px 8px;');
+  });
+});
+
+
+describe('Ledger position visual semantics', () => {
+  it('defines distinct metric colors in both themes', () => {
+    const lightPalette = dashboardStyles.match(/html\[data-theme="light"\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    const darkPalette = dashboardStyles.match(/html\[data-theme="dark"\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    for (const palette of [lightPalette, darkPalette]) {
+      expect(palette).toContain('--metric-quantity:');
+      expect(palette).toContain('--metric-cost:');
+      expect(palette).toContain('--metric-current:');
+    }
+  });
+
+  it('keeps the Ledger content inset from the viewport on desktop and mobile', () => {
+    expect(appStyles).toMatch(/\.page-content:has\(app-ledger\)\s*\{[^}]*padding:\s*18px 24px 16px;/);
+    expect(appStyles).toMatch(/\.page-content:has\(app-ledger\)\s*\{[^}]*padding:\s*16px 18px 14px;/);
+    expect(appStyles).toMatch(/\.page-content:has\(app-ledger\)\s*\{[^}]*padding:\s*12px 12px 10px;/);
+  });
+
+  it('applies metric colors only to the matching Binance position columns', () => {
+    expect(ledgerTemplate).toContain('class="numeric metric-quantity"');
+    expect(ledgerTemplate).toContain('[class.metric-cost]="position.averagePrice !== null"');
+    expect(ledgerTemplate).toContain('[class.metric-cost]="position.invested !== null"');
+    expect(ledgerTemplate).toContain('[class.metric-current]="position.currentPrice !== null"');
+    expect(ledgerTemplate).toContain("position.realizedProfitLoss !== null && !position.realizedProfitLoss.startsWith('-')");
+    expect(ledgerStyles).toContain('.metric-quantity {');
+    expect(ledgerStyles).toContain('color: var(--metric-quantity);');
+    expect(ledgerStyles).toContain('color: var(--metric-cost);');
+    expect(ledgerStyles).toContain('color: var(--metric-current);');
+    expect(ledgerStyles).toContain('.position-pnl {');
   });
 });

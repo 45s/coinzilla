@@ -6,6 +6,8 @@
 
 ## Active priorities
 
+- **Ledger position metric readability:** [#2159](https://github.com/45s/coinzilla/issues/2159) / [PR #2160](https://github.com/45s/coinzilla/pull/2160) adds responsive outer gutters, theme-aware metric colors, and three-decimal display formatting for Binance Spot positions. Source decimal strings and accounting precision remain unchanged; sub-0.001 non-zero values stay visibly non-zero. Missing values and fees remain neutral.
+
 - **Compact Ledger and direct theme toggle:** [#2157](https://github.com/45s/coinzilla/issues/2157) / [PR #2158](https://github.com/45s/coinzilla/pull/2158) reduces non-data vertical spacing, keeps storage/sync diagnostics readable, increases visible table rows, and replaces the theme dropdown with a one-click Light/Dark button.
 
 - **High-contrast dashboard themes:** [#2154](https://github.com/45s/coinzilla/issues/2154) / [PR #2155](https://github.com/45s/coinzilla/pull/2155) replaces legacy palette variants with simple Light (default) and Dark themes using neutral surfaces and consistent semantic status colors. Ledger receives matching readable table, panel and status styling.
