@@ -10,7 +10,7 @@
 
 - **Ledger position metric readability:** [#2159](https://github.com/45s/coinzilla/issues/2159) / [PR #2160](https://github.com/45s/coinzilla/pull/2160) adds responsive outer gutters, theme-aware metric colors, and three-decimal display formatting for Binance Spot positions. Source decimal strings and accounting precision remain unchanged; sub-0.001 non-zero values stay visibly non-zero. Missing values and fees remain neutral.
 
-- **Ledger gross trade-volume columns:** [#2150](https://github.com/45s/coinzilla/issues/2150) / [PR #2166](https://github.com/45s/coinzilla/pull/2166) adds cumulative gross BUY and SELL quantities to each read-only Binance Spot position row, separate from fee-adjusted remaining inventory.
+- **Ledger gross trade-volume columns:** [#2150](https://github.com/45s/coinzilla/issues/2150) / [PR #2166](https://github.com/45s/coinzilla/pull/2166) adds cumulative gross BUY and SELL quantities to each read-only Binance Spot position row, separate from fee-adjusted remaining inventory. Broker identity (Binance/Bitunix) is also shown as a dedicated column on the multi-broker Ledger market summary, open-position and execution tables; the Binance-only table labels its source explicitly.
 
 - **Ledger metric color cascade regression:** [#2161](https://github.com/45s/coinzilla/issues/2161) / [PR #2162](https://github.com/45s/coinzilla/pull/2162) fixes the global themed table-cell selector overriding Ledger's quantity, cost, current-price and sign-aware PnL colors. Scoped component selectors now win the cascade in both Light and Dark themes.
 
