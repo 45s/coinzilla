@@ -43,6 +43,7 @@ describe('dashboard theme surface contract', () => {
     expect(ledgerStyles, 'negative Ledger values must use the semantic danger token').toContain('var(--danger)');
     expect(ledgerStyles, 'pending Ledger states must use the semantic warning token').toContain('var(--warning)');
     expect(ledgerStyles, 'Ledger separators must use the selected theme border token').toContain('var(--line)');
+    expect(dashboardStyles, 'Ledger table headings must use a distinct raised surface in both themes').toContain('html[data-theme] .ledger-page thead { background: var(--raised-bg); }');
     expect(ledgerStyles, 'Ledger must not retain the former low-contrast green').not.toContain('#65d6ad');
     expect(ledgerStyles, 'Ledger must not retain the former low-contrast red').not.toContain('#e59a9a');
   });
