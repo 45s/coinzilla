@@ -50,13 +50,15 @@ export const scenario = defineScenario({
     input: RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT,
   },
   when: [{
-    type: "execute-production-runtime-scenario",
+    type: "submit-initial-buy-through-production-market-data",
     scenarioId: "RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001",
   }],
   then: {
-    decisionOutcome: "SUBMIT",
-    actionSide: "SELL",
-    actionQuantity: "7003",
+    action: {
+      side: "SELL",
+      price: "0.016017",
+      quantity: "7003",
+    },
     orders: [{
       side: "BUY",
       type: "LIMIT_MAKER",
@@ -72,13 +74,20 @@ export const scenario = defineScenario({
       executedQuantity: "0",
       status: "OPEN",
     }],
-    buyCommission: {
+    buyFill: {
       grossQuantity: "7000",
       commissionAmount: "7",
       commissionAsset: "LINEA",
     },
+    buySubmissionCallCount: 1,
+    sellSubmissionCallCount: 1,
+    brokerSubmissionCallCount: 2,
     sellSubmittedByBuyFillEvent: true,
     sellRemainedSingleAndUnrepricedAfterMarketTick: true,
+    userDataQueueDrained: true,
+    durableSellIntentRecorded: true,
+    sellReservationGatePassed: true,
+    stopFactAppended: false,
   },
   subcases: [],
   mustNot: [
@@ -87,7 +96,18 @@ export const scenario = defineScenario({
     "submit a real exchange order",
     "persist to a real account or durable operational store",
   ],
-  implementation: ["apps/harvester/test/scenarios/legacy-position-reducer/runtime-scenario.js"],
+  implementation: [
+    "apps/harvester/src/bootstrap/start-harvester.js",
+    "apps/harvester/src/shared/bootstrap/create-harvester-portfolio-context.js",
+    "apps/harvester/src/shared/bootstrap/start-harvester-runtime-contexts.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
+    "apps/harvester/src/use-cases/record-order-submission-intent.js",
+    "apps/harvester/src/use-cases/record-order-submission-outcome.js",
+  ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-linea-production-config-sell-001/execution.test.js",
     title: "RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001 executes the operator-maintained LPR configuration through HSR and submits its first SELL",
