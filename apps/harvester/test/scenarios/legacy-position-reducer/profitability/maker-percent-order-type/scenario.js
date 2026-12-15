@@ -91,23 +91,25 @@ export const scenario = defineScenario({
     inputKey: "sellDecisionInput",
     saveAs: "sellDecision",
   }],
-  then: Object.freeze([
-  Object.freeze({
-    stopState: "CLEAR",
-    decision: EXPECTED_SUBMIT_DECISION,
-    orderIntent: EXPECTED_ZERO_FEE_LIMIT_MAKER_ORDER_INTENT,
+  then: Object.freeze({
+    cases: Object.freeze([
+    Object.freeze({
+      stopState: "CLEAR",
+      decision: EXPECTED_SUBMIT_DECISION,
+      orderIntent: EXPECTED_ZERO_FEE_LIMIT_MAKER_ORDER_INTENT,
+    }),
+    Object.freeze({
+      stopState: "CLEAR",
+      decision: EXPECTED_SUBMIT_DECISION,
+      orderIntent: EXPECTED_QUOTE_FEE_ORDER_INTENT,
+    }),
+    Object.freeze({
+      stopState: "CLEAR",
+      decision: EXPECTED_SUBMIT_DECISION,
+      orderIntent: EXPECTED_QUOTE_FEE_MAKER_ROLE_ORDER_INTENT,
+    }),
+    ]),
   }),
-  Object.freeze({
-    stopState: "CLEAR",
-    decision: EXPECTED_SUBMIT_DECISION,
-    orderIntent: EXPECTED_QUOTE_FEE_ORDER_INTENT,
-  }),
-  Object.freeze({
-    stopState: "CLEAR",
-    decision: EXPECTED_SUBMIT_DECISION,
-    orderIntent: EXPECTED_QUOTE_FEE_MAKER_ROLE_ORDER_INTENT,
-  }),
-]),
   mustNot: [
     "submit a SELL when fee policy, profitability, cycle or exchange filters are invalid",
     "replace independently calculated allocation proceeds with gross order value",
