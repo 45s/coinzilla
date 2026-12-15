@@ -486,6 +486,26 @@ function createRuntimeScenarioWorkflowOptions({
   }
 }
 
+function calculateRuntimeScenarioBuyCommission({
+  buyQuantity,
+  buyCommissionPercent,
+}) {
+  const buyCommissionRate = percentageToRate({
+    percent: String(buyCommissionPercent),
+  })
+  const amount = multiplyDecimal({
+    left: buyQuantity,
+    right: buyCommissionRate,
+  })
+  return {
+    amount,
+    netQuantity: subtractDecimal({
+      left: buyQuantity,
+      right: amount,
+    }),
+  }
+}
+
 async function createRuntimeScenarioWorkflow({
   market,
   baseAsset,
@@ -501,16 +521,12 @@ async function createRuntimeScenarioWorkflow({
     left: buyPrice,
     right: buyQuantity,
   })
-  const buyCommissionRate = percentageToRate({
-    percent: String(buyCommissionPercent),
-  })
-  const buyCommissionAmount = multiplyDecimal({
-    left: buyQuantity,
-    right: buyCommissionRate,
-  })
-  const netBuyQuantity = subtractDecimal({
-    left: buyQuantity,
-    right: buyCommissionAmount,
+  const {
+    amount: buyCommissionAmount,
+    netQuantity: netBuyQuantity,
+  } = calculateRuntimeScenarioBuyCommission({
+    buyQuantity,
+    buyCommissionPercent,
   })
   const legacyInvested = String(pairConfig.legacyPosition.invested)
   const legacyQuantity = String(pairConfig.legacyPosition.quantity)
