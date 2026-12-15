@@ -129,7 +129,7 @@ function createEvaluator({
   })
 }
 
-test("submits one owned SELL only after the current market reaches the profitable plan price", async () => {
+test("submits one owned SELL at the higher market price while preserving the profitable plan floor", async () => {
   let submitted
   const evaluate = createEvaluator({
     sellDecision: createSellDecision({
