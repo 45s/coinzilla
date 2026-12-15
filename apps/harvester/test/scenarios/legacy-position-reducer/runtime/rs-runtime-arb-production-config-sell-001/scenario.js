@@ -43,12 +43,21 @@ export const scenario = defineScenario({
     actionSide: "SELL",
     actionQuantity: "100.9",
     orders: [{
+      side: "BUY",
+      price: "0.0983",
+      quantity: "100",
+    }, {
       side: "SELL",
       price: "0.5781",
       quantity: "100.9",
     }],
-    submittedOrderCount: 1,
-    reservationMatchesSubmittedOrder: true,
+    buyCommission: {
+      grossQuantity: "100",
+      commissionAmount: "0.1",
+      commissionAsset: "ARB",
+    },
+    sellSubmittedByBuyFillEvent: true,
+    sellRemainedSingleAndUnrepricedAfterMarketTick: true,
   },
   subcases: [],
   mustNot: [
@@ -69,5 +78,5 @@ export const scenario = defineScenario({
   readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
   inputSchema: RUNTIME_FIXTURE.inputSchema,
   input: RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT,
-  execution: { executorId: "recovery-seller.production-runtime" },
+  execution: { executorId: "recovery-seller.production-harvester-runtime" },
 })
