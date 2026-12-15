@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 
 import {
   DASHBOARD_NAVIGATION_ITEMS,
-  DASHBOARD_THEMES,
   getDashboardActiveLabel,
   getDashboardHistoryResource,
   getDashboardSecondaryNavigationItems,
@@ -60,7 +59,6 @@ export class AppComponent {
       page: this.activePage(),
     }),
   );
-  readonly themeOptions = DASHBOARD_THEMES;
   readonly theme = signal<DashboardTheme>('light');
   readonly activePage = signal<DashboardPage>('overview');
   readonly activeSection = signal<DashboardSection>('overview');
@@ -79,6 +77,10 @@ export class AppComponent {
     if (!isDashboardTheme(value)) return;
     this.theme.set(value);
     this.themePort.save(value);
+  }
+
+  toggleTheme(): void {
+    this.setTheme(this.theme() === 'light' ? 'dark' : 'light');
   }
 
   selectSection(section: DashboardSection): void {

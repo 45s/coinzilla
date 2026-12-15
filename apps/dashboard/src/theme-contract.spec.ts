@@ -48,3 +48,15 @@ describe('dashboard theme surface contract', () => {
     expect(ledgerStyles, 'Ledger must not retain the former low-contrast red').not.toContain('#e59a9a');
   });
 });
+
+
+describe('compact Ledger density contract', () => {
+  it('uses compact spacing for the header, storage, metrics, synchronization and tables', () => {
+    expect(ledgerStyles, 'The Ledger must use a compact vertical rhythm.').toContain('.ledger-page { gap: 8px; }');
+    expect(ledgerStyles, 'The source tabs must use compact height.').toContain('.ledger-tabs .ledger-tab { min-height: 30px;');
+    expect(ledgerStyles, 'The MongoDB storage heading must not reserve a tall panel header.').toContain('.storage-panel .panel-heading { min-height: 42px;');
+    expect(ledgerStyles, 'Summary cards must use compact padding.').toContain('.metrics-grid .metric-card { gap: 3px; padding: 8px 12px;');
+    expect(ledgerStyles, 'Synchronization account rows must use compact padding.').toContain('.sync-panel .account-row { padding: 6px 12px;');
+    expect(ledgerStyles, 'Ledger table cells must use compact padding.').toContain('.ledger-table th, .ledger-table td { padding: 6px 8px;');
+  });
+});

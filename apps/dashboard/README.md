@@ -20,7 +20,11 @@ The dashboard provides exactly two high-contrast themes: **Light** (default for 
 | Failure / loss | Red `#D71920` | Red `#FF5B5B` |
 | Warning / pending | Yellow `#8A6500` | Yellow `#FACC15` |
 
-Neutral component styling must use the shared CSS tokens. Status meaning must remain consistent across pages: green is positive/success, red is failure/loss, yellow is warning/pending, and blue is interactive/navigation. A stored legacy theme identifier falls back to Light; an explicit saved Dark choice is preserved.
+Neutral component styling must use the shared CSS tokens. Status meaning must remain consistent across pages: green is positive/success, red is failure/loss, yellow is warning/pending, and blue is interactive/navigation. A stored legacy theme identifier falls back to Light; an explicit saved Dark choice is preserved. The top-bar control is a compact one-click toggle that switches directly between Light and Dark; it is not a dropdown and retains the selected preference.
+
+### Compact Ledger layout
+
+Ledger uses a dense, full-width layout to keep market and position data visible with minimal scrolling. Page descriptions are not repeated, storage health and collection presence use compact status rows, execution counters share one horizontal strip, synchronization accounts use tight rows, and table cells use reduced padding while preserving all source values, diagnostics, semantic colors and mobile horizontal scrolling. The top-bar Light/Dark control is a direct one-click toggle.
 
 ### Markets theme contract
 

@@ -62,14 +62,17 @@
           <span class="demo-pill persisted-pill"><span></span> READ ONLY</span>
           <span class="environment-pill">HARVESTER</span>
         }
-        <label class="theme-picker">
-          <span class="visually-hidden">Dashboard theme</span>
-          <select aria-label="Dashboard theme" [value]="theme()" (change)="setTheme($any($event.target).value)">
-            @for (option of themeOptions; track option.value) {
-              <option [value]="option.value">{{ option.label }}</option>
-            }
-          </select>
-        </label>
+        <button
+          type="button"
+          class="theme-toggle"
+          [attr.aria-label]="theme() === 'light' ? 'Switch to Dark theme' : 'Switch to Light theme'"
+          [attr.title]="theme() === 'light' ? 'Switch to Dark theme' : 'Switch to Light theme'"
+          [attr.aria-pressed]="theme() === 'dark'"
+          (click)="toggleTheme()"
+        >
+          <span aria-hidden="true">{{ theme() === 'light' ? '☾' : '☀' }}</span>
+          <span>{{ theme() === 'light' ? 'Dark' : 'Light' }}</span>
+        </button>
         <button class="avatar" type="button" disabled aria-label="User profile unavailable">CZ</button>
       </div>
     </header>
