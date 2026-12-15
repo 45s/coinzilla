@@ -851,7 +851,7 @@ test("fails closed when a terminal SELL has no registered LPR ownership", async 
     "A terminal SELL without registered LPR ownership must not reconcile legacy accounting.")
   assert.equal(
     result.errors[0].code,
-    LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.ORDER_OWNERSHIP_MISSING,
+    LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
   )
   assert.equal(result.errors[0].context.clientOrderId, context.terminalOrder.clientOrderId,
     "The ownership error must retain the exact terminal client-order identity.")
