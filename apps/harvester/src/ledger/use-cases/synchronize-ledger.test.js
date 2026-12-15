@@ -11,8 +11,9 @@ const scope = Object.freeze({
   }),
 })
 
-function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true } = {}) {
+function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true, failStatusWriteAt } = {}) {
   const savedStatuses = []
+  let statusWriteCount = 0
   const logEntries = []
   const logger = {
     info: (entry) => logEntries.push({
@@ -35,6 +36,10 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true 
       return { inserted }
     },
     saveSyncStatus: async (input) => {
+      statusWriteCount += 1
+      if (statusWriteCount === failStatusWriteAt) {
+        throw new Error("progress status store unavailable")
+      }
       savedStatuses.push(input)
       return input.status
     },
@@ -447,4 +452,36 @@ it("persists per-market progress and preserves the last successful synchronizati
   assert.equal(progress.status.lastExecutedAt, 1_800_000_000_000)
   assert.equal(completed.lastSuccessfulSyncAt, completed.completedAt,
     "A successful run must advance the durable last-success timestamp.")
+})
+
+
+it("does not abort broker-history synchronization when a progress-status write fails", async () => {
+  let historySynchronizationContinued = false
+  const dependencies = createDependencies({
+    failStatusWriteAt: 2,
+    synchronizeAccountHistoryUseCase: async ({ onProgress }) => {
+      await onProgress?.({
+        currentMarket: "DOGEUSDT",
+        marketsAttempted: ["DOGEUSDT"],
+      })
+      historySynchronizationContinued = true
+      return {
+        ok: true,
+        data: {
+          marketsAttempted: ["DOGEUSDT"],
+          marketsQueried: ["DOGEUSDT"],
+          marketsFailed: [],
+        },
+      }
+    },
+  })
+
+  const result = await dependencies.service.synchronize(createSyncInput())
+
+  assert.equal(historySynchronizationContinued, true,
+    "A non-authoritative progress snapshot failure must not abort exchange-history retrieval.")
+  assert.equal(result.status, "completed",
+    "Successful exchange-history retrieval and final status persistence must complete despite a failed intermediate progress write.")
+  assert.equal(dependencies.savedStatuses.at(-1).status.status, "completed",
+    "The final synchronization status must remain durably available.")
 })
