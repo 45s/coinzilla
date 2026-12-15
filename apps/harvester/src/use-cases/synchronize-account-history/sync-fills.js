@@ -277,7 +277,7 @@ async function fetchFillHistoryForOrder({
       fromId,
       lastTradeId,
     })
-    lastTradeId = page.lastTradeId
+    ({ lastTradeId } = page)
     if (page.pageLength < limit) {
       return
     }
