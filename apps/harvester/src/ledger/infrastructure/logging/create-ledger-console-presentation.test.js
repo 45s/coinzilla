@@ -47,7 +47,7 @@ test("shows failed markets and safe provider causes for Ledger history synchroni
     message: "Ledger history synchronization failed",
     durationMs: 13_380,
     currentMarket: "DOGEUSDT",
-    marketsFailed: ["ZROUSDT", "DOGEUSDT"],
+    marketsFailed: ["ZROUSDT", null, "DOGEUSDT"],
     errorCode: "DB_PROVIDER_OPERATION_FAILED",
     errorName: "DatabaseProviderError",
     causeChain: [
@@ -122,4 +122,23 @@ test("passes through non-Ledger and non-object records unchanged", () => {
 
   assert.equal(nullRecord.fingerprint, "null-record")
   assert.equal(arrayRecord.fingerprint, "array-record")
+})
+
+
+test("preserves safe string provider cause codes", () => {
+  const record = present({
+    message: "Ledger history synchronization failed",
+    causeChain: [
+      {
+        name: "DatabaseProviderError",
+        code: "DB_PROVIDER_OPERATION_FAILED",
+      },
+      {
+        name: "MongoServerError",
+        code: "E11000",
+      },
+    ],
+  })
+
+  assert.equal(record.summary.details.cause, "MongoServerError/E11000")
 })
