@@ -102,7 +102,7 @@ async function resolveOrderHistoryCursor({ repositories, providerIdentity, envir
     environment,
     symbol,
   })
-  if (cursor.reconciliationVersion !== RECONCILIATION_VERSION) {
+  if (!Number.isSafeInteger(cursor.reconciliationVersion) || cursor.reconciliationVersion < RECONCILIATION_VERSION) {
     await repositories.cursorRepository.beginHistoryReconciliation({
       providerIdentity,
       environment,
@@ -223,6 +223,7 @@ async function persistOrderPage({
   sleep,
 }) {
   for (const [index, order] of orders.entries()) {
+    state.currentHistoryType = "orders"
     state.currentOperation = "ORDER_RECORD_PERSIST"
     state.currentRecordIndex = index + 1
     state.currentBrokerOrderId = order.brokerOrderId
@@ -322,7 +323,9 @@ async function persistAndAdvanceOrderPage({
   return lastOrderId
 }
 
-async function markFullReconciliationComplete({ repositories, providerIdentity, environment, symbol, now }) {
+async function markFullReconciliationComplete({ repositories, providerIdentity, environment, symbol, now, state }) {
+  state.currentHistoryType = "orders"
+  state.currentOperation = "ORDER_RECONCILIATION_MARK"
   await repositories.cursorRepository.markHistoryReconciled({
     providerIdentity,
     environment,
@@ -399,6 +402,7 @@ async function fetchOrderHistoryForMarket({
         environment,
         symbol,
         now,
+        state,
       })
       return
     }
