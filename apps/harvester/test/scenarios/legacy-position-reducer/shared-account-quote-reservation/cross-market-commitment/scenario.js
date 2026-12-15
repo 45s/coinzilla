@@ -23,12 +23,28 @@ export const recoverySellerSharedQuoteReservationScenario = defineScenario({
   layer: "APPLICATION",
   configFields: [],
   covers: {
-    rules: [],
-    decisions: [],
-    states: [],
-    transitions: [],
-    invariants: [],
-  },
+      rules: [
+        "RS_ACCOUNT_QUOTE_RESERVATION",
+        "RS_BUY_BUDGET_LIMIT",
+        "RS_STRATEGY_OWNERSHIP_ISOLATION",
+        "RS_NO_CROSS_SUBSIDY",
+      ],
+      decisions: [
+        "RS_ACCOUNT_ALLOCATION",
+        "RS_BUY_ELIGIBILITY",
+      ],
+      states: [
+        "ACCUMULATING",
+      ],
+      transitions: [
+      ],
+      invariants: [
+        "RS_STABLE_OWNERSHIP",
+        "RS_RESERVATION_CONSERVATION",
+        "RS_NO_CROSS_SUBSIDY",
+        "RS_CUSTODY_CONSERVATION",
+      ],
+    },
   given: {
     input: {
       quoteFreeBalance: "150",

@@ -589,11 +589,11 @@ const exchangeFilterScenario = {
   layer: "DOMAIN",
   configFields: ["RS_PAIR.minProfit", "RS_PAIR.makerPercent", "RS_PAIR.takerPercent"],
   covers: {
-    rules: [],
+    rules: ["RS_SELL_SUPPORTED_EXCHANGE_FILTERS_MUST_PASS"],
     decisions: ["RS_SELL_PLAN"],
     states: ["ACCUMULATING"],
     transitions: [],
-    invariants: [],
+    invariants: ["RS_STOP_INVESTMENT_ONLY"],
   },
   given: {
     input: {
@@ -660,11 +660,11 @@ const missingFilterScenario = {
   layer: "DOMAIN",
   configFields: ["RS_PAIR.minProfit", "RS_PAIR.makerPercent", "RS_PAIR.takerPercent"],
   covers: {
-    rules: [],
+    rules: ["RS_SELL_REQUIRED_TRADING_RULES_METADATA_REQUIRED"],
     decisions: ["RS_SELL_PLAN"],
     states: ["ACCUMULATING"],
     transitions: [],
-    invariants: [],
+    invariants: ["RS_STOP_INVESTMENT_ONLY"],
   },
   given: {
     input: {

@@ -31,12 +31,21 @@ export const legacyPositionReducerSharedMarketVolatilityScenario = defineScenari
   layer: "APPLICATION",
   configFields: ["RS_PAIR.enableVolatilityProtection"],
   covers: {
-    rules: [],
-    decisions: [],
-    states: [],
-    transitions: [],
-    invariants: [],
-  },
+      rules: [
+        "RS_SHARED_MARKET_VOLATILITY_CONFIGURATION_MUST_AGREE",
+      ],
+      decisions: [
+        "RS_BUY_ELIGIBILITY",
+        "RS_SELL_ELIGIBILITY",
+      ],
+      states: [
+      ],
+      transitions: [
+      ],
+      invariants: [
+        "RS_STABLE_OWNERSHIP",
+      ],
+    },
   given: {
     input: {
       marketSymbol: "BTCUSDT",
