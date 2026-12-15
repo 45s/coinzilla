@@ -238,6 +238,9 @@ async function listExecutions({ database, scope, marketId, direction = "desc", l
       sort: [{
         field: "executedAt",
         direction,
+      }, {
+        field: "id",
+        direction,
       }],
       limit,
       offset,

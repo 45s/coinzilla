@@ -6,7 +6,7 @@ The Ledger is a read-side accounting projection owned by Harvester. Canonical co
 
 A market projection is calculated from fills for exactly one canonical market and one provider instance/account. Persisted executions and synchronization state must additionally be isolated by trading environment. The canonical execution identity is the broker trade/execution ID scoped by environment, provider type, provider instance, account and market. Client order IDs are correlation data, not execution identity.
 
-Fills are processed by exchange execution timestamp, with canonical fill ID as a deterministic tie-breaker. Missing execution timestamps, duplicate execution IDs, mixed account provenance, unknown commission status, and market mismatches fail closed.
+Fills are processed by exchange execution timestamp. For Binance, executions sharing one millisecond are ordered by numeric broker `tradeId` using integer comparison, never lexicographic string order. Other providers use stable canonical fill identity when no authoritative execution sequence is available. If the provider facts do not establish a valid order, the projection remains unavailable rather than guessing. Missing execution timestamps, duplicate execution IDs, mixed account provenance, unknown commission status, and market mismatches fail closed.
 
 ## Accounting method
 

@@ -235,3 +235,41 @@ it("persists and retrieves the latest synchronization status for one account sco
 
   assert.deepEqual(result, status, "The latest synchronization outcome must survive repository reads for the same account and environment.")
 })
+
+
+it("adds a stable canonical-ID tie-breaker to same-timestamp execution pages", async () => {
+  const database = createFakeDatabase()
+  const originalReadMany = database.readMany.bind(database)
+  let observedSort
+  database.readMany = async (input) => {
+    observedSort = input.query.sort
+    return originalReadMany(input)
+  }
+  const repository = createLedgerExecutionRepository({ database })
+  await repository.upsertExecution({
+    fill: createFill({ tradeId: "10" }),
+    environment: "testnet",
+  })
+  await repository.upsertExecution({
+    fill: createFill({ tradeId: "9" }),
+    environment: "testnet",
+  })
+
+  await repository.listExecutions({
+    scope,
+    direction: "asc",
+    limit: 1,
+    offset: 0,
+  })
+
+  assert.deepEqual(observedSort, [
+    {
+      field: "executedAt",
+      direction: "asc",
+    },
+    {
+      field: "id",
+      direction: "asc",
+    },
+  ], "Paginated equal-timestamp records must use a stable canonical-ID secondary sort so page boundaries cannot skip or repeat executions.")
+})

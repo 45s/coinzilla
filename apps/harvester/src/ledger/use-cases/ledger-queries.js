@@ -16,6 +16,8 @@ import { assertLedgerExecutionQueryRepository } from "../application/ports/ledge
 
 const EXECUTION_PAGE_SIZE = 10_000
 const DEFAULT_HISTORY_LIMIT = 100
+const LEDGER_FAILURE_LOG_INTERVAL_MS = 60_000
+const MAX_RETAINED_LEDGER_FAILURES = 1_000
 
 function describeLedgerQueryErrorChain(error) {
   const pending = [error]
@@ -62,20 +64,154 @@ function createAccountingFailureDetails(error) {
   }
 }
 
-function logLedgerQueryFailure({ logger, level = "error", message, scope, market, error } = {}) {
+function createLedgerMarketFailureKey({ scope, market } = {}) {
+  return JSON.stringify([
+    scope?.environment ?? null,
+    scope?.providerIdentity?.providerType ?? null,
+    scope?.providerIdentity?.providerInstanceId ?? null,
+    scope?.providerIdentity?.accountId ?? null,
+    market?.id ?? null,
+  ])
+}
+
+function createLedgerFailureKey({ scope, market, errorCode, error } = {}) {
+  return JSON.stringify([
+    createLedgerMarketFailureKey({
+      scope,
+      market,
+    }),
+    errorCode,
+    error?.context?.executionId ?? error?.context?.tradeId ?? null,
+  ])
+}
+
+function reportRateLimitedLedgerFailure({
+  logger,
+  entry,
+  scope,
+  market,
+  error,
+  failureLogState,
+  now,
+} = {}) {
+  const { errorCode } = entry
+  const key = createLedgerFailureKey({
+    scope,
+    market,
+    errorCode,
+    error,
+  })
+  const timestamp = now()
+  const previous = failureLogState.get(key)
+  if (
+    previous &&
+    previous.errorCode === errorCode &&
+    timestamp - previous.lastLoggedAt < LEDGER_FAILURE_LOG_INTERVAL_MS
+  ) {
+    previous.suppressedCount += 1
+    return
+  }
+  if (previous?.suppressedCount > 0) {
+    entry.suppressedCount = previous.suppressedCount
+  }
+  logger?.error?.(entry)
+  failureLogState.set(key, {
+    errorCode,
+    lastLoggedAt: timestamp,
+    suppressedCount: 0,
+    marketKey: createLedgerMarketFailureKey({
+      scope,
+      market,
+    }),
+  })
+  if (failureLogState.size > MAX_RETAINED_LEDGER_FAILURES) {
+    failureLogState.delete(failureLogState.keys().next().value)
+  }
+}
+
+function logLedgerQueryRecovery({ logger, scope, market, failureLogState } = {}) {
   try {
-    logger?.[level]?.({
-      message,
+    const marketKey = createLedgerMarketFailureKey({
+      scope,
+      market,
+    })
+    const recoveredFailures = []
+    for (const [key, state] of failureLogState) {
+      if (state.marketKey === marketKey) {
+        recoveredFailures.push(state)
+        failureLogState.delete(key)
+      }
+    }
+    if (recoveredFailures.length === 0) {
+      return
+    }
+    const previousErrorCodes = [...new Set(recoveredFailures.map((state) => state.errorCode))].slice(0, 8)
+    let suppressedCount = 0
+    for (const failure of recoveredFailures) {
+      suppressedCount += failure.suppressedCount
+    }
+    logger?.info?.({
+      message: "Ledger market accounting projection recovered",
       component: "ledger-query",
       environment: scope?.environment,
       ...scope?.providerIdentity,
       marketId: market?.id,
       symbol: market?.symbol,
-      errorName: error?.name ?? "Error",
-      errorCode: error?.code ?? "LEDGER_QUERY_FAILED",
-      causeChain: describeLedgerQueryErrorChain(error),
-      ...createAccountingFailureDetails(error),
+      previousErrorCode: previousErrorCodes[0],
+      previousErrorCodes,
+      suppressedCount,
     })
+  } catch {
+    // Recovery diagnostics must not interrupt Dashboard queries.
+  }
+}
+
+function createLedgerQueryFailureEntry({ message, scope, market, error } = {}) {
+  return {
+    message,
+    component: "ledger-query",
+    environment: scope?.environment,
+    ...scope?.providerIdentity,
+    marketId: market?.id,
+    symbol: market?.symbol,
+    errorName: error?.name ?? "Error",
+    errorCode: error?.code ?? "LEDGER_QUERY_FAILED",
+    causeChain: describeLedgerQueryErrorChain(error),
+    ...createAccountingFailureDetails(error),
+  }
+}
+
+function logLedgerQueryFailure({
+  logger,
+  level = "error",
+  message,
+  scope,
+  market,
+  error,
+  failureLogState,
+  now = Date.now,
+} = {}) {
+  try {
+    const entry = createLedgerQueryFailureEntry({
+      message,
+      scope,
+      market,
+      error,
+    })
+    const shouldRateLimit = level === "error" && failureLogState instanceof Map
+    if (shouldRateLimit) {
+      reportRateLimitedLedgerFailure({
+        logger,
+        entry,
+        scope,
+        market,
+        error,
+        failureLogState,
+        now,
+      })
+      return
+    }
+    logger?.[level]?.(entry)
   } catch {
     // Read-model diagnostics must not interrupt Dashboard queries.
   }
@@ -185,12 +321,15 @@ function createExecutionCounts(records) {
 }
 
 function createUnavailableSummary({ record, records, scope, error } = {}) {
+  const market = record?.market && typeof record.market === "object"
+    ? record.market
+    : {}
   return Object.freeze({
     ...createScopeMetadata(scope),
-    marketId: record.marketId,
-    symbol: record.market.symbol,
-    baseAssetCode: record.market.baseAsset.code,
-    quoteAssetCode: record.market.quoteAsset.code,
+    marketId: typeof record?.marketId === "string" ? record.marketId : null,
+    symbol: typeof market.symbol === "string" ? market.symbol : null,
+    baseAssetCode: typeof market.baseAsset?.code === "string" ? market.baseAsset.code : null,
+    quoteAssetCode: typeof market.quoteAsset?.code === "string" ? market.quoteAsset.code : null,
     accountingStatus: "unavailable",
     ...createExecutionCounts(records),
     errorCode: error?.code ?? "LEDGER_ACCOUNTING_UNAVAILABLE",
@@ -273,13 +412,19 @@ function createMarketPosition({ scope, market, summary, valuation } = {}) {
   })
 }
 
-function createUnavailableMarketProjection({ firstRecord, records, scope, market, error, logger } = {}) {
+function createUnavailableMarketProjection({ firstRecord, records, scope, market, error, logger, failureLogState, now } = {}) {
+  const diagnosticMarket = market ?? {
+    id: firstRecord?.marketId,
+    symbol: firstRecord?.market?.symbol,
+  }
   logLedgerQueryFailure({
     logger,
     message: "Ledger market accounting projection is unavailable",
     scope,
-    market,
+    market: diagnosticMarket,
     error,
+    failureLogState,
+    now,
   })
   return {
     marketSummary: createUnavailableSummary({
@@ -292,14 +437,15 @@ function createUnavailableMarketProjection({ firstRecord, records, scope, market
   }
 }
 
-async function createMarketProjection({ records, scope, currentPriceReader, logger } = {}) {
+async function createMarketProjection({ records, scope, currentPriceReader, logger, failureLogState, now } = {}) {
   const [firstRecord] = records
-  const market = createMarket(firstRecord.market)
-  const fills = records.map((record) => createFill({
-    record,
-    market,
-  }))
+  let market
   try {
+    market = createMarket(firstRecord.market)
+    const fills = records.map((record) => createFill({
+      record,
+      market,
+    }))
     const summary = calculateMarketLedger({
       market,
       fills,
@@ -309,6 +455,12 @@ async function createMarketProjection({ records, scope, currentPriceReader, logg
       scope,
       market,
       summary,
+    })
+    logLedgerQueryRecovery({
+      logger,
+      scope,
+      market,
+      failureLogState,
     })
     if (!summary.hasActivePosition) {
       return {
@@ -340,6 +492,8 @@ async function createMarketProjection({ records, scope, currentPriceReader, logg
       market,
       error,
       logger,
+      failureLogState,
+      now,
     })
   }
 }
@@ -353,7 +507,7 @@ async function listRecentExecutions({ executionRepository, scope, historyLimit }
   })
 }
 
-async function createAccountSnapshot({ account, executionRepository, currentPriceReader, historyLimit, logger } = {}) {
+async function createAccountSnapshot({ account, executionRepository, currentPriceReader, historyLimit, logger, failureLogState, now } = {}) {
   const scope = {
     environment: account.environment,
     providerIdentity: account.providerIdentity,
@@ -377,6 +531,8 @@ async function createAccountSnapshot({ account, executionRepository, currentPric
       scope,
       currentPriceReader,
       logger,
+      failureLogState,
+      now,
     })))
   return {
     executions: recentExecutions,
@@ -390,8 +546,12 @@ async function createAccountSnapshot({ account, executionRepository, currentPric
   }
 }
 
-export function createLedgerQueries({ executionRepository, currentPriceReader, logger = defaultLogger } = {}) {
+export function createLedgerQueries({ executionRepository, currentPriceReader, logger = defaultLogger, now = Date.now } = {}) {
   assertLedgerExecutionQueryRepository({ repository: executionRepository })
+  if (typeof now !== "function") {
+    throw new TypeError("Ledger query clock must be a function")
+  }
+  const failureLogState = new Map()
   return Object.freeze({
     async getSnapshot({ accounts, historyLimit = DEFAULT_HISTORY_LIMIT } = {}) {
       if (!Array.isArray(accounts)) {
@@ -407,6 +567,8 @@ export function createLedgerQueries({ executionRepository, currentPriceReader, l
           currentPriceReader,
           historyLimit,
           logger,
+          failureLogState,
+          now,
         })))
       return Object.freeze({
         marketSummaries: Object.freeze(snapshots.flatMap((snapshot) => snapshot.marketSummaries)),

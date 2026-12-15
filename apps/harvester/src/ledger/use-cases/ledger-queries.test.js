@@ -27,6 +27,17 @@ const market = {
   },
 }
 
+const otherMarket = {
+  id: "binance:ADAUSDT",
+  venue: "binance",
+  symbol: "ADAUSDT",
+  baseAsset: {
+    id: "asset:ADA",
+    code: "ADA",
+  },
+  quoteAsset: market.quoteAsset,
+}
+
 function makeExecution({
   tradeId,
   side,
@@ -34,6 +45,7 @@ function makeExecution({
   quoteQuantity,
   executedAt,
   commissionStatus = "COMPLETE",
+  executionMarket = market,
 } = {}) {
   return {
     id: ["execution-", tradeId].join(""),
@@ -41,19 +53,19 @@ function makeExecution({
     providerType: account.providerIdentity.providerType,
     providerInstanceId: account.providerIdentity.providerInstanceId,
     accountId: account.providerIdentity.accountId,
-    marketId: market.id,
-    market,
+    marketId: executionMarket.id,
+    market: executionMarket,
     tradeId,
     brokerOrderId: ["order-", tradeId].join(""),
     clientOrderId: ["client-", tradeId].join(""),
     side,
     price: {
       amount: "10",
-      asset: market.quoteAsset,
+      asset: executionMarket.quoteAsset,
     },
     quantity: {
       amount: quantity,
-      asset: market.baseAsset,
+      asset: executionMarket.baseAsset,
     },
     quoteQuantity: {
       amount: quoteQuantity,
@@ -93,6 +105,29 @@ function createExecutionRepository(records) {
         runId: "run-1",
         status: "completed",
       }
+    },
+  }
+}
+
+function createLedgerFailureTestLogger(logEntries) {
+  return {
+    error(entry) {
+      logEntries.push({
+        level: "error",
+        ...entry,
+      })
+    },
+    info(entry) {
+      logEntries.push({
+        level: "info",
+        ...entry,
+      })
+    },
+    warn(entry) {
+      logEntries.push({
+        level: "warn",
+        ...entry,
+      })
     },
   }
 }
@@ -305,4 +340,84 @@ it("logs the exact persisted execution when Ledger accounting rejects an invento
     "The diagnostic must classify the failed accounting invariant without exposing raw database data.")
   assert.equal(snapshot.marketSummaries[0].accountingStatus, "unavailable",
     "A rejected inventory shortfall must never be reported as a valid market position.")
+})
+
+it("keeps one malformed market unavailable without blocking valid markets in the same account snapshot", async () => {
+  const repository = createExecutionRepository([
+    makeExecution({
+      tradeId: "invalid",
+      side: "BUY",
+      quantity: "1",
+      quoteQuantity: "10",
+      executedAt: 1,
+      commissionStatus: "INVALID",
+    }),
+    makeExecution({
+      tradeId: "valid",
+      side: "BUY",
+      quantity: "2",
+      quoteQuantity: "20",
+      executedAt: 2,
+      executionMarket: otherMarket,
+    }),
+  ])
+
+  const snapshot = await createLedgerQueries({
+    executionRepository: repository,
+  }).getSnapshot({
+    accounts: [account],
+  })
+
+  const invalidSummary = snapshot.marketSummaries.find((summary) => summary.symbol === "DOGEUSDT")
+  const validSummary = snapshot.marketSummaries.find((summary) => summary.symbol === "ADAUSDT")
+  assert.equal(invalidSummary.accountingStatus, "unavailable", "Malformed DOGE execution facts must remain unavailable.")
+  assert.equal(validSummary.accountingStatus, "available", "A malformed DOGE record must not prevent independent ADA accounting.")
+  assert.equal(validSummary.remainingQuantity, "2", "The valid market must retain its exact independently reconstructed inventory.")
+  assert.deepEqual(snapshot.positions.map((position) => position.symbol), ["ADAUSDT"], "Only the independently verified market may appear as an active position.")
+})
+
+it("rate-limits repeated market accounting failures and emits a recovery signal", async () => {
+  const records = [
+    makeExecution({
+      tradeId: "invalid",
+      side: "BUY",
+      quantity: "1",
+      quoteQuantity: "10",
+      executedAt: 1,
+      commissionStatus: "INVALID",
+    }),
+  ]
+  const logEntries = []
+  let currentTime = 1_000
+  const repository = createExecutionRepository(records)
+  const queries = createLedgerQueries({
+    executionRepository: repository,
+    logger: createLedgerFailureTestLogger(logEntries),
+    now: () => currentTime,
+  })
+
+  const firstSnapshot = await queries.getSnapshot({ accounts: [account] })
+  const secondSnapshot = await queries.getSnapshot({ accounts: [account] })
+  assert.equal(firstSnapshot.marketSummaries[0].accountingStatus, "unavailable")
+  assert.equal(secondSnapshot.marketSummaries[0].accountingStatus, "unavailable")
+  assert.equal(logEntries.filter((entry) => entry.level === "error").length, 1, "Repeated reads must retain the unavailable result without repeating identical error logs.")
+
+  currentTime += 60_001
+  await queries.getSnapshot({ accounts: [account] })
+  const errorEntries = logEntries.filter((entry) => entry.level === "error")
+  assert.equal(errorEntries.length, 2, "A continuing failure must be reported again after the rate-limit window.")
+  assert.equal(errorEntries[1].suppressedCount, 1, "The next report must disclose how many identical failures were suppressed.")
+
+  records[0] = makeExecution({
+    tradeId: "valid",
+    side: "BUY",
+    quantity: "1",
+    quoteQuantity: "10",
+    executedAt: 2,
+  })
+  const recoveredSnapshot = await queries.getSnapshot({ accounts: [account] })
+  assert.equal(recoveredSnapshot.marketSummaries[0].accountingStatus, "available")
+  const recoveryEntry = logEntries.find((entry) => entry.message === "Ledger market accounting projection recovered")
+  assert.equal(recoveryEntry.previousErrorCode, "LEDGER_QUERY_FAILED")
+  assert.equal(recoveryEntry.marketId, market.id, "Recovery must be scoped to the affected market.")
 })

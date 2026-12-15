@@ -34,6 +34,7 @@ function makeFill({
   quoteQuantity,
   commissions = [],
   accountId = "account-testnet",
+  executedAt,
 } = {}) {
   const price = divideDecimal({
     left: quoteQuantity,
@@ -61,7 +62,7 @@ function makeFill({
       amount: quoteQuantity,
       asset: quoteAsset,
     }),
-    executedAt: Number(tradeId.replace("trade-", "")),
+    executedAt: executedAt ?? Number(tradeId.replace("trade-", "")),
     commissions,
     commissionStatus: "COMPLETE",
   })
@@ -366,5 +367,55 @@ it("rejects duplicate canonical execution identities instead of double counting 
     calculateDuplicateExecution,
     /duplicate execution identity/,
     "A repeated broker execution must not be counted twice in a market projection.",
+  )
+})
+
+
+it("orders same-timestamp Binance executions by numeric trade ID rather than lexical fill ID", () => {
+  const summary = calculateMarketLedger({
+    market,
+    fills: [
+      makeFill({
+        tradeId: "9",
+        quantity: "1",
+        quoteQuantity: "10",
+        executedAt: 100,
+      }),
+      makeFill({
+        tradeId: "10",
+        side: "SELL",
+        quantity: "1",
+        quoteQuantity: "12",
+        executedAt: 100,
+      }),
+    ],
+  })
+
+  assert.equal(summary.remainingQuantity, "0", "A same-millisecond BUY trade 9 must precede SELL trade 10 according to Binance's numeric execution sequence.")
+  assert.equal(summary.realizedProfitLoss, "2", "Same-timestamp numeric execution ordering must preserve the valid realized profit.")
+})
+
+it("rejects a same-timestamp SELL whose numeric Binance trade ID precedes the BUY", () => {
+  assert.throws(
+    () => calculateMarketLedger({
+      market,
+      fills: [
+        makeFill({
+          tradeId: "10",
+          quantity: "1",
+          quoteQuantity: "10",
+          executedAt: 100,
+        }),
+        makeFill({
+          tradeId: "9",
+          side: "SELL",
+          quantity: "1",
+          quoteQuantity: "12",
+          executedAt: 100,
+        }),
+      ],
+    }),
+    /exceeds remaining inventory/,
+    "A lexically later BUY must not be moved ahead of an earlier numeric SELL when both share the same exchange millisecond.",
   )
 })

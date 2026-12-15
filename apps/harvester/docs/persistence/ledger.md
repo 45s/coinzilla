@@ -57,6 +57,10 @@ Market summaries and positions are projections calculated from persisted executi
 
 Current-price valuation for persisted MongoDB positions remains unavailable until a trusted spot-price read model is wired into the Ledger query boundary. The separate Binance tab reads a current Binance Spot ticker through the connected provider and does not enrich or substitute values in MongoDB positions.
 
+Identical market-accounting failures are rate-limited to one error per 60 seconds per account, market, error classification and execution identity. The projection remains unavailable on every failed request; only repeated log emission is suppressed. The next report includes the suppressed count, and a later successful projection emits an explicit recovery log and clears the failure state. This keeps five-second read polling from flooding logs without hiding accounting failures or recovery.
+
+For stable pagination, persisted execution pages are ordered by exchange execution timestamp and then canonical record ID. The accounting projection subsequently orders same-millisecond Binance executions by numeric broker tradeId using integer comparison; it must never use lexicographic ordering of numeric trade IDs. A malformed or contradictory execution makes only its own market projection unavailable. It must not abort independent market projections or create a balance from incomplete facts.
+
 ## API
 
 - `GET /api/v1/trading/ledger` — summaries, positions and recent executions.
