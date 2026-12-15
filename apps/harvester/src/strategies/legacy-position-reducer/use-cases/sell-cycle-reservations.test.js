@@ -122,4 +122,34 @@ test("exposes durable reservation lookups and remaining allocation through the p
     "0.6",
     "The public API must report remaining legacy allocation after proportional recovery allocation.",
   )
+  const snapshot = {
+    activeOrders: [order],
+    cycleState: {
+      cycleId: ownership.cycleId,
+      positionId: ownership.positionId,
+      sellOrderIdentity: {
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      },
+    },
+    planInput: {
+      verifiedUnreservedLegacyQuantity: "49",
+    },
+  }
+  assert.equal(
+    api.getSellPlanPreviewInput({ snapshot }).verifiedUnreservedLegacyQuantity,
+    "49.6",
+    "The public API must expose a read-only preview with its own active SELL reservation restored.",
+  )
+  assert.equal(
+    operations.getRemainingReservedLegacySellQuantityForMarket({
+      marketId: order.market.id,
+      activeOrders: [{
+        ...order,
+        ownership,
+      }],
+    }),
+    "0.6",
+    "The market projection must aggregate only the remaining owned legacy allocation.",
+  )
 })
