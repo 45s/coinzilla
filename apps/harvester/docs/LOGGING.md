@@ -71,13 +71,12 @@ market `symbol`, affected `clientOrderId`, and stable `errorCode`. Those fields
 participate in the console duplicate fingerprint, so different validation
 fields or affected orders are not collapsed into one repeated-entry summary;
 exact repeats for the same field/order remain compacted with their repeat count.
-Ledger read-side failures have compact, bounded console summaries. A market-accounting
-failure shows its symbol, stable error code, broker trade ID, side, exact inventory
-debit and exact remaining inventory; this makes an oversell invariant failure
-actionable without dumping the full execution record. A history-sync failure
-shows elapsed time, failed markets, stable error code and the safe native cause
-name/code when available. Full execution identities, nested cause details and
-other structured context remain in the DEBUG/TRACE session files.
+Ledger-specific console summaries are owned by `src/ledger/infrastructure/logging/`
+and injected by the Harvester composition root. The shared infrastructure
+formatter remains domain-neutral. Ledger accounting summaries show the offending
+trade and exact inventory facts; synchronization summaries show failed markets
+and safe provider cause codes. Full execution identities and nested diagnostic
+context remain in the DEBUG/TRACE session files.
 
 The recovery SELL cancellation summary is rendered as `04:30:15 🟡 CG recovery SELL cancellation requested:
 DOGEUSDT, reason BUY_FILLED_RECALCULATE_RECOVERY_SELL`, with the redundant
