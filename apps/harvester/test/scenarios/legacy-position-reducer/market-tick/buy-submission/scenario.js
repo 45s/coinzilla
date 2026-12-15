@@ -11,12 +11,26 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   layer: "APPLICATION",
   configFields: [],
   covers: {
-    rules: [],
-    decisions: [],
-    states: [],
-    transitions: [],
-    invariants: [],
-  },
+      rules: [
+        "RS_BUY_INTENT_CONTRACT",
+        "RS_BUY_READINESS_REQUIRED",
+        "RS_BUY_ACTIVE_ORDER_GATE",
+        "RS_BUY_BUDGET_LIMIT",
+      ],
+      decisions: [
+        "RS_BUY_ELIGIBILITY",
+        "RS_ORDER_LIFECYCLE",
+      ],
+      states: [
+        "ACCUMULATING",
+      ],
+      transitions: [
+      ],
+      invariants: [
+        "RS_STABLE_OWNERSHIP",
+        "RS_RESERVATION_CONSERVATION",
+      ],
+    },
 
   given: {
     businessSituation: "The configured ARBUSDT Recovery Seller market is loaded; no market event or order exists yet.",

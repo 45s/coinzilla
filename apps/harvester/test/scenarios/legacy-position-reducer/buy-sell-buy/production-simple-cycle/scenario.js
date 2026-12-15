@@ -5,15 +5,17 @@ const testTitle = "RS-005-016 executes the configured Legacy Position Reducer BU
 
 const simpleCycleInput = Object.freeze({
   initialBuyPrice: "0.5",
-  sellPrice: "0.6",
+  sellMarketPrice: "0.55",
+  sellExecutionPrice: "0.6",
 })
 
 const simpleCycleInputSchema = Object.freeze({
   type: "object",
-  required: ["initialBuyPrice", "sellPrice"],
+  required: ["initialBuyPrice", "sellMarketPrice", "sellExecutionPrice"],
   properties: Object.freeze({
     initialBuyPrice: Object.freeze({ type: "string" }),
-    sellPrice: Object.freeze({ type: "string" }),
+    sellMarketPrice: Object.freeze({ type: "string" }),
+    sellExecutionPrice: Object.freeze({ type: "string" }),
   }),
   additionalProperties: false,
 })
@@ -35,6 +37,7 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
     "RS_PAIR.minProfit",
     "RS_PAIR.legacyPosition.invested",
     "RS_PAIR.legacyPosition.quantity",
+    "RS_MARKET.pricePrecision",
     "RS_MARKET.quantityPrecision",
   ],
   covers: {
@@ -44,6 +47,7 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
       "RS_SELL_ADDITIVE_LEGACY_SLICE",
       "RS_SELL_VERIFIED_UNRESERVED_QUANTITY",
       "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
+      "RS_SELL_PROFITABLE_LIMIT_RESTS_BELOW_MARKET",
       "RS_CANONICAL_FILL_EXACT_ONCE",
       "RS_MIXED_ALLOCATION_CONSERVATION",
       "RS_DUAL_PROJECTION_ATOMICITY",
@@ -91,10 +95,13 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
     sellReservationReleased: true,
     nextBuySubmitted: true,
     nextCycleIdentityDistinct: true,
+    restingSellSubmittedBelowMarket: true,
+    sellLimitPriceMatchesProfitablePlan: true,
   },
   mustNot: [
     "replace the production BUY or SELL policy with a synthetic decision",
     "submit a SELL before the real profitability planner and exchange filters allow it",
+    "suppress an eligible profitable SELL solely because the current market is below its profitable limit target",
     "submit more than one SELL in the same recovery cycle",
     "release the SELL reservation before durable mixed accounting commits",
     "start the next BUY cycle before the prior SELL is terminally reconciled and closed",
@@ -105,6 +112,15 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
   subcases: [{
     id: "RS-005-016-A",
     description: "the real runtime BUY policy, SELL policy, durable submitter, mixed SELL accounting and next-cycle BUY compose into one offline simple cycle using configured ARBUSDT strategy data",
+    status: "TEST-MAPPED",
+    test: {
+      file: testFile,
+      title: testTitle,
+    },
+    evidence: null,
+  }, {
+    id: "RS-005-016-B",
+    description: "a confirmed BUY-fill event submits the profitable resting SELL at its independent 0.5775 USDT plan floor while current market is 0.55 USDT, without waiting for a later market tick or weakening profitability",
     status: "TEST-MAPPED",
     test: {
       file: testFile,

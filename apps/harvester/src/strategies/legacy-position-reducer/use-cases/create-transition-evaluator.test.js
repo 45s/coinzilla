@@ -129,7 +129,7 @@ function createEvaluator({
   })
 }
 
-test("submits one owned SELL only after the current market reaches the profitable plan price", async () => {
+test("submits one owned SELL at the higher market price while preserving the profitable plan floor", async () => {
   let submitted
   const evaluate = createEvaluator({
     sellDecision: createSellDecision({
@@ -158,7 +158,7 @@ test("submits one owned SELL only after the current market reaches the profitabl
   assert.equal(submitted.action.quantity, "1")
 })
 
-test("keeps accumulating with the next BUY while the market remains below the profitable SELL price", async () => {
+test("submits the profitable recovery SELL limit immediately while the market is below its target", async () => {
   let submitted
   const evaluate = createEvaluator({
     sellDecision: createSellDecision({
@@ -176,11 +176,19 @@ test("keeps accumulating with the next BUY while the market remains below the pr
     pairConfig: { minProfit: "0" },
   })
 
-  assert.equal(result.ok, true)
-  assert.equal(submitted.action.side, "BUY")
-  assert.equal(submitted.action.purpose, "RECOVERY_BUY")
+  assert.equal(result.ok, true,
+    "An eligible profitable SELL must be submitted even when the current market is below its limit target.")
+  assert.equal(submitted.action.side, "SELL",
+    "A market below the profitable target must not fall through to another BUY.")
+  assert.equal(submitted.action.purpose, "RECOVERY_SELL")
+  assert.equal(submitted.action.strategyId, "legacy-position-reducer")
   assert.equal(submitted.action.positionId, cycleState.positionId)
   assert.equal(submitted.action.cycleId, cycleState.cycleId)
+  assert.equal(submitted.action.price, "12.4",
+    "The resting SELL limit must use the profitable plan price, not the lower market price.")
+  assert.equal(submitted.action.plan.price, "12.4",
+    "The submitted SELL must preserve its independently calculated profitability floor.")
+  assert.equal(submitted.action.quantity, "1")
 })
 
 test("does not evaluate SELL before the first recovery Position exists", async () => {

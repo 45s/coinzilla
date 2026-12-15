@@ -797,16 +797,36 @@ async function processInitialBuyFill({ harvester, scenarioContext, buyOrder }) {
   }
 }
 
-async function submitRecoverySell({ scenarioContext }) {
-  const {
-    emitBookTicker,
-    emitPrice,
-    market,
-    input,
-    advanceClock,
-    setCurrentPrice,
-    now,
-  } = scenarioContext
+function captureSellSubmittedByBuyFill({ scenarioContext }) {
+  const sellOrder = findScenarioOrder({
+    brokerState: scenarioContext.brokerState,
+    side: "SELL",
+  })
+  if (!sellOrder) {
+    throw new Error(
+      `The confirmed BUY-fill user-data event must submit the profitable resting SELL before any later market tick. ${JSON.stringify(createRuntimeFailureDiagnostics({
+        scenarioContext,
+      }))}`,
+    )
+  }
+  const sellSubmissionCount = scenarioContext.submissions.filter((submission) =>
+    submission.side === "SELL").length
+  if (sellSubmissionCount !== 1) {
+    throw new Error(
+      `The BUY-fill event must create exactly one recovery SELL submission; observed ${sellSubmissionCount}.`,
+    )
+  }
+  return Object.freeze({
+    sellOrder,
+    sellOrderIdentity: sellOrder.clientOrderId,
+    sellLimitPrice: sellOrder.limitPrice.amount,
+    sellSubmissionCount,
+  })
+}
+
+async function verifySellUnchangedAfterMarketTick({ scenarioContext, sellAtBuyFill }) {
+  const { emitBookTicker, emitPrice, market, input, advanceClock, setCurrentPrice, now } =
+    scenarioContext
   advanceClock(1_000)
   setCurrentPrice(input.marketPrice)
   await emitBookTicker(market.symbol, createBookTicker({
@@ -820,19 +840,46 @@ async function submitRecoverySell({ scenarioContext }) {
     price: input.marketPrice,
     timestamp: now(),
   })
-  const sellOrder = findScenarioOrder({
+  const orderAfterTick = findScenarioOrder({
     brokerState: scenarioContext.brokerState,
     side: "SELL",
   })
-  if (!sellOrder) {
+  const sellSubmissionCountAfterMarketTick = scenarioContext.submissions.filter((submission) =>
+    submission.side === "SELL").length
+  const unchanged = orderAfterTick?.clientOrderId === sellAtBuyFill.sellOrderIdentity &&
+    orderAfterTick?.limitPrice.amount === sellAtBuyFill.sellLimitPrice &&
+    sellSubmissionCountAfterMarketTick === sellAtBuyFill.sellSubmissionCount
+  if (!unchanged) {
     throw new Error(
-      `Production startHarvester() did not submit the expected Legacy Position Reducer SELL. ${JSON.stringify(createRuntimeFailureDiagnostics({
-        scenarioContext,
+      `A later market tick must not duplicate or reprice the already-reserved recovery SELL. ${JSON.stringify({
         marketResult,
-      }))}`,
+        sellOrderAtBuyFill: sellAtBuyFill,
+        sellOrderAfterMarketTick: orderAfterTick && {
+          clientOrderId: orderAfterTick.clientOrderId,
+          price: orderAfterTick.limitPrice.amount,
+        },
+        sellSubmissionCountAfterMarketTick,
+      })}`,
     )
   }
-  return sellOrder
+  return sellSubmissionCountAfterMarketTick
+}
+
+async function submitRecoverySell({ scenarioContext }) {
+  const sellAtBuyFill = captureSellSubmittedByBuyFill({ scenarioContext })
+  const sellSubmissionCountAfterMarketTick = await verifySellUnchangedAfterMarketTick({
+    scenarioContext,
+    sellAtBuyFill,
+  })
+  return Object.freeze({
+    sellOrder: sellAtBuyFill.sellOrder,
+    sellSubmittedByBuyFillEvent: true,
+    sellRemainedSingleAndUnrepricedAfterMarketTick: true,
+    sellOrderIdentityAtBuyFill: sellAtBuyFill.sellOrderIdentity,
+    sellLimitPriceAtBuyFill: sellAtBuyFill.sellLimitPrice,
+    sellSubmissionCountAtBuyFill: sellAtBuyFill.sellSubmissionCount,
+    sellSubmissionCountAfterMarketTick,
+  })
 }
 
 function createAssertion({ name, actual, expected }) {
@@ -844,7 +891,7 @@ function createAssertion({ name, actual, expected }) {
   })
 }
 
-function collectSellEvidence({ scenarioContext }) {
+function collectSellEvidence({ scenarioContext, sellProgress }) {
   const records = scenarioContext.store.getRecords()
   const sellIntent = records.find((record) =>
     record.factType === "ORDER_SUBMISSION_INTENT" &&
@@ -871,6 +918,13 @@ function collectSellEvidence({ scenarioContext }) {
     submissionCount: scenarioContext.submissions.length,
     buySubmissionCount: buySubmissionAttempts.length,
     sellSubmissionCount: sellSubmissionAttempts.length,
+    sellSubmittedByBuyFillEvent: sellProgress.sellSubmittedByBuyFillEvent,
+    sellRemainedSingleAndUnrepricedAfterMarketTick:
+      sellProgress.sellRemainedSingleAndUnrepricedAfterMarketTick,
+    sellLimitPriceAtBuyFill: sellProgress.sellLimitPriceAtBuyFill,
+    sellOrderIdentityAtBuyFill: sellProgress.sellOrderIdentityAtBuyFill,
+    sellSubmissionCountAtBuyFill: sellProgress.sellSubmissionCountAtBuyFill,
+    sellSubmissionCountAfterMarketTick: sellProgress.sellSubmissionCountAfterMarketTick,
     brokerBoundaryOperations: scenarioContext.brokerBoundaryTrace.map((entry) => entry.operation),
     blockedBrokerOperations: scenarioContext.getBlockedBrokerOperations(),
   }
@@ -944,6 +998,16 @@ function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence, expecte
       name: "the production SELL uses the canonical expected quantity",
       actual: sellOrder.originalQuantity.amount,
       expected: expectedSellOrder.quantity,
+    }),
+    createAssertion({
+      name: "the BUY-fill user-data event submits the profitable resting SELL before any later market tick",
+      actual: evidence.sellSubmittedByBuyFillEvent,
+      expected: true,
+    }),
+    createAssertion({
+      name: "a later market tick does not duplicate or reprice the already-reserved SELL",
+      actual: evidence.sellRemainedSingleAndUnrepricedAfterMarketTick,
+      expected: true,
     }),
     createAssertion({
       name: "the production runtime makes exactly one SELL submission",
@@ -1048,6 +1112,8 @@ function createScenarioOutput({
     brokerSubmissionCallCount: evidence.submissionCount,
     buySubmissionCallCount: evidence.buySubmissionCount,
     sellSubmissionCallCount: evidence.sellSubmissionCount,
+    sellSubmittedByBuyFillEvent: evidence.sellSubmittedByBuyFillEvent,
+    sellRemainedSingleAndUnrepricedAfterMarketTick: evidence.sellRemainedSingleAndUnrepricedAfterMarketTick,
     userDataQueueDrained: buyFillResult.queueDrained === true,
     brokerBoundaryOperations: Object.freeze([...evidence.brokerBoundaryOperations]),
     reservedSellCycle: evidence.sellIntent !== undefined,
@@ -1202,12 +1268,14 @@ export async function executeLegacyPositionReducerHarvesterScenario({
     scenarioContext,
     buyOrder,
   })
-  const buyFill = buyFillResult.fill
-  const sellOrder = await submitRecoverySell({
+  const { fill: buyFill } = buyFillResult
+  const sellProgress = await submitRecoverySell({
     scenarioContext,
   })
+  const { sellOrder } = sellProgress
   const evidence = collectSellEvidence({
     scenarioContext,
+    sellProgress,
   })
   return createLegacyPositionReducerScenarioResult({
     definition,

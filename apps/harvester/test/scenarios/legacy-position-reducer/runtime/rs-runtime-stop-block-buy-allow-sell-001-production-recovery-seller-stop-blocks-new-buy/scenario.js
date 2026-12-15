@@ -10,11 +10,27 @@ export const scenario = defineScenario({
     layer: "APPLICATION",
     configFields: [],
     covers: {
-      rules: [],
-      decisions: [],
-      states: [],
-      transitions: [],
-      invariants: [],
+      rules: [
+        "RS_STOP_BLOCKS_NEW_BUY_SPENDING",
+        "RS_RECONCILIATION_CONTINUES",
+        "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
+      ],
+      decisions: [
+        "RS_STOP_GATE",
+        "RS_SELL_ELIGIBILITY",
+      ],
+      states: [
+        "ACCUMULATING",
+        "SELL_SUBMITTED",
+      ],
+      transitions: [
+        "RS_ACCUMULATING_TO_SELL_SUBMITTED",
+      ],
+      invariants: [
+        "RS_STOP_INVESTMENT_ONLY",
+        "RS_ONE_SELL_PER_CYCLE",
+        "RS_RECONCILIATION_CONTINUES",
+      ],
     },
     given: {
       fixture: RUNTIME_FIXTURE.name,

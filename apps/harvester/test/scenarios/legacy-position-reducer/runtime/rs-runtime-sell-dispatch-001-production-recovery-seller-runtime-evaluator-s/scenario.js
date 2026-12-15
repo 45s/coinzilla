@@ -10,11 +10,30 @@ export const scenario = defineScenario({
     layer: "APPLICATION",
     configFields: [],
     covers: {
-      rules: [],
-      decisions: [],
-      states: [],
-      transitions: [],
-      invariants: [],
+      rules: [
+        "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
+        "RS_SELL_PROFITABLE_LIMIT_RESTS_BELOW_MARKET",
+        "RS_PROFIT_RECOVERY_MINIMUM",
+        "RS_PROFIT_LEGACY_NON_NEGATIVE",
+        "RS_PROFIT_COMBINED_MINIMUM",
+        "RS_STRATEGY_OWNERSHIP_ISOLATION",
+      ],
+      decisions: [
+        "RS_SELL_ELIGIBILITY",
+        "RS_SELL_PLAN",
+      ],
+      states: [
+        "ACCUMULATING",
+        "SELL_SUBMITTED",
+      ],
+      transitions: [
+        "RS_ACCUMULATING_TO_SELL_SUBMITTED",
+      ],
+      invariants: [
+        "RS_STABLE_OWNERSHIP",
+        "RS_ONE_SELL_PER_CYCLE",
+        "RS_RESERVATION_CONSERVATION",
+      ],
     },
     given: {
       fixture: RUNTIME_FIXTURE.name,

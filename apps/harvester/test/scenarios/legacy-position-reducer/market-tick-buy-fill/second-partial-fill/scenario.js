@@ -10,12 +10,36 @@ export const recoverySellerGraphBuyLifecycle005Scenario = defineScenario({
   layer: "APPLICATION",
   configFields: [],
   covers: {
-    rules: [],
-    decisions: [],
-    states: [],
-    transitions: [],
-    invariants: [],
-  },
+      rules: [
+        "RS_BUY_CONFIRMED_FILL_ONLY",
+        "RS_CANONICAL_FILL_EXACT_ONCE",
+        "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
+        "RS_ACCOUNT_BASE_RESERVATION",
+        "RS_RECONCILIATION_CONTINUES",
+      ],
+      decisions: [
+        "RS_BUY_ELIGIBILITY",
+        "RS_ORDER_LIFECYCLE",
+        "RS_SELL_ELIGIBILITY",
+        "RS_SELL_PLAN",
+      ],
+      states: [
+        "ACCUMULATING",
+        "SELL_SUBMITTED",
+        "RECONCILIATION_REQUIRED",
+      ],
+      transitions: [
+        "RS_ACCUMULATING_TO_SELL_SUBMITTED",
+        "RS_SELL_SUBMITTED_TO_RECONCILIATION_REQUIRED",
+      ],
+      invariants: [
+        "RS_STABLE_OWNERSHIP",
+        "RS_EXACT_ONCE",
+        "RS_ONE_SELL_PER_CYCLE",
+        "RS_RESERVATION_CONSERVATION",
+        "RS_RECONCILIATION_CONTINUES",
+      ],
+    },
   given: {
     ...firstPartialScenario.given,
     businessSituation: "The initial 100 ARB Legacy Position Reducer BUY has already received 40 ARB; the exchange now confirms another 30 ARB on the same open order.",

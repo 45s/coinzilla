@@ -123,14 +123,18 @@ function createSellAction({ sellDecision, snapshot, marketPrice, marketMetadata,
     value: orderIntent.plan.price,
     field: "sellPlan.price",
   })
-  if (compareDecimal({
+  // The profitable plan price is a minimum SELL limit, not a market-price
+  // trigger. A below-target market must still receive a resting SELL at that
+  // minimum; a higher market may improve the submitted limit without weakening
+  // any of the planner's independent profitability gates.
+  const sellLimitPrice = compareDecimal({
     left: marketPrice.price,
     right: orderIntent.plan.price,
-  }) < 0) {
-    return undefined
-  }
+  }) > 0
+    ? marketPrice.price
+    : orderIntent.plan.price
   const price = roundDecimalToIncrement({
-    value: marketPrice.price,
+    value: sellLimitPrice,
     increment: getPriceTickSize({
       marketMetadata,
     }),
@@ -192,9 +196,10 @@ function evaluateSell({ evaluateSellDecision, snapshot, input }) {
 
 /**
  * Compose the pure Legacy Position Reducer BUY/SELL policies with the durable order
- * submitter. The SELL policy's planned minimum price is the trigger: below it,
- * the evaluator continues the next BUY tranche; at/above it, the evaluator
- * submits one owned mixed SELL. Existing orders, STOP, pause and incomplete
+ * submitter. The SELL policy's planned minimum price is a LIMIT floor,
+ * not a market-price trigger: below it, the evaluator submits one owned mixed
+ * SELL at the profitable floor so it can rest; above it, the evaluator may
+ * follow the higher market price. Existing orders, STOP, pause and incomplete
  * reconciliation always take precedence over new actions.
  *
  * The snapshot provider owns recovery-cycle identity, actual BUY VWAP,
