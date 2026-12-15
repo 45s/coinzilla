@@ -1089,7 +1089,7 @@ function createStartupHistoryOrder() {
     status: "OPEN",
     createdAt: 1,
     updatedAt: 1,
-    completedAt: null,
+    completedAt: 200,
   })
 }
 
