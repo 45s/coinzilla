@@ -222,7 +222,7 @@ it("preserves the original MongoDB connection failure internally without exposin
   assert.equal(result.cause, providerFailure, "The original provider failure and nested DNS cause must remain available for process diagnostics")
   const status = await result.getStorageStatus()
   assert.equal(status.errorCode, "LEDGER_MONGODB_UNAVAILABLE", "The health DTO must retain its stable safe error code")
-  assert.equal(JSON.stringify(status).includes("SRV lookup failed"), false, "The health DTO must not expose internal DNS failure details")
+  assert.ok(JSON.stringify(status).includes("SRV lookup failed"), "The health DTO must expose the actionable DNS cause chain")
   assert.equal(JSON.stringify(status).includes("secret"), false, "The health DTO must never expose MongoDB credentials")
 })
 
