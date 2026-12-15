@@ -93,4 +93,19 @@ describe('Ledger position visual semantics', () => {
     expect(ledgerStyles).toContain('color: var(--metric-current);');
     expect(ledgerStyles).toContain('.position-pnl {');
   });
+  it('ensures position metric colors override the global themed table-cell color rule', () => {
+    expect(dashboardStyles, 'The global table-cell rule is a known cascade constraint that position metrics must override.')
+      .toContain('html[data-theme] td');
+    expect(ledgerStyles, 'Quantity color must use a selector more specific than html[data-theme] td.')
+      .toContain('.binance-positions td.metric-quantity');
+    expect(ledgerStyles, 'Average price and invested cost must use a selector more specific than html[data-theme] td.')
+      .toContain('.binance-positions td.metric-cost');
+    expect(ledgerStyles, 'Current price must use a selector more specific than html[data-theme] td.')
+      .toContain('.binance-positions td.metric-current');
+    expect(ledgerStyles, 'Positive PnL must use a selector more specific than html[data-theme] td.')
+      .toContain('.binance-positions td.position-pnl.positive');
+    expect(ledgerStyles, 'Negative PnL must use a selector more specific than html[data-theme] td.')
+      .toContain('.binance-positions td.position-pnl.negative');
+  });
+
 });

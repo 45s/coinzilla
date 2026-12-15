@@ -567,3 +567,27 @@ tbody tr:hover { background: color-mix(in srgb, var(--accent-blue) 5%, var(--sur
 .position-pnl {
   font-weight: 700;
 }
+
+/*
+ * Keep these selectors more specific than the shared html[data-theme] td rule.
+ * Otherwise the global neutral table-cell color masks all position metric colors.
+ */
+.binance-positions td.metric-quantity {
+  color: var(--metric-quantity);
+}
+
+.binance-positions td.metric-cost {
+  color: var(--metric-cost);
+}
+
+.binance-positions td.metric-current {
+  color: var(--metric-current);
+}
+
+.binance-positions td.position-pnl.positive {
+  color: var(--success);
+}
+
+.binance-positions td.position-pnl.negative {
+  color: var(--danger);
+}
