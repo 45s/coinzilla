@@ -263,6 +263,45 @@ test("reconciles an existing legacy Ledger non-destructively from the oldest ava
   assert.equal(repositories.cursors.get("BTCUSDT").reconciliationVersion, 1, "Only a fully completed backfill may mark the new checkpoint format active.")
 })
 
+
+test("fails closed when the saved ORDER_ID anchor is absent from broker history", async () => {
+  const repositories = createRepositories()
+  repositories.cursors.set("BTCUSDT", {
+    lastOrderId: "10",
+    lastTradeId: "50",
+    lastExecutedAt: 200,
+    reconciliationVersion: 1,
+  })
+  const calls = { orders: [], fills: [] }
+  const broker = createPagedBroker({
+    orders: [createOrder({ orderId: "11" })],
+    fills: [createFill({ tradeId: "51", orderId: "11" })],
+    calls,
+  })
+
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    limit: 10,
+    requestDelayMs: 0,
+    now: () => 300,
+  })
+
+  assert.equal(result.ok, false, "A missing anchor must never be treated as an empty or successful continuation.")
+  const [error] = result.errors
+  const [failure] = error.historyDiagnostics.failures
+  assert.match(error.cause.errors[0].message, /ORDER_ID anchor 10 was not found/)
+  assert.equal(failure.failureStage, "ORDER_ANCHOR_VALIDATE")
+  assert.equal(repositories.cursors.get("BTCUSDT").lastOrderId, "10", "The durable checkpoint must remain unchanged.")
+  assert.equal(repositories.fills.length, 0, "No fills may be imported from a history page whose anchor is missing.")
+  assert.equal(calls.fills.length, 0, "The synchronizer must not continue to executions after losing the anchor.")
+})
+
 test("reconciles executions by re-reading the saved order anchor instead of skipping to the next trade ID", async () => {
   const repositories = createRepositories()
   repositories.cursors.set("BTCUSDT", {
