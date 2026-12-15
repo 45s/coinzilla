@@ -48,6 +48,22 @@ function validateSynchronizationInput({ input } = {}) {
   }
 }
 
+function createStatusProgressFields({ diagnostics = {}, counters = {} } = {}) {
+  return {
+    marketsAttempted: Object.freeze([...(diagnostics.marketsAttempted ?? [])]),
+    marketsQueried: Object.freeze([...(diagnostics.marketsQueried ?? [])]),
+    marketsFailed: Object.freeze([...(diagnostics.marketsFailed ?? [])]),
+    ordersObserved: diagnostics.ordersObserved ?? 0,
+    fillsObserved: diagnostics.fillsObserved ?? 0,
+    fillsPersisted: diagnostics.fillsPersisted ?? 0,
+    executionsInserted: counters.executionsInserted ?? 0,
+    executionsDuplicate: counters.executionsDuplicate ?? 0,
+    currentMarket: diagnostics.currentMarket ?? null,
+    lastPersistedTradeId: diagnostics.lastPersistedTradeId ?? null,
+    lastExecutedAt: diagnostics.lastExecutedAt ?? null,
+  }
+}
+
 function createRunningStatus({
   runId,
   startedAt,
@@ -60,21 +76,13 @@ function createRunningStatus({
     status: "running",
     startedAt: new Date(startedAt).toISOString(),
     completedAt: null,
-    marketsAttempted: Object.freeze([...(diagnostics.marketsAttempted ?? [])]),
-    marketsQueried: Object.freeze([...(diagnostics.marketsQueried ?? [])]),
-    marketsFailed: Object.freeze([...(diagnostics.marketsFailed ?? [])]),
-    ordersObserved: diagnostics.ordersObserved ?? 0,
-    fillsObserved: diagnostics.fillsObserved ?? 0,
-    fillsPersisted: diagnostics.fillsPersisted ?? 0,
-    executionsInserted: counters.executionsInserted ?? 0,
-    executionsDuplicate: counters.executionsDuplicate ?? 0,
-    currentMarket: diagnostics.currentMarket ?? null,
-    lastPersistedTradeId: diagnostics.lastPersistedTradeId ?? null,
-    lastExecutedAt: diagnostics.lastExecutedAt ?? null,
+    ...createStatusProgressFields({ diagnostics, counters }),
     lastSuccessfulSyncAt,
     errorCode: null,
   })
-}function resolveDiagnostics({ result } = {}) {
+}
+
+function resolveDiagnostics({ result } = {}) {
   return result?.ok === true
     ? result.data ?? {}
     : result?.error?.historyDiagnostics ?? {}
@@ -105,7 +113,9 @@ function createFillRepository({ executionRepository, scope, counters } = {}) {
     }
     return result
   }
-  return Object.freeze({ upsert })
+  return Object.freeze({
+    upsert,
+  })
 }
 
 function createCompletedStatus({
@@ -138,7 +148,9 @@ function createCompletedStatus({
     lastSuccessfulSyncAt: status === "completed" ? completedAtIso : lastSuccessfulSyncAt,
     errorCode: errorCode ?? null,
   })
-}function createFailedStatus({
+}
+
+function createFailedStatus({
   runId,
   startedAt,
   completedAt,
@@ -439,7 +451,28 @@ async function runAccountHistorySynchronization({
     result,
   })
   return status
-}async function executeSynchronization({
+}async function initializeSynchronizationStatus({
+  executionRepository,
+  scope,
+  runId,
+  startedAt,
+} = {}) {
+  const previousStatus = await executionRepository.getSyncStatus({ scope })
+  const lastSuccessfulSyncAt = previousStatus?.lastSuccessfulSyncAt
+    ?? (previousStatus?.status === "completed" ? previousStatus.completedAt : null)
+  await saveStatus({
+    executionRepository,
+    scope,
+    status: createRunningStatus({
+      runId,
+      startedAt,
+      lastSuccessfulSyncAt,
+    }),
+  })
+  return lastSuccessfulSyncAt
+}
+
+async function executeSynchronization({
   input,
   scope,
   runId,
@@ -465,17 +498,11 @@ async function runAccountHistorySynchronization({
     now,
   })
   try {
-    const previousStatus = await executionRepository.getSyncStatus({ scope })
-    lastSuccessfulSyncAt = previousStatus?.lastSuccessfulSyncAt
-      ?? (previousStatus?.status === "completed" ? previousStatus.completedAt : null)
-    await saveStatus({
+    lastSuccessfulSyncAt = await initializeSynchronizationStatus({
       executionRepository,
       scope,
-      status: createRunningStatus({
-        runId,
-        startedAt,
-        lastSuccessfulSyncAt,
-      }),
+      runId,
+      startedAt,
     })
     return await runAndPersistSynchronization({
       input,
@@ -505,7 +532,8 @@ async function runAccountHistorySynchronization({
       logger,
     })
   }
-}function assertSynchronizationDependencies({
+}
+function assertSynchronizationDependencies({
   executionRepository,
   orderRepository,
   cursorRepository,

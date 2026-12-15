@@ -268,6 +268,24 @@ function chooseCursorValue({ currentValue, nextValue }) {
   return nextValue
 }
 
+function mergeConcurrentCursorRecord({ record, latest, cursorField } = {}) {
+  const latestValue = latest[cursorField] ?? null
+  const value = chooseCursorValue({
+    currentValue: latestValue,
+    nextValue: record[cursorField],
+  })
+  const incomingTradeCursorIsNewer = cursorField === "lastTradeId"
+    && (latestValue === null || BigInt(record.lastTradeId) > BigInt(latestValue))
+  return {
+    ...record,
+    lastOrderId: cursorField === "lastOrderId" ? value : latest.lastOrderId ?? null,
+    lastTradeId: cursorField === "lastTradeId" ? value : latest.lastTradeId ?? null,
+    lastExecutedAt: incomingTradeCursorIsNewer
+      ? record.lastExecutedAt
+      : latest.lastExecutedAt ?? null,
+  }
+}
+
 async function persistCursorRecord({ database, record, existing, cursorField } = {}) {
   if (existing) {
     const changes = { ...record }
@@ -294,21 +312,11 @@ async function persistCursorRecord({ database, record, existing, cursorField } =
     if (!latest) {
       throw error
     }
-    const latestValue = latest[cursorField] ?? null
-    const value = chooseCursorValue({
-      currentValue: latestValue,
-      nextValue: record[cursorField],
+    const merged = mergeConcurrentCursorRecord({
+      record,
+      latest,
+      cursorField,
     })
-    const incomingTradeCursorIsNewer = cursorField === "lastTradeId"
-      && (latestValue === null || BigInt(record.lastTradeId) > BigInt(latestValue))
-    const merged = {
-      ...record,
-      lastOrderId: cursorField === "lastOrderId" ? value : latest.lastOrderId ?? null,
-      lastTradeId: cursorField === "lastTradeId" ? value : latest.lastTradeId ?? null,
-      lastExecutedAt: incomingTradeCursorIsNewer
-        ? record.lastExecutedAt
-        : latest.lastExecutedAt ?? null,
-    }
     const changes = { ...merged }
     delete changes.id
     return database.update({
@@ -317,6 +325,25 @@ async function persistCursorRecord({ database, record, existing, cursorField } =
       changes,
     })
   }
+}
+function createCursorRecordForSave({ identity, input, existing, cursorField, value, updatedAt } = {}) {
+  const currentValue = existing?.[cursorField] ?? null
+  const nextValue = chooseCursorValue({
+    currentValue,
+    nextValue: value,
+  })
+  const advancesTradeCursor = cursorField === "lastTradeId"
+    && (currentValue === null || BigInt(nextValue) > BigInt(currentValue))
+  const lastExecutedAt = advancesTradeCursor
+    ? validateLastExecutedAt(input.lastExecutedAt)
+    : existing?.lastExecutedAt ?? null
+  return createCursorRecord({
+    identity,
+    lastOrderId: cursorField === "lastOrderId" ? nextValue : existing?.lastOrderId ?? null,
+    lastTradeId: cursorField === "lastTradeId" ? nextValue : existing?.lastTradeId ?? null,
+    lastExecutedAt,
+    updatedAt,
+  })
 }
 
 async function saveCursor({ database, input, cursorField } = {}) {
@@ -334,21 +361,12 @@ async function saveCursor({ database, input, cursorField } = {}) {
     collection: CURSOR_COLLECTION,
     id,
   })
-  const currentValue = existing?.[cursorField] ?? null
-  const nextValue = chooseCursorValue({
-    currentValue,
-    nextValue: value,
-  })
-  const advancesTradeCursor = cursorField === "lastTradeId"
-    && (currentValue === null || BigInt(nextValue) > BigInt(currentValue))
-  const lastExecutedAt = advancesTradeCursor
-    ? validateLastExecutedAt(input.lastExecutedAt)
-    : existing?.lastExecutedAt ?? null
-  const record = createCursorRecord({
+  const record = createCursorRecordForSave({
     identity,
-    lastOrderId: cursorField === "lastOrderId" ? nextValue : existing?.lastOrderId ?? null,
-    lastTradeId: cursorField === "lastTradeId" ? nextValue : existing?.lastTradeId ?? null,
-    lastExecutedAt,
+    input,
+    existing,
+    cursorField,
+    value,
     updatedAt,
   })
   return persistCursorRecord({
@@ -358,7 +376,6 @@ async function saveCursor({ database, input, cursorField } = {}) {
     cursorField,
   })
 }
-
 async function getCursor({ database, input } = {}) {
   const identity = resolveIdentity(input)
   const record = await database.readOne({
