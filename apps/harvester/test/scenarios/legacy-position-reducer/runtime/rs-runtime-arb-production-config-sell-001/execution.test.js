@@ -1,16 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { compareDecimal } from "@coinzilla/utils"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
 
-test("RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester BUY-fill event and submits its first profitable SELL", async () => {
-  const result = await executeWithHsr({
-    strategyId: "legacy-position-reducer",
-    scenario,
-  })
-  const execution = result.output
-  const output = execution?.output
-
+function assertExecutionPassed({ execution, result }) {
   assert.equal(
     execution?.passed,
     true,
@@ -20,10 +14,13 @@ test("RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester
     })}`,
   )
   assert.equal(
-    output.productionAssertionsPass,
+    execution.output.productionAssertionsPass,
     true,
-    "Every independent production lifecycle, persistence, ownership and broker-boundary assertion must pass.",
+    "Every production lifecycle, persistence, ownership and broker-boundary assertion must pass.",
   )
+}
+
+function assertCanonicalOrders({ output }) {
   assert.deepEqual(
     output.orders,
     scenario.then.orders,
@@ -34,10 +31,19 @@ test("RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester
     scenario.then.buyFill,
     "The canonical BUY Fill must preserve the configured gross quantity and actual base-asset commission.",
   )
-  assert.deepEqual(output.action, scenario.then.action,
-    "The production action must be the exact independently specified profitable SELL.")
-  assert.equal(output.sellSubmittedByBuyFillEvent, scenario.then.sellSubmittedByBuyFillEvent,
-    "The confirmed BUY-fill user-data event itself must submit the first recovery SELL.")
+  assert.deepEqual(
+    output.action,
+    scenario.then.action,
+    "The production action must be the exact independently specified profitable SELL.",
+  )
+}
+
+function assertSellLifecycle({ output }) {
+  assert.equal(
+    output.sellSubmittedByBuyFillEvent,
+    scenario.then.sellSubmittedByBuyFillEvent,
+    "The confirmed BUY-fill user-data event itself must submit the first recovery SELL.",
+  )
   assert.equal(
     output.sellRemainedSingleAndUnrepricedAfterMarketTick,
     scenario.then.sellRemainedSingleAndUnrepricedAfterMarketTick,
@@ -58,6 +64,9 @@ test("RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester
     scenario.then.brokerSubmissionCallCount,
     "The production BUY and SELL must be the only broker placement calls in this scenario.",
   )
+}
+
+function assertDurableSellOwnership({ execution, output }) {
   assert.equal(
     output.durableSellIntentRecorded,
     scenario.then.durableSellIntentRecorded,
@@ -78,11 +87,6 @@ test("RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester
     scenario.then.userDataQueueDrained,
     "The confirmed BUY-fill event must be fully processed before the scenario evaluates the SELL.",
   )
-  assert.ok(
-    Number(output.action.price) > Number(scenario.input.marketPrice),
-    "A market price below the profitability floor must leave a profitable resting SELL, not suppress it.",
-  )
-
   for (const assertionName of [
     "the canonical BUY Fill records the configured base-asset commission exactly",
     "the BUY-fill user-data event submits the profitable resting SELL before any later market tick",
@@ -96,4 +100,25 @@ test("RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester
       `Production HSR assertion failed: ${assertionName}`,
     )
   }
+}
+
+test("RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the real startHarvester BUY-fill event and submits its first profitable SELL", async () => {
+  const result = await executeWithHsr({
+    strategyId: "legacy-position-reducer",
+    scenario,
+  })
+  const execution = result.output
+  const output = execution?.output
+
+  assertExecutionPassed({ execution, result })
+  assertCanonicalOrders({ output })
+  assertSellLifecycle({ output })
+  assertDurableSellOwnership({ execution, output })
+  assert.ok(
+    compareDecimal({
+      left: output.action.price,
+      right: scenario.input.marketPrice,
+    }) > 0,
+    "A market price below the profitability floor must leave a profitable resting SELL, not suppress it.",
+  )
 })
