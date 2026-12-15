@@ -94,3 +94,32 @@ test("keeps Ledger history-sync summaries concise when provider context is incom
     "Missing provider context must remain explicitly absent.",
   )
 })
+
+
+test("requires the shared presentation adapter", () => {
+  assert.throws(
+    () => createLedgerConsoleRecordPresentation(),
+    {
+      name: "TypeError",
+      message: "Ledger console presentation requires the shared presentation adapter",
+    },
+  )
+})
+
+test("passes through non-Ledger and non-object records unchanged", () => {
+  const basePresentation = ({ data }) => ({
+    summary: { message: "Shared presentation" },
+    fingerprint: data === null ? "null-record" : "array-record",
+  })
+  const nullRecord = createLedgerConsoleRecordPresentation({
+    data: null,
+    basePresentation,
+  })
+  const arrayRecord = createLedgerConsoleRecordPresentation({
+    data: [],
+    basePresentation,
+  })
+
+  assert.equal(nullRecord.fingerprint, "null-record")
+  assert.equal(arrayRecord.fingerprint, "array-record")
+})
