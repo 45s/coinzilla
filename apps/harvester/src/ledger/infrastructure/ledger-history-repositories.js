@@ -249,13 +249,14 @@ function validateUpdatedAt(updatedAt) {
   return value
 }
 
-function createCursorRecord({ identity, lastOrderId, lastTradeId, lastExecutedAt, updatedAt } = {}) {
+function createCursorRecord({ identity, lastOrderId, lastTradeId, lastExecutedAt, reconciliationVersion = null, updatedAt } = {}) {
   return {
     id: createCursorId(identity),
     ...identity,
     lastOrderId,
     lastTradeId,
     lastExecutedAt,
+    reconciliationVersion,
     updatedAt,
   }
 }
@@ -283,6 +284,7 @@ function mergeConcurrentCursorRecord({ record, latest, cursorField } = {}) {
     lastExecutedAt: incomingTradeCursorIsNewer
       ? record.lastExecutedAt
       : latest.lastExecutedAt ?? null,
+    reconciliationVersion: latest.reconciliationVersion ?? record.reconciliationVersion ?? null,
   }
 }
 
@@ -342,6 +344,7 @@ function createCursorRecordForSave({ identity, input, existing, cursorField, val
     lastOrderId: cursorField === "lastOrderId" ? nextValue : existing?.lastOrderId ?? null,
     lastTradeId: cursorField === "lastTradeId" ? nextValue : existing?.lastTradeId ?? null,
     lastExecutedAt,
+    reconciliationVersion: existing?.reconciliationVersion ?? null,
     updatedAt,
   })
 }
@@ -386,6 +389,48 @@ async function getCursor({ database, input } = {}) {
     lastOrderId: record?.lastOrderId ?? null,
     lastTradeId: record?.lastTradeId ?? null,
     lastExecutedAt: record?.lastExecutedAt ?? null,
+    reconciliationVersion: record?.reconciliationVersion ?? null,
+  }
+}
+
+async function markHistoryReconciled({ database, input } = {}) {
+  const identity = resolveIdentity(input)
+  if (!Number.isSafeInteger(input.version) || input.version < 1) {
+    throw new TypeError("Ledger history reconciliation version must be a positive safe integer")
+  }
+  const updatedAt = validateUpdatedAt(input.updatedAt)
+  const id = createCursorId(identity)
+  const existing = await database.readOne({ collection: CURSOR_COLLECTION, id })
+  const record = {
+    id,
+    ...identity,
+    lastOrderId: existing?.lastOrderId ?? null,
+    lastTradeId: existing?.lastTradeId ?? null,
+    lastExecutedAt: existing?.lastExecutedAt ?? null,
+    reconciliationVersion: Math.max(existing?.reconciliationVersion ?? 0, input.version),
+    updatedAt,
+  }
+  if (existing) {
+    const changes = { ...record }
+    delete changes.id
+    return database.update({ collection: CURSOR_COLLECTION, id, changes })
+  }
+  try {
+    return await database.create({ collection: CURSOR_COLLECTION, record })
+  } catch (error) {
+    if (!(error instanceof DatabaseConflictError) && error?.code !== "DB_RECORD_CONFLICT") {
+      throw error
+    }
+    const latest = await database.readOne({ collection: CURSOR_COLLECTION, id })
+    if (!latest) {
+      throw error
+    }
+    const changes = {
+      ...record,
+      reconciliationVersion: Math.max(latest.reconciliationVersion ?? 0, input.version),
+    }
+    delete changes.id
+    return database.update({ collection: CURSOR_COLLECTION, id, changes })
   }
 }
 
@@ -424,6 +469,10 @@ export function createLedgerHistoryRepositories({ database } = {}) {
         database,
         input,
         cursorField: "lastTradeId",
+      }),
+      markHistoryReconciled: (input) => markHistoryReconciled({
+        database,
+        input,
       }),
     }),
   })
