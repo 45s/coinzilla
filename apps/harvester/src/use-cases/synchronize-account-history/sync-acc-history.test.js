@@ -211,9 +211,11 @@ function createPagedBroker({ orders, fills, calls }) {
         limit,
       })
       const page = fills
-        .filter((fill) => fill.market.symbol === symbol && (
-          orderId === undefined ? Number(fill.tradeId) >= fromId : fill.brokerOrderId === String(orderId)
-        ))
+        .filter((fill) =>
+          fill.market.symbol === symbol &&
+          (orderId === undefined || fill.brokerOrderId === String(orderId)) &&
+          (fromId === undefined || Number(fill.tradeId) >= fromId),
+        )
         .slice(0, limit)
       return {
         ok: true,
