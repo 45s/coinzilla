@@ -24,7 +24,7 @@ Neutral component styling must use the shared CSS tokens. Status meaning must re
 
 ### Compact Ledger layout
 
-Ledger uses a dense, full-width layout to keep market and position data visible with minimal scrolling. Page descriptions are not repeated, storage health and collection presence use compact status rows, execution counters share one horizontal strip, synchronization accounts use tight rows with automatic-start progress, current market, last saved trade and last-success timestamps, and table cells use reduced padding while preserving all source values, diagnostics, semantic colors and mobile horizontal scrolling. Binance Spot position rows show remaining quantity separately from cumulative gross bought and sold fill quantities. The top-bar Light/Dark control is a direct one-click toggle.
+Ledger uses a dense, full-width layout to keep market and position data visible with minimal scrolling. Page descriptions are not repeated, storage health and collection presence use compact status rows, execution counters share one horizontal strip, synchronization accounts use tight rows with automatic-start progress, current market, last saved trade and last-success timestamps, and table cells use reduced padding while preserving all source values, diagnostics, semantic colors and mobile horizontal scrolling. Position tables show the recorded broker (Binance or Bitunix) per market/account row; the Binance execution view labels its Binance-only source explicitly. Binance Spot position rows show remaining quantity separately from cumulative gross bought and sold fill quantities. The top-bar Light/Dark control is a direct one-click toggle.
 
 ### Markets theme contract
 
