@@ -262,3 +262,49 @@ it("marks a completed non-destructive history backfill without changing its orde
     reconciliationVersion: 1,
   }, "The reconciliation marker must be durable and must not delete or rewrite existing order/execution records.")
 })
+
+
+it("restarts only legacy cursor metadata for a full backfill and preserves Ledger business records", async () => {
+  const database = createFakeDatabase()
+  const repositories = createLedgerHistoryRepositories({ database })
+  const cursorInput = {
+    providerIdentity,
+    environment: "live",
+    symbol: "DOGEUSDT",
+    updatedAt: "2026-11-30T10:00:00.000Z",
+  }
+  const order = createOrder({
+    id: "keep-order",
+    brokerOrderId: "120",
+    status: "FILLED",
+  })
+  await database.create({ collection: "ledger_orders", record: order })
+  await database.create({
+    collection: "ledger_executions",
+    record: { id: "keep-execution", tradeId: "500", amount: "1.25" },
+  })
+  await repositories.cursorRepository.saveOrderCursor({
+    ...cursorInput,
+    lastOrderId: "999",
+  })
+  await repositories.cursorRepository.saveTradeCursor({
+    ...cursorInput,
+    lastTradeId: "5000",
+    lastExecutedAt: 1_800_000_000_000,
+  })
+
+  await repositories.cursorRepository.beginHistoryReconciliation(cursorInput)
+
+  assert.deepEqual(await repositories.cursorRepository.get(cursorInput), {
+    lastOrderId: null,
+    lastTradeId: null,
+    lastExecutedAt: null,
+    reconciliationVersion: 0,
+  }, "Only obsolete checkpoint metadata is reset before the one-time full replay.")
+  assert.deepEqual(await database.readOne({ collection: "ledger_orders", id: "keep-order" }), order)
+  assert.deepEqual(await database.readOne({ collection: "ledger_executions", id: "keep-execution" }), {
+    id: "keep-execution",
+    tradeId: "500",
+    amount: "1.25",
+  })
+})
