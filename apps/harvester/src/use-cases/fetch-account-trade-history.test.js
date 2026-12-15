@@ -120,17 +120,20 @@ startTime: 50 },
   ])
 })
 
-test("fails closed when a history page request fails", async () => {
+test("fails closed while preserving the original broker error code and cause", async () => {
+  const providerError = Object.assign(new Error("rate limit"), { code: -1003 })
   const result = await fetchAccountTradeHistory({
     broker: { getFills: async () => ({ ok: false,
-errors: [new Error("history unavailable")] }) },
+errors: [providerError] }) },
     markets: [market],
     startTime: 50,
     requestDelayMs: 0,
   })
 
-  assert.equal(result.ok, false)
-  assert.match(result.errors[0].message, /Unable to fetch complete account trade history/)
+  assert.equal(result.ok, false, "A failed Binance history request must never produce a complete history result.")
+  assert.match(result.errors[0].message, /Unable to fetch complete account trade history/, "The public failure must identify the affected history operation.")
+  assert.equal(result.errors[0].code, -1003, "The original numeric Binance API code must survive the history adapter.")
+  assert.equal(result.errors[0].cause, providerError, "The original provider error must remain available as the causal error.")
 })
 
 test("rejects non-canonical, wrong-market, and duplicate fill records", async () => {
