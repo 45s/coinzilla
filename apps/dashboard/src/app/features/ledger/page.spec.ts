@@ -209,6 +209,9 @@ describe('LedgerComponent', () => {
     expect(openPositionsSection?.textContent, 'Open positions must expose a broker column.').toContain('Broker');
     expect(openPositionsSection?.textContent, 'Binance must be displayed from the Binance provider identity.').toContain('Binance');
     expect(openPositionsSection?.textContent, 'Bitunix must be displayed from the Bitunix provider identity.').toContain('Bitunix');
+    const openPositionRows = Array.from(openPositionsSection?.querySelectorAll('tbody tr') ?? []);
+    expect(openPositionRows[0]?.querySelector('td:nth-child(2)')?.textContent?.trim(), 'The Binance broker column must align with the Binance position row.').toBe('Binance');
+    expect(openPositionRows[1]?.querySelector('td:nth-child(2)')?.textContent?.trim(), 'The Bitunix broker column must align with the Bitunix position row.').toBe('Bitunix');
     expect(rendered).toContain('MongoDB storage');
     expect(rendered).toContain('Connected');
     expect(rendered).toContain('Total executions');
@@ -336,6 +339,7 @@ describe('LedgerComponent', () => {
     const rendered = root.textContent ?? '';
     expect(binanceTab.getAttribute('aria-selected')).toBe('true');
     expect(rendered).toContain('Binance Spot positions');
+    expect(rendered).toContain('Broker');
     expect(rendered).toContain('DOGEUSDT');
     expect(rendered).toContain('1.250 DOGE');
     expect(rendered).toContain('2.000 DOGE');
@@ -359,6 +363,7 @@ describe('LedgerComponent', () => {
 
     const rows = Array.from(root.querySelectorAll('.binance-positions tbody tr'));
     expect(rows).toHaveLength(3);
+    expect(rows[0]?.querySelector('td:nth-child(2)')?.textContent?.trim(), 'Binance-only execution rows must still identify their broker explicitly.').toBe('Binance');
     const positiveRow = rows[0];
     expect(positiveRow.querySelector('td:nth-child(2)')?.classList.contains('metric-quantity')).toBe(true);
     expect(positiveRow.querySelector('td:nth-child(5)')?.classList.contains('metric-cost')).toBe(true);
