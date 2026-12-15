@@ -472,7 +472,7 @@ async function fetchOrderHistoryForMarket({
       requireAnchor,
     })
     requireAnchor = false
-    lastOrderId = page.lastOrderId
+    ({ lastOrderId } = page)
     if (page.pageLength < limit) {
       await markFullReconciliationComplete({
         repositories,
