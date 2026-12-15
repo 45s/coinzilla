@@ -148,6 +148,18 @@ async function persistOrderFillPage({ fills, repositories, providerIdentity, env
  * Replaying from zero is intentional and safe because execution upserts are
  * immutable and idempotent.
  */
+async function saveOrderTradeCursor({ repositories, providerIdentity, environment, symbol, validated, now, state }) {
+  state.currentOperation = "TRADE_CURSOR_SAVE"
+  await repositories.cursorRepository.saveTradeCursor({
+    providerIdentity,
+    environment,
+    symbol,
+    lastTradeId: String(validated.lastTradeId),
+    lastExecutedAt: state.lastExecutedAt,
+    updatedAt: new Date(now()).toISOString(),
+  })
+}
+
 async function fetchFillHistoryForOrder({
   broker,
   order,
@@ -191,17 +203,17 @@ async function fetchFillHistoryForOrder({
       state,
     })
     if (page.length > 0) {
-      state.currentOperation = "TRADE_CURSOR_SAVE"
-      await repositories.cursorRepository.saveTradeCursor({
+      await saveOrderTradeCursor({
+        repositories,
         providerIdentity,
         environment,
         symbol,
-        lastTradeId: String(validated.lastTradeId),
-        lastExecutedAt: state.lastExecutedAt,
-        updatedAt: new Date(now()).toISOString(),
+        validated,
+        now,
+        state,
       })
     }
-    lastTradeId = validated.lastTradeId
+    ({ lastTradeId } = validated)
     if (page.length < limit) {
       return
     }
