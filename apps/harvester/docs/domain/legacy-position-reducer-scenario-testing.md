@@ -2958,3 +2958,22 @@ The runtime scenario now maps the confirmed-fill, actual quote-cost, one-SELL li
 The 15 existing `RS-RUNTIME` scenario definitions previously declared empty `covers.rules/decisions/states/transitions/invariants` arrays. This made runtime scenarios executable but disconnected from the domain business-rule inventory. The consolidated PR now populates those mappings for concurrent account ownership, custom market/quantity configuration, SELL dispatch and profitability, broker unknown/rejected outcomes, durable intent/outcome and reservation failures, partial cancellation, terminal reconciliation, STOP admission, and the profitable resting SELL.
 
 These mappings improve traceability and allow the registry to detect unknown rule identifiers; they are not proof of behavior. The 15 scenarios remain PARTIAL until each mapped assertion is shown to execute the intended production path with independent expected values and exact-head evidence. Unsupported/deferred capabilities remain explicitly blocked rather than being assigned false coverage.
+
+## 2026-12-15 — complete scenario-to-business-rule traceability audit
+
+The audit of the canonical LPR scenario tree found two structural gaps that made the suite look broader than its executable business proof:
+1. The 15 `RS-RUNTIME-SELL-*` definitions and 9 `RS-RUNTIME-GRAPH-*` / market-tick production scenarios had empty `covers` metadata, so runtime execution cases were not trace-linked to the LPR domain rule/decision/state/transition/invariant catalog.
+2. The shared-account quote reservation and shared-market volatility conflict cases had empty coverage metadata, and RS-003-010/011 (supported exchange filter violation and missing required TradingRules metadata) had empty rule mappings.
+
+The consolidated PR #2149 fills those mappings:
+- RS-001 authorization/custody and RS-002 BUY accounting use their family factories' explicit rule and invariant mappings.
+- RS-003 mixed SELL planning maps additive legacy allocation, verified unreserved Spot quantity, account-wide commitments, and the recovery/legacy/combined profitability gates. RS-003-010 and RS-003-011 now have explicit fail-closed rules for supported exchange filters and required TradingRules metadata.
+- RS-004 maps all three independent profitability gates and no-cross-subsidy.
+- RS-005 maps confirmed BUY-fill lifecycle, immediate profitable resting SELL, single-SELL lifecycle, and terminal/cancel/expire paths.
+- RS-006 maps canonical SELL fill identity, mixed allocation conservation and atomic dual projection.
+- RS-007 runtime unknown/rejected outcomes map durable intent/outcome, no blind retry, reservation retention and STOP admission.
+- RS-008 maps cross-market quote reservation and shared-market volatility configuration agreement.
+- RS-009 maps sticky STOP investment-only admission while reconciliation and eligible SELL remain available.
+- All 15 RS-RUNTIME scenarios and all 9 runtime graph scenarios now declare their applicable domain rule, decision, state, transition and invariant mappings.
+
+This is coverage traceability, not a blanket VERIFIED claim. The 82 scenario definitions and their 82 execution tests must still prove each mapped contract with independent expected values and production composition where required. Scenarios marked PARTIAL/BLOCKED/UNSUPPORTED retain those statuses until the exact evidence in #1780 is satisfied. In particular, do not infer that a rule is tested merely because it appears in a `covers` array.
