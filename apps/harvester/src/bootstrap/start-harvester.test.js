@@ -2243,6 +2243,9 @@ function createStartupHistoryPersistence({ persistedOrders, persistedFills }) {
 function createHistoryCursorFailureOrder() {
   const metadata = createMarketMetadata("BTCUSDT")
   return new CanonicalOrder({
+    providerInstanceId: "binanceTestnet",
+    providerType: "binance",
+    accountId: "binance-primary",
     clientOrderId: "h-history-cursor-failure",
     brokerOrderId: "100",
     market: metadata.market,
