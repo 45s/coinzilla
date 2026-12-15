@@ -17,7 +17,7 @@ test("RS-004-019: cycle, profitability and exchange-readiness failures produce S
   )
   assert.deepEqual(
     result.output.output,
-    scenario.then.cases,
+    scenario.then,
     "HSR must compare the production SELL decision and exact plan with the independently authored Then oracle.",
   )
   assert.equal(
