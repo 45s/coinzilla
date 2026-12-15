@@ -52,6 +52,7 @@ function hasCursorRepository({ cursorRepository } = {}) {
   return typeof cursorRepository?.get === "function" &&
     typeof cursorRepository?.saveOrderCursor === "function" &&
     typeof cursorRepository?.saveTradeCursor === "function" &&
+    typeof cursorRepository?.beginHistoryReconciliation === "function" &&
     typeof cursorRepository?.markHistoryReconciled === "function"
 }
 
