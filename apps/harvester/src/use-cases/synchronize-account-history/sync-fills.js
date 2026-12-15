@@ -160,6 +160,70 @@ async function saveOrderTradeCursor({ repositories, providerIdentity, environmen
   })
 }
 
+async function reconcileOrderFillPage({
+  broker,
+  order,
+  symbol,
+  repositories,
+  providerIdentity,
+  environment,
+  limit,
+  requestDelayMs,
+  sleep,
+  now,
+  state,
+  fromId,
+  lastTradeId,
+}) {
+  const orderId = order.brokerOrderId
+  const page = await requestOrderFillPage({
+    broker,
+    symbol,
+    orderId,
+    fromId,
+    limit,
+    requestDelayMs,
+    sleep,
+    state,
+  })
+  const validated = validateOrderFillPage({
+    page,
+    symbol,
+    orderId,
+    lastTradeId,
+    state,
+  })
+  await persistOrderFillPage({
+    fills: validated.fills,
+    repositories,
+    providerIdentity,
+    environment,
+    now,
+    state,
+  })
+  if (page.length > 0) {
+    await saveOrderTradeCursor({
+      repositories,
+      providerIdentity,
+      environment,
+      symbol,
+      validated,
+      now,
+      state,
+    })
+  }
+  return {
+    pageLength: page.length,
+    lastTradeId: validated.lastTradeId,
+  }
+}
+
+/**
+ * Reconcile every execution for one order. The trade ID is only a page cursor
+ * inside this order; the durable account-history checkpoint remains ORDER_ID.
+ * Replaying from zero is intentional and safe because execution upserts are
+ * immutable and idempotent.
+ */
 async function fetchFillHistoryForOrder({
   broker,
   order,
@@ -175,51 +239,29 @@ async function fetchFillHistoryForOrder({
 }) {
   let fromId = 0
   let lastTradeId = -1
-  const orderId = order.brokerOrderId
   while (true) {
-    const page = await requestOrderFillPage({
+    const page = await reconcileOrderFillPage({
       broker,
+      order,
       symbol,
-      orderId,
-      fromId,
-      limit,
-      requestDelayMs,
-      sleep,
-      state,
-    })
-    const validated = validateOrderFillPage({
-      page,
-      symbol,
-      orderId,
-      lastTradeId,
-      state,
-    })
-    await persistOrderFillPage({
-      fills: validated.fills,
       repositories,
       providerIdentity,
       environment,
+      limit,
+      requestDelayMs,
+      sleep,
       now,
       state,
+      fromId,
+      lastTradeId,
     })
-    if (page.length > 0) {
-      await saveOrderTradeCursor({
-        repositories,
-        providerIdentity,
-        environment,
-        symbol,
-        validated,
-        now,
-        state,
-      })
-    }
-    ({ lastTradeId } = validated)
-    if (page.length < limit) {
+    lastTradeId = page.lastTradeId
+    if (page.pageLength < limit) {
       return
     }
     if (lastTradeId >= Number.MAX_SAFE_INTEGER) {
       state.currentOperation = "ORDER_TRADE_CURSOR_ADVANCE"
-      throw new RangeError(`Binance order trade history cannot advance its cursor for ${symbol}:${orderId}`)
+      throw new RangeError(`Binance order trade history cannot advance its cursor for ${symbol}:${order.brokerOrderId}`)
     }
     fromId = lastTradeId + 1
   }
