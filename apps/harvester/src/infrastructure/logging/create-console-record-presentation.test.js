@@ -187,6 +187,7 @@ test("keeps safe market and provider cause details visible for Ledger history sy
   assert.equal(record.summary.message, "Ledger history synchronization failed")
   assert.deepEqual(record.summary.details, {
     ms: 13_380,
+    market: "DOGEUSDT",
     failed: ["ZROUSDT", "DOGEUSDT"],
     code: "DB_PROVIDER_OPERATION_FAILED",
     cause: "MongoServerError/11000",
