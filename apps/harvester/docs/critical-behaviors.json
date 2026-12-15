@@ -61,7 +61,8 @@
     "src/strategies/legacy-position-reducer/",
     "src/shared/domain/orders/strategy-submission-ownership.js",
     "src/shared/domain/",
-    "src/ledger/use-cases/"
+    "src/ledger/use-cases/",
+    "src/ledger/infrastructure/logging/"
   ],
   "behaviors": [
     {
@@ -8898,6 +8899,15 @@
     },
     {
       "path": "src/ledger/use-cases/get-exchange-account-positions.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/logging/create-ledger-console-presentation.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
