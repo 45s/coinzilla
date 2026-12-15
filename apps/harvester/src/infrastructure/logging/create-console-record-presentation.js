@@ -64,6 +64,86 @@ function summarizeOrderHistoryProjectionFailure({ data, message } = {}) {
   }
 }
 
+function summarizeSafeCauseChain(value) {
+  if (!Array.isArray(value)) {
+    return undefined
+  }
+  return value.slice(0, 3).map((cause) => ({
+    name: typeof cause?.name === "string" ? cause.name.slice(0, 64) : "Error",
+    code: typeof cause?.code === "string" || Number.isSafeInteger(cause?.code)
+      ? cause.code
+      : null,
+  }))
+}
+
+function summarizeLedgerAccountingFailure({ data, message } = {}) {
+  const details = {}
+  for (const field of ["symbol", "errorCode", "errorName"]) {
+    if (typeof data[field] === "string") {
+      details[field] = data[field].slice(0, 100)
+    }
+  }
+  if (data.execution && typeof data.execution === "object") {
+    const execution = {}
+    for (const field of ["id", "tradeId", "side"]) {
+      if (typeof data.execution[field] === "string") {
+        execution[field] = data.execution[field].slice(0, 200)
+      }
+    }
+    if (Number.isSafeInteger(data.execution.executedAt)) {
+      execution.executedAt = data.execution.executedAt
+    }
+    details.execution = execution
+  }
+  if (data.accountingFacts && typeof data.accountingFacts === "object") {
+    const accountingFacts = {}
+    for (const field of ["inventoryDebit", "remainingInventory", "quoteValue"]) {
+      if (typeof data.accountingFacts[field] === "string") {
+        accountingFacts[field] = data.accountingFacts[field].slice(0, 128)
+      }
+    }
+    details.accountingFacts = accountingFacts
+  }
+  const causeChain = summarizeSafeCauseChain(data.causeChain)
+  if (causeChain !== undefined) {
+    details.causeChain = causeChain
+  }
+  return { message, details }
+}
+
+function summarizeLedgerHistorySynchronizationFailure({ data, message } = {}) {
+  const details = {}
+  for (const field of [
+    "status",
+    "currentMarket",
+    "lastPersistedTradeId",
+    "errorCode",
+    "errorName",
+  ]) {
+    if (typeof data[field] === "string") {
+      details[field] = data[field].slice(0, 200)
+    }
+  }
+  for (const field of ["durationMs", "lastExecutedAt"]) {
+    if (Number.isSafeInteger(data[field]) && data[field] >= 0) {
+      details[field] = data[field]
+    }
+  }
+  for (const field of ["marketsAttempted", "marketsQueried", "marketsFailed"]) {
+    if (Array.isArray(data[field])) {
+      details[field] = data[field]
+        .filter((symbol) => typeof symbol === "string")
+        .slice(0, 3)
+        .map((symbol) => symbol.slice(0, 16))
+    }
+  }
+  const causeChain = summarizeSafeCauseChain(data.causeChain)
+  if (causeChain !== undefined) {
+    details.causeChain = causeChain
+  }
+  return { message, details }
+}
+
 function summarizeCataloguedFailure({ data } = {}) {
   let nativeCauseCode
   if (data.harvesterErrorCode) {
@@ -135,6 +215,15 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
       message: `recovery SELL cancellation requested: ${data.symbol}, reason ${data.reason}`,
       details: {},
     }
+  }
+  if (message === "Ledger market accounting projection is unavailable") {
+    return summarizeLedgerAccountingFailure({ data, message })
+  }
+  if (
+    message === "Ledger history synchronization failed"
+    || message === "Ledger history synchronization partially completed"
+  ) {
+    return summarizeLedgerHistorySynchronizationFailure({ data, message })
   }
   const cataloguedFailure = summarizeCataloguedFailure({ data })
   if (cataloguedFailure) {
