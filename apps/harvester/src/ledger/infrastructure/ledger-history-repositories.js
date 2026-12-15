@@ -410,7 +410,11 @@ async function beginHistoryReconciliation({ database, input } = {}) {
   if (existing) {
     const changes = { ...record }
     delete changes.id
-    return database.update({ collection: CURSOR_COLLECTION, id, changes })
+    const updated = await database.update({ collection: CURSOR_COLLECTION, id, changes })
+    if (!updated) {
+      throw new Error("Ledger history checkpoint disappeared while starting reconciliation")
+    }
+    return updated
   }
   try {
     return await database.create({ collection: CURSOR_COLLECTION, record })
@@ -448,7 +452,11 @@ async function markHistoryReconciled({ database, input } = {}) {
   if (existing) {
     const changes = { ...record }
     delete changes.id
-    return database.update({ collection: CURSOR_COLLECTION, id, changes })
+    const updated = await database.update({ collection: CURSOR_COLLECTION, id, changes })
+    if (!updated) {
+      throw new Error("Ledger history checkpoint disappeared while completing reconciliation")
+    }
+    return updated
   }
   try {
     return await database.create({ collection: CURSOR_COLLECTION, record })
