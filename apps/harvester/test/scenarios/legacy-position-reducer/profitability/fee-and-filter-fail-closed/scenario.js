@@ -114,7 +114,6 @@ export const scenario = defineScenario({
     "RS_PAIR.minProfit",
     "RS_PAIR.makerPercent",
     "RS_PAIR.takerPercent",
-    "RS_PAIR.sellFeeAsset",
   ],
   covers: {
     rules: [
@@ -125,7 +124,7 @@ export const scenario = defineScenario({
       "RS_PROFIT_COMBINED_MINIMUM",
       "RS_NO_CROSS_SUBSIDY",
     ],
-    decisions: ["RS_SELL_PLAN", "RS_SELL_ELIGIBILITY", "RS_STOP_GATE"],
+    decisions: ["RS_SELL_PLAN", "RS_SELL_ELIGIBILITY", "RS_STOP_ADMISSION"],
     states: [],
     transitions: [],
     invariants: [
