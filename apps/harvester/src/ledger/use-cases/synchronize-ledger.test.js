@@ -1,5 +1,12 @@
 import assert from "node:assert/strict"
 import { it } from "node:test"
+import {
+  Asset,
+  CanonicalOrder,
+  Market,
+  Money,
+  Quantity,
+} from "@coinzilla/entities"
 import { createLedgerSynchronization } from "./synchronize-ledger.js"
 
 const scope = Object.freeze({
@@ -90,6 +97,48 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
     savedExecutions,
     logEntries,
   }
+}
+
+function createHistoryOrder(symbol) {
+  const baseCode = symbol.replace("USDT", "")
+  const baseAsset = new Asset({
+    id: baseCode.toLowerCase(),
+    code: baseCode,
+  })
+  const quoteAsset = new Asset({
+    id: "usdt",
+    code: "USDT",
+  })
+  const market = new Market({
+    venue: "binance",
+    symbol,
+    baseAsset,
+    quoteAsset,
+  })
+  return new CanonicalOrder({
+    ...scope.providerIdentity,
+    clientOrderId: `history-${symbol}`,
+    brokerOrderId: "1",
+    market,
+    side: "BUY",
+    type: "LIMIT",
+    limitPrice: new Money({
+      amount: "1",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "1",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
+    status: "OPEN",
+    createdAt: 1,
+    updatedAt: 1,
+    completedAt: 200,
+  })
 }
 
 function createSyncInput(overrides = {}) {
@@ -528,7 +577,7 @@ it("continues scanning later markets after a progress-status write fails in the 
         orderMarkets.push(symbol)
         return {
           ok: true,
-          data: [],
+          data: [createHistoryOrder(symbol)],
         }
       },
       getFills: async ({ symbol }) => {
