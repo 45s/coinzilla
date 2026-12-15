@@ -229,7 +229,7 @@ function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quan
     venue: "binance",
     initialBuyPrice: marketPrice,
     quoteBalanceFree: "1000",
-    baseBalanceFree: "0",
+    baseBalanceFree: String(pair.legacyPosition.quantity),
     priceIncrement,
     quantityIncrement,
     minQuantity,
