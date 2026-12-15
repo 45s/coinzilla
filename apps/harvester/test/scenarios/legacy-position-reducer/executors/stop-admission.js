@@ -1,5 +1,12 @@
 import { isDeepStrictEqual } from "node:util"
-import { runStopAdmissionScenario } from "../stop-admission.scenario.test.js"
+import { evaluateLegacyPositionReducerBuyDecision } from "../../../../src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../../../src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js"
+import {
+  createLegacyPositionReducerStopDecision,
+  createLegacyPositionReducerStopState,
+  latchLegacyPositionReducerStop,
+} from "../../../../src/strategies/legacy-position-reducer/domain/stop-decision.js"
+import { runLegacyPositionReducerDomainScenario } from "../runners/run-domain-scenario.js"
 
 export async function executeStopAdmissionScenario({
   definition,
@@ -10,15 +17,61 @@ export async function executeStopAdmissionScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const actual = await runStopAdmissionScenario()
+  const execution = await runLegacyPositionReducerDomainScenario({
+    scenario: definition,
+    handlers: {
+      "latch-stop": ({ input: stepInput }) => latchLegacyPositionReducerStop({
+        state: createLegacyPositionReducerStopState(),
+        decision: createLegacyPositionReducerStopDecision(stepInput),
+      }),
+      "evaluate-new-buy": ({ input: stepInput, context }) => evaluateLegacyPositionReducerBuyDecision({
+        ...stepInput,
+        stopState: context.stopState,
+      }),
+      "reconcile-existing-order": ({ input: stepInput, context }) => evaluateLegacyPositionReducerBuyDecision({
+        ...stepInput,
+        stopState: context.stopState,
+      }),
+      "evaluate-first-sell": ({ input: stepInput, context }) => evaluateLegacyPositionReducerSellDecision({
+        ...stepInput,
+        stopState: context.stopState,
+      }),
+    },
+  })
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const { scenarioId: actualScenarioId, ...actualBusinessState } = actual
+  const { stopState, buyResult, reconciliationResult, sellResult } = execution.context
+  const actual = {
+    scenarioId: execution.scenarioId,
+    stopStatus: stopState.status,
+    buyOutcome: buyResult.decision.outcome,
+    buyAction: buyResult.action ?? null,
+    reconciliationOutcome: reconciliationResult.decision.outcome,
+    reconciliationOrderIdentity: reconciliationResult.decision.orderIdentity,
+    reconciliationAction: reconciliationResult.action ?? null,
+    sellOutcome: sellResult.decision.outcome,
+    sellIntent: {
+      side: sellResult.orderIntent.side,
+      type: sellResult.orderIntent.type,
+      price: sellResult.orderIntent.price,
+      quantity: sellResult.orderIntent.quantity,
+      quoteFeeRate: sellResult.orderIntent.quoteFeeRate,
+      baseFeeRate: sellResult.orderIntent.baseFeeRate,
+      feeAsset: sellResult.orderIntent.feeAsset,
+      reservedRole: sellResult.orderIntent.reservedRole,
+      recoveryBaseDebitQuantity: sellResult.orderIntent.plan.recoveryBaseDebitQuantity,
+      legacyBaseDebitQuantity: sellResult.orderIntent.plan.legacyBaseDebitQuantity,
+      requiredNetQuoteProceeds: sellResult.orderIntent.plan.requiredNetQuoteProceeds,
+    },
+    stopAfterSell: sellResult.stopState.status,
+    originalStopDecisionPreserved: sellResult.stopState.decision === stopState.decision,
+  }
+  const { scenarioId, ...actualBusinessState } = actual
   const expected = definition.then
   const assertion = Object.freeze({
     name: "production BUY/SELL evaluators preserve investment-only STOP semantics",
-    passed: actualScenarioId === definition.id &&
+    passed: scenarioId === definition.id &&
       isDeepStrictEqual(actualBusinessState, expected),
     actual: actualBusinessState,
     expected,
@@ -30,7 +83,7 @@ export async function executeStopAdmissionScenario({
     scenarioName: definition.name,
     input,
     output: actual,
-    expected: assertion.expected,
+    expected,
     assertions: Object.freeze([assertion]),
     passed: assertion.passed,
     trace: Object.freeze([
