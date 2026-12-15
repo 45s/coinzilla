@@ -37,6 +37,7 @@ test("RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-
   )
   for (const assertionName of [
     "outer user-data handler refreshes account custody and submits recovery SELL",
+    "BUY-fill event submits the profitable resting SELL while market is below its target",
     "BUY and SELL terminal updates enter the production user-data event workflow",
     "all broker interactions use the deterministic offline broker port",
     "the event workflow does not request an emergency pause",
