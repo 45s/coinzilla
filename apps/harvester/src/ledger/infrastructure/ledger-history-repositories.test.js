@@ -226,10 +226,39 @@ it("keeps order and trade history cursors monotonic and account-scoped", async (
     lastOrderId: "20",
     lastTradeId: "8",
     lastExecutedAt: 1_800_000_000_000,
+    reconciliationVersion: null,
   }, "Broker history cursors and execution timestamps must never move backwards on an older retry.")
   assert.deepEqual(otherAccountCursor, {
     lastOrderId: null,
     lastTradeId: null,
     lastExecutedAt: null,
+    reconciliationVersion: null,
   }, "Broker history cursors must not leak across account boundaries.")
+})
+
+
+it("marks a completed non-destructive history backfill without changing its order anchor", async () => {
+  const database = createFakeDatabase()
+  const repositories = createLedgerHistoryRepositories({ database })
+  const cursorInput = {
+    providerIdentity,
+    environment: "testnet",
+    symbol: "DOGEUSDT",
+    updatedAt: "2026-11-30T10:00:00.000Z",
+  }
+  await repositories.cursorRepository.saveOrderCursor({
+    ...cursorInput,
+    lastOrderId: "120",
+  })
+  await repositories.cursorRepository.markHistoryReconciled({
+    ...cursorInput,
+    version: 1,
+  })
+
+  assert.deepEqual(await repositories.cursorRepository.get(cursorInput), {
+    lastOrderId: "120",
+    lastTradeId: null,
+    lastExecutedAt: null,
+    reconciliationVersion: 1,
+  }, "The reconciliation marker must be durable and must not delete or rewrite existing order/execution records.")
 })
