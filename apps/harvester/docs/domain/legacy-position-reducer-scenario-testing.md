@@ -101,7 +101,6 @@ The suite is successful when the matrix is complete and every supported, unblock
 
 A PARTIAL row stays PARTIAL even if every currently written test passes. A BLOCKED or UNSUPPORTED row is an honest outcome, not a test failure to work around.
 
-
 ## LPR test-layer placement — mandatory
 
 Keep the three test layers separate; do not turn every assertion into a business scenario.
