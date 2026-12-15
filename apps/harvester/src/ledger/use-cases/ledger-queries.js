@@ -19,7 +19,7 @@ const DEFAULT_HISTORY_LIMIT = 100
 const LEDGER_FAILURE_LOG_INTERVAL_MS = 60_000
 const MAX_RETAINED_LEDGER_FAILURES = 1_000
 
-function describeLedgerQueryErrorChain(error) {
+export function describeLedgerQueryErrorChain(error) {
   const pending = [error]
   const chain = []
   while (pending.length > 0 && chain.length < 8) {
@@ -27,9 +27,18 @@ function describeLedgerQueryErrorChain(error) {
     if (!current) {
       continue
     }
+    const name = typeof current.name === "string" &&
+      /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(current.name)
+      ? current.name
+      : "Error"
+    const code = (typeof current.code === "string" &&
+      /^[A-Za-z0-9_.-]{1,64}$/.test(current.code)) ||
+      (typeof current.code === "number" && Number.isSafeInteger(current.code))
+      ? current.code
+      : null
     chain.push({
-      name: current.name ?? "Error",
-      code: current.code ?? null,
+      name,
+      code,
     })
     if (current.cause) {
       pending.push(current.cause)
@@ -83,6 +92,10 @@ function createLedgerFailureKey({ scope, market, errorCode, error } = {}) {
     errorCode,
     error?.context?.executionId ?? error?.context?.tradeId ?? null,
   ])
+}
+
+export function pruneLedgerFailureLogState(failureLogState) {
+  pruneLedgerFailureLogState(failureLogState)
 }
 
 function reportRateLimitedLedgerFailure({

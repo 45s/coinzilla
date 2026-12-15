@@ -537,6 +537,10 @@ it("rejects invalid Ledger query configuration before reading executions", async
     queries.getSnapshot({ accounts: [account], historyLimit: 0 }),
     /Ledger history limit must be between 1 and 500/,
   )
+  await assert.rejects(
+    queries.getSnapshot({ accounts: [account], historyLimit: 501 }),
+    /Ledger history limit must be between 1 and 500/,
+  )
 })
 
 it("keeps Ledger projections available when failure and recovery diagnostics throw", async () => {
