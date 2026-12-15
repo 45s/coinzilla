@@ -1,7 +1,7 @@
 # Dashboard application roadmap
 
 **Owner:** Dashboard application
-**Last reviewed:** 2026-12-14
+**Last reviewed:** 2026-12-15
 **Tracking:** [Issue #1623](https://github.com/45s/coinzilla/issues/1623)
 
 ## Active priorities
