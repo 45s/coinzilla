@@ -385,10 +385,14 @@ async function assertPriceBoundary({ scenario, belowPrice, targetPrice, abovePri
     scenario,
     price: belowPrice,
   })
-  assert.equal(below.result.decision.outcome, "WAIT",
-    `Market price ${belowPrice} below planned target ${targetPrice} must not submit a SELL.`)
-  assert.equal(below.submitted, undefined,
-    "A below-target market price must produce zero broker submission attempts.")
+  assert.equal(below.result.ok, true,
+    `An eligible profitable SELL must be submitted while market price ${belowPrice} is below target ${targetPrice}.`)
+  assert.equal(below.submitted.action.side, "SELL",
+    "A below-target market must submit the profitable resting SELL, not fall through to BUY.")
+  assert.equal(below.submitted.action.plan.price, targetPrice,
+    "The resting SELL must preserve the independently calculated profitable plan floor.")
+  assert.equal(below.submitted.action.price, targetPrice,
+    "The resting SELL limit must be submitted at the profitable plan floor while market is below it.")
 
   const atTarget = await evaluateTransitionAtPrice({
     scenario,
@@ -415,27 +419,12 @@ test("the SELL planner derives the specification ZRO quantity from canonical wor
   const scenario = await createPlannerScenario()
   assertSpecificationZroSellPlan(scenario)
 
-  let submissions = 0
-  const evaluate = createTransitionEvaluator({
-    snapshot: scenario.snapshot,
-    onSubmit: () => {
-      submissions += 1
-    },
+  await assertPriceBoundary({
+    scenario,
+    belowPrice: "19.99",
+    targetPrice: "20",
+    abovePrice: "20.01",
   })
-  const belowTarget = await evaluate({
-    symbol,
-    marketPrice: {
-      symbol,
-      price: "19.99",
-    },
-    marketMetadata: scenario.marketMetadata,
-    pairConfig,
-  })
-
-  assert.equal(belowTarget.decision.outcome, "WAIT",
-    "A market price below the independently derived SELL target must not submit the SELL and may continue through the separate BUY policy.")
-  assert.equal(submissions, 0,
-    "The application transition must make zero broker submissions while the market remains below the planned profitable SELL price.")
 })
 
 
