@@ -306,3 +306,12 @@ html[data-theme] .theme-picker select {
   }
 }
 
+
+html[data-theme] .pnl-value.positive,
+html[data-theme] .pnl-change.positive,
+html[data-theme] .pnl-value.pnl-positive,
+html[data-theme] .pnl-change.pnl-positive { color: var(--success); }
+html[data-theme] .pnl-value.negative,
+html[data-theme] .pnl-change.negative,
+html[data-theme] .pnl-value.pnl-negative,
+html[data-theme] .pnl-change.pnl-negative { color: var(--danger); }
