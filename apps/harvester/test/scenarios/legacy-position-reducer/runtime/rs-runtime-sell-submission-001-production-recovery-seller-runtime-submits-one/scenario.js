@@ -8,7 +8,17 @@ export const scenario = defineScenario({
     priority: "P0",
     authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
     layer: "APPLICATION",
-    configFields: [],
+    configFields: [
+      "RUNTIME_SELL_SUBMISSION_INPUT.initialBuyPrice",
+      "RUNTIME_SELL_SUBMISSION_INPUT.marketPrice",
+      "RUNTIME_SELL_SUBMISSION_INPUT.orderQuantity",
+      "RUNTIME_SELL_SUBMISSION_INPUT.sellQuantity",
+      "RUNTIME_SELL_SUBMISSION_INPUT.minProfit",
+      "RUNTIME_SELL_SUBMISSION_INPUT.legacyInvested",
+      "RUNTIME_SELL_SUBMISSION_INPUT.legacyQuantity",
+      "RUNTIME_SELL_SUBMISSION_INPUT.priceIncrement",
+      "RUNTIME_SELL_SUBMISSION_INPUT.quantityIncrement",
+    ],
     covers: {
       rules: [
         "RS_BUY_CONFIRMED_FILL_ONLY",
@@ -71,7 +81,7 @@ export const scenario = defineScenario({
     ],
     subcases: [{
       id: "RS-RUNTIME-SELL-SUBMISSION-001-A",
-      description: "the confirmed BUY-fill event submits the recovery SELL at the independently calculated 2.039 USDT profitable floor before a later 12.3 USDT market tick; the later tick preserves the same order identity and limit without a duplicate submission",
+      description: "the confirmed BUY-fill event submits the recovery SELL at the independently calculated 2.039 USDT profitable floor ((1.999 × 5 + 0.2) ÷ 5) before a later 12.3 USDT market tick; the later tick preserves the same order identity and limit without a duplicate submission",
       status: "TEST-MAPPED",
       test: {
         file: "apps/harvester/test/scenarios/legacy-position-reducer/runner-adapter.scenario.test.js",
