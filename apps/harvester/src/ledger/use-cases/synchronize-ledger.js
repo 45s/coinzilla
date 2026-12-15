@@ -48,6 +48,10 @@ function validateSynchronizationInput({ input } = {}) {
   }
 }
 
+function toNullableStatusValue(value) {
+  return value ?? null
+}
+
 function createStatusProgressFields({ diagnostics = {}, counters = {} } = {}) {
   return {
     marketsAttempted: Object.freeze([...(diagnostics.marketsAttempted ?? [])]),
@@ -59,7 +63,7 @@ function createStatusProgressFields({ diagnostics = {}, counters = {} } = {}) {
     executionsInserted: counters.executionsInserted ?? 0,
     executionsDuplicate: counters.executionsDuplicate ?? 0,
     currentMarket: diagnostics.currentMarket ?? null,
-    lastPersistedOrderId: diagnostics.lastPersistedOrderId ?? null,
+    lastPersistedOrderId: toNullableStatusValue(diagnostics.lastPersistedOrderId),
     lastPersistedTradeId: diagnostics.lastPersistedTradeId ?? null,
     lastExecutedAt: diagnostics.lastExecutedAt ?? null,
   }
@@ -207,7 +211,7 @@ function createSynchronizationStatusFields(status = {}) {
     executionsInserted: status.executionsInserted ?? 0,
     executionsDuplicate: status.executionsDuplicate ?? 0,
     currentMarket: status.currentMarket ?? null,
-    lastPersistedOrderId: status.lastPersistedOrderId ?? null,
+    lastPersistedOrderId: toNullableStatusValue(status.lastPersistedOrderId),
     lastPersistedTradeId: status.lastPersistedTradeId ?? null,
     lastExecutedAt: status.lastExecutedAt ?? null,
     lastSuccessfulSyncAt: status.lastSuccessfulSyncAt ?? null,
