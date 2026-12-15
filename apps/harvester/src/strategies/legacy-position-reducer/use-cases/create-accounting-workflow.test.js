@@ -824,6 +824,41 @@ test("fails closed when the legacy Spot base asset is missing from the authorita
   )
 })
 
+test("fails closed when a terminal SELL has no registered LPR ownership", async () => {
+  const context = makeContext()
+  const openOrder = context.openRegistry.getOrder({
+    clientOrderId: context.terminalOrder.clientOrderId,
+  })
+  const unownedRegistry = new OrderRegistry({
+    orders: [openOrder],
+  })
+  const workflow = makeWorkflow({
+    context: {
+      ...context,
+      openRegistry: unownedRegistry,
+    },
+  })
+
+  const result = await workflow.reconcileTerminalMixedSell({
+    reconciliation: context.reconciliation,
+    terminalOrder: context.terminalOrder,
+    canonicalFills: [context.fill],
+    canonicalFillAllocations: [context.allocation],
+    minProfit: "0.2",
+  })
+
+  assert.equal(result.ok, false,
+    "A terminal SELL without registered LPR ownership must not reconcile legacy accounting.")
+  assert.equal(
+    result.errors[0].code,
+    LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.ORDER_OWNERSHIP_MISSING,
+  )
+  assert.equal(result.errors[0].context.clientOrderId, context.terminalOrder.clientOrderId,
+    "The ownership error must retain the exact terminal client-order identity.")
+  assert.equal(result.errors[0].context.brokerOrderId, context.terminalOrder.brokerOrderId,
+    "The ownership error must retain the exact terminal broker-order identity.")
+})
+
 test("treats a repeated terminal LPR accounting event as an exact no-op", async () => {
   const context = makeContext()
   const workflow = makeWorkflow({ context })
