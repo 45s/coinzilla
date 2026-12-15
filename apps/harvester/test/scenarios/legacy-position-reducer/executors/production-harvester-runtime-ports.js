@@ -824,6 +824,9 @@ function createScenarioBrokerInstance({
 }
 
 function sumCommissionAmountForAsset({ fill, assetId }) {
+  if (typeof assetId !== "string" || !assetId) {
+    return "0"
+  }
   let total = "0"
   for (const commission of fill.commissions ?? []) {
     if (commission.amount.asset.id === assetId) {
@@ -841,11 +844,11 @@ function createScenarioBalanceUpdater({ account }) {
     const isBuy = fill.side === "BUY"
     const baseCommission = sumCommissionAmountForAsset({
       fill,
-      assetId: fill.quantity.asset.id,
+      assetId: fill.quantity?.asset?.id,
     })
     const quoteCommission = sumCommissionAmountForAsset({
       fill,
-      assetId: fill.quoteQuantity.asset.id,
+      assetId: fill.quoteQuantity?.asset?.id,
     })
     const baseQuantity = isBuy
       ? subtractDecimal({
