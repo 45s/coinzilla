@@ -1684,6 +1684,7 @@ Core source ownership: cycle state, lifecycle decision, accounting workflow, ord
 #### RS-005-016-B — profitable resting SELL below current market
 
 The canonical production-composed RS-005-016 scenario now has two mapped subcases:
+
 - **RS-005-016-A — TEST-MAPPED:** configured BUY → confirmed BUY Fill → production user-data event orchestration → mixed recovery/legacy SELL → canonical terminal reconciliation → durable accounting → cycle closure → next-cycle BUY.
 - **RS-005-016-B — TEST-MAPPED:** the same production BUY-fill event occurs with market 0.55 USDT below the independently derived 0.5775 USDT ARBUSDT profitable limit. The event itself must submit one owned SELL LIMIT at 0.5775; a later simulated execution at 0.60 USDT proves the resting order can subsequently fill. The scenario asserts the plan oracle, actual submitted action, broker acknowledgement and absence of a manual follow-up market tick.
 
@@ -2966,6 +2967,7 @@ The audit of the canonical LPR scenario tree found two structural gaps that made
 2. The shared-account quote reservation and shared-market volatility conflict cases had empty coverage metadata, and RS-003-010/011 (supported exchange filter violation and missing required TradingRules metadata) had empty rule mappings.
 
 The consolidated PR #2149 fills those mappings:
+
 - RS-001 authorization/custody and RS-002 BUY accounting use their family factories' explicit rule and invariant mappings.
 - RS-003 mixed SELL planning maps additive legacy allocation, verified unreserved Spot quantity, account-wide commitments, and the recovery/legacy/combined profitability gates. RS-003-010 and RS-003-011 now have explicit fail-closed rules for supported exchange filters and required TradingRules metadata.
 - RS-004 maps all three independent profitability gates and no-cross-subsidy.

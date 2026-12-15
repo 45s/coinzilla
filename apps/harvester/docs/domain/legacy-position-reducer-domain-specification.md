@@ -301,7 +301,6 @@ After every confirmed Legacy Position Reducer BUY fill, including PARTIALLY_FILL
 
 The canonical business proof is RS-005-016-B: ARBUSDT market 0.55 USDT, independent profitable floor 0.5775 USDT, and an owned resting SELL submitted by the confirmed BUY-fill event at 0.5775. The runtime proof RS-RUNTIME-SELL-SUBMISSION-001 uses market 2.0 USDT and independent recovery floor `(1.999 × 5 + 0.2) ÷ 5 = 2.039` USDT; it asserts the SELL exists before a later 12.3 USDT market tick and remains the same order at the same limit afterward. Both execute offline only.
 
-
 The following decision flow covers the post-fill lifecycle. The prose above remains authoritative; the HSR runtime graphs provide executable examples of the individual branches.
 
 ```mermaid

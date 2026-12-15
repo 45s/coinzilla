@@ -539,6 +539,7 @@ The bounded HSR proof is not TESTNET/LIVE acceptance. Final PR-head coverage, re
 The current LPR SELL incident is consolidated into one delivery PR: [#2149](https://github.com/45s/coinzilla/pull/2149), branch `fix/harvester/lpr-buy-fill-sell-evaluation`. The separate [PR #2153](https://github.com/45s/coinzilla/pull/2153) was closed as superseded; its below-target transition regression and critical-behavior mapping were transferred into #2149. Issues #2147 and #2152 are both tracked by the consolidated PR. Do not create another PR for these LPR defects.
 
 The audit found two independent proof gaps:
+
 1. The old RS-005-016 scenario bypassed the production `createUserDataEventHandler` and manually dispatched a later transition, so it did not prove BUY-fill-event-driven SELL submission. The consolidated scenario now uses the production outer handler and asserts account refresh → `tradingEngine.evaluateLatest` → LPR runtime dispatch.
 2. `create-transition-evaluator.js` treated the profitable plan price as a market-price trigger. It returned no SELL action while market was below the plan, allowing BUY evaluation to continue. The production correction treats the plan price as a minimum SELL LIMIT floor and submits at `max(current market, plan price)`, rounded upward to `PRICE_INCREMENT`; all independent profitability and safety gates remain unchanged.
 

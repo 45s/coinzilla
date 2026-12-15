@@ -509,6 +509,7 @@ The extracted modules share the coordinator's single serialized account queue; t
 ## LPR scenario coverage mapping audit — 2026-12-15
 
 The canonical LPR scenario tree contains 82 `scenario.js` definitions and 82 sibling `execution.test.js` files. The consolidated PR #2149 now connects the remaining direct runtime/shared-account scenarios to the domain catalog:
+
 - 15 `RS-RUNTIME-SELL-*` and 9 `RS-RUNTIME-GRAPH-*` scenarios have explicit applicable rule/decision/state/transition/invariant mappings.
 - RS-008-017 maps shared-market volatility configuration agreement; RS-008-018 maps account-wide cross-market quote commitments.
 - RS-003-010 and RS-003-011 map supported exchange-filter fail-closed behavior and required TradingRules metadata.
