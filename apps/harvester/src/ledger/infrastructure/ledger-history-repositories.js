@@ -328,23 +328,50 @@ async function persistCursorRecord({ database, record, existing, cursorField } =
     })
   }
 }
+function resolveCursorFieldValue({ cursorField, targetField, nextValue, existing }) {
+  return cursorField === targetField
+    ? nextValue
+    : existing?.[targetField] ?? null
+}
+
+function resolveCursorLastExecutedAt({ cursorField, currentValue, nextValue, existing, input }) {
+  if (cursorField !== "lastTradeId") {
+    return existing?.lastExecutedAt ?? null
+  }
+  const advancesTradeCursor = currentValue === null || BigInt(nextValue) > BigInt(currentValue)
+  return advancesTradeCursor
+    ? validateLastExecutedAt(input.lastExecutedAt)
+    : existing?.lastExecutedAt ?? null
+}
+
 function createCursorRecordForSave({ identity, input, existing, cursorField, value, updatedAt } = {}) {
   const currentValue = existing?.[cursorField] ?? null
   const nextValue = chooseCursorValue({
     currentValue,
     nextValue: value,
   })
-  const advancesTradeCursor = cursorField === "lastTradeId"
-    && (currentValue === null || BigInt(nextValue) > BigInt(currentValue))
-  const lastExecutedAt = advancesTradeCursor
-    ? validateLastExecutedAt(input.lastExecutedAt)
-    : existing?.lastExecutedAt ?? null
   return createCursorRecord({
     identity,
-    lastOrderId: cursorField === "lastOrderId" ? nextValue : existing?.lastOrderId ?? null,
-    lastTradeId: cursorField === "lastTradeId" ? nextValue : existing?.lastTradeId ?? null,
-    lastExecutedAt,
-    reconciliationVersion: existing?.reconciliationVersion ?? null,
+    lastOrderId: resolveCursorFieldValue({
+      cursorField,
+      targetField: "lastOrderId",
+      nextValue,
+      existing,
+    }),
+    lastTradeId: resolveCursorFieldValue({
+      cursorField,
+      targetField: "lastTradeId",
+      nextValue,
+      existing,
+    }),
+    lastExecutedAt: resolveCursorLastExecutedAt({
+      cursorField,
+      currentValue,
+      nextValue,
+      existing,
+      input,
+    }),
+    reconciliationVersion: existing?.reconciliationVersion,
     updatedAt,
   })
 }
@@ -393,43 +420,83 @@ async function getCursor({ database, input } = {}) {
   }
 }
 
+function isCursorConflict(error) {
+  return error instanceof DatabaseConflictError || error?.code === "DB_RECORD_CONFLICT"
+}
+
+async function persistReconciliationCursor({ database, record, existing, mode, version }) {
+  const { id } = record
+  if (existing) {
+    const changes = { ...record }
+    delete changes.id
+    const updated = await database.update({
+      collection: CURSOR_COLLECTION,
+      id,
+      changes,
+    })
+    if (!updated) {
+      throw new Error(`Ledger history checkpoint disappeared while ${mode} reconciliation`)
+    }
+    return updated
+  }
+  try {
+    return await database.create({
+      collection: CURSOR_COLLECTION,
+      record,
+    })
+  } catch (error) {
+    if (!isCursorConflict(error)) {
+      throw error
+    }
+    const latest = await database.readOne({
+      collection: CURSOR_COLLECTION,
+      id,
+    })
+    if (!latest) {
+      throw error
+    }
+    const changes = { ...record }
+    if (mode === "completing") {
+      changes.reconciliationVersion = Math.max(latest.reconciliationVersion ?? 0, version)
+    }
+    delete changes.id
+    const updated = await database.update({
+      collection: CURSOR_COLLECTION,
+      id,
+      changes,
+    })
+    if (!updated) {
+      throw new Error(`Ledger history checkpoint disappeared while ${mode} reconciliation`)
+    }
+    return updated
+  }
+}
+
 async function beginHistoryReconciliation({ database, input } = {}) {
   const identity = resolveIdentity(input)
   const updatedAt = validateUpdatedAt(input.updatedAt)
   const id = createCursorId(identity)
-  const existing = await database.readOne({ collection: CURSOR_COLLECTION, id })
-  const record = {
+  const existing = await database.readOne({
+    collection: CURSOR_COLLECTION,
     id,
-    ...identity,
+  })
+  const record = createCursorRecord({
+    identity,
     lastOrderId: null,
     lastTradeId: null,
     lastExecutedAt: null,
     reconciliationVersion: 0,
     updatedAt,
-  }
-  if (existing) {
-    const changes = { ...record }
-    delete changes.id
-    const updated = await database.update({ collection: CURSOR_COLLECTION, id, changes })
-    if (!updated) {
-      throw new Error("Ledger history checkpoint disappeared while starting reconciliation")
-    }
-    return updated
-  }
-  try {
-    return await database.create({ collection: CURSOR_COLLECTION, record })
-  } catch (error) {
-    if (!(error instanceof DatabaseConflictError) && error?.code !== "DB_RECORD_CONFLICT") {
-      throw error
-    }
-    const latest = await database.readOne({ collection: CURSOR_COLLECTION, id })
-    if (!latest) {
-      throw error
-    }
-    const changes = { ...record }
-    delete changes.id
-    return database.update({ collection: CURSOR_COLLECTION, id, changes })
-  }
+  })
+  return persistReconciliationCursor({
+    database,
+    record: {
+      ...record,
+      id,
+    },
+    existing,
+    mode: "starting",
+  })
 }
 
 async function markHistoryReconciled({ database, input } = {}) {
@@ -439,42 +506,28 @@ async function markHistoryReconciled({ database, input } = {}) {
   }
   const updatedAt = validateUpdatedAt(input.updatedAt)
   const id = createCursorId(identity)
-  const existing = await database.readOne({ collection: CURSOR_COLLECTION, id })
-  const record = {
+  const existing = await database.readOne({
+    collection: CURSOR_COLLECTION,
     id,
-    ...identity,
+  })
+  const record = createCursorRecord({
+    identity,
     lastOrderId: existing?.lastOrderId ?? null,
     lastTradeId: existing?.lastTradeId ?? null,
     lastExecutedAt: existing?.lastExecutedAt ?? null,
     reconciliationVersion: Math.max(existing?.reconciliationVersion ?? 0, input.version),
     updatedAt,
-  }
-  if (existing) {
-    const changes = { ...record }
-    delete changes.id
-    const updated = await database.update({ collection: CURSOR_COLLECTION, id, changes })
-    if (!updated) {
-      throw new Error("Ledger history checkpoint disappeared while completing reconciliation")
-    }
-    return updated
-  }
-  try {
-    return await database.create({ collection: CURSOR_COLLECTION, record })
-  } catch (error) {
-    if (!(error instanceof DatabaseConflictError) && error?.code !== "DB_RECORD_CONFLICT") {
-      throw error
-    }
-    const latest = await database.readOne({ collection: CURSOR_COLLECTION, id })
-    if (!latest) {
-      throw error
-    }
-    const changes = {
+  })
+  return persistReconciliationCursor({
+    database,
+    record: {
       ...record,
-      reconciliationVersion: Math.max(latest.reconciliationVersion ?? 0, input.version),
-    }
-    delete changes.id
-    return database.update({ collection: CURSOR_COLLECTION, id, changes })
-  }
+      id,
+    },
+    existing,
+    mode: "completing",
+    version: input.version,
+  })
 }
 
 export function createLedgerHistoryRepositories({ database } = {}) {
