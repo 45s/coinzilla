@@ -518,11 +518,17 @@ test("retains the replacement intent when post-cancellation custody refresh thro
   const fixture = makeDependencies({ activeSell })
   const refreshError = new Error("post-cancel custody refresh threw")
   fixture.dependencies.refreshAccountSnapshot = async ({ reason }) => {
-    fixture.calls.push({ type: "refresh", reason })
+    fixture.calls.push({
+      type: "refresh",
+      reason,
+    })
     if (reason === "RECOVERY_SELLER_SELL_RECONCILED") {
       throw refreshError
     }
-    return { ok: true, data: { refreshed: true } }
+    return {
+      ok: true,
+      data: { refreshed: true },
+    }
   }
 
   const result = await handleLegacyPositionReducerBuyFill({
