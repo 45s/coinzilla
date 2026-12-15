@@ -194,7 +194,9 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
   }
   if (
     message === "Ledger history synchronization failed"
+    || message === "Ledger history synchronization failed unexpectedly"
     || message === "Ledger history synchronization partially completed"
+    || message === "Ledger history synchronization progress could not be persisted"
   ) {
     return summarizeLedgerHistorySynchronizationFailure({ data, message })
   }
