@@ -181,9 +181,14 @@ it("prevents concurrent synchronizations for the same provider account", async (
     finishSynchronization = resolve
   })
   let invocationCount = 0
+  let resolveInvocation
+  const invocationStarted = new Promise((resolve) => {
+    resolveInvocation = resolve
+  })
   const dependencies = createDependencies({
     synchronizeAccountHistoryUseCase: async () => {
       invocationCount += 1
+      resolveInvocation()
       await synchronization
       return {
         ok: true,
@@ -196,7 +201,7 @@ it("prevents concurrent synchronizations for the same provider account", async (
     },
   })
   const first = dependencies.service.synchronize(createSyncInput())
-  await Promise.resolve()
+  await invocationStarted
   const second = await dependencies.service.synchronize(createSyncInput())
 
   assert.equal(second.status, "already_running", "A second request for the same account must not start a competing broker-history scan.")
