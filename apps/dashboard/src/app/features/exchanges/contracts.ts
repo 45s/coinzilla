@@ -30,6 +30,8 @@ export interface ExchangeAccountPosition {
   readonly positionStatus: 'open' | 'closed' | 'unavailable';
   readonly errorCode: string | null;
   readonly quantity: string | null;
+  readonly totalBoughtQuantity: string | null;
+  readonly totalSoldQuantity: string | null;
   readonly averagePrice: string | null;
   readonly invested: string | null;
   readonly currentPrice: string | null;
