@@ -20,6 +20,16 @@ function requireSafeTradeId({ fill, symbol }) {
   return normalized
 }
 
+function validateMarketCatalog({ markets } = {}) {
+  if (!Array.isArray(markets) || markets.length === 0 ||
+      markets.some((market) => !(market instanceof Market))) {
+    throw new TypeError("fetchAccountTradeHistory markets must contain at least one canonical Market")
+  }
+  if (new Set(markets.map((market) => market.symbol)).size !== markets.length) {
+    throw new Error("Account trade-history market catalog contains duplicate symbols")
+  }
+}
+
 function validateFetchOptions({
   broker,
   markets,
@@ -32,13 +42,7 @@ function validateFetchOptions({
   if (!broker || typeof broker.getFills !== "function") {
     throw new TypeError("fetchAccountTradeHistory requires broker.getFills")
   }
-  if (!Array.isArray(markets) || markets.length === 0 ||
-      markets.some((market) => !(market instanceof Market))) {
-    throw new TypeError("fetchAccountTradeHistory markets must contain at least one canonical Market")
-  }
-  if (new Set(markets.map((market) => market.symbol)).size !== markets.length) {
-    throw new Error("Account trade-history market catalog contains duplicate symbols")
-  }
+  validateMarketCatalog({ markets })
   if (!Number.isSafeInteger(startTime) || startTime < 0) {
     throw new TypeError("Account trade-history startTime must be a non-negative safe integer")
   }
@@ -60,7 +64,7 @@ function validateTradeHistoryPage({ result, market, limit }) {
   if (result?.ok !== true || !Array.isArray(result.data)) {
     const providerErrors = Array.isArray(result?.errors) ? result.errors : []
     const details = providerErrors.map((error) => error?.message ?? String(error)).join("; ")
-    const providerError = providerErrors[0]
+    const [providerError] = providerErrors
     const error = new Error(
       `Unable to fetch complete account trade history for ${market.symbol}${details ? `: ${details}` : ""}`,
       { cause: providerError },
