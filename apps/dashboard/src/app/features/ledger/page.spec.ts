@@ -521,4 +521,48 @@ describe('Ledger empty MongoDB state', () => {
     expect(rendered).toContain('no executions have been recorded yet');
     expect(rendered).toContain('Sync history');
   });
+
+  it('renders startup synchronization progress and the last durable execution checkpoint', async () => {
+    fixture.detectChanges();
+    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+      ok: true,
+      data: createSnapshot(),
+    });
+    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
+      ok: true,
+      data: [{
+        environment: 'testnet',
+        providerIdentity: scope,
+        status: {
+          runId: 'startup-run',
+          status: 'running',
+          startedAt: '2026-12-15T06:00:00.000Z',
+          completedAt: null,
+          marketsAttempted: ['DOGEUSDT'],
+          marketsQueried: [],
+          marketsFailed: [],
+          ordersObserved: 2,
+          fillsObserved: 1,
+          fillsPersisted: 1,
+          executionsInserted: 1,
+          executionsDuplicate: 0,
+          currentMarket: 'DOGEUSDT',
+          lastPersistedTradeId: 'trade-17',
+          lastExecutedAt: 1_800_000_000_000,
+          lastSuccessfulSyncAt: '2026-12-14T06:00:00.000Z',
+          errorCode: null,
+        },
+      }],
+    });
+    flushStorageStatus(http);
+    await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
+    fixture.detectChanges();
+
+    const rendered = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(rendered).toContain('Current market: DOGEUSDT');
+    expect(rendered).toContain('Last saved trade: trade-17');
+    expect(rendered).toContain('Last execution:');
+    expect(rendered).toContain('Last successful sync:');
+  });
+
 });
