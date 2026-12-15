@@ -79,7 +79,7 @@ test("restores only the active SELL's remaining legacy reservation in a read-onl
 })
 
 
-test("exposes durable reservation lookups and remaining allocation through the public reservation API", () => {
+function createReservationApiFixture() {
   const order = {
     clientOrderId: "rs-sell-api",
     brokerOrderId: "broker-rs-sell-api",
@@ -114,7 +114,30 @@ test("exposes durable reservation lookups and remaining allocation through the p
     },
   }
   const operations = createLegacyPositionReducerSellReservationOperations({ state })
-  const api = operations.createSellReservationApi()
+  return {
+    order,
+    ownership,
+    operations,
+    api: operations.createSellReservationApi(),
+    snapshot: {
+      activeOrders: [order],
+      cycleState: {
+        cycleId: ownership.cycleId,
+        positionId: ownership.positionId,
+        sellOrderIdentity: {
+          clientOrderId: order.clientOrderId,
+          brokerOrderId: order.brokerOrderId,
+        },
+      },
+      planInput: {
+        verifiedUnreservedLegacyQuantity: "49",
+      },
+    },
+  }
+}
+
+test("exposes durable reservation lookups and remaining allocation through the public reservation API", () => {
+  const { order, ownership, operations, api, snapshot } = createReservationApiFixture()
 
   assert.equal(api.getReservedSellCycle({ cycleId: "cycle-api" }).clientOrderId, order.clientOrderId)
   assert.equal(
@@ -122,20 +145,6 @@ test("exposes durable reservation lookups and remaining allocation through the p
     "0.6",
     "The public API must report remaining legacy allocation after proportional recovery allocation.",
   )
-  const snapshot = {
-    activeOrders: [order],
-    cycleState: {
-      cycleId: ownership.cycleId,
-      positionId: ownership.positionId,
-      sellOrderIdentity: {
-        clientOrderId: order.clientOrderId,
-        brokerOrderId: order.brokerOrderId,
-      },
-    },
-    planInput: {
-      verifiedUnreservedLegacyQuantity: "49",
-    },
-  }
   assert.equal(
     api.getSellPlanPreviewInput({ snapshot }).verifiedUnreservedLegacyQuantity,
     "49.6",
