@@ -4649,7 +4649,7 @@
         },
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.test.js",
-          "name": "keeps accumulating with the next BUY while the market remains below the profitable SELL price",
+          "name": "submits the profitable recovery SELL limit immediately while the market is below its target",
           "kind": "failure"
         },
         {
