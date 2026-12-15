@@ -10,6 +10,32 @@ export function formatLedgerMoney(amount: string | null, assetCode?: string): st
   return assetCode ? `${amount} ${assetCode}` : amount;
 }
 
+/**
+ * Formats a broker decimal string for compact position-table display.
+ * Keeps arithmetic in decimal-string/BigInt space; source values remain untouched.
+ * Non-zero values below the display precision remain visibly non-zero.
+ */
+export function formatLedgerPositionValue(value: string): string {
+  const match = /^([+-]?)(\\d+)(?:\\.(\\d*))?$/.exec(value);
+  if (!match) return value;
+
+  const [, sign, integerPart, fractionalPart = ''] = match;
+  let scaled = BigInt(`${integerPart}${fractionalPart.slice(0, 3).padEnd(3, '0')}`);
+  if ((fractionalPart[3] ?? '0') >= '5') {
+    scaled += 1n;
+  }
+
+  if (scaled === 0n) {
+    const isNonZero = /[1-9]/.test(integerPart + fractionalPart);
+    if (isNonZero) return sign === '-' ? '-<0.001' : '<0.001';
+    return '0.000';
+  }
+
+  const whole = (scaled / 1000n).toString();
+  const fraction = (scaled % 1000n).toString().padStart(3, '0');
+  return `${sign === '-' ? '-' : ''}${whole}.${fraction}`;
+}
+
 export function formatLedgerTimestamp(timestamp: number | null): string {
   if (timestamp === null || !Number.isSafeInteger(timestamp) || timestamp < 0) {
     return 'Unavailable';
