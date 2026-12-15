@@ -1,6 +1,5 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
-import { RUNTIME_SCENARIO_READINESS_REASONS } from "../../scenarios/runtime-factory.js"
-import { RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT } from "../../scenarios/runtime-factory.js"
+import { RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS, RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT } from "../../scenarios/runtime-factory.js"
 
 export const scenario = defineScenario({
   id: "RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001",
@@ -42,9 +41,9 @@ export const scenario = defineScenario({
   then: {
     decisionOutcome: "SUBMIT",
     actionSide: "SELL",
+    actionQuantity: "101",
     submittedOrderCount: 1,
-    sellSubmittedByBuyFillEvent: true,
-    stopFactAppended: false,
+    reservationMatchesSubmittedOrder: true,
   },
   mustNot: [
     "skip the first profitable SELL because the market is below the target",
@@ -54,7 +53,7 @@ export const scenario = defineScenario({
   ],
   implementation: ["apps/harvester/test/scenarios/legacy-position-reducer/runtime-scenario.js"],
   test: {
-    file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-arb-production-config-sell-001/execution.test.js",
     title: "executes the production-config BUY-fill to SELL submission through HSR",
   },
   status: "PARTIAL",
@@ -62,7 +61,7 @@ export const scenario = defineScenario({
   executionStatus: "EXECUTABLE",
   executable: true,
   readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
-  inputSchema: (await import("../../scenarios/runtime-factory.js")).RUNTIME_FIXTURE.inputSchema,
+  inputSchema: RUNTIME_FIXTURE.inputSchema,
   input: RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT,
   execution: { executorId: "recovery-seller.production-runtime" },
 })

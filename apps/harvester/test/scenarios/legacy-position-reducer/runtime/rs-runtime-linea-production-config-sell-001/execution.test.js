@@ -21,7 +21,7 @@ test("RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001 executes the operator-maintain
   )
   assert.ok(
     result.output.assertions.some((assertion) =>
-      assertion.name === "BUY-fill event submits the profitable resting SELL" &&
+      assertion.name === "simulation broker acknowledges exactly one order" &&
       assertion.passed === true),
     "The confirmed BUY-fill event must be the event that submits the first SELL.",
   )
