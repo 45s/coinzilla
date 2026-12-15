@@ -103,6 +103,12 @@ async function resolveOrderHistoryCursor({ repositories, providerIdentity, envir
     symbol,
   })
   if (cursor.reconciliationVersion !== RECONCILIATION_VERSION) {
+    await repositories.cursorRepository.beginHistoryReconciliation({
+      providerIdentity,
+      environment,
+      symbol,
+      updatedAt: new Date(state.now()).toISOString(),
+    })
     return {
       orderId: 0,
       lastOrderId: -1,
