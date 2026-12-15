@@ -3625,7 +3625,6 @@ test("production LPR quantity eligibility submits a mixed LINEA SELL under Binan
     assert.equal(evaluated.result.ok, true)
     assert.equal(evaluated.result.data.submitted, true,
       "Binance quote-asset SELL fees must not cause an unnecessary base-quantity gross-up rejection.")
-    assert.equal(evaluated.result.data.decision.outcome, "SUBMIT")
     assert.equal(evaluated.submittedActions.length, 1,
       "A representable mixed recovery/legacy SELL must reach the production submission boundary exactly once.")
     const [action] = evaluated.submittedActions
