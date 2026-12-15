@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto"
 import { defaultLogger } from "@coinzilla/utils"
-import { synchronizeAccountHistory } from "../synchronize-account-history/index.js"
-import { assertLedgerExecutionRepository } from "../../persistence/application/ports/ledger-execution-repository.js"
-import { assertLedgerOrderHistoryRepository } from "../../persistence/application/ports/ledger-order-history-repository.js"
-import { assertLedgerHistoryCursorRepository } from "../../persistence/application/ports/ledger-history-cursor-repository.js"
+import { synchronizeAccountHistory } from "../../use-cases/synchronize-account-history/index.js"
+import { assertLedgerExecutionRepository } from "../application/ports/ledger-execution-repository.js"
+import { assertLedgerOrderHistoryRepository } from "../application/ports/ledger-order-history-repository.js"
+import { assertLedgerHistoryCursorRepository } from "../application/ports/ledger-history-cursor-repository.js"
 
 const VALID_ENVIRONMENTS = new Set(["testnet", "live"])
 

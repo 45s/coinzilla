@@ -21,6 +21,7 @@ All requests use the local loopback Harvester API and the standard `{ ok: true, 
 | GET | `/api/v1/trading/ledger` | Read market summaries, active positions and recent executions |
 | GET | `/api/v1/trading/ledger/sync-status` | Read durable per-account sync state |
 | GET | `/api/v1/trading/ledger/storage-status` | Read actual MongoDB reachability and Ledger collection record-presence diagnostics |
+| GET | `/api/v1/exchanges/accounts/{providerInstanceId}/positions` | Read execution-derived Binance Spot positions from the active Harvester broker; `?refresh=true` bypasses the short server-side cache |
 | POST | `/api/v1/trading/ledger/sync` | Start a one-shot read-only history import |
 
 The sync POST has no body. HTTP 202 means the request was accepted, not that the import completed. The page refreshes/polls the status endpoint while an account reports `running`. A repeated request for the same account reports `already_running`; separate provider accounts remain independent.
@@ -29,7 +30,7 @@ The sync POST has no body. HTTP 202 means the request was accepted, not that the
 
 - The Ledger page has exactly two source tabs: **MongoDB Positions** (default) and **Binance**. The views are strictly separated and never merge balances or accounting facts.
 - MongoDB Positions contains only Harvester's execution-derived market accounting, remaining inventory, synchronization and MongoDB storage diagnostics.
-- Binance displays current Spot account balances from Harvester's existing read-only exchange-account snapshot stream, scoped to active Binance accounts. It preserves exact free, locked and total values and shows environment, account, connection and snapshot time. Spot balances are wallet holdings, not futures positions.
+- Binance displays open Spot positions and closed markets with realized execution history, scoped to active Binance accounts. It reads canonical fills and ticker prices through Harvester, then shows quantity, weighted-average entry, remaining invested cost, current price, unrealized/realized PnL and fees. It does not infer cost basis from wallet balances.
 - Dashboard remains a read-only Harvester client; it never connects directly to MongoDB or Binance.
 
 - Market summaries are displayed per environment, provider instance, account and market.
@@ -38,7 +39,7 @@ The sync POST has no body. HTTP 202 means the request was accepted, not that the
 - Recent executions show exact price, base quantity, quote quantity, side, execution timestamp and recorded commission facts.
 - Synchronization shows account identity, status, run timestamps, observed/persisted counts, failed markets and stable error codes.
 - The Database section independently shows MongoDB configured/reachable state, database name, last check, round-trip latency, and whether execution/order/cursor/sync-status collections contain records. It explains the difference between a connected-but-empty database and an unavailable database and provides a status refresh action. Dashboard checks it on page load and manual refresh; sync polling remains separate.
-- The storage probe is bounded and uses a uniquely identified disposable record in a dedicated health-probe collection to verify create/read/update/read/delete. Cleanup is attempted on every path. It never modifies business Ledger records, calls a broker, or returns credentials, URI, host or raw driver diagnostics.
+- The storage probe is bounded and uses a uniquely identified disposable record in a dedicated health-probe collection to verify create/read/update/read/delete. Cleanup is attempted on every path. It never modifies business Ledger records or calls a broker. Storage status exposes only structured, redacted error diagnostics; credentials, URI, host and raw driver payloads are never returned.
 - The trade summary uses complete per-market execution counts and BUY/SELL counts returned by Harvester. It does not aggregate realized P&L or quote values across markets with different quote assets.
 - Loading, empty, partial, unavailable (HTTP 503), and request-error states are distinct. An unavailable API response MUST NOT be rendered as an empty successful ledger.
 - No P&L total is summed across markets with different quote assets.
@@ -65,3 +66,15 @@ MongoDB is optional to Harvester trading startup. If it is missing or unavailabl
 - Harvester persistence/use-case/API tests cover immutable idempotent execution writes, environment/account scoping, cursor resume, status transitions, retry and concurrent same-account requests.
 - Dashboard application tests cover loading, sync initiation, running status, API errors and last-good-snapshot preservation.
 - Dashboard API/page tests cover endpoint contracts, real records, empty/unavailable states and no fabricated data.
+
+## Binance Positions tab
+
+The Binance tab is independent of MongoDB Positions and reads `GET /api/v1/exchanges/accounts/{providerInstanceId}/positions` through Harvester. It displays active Spot positions calculated from canonical Binance trade executions, not wallet balances. Columns include token, net quantity, weighted-average entry price, remaining invested cost, current price, unrealized PnL percentage/value, realized PnL and commission totals. Accounting uses exact decimal strings and the Harvester-owned weighted-average Ledger rules.
+
+Harvester queries the configured execution symbols from the earliest available trade-history baseline and paginates each symbol. It reads current ticker prices through the existing connected broker. The UI displays the read timestamp and explicitly warns that page completeness for queried symbols does not prove account-wide history completeness: Binance history is symbol-scoped and delisted/unconfigured symbols may be absent. Missing history or accounting facts are shown as unavailable; missing prices suppress only valuation. The tab never falls back to MongoDB data or infers cost basis from balances. No browser-side exchange/database calls or order mutations are permitted.
+
+MongoDB storage failures show the failed CRUD operation and sanitized cause-chain diagnostics. URI credentials and query-string secrets are redacted before display. The UI reports observed failures only and does not claim that Atlas connectivity is repaired without runtime evidence. Successful or partial Binance history reads are briefly cached by Harvester; the explicit refresh query bypasses that cache.
+
+## Layout contract
+
+Ledger occupies the full available workspace width. The route removes only its own page gutters; the sticky workspace navigation and shell remain unchanged. Tables wrap long numeric and identifier values within the available width rather than introducing nested horizontal or vertical scroll containers. Small-screen layouts retain readable wrapping and do not create a second scroll surface.

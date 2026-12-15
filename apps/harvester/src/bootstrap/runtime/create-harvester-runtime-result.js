@@ -20,6 +20,28 @@ function createAggressiveRuntimeControlDescriptors({ resources, value } = {}) {
   }
 }
 
+function createBrokerHistoryReaderDescriptor({ resources, value } = {}) {
+  return {
+    getBrokerHistoryReader: value(() => Object.freeze({
+      getCanonicalOrderHistory: (input) => resources.broker.getCanonicalOrderHistory(input),
+      getFills: (input) => resources.broker.getFills(input),
+      getPrices: (input) => resources.broker.getPrices(input),
+    })),
+  }
+}
+
+function createExchangeAccountUpdateDescriptor({ resources, value } = {}) {
+  return {
+    subscribeExchangeAccountUpdates: value((listener) => {
+      if (typeof listener !== "function") {
+        throw new TypeError("Exchange account update listener must be a function")
+      }
+      resources.exchangeAccountUpdateListeners.add(listener)
+      return () => resources.exchangeAccountUpdateListeners.delete(listener)
+    }),
+  }
+}
+
 function createHarvesterRuntimePropertyDescriptors({
   startup,
   portfolio,
@@ -42,10 +64,10 @@ function createHarvesterRuntimePropertyDescriptors({
   })
   return {
     getOperator: value(() => startup.operatorControlLifecycle?.getOperator?.()),
-    getBrokerHistoryReader: value(() => Object.freeze({
-      getCanonicalOrderHistory: (input) => resources.broker.getCanonicalOrderHistory(input),
-      getFills: (input) => resources.broker.getFills(input),
-    })),
+    ...createBrokerHistoryReaderDescriptor({
+      resources,
+      value,
+    }),
     userDataReady: getter(() => resources.userDataState.ready),
     userDataStatus: getter(() => resources.userDataState.status),
     portfolio: getter(() => portfolio.getPortfolio()),
@@ -55,12 +77,9 @@ function createHarvesterRuntimePropertyDescriptors({
     refreshAccountSnapshot: value(accountSnapshots.refreshAccountSnapshot),
     getExchangeOpenOrders: value(() => resources.broker.getOpenOrders()),
     getOrderOwnership: value((input) => resources.tradingEngine?.getOrderOwnership(input)),
-    subscribeExchangeAccountUpdates: value((listener) => {
-      if (typeof listener !== "function") {
-        throw new TypeError("Exchange account update listener must be a function")
-      }
-      resources.exchangeAccountUpdateListeners.add(listener)
-      return () => resources.exchangeAccountUpdateListeners.delete(listener)
+    ...createExchangeAccountUpdateDescriptor({
+      resources,
+      value,
     }),
     getVolatilityData: value(({ symbol } = {}) => resources.candleHistoryService.getSnapshot({ symbol })),
     getVolatilityProtectionState: value(({ symbol } = {}) => resources.tradingEngine?.getVolatilityProtectionState({ symbol })),

@@ -156,7 +156,7 @@ export interface LedgerSnapshot {
 
 
 export interface LedgerStorageStatus {
-  readonly state: 'not_configured' | 'connected' | 'unavailable';
+  readonly state: 'not_configured' | 'connected' | 'unavailable' | 'initializing' | 'initialization_failed' | 'misconfigured' | 'disabled';
   readonly configured: boolean;
   readonly databaseName: string | null;
   readonly checkedAt: string;
@@ -168,4 +168,14 @@ export interface LedgerStorageStatus {
     readonly syncStatuses: boolean;
   } | null;
   readonly errorCode: string | null;
+  readonly failedOperation?: string | null;
+  readonly diagnostic?: {
+    readonly errorName: string;
+    readonly errorCode: string | null;
+    readonly causeChain: readonly {
+      readonly name: string;
+      readonly code: string | null;
+      readonly message: string;
+    }[];
+  } | null;
 }

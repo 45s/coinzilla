@@ -68,10 +68,11 @@ function sendInvalidProviderId({ response } = {}) {
   })
 }
 
-function resolveProviderInstanceId({ pathname, response } = {}) {
+function resolveProviderInstanceId({ pathname, response, suffix = "" } = {}) {
   let providerInstanceId
   try {
-    providerInstanceId = decodeURIComponent(pathname.slice(ROUTE.length + 1))
+    const encodedId = pathname.slice(ROUTE.length + 1, suffix ? -suffix.length : undefined)
+    providerInstanceId = decodeURIComponent(encodedId)
   } catch {
     sendInvalidProviderId({ response })
     return null
@@ -103,6 +104,38 @@ function sendAccountReadFailure({ response } = {}) {
   })
 }
 
+async function handleExchangeAccountPositionsRequest({ request, response, account } = {}) {
+  if (typeof account.readPositions !== "function") {
+    sendFailure({
+      response,
+      status: 503,
+      code: "HARVESTER_EXCHANGE_POSITION_HISTORY_UNAVAILABLE",
+      message: "Execution-derived position history is unavailable for this provider account.",
+    })
+    return
+  }
+  try {
+    const forceRefresh = typeof request.url === "string"
+      && new URL(request.url, "http://127.0.0.1").searchParams.get("refresh") === "true"
+    const positions = await account.readPositions({ forceRefresh })
+    sendJson({
+      response,
+      status: 200,
+      body: {
+        ok: true,
+        data: positions,
+      },
+    })
+  } catch {
+    sendFailure({
+      response,
+      status: 502,
+      code: "HARVESTER_EXCHANGE_POSITION_HISTORY_FAILED",
+      message: "Harvester could not retrieve execution-derived position history.",
+    })
+  }
+}
+
 async function handleExchangeAccountDetailRequest({ response, account } = {}) {
   try {
     const [snapshot, openOrders] = await Promise.all([
@@ -129,6 +162,45 @@ async function handleExchangeAccountDetailRequest({ response, account } = {}) {
   } catch {
     sendAccountReadFailure({ response })
   }
+}
+
+async function handleExchangeAccountResourceRequest({ request, pathname, response, exchangeAccounts } = {}) {
+  const positionsSuffix = "/positions"
+  const isPositionsRequest = pathname.endsWith(positionsSuffix)
+  const providerInstanceId = resolveProviderInstanceId({
+    pathname,
+    response,
+    suffix: isPositionsRequest ? positionsSuffix : "",
+  })
+  if (providerInstanceId === null) {
+    return true
+  }
+  const account = resolveAccount({
+    exchangeAccounts,
+    providerInstanceId,
+  })
+  if (!account) {
+    sendFailure({
+      response,
+      status: 404,
+      code: "HARVESTER_EXCHANGE_PROVIDER_NOT_FOUND",
+      message: "This provider account is not active in Harvester.",
+    })
+    return true
+  }
+  if (isPositionsRequest) {
+    await handleExchangeAccountPositionsRequest({
+      request,
+      response,
+      account,
+    })
+  } else {
+    await handleExchangeAccountDetailRequest({
+      response,
+      account,
+    })
+  }
+  return true
 }
 
 /**
@@ -160,29 +232,10 @@ export async function handleExchangeAccountRequest({
     })
     return true
   }
-  const providerInstanceId = resolveProviderInstanceId({
+  return handleExchangeAccountResourceRequest({
+    request,
     pathname,
     response,
-  })
-  if (providerInstanceId === null) {
-    return true
-  }
-  const account = resolveAccount({
     exchangeAccounts,
-    providerInstanceId,
   })
-  if (!account) {
-    sendFailure({
-      response,
-      status: 404,
-      code: "HARVESTER_EXCHANGE_PROVIDER_NOT_FOUND",
-      message: "This provider account is not active in Harvester.",
-    })
-    return true
-  }
-  await handleExchangeAccountDetailRequest({
-    response,
-    account,
-  })
-  return true
 }

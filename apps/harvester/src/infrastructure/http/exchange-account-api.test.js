@@ -152,3 +152,64 @@ test("unrelated routes are not handled", async () => {
   assert.equal(handled, false)
   assert.equal(response.status, undefined)
 })
+
+
+test("serves execution-derived positions through a read-only account route", async () => {
+  const response = createResponse()
+  let forceRefreshReceived = false
+  const positions = {
+    status: "available",
+    source: "BINANCE_SPOT_EXECUTIONS",
+    complete: false,
+    marketUniverseComplete: false,
+    positions: [{
+      symbol: "BTCUSDT",
+      quantity: "0.1",
+      invested: "100",
+    }],
+  }
+  const exchangeAccounts = [{
+    providerInstanceId: "binance-live",
+    providerType: "binance",
+    accountId: "primary",
+    environment: "live",
+    connected: true,
+    readPositions: async ({ forceRefresh } = {}) => {
+      forceRefreshReceived = forceRefresh === true
+      return positions
+    },
+  }]
+
+  const handled = await handleExchangeAccountRequest({
+    request: {
+      method: "GET",
+      url: "/api/v1/exchanges/accounts/binance-live/positions?refresh=true",
+    },
+    response,
+    pathname: "/api/v1/exchanges/accounts/binance-live/positions",
+    exchangeAccounts,
+  })
+
+  assert.equal(handled, true)
+  assert.equal(response.status, 200)
+  assert.deepEqual(response.body.data, positions)
+  assert.equal(forceRefreshReceived, true, "The read-only API must propagate an explicit cache-bypass request")
+})
+
+test("keeps execution-derived position reads unavailable when the account has no history reader", async () => {
+  const response = createResponse()
+  await handleExchangeAccountRequest({
+    request: { method: "GET" },
+    response,
+    pathname: "/api/v1/exchanges/accounts/binance-live/positions",
+    exchangeAccounts: [{
+      providerInstanceId: "binance-live",
+      providerType: "binance",
+      accountId: "primary",
+      environment: "live",
+      connected: true,
+    }],
+  })
+  assert.equal(response.status, 503)
+  assert.equal(response.body.error.code, "HARVESTER_EXCHANGE_POSITION_HISTORY_UNAVAILABLE")
+})

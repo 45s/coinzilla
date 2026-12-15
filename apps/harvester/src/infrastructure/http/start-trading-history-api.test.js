@@ -4,7 +4,7 @@ import { resolve } from "node:path"
 import test from "node:test"
 import { EventBus } from "@coinzilla/event-bus"
 import { startTradingHistoryApi } from "./start-trading-history-api.js"
-import { createLedgerExecutionRepository } from "../../persistence/infrastructure/ledger-execution-repository.js"
+import { createLedgerExecutionRepository } from "../../ledger/infrastructure/ledger-execution-repository.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 

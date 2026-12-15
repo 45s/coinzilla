@@ -1,7 +1,15 @@
 # Harvester roadmap
 
+## Ledger and MongoDB diagnostics — consolidated in PR #2146
+
+The 2026-12-14 reporting failures tracked by [#2148](https://github.com/45s/coinzilla/issues/2148) are consolidated with the Ledger/Binance execution-position work tracked by [#2145](https://github.com/45s/coinzilla/issues/2145) in [PR #2146](https://github.com/45s/coinzilla/pull/2146). The combined read-side work adds safe API method/route and provider operation/collection context, bounded sanitized nested provider cause chains, exact Ledger execution identity and invariant facts, and order-history observer provider diagnostics. Connection strings, credentials, database paths and arbitrary provider messages are excluded. Accounting remains fail-closed on inventory/fee integrity failures; no strategy decisions, recovery, broker submissions or canonical fill accounting behavior are changed.
+
+The original runtime log did not contain the exact ZRO/DOGE persisted execution records or underlying provider operation. The diagnostics make those failures actionable but do not claim a data-specific correction or unobserved Atlas connectivity repair. Identify the exact records and provider operation from safe runtime diagnostics before considering any data repair.
+
+All Ledger-owned source now lives under `src/ledger/{domain,use-cases,application,infrastructure}/`; shared persistence roots no longer contain duplicate Ledger modules. The active Ledger runtime is MongoDB-only. Dashboard keeps MongoDB Positions and Binance Spot Positions as separate read-only sources; the Binance view uses configured-symbol trade history and explicitly reports its account-wide coverage limitation.
+
 **Scope:** current Harvester priorities only. Issue threads own task details and status; domain specifications and ADRs own behavior.
-**Last reviewed:** 2026-12-13
+**Last reviewed:** 2026-12-14
 
 > Historical delivery notes and the pre-cleanup roadmap are preserved in [the consolidated roadmap archive](../../docs/archive/roadmap-history-2026-11-26.md#harvester-roadmap). Earlier extracted history remains in [the audit roadmap history](docs/audits/ROADMAP_HISTORY.md).
 
@@ -529,3 +537,11 @@ The bounded HSR proof is not TESTNET/LIVE acceptance. Final PR-head coverage, re
 ### 2026-12-13 — PR #2120 critical coverage completion
 
 - The exact-head coverage report identified three remaining threshold gaps: an unexercised default engine dependency callback, the absent-free-balance diagnostics fallback in Conservative submission, and the full configured LPR legacy-slice branch. Added focused tests for each path without changing production trading behavior or lowering any critical-module coverage floor.
+
+### 2026-12-14 — Ledger Binance execution-position read path (#2145 / PR #2146)
+
+- Added an on-demand, read-only Harvester endpoint that queries canonical Binance Spot fills and ticker prices from the already-connected provider runtime, then calculates fee-aware positions with the existing exact-decimal weighted-average accounting domain service.
+- MongoDB probe and initialization failures now expose the failed operation, error name/code and redacted cause chain through the Ledger storage-status DTO. The existing provider contract already has deterministic coverage for standard/SRV URI parsing, TXT defaults, TLS, SCRAM authentication, connection timeouts, and CRUD/transaction behavior.
+- The query is isolated from MongoDB and the account WebSocket snapshot. Configured symbol pages can be complete, but account-wide market history remains explicitly incomplete because symbol-scoped Binance history cannot prove the absence of delisted/unconfigured symbols. Closed markets retain realized PnL and fee history; successful/partial reads use a short cache that explicit refresh bypasses.
+- Missing history/accounting facts fail closed per market; missing prices leave valuation unavailable without fabricating a price. No exchange mutations are exposed.
+- No live Atlas connection was performed: without the user's runtime log/credentials, the actual account's DNS/auth/network/role failure cannot be claimed repaired. The new diagnostics expose the real cause on the next Harvester health read. Implementation and exact-head verification remain in progress in PR #2146 until required CI passes.

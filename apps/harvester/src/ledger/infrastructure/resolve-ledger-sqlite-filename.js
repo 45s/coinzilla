@@ -3,7 +3,7 @@ import { dirname, join } from "node:path"
 import {
   assertHarvesterDatabaseIsolation,
   resolveHarvesterDatabaseFilename,
-} from "./resolve-harvester-database-filename.js"
+} from "../../persistence/infrastructure/resolve-harvester-database-filename.js"
 
 async function readFileIdentity({ filename } = {}) {
   try {

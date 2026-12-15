@@ -7,9 +7,22 @@ import {
   multiplyDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
-import { validateFillCommissions } from "../fills/validate-fill-commissions.js"
+import { validateFillCommissions } from "../../domain/fills/validate-fill-commissions.js"
 
 const AVERAGE_PRICE_SCALE = 36
+
+function createLedgerRangeError({ message, code, fill, context = {} } = {}) {
+  const error = new RangeError(message)
+  error.code = code
+  error.context = Object.freeze({
+    executionId: fill.id,
+    tradeId: fill.tradeId,
+    side: fill.side,
+    executedAt: fill.executedAt,
+    ...context,
+  })
+  return error
+}
 
 function assertMarketFill({ market, fill }) {
   if (!fill || fill.market?.id !== market.id) {
@@ -101,7 +114,12 @@ function prepareExecutionFacts({ market, fill }) {
     left: quoteValue,
     right: "0",
   }) < 0) {
-    throw new RangeError("Ledger execution fees exceed its quote value")
+    throw createLedgerRangeError({
+      message: "Ledger execution fees exceed its quote value",
+      code: "LEDGER_EXECUTION_FEES_EXCEED_QUOTE_VALUE",
+      fill,
+      context: { quoteValue },
+    })
   }
   return Object.freeze({
     inventoryQuantity,
@@ -164,7 +182,15 @@ function applySellExecution({ state, fill, facts }) {
     left: facts.inventoryQuantity,
     right: state.remainingQuantity,
   }) > 0) {
-    throw new RangeError("SELL execution exceeds remaining inventory")
+    throw createLedgerRangeError({
+      message: "SELL execution exceeds remaining inventory",
+      code: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+      fill,
+      context: {
+        inventoryDebit: facts.inventoryQuantity,
+        remainingInventory: state.remainingQuantity,
+      },
+    })
   }
   const allocatedCost = calculateAllocatedCostBasis({
     state,
@@ -282,22 +308,37 @@ export function calculateMarketLedger({ market, fills } = {}) {
       throw new TypeError("Ledger contains a duplicate execution identity")
     }
     seenExecutionIds.add(fill.id)
-    const facts = prepareExecutionFacts({
-      market,
-      fill,
-    })
-    if (fill.side === "BUY") {
-      applyBuyExecution({
-        state,
+    try {
+      const facts = prepareExecutionFacts({
+        market,
         fill,
-        facts,
       })
-    } else {
-      applySellExecution({
-        state,
-        fill,
-        facts,
-      })
+      if (fill.side === "BUY") {
+        applyBuyExecution({
+          state,
+          fill,
+          facts,
+        })
+      } else {
+        applySellExecution({
+          state,
+          fill,
+          facts,
+        })
+      }
+    } catch (error) {
+      if (error instanceof RangeError && error.context === undefined) {
+        const contextualError = new RangeError(error.message, { cause: error })
+        contextualError.code = "LEDGER_ACCOUNTING_RANGE_ERROR"
+        contextualError.context = Object.freeze({
+          executionId: fill.id,
+          tradeId: fill.tradeId,
+          side: fill.side,
+          executedAt: fill.executedAt,
+        })
+        throw contextualError
+      }
+      throw error
     }
   }
   return createMarketSummary({
