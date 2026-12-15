@@ -393,6 +393,41 @@ async function getCursor({ database, input } = {}) {
   }
 }
 
+async function beginHistoryReconciliation({ database, input } = {}) {
+  const identity = resolveIdentity(input)
+  const updatedAt = validateUpdatedAt(input.updatedAt)
+  const id = createCursorId(identity)
+  const existing = await database.readOne({ collection: CURSOR_COLLECTION, id })
+  const record = {
+    id,
+    ...identity,
+    lastOrderId: null,
+    lastTradeId: null,
+    lastExecutedAt: null,
+    reconciliationVersion: 0,
+    updatedAt,
+  }
+  if (existing) {
+    const changes = { ...record }
+    delete changes.id
+    return database.update({ collection: CURSOR_COLLECTION, id, changes })
+  }
+  try {
+    return await database.create({ collection: CURSOR_COLLECTION, record })
+  } catch (error) {
+    if (!(error instanceof DatabaseConflictError) && error?.code !== "DB_RECORD_CONFLICT") {
+      throw error
+    }
+    const latest = await database.readOne({ collection: CURSOR_COLLECTION, id })
+    if (!latest) {
+      throw error
+    }
+    const changes = { ...record }
+    delete changes.id
+    return database.update({ collection: CURSOR_COLLECTION, id, changes })
+  }
+}
+
 async function markHistoryReconciled({ database, input } = {}) {
   const identity = resolveIdentity(input)
   if (!Number.isSafeInteger(input.version) || input.version < 1) {
@@ -469,6 +504,10 @@ export function createLedgerHistoryRepositories({ database } = {}) {
         database,
         input,
         cursorField: "lastTradeId",
+      }),
+      beginHistoryReconciliation: (input) => beginHistoryReconciliation({
+        database,
+        input,
       }),
       markHistoryReconciled: (input) => markHistoryReconciled({
         database,
