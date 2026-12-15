@@ -3018,3 +3018,5 @@ The Windows local API and public Linux DSR acceptances execute every executable 
 ### LPR function coverage hardening — 2026-12-15
 
 Focused unit cases target 100% observed function coverage across all 49 production LPR modules, while the critical-module contract continues to enforce its repository-wide measured-baseline policy (maximum 95% floor, never above the recorded baseline). The added cases exercise cycle-state projections and lookups, durable reservation preview and ownership resolution, historical Fill fingerprint normalization, serialized queue recovery, BUY execution state access, terminal BUY status/STOP branches, durable reconciliation append failure, and terminal-order ownership rejection. Line and branch floors remain independently enforced by the critical-module inventory.
+
+The LPR unit suite is kept beside source modules; added test cases are split by observable behavior so no single test function exceeds the Harvester function-size standard. The measured-baseline coverage contract is preserved and is not weakened to obtain a green result.

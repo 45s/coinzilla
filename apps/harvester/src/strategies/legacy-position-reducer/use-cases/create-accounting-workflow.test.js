@@ -1360,7 +1360,7 @@ test("tracks cycle-scoped actual BUY execution VWAP from distinct canonical fill
   assert.equal(workflow.getBuyExecutionQuantity({ cycleId: "rs-cycle-vwap-1" }), "3")
   assert.equal(workflow.getBuyExecutionVwap({ cycleId: "rs-cycle-vwap-1" }), "5.333333333333333333")
   assert.equal(workflow.getBuyExecutionVwap({ cycleId: "different-cycle" }), undefined)
-})  const executionState = workflow.getBuyExecutionState({ cycleId: "rs-cycle-vwap-1" })
+  const executionState = workflow.getBuyExecutionState({ cycleId: "rs-cycle-vwap-1" })
   assert.equal(executionState.quantity, "3",
     "The cycle execution snapshot must expose the exact accumulated canonical BUY quantity.")
   assert.equal(executionState.vwap, "5.333333333333333333",

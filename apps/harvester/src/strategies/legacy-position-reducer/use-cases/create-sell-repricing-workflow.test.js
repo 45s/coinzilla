@@ -421,7 +421,9 @@ test("completes deferred SELL recalculation only after terminal order reconcilia
     quantity: "55",
   })
   const result = completeDeferredLegacyPositionReducerSellRecalculation({
-    dependencies: { state },
+    dependencies: {
+      state,
+    },
     order,
     symbol: "ADAUSDT",
   })
@@ -433,7 +435,10 @@ test("completes deferred SELL recalculation only after terminal order reconcilia
   assert.equal(
     completeDeferredLegacyPositionReducerSellRecalculation({
       dependencies: { state },
-      order: { ...order, status: "OPEN" },
+      order: {
+        ...order,
+        status: "OPEN",
+      },
       symbol: "ADAUSDT",
     }),
     null,

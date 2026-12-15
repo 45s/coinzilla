@@ -68,8 +68,16 @@ function createLprOwnership({ cycleId = "cycle-1", positionId = "position-1" } =
 
 test("resolves the latest BUY execution and reuses or replaces cycle identity safely", () => {
   const state = createCycleStateFixture()
-  const firstExecution = { marketId, cycleId: "cycle-1", positionId: "position-1" }
-  const latestExecution = { marketId, cycleId: "cycle-2", positionId: "position-2" }
+  const firstExecution = {
+    marketId,
+    cycleId: "cycle-1",
+    positionId: "position-1",
+  }
+  const latestExecution = {
+    marketId,
+    cycleId: "cycle-2",
+    positionId: "position-2",
+  }
   state.legacyPositionReducerBuyExecutionByCycle.set("cycle-1", firstExecution)
   state.legacyPositionReducerBuyExecutionByCycle.set("other-market", {
     marketId: "market:OTHERUSDT",
@@ -79,7 +87,10 @@ test("resolves the latest BUY execution and reuses or replaces cycle identity sa
   state.legacyPositionReducerBuyExecutionByCycle.set("cycle-2", latestExecution)
 
   assert.equal(
-    getLatestBuyExecutionForMarket({ state, marketId }),
+    getLatestBuyExecutionForMarket({
+      state,
+      marketId,
+    }),
     latestExecution,
     "The latest execution for this market must be selected without crossing market boundaries.",
   )
@@ -114,7 +125,18 @@ test("resolves the latest BUY execution and reuses or replaces cycle identity sa
   assert.equal(submitted.status, "SELL_SUBMITTED")
 
   state.legacyPositionReducerCycleStates.delete(marketId)
-  state.legacyPositionReducerCycleOutcomes.set("cycle-2", { status: "SELL_SUBMITTED" })
+})
+
+test("reconstructs a cycle from the latest BUY outcome and rejects invalid new identities", () => {
+  const state = createCycleStateFixture()
+  state.legacyPositionReducerBuyExecutionByCycle.set("cycle-2", {
+    marketId,
+    cycleId: "cycle-2",
+    positionId: "position-2",
+  })
+  state.legacyPositionReducerCycleOutcomes.set("cycle-2", {
+    status: "SELL_SUBMITTED",
+  })
   const recoveredSubmitted = getOrCreateLegacyPositionReducerCycleState({
     state,
     marketId,
@@ -123,7 +145,9 @@ test("resolves the latest BUY execution and reuses or replaces cycle identity sa
   assert.equal(recoveredSubmitted.cycleId, "cycle-2")
   assert.equal(recoveredSubmitted.status, "SELL_SUBMITTED")
 
-  state.legacyPositionReducerCycleOutcomes.set("cycle-2", { status: "CLOSED" })
+  state.legacyPositionReducerCycleOutcomes.set("cycle-2", {
+    status: "CLOSED",
+  })
   const nextCycle = getOrCreateLegacyPositionReducerCycleState({
     state,
     marketId,
@@ -158,7 +182,10 @@ test("projects only LPR and unowned active orders while preserving fail-closed v
     ownershipByClientOrderId: ownerships,
   })
 
-  const activeOrders = getLegacyPositionReducerMarketActiveOrders({ state, marketId })
+  const activeOrders = getLegacyPositionReducerMarketActiveOrders({
+    state,
+    marketId,
+  })
   assert.deepEqual(
     activeOrders.map((order) => order.clientOrderId),
     ["lpr-sell", "unowned-sell"],
@@ -171,11 +198,17 @@ test("projects only LPR and unowned active orders while preserving fail-closed v
 test("reconstructs the cycle from SELL, BUY, reservation and empty-order evidence", () => {
   const buyOrder = {
     ...createActiveOrder({ clientOrderId: "buy-1", side: "BUY" }),
-    ownership: createLprOwnership({ cycleId: "buy-cycle", positionId: "buy-position" }),
+    ownership: createLprOwnership({
+      cycleId: "buy-cycle",
+      positionId: "buy-position",
+    }),
   }
   const sellOrder = {
     ...createActiveOrder({ clientOrderId: "sell-1", side: "SELL" }),
-    ownership: createLprOwnership({ cycleId: "sell-cycle", positionId: "sell-position" }),
+    ownership: createLprOwnership({
+      cycleId: "sell-cycle",
+      positionId: "sell-position",
+    }),
   }
   const state = createCycleStateFixture()
   const sellState = resolveLegacyPositionReducerTransitionCycleState({
