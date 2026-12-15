@@ -300,6 +300,8 @@ async function runAccountHistorySynchronization({
   counters,
   lastSuccessfulSyncAt,
   synchronizeAccountHistoryUseCase,
+  now,
+  logger,
 } = {}) {
   return synchronizeAccountHistoryUseCase({
     broker: input.broker,
@@ -314,17 +316,32 @@ async function runAccountHistorySynchronization({
     }),
     cursorRepository,
     onProgress: async (diagnostics) => {
-      await saveStatus({
-        executionRepository,
-        scope,
-        status: createRunningStatus({
-          runId,
-          startedAt,
-          diagnostics,
-          counters,
-          lastSuccessfulSyncAt,
-        }),
+      const status = createRunningStatus({
+        runId,
+        startedAt,
+        diagnostics,
+        counters,
+        lastSuccessfulSyncAt,
       })
+      try {
+        await saveStatus({
+          executionRepository,
+          scope,
+          status,
+        })
+      } catch (error) {
+        logSynchronizationEvent({
+          logger,
+          level: "warn",
+          message: "Ledger history synchronization progress could not be persisted",
+          input,
+          scope,
+          status,
+          startedAt,
+          now,
+          error,
+        })
+      }
     },
   })
 }async function handleSynchronizationFailure({
@@ -430,6 +447,8 @@ async function runAccountHistorySynchronization({
     counters,
     lastSuccessfulSyncAt,
     synchronizeAccountHistoryUseCase,
+    now,
+    logger,
   })
   const status = createStatusFromSynchronization({
     result,

@@ -11,7 +11,32 @@ const scope = Object.freeze({
   }),
 })
 
-function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true } = {}) {
+function createExecutionRepository({
+  savedStatuses,
+  savedExecutions,
+  inserted,
+  failStatusWriteAt,
+} = {}) {
+  let statusWriteCount = 0
+  return {
+    upsertExecution: async (input) => {
+      savedExecutions.push(input)
+      return { inserted }
+    },
+    saveSyncStatus: async (input) => {
+      statusWriteCount += 1
+      if (statusWriteCount === failStatusWriteAt) {
+        throw new Error("progress status store unavailable")
+      }
+      savedStatuses.push(input)
+      return input.status
+    },
+    getSyncStatus: async () => null,
+    listExecutions: async () => [],
+  }
+}
+
+function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true, failStatusWriteAt } = {}) {
   const savedStatuses = []
   const logEntries = []
   const logger = {
@@ -29,18 +54,12 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true 
     }),
   }
   const savedExecutions = []
-  const executionRepository = {
-    upsertExecution: async (input) => {
-      savedExecutions.push(input)
-      return { inserted }
-    },
-    saveSyncStatus: async (input) => {
-      savedStatuses.push(input)
-      return input.status
-    },
-    getSyncStatus: async () => null,
-    listExecutions: async () => [],
-  }
+  const executionRepository = createExecutionRepository({
+    savedStatuses,
+    savedExecutions,
+    inserted,
+    failStatusWriteAt,
+  })
   const orderRepository = {
     upsertHistorical: async () => null,
     findByExchangeOrderIdentity: async () => null,
@@ -447,4 +466,77 @@ it("persists per-market progress and preserves the last successful synchronizati
   assert.equal(progress.status.lastExecutedAt, 1_800_000_000_000)
   assert.equal(completed.lastSuccessfulSyncAt, completed.completedAt,
     "A successful run must advance the durable last-success timestamp.")
+})
+
+
+it("does not abort broker-history synchronization when a progress-status write fails", async () => {
+  let historySynchronizationContinued = false
+  const dependencies = createDependencies({
+    failStatusWriteAt: 2,
+    synchronizeAccountHistoryUseCase: async ({ onProgress }) => {
+      await onProgress?.({
+        currentMarket: "DOGEUSDT",
+        marketsAttempted: ["DOGEUSDT"],
+      })
+      historySynchronizationContinued = true
+      return {
+        ok: true,
+        data: {
+          marketsAttempted: ["DOGEUSDT"],
+          marketsQueried: ["DOGEUSDT"],
+          marketsFailed: [],
+        },
+      }
+    },
+  })
+
+  const result = await dependencies.service.synchronize(createSyncInput())
+
+  assert.equal(historySynchronizationContinued, true,
+    "A non-authoritative progress snapshot failure must not abort exchange-history retrieval.")
+  assert.equal(result.status, "completed",
+    "Successful exchange-history retrieval and final status persistence must complete despite a failed intermediate progress write.")
+  assert.equal(dependencies.savedStatuses.at(-1).status.status, "completed",
+    "The final synchronization status must remain durably available.")
+  const progressFailureLog = dependencies.logEntries.find((entry) =>
+    entry.message === "Ledger history synchronization progress could not be persisted")
+  assert.ok(progressFailureLog, "A failed progress snapshot must remain visible as a diagnostic warning.")
+  assert.equal(progressFailureLog.level, "warn")
+  assert.equal(progressFailureLog.errorName, "Error")
+})
+
+
+it("continues scanning later markets after a progress-status write fails in the real history synchronizer", async () => {
+  const orderMarkets = []
+  const tradeMarkets = []
+  const dependencies = createDependencies({
+    failStatusWriteAt: 2,
+  })
+  const result = await dependencies.service.synchronize(createSyncInput({
+    symbols: ["DOGEUSDT", "LINKUSDT"],
+    broker: {
+      getCanonicalOrderHistory: async ({ symbol }) => {
+        orderMarkets.push(symbol)
+        return {
+          ok: true,
+          data: [],
+        }
+      },
+      getFills: async ({ symbol }) => {
+        tradeMarkets.push(symbol)
+        return {
+          ok: true,
+          data: [],
+        }
+      },
+    },
+  }))
+
+  assert.equal(result.status, "completed", "A failed observational progress write must not fail a complete broker-history scan.")
+  assert.deepEqual(orderMarkets, ["DOGEUSDT", "LINKUSDT"], "The real synchronizer must query order history for every configured market.")
+  assert.deepEqual(tradeMarkets, ["DOGEUSDT", "LINKUSDT"], "The real synchronizer must query trade history for every configured market.")
+  assert.equal(dependencies.savedStatuses.at(-1).status.status, "completed", "Final synchronization status must remain durably persisted.")
+  assert.ok(dependencies.logEntries.some(({ message, level }) =>
+    message === "Ledger history synchronization progress could not be persisted" && level === "warn"),
+  "The failed progress snapshot must remain visible as a warning.")
 })

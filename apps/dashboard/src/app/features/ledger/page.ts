@@ -29,6 +29,7 @@ type BinancePositionState = Record<string, {
 }>;
 import {
   formatLedgerAccount,
+  formatLedgerBroker,
   formatLedgerCommissionSummary,
   formatLedgerEnvironment,
   formatLedgerMoney,
@@ -174,6 +175,10 @@ export class LedgerComponent implements OnInit, OnDestroy {
 
   formatEnvironment(environment: 'testnet' | 'live'): string {
     return formatLedgerEnvironment(environment);
+  }
+
+  formatBroker(providerType: string): string {
+    return formatLedgerBroker(providerType);
   }
 
   formatPositionStatus(status: ExchangeAccountPosition['positionStatus']): string {

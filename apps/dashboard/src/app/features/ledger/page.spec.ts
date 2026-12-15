@@ -74,20 +74,38 @@ function createSnapshot() {
       averageEntryPrice: '10.00000000',
       hasActivePosition: true,
     }],
-    positions: [{
-      environment: 'testnet',
-      ...scope,
-      marketId: 'binance:DOGEUSDT',
-      symbol: 'DOGEUSDT',
-      baseAssetCode: 'DOGE',
-      quoteAssetCode: 'USDT',
-      remainingQuantity: '1.00000000',
-      averageEntryPrice: '10.00000000',
-      remainingCostBasis: '10.00000000',
-      currentPrice: null,
-      unrealizedProfitLoss: null,
-      valuationStatus: 'unavailable' as const,
-    }],
+    positions: [
+      {
+        environment: 'testnet',
+        ...scope,
+        marketId: 'binance:DOGEUSDT',
+        symbol: 'DOGEUSDT',
+        baseAssetCode: 'DOGE',
+        quoteAssetCode: 'USDT',
+        remainingQuantity: '1.00000000',
+        averageEntryPrice: '10.00000000',
+        remainingCostBasis: '10.00000000',
+        currentPrice: null,
+        unrealizedProfitLoss: null,
+        valuationStatus: 'unavailable' as const,
+      },
+      {
+        environment: 'live',
+        providerType: 'bitunix',
+        providerInstanceId: 'bitunix-primary',
+        accountId: 'account-two',
+        marketId: 'bitunix:DOGEUSDT',
+        symbol: 'DOGEUSDT',
+        baseAssetCode: 'DOGE',
+        quoteAssetCode: 'USDT',
+        remainingQuantity: '3.00000000',
+        averageEntryPrice: '0.10000000',
+        remainingCostBasis: '0.30000000',
+        currentPrice: null,
+        unrealizedProfitLoss: null,
+        valuationStatus: 'unavailable' as const,
+      },
+    ],
     executions: [{
       id: 'execution-1',
       environment: 'testnet',
@@ -178,20 +196,28 @@ describe('LedgerComponent', () => {
     await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
     fixture.detectChanges();
 
-    const rendered = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    const root = fixture.nativeElement as HTMLElement;
+    const rendered = root.textContent ?? '';
     expect(rendered).toContain('Ledger');
     expect(rendered).toContain('DOGEUSDT');
     expect(rendered).toContain('5.00000000 USDT');
     expect(rendered).toContain('1.00000000 DOGE');
     expect(rendered).toContain('20.00000000 USDT');
     expect(rendered).toContain('COMPLETE');
+    const openPositionsSection = Array.from(root.querySelectorAll('.ledger-panel'))
+      .find((panel) => panel.querySelector('h2')?.textContent?.includes('Open positions'));
+    expect(openPositionsSection?.textContent, 'Open positions must expose a broker column.').toContain('Broker');
+    expect(openPositionsSection?.textContent, 'Binance must be displayed from the Binance provider identity.').toContain('Binance');
+    expect(openPositionsSection?.textContent, 'Bitunix must be displayed from the Bitunix provider identity.').toContain('Bitunix');
+    const openPositionRows = Array.from(openPositionsSection?.querySelectorAll('tbody tr') ?? []);
+    expect(openPositionRows[0]?.querySelector('td:nth-child(2)')?.textContent?.trim(), 'The Binance broker column must align with the Binance position row.').toBe('Binance');
+    expect(openPositionRows[1]?.querySelector('td:nth-child(2)')?.textContent?.trim(), 'The Bitunix broker column must align with the Bitunix position row.').toBe('Bitunix');
     expect(rendered).toContain('MongoDB storage');
     expect(rendered).toContain('Connected');
     expect(rendered).toContain('Total executions');
     expect(rendered).toContain('BUY executions');
     expect(rendered).toContain('SELL executions');
     expect(rendered).not.toContain('DEMO');
-    const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('.ledger-page'), 'Ledger must retain its page root for compact layout rules.').not.toBeNull();
     expect(root.querySelector('.storage-panel'), 'MongoDB diagnostics must remain available in the compact storage panel.').not.toBeNull();
     expect(root.querySelector('.metrics-grid'), 'Execution summary metrics must remain visible in a compact row.').not.toBeNull();
@@ -252,6 +278,8 @@ describe('LedgerComponent', () => {
             positionStatus: 'open',
             errorCode: null,
             quantity: '1.25',
+            totalBoughtQuantity: '2',
+            totalSoldQuantity: '0.75',
             averagePrice: '10',
             invested: '12.5',
             currentPrice: '12',
@@ -269,6 +297,8 @@ describe('LedgerComponent', () => {
             positionStatus: 'open',
             errorCode: null,
             quantity: '5',
+            totalBoughtQuantity: '5',
+            totalSoldQuantity: '0',
             averagePrice: '0.5',
             invested: '2.5',
             currentPrice: '0.4',
@@ -286,6 +316,8 @@ describe('LedgerComponent', () => {
             positionStatus: 'open',
             errorCode: null,
             quantity: '0',
+            totalBoughtQuantity: null,
+            totalSoldQuantity: null,
             averagePrice: null,
             invested: null,
             currentPrice: null,
@@ -307,8 +339,13 @@ describe('LedgerComponent', () => {
     const rendered = root.textContent ?? '';
     expect(binanceTab.getAttribute('aria-selected')).toBe('true');
     expect(rendered).toContain('Binance Spot positions');
+    expect(rendered).toContain('Broker');
     expect(rendered).toContain('DOGEUSDT');
     expect(rendered).toContain('1.250 DOGE');
+    expect(rendered).toContain('2.000 DOGE');
+    expect(rendered).toContain('0.750 DOGE');
+    expect(rendered).toContain('Bought');
+    expect(rendered).toContain('Sold');
     expect(rendered).toContain('10.000 USDT');
     expect(rendered).toContain('12.500 USDT');
     expect(rendered).toContain('12.000 USDT');
@@ -326,28 +363,29 @@ describe('LedgerComponent', () => {
 
     const rows = Array.from(root.querySelectorAll('.binance-positions tbody tr'));
     expect(rows).toHaveLength(3);
+    expect(rows[0]?.querySelector('td:nth-child(2)')?.textContent?.trim(), 'Binance-only execution rows must still identify their broker explicitly.').toBe('Binance');
     const positiveRow = rows[0];
-    expect(positiveRow.querySelector('td:nth-child(2)')?.classList.contains('metric-quantity')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(3)')?.classList.contains('metric-cost')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(4)')?.classList.contains('metric-cost')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(5)')?.classList.contains('metric-current')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(6)')?.classList.contains('positive')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(7)')?.classList.contains('positive')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(8)')?.classList.contains('positive')).toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(3)')?.classList.contains('metric-quantity'), 'Quantity styling must remain on the quantity column after adding Broker.').toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(6)')?.classList.contains('metric-cost'), 'Average price styling must remain on its column after adding Broker.').toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(7)')?.classList.contains('metric-cost'), 'Invested cost styling must remain on its column after adding Broker.').toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(8)')?.classList.contains('metric-current'), 'Current price styling must remain on its column after adding Broker.').toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(11)')?.classList.contains('positive'), 'Realized PnL sign styling must remain aligned after adding Broker.').toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(10)')?.classList.contains('positive'), 'Unrealized PnL value styling must remain aligned after adding Broker.').toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(9)')?.classList.contains('positive'), 'Unrealized PnL percentage styling must remain aligned after adding Broker.').toBe(true);
 
     const negativeRow = rows[1];
-    expect(negativeRow.querySelector('td:nth-child(2)')?.classList.contains('metric-quantity')).toBe(true);
-    expect(negativeRow.querySelector('td:nth-child(6)')?.classList.contains('negative')).toBe(true);
-    expect(negativeRow.querySelector('td:nth-child(7)')?.classList.contains('negative')).toBe(true);
-    expect(negativeRow.querySelector('td:nth-child(8)')?.classList.contains('positive')).toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(3)')?.classList.contains('metric-quantity'), 'Negative position quantity must keep its quantity styling.').toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(9)')?.classList.contains('negative'), 'Negative PnL percentage must keep its sign styling.').toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(10)')?.classList.contains('negative'), 'Negative PnL value must keep its sign styling.').toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(11)')?.classList.contains('positive'), 'Positive realized PnL must keep its sign styling.').toBe(true);
 
     const unavailableValuesRow = rows[2];
-    expect(unavailableValuesRow.querySelector('td:nth-child(3)')?.classList.contains('metric-cost')).toBe(false);
-    expect(unavailableValuesRow.querySelector('td:nth-child(4)')?.classList.contains('metric-cost')).toBe(false);
-    expect(unavailableValuesRow.querySelector('td:nth-child(5)')?.classList.contains('metric-current')).toBe(false);
-    for (const column of [6, 7, 8]) {
-      expect(unavailableValuesRow.querySelector(`td:nth-child(${column})`)?.classList.contains('positive')).toBe(false);
-      expect(unavailableValuesRow.querySelector(`td:nth-child(${column})`)?.classList.contains('negative')).toBe(false);
+    expect(unavailableValuesRow.querySelector('td:nth-child(6)')?.classList.contains('metric-cost'), 'Unavailable average price must not receive cost styling.').toBe(false);
+    expect(unavailableValuesRow.querySelector('td:nth-child(7)')?.classList.contains('metric-cost'), 'Unavailable invested cost must not receive cost styling.').toBe(false);
+    expect(unavailableValuesRow.querySelector('td:nth-child(8)')?.classList.contains('metric-current'), 'Unavailable current price must not receive current-price styling.').toBe(false);
+    for (const column of [9, 10, 11]) {
+      expect(unavailableValuesRow.querySelector(`td:nth-child(${column})`)?.classList.contains('positive'), 'Unavailable PnL fields must not be styled as positive.').toBe(false);
+      expect(unavailableValuesRow.querySelector(`td:nth-child(${column})`)?.classList.contains('negative'), 'Unavailable PnL fields must not be styled as negative.').toBe(false);
     }
   });
 

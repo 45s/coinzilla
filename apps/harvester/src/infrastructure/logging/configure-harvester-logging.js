@@ -9,7 +9,7 @@ import { strategyLogMarkers } from "../../application/logging/strategy-log-marke
 import { normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { createHarvesterRuntimeErrorBuffer } from "./create-harvester-runtime-error-buffer.js"
 import { createHarvesterLogSessionPaths } from "./create-harvester-log-session-paths.js"
-import { createConsoleRecordPresentation } from "./create-console-record-presentation.js"
+import { createConsoleRecordPresentation as createDefaultConsoleRecordPresentation } from "./create-console-record-presentation.js"
 
 const CONSOLE_TRANSPORT_NAME = "console"
 const DEBUG_TRANSPORT_NAME = "harvester-debug-file"
@@ -499,12 +499,22 @@ function assertHarvesterLoggerSupportsTransports(logger) {
   }
 }
 
-async function attachHarvesterLogTransports({ logger, output, cumulativeDirectory, sessionPaths, errorBuffer } = {}) {
+async function attachHarvesterLogTransports({
+  logger,
+  output,
+  cumulativeDirectory,
+  sessionPaths,
+  errorBuffer,
+  createConsoleRecordPresentation,
+} = {}) {
   logger.addTransport(errorBuffer.transport)
   try {
     await registerHarvesterLogTransports({
       logger,
-      consoleTransport: createHarvesterConsoleTransport({ output }),
+      consoleTransport: createHarvesterConsoleTransport({
+        output,
+        createConsoleRecordPresentation,
+      }),
       cumulativeDirectory,
       sessionPaths,
     })
@@ -522,6 +532,7 @@ export async function configureHarvesterLogging({
     startedAt: new Date().toISOString(),
     runtimeSessionId: randomUUID(),
   },
+  createConsoleRecordPresentation = createDefaultConsoleRecordPresentation,
 } = {}) {
   assertHarvesterLoggerSupportsTransports(logger)
   const sessionPaths = createHarvesterLogSessionPaths({
@@ -549,6 +560,7 @@ export async function configureHarvesterLogging({
     cumulativeDirectory,
     sessionPaths,
     errorBuffer,
+    createConsoleRecordPresentation,
   })
   return Object.freeze({
     directory,
@@ -798,7 +810,7 @@ function writeSpecialConsoleRecord({
   return false
 }
 
-function writeConsoleTransportEntry({ entry, output, color, state } = {}) {
+function writeConsoleTransportEntry({ entry, output, color, state, createConsoleRecordPresentation = createDefaultConsoleRecordPresentation } = {}) {
   const {
     timestamp,
     level,
@@ -847,6 +859,7 @@ function writeConsoleTransportEntry({ entry, output, color, state } = {}) {
 
 export function createHarvesterConsoleTransport({
   output = process.stdout,
+  createConsoleRecordPresentation = createDefaultConsoleRecordPresentation,
   color = process.env.NO_COLOR === undefined && (
     process.env.COINZILLA_LOG_COLOR === "1" || Boolean(output.isTTY)
   ),
@@ -864,6 +877,7 @@ export function createHarvesterConsoleTransport({
       output,
       color,
       state,
+      createConsoleRecordPresentation,
     }),
     close: () => flushSuppressedConsoleRecords({
       output,

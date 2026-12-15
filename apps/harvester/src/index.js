@@ -15,6 +15,7 @@ import { defaultLogger } from "@coinzilla/utils"
 import { startHarvester } from "./bootstrap/start-harvester.js"
 import { loadAppConfig } from "./infrastructure/config/load-app-config.js"
 import { configureHarvesterLogging } from "./infrastructure/logging/configure-harvester-logging.js"
+import { createLedgerConsoleRecordPresentation } from "./ledger/infrastructure/logging/create-ledger-console-presentation.js"
 import { createLogCommandInterface } from "./infrastructure/logging/create-log-command-interface.js"
 import { prepareOrderHistoryPersistence as prepareOrderHistoryPersistenceDefault } from "./persistence/infrastructure/prepare-order-history-persistence.js"
 import {
@@ -239,6 +240,7 @@ if (isDirectExecution) {
   const logging = await configureHarvesterLogging({
     logger: defaultLogger,
     processIdentity: PROCESS_IDENTITY,
+    createConsoleRecordPresentation: createLedgerConsoleRecordPresentation,
   })
   if (processStartedContext.ok) {
     defaultLogger.setContext(processStartedContext.data)

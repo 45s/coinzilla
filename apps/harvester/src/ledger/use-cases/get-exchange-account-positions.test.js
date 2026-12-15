@@ -444,3 +444,34 @@ test("applies the default delay between configured Binance markets", async () =>
   assert.deepEqual(result.marketsQueried, ["BTCUSDT", "ETHUSDT"])
   assert.equal(result.positions.length, 0)
 })
+
+
+test("reports gross bought and sold base quantities separately from remaining inventory", async () => {
+  const fixture = createAccount({
+    fills: [
+      makeFill({
+        tradeId: "1",
+        side: "BUY",
+        quantity: "2.5",
+        quoteQuantity: "25",
+        executedAt: 100,
+      }),
+      makeFill({
+        tradeId: "2",
+        side: "SELL",
+        quantity: "0.75",
+        quoteQuantity: "9",
+        executedAt: 200,
+      }),
+    ],
+  })
+  const result = await getExchangeAccountPositions({
+    account: fixture.account,
+    requestDelayMs: 0,
+  })
+  const [position] = result.positions
+
+  assert.equal(position.totalBoughtQuantity, "2.5", "Bought quantity must sum gross BUY execution quantities.")
+  assert.equal(position.totalSoldQuantity, "0.75", "Sold quantity must sum gross SELL execution quantities.")
+  assert.equal(position.quantity, "1.75", "Open inventory must remain a separate net quantity after fills.")
+})

@@ -119,3 +119,30 @@ test("preserves the full concrete cause and remediation for catalogued persisten
   assert.equal(record.summary.diagnostic.cause, "ERR_SQLITE_ERROR: SQLITE_ERROR: no such column: broker_order_id")
   assert.match(record.summary.details.action, /do not reset/)
 })
+
+
+test("keeps the shared console presentation domain-neutral for Ledger accounting failures", () => {
+  const record = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "error",
+    method: "error",
+    data: {
+      message: "Ledger market accounting projection is unavailable",
+      symbol: "DOGEUSDT",
+      errorCode: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+      execution: {
+        tradeId: "12",
+        side: "SELL",
+      },
+      accountingFacts: {
+        inventoryDebit: "4.01",
+        remainingInventory: "4",
+      },
+    },
+  })
+
+  assert.deepEqual(record.summary.details, {
+    symbol: "DOGEUSDT",
+    errorCode: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+  }, "Shared infrastructure may preserve generic structured fields but must not interpret Ledger execution or accounting facts.")
+})
