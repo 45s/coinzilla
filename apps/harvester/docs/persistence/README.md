@@ -48,6 +48,10 @@ The relational preparation failure is logged once at its owning fallback boundar
 
 The exact cause of an individual startup failure must be established from that run's original diagnostic; a synthetic duplicate-identity migration failure is not proof that another database failed for the same reason.
 
+### Applied migration history must remain fully registered
+
+The relational migration bootstrap checks whether version 5 is already recorded before running the version 1–4 preflight. When version 5 is present, it skips the partial preflight and validates the database against the complete registered migration list. Passing only versions 1–4 to the migration runner when version 5 is already applied makes that valid applied version appear unknown and incorrectly degrades relational history. The subsequent full migration call still verifies every stored migration name/checksum and fails closed on genuine drift. Never rename an applied migration, rewrite schema_migrations, or reset the database to bypass a mismatch.
+
 ## 0. Export the complete trading-history SQLite database as JSON
 
 Use the read-only maintenance command when you need to inspect every stored record outside the database viewer.

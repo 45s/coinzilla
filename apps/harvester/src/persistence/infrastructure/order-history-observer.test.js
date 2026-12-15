@@ -348,10 +348,12 @@ test("retains safe database provider operation context in order-history failure 
     {
       name: "Error",
       code: "DB_PROVIDER_OPERATION_FAILED",
+      safeMessage: "database provider operation failed",
     },
     {
       name: "SqliteProviderError",
       code: "SQLITE_BUSY",
+      safeMessage: "database is busy",
     },
   ], "The observer must preserve safe nested provider error codes.")
   assert.equal(JSON.stringify(logEntries[0]).includes("private"), false,
