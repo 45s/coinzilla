@@ -95,7 +95,9 @@ function createLedgerFailureKey({ scope, market, errorCode, error } = {}) {
 }
 
 export function pruneLedgerFailureLogState(failureLogState) {
-  pruneLedgerFailureLogState(failureLogState)
+  if (failureLogState.size > MAX_RETAINED_LEDGER_FAILURES) {
+    failureLogState.delete(failureLogState.keys().next().value)
+  }
 }
 
 function reportRateLimitedLedgerFailure({
@@ -137,9 +139,7 @@ function reportRateLimitedLedgerFailure({
       market,
     }),
   })
-  if (failureLogState.size > MAX_RETAINED_LEDGER_FAILURES) {
-    failureLogState.delete(failureLogState.keys().next().value)
-  }
+  pruneLedgerFailureLogState(failureLogState)
 }
 
 function logLedgerQueryRecovery({ logger, scope, market, failureLogState } = {}) {
