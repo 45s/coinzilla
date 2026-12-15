@@ -315,3 +315,7 @@ html[data-theme] .pnl-value.negative,
 html[data-theme] .pnl-change.negative,
 html[data-theme] .pnl-value.pnl-negative,
 html[data-theme] .pnl-change.pnl-negative { color: var(--danger); }
+
+html[data-theme] .ledger-page thead { background: var(--raised-bg); }
+html[data-theme] .ledger-page th { border-bottom: 1px solid var(--line); color: var(--muted); }
+html[data-theme] .ledger-page td { border-top-color: var(--line); color: var(--text-soft); }
