@@ -37,6 +37,7 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
     "RS_PAIR.minProfit",
     "RS_PAIR.legacyPosition.invested",
     "RS_PAIR.legacyPosition.quantity",
+    "RS_MARKET.pricePrecision",
     "RS_MARKET.quantityPrecision",
   ],
   covers: {
@@ -111,6 +112,15 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
   subcases: [{
     id: "RS-005-016-A",
     description: "the real runtime BUY policy, SELL policy, durable submitter, mixed SELL accounting and next-cycle BUY compose into one offline simple cycle using configured ARBUSDT strategy data",
+    status: "TEST-MAPPED",
+    test: {
+      file: testFile,
+      title: testTitle,
+    },
+    evidence: null,
+  }, {
+    id: "RS-005-016-B",
+    description: "a confirmed BUY-fill event submits the profitable resting SELL at its independent 0.5775 USDT plan floor while current market is 0.55 USDT, without waiting for a later market tick or weakening profitability",
     status: "TEST-MAPPED",
     test: {
       file: testFile,
