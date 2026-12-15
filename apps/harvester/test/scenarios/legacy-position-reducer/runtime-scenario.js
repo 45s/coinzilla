@@ -506,6 +506,32 @@ function calculateRuntimeScenarioBuyCommission({
   }
 }
 
+function createRuntimeScenarioAccountingWorkflow({
+  market,
+  baseAsset,
+  quoteAsset,
+  buyQuantity,
+  buyPrice,
+  legacyInvested,
+  legacyQuantity,
+  operationalStateStore,
+}) {
+  const { buyOrder, workflow } = createRuntimeScenarioAccountingWorkflow({
+    market,
+    baseAsset,
+    quoteAsset,
+    buyQuantity,
+    buyPrice,
+    legacyInvested,
+    legacyQuantity,
+    operationalStateStore,
+  })
+  return {
+    buyOrder,
+    workflow,
+  }
+}
+
 async function createRuntimeScenarioWorkflow({
   market,
   baseAsset,
