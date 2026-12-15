@@ -1531,26 +1531,131 @@ function appendPortfolioAccountingAssertions({ assertions, portfolioEvidence }) 
   }
 }
 
+function readLegacyPositionReducerGraphOrderField({ order, field, fallback }) {
+  return order?.[field] ?? fallback
+}
+
+function createLegacyPositionReducerGraphDecision({ recoveryBuyOrder }) {
+  if (!recoveryBuyOrder) {
+    return null
+  }
+  return {
+    strategyId: recoveryBuyOrder.strategyId,
+    action: recoveryBuyOrder.side,
+  }
+}
+
+function countLegacyPositionReducerGraphSubmissions({ scenarioContext, side }) {
+  return scenarioContext.submissions.filter((submission) => submission.side === side).length
+}
+
+function createLegacyPositionReducerGraphOrderLifecycleState({
+  buyOrder,
+  recoveryBuyOrder,
+  sellOrder,
+}) {
+  return {
+    decision: createLegacyPositionReducerGraphDecision({ recoveryBuyOrder }),
+    buyOrderSubmitted: isScenarioOrderSubmitted({ order: buyOrder }),
+    sellOrderSubmitted: isScenarioOrderSubmitted({ order: sellOrder }),
+    buyOrderStatus: readLegacyPositionReducerGraphOrderField({
+      order: buyOrder,
+      field: "status",
+      fallback: "NOT_SUBMITTED",
+    }),
+    sellOrderStatus: readLegacyPositionReducerGraphOrderField({
+      order: sellOrder,
+      field: "status",
+      fallback: "NOT_SUBMITTED",
+    }),
+    sellOrderPrice: readLegacyPositionReducerGraphOrderField({
+      order: sellOrder,
+      field: "price",
+      fallback: null,
+    }),
+    sellOrderQuantity: readLegacyPositionReducerGraphOrderField({
+      order: sellOrder,
+      field: "quantity",
+      fallback: null,
+    }),
+    sellOrderStrategyId: readLegacyPositionReducerGraphOrderField({
+      order: sellOrder,
+      field: "strategyId",
+      fallback: null,
+    }),
+    recoveryBuyOrderStatus: readLegacyPositionReducerGraphOrderField({
+      order: recoveryBuyOrder,
+      field: "status",
+      fallback: "NOT_SUBMITTED",
+    }),
+    recoveryBuyExecutedQuantity: readLegacyPositionReducerGraphOrderField({
+      order: recoveryBuyOrder,
+      field: "executedQuantity",
+      fallback: "0",
+    }),
+    buyExecutedQuantity: readLegacyPositionReducerGraphOrderField({
+      order: buyOrder,
+      field: "executedQuantity",
+      fallback: "0",
+    }),
+    sellExecutedQuantity: readLegacyPositionReducerGraphOrderField({
+      order: sellOrder,
+      field: "executedQuantity",
+      fallback: "0",
+    }),
+  }
+}
+
+function createLegacyPositionReducerGraphSubmissionState({ scenarioContext }) {
+  return {
+    brokerSubmissionCallCount: scenarioContext.submissions.length,
+    sellSubmissionCallCount: countLegacyPositionReducerGraphSubmissions({
+      scenarioContext,
+      side: "SELL",
+    }),
+  }
+}
+
+function createLegacyPositionReducerGraphOrderBusinessState({
+  buyOrder,
+  recoveryBuyOrder,
+  sellOrder,
+  scenarioContext,
+}) {
+  return {
+    ...createLegacyPositionReducerGraphOrderLifecycleState({
+      buyOrder,
+      recoveryBuyOrder,
+      sellOrder,
+    }),
+    ...createLegacyPositionReducerGraphSubmissionState({ scenarioContext }),
+  }
+}
+
+function createLegacyPositionReducerGraphPortfolioBusinessState({ portfolioEvidence }) {
+  return {
+    positions: portfolioEvidence.positions,
+    positionQuantities: portfolioEvidence.positions.map((position) => position.quantity.amount),
+    positionSpentAmounts: portfolioEvidence.positions.map((position) => position.spent.amount),
+    brokerFillCount: portfolioEvidence.brokerFillIds.length,
+    portfolioAppliedFillCount: portfolioEvidence.portfolioAppliedFillIds.length,
+    portfolioAppliedFillIds: portfolioEvidence.portfolioAppliedFillIds,
+    brokerFillIds: portfolioEvidence.brokerFillIds,
+  }
+}
+
 function createLegacyPositionReducerGraphBusinessState({ orders, definition, portfolioEvidence, scenarioContext }) {
   const { buyOrder, recoveryBuyOrder, sellOrder } = selectLegacyPositionReducerGraphOrders({
     orders,
     definition,
   })
   return Object.freeze({
-    decision: recoveryBuyOrder
-      ? {
-        strategyId: recoveryBuyOrder.strategyId,
-        action: recoveryBuyOrder.side,
-      }
-      : null,
-    buyOrderSubmitted: isScenarioOrderSubmitted({ order: buyOrder }),
-    sellOrderSubmitted: isScenarioOrderSubmitted({ order: sellOrder }),
-    buyOrderStatus: buyOrder?.status ?? "NOT_SUBMITTED",
-    sellOrderStatus: sellOrder?.status ?? "NOT_SUBMITTED",
-    recoveryBuyOrderStatus: recoveryBuyOrder?.status ?? "NOT_SUBMITTED",
-    recoveryBuyExecutedQuantity: recoveryBuyOrder?.executedQuantity ?? "0",
-    buyExecutedQuantity: buyOrder?.executedQuantity ?? "0",
-    sellExecutedQuantity: sellOrder?.executedQuantity ?? "0",
+    ...createLegacyPositionReducerGraphOrderBusinessState({
+      buyOrder,
+      recoveryBuyOrder,
+      sellOrder,
+      scenarioContext,
+    }),
     rejectedBuySubmissionCount: countRejectedScenarioOrders({
       orders,
       side: "BUY",
@@ -1563,13 +1668,7 @@ function createLegacyPositionReducerGraphBusinessState({ orders, definition, por
     }),
     orders,
     orderIdentities: Object.freeze(projectLegacyPositionReducerGraphOrderIdentities({ scenarioContext })),
-    positions: portfolioEvidence.positions,
-    positionQuantities: portfolioEvidence.positions.map((position) => position.quantity.amount),
-    positionSpentAmounts: portfolioEvidence.positions.map((position) => position.spent.amount),
-    brokerFillCount: portfolioEvidence.brokerFillIds.length,
-    portfolioAppliedFillCount: portfolioEvidence.portfolioAppliedFillIds.length,
-    portfolioAppliedFillIds: portfolioEvidence.portfolioAppliedFillIds,
-    brokerFillIds: portfolioEvidence.brokerFillIds,
+    ...createLegacyPositionReducerGraphPortfolioBusinessState({ portfolioEvidence }),
   })
 }
 
