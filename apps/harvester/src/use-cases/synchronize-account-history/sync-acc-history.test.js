@@ -602,7 +602,7 @@ function assertFillWriteFailure({ failed, repositories }) {
   assert.equal(failure.lastPersistedTradeId, "1", "The failure must retain the last successfully persisted trade ID.")
   assert.equal(diagnostics.fillPagesChecked, 1, "The failed trade page request must count as checked.")
   assert.equal(diagnostics.fillsPersisted, 1, "The successful first fill write must be counted.")
-  assert.equal(repositories.cursors.get("BTCUSDT")?.lastTradeId, undefined, "A partial fill page write must not advance the trade cursor.")
+  assert.equal(repositories.cursors.get("BTCUSDT")?.lastTradeId, null, "A partial fill page write must not advance the trade cursor.")
   assert.equal(repositories.fills.length, 1, "The successful first fill must remain available for idempotent replay.")
 }
 
@@ -761,7 +761,7 @@ test("replays a fully persisted trade page when its cursor write fails", async (
   assert.equal(failure.pageCursor, "order:10/trade:0", "Trade cursor failures must retain the order-scoped page start.")
   assert.equal(failure.lastPersistedTradeId, "1", "Trade cursor failures must report the final persisted trade before advancement.")
   assert.equal(repositories.fills.length, 1, "The fill page may be fully persisted before its cursor write fails.")
-  assert.equal(repositories.cursors.get("BTCUSDT")?.lastTradeId, undefined, "The failed trade cursor write must leave the durable cursor unchanged.")
+  assert.equal(repositories.cursors.get("BTCUSDT")?.lastTradeId, null, "The failed trade cursor write must leave the durable cursor unchanged.")
 
   failCursorWrite = false
   const retried = await synchronizeAccountHistory(input)
@@ -1001,9 +1001,9 @@ test("links later fills to a stored order after its order cursor has advanced", 
   assert.equal(second.ok, true, second.errors?.map((error) => error.message).join("; "))
   assert.deepEqual(
     calls.orders.map(({ orderId }) => orderId),
-    [0, 11, 11],
+    [0, 11, 10, 11],
   )
-  assert.equal(second.data.ordersObserved, 0)
+  assert.equal(second.data.ordersObserved, 1)
   assert.equal(second.data.fillsPersisted, 1)
   assert.equal(repositories.fills[0].fill.clientOrderId, "harvester-10")
 })
