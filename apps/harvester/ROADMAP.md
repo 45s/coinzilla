@@ -533,3 +533,17 @@ The bounded HSR proof is not TESTNET/LIVE acceptance. Final PR-head coverage, re
 ### 2026-12-13 — PR #2120 critical coverage completion
 
 - The exact-head coverage report identified three remaining threshold gaps: an unexercised default engine dependency callback, the absent-free-balance diagnostics fallback in Conservative submission, and the full configured LPR legacy-slice branch. Added focused tests for each path without changing production trading behavior or lowering any critical-module coverage floor.
+
+## LPR BUY-fill → profitable recovery SELL correctness — consolidated PR #2149 (2026-12-15)
+
+The current LPR SELL incident is consolidated into one delivery PR: [#2149](https://github.com/45s/coinzilla/pull/2149), branch `fix/harvester/lpr-buy-fill-sell-evaluation`. The separate [PR #2153](https://github.com/45s/coinzilla/pull/2153) was closed as superseded; its below-target transition regression and critical-behavior mapping were transferred into #2149. Issues #2147 and #2152 are both tracked by the consolidated PR. Do not create another PR for these LPR defects.
+
+The audit found two independent proof gaps:
+1. The old RS-005-016 scenario bypassed the production `createUserDataEventHandler` and manually dispatched a later transition, so it did not prove BUY-fill-event-driven SELL submission. The consolidated scenario now uses the production outer handler and asserts account refresh → `tradingEngine.evaluateLatest` → LPR runtime dispatch.
+2. `create-transition-evaluator.js` treated the profitable plan price as a market-price trigger. It returned no SELL action while market was below the plan, allowing BUY evaluation to continue. The production correction treats the plan price as a minimum SELL LIMIT floor and submits at `max(current market, plan price)`, rounded upward to `PRICE_INCREMENT`; all independent profitability and safety gates remain unchanged.
+
+RS-005-016-A covers the full configured BUY → SELL → next BUY lifecycle. New RS-005-016-B deliberately sets market to 0.55 USDT while the independent ARBUSDT legacy-basis profitability oracle is 0.5775 USDT, and asserts the BUY-fill event itself submits one owned SELL LIMIT at 0.5775. A later offline fill at 0.60 USDT verifies terminal reconciliation, mixed accounting and next-cycle behavior. No manual market tick creates the SELL.
+
+The current canonical LPR scenario tree contains 82 per-business-case `scenario.js` definitions and 82 sibling `execution.test.js` files. This is an inventory count, not a claim that every #1780 matrix requirement is VERIFIED. RS-001…RS-009 retain their documented PARTIAL/MISSING dispositions where source-to-assertion, production-composition, independent-oracle or interleaving evidence remains incomplete. RS-010 restart/replay and third-asset valuation remain explicitly unsupported/blocked. Keep #1780 synchronized and do not promote unrelated families from this incident's CI results.
+
+Initial test-first evidence: the Windows Scenario Runner on the pre-fix test head executed the full production-flow RS-005-016 case and failed because the BUY-fill event returned `submitted: undefined` at market 0.55 below the 0.5775 target. This is the expected RED for the production defect. Fresh exact-head workflows are required after the production correction and all scenario/documentation updates. No LIVE or TESTNET exchange order operations are authorized.
