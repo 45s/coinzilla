@@ -999,6 +999,11 @@ function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence, expecte
       expected: expectedBuyOrder.side,
     }),
     createAssertion({
+      name: "the production BUY uses the canonical expected order type",
+      actual: buyOrder.type,
+      expected: expectedBuyOrder.type,
+    }),
+    createAssertion({
       name: "the production BUY uses the canonical expected limit price",
       actual: buyOrder.limitPrice.amount,
       expected: expectedBuyOrder.price,
@@ -1017,6 +1022,11 @@ function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence, expecte
       name: "the second production order is the canonical expected SELL",
       actual: sellOrder.side,
       expected: expectedSellOrder.side,
+    }),
+    createAssertion({
+      name: "the production SELL uses the canonical expected order type",
+      actual: sellOrder.type,
+      expected: expectedSellOrder.type,
     }),
     createAssertion({
       name: "the production SELL uses the canonical expected limit price",
@@ -1107,6 +1117,7 @@ function createScenarioAssertions({ harvester, buyFill, buyFillResult, buyOrder,
 function projectSubmittedOrder({ order }) {
   return Object.freeze({
     side: order.side,
+    type: order.type,
     price: order.limitPrice.amount,
     quantity: order.originalQuantity.amount,
     executedQuantity: order.executedQuantity.amount,
