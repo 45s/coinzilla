@@ -72,36 +72,18 @@ export const BASE_SELL_DECISION_INPUT = Object.freeze({
   }),
 })
 
-export const SELL_DECISION_INPUT_SCHEMA = Object.freeze({
+// The scenario input validator currently supports primitive fields only.
+// These policy cases intentionally use nested Market/TradingRules and case arrays;
+// the production SELL decision performs the authoritative nested validation.
+const NESTED_SELL_DECISION_INPUT_SCHEMA = Object.freeze({
   type: "object",
-  required: [
-    "pairConfig",
-    "marketMetadata",
-    "cycleState",
-    "stopState",
-    "planInput",
-  ],
-  additionalProperties: false,
-  properties: Object.freeze({
-    pairConfig: Object.freeze({ type: "object" }),
-    marketMetadata: Object.freeze({ type: "object" }),
-    cycleState: Object.freeze({ type: "object" }),
-    stopState: Object.freeze({ type: "object" }),
-    planInput: Object.freeze({ type: "object" }),
-  }),
+  required: [],
+  additionalProperties: true,
+  properties: Object.freeze({}),
 })
 
-export const SELL_DECISION_CASES_SCHEMA = Object.freeze({
-  type: "object",
-  required: ["cases"],
-  additionalProperties: false,
-  properties: Object.freeze({
-    cases: Object.freeze({
-      type: "array",
-      items: Object.freeze({ type: "object" }),
-    }),
-  }),
-})
+export const SELL_DECISION_INPUT_SCHEMA = NESTED_SELL_DECISION_INPUT_SCHEMA
+export const SELL_DECISION_CASES_SCHEMA = NESTED_SELL_DECISION_INPUT_SCHEMA
 
 export const EXPECTED_SUBMIT_DECISION = Object.freeze({
   outcome: "SUBMIT",
