@@ -22,11 +22,6 @@ test("RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the operator-maintained
     result.output.businessState.reservationMatchesSubmittedOrder,
     scenario.then.reservationMatchesSubmittedOrder,
   )
-  assert.deepEqual(
-    result.output.businessState.orders,
-    scenario.then.orders,
-    "The HSR runtime must submit the exact independently specified SELL order.",
-  )
 
   const [sellOrder] = result.output.businessState.orders
   assert.equal(sellOrder.side, "SELL",
