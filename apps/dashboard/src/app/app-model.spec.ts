@@ -10,6 +10,7 @@ import {
   isDashboardPrimaryTabActive,
   isDashboardTheme,
   selectDashboardSection,
+  readSavedDashboardTheme,
 } from './app-model';
 
 describe('Dashboard navigation policies', () => {
@@ -76,9 +77,26 @@ describe('Dashboard navigation policies', () => {
 
 describe('Dashboard theme policy', () => {
   it('validates only declared theme values', () => {
-    expect(DASHBOARD_THEMES).toHaveLength(9);
-    expect(isDashboardTheme('staradmin')).toBe(true);
-    expect(isDashboardTheme('system')).toBe(true);
+    expect(DASHBOARD_THEMES).toEqual([
+      { value: 'light', label: 'Light' },
+      { value: 'dark', label: 'Dark' },
+    ]);
+    expect(isDashboardTheme('light')).toBe(true);
+    expect(isDashboardTheme('dark')).toBe(true);
+    expect(isDashboardTheme('staradmin')).toBe(false);
+    expect(isDashboardTheme('system')).toBe(false);
     expect(isDashboardTheme('unknown')).toBe(false);
+  });
+
+  it('defaults new, invalid and legacy saved preferences to light while preserving dark', () => {
+    expect(readSavedDashboardTheme(null)).toBe('light');
+    expect(readSavedDashboardTheme({ getItem: () => null })).toBe('light');
+    expect(readSavedDashboardTheme({ getItem: () => 'dark' })).toBe('dark');
+    expect(readSavedDashboardTheme({ getItem: () => 'staradmin' })).toBe('light');
+    expect(readSavedDashboardTheme({ getItem: () => 'system' })).toBe('light');
+    expect(readSavedDashboardTheme({ getItem: () => 'unknown' })).toBe('light');
+    expect(readSavedDashboardTheme({
+      getItem: () => { throw new Error('storage unavailable'); },
+    })).toBe('light');
   });
 });
