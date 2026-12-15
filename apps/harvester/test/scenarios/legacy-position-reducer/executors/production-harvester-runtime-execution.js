@@ -797,40 +797,36 @@ async function processInitialBuyFill({ harvester, scenarioContext, buyOrder }) {
   }
 }
 
-async function submitRecoverySell({ scenarioContext }) {
-  const {
-    emitBookTicker,
-    emitPrice,
-    market,
-    input,
-    advanceClock,
-    setCurrentPrice,
-    now,
-  } = scenarioContext
-  const sellOrderAtBuyFill = findScenarioOrder({
+function captureSellSubmittedByBuyFill({ scenarioContext }) {
+  const sellOrder = findScenarioOrder({
     brokerState: scenarioContext.brokerState,
     side: "SELL",
   })
-  if (!sellOrderAtBuyFill) {
+  if (!sellOrder) {
     throw new Error(
       `The confirmed BUY-fill user-data event must submit the profitable resting SELL before any later market tick. ${JSON.stringify(createRuntimeFailureDiagnostics({
         scenarioContext,
       }))}`,
     )
   }
-  const sellSubmissionsAtBuyFill = scenarioContext.submissions.filter((submission) =>
-    submission.side === "SELL")
-  if (sellSubmissionsAtBuyFill.length !== 1) {
+  const sellSubmissionCount = scenarioContext.submissions.filter((submission) =>
+    submission.side === "SELL").length
+  if (sellSubmissionCount !== 1) {
     throw new Error(
-      `The BUY-fill event must create exactly one recovery SELL submission; observed ${sellSubmissionsAtBuyFill.length}.`,
+      `The BUY-fill event must create exactly one recovery SELL submission; observed ${sellSubmissionCount}.`,
     )
   }
-  const sellOrderIdentityAtBuyFill = sellOrderAtBuyFill.clientOrderId
-  const sellLimitPriceAtBuyFill = sellOrderAtBuyFill.limitPrice.amount
-  const sellSubmissionCountAtBuyFill = sellSubmissionsAtBuyFill.length
+  return Object.freeze({
+    sellOrder,
+    sellOrderIdentity: sellOrder.clientOrderId,
+    sellLimitPrice: sellOrder.limitPrice.amount,
+    sellSubmissionCount,
+  })
+}
 
-  // A later market tick is deliberately sent only after the resting SELL exists.
-  // It must neither create a duplicate SELL nor reprice the reserved order.
+async function verifySellUnchangedAfterMarketTick({ scenarioContext, sellAtBuyFill }) {
+  const { emitBookTicker, emitPrice, market, input, advanceClock, setCurrentPrice, now } =
+    scenarioContext
   advanceClock(1_000)
   setCurrentPrice(input.marketPrice)
   await emitBookTicker(market.symbol, createBookTicker({
@@ -844,43 +840,44 @@ async function submitRecoverySell({ scenarioContext }) {
     price: input.marketPrice,
     timestamp: now(),
   })
-  const sellOrderAfterMarketTick = findScenarioOrder({
+  const orderAfterTick = findScenarioOrder({
     brokerState: scenarioContext.brokerState,
     side: "SELL",
   })
   const sellSubmissionCountAfterMarketTick = scenarioContext.submissions.filter((submission) =>
     submission.side === "SELL").length
-  const sameOrderIdentity = sellOrderAfterMarketTick?.clientOrderId ===
-    sellOrderAtBuyFill.clientOrderId
-  const sameLimitPrice = sellOrderAfterMarketTick?.limitPrice.amount ===
-    sellOrderAtBuyFill.limitPrice.amount
-  const oneSellSubmissionRemains = sellSubmissionCountAfterMarketTick === 1
-  const sellRemainedSingleAndUnrepricedAfterMarketTick =
-    sameOrderIdentity && sameLimitPrice && oneSellSubmissionRemains
-  if (!sellRemainedSingleAndUnrepricedAfterMarketTick) {
+  const unchanged = orderAfterTick?.clientOrderId === sellAtBuyFill.sellOrderIdentity &&
+    orderAfterTick?.limitPrice.amount === sellAtBuyFill.sellLimitPrice &&
+    sellSubmissionCountAfterMarketTick === sellAtBuyFill.sellSubmissionCount
+  if (!unchanged) {
     throw new Error(
       `A later market tick must not duplicate or reprice the already-reserved recovery SELL. ${JSON.stringify({
         marketResult,
-        sellOrderAtBuyFill: {
-          clientOrderId: sellOrderAtBuyFill.clientOrderId,
-          price: sellOrderAtBuyFill.limitPrice.amount,
+        sellOrderAtBuyFill: sellAtBuyFill,
+        sellOrderAfterMarketTick: orderAfterTick && {
+          clientOrderId: orderAfterTick.clientOrderId,
+          price: orderAfterTick.limitPrice.amount,
         },
-        sellOrderAfterMarketTick: sellOrderAfterMarketTick && {
-          clientOrderId: sellOrderAfterMarketTick.clientOrderId,
-          price: sellOrderAfterMarketTick.limitPrice.amount,
-        },
-        sellSubmissionCountAtBuyFill: sellSubmissionsAtBuyFill.length,
         sellSubmissionCountAfterMarketTick,
       })}`,
     )
   }
+  return sellSubmissionCountAfterMarketTick
+}
+
+async function submitRecoverySell({ scenarioContext }) {
+  const sellAtBuyFill = captureSellSubmittedByBuyFill({ scenarioContext })
+  const sellSubmissionCountAfterMarketTick = await verifySellUnchangedAfterMarketTick({
+    scenarioContext,
+    sellAtBuyFill,
+  })
   return Object.freeze({
-    sellOrder: sellOrderAtBuyFill,
+    sellOrder: sellAtBuyFill.sellOrder,
     sellSubmittedByBuyFillEvent: true,
-    sellRemainedSingleAndUnrepricedAfterMarketTick,
-    sellOrderIdentityAtBuyFill,
-    sellLimitPriceAtBuyFill,
-    sellSubmissionCountAtBuyFill,
+    sellRemainedSingleAndUnrepricedAfterMarketTick: true,
+    sellOrderIdentityAtBuyFill: sellAtBuyFill.sellOrderIdentity,
+    sellLimitPriceAtBuyFill: sellAtBuyFill.sellLimitPrice,
+    sellSubmissionCountAtBuyFill: sellAtBuyFill.sellSubmissionCount,
     sellSubmissionCountAfterMarketTick,
   })
 }
