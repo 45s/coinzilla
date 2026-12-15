@@ -1046,6 +1046,27 @@ function createLegacyPositionReducerBuyFill({ order, initialBuyPrice }) {
   })
 }
 
+function assertRestingSellMatchesPlan({ fixture, sellMarketPrice }) {
+  const sellOrder = fixture.offlineBroker.getAcknowledgedOrder()
+  const sellAction = fixture.submitter.submittedActions.at(-1)
+  assert.equal(sellOrder.side, "SELL",
+    "The recovery SELL must be the order submitted by the BUY-fill event's automatic policy evaluation.")
+  assert.ok(sellAction,
+    "The real LPR order submitter must receive the SELL action produced by the profitable SELL policy.")
+  assert.equal(compareDecimal({
+    left: sellMarketPrice,
+    right: sellAction.plan.price,
+  }) < 0, true,
+  "The deterministic market price must be strictly below the real profitable SELL plan target.")
+  assert.equal(sellAction.plan.price, "0.5775",
+    "The independent ARBUSDT oracle is 0.5775 USDT: the configured 231/400 legacy basis dominates recovery and combined targets for the 100 + 1 unit mixed SELL with zero test fees.")
+  assert.equal(sellAction.price, sellAction.plan.price,
+    "Below the profitable target, the submitted resting SELL limit must remain exactly at the planned minimum.")
+  assert.equal(sellOrder.limitPrice.amount, sellAction.plan.price,
+    "The offline broker acknowledgement must preserve the profitable SELL plan price.")
+  return { sellOrder, sellAction }
+}
+
 async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice, sellMarketPrice }) {
   const fill = createLegacyPositionReducerBuyFill({
     order,
@@ -1079,23 +1100,10 @@ async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice
     left: String(pairConfig.legacyPosition.quantity),
     right: String(pairConfig.orderQuantity),
   }), "Account Spot custody must include the durably applied BUY Fill before the automatic SELL evaluation.")
-  const sellOrder = fixture.offlineBroker.getAcknowledgedOrder()
-  const sellAction = fixture.submitter.submittedActions.at(-1)
-  assert.equal(sellOrder.side, "SELL",
-    "The recovery SELL must be the order submitted by the BUY-fill event's automatic policy evaluation.")
-  assert.ok(sellAction,
-    "The real LPR order submitter must receive the SELL action produced by the profitable SELL policy.")
-  assert.equal(compareDecimal({
-    left: sellMarketPrice,
-    right: sellAction.plan.price,
-  }) < 0, true,
-  "The deterministic market price must be strictly below the real profitable SELL plan target.")
-  assert.equal(sellAction.plan.price, "0.5775",
-    "The independent ARBUSDT oracle is 0.5775 USDT: the configured 231/400 legacy basis dominates recovery and combined targets for the 100 + 1 unit mixed SELL with zero test fees.")
-  assert.equal(sellAction.price, sellAction.plan.price,
-    "Below the profitable target, the submitted resting SELL limit must remain exactly at the planned minimum.")
-  assert.equal(sellOrder.limitPrice.amount, sellAction.plan.price,
-    "The offline broker acknowledgement must preserve the profitable SELL plan price.")
+  const { sellOrder, sellAction } = assertRestingSellMatchesPlan({
+    fixture,
+    sellMarketPrice,
+  })
   assertAppliedBuyFillAccounting({
     fixture,
     order,
@@ -1530,16 +1538,8 @@ function createPostFillEventAssertion({ evidence }) {
   })
 }
 
-function createScenarioAssertions({ output, evidence }) {
-  const assertions = Object.entries(EXPECTED_SIMPLE_CYCLE).map(([name, expected]) =>
-    Object.freeze({
-      name,
-      passed: output[name] === expected,
-      actual: output[name],
-      expected,
-    }))
-  assertions.push(createPostFillEventAssertion({ evidence }))
-  assertions.push(Object.freeze({
+function createRestingSellPlanAssertion({ evidence }) {
+  return Object.freeze({
     name: "BUY-fill event submits the profitable resting SELL while market is below its target",
     passed: evidence.marketBelowProfitableTarget &&
       evidence.sellLimitPriceMatchesPlan &&
@@ -1558,7 +1558,19 @@ function createScenarioAssertions({ output, evidence }) {
       marketBelowProfitableTarget: true,
       sellLimitPriceMatchesPlan: true,
     },
-  }))
+  })
+}
+
+function createScenarioAssertions({ output, evidence }) {
+  const assertions = Object.entries(EXPECTED_SIMPLE_CYCLE).map(([name, expected]) =>
+    Object.freeze({
+      name,
+      passed: output[name] === expected,
+      actual: output[name],
+      expected,
+    }))
+  assertions.push(createPostFillEventAssertion({ evidence }))
+  assertions.push(createRestingSellPlanAssertion({ evidence }))
   assertions.push(Object.freeze({
     name: "BUY Fill append precedes Portfolio publication",
     passed: evidence.buyFillDurableBeforePortfolioCommit,
