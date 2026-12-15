@@ -134,6 +134,27 @@ errors: [providerError] }) },
   assert.match(result.errors[0].message, /Unable to fetch complete account trade history/, "The public failure must identify the affected history operation.")
   assert.equal(result.errors[0].code, -1003, "The original numeric Binance API code must survive the history adapter.")
   assert.equal(result.errors[0].cause, providerError, "The original provider error must remain available as the causal error.")
+
+  const unclassifiedError = new Error("history unavailable")
+  const unclassifiedResult = await fetchAccountTradeHistory({
+    broker: { getFills: async () => ({ ok: false,
+errors: [unclassifiedError] }) },
+    markets: [market],
+    startTime: 50,
+    requestDelayMs: 0,
+  })
+  assert.equal(unclassifiedResult.ok, false, "A provider failure without a numeric code must still fail closed.")
+  assert.equal(unclassifiedResult.errors[0].code, undefined, "The adapter must not invent a provider error code.")
+  assert.equal(unclassifiedResult.errors[0].cause, unclassifiedError, "The original unclassified provider error must remain the cause.")
+
+  const missingErrorResult = await fetchAccountTradeHistory({
+    broker: { getFills: async () => ({ ok: false }) },
+    markets: [market],
+    startTime: 50,
+    requestDelayMs: 0,
+  })
+  assert.equal(missingErrorResult.ok, false, "A failed page with no error details must remain unavailable.")
+  assert.match(missingErrorResult.errors[0].message, /Unable to fetch complete account trade history for BTCUSDT$/, "The adapter must identify the market even when the broker omits error details.")
 })
 
 test("rejects non-canonical, wrong-market, and duplicate fill records", async () => {
