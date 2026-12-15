@@ -196,6 +196,11 @@ test("supports an explicitly configured base-asset SELL commission reserve", () 
       takerPercent: 1,
       sellFeeAsset: "BASE",
     },
+    planInput: {
+      ...validInput.planInput,
+      recoveryQuantity: "1.01",
+      recoveryCostBasis: "10.1",
+    },
   })
 
   assert.equal(result.decision.outcome, "SUBMIT",
