@@ -95,6 +95,11 @@ properties: Object.freeze({
       takerPercent: Object.freeze({
         type: "number",
       }),
+      buyCommissionPercent: Object.freeze({
+        type: "number",
+        minimum: 0,
+        exclusiveMaximum: 100,
+      }),
       thirdAssetFeeQuoteValue: Object.freeze({
         type: "string",
         pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
@@ -161,6 +166,7 @@ properties: Object.freeze({
     priceStepPercent: 0.05,
     makerPercent: 0,
     takerPercent: 0,
+    buyCommissionPercent: 0,
     thirdAssetFeeQuoteValue: "0",
     pricePrecision: 3,
     quantityPrecision: 2,
@@ -242,6 +248,9 @@ function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quan
     priceStepPercent: pair.priceStepPercent,
     makerPercent: pair.makerPercent,
     takerPercent: pair.takerPercent,
+    buyCommissionPercent: pair.makerPercent === 0
+      ? pair.makerPercent
+      : Math.max(pair.makerPercent, pair.takerPercent),
     thirdAssetFeeQuoteValue: "0",
     pricePrecision,
     quantityPrecision,

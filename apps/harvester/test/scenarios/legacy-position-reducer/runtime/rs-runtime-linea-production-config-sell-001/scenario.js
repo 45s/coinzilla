@@ -41,8 +41,8 @@ export const scenario = defineScenario({
   then: {
     decisionOutcome: "SUBMIT",
     actionSide: "SELL",
-    actionQuantity: "7010",
-    orders: [{ side: "SELL", price: "0.016017", quantity: "7010" }],
+    actionQuantity: "7003",
+    orders: [{ side: "SELL", price: "0.016017", quantity: "7003" }],
     submittedOrderCount: 1,
     reservationMatchesSubmittedOrder: true,
   },

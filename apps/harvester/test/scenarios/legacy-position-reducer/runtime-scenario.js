@@ -10,7 +10,7 @@ import {
   Quantity,
   TradingRules,
 } from "@coinzilla/entities"
-import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
+import { addDecimal, compareDecimal, multiplyDecimal, percentageToRate, subtractDecimal, toResult } from "@coinzilla/utils"
 import { validateScenarioInput as validateInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
 import { AccountSnapshot } from "../../../src/domain/account/account-snapshot.js"
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
@@ -398,7 +398,26 @@ function createRuntimeScenarioBuyFill({
   buyQuantity,
   buyPrice,
   buyQuoteQuantity,
+  buyCommissionPercent = 0,
 }) {
+  const buyCommissionRate = percentageToRate({
+    percent: String(buyCommissionPercent),
+  })
+  const buyCommissionAmount = multiplyDecimal({
+    left: buyQuantity,
+    right: buyCommissionRate,
+  })
+  const commissions = compareDecimal({
+    left: buyCommissionAmount,
+    right: "0",
+  }) > 0
+    ? [new Commission({
+      amount: new Quantity({
+        amount: buyCommissionAmount,
+        asset: baseAsset,
+      }),
+    })]
+    : []
   return new Fill({
     tradeId: "rs-scenario-buy-fill-1",
     brokerOrderId: buyOrder.brokerOrderId,
@@ -417,7 +436,7 @@ function createRuntimeScenarioBuyFill({
       amount: buyQuoteQuantity,
       asset: quoteAsset,
     }),
-    commissions: [],
+    commissions,
     commissionStatus: "COMPLETE",
   })
 }
@@ -515,6 +534,7 @@ async function createRuntimeScenarioWorkflow({
     buyQuantity,
     buyPrice,
     buyQuoteQuantity,
+    buyCommissionPercent: input.buyCommissionPercent ?? 0,
   })
   const applied = await workflow.applyBuyFill({ fill })
   if (applied?.ok !== true) {
