@@ -84,7 +84,10 @@ function summarizeLedgerAccountingFailure({ data, message } = {}) {
   if (typeof data.accountingFacts?.remainingInventory === "string") {
     details.remaining = data.accountingFacts.remainingInventory.slice(0, 32)
   }
-  return { message, details }
+  return {
+    message,
+    details,
+  }
 }
 
 function summarizeLedgerHistorySynchronizationFailure({ data, message } = {}) {
@@ -114,7 +117,32 @@ function summarizeLedgerHistorySynchronizationFailure({ data, message } = {}) {
       ? causeName.slice(0, 64)
       : `${causeName.slice(0, 48)}/${causeCode}`
   }
-  return { message, details }
+  return {
+    message,
+    details,
+  }
+}
+
+function summarizeLedgerConsoleFailure({ data, message } = {}) {
+  if (message === "Ledger market accounting projection is unavailable") {
+    return summarizeLedgerAccountingFailure({
+      data,
+      message,
+    })
+  }
+  const synchronizationMessages = [
+    "Ledger history synchronization failed",
+    "Ledger history synchronization failed unexpectedly",
+    "Ledger history synchronization partially completed",
+    "Ledger history synchronization progress could not be persisted",
+  ]
+  if (synchronizationMessages.includes(message)) {
+    return summarizeLedgerHistorySynchronizationFailure({
+      data,
+      message,
+    })
+  }
+  return null
 }
 
 function summarizeCataloguedFailure({ data } = {}) {
@@ -189,16 +217,12 @@ function summarizeConsoleData({ data, shutdownPresentation } = {}) {
       details: {},
     }
   }
-  if (message === "Ledger market accounting projection is unavailable") {
-    return summarizeLedgerAccountingFailure({ data, message })
-  }
-  if (
-    message === "Ledger history synchronization failed"
-    || message === "Ledger history synchronization failed unexpectedly"
-    || message === "Ledger history synchronization partially completed"
-    || message === "Ledger history synchronization progress could not be persisted"
-  ) {
-    return summarizeLedgerHistorySynchronizationFailure({ data, message })
+  const ledgerFailure = summarizeLedgerConsoleFailure({
+    data,
+    message,
+  })
+  if (ledgerFailure) {
+    return ledgerFailure
   }
   const cataloguedFailure = summarizeCataloguedFailure({ data })
   if (cataloguedFailure) {
