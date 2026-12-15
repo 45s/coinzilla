@@ -338,24 +338,24 @@ describe('LedgerComponent', () => {
     expect(rows).toHaveLength(3);
     const positiveRow = rows[0];
     expect(positiveRow.querySelector('td:nth-child(2)')?.classList.contains('metric-quantity')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(3)')?.classList.contains('metric-cost')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(4)')?.classList.contains('metric-cost')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(5)')?.classList.contains('metric-current')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(6)')?.classList.contains('positive')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(7)')?.classList.contains('positive')).toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(5)')?.classList.contains('metric-cost')).toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(6)')?.classList.contains('metric-cost')).toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(7)')?.classList.contains('metric-current')).toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(10)')?.classList.contains('positive')).toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(9)')?.classList.contains('positive')).toBe(true);
     expect(positiveRow.querySelector('td:nth-child(8)')?.classList.contains('positive')).toBe(true);
 
     const negativeRow = rows[1];
     expect(negativeRow.querySelector('td:nth-child(2)')?.classList.contains('metric-quantity')).toBe(true);
-    expect(negativeRow.querySelector('td:nth-child(6)')?.classList.contains('negative')).toBe(true);
-    expect(negativeRow.querySelector('td:nth-child(7)')?.classList.contains('negative')).toBe(true);
-    expect(negativeRow.querySelector('td:nth-child(8)')?.classList.contains('positive')).toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(8)')?.classList.contains('negative')).toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(9)')?.classList.contains('negative')).toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(10)')?.classList.contains('positive')).toBe(true);
 
     const unavailableValuesRow = rows[2];
-    expect(unavailableValuesRow.querySelector('td:nth-child(3)')?.classList.contains('metric-cost')).toBe(false);
-    expect(unavailableValuesRow.querySelector('td:nth-child(4)')?.classList.contains('metric-cost')).toBe(false);
-    expect(unavailableValuesRow.querySelector('td:nth-child(5)')?.classList.contains('metric-current')).toBe(false);
-    for (const column of [6, 7, 8]) {
+    expect(unavailableValuesRow.querySelector('td:nth-child(5)')?.classList.contains('metric-cost')).toBe(false);
+    expect(unavailableValuesRow.querySelector('td:nth-child(6)')?.classList.contains('metric-cost')).toBe(false);
+    expect(unavailableValuesRow.querySelector('td:nth-child(7)')?.classList.contains('metric-current')).toBe(false);
+    for (const column of [8, 9, 10]) {
       expect(unavailableValuesRow.querySelector(`td:nth-child(${column})`)?.classList.contains('positive')).toBe(false);
       expect(unavailableValuesRow.querySelector(`td:nth-child(${column})`)?.classList.contains('negative')).toBe(false);
     }
