@@ -511,7 +511,10 @@ async function attachHarvesterLogTransports({
   try {
     await registerHarvesterLogTransports({
       logger,
-      consoleTransport: createHarvesterConsoleTransport({ output, createConsoleRecordPresentation }),
+      consoleTransport: createHarvesterConsoleTransport({
+        output,
+        createConsoleRecordPresentation,
+      }),
       cumulativeDirectory,
       sessionPaths,
     })
