@@ -41,7 +41,7 @@ export const scenario = defineScenario({
   then: {
     decisionOutcome: "SUBMIT",
     actionSide: "SELL",
-    actionQuantity: "101",
+    actionQuantity: "7010",
     submittedOrderCount: 1,
     reservationMatchesSubmittedOrder: true,
   },
@@ -53,7 +53,7 @@ export const scenario = defineScenario({
   ],
   implementation: ["apps/harvester/test/scenarios/legacy-position-reducer/runtime-scenario.js"],
   test: {
-    file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-arb-production-config-sell-001/execution.test.js",
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-linea-production-config-sell-001/execution.test.js",
     title: "executes the production-config BUY-fill to SELL submission through HSR",
   },
   status: "PARTIAL",
