@@ -5261,6 +5261,11 @@
           "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
           "name": "restarts only legacy cursor metadata for a full backfill and preserves Ledger business records",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "fails closed when the saved ORDER_ID anchor is absent from broker history",
+          "kind": "failure"
         }
       ]
     },
