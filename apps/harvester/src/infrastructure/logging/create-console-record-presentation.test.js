@@ -130,8 +130,14 @@ test("keeps the shared console presentation domain-neutral for Ledger accounting
       message: "Ledger market accounting projection is unavailable",
       symbol: "DOGEUSDT",
       errorCode: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
-      execution: { tradeId: "12", side: "SELL" },
-      accountingFacts: { inventoryDebit: "4.01", remainingInventory: "4" },
+      execution: {
+        tradeId: "12",
+        side: "SELL",
+      },
+      accountingFacts: {
+        inventoryDebit: "4.01",
+        remainingInventory: "4",
+      },
     },
   })
 
