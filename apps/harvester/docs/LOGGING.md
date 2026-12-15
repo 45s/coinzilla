@@ -72,7 +72,7 @@ participate in the console duplicate fingerprint, so different validation
 fields or affected orders are not collapsed into one repeated-entry summary;
 exact repeats for the same field/order remain compacted with their repeat count.
 Ledger-specific console summaries are owned by `src/ledger/infrastructure/logging/`
-and injected by the Harvester composition root. The shared infrastructure
+and compose the domain-neutral shared formatter. The Harvester composition root injects the Ledger adapter. The shared infrastructure
 formatter remains domain-neutral. Ledger accounting summaries show the offending
 trade and exact inventory facts; synchronization summaries show failed markets
 and safe provider cause codes. Full execution identities and nested diagnostic
