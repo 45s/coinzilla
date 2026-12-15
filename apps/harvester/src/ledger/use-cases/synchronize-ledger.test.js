@@ -72,6 +72,8 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
     }),
     saveOrderCursor: async () => null,
     saveTradeCursor: async () => null,
+    beginHistoryReconciliation: async () => null,
+    markHistoryReconciled: async () => null,
   }
   const service = createLedgerSynchronization({
     executionRepository,
@@ -380,6 +382,8 @@ it("logs nested synchronization causes and tolerates diagnostic logger failures"
       get: async () => null,
       saveOrderCursor: async () => null,
       saveTradeCursor: async () => null,
+    beginHistoryReconciliation: async () => null,
+    markHistoryReconciled: async () => null,
     },
     synchronizeAccountHistoryUseCase: async () => {
       const root = new Error("root cause")
@@ -419,6 +423,8 @@ it("reports a failed synchronization when durable running-status persistence fai
       get: async () => null,
       saveOrderCursor: async () => null,
       saveTradeCursor: async () => null,
+    beginHistoryReconciliation: async () => null,
+    markHistoryReconciled: async () => null,
     },
     synchronizeAccountHistoryUseCase: async () => ({
       ok: true,
