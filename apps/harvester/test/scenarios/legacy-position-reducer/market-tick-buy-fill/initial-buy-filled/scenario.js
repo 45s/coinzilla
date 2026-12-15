@@ -117,7 +117,18 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     "treat legacyPosition as exchange free balance or confirmed custody",
     "connect to a real exchange or submit a real exchange order",
   ],
-  subcases: [],
+  subcases: [
+    {
+      id: "RS-RUNTIME-GRAPH-003-A",
+      description: "A confirmed full BUY fill at a market price below the profitable SELL floor immediately causes exactly one broker-facing LPR SELL submission through production startHarvester composition.",
+      status: "TEST-MAPPED",
+      test: {
+        file: "apps/harvester/test/scenarios/legacy-position-reducer/market-tick-buy-fill/initial-buy-filled/execution.test.js",
+        title: "RS-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly one profitable resting SELL below target",
+      },
+      evidence: null,
+    },
+  ],
   implementation: [
     "apps/harvester/src/bootstrap/start-harvester.js",
     "apps/harvester/src/use-cases/create-user-data-event-transition.js",
