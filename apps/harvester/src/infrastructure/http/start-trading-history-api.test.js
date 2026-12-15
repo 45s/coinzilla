@@ -1039,10 +1039,8 @@ test("persists each broker-confirmed live fill to the MongoDB Ledger without wai
 
 
 
-async function createStartupLedgerSyncFixture() {
-  const eventBus = new EventBus()
-  const persistence = createEmptyLedgerPersistence()
-  const statuses = new Map()
+
+function createStartupSyncBroker() {
   let releaseHistoryPage
   let fillRequests = 0
   const historyPageGate = new Promise((resolveGate) => {
@@ -1064,6 +1062,16 @@ async function createStartupLedgerSyncFixture() {
       }
     },
   }
+  return {
+    broker,
+    releaseHistoryPage,
+    fillRequests: () => fillRequests,
+  }
+}
+
+function createStartupSyncPersistence() {
+  const persistence = createEmptyLedgerPersistence()
+  const statuses = new Map()
   persistence.executionRepository.saveSyncStatus = async ({ scope, status }) => {
     statuses.set(JSON.stringify(scope), status)
     return status
@@ -1073,6 +1081,13 @@ async function createStartupLedgerSyncFixture() {
       environment,
       providerIdentity,
     })) ?? null
+  return persistence
+}
+
+async function createStartupLedgerSyncFixture() {
+  const eventBus = new EventBus()
+  const { broker, releaseHistoryPage, fillRequests } = createStartupSyncBroker()
+  const persistence = createStartupSyncPersistence()
   let serverInput
   const service = await startTradingHistoryApi({
     database: createDatabase(),
@@ -1111,7 +1126,7 @@ async function createStartupLedgerSyncFixture() {
     eventBus,
     service,
     serverInput,
-    fillRequests: () => fillRequests,
+    fillRequests,
     releaseHistoryPage,
   }
 }
