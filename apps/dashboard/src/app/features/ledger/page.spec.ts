@@ -295,7 +295,7 @@ describe('LedgerComponent', () => {
             fees: [],
             valuationStatus: 'unavailable',
           },
-        },
+        ],
       },
     });
     await vi.waitFor(() => expect(
