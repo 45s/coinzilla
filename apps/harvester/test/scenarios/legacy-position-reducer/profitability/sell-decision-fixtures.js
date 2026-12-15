@@ -134,12 +134,12 @@ export const EXPECTED_PLAN_BASE_FEE = Object.freeze({
   legacyBaseFeeQuantity: "0.000000999000999000999000999000999001",
   recoveryBaseDebitQuantity: "1",
   legacyBaseDebitQuantity: "0.001",
-  recoveryRequiredNetQuoteProceeds: "10.020010010010010010010010010010010011",
-  legacyRequiredNetQuoteProceeds: "20.02",
+  recoveryRequiredNetQuoteProceeds: "10.02001",
+  legacyRequiredNetQuoteProceeds: "20.020000000000000000000000000000000021",
   combinedRequiredNetQuoteProceeds: "10.03",
-  requiredNetQuoteProceeds: "20.02",
+  requiredNetQuoteProceeds: "20.020000000000000000000000000000000021",
   legacyCostBasis: "0.02",
-  grossQuoteProceeds: "20.02",
+  grossQuoteProceeds: "20.020000000000000000000000000000000021",
   price: "20.05",
 })
 

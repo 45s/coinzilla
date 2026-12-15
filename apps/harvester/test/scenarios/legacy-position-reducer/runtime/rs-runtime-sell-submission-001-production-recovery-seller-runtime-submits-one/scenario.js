@@ -46,11 +46,13 @@ export const scenario = defineScenario({
       orders: [
         {
           side: "BUY",
+          type: "LIMIT_MAKER",
           price: "1.999",
           quantity: "5",
         },
         {
           side: "SELL",
+          type: "LIMIT_MAKER",
           price: "2.039",
           quantity: "55",
         },

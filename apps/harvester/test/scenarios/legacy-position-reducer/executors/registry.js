@@ -31,6 +31,41 @@ function evaluateSellDecisionInput(input) {
   )
 }
 
+function createSellDecisionAssertion({ actual, expected }) {
+  return Object.freeze({
+    name: "production SELL decision, fee reserve and exchange readiness match the canonical scenario oracle",
+    passed: isDeepStrictEqual(actual, expected),
+    actual,
+    expected,
+  })
+}
+
+function createSellDecisionTrace({ definition, actual, assertion }) {
+  return Object.freeze([
+    Object.freeze({
+      id: "input-1",
+      kind: "input",
+      label: "Canonical production SELL policy inputs",
+      inputs: definition.given,
+    }),
+    Object.freeze({
+      id: "decision-1",
+      kind: "production-domain-function",
+      label: "Legacy Position Reducer SELL decision",
+      source: "evaluateLegacyPositionReducerSellDecision",
+      inputs: definition.given,
+      outputs: actual,
+    }),
+    Object.freeze({
+      id: "assertions-1",
+      kind: "assertion",
+      label: "Compare production SELL decision with the independent scenario oracle",
+      source: "scenario-assertions",
+      outputs: [assertion],
+    }),
+  ])
+}
+
 async function executeSellDecisionScenario({
   definition,
   runId,
@@ -39,26 +74,17 @@ async function executeSellDecisionScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const sellDecisionCases = definition.given.sellDecisionCases
-  const sellDecisionInputs = sellDecisionCases ?? [
-    definition.given.sellDecisionInput,
-  ]
+  const { sellDecisionCases } = definition.given
+  const sellDecisionInputs = sellDecisionCases ?? [definition.given.sellDecisionInput]
   const evaluatedCases = sellDecisionInputs.map(evaluateSellDecisionInput)
   const actual = sellDecisionCases
-    ? Object.freeze({
-      cases: Object.freeze(evaluatedCases),
-    })
+    ? Object.freeze({ cases: Object.freeze(evaluatedCases) })
     : evaluatedCases[0]
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
   const expected = definition.then
-  const assertion = Object.freeze({
-    name: "production SELL decision, fee reserve and exchange readiness match the canonical scenario oracle",
-    passed: isDeepStrictEqual(actual, expected),
-    actual,
-    expected,
-  })
+  const assertion = createSellDecisionAssertion({ actual, expected })
   return Object.freeze({
     runId,
     strategyId: "legacy-position-reducer",
@@ -69,29 +95,7 @@ async function executeSellDecisionScenario({
     expected,
     assertions: Object.freeze([assertion]),
     passed: assertion.passed,
-    trace: Object.freeze([
-      Object.freeze({
-        id: "input-1",
-        kind: "input",
-        label: "Canonical production SELL policy inputs",
-        inputs: definition.given,
-      }),
-      Object.freeze({
-        id: "decision-1",
-        kind: "production-domain-function",
-        label: "Legacy Position Reducer SELL decision",
-        source: "evaluateLegacyPositionReducerSellDecision",
-        inputs: definition.given,
-        outputs: actual,
-      }),
-      Object.freeze({
-        id: "assertions-1",
-        kind: "assertion",
-        label: "Compare production SELL decision with the independent scenario oracle",
-        source: "scenario-assertions",
-        outputs: [assertion],
-      }),
-    ]),
+    trace: createSellDecisionTrace({ definition, actual, assertion }),
     diagnostics: Object.freeze([]),
     source: "production-domain-function",
   })
