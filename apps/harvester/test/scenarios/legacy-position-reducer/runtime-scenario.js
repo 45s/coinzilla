@@ -398,15 +398,8 @@ function createRuntimeScenarioBuyFill({
   buyQuantity,
   buyPrice,
   buyQuoteQuantity,
-  buyCommissionPercent = 0,
+  buyCommissionAmount = "0",
 }) {
-  const buyCommissionRate = percentageToRate({
-    percent: String(buyCommissionPercent),
-  })
-  const buyCommissionAmount = multiplyDecimal({
-    left: buyQuantity,
-    right: buyCommissionRate,
-  })
   const commissions = compareDecimal({
     left: buyCommissionAmount,
     right: "0",
@@ -499,6 +492,7 @@ async function createRuntimeScenarioWorkflow({
   quoteAsset,
   pairConfig,
   initialBuyPrice,
+  buyCommissionPercent = 0,
   operationalStateStore,
 }) {
   const buyQuantity = String(pairConfig.orderQuantity)
@@ -506,6 +500,17 @@ async function createRuntimeScenarioWorkflow({
   const buyQuoteQuantity = multiplyDecimal({
     left: buyPrice,
     right: buyQuantity,
+  })
+  const buyCommissionRate = percentageToRate({
+    percent: String(buyCommissionPercent),
+  })
+  const buyCommissionAmount = multiplyDecimal({
+    left: buyQuantity,
+    right: buyCommissionRate,
+  })
+  const netBuyQuantity = subtractDecimal({
+    left: buyQuantity,
+    right: buyCommissionAmount,
   })
   const legacyInvested = String(pairConfig.legacyPosition.invested)
   const legacyQuantity = String(pairConfig.legacyPosition.quantity)
@@ -534,7 +539,7 @@ async function createRuntimeScenarioWorkflow({
     buyQuantity,
     buyPrice,
     buyQuoteQuantity,
-    buyCommissionPercent: input.buyCommissionPercent ?? 0,
+    buyCommissionAmount,
   })
   const applied = await workflow.applyBuyFill({ fill })
   if (applied?.ok !== true) {
@@ -544,6 +549,7 @@ async function createRuntimeScenarioWorkflow({
     workflow,
     fill,
     buyQuantity,
+    netBuyQuantity,
     buyQuoteQuantity,
     legacyQuantity,
   }
@@ -745,12 +751,13 @@ async function createRuntimeScenarioState({
     quoteAsset,
     pairConfig,
     initialBuyPrice: effectiveInput.initialBuyPrice,
+    buyCommissionPercent: effectiveInput.buyCommissionPercent ?? 0,
     operationalStateStore,
   })
   const accountSnapshot = createRuntimeScenarioAccountSnapshot({
     baseAsset,
     quoteAsset,
-    buyQuantity: seed.buyQuantity,
+    buyQuantity: seed.netBuyQuantity,
     legacyQuantity: seed.legacyQuantity,
     buyQuoteQuantity: seed.buyQuoteQuantity,
     quoteBalanceFree: effectiveInput.quoteBalanceFree,

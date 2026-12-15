@@ -2,10 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { Asset, Balance, Market, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../../../domain/portfolio/portfolio.js"
-import {
-  createLegacyPosition,
-  createLegacyPositionAccounting,
-} from "./legacy-position.js"
+import { createLegacyPosition } from "./legacy-position.js"
 import {
   createAdditionalTrackedBaseQuantity,
   createAdditionalTrackedQuoteCashFlow,
@@ -15,9 +12,18 @@ import {
   initializeLegacyPositionsTransition,
 } from "./legacy-accounting-state.js"
 
-const btcAsset = new Asset({ id: "asset:BTC", code: "BTC" })
-const usdtAsset = new Asset({ id: "asset:USDT", code: "USDT" })
-const fdusdAsset = new Asset({ id: "asset:FDUSD", code: "FDUSD" })
+const btcAsset = new Asset({
+  id: "asset:BTC",
+  code: "BTC",
+})
+const usdtAsset = new Asset({
+  id: "asset:USDT",
+  code: "USDT",
+})
+const fdusdAsset = new Asset({
+  id: "asset:FDUSD",
+  code: "FDUSD",
+})
 const btcUsdtMarket = new Market({
   venue: "binance",
   symbol: "BTCUSDT",
@@ -45,7 +51,10 @@ function createRecord({
   return {
     market,
     position: Object.freeze({
-      ...createLegacyPosition({ invested, quantity }),
+      ...createLegacyPosition({
+        invested,
+        quantity,
+      }),
       remainingQuantity,
     }),
     accounting: {
@@ -58,10 +67,20 @@ function createRecord({
   }
 }
 
-function createBalance({ asset, free, locked = "0" }) {
+function createBalance({
+  asset,
+  free,
+  locked = "0",
+}) {
   return new Balance({
-    free: new Quantity({ amount: free, asset }),
-    locked: new Quantity({ amount: locked, asset }),
+    free: new Quantity({
+      amount: free,
+      asset,
+    }),
+    locked: new Quantity({
+      amount: locked,
+      asset,
+    }),
   })
 }
 
@@ -108,21 +127,29 @@ test("rejects duplicate markets and malformed legacy accounting identity", () =>
 
 test("initializes new legacy markets without mutating the original map", () => {
   const existingRecord = createRecord()
-  const state = { legacyPositions: new Map() }
+  const state = {
+    legacyPositions: new Map(),
+  }
 
   const result = initializeLegacyPositionsTransition({
     state,
     records: [existingRecord],
   })
 
-  assert.deepEqual(result, { initialized: 1 }, "The transition must report the number of newly initialized markets.")
+  assert.deepEqual(result, {
+    initialized: 1,
+  }, "The transition must report the number of newly initialized markets.")
   assert.equal(state.legacyPositions.size, 1, "The state must contain the newly initialized market.")
   assert.equal(state.legacyPositions.has(btcUsdtMarket.id), true, "The market must be keyed by its canonical market identity.")
 })
 
 test("rejects duplicate initialization without replacing the existing state map", () => {
-  const existingMap = new Map([[btcUsdtMarket.id, createRecord()]])
-  const state = { legacyPositions: existingMap }
+  const existingMap = new Map([
+    [btcUsdtMarket.id, createRecord()],
+  ])
+  const state = {
+    legacyPositions: existingMap,
+  }
 
   assert.throws(
     () => initializeLegacyPositionsTransition({
@@ -136,21 +163,34 @@ test("rejects duplicate initialization without replacing the existing state map"
 })
 
 test("looks up only configured legacy markets", () => {
-  const legacyPositionMap = createLegacyPositionMap([createRecord()])
-  const state = { legacyPositions: legacyPositionMap }
+  const legacyPositionMap = createLegacyPositionMap([
+    createRecord(),
+  ])
+  const state = {
+    legacyPositions: legacyPositionMap,
+  }
 
   assert.equal(
-    getLegacyPositionRecord({ state, marketId: btcUsdtMarket.id }),
+    getLegacyPositionRecord({
+      state,
+      marketId: btcUsdtMarket.id,
+    }),
     legacyPositionMap.get(btcUsdtMarket.id),
     "Lookup must return the exact immutable record registered for the market.",
   )
   assert.throws(
-    () => getLegacyPositionRecord({ state, marketId: "market:missing" }),
+    () => getLegacyPositionRecord({
+      state,
+      marketId: "market:missing",
+    }),
     /not configured/,
     "A missing market must not silently receive a fabricated legacy position.",
   )
   assert.throws(
-    () => getLegacyPositionRecord({ state, marketId: "" }),
+    () => getLegacyPositionRecord({
+      state,
+      marketId: "",
+    }),
     /marketId/,
     "A lookup without a market identity must fail validation.",
   )
@@ -158,9 +198,13 @@ test("looks up only configured legacy markets", () => {
 
 test("projects legacy Spot authorization without changing its historical basis", () => {
   const legacyPositionMap = createLegacyPositionMap([
-    createRecord({ remainingQuantity: "1.25" }),
+    createRecord({
+      remainingQuantity: "1.25",
+    }),
   ])
-  const positions = createLegacySpotPositions({ legacyPositions: legacyPositionMap })
+  const positions = createLegacySpotPositions({
+    legacyPositions: legacyPositionMap,
+  })
 
   assert.deepEqual(
     positions,
@@ -190,10 +234,18 @@ test("aggregates realized quote proceeds by quote asset in stable order", () => 
   ])
 
   assert.deepEqual(
-    createAdditionalTrackedQuoteCashFlow({ legacyPositions: legacyPositionMap }),
+    createAdditionalTrackedQuoteCashFlow({
+      legacyPositions: legacyPositionMap,
+    }),
     [
-      { assetId: fdusdAsset.id, amount: "3.25" },
-      { assetId: usdtAsset.id, amount: "12.5" },
+      {
+        assetId: fdusdAsset.id,
+        amount: "3.25",
+      },
+      {
+        assetId: usdtAsset.id,
+        amount: "12.5",
+      },
     ],
     "Quote cash flow must be grouped by the actual quote asset and returned in deterministic asset-ID order.",
   )
@@ -204,24 +256,39 @@ test("derives additional legacy Spot quantity only from the current shared Portf
   const state = {
     portfolio,
     legacyPositions: createLegacyPositionMap([
-      createRecord({ remainingQuantity: "1.5" }),
+      createRecord({
+        remainingQuantity: "1.5",
+      }),
     ]),
   }
 
   assert.deepEqual(
     createAdditionalTrackedBaseQuantity({
       state,
-      balances: [createBalance({ asset: btcAsset, free: "1.5" })],
+      balances: [
+        createBalance({
+          asset: btcAsset,
+          free: "1.5",
+        }),
+      ],
       portfolio,
     }),
-    [{ assetId: btcAsset.id, amount: "1.5" }],
+    [{
+      assetId: btcAsset.id,
+      amount: "1.5",
+    }],
     "Verified untracked Spot BTC must be capped by the remaining operator-authorized legacy quantity.",
   )
 
   assert.throws(
     () => createAdditionalTrackedBaseQuantity({
       state,
-      balances: [createBalance({ asset: btcAsset, free: "1.5" })],
+      balances: [
+        createBalance({
+          asset: btcAsset,
+          free: "1.5",
+        }),
+      ],
       portfolio: new Portfolio(),
     }),
     /current shared Portfolio snapshot/,
