@@ -204,7 +204,7 @@ it("recovers the reported MongoDB state after a transient health-check failure",
   assert.equal(connected.state, "connected", "A later successful round-trip must restore the connected state.")
 })
 
-it("preserves the original MongoDB connection failure internally without exposing it in the Ledger health response", async () => {
+it("preserves the original MongoDB connection failure and exposes safe diagnostics in the Ledger health response", async () => {
   const dnsFailure = Object.assign(new Error("SRV lookup failed for _mongodb._tcp.cluster0.example.com"), {
     code: "ESERVFAIL",
   })
@@ -222,7 +222,7 @@ it("preserves the original MongoDB connection failure internally without exposin
   assert.equal(result.cause, providerFailure, "The original provider failure and nested DNS cause must remain available for process diagnostics")
   const status = await result.getStorageStatus()
   assert.equal(status.errorCode, "LEDGER_MONGODB_UNAVAILABLE", "The health DTO must retain its stable safe error code")
-  assert.ok(JSON.stringify(status).includes("SRV lookup failed"), "The health DTO must expose the actionable DNS cause chain")
+  assert.ok(JSON.stringify(status).includes("SRV lookup failed"), "The health DTO must expose the actionable DNS cause chain without hiding the provider failure")
   assert.equal(JSON.stringify(status).includes("secret"), false, "The health DTO must never expose MongoDB credentials")
 })
 
