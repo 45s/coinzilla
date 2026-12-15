@@ -5159,7 +5159,9 @@
       "invariants": [
         "Broker execution identity is scoped by environment, provider instance and account.",
         "Repeated identical execution history is idempotent and conflicting immutable facts are rejected.",
-        "Market summaries and active positions are derived from persisted canonical executions; unknown commission accounting remains unavailable rather than being treated as zero."
+        "Market summaries and active positions are derived from persisted canonical executions; unknown commission accounting remains unavailable rather than being treated as zero.",
+        "Intermediate progress snapshots are observational and cannot abort canonical broker-history retrieval; final synchronization-status persistence remains required.",
+        "Operator console summaries preserve the offending trade, side and exact inventory debit/remaining facts for market-accounting failures, plus failed markets and safe provider cause codes for synchronization failures."
       ],
       "sourceModules": [
         "src/ledger/use-cases/synchronize-ledger.js",
@@ -5199,6 +5201,21 @@
           "path": "src/ledger/use-cases/synchronize-ledger.test.js",
           "name": "persists per-market progress and preserves the last successful synchronization timestamp",
           "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "does not abort broker-history synchronization when a progress-status write fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/infrastructure/logging/create-console-record-presentation.test.js",
+          "name": "keeps the offending execution and exact inventory facts visible for Ledger accounting failures",
+          "kind": "failure"
+        },
+        {
+          "path": "src/infrastructure/logging/create-console-record-presentation.test.js",
+          "name": "keeps safe market and provider cause details visible for Ledger history sync failures",
+          "kind": "failure"
         },
         {
           "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
