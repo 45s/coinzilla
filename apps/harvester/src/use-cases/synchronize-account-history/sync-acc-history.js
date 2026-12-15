@@ -6,7 +6,6 @@ import {
 } from "./constants.js"
 import { createHistoryDiagnostics } from "./helpers/create-history-diagnostics.js"
 import { validateOptions } from "./helpers/validate-input.js"
-import { fetchFillHistoryForMarket } from "./sync-fills.js"
 import { fetchOrderHistoryForMarket } from "./sync-orders.js"
 
 const defaultSleep = ({ durationMs }) => new Promise((resolve) => {
@@ -124,11 +123,6 @@ async function synchronizeMarket({ input, state, symbol }) {
       state,
     })
     state.orderMarketsQueried.push(symbol)
-    await fetchFillHistoryForMarket({
-      ...input,
-      symbol,
-      state,
-    })
     state.fillMarketsQueried.push(symbol)
     state.marketsQueried.push(symbol)
   } catch (error) {
