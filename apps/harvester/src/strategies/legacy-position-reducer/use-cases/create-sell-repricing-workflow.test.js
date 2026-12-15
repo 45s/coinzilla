@@ -478,7 +478,7 @@ test("fails closed when a terminal partial BUY has no durable STOP workflow", as
   })
 
   assert.equal(result.ok, false, "A terminal partial BUY without STOP support must not reprice SELL coverage.")
-  assert.equal(result.failure.code, "HARVESTER_RS_STOP_WORKFLOW_UNAVAILABLE")
+  assert.equal(result.error.code, "HARVESTER_RS_STOP_WORKFLOW_UNAVAILABLE")
   assert.equal(fixture.calls.some((call) => call.type === "cancel"), false,
     "A missing durable STOP workflow must leave the existing SELL untouched.")
 })

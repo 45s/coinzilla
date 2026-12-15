@@ -147,6 +147,7 @@ test("reconstructs a cycle from the latest BUY outcome and rejects invalid new i
   state.legacyPositionReducerCycleOutcomes.set("cycle-2", {
     status: "CLOSED",
   })
+  state.legacyPositionReducerCycleStates.delete(marketId)
   const nextCycle = getOrCreateLegacyPositionReducerCycleState({
     state,
     marketId,
@@ -194,47 +195,66 @@ test("projects only LPR and unowned active orders while preserving fail-closed v
   assert.equal(activeOrders[1].ownership, undefined)
 })
 
-test("reconstructs the cycle from SELL, BUY, reservation and empty-order evidence", () => {
-  const buyOrder = {
+function createOwnedCycleOrder({ clientOrderId, side, cycleId, positionId }) {
+  return {
     ...createActiveOrder({
-      clientOrderId: "buy-1",
-      side: "BUY",
+      clientOrderId,
+      side,
     }),
     ownership: createLprOwnership({
-      cycleId: "buy-cycle",
-      positionId: "buy-position",
+      cycleId,
+      positionId,
     }),
   }
-  const sellOrder = {
-    ...createActiveOrder({
-      clientOrderId: "sell-1",
-      side: "SELL",
-    }),
-    ownership: createLprOwnership({
-      cycleId: "sell-cycle",
-      positionId: "sell-position",
-    }),
-  }
+}
+
+test("prefers an owned active SELL over an active BUY when reconstructing cycle state", () => {
+  const buyOrder = createOwnedCycleOrder({
+    clientOrderId: "buy-1",
+    side: "BUY",
+    cycleId: "buy-cycle",
+    positionId: "buy-position",
+  })
+  const sellOrder = createOwnedCycleOrder({
+    clientOrderId: "sell-1",
+    side: "SELL",
+    cycleId: "sell-cycle",
+    positionId: "sell-position",
+  })
   const state = createCycleStateFixture()
-  const sellState = resolveLegacyPositionReducerTransitionCycleState({
+  const cycleState = resolveLegacyPositionReducerTransitionCycleState({
     state,
     marketId,
     activeOrders: [buyOrder, sellOrder],
     createCycleId: () => "unused",
   })
-  assert.equal(sellState.cycleId, "sell-cycle")
-  assert.equal(sellState.status, "SELL_SUBMITTED")
-  assert.equal(sellState.sellOrderIdentity.clientOrderId, "sell-1")
 
-  const buyState = resolveLegacyPositionReducerTransitionCycleState({
+  assert.equal(cycleState.cycleId, "sell-cycle")
+  assert.equal(cycleState.status, "SELL_SUBMITTED")
+  assert.equal(cycleState.sellOrderIdentity.clientOrderId, "sell-1")
+})
+
+test("reconstructs an accumulating cycle from its owned active BUY", () => {
+  const buyOrder = createOwnedCycleOrder({
+    clientOrderId: "buy-1",
+    side: "BUY",
+    cycleId: "buy-cycle",
+    positionId: "buy-position",
+  })
+  const state = createCycleStateFixture()
+  const cycleState = resolveLegacyPositionReducerTransitionCycleState({
     state,
     marketId,
     activeOrders: [buyOrder],
     createCycleId: () => "unused",
   })
-  assert.equal(buyState.cycleId, "buy-cycle")
-  assert.equal(buyState.status, "ACCUMULATING")
 
+  assert.equal(cycleState.cycleId, "buy-cycle")
+  assert.equal(cycleState.status, "ACCUMULATING")
+})
+
+test("recovers SELL_SUBMITTED from a durable reservation and starts a new cycle after release", () => {
+  const state = createCycleStateFixture()
   state.legacyPositionReducerSellReservations.set("reserved-cycle", {
     marketId,
     cycleId: "reserved-cycle",
@@ -248,16 +268,19 @@ test("reconstructs the cycle from SELL, BUY, reservation and empty-order evidenc
     activeOrders: [],
     createCycleId: () => "unused",
   })
+
   assert.equal(reservedState.status, "SELL_SUBMITTED")
   assert.equal(reservedState.sellOrderIdentity.clientOrderId, "reserved-sell")
 
   state.legacyPositionReducerSellReservations.clear()
+  state.legacyPositionReducerCycleStates.delete(marketId)
   const freshState = resolveLegacyPositionReducerTransitionCycleState({
     state,
     marketId,
     activeOrders: [],
     createCycleId: () => "fresh-cycle",
   })
+
   assert.equal(freshState.cycleId, "fresh-cycle")
 })
 
