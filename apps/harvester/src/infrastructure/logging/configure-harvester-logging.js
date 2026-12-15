@@ -499,7 +499,14 @@ function assertHarvesterLoggerSupportsTransports(logger) {
   }
 }
 
-async function attachHarvesterLogTransports({ logger, output, cumulativeDirectory, sessionPaths, errorBuffer, createConsoleRecordPresentation } = {}) {
+async function attachHarvesterLogTransports({
+  logger,
+  output,
+  cumulativeDirectory,
+  sessionPaths,
+  errorBuffer,
+  createConsoleRecordPresentation,
+} = {}) {
   logger.addTransport(errorBuffer.transport)
   try {
     await registerHarvesterLogTransports({
