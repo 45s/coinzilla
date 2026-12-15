@@ -113,7 +113,10 @@ async function synchronizeMarket({ input, state, symbol }) {
   resetCurrentMarketContext(state)
   state.currentMarket = symbol
   state.marketsAttempted.push(symbol)
-  await state.onProgress?.(createHistoryDiagnostics({ state, historyPagesComplete: false }))
+  await state.onProgress?.(createHistoryDiagnostics({
+    state,
+    historyPagesComplete: false,
+  }))
   try {
     await fetchOrderHistoryForMarket({
       ...input,
@@ -137,7 +140,10 @@ async function synchronizeMarket({ input, state, symbol }) {
   } finally {
     state.currentMarket = null
     resetCurrentMarketContext(state)
-    await state.onProgress?.(createHistoryDiagnostics({ state, historyPagesComplete: false }))
+    await state.onProgress?.(createHistoryDiagnostics({
+    state,
+    historyPagesComplete: false,
+  }))
   }
 }
 

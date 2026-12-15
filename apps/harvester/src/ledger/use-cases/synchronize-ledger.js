@@ -76,7 +76,10 @@ function createRunningStatus({
     status: "running",
     startedAt: new Date(startedAt).toISOString(),
     completedAt: null,
-    ...createStatusProgressFields({ diagnostics, counters }),
+    ...createStatusProgressFields({
+      diagnostics,
+      counters,
+    }),
     lastSuccessfulSyncAt,
     errorCode: null,
   })
@@ -472,6 +475,13 @@ async function runAccountHistorySynchronization({
   return lastSuccessfulSyncAt
 }
 
+function createExecutionCounters() {
+  return {
+    executionsInserted: 0,
+    executionsDuplicate: 0,
+  }
+}
+
 async function executeSynchronization({
   input,
   scope,
@@ -484,10 +494,7 @@ async function executeSynchronization({
   logger,
 } = {}) {
   const startedAt = now()
-  const counters = {
-    executionsInserted: 0,
-    executionsDuplicate: 0,
-  }
+  const counters = createExecutionCounters()
   let lastSuccessfulSyncAt = null
   logSynchronizationStart({
     logger,
