@@ -4,6 +4,8 @@
  * depend on Ledger vocabulary or the Ledger bounded context.
  */
 
+import { createConsoleRecordPresentation } from "../../../infrastructure/logging/create-console-record-presentation.js"
+
 function summarizeLedgerAccountingFailure({ data, message } = {}) {
   const details = {}
   if (typeof data.symbol === "string") {
@@ -94,8 +96,7 @@ function summarizeLedgerConsoleFailure({ data, message } = {}) {
 /**
  * Create a Ledger-aware console summary using the shared presentation adapter.
  *
- * @param {object} options - Console record and shared presentation dependency.
- * @param {Function} options.basePresentation - Domain-neutral presentation function.
+ * @param {object} options - Console record fields.
  * @returns {object} Shared console presentation with a bounded Ledger summary when applicable.
  */
 export function createLedgerConsoleRecordPresentation({
@@ -103,12 +104,8 @@ export function createLedgerConsoleRecordPresentation({
   level,
   method,
   data,
-  basePresentation,
 } = {}) {
-  if (typeof basePresentation !== "function") {
-    throw new TypeError("Ledger console presentation requires the shared presentation adapter")
-  }
-  const base = basePresentation({
+  const base = createConsoleRecordPresentation({
     timestamp,
     level,
     method,
