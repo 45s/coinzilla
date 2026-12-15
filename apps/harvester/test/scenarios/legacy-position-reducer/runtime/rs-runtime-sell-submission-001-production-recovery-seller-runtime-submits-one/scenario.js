@@ -6,7 +6,7 @@ export const scenario = defineScenario({
     family: "RS-RUNTIME",
     name: "Production Legacy Position Reducer runtime submits the profitable resting SELL on the confirmed BUY-fill event",
     priority: "P0",
-    authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+    authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
     layer: "APPLICATION",
     configFields: [],
     covers: {
