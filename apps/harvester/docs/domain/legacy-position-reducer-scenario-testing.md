@@ -2944,3 +2944,11 @@ The production-simple-cycle executor must use the production `createLegacyPositi
 ### RS-005-016 offline fee boundary
 
 The production simple-cycle scenario reads the configured ARBUSDT pair and overrides only its maker/taker fee percentages to zero because its canonical offline BUY and SELL fills carry no commissions. It explicitly supplies a zero third-asset fee valuation. This keeps the scenario's fee assumptions consistent with its actual simulated fills; it does not alter production fee policy or exchange precision/filter metadata.
+
+## 2026-12-15 — production runtime SELL submission must occur on BUY-fill event
+
+The APPLICATION runtime scenario `RS-RUNTIME-SELL-SUBMISSION-001` previously expected the SELL to be submitted only after a later market tick at 12.3 USDT. That expectation concealed the same contract defect: the confirmed BUY Fill already made a profitable recovery SELL eligible, but the scenario waited for another market event before checking for it.
+
+The scenario now requires the SELL to exist immediately after the production user-data queue drains. Its independent recovery-profit oracle is `(1.999 × 5 + 0.2) ÷ 5 = 2.039 USDT`; the BUY-fill event must submit the SELL at 2.039 USDT while the current market is still 2.0 USDT. A later 12.3 USDT market tick is deliberately sent only after the SELL exists and must preserve the same client order identity, limit price and single submission count.
+
+The runtime scenario now maps the confirmed-fill, actual quote-cost, one-SELL lifecycle, profitable resting-limit, and recovery/legacy/combined profitability rules. It asserts both immediate event-driven submission and no duplicate/repricing after the later market update. Its overall runtime family status remains PARTIAL until the broader runtime readiness and durable production-state acceptance requirements are separately proven. This is offline simulation only; no exchange orders are placed.
