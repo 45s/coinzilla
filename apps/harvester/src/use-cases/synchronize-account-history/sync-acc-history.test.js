@@ -397,6 +397,7 @@ test("publishes the last persisted execution in market progress after the trade 
   assert.equal(result.ok, true, result.errors?.map((error) => error.message).join("; "))
   assert.ok(persistedPage, "The saved trade page must publish current progress.")
   assert.equal(persistedPage.currentMarket, "BTCUSDT")
+  assert.equal(persistedPage.lastPersistedOrderId, "10")
   assert.equal(persistedPage.lastExecutedAt, 200)
   assert.equal(persistedPage.cursor.lastTradeId, "1")
   assert.equal(persistedPage.cursor.lastExecutedAt, 200)
