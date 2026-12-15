@@ -23,8 +23,8 @@ The active runtime never creates or opens a Ledger `ledger.db` file. Legacy SQLi
 | --- | --- |
 | `ledger_executions` | Immutable normalized broker fills, exact decimal strings, market/asset identity and commission facts |
 | `ledger_orders` | Canonical historical order records used to correlate fills and resume pending-order history |
-| `ledger_history_sync_cursors` | Per-market last order and trade cursors for retryable paginated imports |
-| `ledger_sync_status` | Latest one-shot synchronization result per environment/provider/account |
+| `ledger_history_sync_cursors` | Per-market last order/trade cursors, last executed timestamp and cursor update timestamp for retryable paginated imports |
+| `ledger_sync_status` | Latest synchronization run, live progress and last-success timestamp per environment/provider/account |
 
 Execution record IDs are deterministic hashes of environment, provider type, provider instance, account, market and broker trade ID. A repeated identical record is an idempotent duplicate. The same identity with different immutable facts is a conflict and is rejected; it is never silently overwritten.
 
@@ -41,7 +41,7 @@ Account UID is not part of the lock or persistence identity. Market and broker t
 
 ## Synchronization lifecycle
 
-The Dashboard invokes Harvester's one-shot sync endpoint. Harvester reads canonical broker order and fill history for configured execution symbols, persists orders/fills through the Ledger repositories and advances durable cursors only after a page has been persisted successfully. The import never places, modifies or cancels an exchange order.
+After the local API listener and Ledger persistence initialize successfully, Harvester automatically starts one incremental history synchronization for every eligible active broker account. The trigger is launched asynchronously after the API listener binds; it never delays or gates trading startup/readiness. The Dashboard's manual **Sync history** action invokes the same account-scoped synchronization service and concurrency guard, so a manual request during startup receives `already_running` rather than creating a competing scan. Harvester reads canonical broker order and fill history for configured execution symbols, persists orders/fills through the Ledger repositories and advances durable cursors only after a page has been persisted successfully. The per-market cursor stores broker order/trade IDs, the execution timestamp associated with the latest saved trade ID, and its last update timestamp. The import never places, modifies or cancels an exchange order.
 
 Concurrent requests for the same provider/account/environment return `already_running`; different account scopes are independent. A failed run releases its in-process guard. After process interruption, the guard is naturally lost and the next run resumes from persisted cursors; immutable execution IDs make page replay idempotent.
 
@@ -70,7 +70,7 @@ For stable pagination, persisted execution pages are ordered by exchange executi
 
 Harvester emits structured success/failure diagnostics for the probe, including operation, duration, stable error code/name and a bounded sanitized cause chain. MongoDB URI credentials and secret-bearing connection text are redacted. The Dashboard DTO retains only its safe stable error code; raw provider errors are never returned to the browser. CRUD and business-collection reads share the configured health deadline; cleanup receives one additional bounded 4 s grace period so a timed-out CRUD operation still triggers a delete attempt. The probe does not affect trading startup readiness.
 
-History synchronization logs its start and completed/partially-completed/failed outcome with account scope, markets attempted/queried/failed, observed/persisted fill counts, inserted/duplicate execution counts, duration and stable error codes. Missing active account runtimes (`LEDGER_NO_ACTIVE_ACCOUNTS`), missing broker-history readers or empty execution-symbol configuration (`LEDGER_BROKER_HISTORY_UNAVAILABLE`), unexpected broker exceptions and failures to persist a failure status are logged with explicit causes. Market accounting projection and current-price valuation failures are also logged with market/account context; the API continues to return explicit unavailable accounting/valuation fields rather than silently substituting zero.
+History synchronization status is updated as each market begins and completes. The Dashboard can display the current market and latest persisted trade ID/execution timestamp, alongside observed/persisted counts, failed markets, run timestamps and last successful sync timestamp. The last-success timestamp advances only after a fully completed run and is preserved across failed/partial retries. History synchronization logs its start and completed/partially-completed/failed outcome with account scope, markets attempted/queried/failed, observed/persisted fill counts, inserted/duplicate execution counts, duration and stable error codes. Missing active account runtimes (`LEDGER_NO_ACTIVE_ACCOUNTS`), missing broker-history readers or empty execution-symbol configuration (`LEDGER_BROKER_HISTORY_UNAVAILABLE`), unexpected broker exceptions and failures to persist a failure status are logged with explicit causes. Market accounting projection and current-price valuation failures are also logged with market/account context; the API continues to return explicit unavailable accounting/valuation fields rather than silently substituting zero.
 
 See the [Trading-history API v1 contract](../api/trading-history-api.md) and the [persistence architecture guide](./architecture.md), including the offline [Ledger provider migration](./architecture.md#7-offline-ledger-data-migration) procedure.
 
