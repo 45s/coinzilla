@@ -365,13 +365,13 @@
                         <tr>
                           <td><strong>{{ position.symbol }}</strong><small>{{ formatPositionStatus(position.positionStatus) }}</small></td>
                           @if (position.accountingStatus === 'available') {
-                            <td class="numeric">{{ position.quantity }} {{ position.baseAssetCode }}</td>
-                            <td class="numeric">{{ position.averagePrice ?? '—' }} {{ position.quoteAssetCode }}</td>
-                            <td class="numeric">{{ position.invested ?? '—' }} {{ position.quoteAssetCode }}</td>
-                            <td class="numeric">{{ position.currentPrice ?? 'Unavailable' }} {{ position.quoteAssetCode }}</td>
-                            <td class="numeric" [class.positive]="position.unrealizedProfitLossPercent !== null && !position.unrealizedProfitLossPercent.startsWith('-')" [class.negative]="position.unrealizedProfitLossPercent?.startsWith('-')">{{ position.unrealizedProfitLossPercent === null ? '—' : position.unrealizedProfitLossPercent + '%' }}</td>
-                            <td class="numeric" [class.positive]="position.unrealizedProfitLoss !== null && !position.unrealizedProfitLoss.startsWith('-')" [class.negative]="position.unrealizedProfitLoss?.startsWith('-')">{{ position.unrealizedProfitLoss === null ? '—' : position.unrealizedProfitLoss + ' ' + position.quoteAssetCode }}</td>
-                            <td class="numeric">{{ position.realizedProfitLoss ?? '—' }} {{ position.quoteAssetCode }}</td>
+                            <td class="numeric metric-quantity">{{ position.quantity }} {{ position.baseAssetCode }}</td>
+                            <td class="numeric" [class.metric-cost]="position.averagePrice !== null">{{ position.averagePrice ?? '—' }} {{ position.quoteAssetCode }}</td>
+                            <td class="numeric" [class.metric-cost]="position.invested !== null">{{ position.invested ?? '—' }} {{ position.quoteAssetCode }}</td>
+                            <td class="numeric" [class.metric-current]="position.currentPrice !== null">{{ position.currentPrice ?? 'Unavailable' }} {{ position.quoteAssetCode }}</td>
+                            <td class="numeric position-pnl" [class.positive]="position.unrealizedProfitLossPercent !== null && !position.unrealizedProfitLossPercent.startsWith('-')" [class.negative]="position.unrealizedProfitLossPercent?.startsWith('-')">{{ position.unrealizedProfitLossPercent === null ? '—' : position.unrealizedProfitLossPercent + '%' }}</td>
+                            <td class="numeric position-pnl" [class.positive]="position.unrealizedProfitLoss !== null && !position.unrealizedProfitLoss.startsWith('-')" [class.negative]="position.unrealizedProfitLoss?.startsWith('-')">{{ position.unrealizedProfitLoss === null ? '—' : position.unrealizedProfitLoss + ' ' + position.quoteAssetCode }}</td>
+                            <td class="numeric position-pnl" [class.positive]="position.realizedProfitLoss !== null && !position.realizedProfitLoss.startsWith('-')" [class.negative]="position.realizedProfitLoss?.startsWith('-')">{{ position.realizedProfitLoss ?? '—' }} {{ position.quoteAssetCode }}</td>
                             <td class="numeric">
                               @if (position.fees.length === 0) {
                                 —
