@@ -5,12 +5,10 @@ import {
   Money,
   Quantity,
 } from "../../../bootstrap/broker-test-support.js"
-import { Commission } from "@coinzilla/entities"
 import {
   addDecimal,
   compareDecimal,
   multiplyDecimal,
-  percentageToRate,
   subtractDecimal,
 } from "@coinzilla/utils"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
@@ -302,26 +300,9 @@ function createFilledOrder({ order, now }) {
   })
 }
 
-function createBuyFill({ order, quoteAsset, baseAsset, buyCommissionPercent = 0 }) {
+function createBuyFill({ order, quoteAsset, baseAsset }) {
   const price = order.limitPrice.amount
   const quantity = order.originalQuantity.amount
-  const commissionAmount = multiplyDecimal({
-    left: quantity,
-    right: percentageToRate({
-      percent: String(buyCommissionPercent),
-    }),
-  })
-  const commissions = compareDecimal({
-    left: commissionAmount,
-    right: "0",
-  }) > 0
-    ? [new Commission({
-      amount: new Money({
-        amount: commissionAmount,
-        asset: baseAsset,
-      }),
-    })]
-    : []
   return new Fill({
     tradeId: "hsr-recovery-seller-initial-buy-fill",
     brokerOrderId: order.brokerOrderId,
@@ -346,7 +327,7 @@ function createBuyFill({ order, quoteAsset, baseAsset, buyCommissionPercent = 0 
       }),
       asset: quoteAsset,
     }),
-    commissions,
+    commissions: [],
     commissionStatus: "COMPLETE",
   })
 }
