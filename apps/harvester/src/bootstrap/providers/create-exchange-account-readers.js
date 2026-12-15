@@ -1,4 +1,4 @@
-import { getExchangeAccountPositions } from "../../use-cases/get-exchange-account-positions.js"
+import { getExchangeAccountPositions } from "../../ledger/use-cases/get-exchange-account-positions.js"
 
 const POSITIONS_CACHE_TTL_MS = 30_000
 

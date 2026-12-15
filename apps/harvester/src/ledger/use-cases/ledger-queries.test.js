@@ -263,3 +263,46 @@ it("logs current-price valuation failures while preserving the position and unav
   assert.ok(logs.some((entry) => entry.errorCode === "PRICE_SOURCE_UNAVAILABLE"),
     "The underlying price-source failure must be visible in Harvester logs.")
 })
+
+it("logs the exact persisted execution when Ledger accounting rejects an inventory shortfall", async () => {
+  const logs = []
+  const repository = createExecutionRepository([
+    makeExecution({
+      tradeId: "1",
+      side: "BUY",
+      quantity: "1",
+      quoteQuantity: "10",
+      executedAt: 1,
+    }),
+    makeExecution({
+      tradeId: "2",
+      side: "SELL",
+      quantity: "2",
+      quoteQuantity: "20",
+      executedAt: 2,
+    }),
+  ])
+  const snapshot = await createLedgerQueries({
+    executionRepository: repository,
+    logger: {
+      info: (entry) => logs.push(entry),
+      warn: (entry) => logs.push(entry),
+      error: (entry) => logs.push(entry),
+    },
+  }).getSnapshot({
+    accounts: [account],
+  })
+
+  const failure = logs.find((entry) => entry.message === "Ledger market accounting projection is unavailable")
+  assert.ok(failure, "An inventory shortfall must remain a visible failed accounting projection.")
+  assert.deepEqual(failure.execution, {
+    id: "binance:DOGEUSDT:2",
+    tradeId: "2",
+    side: "SELL",
+    executedAt: 2,
+  }, "The diagnostic must identify the exact persisted execution that caused the projection to fail.")
+  assert.equal(failure.accountingFailure, "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+    "The diagnostic must classify the failed accounting invariant without exposing raw database data.")
+  assert.equal(snapshot.marketSummaries[0].accountingStatus, "unavailable",
+    "A rejected inventory shortfall must never be reported as a valid market position.")
+})

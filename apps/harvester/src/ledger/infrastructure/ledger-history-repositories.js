@@ -1,0 +1,393 @@
+import { DatabaseConflictError } from "@coinzilla/db"
+import { OrderHistoryIntegrityError } from "../../domain/order-history/order-history-errors.js"
+import { mergeOrderHistoryRecords } from "../../domain/order-history/order-history-transition.js"
+
+const ORDER_COLLECTION = "ledger_orders"
+const CURSOR_COLLECTION = "ledger_history_sync_cursors"
+const PENDING_ORDER_STATUSES = new Set(["NEW", "OPEN", "PENDING", "PARTIALLY_FILLED", "UNKNOWN"])
+
+function requireString({ value, field }) {
+  if (typeof value !== "string" || value.trim() === "" || value !== value.trim()) {
+    throw new TypeError(["Ledger history ", field, " must be a non-empty string"].join(""))
+  }
+  return value
+}
+
+function resolveIdentity({ providerIdentity, environment, symbol } = {}) {
+  const identity = {
+    providerType: requireString({
+      value: providerIdentity?.providerType,
+      field: "providerType",
+    }),
+    providerInstanceId: requireString({
+      value: providerIdentity?.providerInstanceId,
+      field: "providerInstanceId",
+    }),
+    accountId: requireString({
+      value: providerIdentity?.accountId,
+      field: "accountId",
+    }),
+    environment: requireString({
+      value: environment,
+      field: "environment",
+    }),
+    symbol: requireString({
+      value: symbol,
+      field: "symbol",
+    }),
+  }
+  if (!["testnet", "live"].includes(identity.environment)) {
+    throw new TypeError("Ledger history environment must be testnet or live")
+  }
+  return identity
+}
+
+function createCursorId(identity) {
+  return JSON.stringify([
+    identity.environment,
+    identity.providerInstanceId,
+    identity.providerType,
+    identity.accountId,
+    identity.symbol,
+  ])
+}
+
+function createOrderFilter(identity) {
+  return {
+    environment: identity.environment,
+    providerType: identity.providerType,
+    providerInstanceId: identity.providerInstanceId,
+    accountId: identity.accountId,
+    symbol: identity.symbol,
+  }
+}
+
+function createOrderIdentityError({ field, record, brokerOrderId } = {}) {
+  return new OrderHistoryIntegrityError({
+    field,
+    providerInstanceId: record.providerInstanceId,
+    accountId: record.accountId,
+    clientOrderId: record.clientOrderId ?? null,
+    brokerOrderId: brokerOrderId ?? record.brokerOrderId ?? null,
+    symbol: record.symbol,
+    marketId: record.market.id,
+  })
+}
+
+async function mergeAndUpdateOrder({ database, record, current } = {}) {
+  const merged = mergeOrderHistoryRecords({
+    current,
+    candidate: record,
+  })
+  if (merged === current) {
+    return current
+  }
+  const changes = { ...merged }
+  delete changes.id
+  const updated = await database.update({
+    collection: ORDER_COLLECTION,
+    id: current.id,
+    changes,
+  })
+  if (!updated) {
+    throw createOrderIdentityError({
+      field: "record",
+      record,
+    })
+  }
+  return updated
+}
+
+async function upsertHistoricalOrder({ database, record } = {}) {
+  if (!record || typeof record.id !== "string" || record.id.trim() === "") {
+    throw new TypeError("Ledger order history requires a stable record ID")
+  }
+  const current = await database.readOne({
+    collection: ORDER_COLLECTION,
+    id: record.id,
+  })
+  if (current) {
+    return mergeAndUpdateOrder({
+      database,
+      record,
+      current,
+    })
+  }
+  try {
+    return await database.create({
+      collection: ORDER_COLLECTION,
+      record,
+    })
+  } catch (error) {
+    if (!(error instanceof DatabaseConflictError) && error?.code !== "DB_RECORD_CONFLICT") {
+      throw error
+    }
+    const concurrent = await database.readOne({
+      collection: ORDER_COLLECTION,
+      id: record.id,
+    })
+    if (!concurrent) {
+      throw error
+    }
+    return mergeAndUpdateOrder({
+      database,
+      record,
+      current: concurrent,
+    })
+  }
+}
+
+async function findByExchangeOrderIdentity({
+  database,
+  providerIdentity,
+  environment,
+  marketId,
+  brokerOrderId,
+} = {}) {
+  const identity = resolveIdentity({
+    providerIdentity,
+    environment,
+    symbol: "unused",
+  })
+  const targetMarketId = requireString({
+    value: marketId,
+    field: "marketId",
+  })
+  const targetBrokerOrderId = requireString({
+    value: brokerOrderId,
+    field: "brokerOrderId",
+  })
+  const records = await database.readMany({
+    collection: ORDER_COLLECTION,
+    query: {
+      filter: {
+        environment: identity.environment,
+        providerType: identity.providerType,
+        providerInstanceId: identity.providerInstanceId,
+        accountId: identity.accountId,
+      },
+    },
+  })
+  const matches = records.filter((record) =>
+    record.market?.id === targetMarketId && record.brokerOrderId === targetBrokerOrderId)
+  if (matches.length > 1) {
+    throw createOrderIdentityError({
+      field: "exchangeOrderIdAmbiguous",
+      record: matches[0],
+      brokerOrderId: targetBrokerOrderId,
+    })
+  }
+  return matches[0]?.clientOrderId ?? null
+}
+
+function compareBrokerOrderIds(records) {
+  const [left, right] = records
+  const leftId = BigInt(left.brokerOrderId)
+  const rightId = BigInt(right.brokerOrderId)
+  if (leftId < rightId) {
+    return -1
+  }
+  if (leftId > rightId) {
+    return 1
+  }
+  return 0
+}
+
+async function getOldestPendingOrderId({ database, providerIdentity, environment, symbol } = {}) {
+  const identity = resolveIdentity({
+    providerIdentity,
+    environment,
+    symbol,
+  })
+  const records = await database.readMany({
+    collection: ORDER_COLLECTION,
+    query: {
+      filter: createOrderFilter(identity),
+    },
+  })
+  const pending = records.filter((record) =>
+    PENDING_ORDER_STATUSES.has(record.status)
+      && typeof record.brokerOrderId === "string"
+      && record.symbol === identity.symbol)
+  if (pending.length === 0) {
+    return null
+  }
+  pending.sort((...orders) => compareBrokerOrderIds(orders))
+  return pending[0].brokerOrderId
+}
+
+function normalizeCursor({ value, field } = {}) {
+  if (value === null || value === undefined) {
+    return null
+  }
+  const cursor = requireString({
+    value: String(value),
+    field,
+  })
+  if (!/^\d+$/.test(cursor)) {
+    throw new TypeError("Ledger history cursor must contain only decimal digits")
+  }
+  return cursor
+}
+
+function validateUpdatedAt(updatedAt) {
+  const value = requireString({
+    value: updatedAt,
+    field: "updatedAt",
+  })
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime()) || date.toISOString() !== value) {
+    throw new TypeError("Ledger history cursor updatedAt must be canonical UTC ISO-8601")
+  }
+  return value
+}
+
+function createCursorRecord({ identity, lastOrderId, lastTradeId, updatedAt } = {}) {
+  return {
+    id: createCursorId(identity),
+    ...identity,
+    lastOrderId,
+    lastTradeId,
+    updatedAt,
+  }
+}
+
+function chooseCursorValue({ currentValue, nextValue }) {
+  if (currentValue !== null && nextValue !== null
+    && BigInt(currentValue) > BigInt(nextValue)) {
+    return currentValue
+  }
+  return nextValue
+}
+
+async function persistCursorRecord({ database, record, existing, cursorField } = {}) {
+  if (existing) {
+    const changes = { ...record }
+    delete changes.id
+    return database.update({
+      collection: CURSOR_COLLECTION,
+      id: record.id,
+      changes,
+    })
+  }
+  try {
+    return await database.create({
+      collection: CURSOR_COLLECTION,
+      record,
+    })
+  } catch (error) {
+    if (!(error instanceof DatabaseConflictError) && error?.code !== "DB_RECORD_CONFLICT") {
+      throw error
+    }
+    const latest = await database.readOne({
+      collection: CURSOR_COLLECTION,
+      id: record.id,
+    })
+    if (!latest) {
+      throw error
+    }
+    const latestValue = latest[cursorField] ?? null
+    const value = chooseCursorValue({
+      currentValue: latestValue,
+      nextValue: record[cursorField],
+    })
+    const merged = {
+      ...record,
+      lastOrderId: cursorField === "lastOrderId" ? value : latest.lastOrderId ?? null,
+      lastTradeId: cursorField === "lastTradeId" ? value : latest.lastTradeId ?? null,
+    }
+    const changes = { ...merged }
+    delete changes.id
+    return database.update({
+      collection: CURSOR_COLLECTION,
+      id: record.id,
+      changes,
+    })
+  }
+}
+
+async function saveCursor({ database, input, cursorField } = {}) {
+  const identity = resolveIdentity(input)
+  const value = normalizeCursor({
+    value: input[cursorField],
+    field: cursorField,
+  })
+  if (value === null) {
+    throw new TypeError("Ledger history cursor values cannot be null when saving")
+  }
+  const updatedAt = validateUpdatedAt(input.updatedAt)
+  const id = createCursorId(identity)
+  const existing = await database.readOne({
+    collection: CURSOR_COLLECTION,
+    id,
+  })
+  const currentValue = existing?.[cursorField] ?? null
+  const nextValue = chooseCursorValue({
+    currentValue,
+    nextValue: value,
+  })
+  const record = createCursorRecord({
+    identity,
+    lastOrderId: cursorField === "lastOrderId" ? nextValue : existing?.lastOrderId ?? null,
+    lastTradeId: cursorField === "lastTradeId" ? nextValue : existing?.lastTradeId ?? null,
+    updatedAt,
+  })
+  return persistCursorRecord({
+    database,
+    record,
+    existing,
+    cursorField,
+  })
+}
+
+async function getCursor({ database, input } = {}) {
+  const identity = resolveIdentity(input)
+  const record = await database.readOne({
+    collection: CURSOR_COLLECTION,
+    id: createCursorId(identity),
+  })
+  return {
+    lastOrderId: record?.lastOrderId ?? null,
+    lastTradeId: record?.lastTradeId ?? null,
+  }
+}
+
+export function createLedgerHistoryRepositories({ database } = {}) {
+  for (const method of ["create", "readOne", "readMany", "update"]) {
+    if (typeof database?.[method] !== "function") {
+      throw new TypeError("Ledger history repositories require provider-neutral database CRUD")
+    }
+  }
+  return Object.freeze({
+    orderRepository: Object.freeze({
+      upsertHistorical: (record) => upsertHistoricalOrder({
+        database,
+        record,
+      }),
+      findByExchangeOrderIdentity: (input) => findByExchangeOrderIdentity({
+        database,
+        ...input,
+      }),
+      getOldestPendingOrderId: (input) => getOldestPendingOrderId({
+        database,
+        ...input,
+      }),
+    }),
+    cursorRepository: Object.freeze({
+      get: (input) => getCursor({
+        database,
+        input,
+      }),
+      saveOrderCursor: (input) => saveCursor({
+        database,
+        input,
+        cursorField: "lastOrderId",
+      }),
+      saveTradeCursor: (input) => saveCursor({
+        database,
+        input,
+        cursorField: "lastTradeId",
+      }),
+    }),
+  })
+}

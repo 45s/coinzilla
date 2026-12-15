@@ -5161,27 +5161,27 @@
         "Market summaries and active positions are derived from persisted canonical executions; unknown commission accounting remains unavailable rather than being treated as zero."
       ],
       "sourceModules": [
-        "src/use-cases/ledger/synchronize-ledger.js",
-        "src/use-cases/ledger/ledger-queries.js"
+        "src/ledger/use-cases/synchronize-ledger.js",
+        "src/ledger/use-cases/ledger-queries.js"
       ],
       "tests": [
         {
-          "path": "src/use-cases/ledger/synchronize-ledger.test.js",
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
           "name": "persists executions and reports a completed one-shot synchronization",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/ledger/synchronize-ledger.test.js",
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
           "name": "reports failure when no market history was imported",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/ledger/ledger-queries.test.js",
+          "path": "src/ledger/use-cases/ledger-queries.test.js",
           "name": "calculates market summaries and emits only remaining active positions",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/ledger/ledger-queries.test.js",
+          "path": "src/ledger/use-cases/ledger-queries.test.js",
           "name": "marks accounting unavailable instead of treating unknown commissions as zero",
           "kind": "failure"
         }
@@ -5278,7 +5278,7 @@
       "id": "BINANCE_EXECUTION_POSITION_ACCOUNTING",
       "title": "Read-only Binance Spot position accounting from canonical execution history",
       "sourceModules": [
-        "src/use-cases/get-exchange-account-positions.js"
+        "src/ledger/use-cases/get-exchange-account-positions.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -5288,22 +5288,22 @@
       ],
       "tests": [
         {
-          "path": "src/use-cases/get-exchange-account-positions.test.js",
+          "path": "src/ledger/use-cases/get-exchange-account-positions.test.js",
           "name": "calculates Binance positions from paginated execution history and current prices",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/get-exchange-account-positions.test.js",
+          "path": "src/ledger/use-cases/get-exchange-account-positions.test.js",
           "name": "reports unavailable accounting instead of inventing cost basis when history is invalid",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/get-exchange-account-positions.test.js",
+          "path": "src/ledger/use-cases/get-exchange-account-positions.test.js",
           "name": "reports current-price failure without fabricating market valuation",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/get-exchange-account-positions.test.js",
+          "path": "src/ledger/use-cases/get-exchange-account-positions.test.js",
           "name": "rejects broker fills that already carry conflicting account provenance",
           "kind": "failure"
         }
@@ -8797,7 +8797,7 @@
       }
     },
     {
-      "path": "src/use-cases/ledger/synchronize-ledger.js",
+      "path": "src/ledger/use-cases/synchronize-ledger.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -8806,7 +8806,7 @@
       }
     },
     {
-      "path": "src/use-cases/ledger/ledger-queries.js",
+      "path": "src/ledger/use-cases/ledger-queries.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -8842,7 +8842,7 @@
       }
     },
     {
-      "path": "src/use-cases/get-exchange-account-positions.js",
+      "path": "src/ledger/use-cases/get-exchange-account-positions.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

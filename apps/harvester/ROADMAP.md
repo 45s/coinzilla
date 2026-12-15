@@ -1,5 +1,11 @@
 # Harvester roadmap
 
+## Ledger and MongoDB diagnostics — consolidated in PR #2146
+
+The 2026-12-14 reporting failures tracked by [#2148](https://github.com/45s/coinzilla/issues/2148) are consolidated with the Ledger/Binance execution-position work tracked by [#2145](https://github.com/45s/coinzilla/issues/2145) in [PR #2146](https://github.com/45s/coinzilla/pull/2146). The combined read-side work adds safe API method/route and provider operation/collection context, bounded sanitized nested provider cause chains, exact Ledger execution identity and invariant facts, and order-history observer provider diagnostics. Connection strings, credentials, database paths and arbitrary provider messages are excluded. Accounting remains fail-closed on inventory/fee integrity failures; no strategy decisions, recovery, broker submissions or canonical fill accounting behavior are changed.
+
+The original runtime log did not contain the exact ZRO/DOGE persisted execution records or underlying provider operation. The diagnostics make those failures actionable but do not claim a data-specific correction or unobserved Atlas connectivity repair. Identify the exact records and provider operation from safe runtime diagnostics before considering any data repair.
+
 **Scope:** current Harvester priorities only. Issue threads own task details and status; domain specifications and ADRs own behavior.
 **Last reviewed:** 2026-12-14
 
