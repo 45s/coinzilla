@@ -193,3 +193,43 @@ test("keeps safe market and provider cause details visible for Ledger history sy
     cause: "MongoServerError/11000",
   }, "The operator console must expose failed markets and the safe native provider cause in a bounded line.")
 })
+
+
+test("keeps Ledger accounting summaries safe when execution facts are incomplete", () => {
+  const record = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "error",
+    method: "error",
+    data: {
+      message: "Ledger market accounting projection is unavailable",
+    },
+  })
+
+  assert.equal(record.summary.message, "Ledger market accounting projection is unavailable")
+  assert.deepEqual(record.summary.details, {})
+})
+
+test("keeps Ledger history-sync summaries concise when provider context is incomplete", () => {
+  const withErrorName = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "error",
+    method: "error",
+    data: {
+      message: "Ledger history synchronization failed",
+      errorName: "DatabaseProviderError",
+    },
+  })
+  assert.deepEqual(withErrorName.summary.details, {
+    cause: "DatabaseProviderError",
+  })
+
+  const withoutErrorName = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "error",
+    method: "error",
+    data: {
+      message: "Ledger history synchronization failed",
+    },
+  })
+  assert.deepEqual(withoutErrorName.summary.details, {})
+})
