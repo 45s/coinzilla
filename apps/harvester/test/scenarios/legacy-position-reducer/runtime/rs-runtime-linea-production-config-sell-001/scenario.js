@@ -55,7 +55,7 @@ export const scenario = defineScenario({
   implementation: ["apps/harvester/test/scenarios/legacy-position-reducer/runtime-scenario.js"],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime/rs-runtime-linea-production-config-sell-001/execution.test.js",
-    title: "executes the production-config BUY-fill to SELL submission through HSR",
+    title: "RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001 executes the operator-maintained LPR configuration through HSR and submits its first SELL",
   },
   status: "PARTIAL",
   evidence: null,
