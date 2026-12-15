@@ -66,7 +66,7 @@ function resolveExchangeFilters({ marketMetadata }) {
   return filters
 }
 
-function resolveSellFeePolicy({ pairConfig }) {
+function resolveSellFeePolicy({ pairConfig, marketMetadata }) {
   const makerPercent = String(pairConfig.makerPercent)
   const takerPercent = String(pairConfig.takerPercent)
   for (const [field, value] of Object.entries({
@@ -94,6 +94,16 @@ function resolveSellFeePolicy({ pairConfig }) {
       left: makerPercent,
       right: takerPercent,
     })
+  const feeRate = percentageToRate({
+    percent: reservedPercent,
+  })
+  const feeAsset = pairConfig.sellFeeAsset ??
+    (marketMetadata.market.venue === "binance" ? "QUOTE" : undefined)
+  if (!["QUOTE", "BASE", "THIRD"].includes(feeAsset)) {
+    throw new Error(
+      `Unsupported Legacy Position Reducer SELL commission asset policy for venue ${marketMetadata.market.venue}; configure sellFeeAsset as QUOTE, BASE or THIRD`,
+    )
+  }
   return Object.freeze({
     orderType: postOnly ? "LIMIT_MAKER" : "LIMIT",
     reservedRole: postOnly || compareDecimal({
@@ -102,9 +112,10 @@ function resolveSellFeePolicy({ pairConfig }) {
     }) >= 0
       ? "MAKER"
       : "TAKER",
-    feeRate: percentageToRate({
-      percent: reservedPercent,
-    }),
+    feeRate,
+    feeAsset,
+    quoteFeeRate: feeAsset === "QUOTE" ? feeRate : "0",
+    baseFeeRate: feeAsset === "BASE" ? feeRate : "0",
   })
 }
 
@@ -201,11 +212,20 @@ function validateSellPolicyContext({ pairConfig, marketMetadata, cycleState }) {
 }
 
 function createSellPlan({ planInput, filters, feePolicy, minProfit }) {
+  if (feePolicy.feeAsset === "THIRD" &&
+      compareDecimal({
+        left: planInput?.thirdAssetFeeQuoteValue,
+        right: "0",
+      }) <= 0) {
+    throw new RangeError(
+      "Third-asset SELL commission policy requires a positive quote-valued fee reserve",
+    )
+  }
   const plan = calculateLegacyPositionReducerSellPlan({
     ...planInput,
     minProfit,
-    quoteFeeRate: feePolicy.feeRate,
-    baseFeeRate: feePolicy.feeRate,
+    quoteFeeRate: feePolicy.quoteFeeRate,
+    baseFeeRate: feePolicy.baseFeeRate,
     priceTickSize: filters.PRICE_INCREMENT,
     quantityStepSize: filters.QUANTITY_INCREMENT,
   })
@@ -328,8 +348,9 @@ function createSellOrderIntent({ plan, feePolicy }) {
     type: feePolicy.orderType,
     price: plan.price,
     quantity: plan.quantity,
-    quoteFeeRate: feePolicy.feeRate,
-    baseFeeRate: feePolicy.feeRate,
+    quoteFeeRate: feePolicy.quoteFeeRate,
+    baseFeeRate: feePolicy.baseFeeRate,
+    feeAsset: feePolicy.feeAsset,
     reservedRole: feePolicy.reservedRole,
     plan,
   })
@@ -341,7 +362,8 @@ function createSellOrderIntent({ plan, feePolicy }) {
  * This pure policy never submits, retries, adjusts or splits an exchange order.
  *
  * @param {object} input
- * @param {object} input.pairConfig Existing per-pair makerPercent/takerPercent.
+ * @param {object} input.pairConfig Existing per-pair makerPercent/takerPercent and optional sellFeeAsset (QUOTE, BASE, THIRD).
+ * Binance Spot defaults to QUOTE for SELL commissions; other venues require an explicit policy.
  * @param {object} input.marketMetadata Canonical Market, TradingRules and supported order types.
  * @param {object} input.cycleState Current LPR cycle state.
  * @param {object} input.stopState Global sticky LPR STOP state.

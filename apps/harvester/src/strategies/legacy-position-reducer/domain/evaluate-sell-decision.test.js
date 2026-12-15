@@ -93,6 +93,7 @@ function createFilterConstraint({ type, kind, amount, asset }) {
 }
 
 function createTradingRules({
+  marketOverride = market,
   minimumPrice = "0.01",
   maximumPrice = "100",
   minimumQuantity = "0.01",
@@ -117,10 +118,10 @@ function createTradingRules({
       amount: amounts[filter.type] ?? filter.defaultAmount,
     }))
   return {
-    market,
+    market: marketOverride,
     supportedOrderTypes,
     tradingRules: new TradingRules({
-      market,
+      market: marketOverride,
       constraints,
     }),
   }
@@ -183,8 +184,68 @@ test("selects ordinary LIMIT and the higher configured fee when makerPercent is 
     "A non-zero makerPercent must select ordinary LIMIT exactly as Conservative does.")
   assert.equal(result.orderIntent.quoteFeeRate, "0.002",
     "An ordinary LIMIT SELL must reserve the higher configured maker/taker fee.")
-  assert.equal(result.orderIntent.baseFeeRate, "0.002",
-    "The base-asset fee allowance must use the same worst-case configured rate.")
+  assert.equal(result.orderIntent.baseFeeRate, "0",
+    "A Binance Spot SELL receives quote asset, so the fee reserve must not be duplicated as a base-asset debit.")
+  assert.equal(result.orderIntent.feeAsset, "QUOTE",
+    "Binance Spot SELL commission policy must be explicit at the order-intent boundary.")
+})
+
+test("supports an explicitly configured base-asset SELL commission reserve", () => {
+  const result = evaluateLegacyPositionReducerSellDecision({
+    ...validInput,
+    pairConfig: {
+      ...validInput.pairConfig,
+      makerPercent: 1,
+      takerPercent: 1,
+      sellFeeAsset: "BASE",
+    },
+  })
+
+  assert.equal(result.decision.outcome, "SUBMIT",
+    "A valid explicit base-fee policy must remain supported when verified inventory can cover its fee reserve.")
+  assert.equal(result.orderIntent.quoteFeeRate, "0",
+    "Base-denominated SELL commission must not also be reserved in quote.")
+  assert.equal(result.orderIntent.baseFeeRate, "0.01",
+    "The explicit base-fee policy must reserve the configured fee against base inventory.")
+  assert.equal(result.orderIntent.feeAsset, "BASE",
+    "The selected commission asset policy must remain visible on the intent.")
+})
+
+test("requires an explicit SELL commission asset policy for non-Binance venues", () => {
+  const bitunixMarket = new Market({
+    venue: "bitunix",
+    symbol: "DOGEUSDT",
+    baseAsset,
+    quoteAsset,
+  })
+  const result = evaluateLegacyPositionReducerSellDecision({
+    ...validInput,
+    marketMetadata: createTradingRules({ marketOverride: bitunixMarket }),
+  })
+
+  assert.equal(result.decision.outcome, "BLOCK",
+    "Unknown venue fee semantics must not silently reuse Binance or double-reserve base and quote fees.")
+  assert.equal(result.stopState.status, "STOPPED",
+    "An unknown SELL fee-asset policy must latch the global fail-closed STOP.")
+  assert.equal(result.orderIntent, undefined,
+    "No SELL intent may be returned until the venue's commission asset policy is explicit.")
+  assert.match(result.decision.explanation, /configure sellFeeAsset/,
+    "The blocker must tell operators which explicit policy is required.")
+})
+
+test("requires a positive quote valuation when SELL commissions are paid in a third asset", () => {
+  const result = evaluateLegacyPositionReducerSellDecision({
+    ...validInput,
+    pairConfig: {
+      ...validInput.pairConfig,
+      sellFeeAsset: "THIRD",
+    },
+  })
+
+  assert.equal(result.decision.outcome, "BLOCK",
+    "Third-asset commission without a quote valuation must fail closed.")
+  assert.equal(result.orderIntent, undefined,
+    "An unvalued third-asset fee must never produce a SELL intent.")
 })
 
 test("latches global STOP instead of submitting a SELL that violates MIN_NOTIONAL", () => {
