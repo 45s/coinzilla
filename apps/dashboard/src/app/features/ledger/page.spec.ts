@@ -255,7 +255,7 @@ describe('LedgerComponent', () => {
         }],
       },
     });
-    await vi.waitFor(() => expect(fixture.componentInstance.binancePositions()['binance-primary']?.data).not.toBeNull());
+    await vi.waitFor(() => expect(fixture.componentInstance.binancePositions()['binance-primary']?.data).toBeDefined());
     fixture.detectChanges();
 
     const rendered = root.textContent ?? '';
