@@ -146,6 +146,14 @@ function createCursorRepository({ cursors }) {
         lastExecutedAt,
       })
     },
+    beginHistoryReconciliation: async ({ symbol }) => {
+      cursors.set(symbol, {
+        lastOrderId: null,
+        lastTradeId: null,
+        lastExecutedAt: null,
+        reconciliationVersion: 0,
+      })
+    },
     markHistoryReconciled: async ({ symbol, version }) => {
       const current = cursors.get(symbol) ?? {}
       cursors.set(symbol, {
