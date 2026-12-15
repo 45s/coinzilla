@@ -964,7 +964,6 @@ function createLiveFillEvent({ tradeId = "trade-17" } = {}) {
 }
 
 async function startLiveFillLedgerApi({ eventBus, database, onServerInput }) {
-  const { Asset, Market } = await import("@coinzilla/entities")
   const canonicalMarket = new Market({
     venue: "binance",
     symbol: "DOGEUSDT",
