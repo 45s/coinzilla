@@ -1137,18 +1137,24 @@ function hasMatchingSellOutcomeDetails({ outcome, ownership, sellOrder }) {
 }
 
 function hasMatchingSellOutcomeOwnership({
-      outcome,
-      ownership,
-      sellOrder,
-    }) {
-  return hasMatchingSellOutcomeIdentity({ outcome, sellOrder }) &&
-    hasMatchingSellOutcomeDetails({ outcome, ownership, sellOrder })
+  outcome,
+  ownership,
+  sellOrder,
+}) {
+  return hasMatchingSellOutcomeIdentity({
+    outcome,
+    sellOrder,
+  }) && hasMatchingSellOutcomeDetails({
+    outcome,
+    ownership,
+    sellOrder,
+  })
 }
 
 function hasOrderedSellSubmissionFacts({
-      intentIndex,
-      outcomeIndex,
-    }) {
+  intentIndex,
+  outcomeIndex,
+}) {
   return intentIndex >= 0 && outcomeIndex > intentIndex
 }
 
@@ -1166,10 +1172,24 @@ function createSellOwnershipEvidence({ harvester, sellOrder, evidence }) {
     record.factType === "ORDER_SUBMISSION_OUTCOME" &&
     record.data?.clientOrderId === sellOrder.clientOrderId)
   const ownershipMatches = Boolean(
-    hasMatchingSellOrderOwnership({ ownership, sellOrder }) &&
-    hasMatchingSellIntentOwnership({ intent, ownership, sellOrder }) &&
-    hasMatchingSellOutcomeOwnership({ outcome, ownership, sellOrder }) &&
-    hasOrderedSellSubmissionFacts({ intentIndex, outcomeIndex }),
+    hasMatchingSellOrderOwnership({
+      ownership,
+      sellOrder,
+    }) &&
+    hasMatchingSellIntentOwnership({
+      intent,
+      ownership,
+      sellOrder,
+    }) &&
+    hasMatchingSellOutcomeOwnership({
+      outcome,
+      ownership,
+      sellOrder,
+    }) &&
+    hasOrderedSellSubmissionFacts({
+      intentIndex,
+      outcomeIndex,
+    }),
   )
   return Object.freeze({
     ownership,
