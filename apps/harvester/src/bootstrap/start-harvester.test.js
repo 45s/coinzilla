@@ -2,6 +2,7 @@ import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import * as shared from "../../test/bootstrap/start-harvester-test-support.js"
 import { Commission } from "@coinzilla/entities"
+import { compareDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createOrderOwnership } from "../domain/orders/order-ownership.js"
 import { createLegacyPosition, createLegacyPositionAccounting } from "../strategies/legacy-position-reducer/domain/legacy-position.js"
@@ -3632,10 +3633,14 @@ test("production LPR quantity eligibility submits a mixed LINEA SELL under Binan
     assert.equal(action.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
     assert.equal(action.positionId, fixture.ownership.positionId)
     assert.equal(action.cycleId, fixture.ownership.cycleId)
-    assert.ok(Number(action.price) >= 0.0025,
-      "The resting SELL must not be priced below the current market.")
-    assert.ok(Number(action.quantity) > 0,
-      "The mixed SELL must contain a positive exchange-valid quantity.")
+    assert.ok(compareDecimal({
+      left: action.price,
+      right: "0.0025",
+    }) >= 0, "The resting SELL must not be priced below the current market.")
+    assert.ok(compareDecimal({
+      left: action.quantity,
+      right: "0",
+    }) > 0, "The mixed SELL must contain a positive exchange-valid quantity.")
 
     const readback = await store.readAll()
     assert.equal(readback.ok, true)
