@@ -5,10 +5,12 @@ import {
   Money,
   Quantity,
 } from "../../../bootstrap/broker-test-support.js"
+import { Commission } from "@coinzilla/entities"
 import {
   addDecimal,
   compareDecimal,
   multiplyDecimal,
+  percentageToRate,
   subtractDecimal,
 } from "@coinzilla/utils"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
@@ -300,9 +302,26 @@ function createFilledOrder({ order, now }) {
   })
 }
 
-function createBuyFill({ order, quoteAsset, baseAsset }) {
+function createBuyFill({ order, quoteAsset, baseAsset, buyCommissionPercent = 0 }) {
   const price = order.limitPrice.amount
   const quantity = order.originalQuantity.amount
+  const commissionAmount = multiplyDecimal({
+    left: quantity,
+    right: percentageToRate({
+      percent: String(buyCommissionPercent),
+    }),
+  })
+  const commissions = compareDecimal({
+    left: commissionAmount,
+    right: "0",
+  }) > 0
+    ? [new Commission({
+      amount: new Money({
+        amount: commissionAmount,
+        asset: baseAsset,
+      }),
+    })]
+    : []
   return new Fill({
     tradeId: "hsr-recovery-seller-initial-buy-fill",
     brokerOrderId: order.brokerOrderId,
@@ -327,7 +346,7 @@ function createBuyFill({ order, quoteAsset, baseAsset }) {
       }),
       asset: quoteAsset,
     }),
-    commissions: [],
+    commissions,
     commissionStatus: "COMPLETE",
   })
 }
@@ -770,6 +789,7 @@ async function processInitialBuyFill({ harvester, scenarioContext, buyOrder }) {
     order: buyOrder,
     quoteAsset,
     baseAsset,
+    buyCommissionPercent: scenarioContext.input.buyCommissionPercent ?? 0,
   })
   const executedOrder = createFilledOrder({
     order: buyOrder,
@@ -930,7 +950,7 @@ function collectSellEvidence({ scenarioContext, sellProgress }) {
   }
 }
 
-function createRuntimeStateAssertions({ harvester, buyFillResult }) {
+function createRuntimeStateAssertions({ harvester, buyFill, buyFillResult, expectedBuyCommission }) {
   return [
     createAssertion({
       name: "production Harvester runtime is trading-enabled",
@@ -957,6 +977,15 @@ function createRuntimeStateAssertions({ harvester, buyFillResult }) {
       name: "the production user-data queue drained before the next market event",
       actual: buyFillResult?.queueDrained,
       expected: true,
+    }),
+    createAssertion({
+      name: "the canonical BUY Fill records the configured base-asset commission exactly",
+      actual: {
+        grossQuantity: buyFill.quantity.amount,
+        commissionAmount: buyFill.commissions[0]?.amount.amount ?? "0",
+        commissionAsset: buyFill.commissions[0]?.amount.asset.code ?? null,
+      },
+      expected: expectedBuyCommission,
     }),
   ]
 }
@@ -1052,11 +1081,13 @@ function createBoundaryAssertions({ evidence }) {
   ]
 }
 
-function createScenarioAssertions({ harvester, buyFillResult, buyOrder, sellOrder, evidence, expectedOrders }) {
+function createScenarioAssertions({ harvester, buyFill, buyFillResult, buyOrder, sellOrder, evidence, expectedOrders, expectedBuyCommission }) {
   return Object.freeze([
     ...createRuntimeStateAssertions({
       harvester,
+      buyFill,
       buyFillResult,
+      expectedBuyCommission,
     }),
     ...createOrderLifecycleAssertions({
       buyOrder,
@@ -1089,6 +1120,7 @@ function createScenarioOutput({
   sellOrder,
   evidence,
   assertions,
+  buyFill,
   buyFillResult,
 }) {
   return Object.freeze({
@@ -1112,6 +1144,11 @@ function createScenarioOutput({
     brokerSubmissionCallCount: evidence.submissionCount,
     buySubmissionCallCount: evidence.buySubmissionCount,
     sellSubmissionCallCount: evidence.sellSubmissionCount,
+    buyFill: Object.freeze({
+      grossQuantity: buyFill.quantity.amount,
+      commissionAmount: buyFill.commissions[0]?.amount.amount ?? "0",
+      commissionAsset: buyFill.commissions[0]?.amount.asset.code ?? null,
+    }),
     sellSubmittedByBuyFillEvent: evidence.sellSubmittedByBuyFillEvent,
     sellRemainedSingleAndUnrepricedAfterMarketTick: evidence.sellRemainedSingleAndUnrepricedAfterMarketTick,
     userDataQueueDrained: buyFillResult.queueDrained === true,
@@ -1203,11 +1240,13 @@ function createLegacyPositionReducerScenarioResult({
 }) {
   const assertions = createScenarioAssertions({
     harvester,
+    buyFill,
     buyOrder,
     buyFillResult,
     sellOrder,
     evidence,
     expectedOrders: definition.then.orders,
+    expectedBuyCommission: definition.then.buyCommission,
   })
   const output = createScenarioOutput({
     definition,
@@ -1215,6 +1254,7 @@ function createLegacyPositionReducerScenarioResult({
     sellOrder,
     evidence,
     assertions,
+    buyFill,
     buyFillResult,
   })
   const trace = createScenarioTrace({
