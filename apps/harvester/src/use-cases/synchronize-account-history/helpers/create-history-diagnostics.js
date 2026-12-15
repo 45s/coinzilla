@@ -57,6 +57,7 @@ export function createHistoryDiagnostics({ state, historyPagesComplete } = {}) {
     marketsQueried: Object.freeze([...state.marketsQueried]),
     marketsFailed: Object.freeze([...state.marketsFailed]),
     currentMarket: state.currentMarket,
+    lastPersistedOrderId: state.lastPersistedOrderId,
     lastPersistedTradeId: state.lastPersistedTradeId,
     lastExecutedAt: state.lastExecutedAt,
     orderPagesChecked: state.orderPagesChecked,
