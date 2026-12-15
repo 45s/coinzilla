@@ -15,11 +15,11 @@ describe('createBrowserDashboardThemePort', () => {
     const theme = createBrowserDashboardThemePort(document);
 
     expect(theme.readSavedTheme()).toBe('light');
-    theme.apply('staradmin');
-    theme.save('staradmin');
+    theme.apply('dark');
+    theme.save('dark');
 
-    expect(document.documentElement.dataset['theme']).toBe('staradmin');
-    expect(storage.setItem).toHaveBeenCalledWith('coinzilla.dashboard.theme', 'staradmin');
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(storage.setItem).toHaveBeenCalledWith('coinzilla.dashboard.theme', 'dark');
   });
 
   it('tolerates unavailable browser storage while continuing to apply the theme', () => {
@@ -33,7 +33,7 @@ describe('createBrowserDashboardThemePort', () => {
     } as unknown as Document;
     const theme = createBrowserDashboardThemePort(document);
 
-    expect(theme.readSavedTheme()).toBe('staradmin');
+    expect(theme.readSavedTheme()).toBe('light');
     expect(() => theme.save('light')).not.toThrow();
     theme.apply('light');
     expect(document.documentElement.dataset['theme']).toBe('light');
