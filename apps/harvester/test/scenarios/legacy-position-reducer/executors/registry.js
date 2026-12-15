@@ -93,7 +93,10 @@ async function executeSellDecisionScenario({
     throw new Error("Scenario worker was cancelled")
   }
   const expected = definition.then
-  const assertion = createSellDecisionAssertion({ actual, expected })
+  const assertion = createSellDecisionAssertion({
+    actual,
+    expected,
+  })
   return Object.freeze({
     runId,
     strategyId: "legacy-position-reducer",
@@ -104,7 +107,11 @@ async function executeSellDecisionScenario({
     expected,
     assertions: Object.freeze([assertion]),
     passed: assertion.passed,
-    trace: createSellDecisionTrace({ definition, actual, assertion }),
+    trace: createSellDecisionTrace({
+      definition,
+      actual,
+      assertion,
+    }),
     diagnostics: Object.freeze([]),
     source: "production-domain-function",
   })
