@@ -77,3 +77,49 @@ test("restores only the active SELL's remaining legacy reservation in a read-onl
     "A read-only preview must preserve the durable reservation allocation.",
   )
 })
+
+
+test("exposes durable reservation lookups and remaining allocation through the public reservation API", () => {
+  const order = {
+    clientOrderId: "rs-sell-api",
+    brokerOrderId: "broker-rs-sell-api",
+    market: { id: "market:ZROUSDT" },
+    side: "SELL",
+    originalQuantity: { amount: "5" },
+    executedQuantity: { amount: "2" },
+  }
+  const ownership = {
+    strategyId: "legacy-position-reducer",
+    positionId: "position-api",
+    cycleId: "cycle-api",
+  }
+  const reservation = {
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    marketId: order.market.id,
+    positionId: ownership.positionId,
+    cycleId: ownership.cycleId,
+    sellPlan: {
+      quantity: "5",
+      recoverySellQuantity: "4",
+      legacySellQuantity: "1",
+      minProfit: "0.2",
+    },
+  }
+  const state = {
+    legacyPositionReducerSellReservations: new Map([["cycle-api", reservation]]),
+    orderRegistry: {
+      getOwnership: () => ownership,
+      getOrder: () => order,
+    },
+  }
+  const operations = createLegacyPositionReducerSellReservationOperations({ state })
+  const api = operations.createSellReservationApi()
+
+  assert.equal(api.getReservedSellCycle({ cycleId: "cycle-api" }).clientOrderId, order.clientOrderId)
+  assert.equal(
+    api.getRemainingLegacySellReservationQuantity({ order }),
+    "0.6",
+    "The public API must report remaining legacy allocation after proportional recovery allocation.",
+  )
+})

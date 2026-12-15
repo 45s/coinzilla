@@ -482,3 +482,58 @@ test("fails closed when a terminal partial BUY has no durable STOP workflow", as
   assert.equal(fixture.calls.some((call) => call.type === "cancel"), false,
     "A missing durable STOP workflow must leave the existing SELL untouched.")
 })
+
+
+test("fails closed when the refreshed SELL planner is unavailable", async () => {
+  const activeSell = makeOrder({
+    clientOrderId: "sell-preview-unavailable",
+    side: "SELL",
+    status: "OPEN",
+    price: "12.2",
+    quantity: "40",
+  })
+  const fixture = makeDependencies({ activeSell })
+  delete fixture.dependencies.getLegacyPositionReducerSellPlan
+
+  const result = await handleLegacyPositionReducerBuyFill({
+    dependencies: fixture.dependencies,
+    order: fixture.buyOrder,
+    symbol: "ADAUSDT",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "HARVESTER_RS_SELL_TARGET_PREVIEW_UNAVAILABLE")
+  assert.equal(fixture.calls.some((call) => call.type === "cancel"), false,
+    "Missing SELL planning must preserve the currently acknowledged SELL.")
+})
+
+test("retains the replacement intent when post-cancellation custody refresh throws", async () => {
+  const activeSell = makeOrder({
+    clientOrderId: "sell-refresh-throws",
+    side: "SELL",
+    status: "OPEN",
+    price: "12.2",
+    quantity: "40",
+  })
+  const fixture = makeDependencies({ activeSell })
+  const refreshError = new Error("post-cancel custody refresh threw")
+  fixture.dependencies.refreshAccountSnapshot = async ({ reason }) => {
+    fixture.calls.push({ type: "refresh", reason })
+    if (reason === "RECOVERY_SELLER_SELL_RECONCILED") {
+      throw refreshError
+    }
+    return { ok: true, data: { refreshed: true } }
+  }
+
+  const result = await handleLegacyPositionReducerBuyFill({
+    dependencies: fixture.dependencies,
+    order: fixture.buyOrder,
+    symbol: "ADAUSDT",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "HARVESTER_RS_SELL_RECONCILIATION_ACCOUNT_REFRESH_FAILED")
+  assert.equal(result.errors[0].cause, refreshError)
+  assert.equal(fixture.state.replacementIntents.has("ADAUSDT"), true)
+  assert.equal(fixture.calls.filter((call) => call.type === "cancel").length, 1)
+})
