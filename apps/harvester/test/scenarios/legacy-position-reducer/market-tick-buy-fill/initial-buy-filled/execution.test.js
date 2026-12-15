@@ -25,25 +25,17 @@ function assertScenarioPublishedForDsr({ scenarioDefinition }) {
     "The initial-BUY graph must link directly to the published full-fill scenario.")
 }
 
-test("RS-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly one profitable resting SELL below target", async () => {
-  assertScenarioPublishedForDsr({ scenarioDefinition: scenario })
-
-  const result = await executeWithHsr({
-    strategyId: "legacy-position-reducer",
-    scenario,
-  })
-
+function assertCompletedGraph({ result, scenarioDefinition }) {
   assert.equal(result.status, "Completed",
     "The HSR worker must complete the full BUY fill graph.")
   assert.equal(result.output.status, "COMPLETED",
     "The production BUY fill event must advance the graph to its terminal state.")
   assert.equal(result.output.passed, true,
     `The production BUY fill behavior must satisfy its independent assertions: ${JSON.stringify(result.output.assertions)}`)
-  for (const [key, expected] of Object.entries(scenario.then)) {
+  for (const [key, expected] of Object.entries(scenarioDefinition.then)) {
     assert.deepEqual(result.output.output[key], expected,
       `The actual production business state must satisfy Then.${key}.`)
   }
-
   assert.equal(result.output.currentNodeId, "buy-filled",
     "The full-fill event must reach the terminal BUY-filled node.")
   assert.equal(result.output.history.length, 2,
@@ -55,6 +47,10 @@ test("RS-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly 
     "The market at the production BUY-fill event must remain 0.5, below the 0.5775 profitable SELL floor.")
   assert.equal(fillStep.event.type, "BUY_FILL",
     "The second graph event must report the full BUY fill; no market tick follows the fill.")
+  return fillStep
+}
+
+function assertBuyFillEvidence({ fillStep }) {
   assert.equal(fillStep.event.strategyId, "legacy-position-reducer",
     "The fill event must target the LPR-owned BUY order.")
   assert.equal(fillStep.evidence.trace[0].fillQuantity, "100",
@@ -69,6 +65,9 @@ test("RS-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly 
     "The captured production order must show its full original quantity executed.")
   assert.equal(fillStep.evidence.businessState.sellOrderSubmitted, true,
     "The confirmed full BUY fill must trigger immediate recovery SELL evaluation.")
+}
+
+function assertSellSubmissionEvidence({ fillStep }) {
   const activeSells = fillStep.evidence.businessState.orders.filter((order) =>
     order.side === "SELL" && ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
   assert.equal(activeSells.length, 1,
@@ -91,10 +90,28 @@ test("RS-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly 
     "The canonical Then oracle must require the full recovery plus authorized legacy quantity.")
   assert.equal(fillStep.evidence.businessState.sellOrderStrategyId, "legacy-position-reducer",
     "The canonical Then oracle must require LPR ownership on the broker-facing SELL.")
+}
+
+function assertPortfolioFillEvidence({ fillStep }) {
   assert.equal(fillStep.evidence.businessState.positions[0].quantity.amount, "100",
     "The production Portfolio must contain the full net base quantity from the BUY fill.")
   assert.equal(fillStep.evidence.businessState.positions[0].spent.amount, "49.85",
     "The production Portfolio must use the fill's actual quote quantity as its cost basis.")
   assert.ok(fillStep.evidence.assertions.every((assertion) => assertion.passed === true),
     "The graph evidence must prove exact-once fill application, ownership consistency and broker isolation.")
+}
+
+test("RS-RUNTIME-GRAPH-003 proves the production BUY-fill event submits exactly one profitable resting SELL below target", async () => {
+  assertScenarioPublishedForDsr({ scenarioDefinition: scenario })
+  const result = await executeWithHsr({
+    strategyId: "legacy-position-reducer",
+    scenario,
+  })
+  const fillStep = assertCompletedGraph({
+    result,
+    scenarioDefinition: scenario,
+  })
+  assertBuyFillEvidence({ fillStep })
+  assertSellSubmissionEvidence({ fillStep })
+  assertPortfolioFillEvidence({ fillStep })
 })

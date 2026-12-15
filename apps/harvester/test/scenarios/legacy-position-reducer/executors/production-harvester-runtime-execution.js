@@ -1531,12 +1531,13 @@ function appendPortfolioAccountingAssertions({ assertions, portfolioEvidence }) 
   }
 }
 
-function createLegacyPositionReducerGraphBusinessState({ orders, definition, portfolioEvidence, scenarioContext }) {
-  const { buyOrder, recoveryBuyOrder, sellOrder } = selectLegacyPositionReducerGraphOrders({
-    orders,
-    definition,
-  })
-  return Object.freeze({
+function createLegacyPositionReducerGraphOrderBusinessState({
+  buyOrder,
+  recoveryBuyOrder,
+  sellOrder,
+  scenarioContext,
+}) {
+  return {
     decision: recoveryBuyOrder
       ? {
         strategyId: recoveryBuyOrder.strategyId,
@@ -1556,6 +1557,33 @@ function createLegacyPositionReducerGraphBusinessState({ orders, definition, por
     recoveryBuyExecutedQuantity: recoveryBuyOrder?.executedQuantity ?? "0",
     buyExecutedQuantity: buyOrder?.executedQuantity ?? "0",
     sellExecutedQuantity: sellOrder?.executedQuantity ?? "0",
+  }
+}
+
+function createLegacyPositionReducerGraphPortfolioBusinessState({ portfolioEvidence }) {
+  return {
+    positions: portfolioEvidence.positions,
+    positionQuantities: portfolioEvidence.positions.map((position) => position.quantity.amount),
+    positionSpentAmounts: portfolioEvidence.positions.map((position) => position.spent.amount),
+    brokerFillCount: portfolioEvidence.brokerFillIds.length,
+    portfolioAppliedFillCount: portfolioEvidence.portfolioAppliedFillIds.length,
+    portfolioAppliedFillIds: portfolioEvidence.portfolioAppliedFillIds,
+    brokerFillIds: portfolioEvidence.brokerFillIds,
+  }
+}
+
+function createLegacyPositionReducerGraphBusinessState({ orders, definition, portfolioEvidence, scenarioContext }) {
+  const { buyOrder, recoveryBuyOrder, sellOrder } = selectLegacyPositionReducerGraphOrders({
+    orders,
+    definition,
+  })
+  return Object.freeze({
+    ...createLegacyPositionReducerGraphOrderBusinessState({
+      buyOrder,
+      recoveryBuyOrder,
+      sellOrder,
+      scenarioContext,
+    }),
     rejectedBuySubmissionCount: countRejectedScenarioOrders({
       orders,
       side: "BUY",
@@ -1568,13 +1596,7 @@ function createLegacyPositionReducerGraphBusinessState({ orders, definition, por
     }),
     orders,
     orderIdentities: Object.freeze(projectLegacyPositionReducerGraphOrderIdentities({ scenarioContext })),
-    positions: portfolioEvidence.positions,
-    positionQuantities: portfolioEvidence.positions.map((position) => position.quantity.amount),
-    positionSpentAmounts: portfolioEvidence.positions.map((position) => position.spent.amount),
-    brokerFillCount: portfolioEvidence.brokerFillIds.length,
-    portfolioAppliedFillCount: portfolioEvidence.portfolioAppliedFillIds.length,
-    portfolioAppliedFillIds: portfolioEvidence.portfolioAppliedFillIds,
-    brokerFillIds: portfolioEvidence.brokerFillIds,
+    ...createLegacyPositionReducerGraphPortfolioBusinessState({ portfolioEvidence }),
   })
 }
 
