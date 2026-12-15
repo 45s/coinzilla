@@ -136,9 +136,6 @@ export class LedgerComponent implements OnInit, OnDestroy {
 
   selectTab(tab: 'mongodb' | 'binance'): void {
     this.activeTab.set(tab);
-    if (tab === 'binance') {
-      void this.loadBinancePositions();
-    }
   }
 
   async loadBinancePositions({ forceRefresh = false }: { readonly forceRefresh?: boolean } = {}): Promise<void> {
