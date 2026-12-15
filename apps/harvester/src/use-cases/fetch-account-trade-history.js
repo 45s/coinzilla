@@ -58,10 +58,17 @@ function validateFetchOptions({
 
 function validateTradeHistoryPage({ result, market, limit }) {
   if (result?.ok !== true || !Array.isArray(result.data)) {
-    const details = result?.errors?.map((error) => error?.message ?? String(error)).join("; ")
-    throw new Error(
+    const providerErrors = Array.isArray(result?.errors) ? result.errors : []
+    const details = providerErrors.map((error) => error?.message ?? String(error)).join("; ")
+    const providerError = providerErrors[0]
+    const error = new Error(
       `Unable to fetch complete account trade history for ${market.symbol}${details ? `: ${details}` : ""}`,
+      { cause: providerError },
     )
+    if (providerError?.code !== undefined) {
+      error.code = providerError.code
+    }
+    throw error
   }
   if (result.data.length > limit) {
     throw new Error(`Account trade history exceeded the requested page size for ${market.symbol}`)
