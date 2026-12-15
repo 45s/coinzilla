@@ -41,7 +41,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
 
   given: {
     accountBalances: { baseFree: "1" },
-    businessSituation: "The production Harvester submits an ARBUSDT BUY from a 0.55 market at its 0.54835 limit. The confirmed fill leaves the market below the independently calculated 0.5775 profitable SELL floor (legacy average cost 231 / 400); the BUY-fill event must immediately submit one SELL for 101 ARB at that floor, without waiting for another market tick.",
+    businessSituation: "The production Harvester submits an ARBUSDT BUY from a 0.5 market at its 0.4985 limit. The market remains below the independently calculated 0.5775 profitable SELL floor (legacy average cost 231 / 400); the confirmed BUY-fill event must immediately submit one SELL for 101 ARB at that floor, without waiting for another market tick.",
     configuration: {
       strategy: "legacy-position-reducer",
       enabled: true,
@@ -70,7 +70,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     {
       type: "MARKET_TICK",
       symbol: "ARBUSDT",
-      price: "0.55",
+      price: "0.5",
     },
     {
       type: "BUY_FILL",
@@ -101,7 +101,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     brokerSubmissionCallCount: 2,
     sellSubmissionCallCount: 1,
     positionQuantities: ["100"],
-    positionSpentAmounts: ["54.835"],
+    positionSpentAmounts: ["49.85"],
     brokerFillCount: 1,
     portfolioAppliedFillCount: 1,
   },
