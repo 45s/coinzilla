@@ -76,9 +76,9 @@ describe('Ledger position visual semantics', () => {
   });
 
   it('keeps the Ledger content inset from the viewport on desktop and mobile', () => {
-    expect(appStyles).toContain('.page-content:has(app-ledger) { padding: 18px 24px 16px; }');
-    expect(appStyles).toContain('.page-content:has(app-ledger) { padding: 16px 18px 14px; }');
-    expect(appStyles).toContain('.page-content:has(app-ledger) { padding: 12px 12px 10px; }');
+    expect(appStyles).toMatch(/\\.page-content:has\\(app-ledger\\)\\s*\\{[^}]*padding:\\s*18px 24px 16px;/);
+    expect(appStyles).toMatch(/\\.page-content:has\\(app-ledger\\)\\s*\\{[^}]*padding:\\s*16px 18px 14px;/);
+    expect(appStyles).toMatch(/\\.page-content:has\\(app-ledger\\)\\s*\\{[^}]*padding:\\s*12px 12px 10px;/);
   });
 
   it('applies metric colors only to the matching Binance position columns', () => {
