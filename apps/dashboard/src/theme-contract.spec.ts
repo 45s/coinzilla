@@ -15,8 +15,8 @@ describe('dashboard theme surface contract', () => {
   });
 
   it('uses white, black and grey neutral surfaces with high-contrast theme text', () => {
-    const lightPalette = dashboardStyles.match(/html\\[data-theme="light"\\]\\s*\\{([^}]*)\\}/)?.[1] ?? '';
-    const darkPalette = dashboardStyles.match(/html\\[data-theme="dark"\\]\\s*\\{([^}]*)\\}/)?.[1] ?? '';
+    const lightPalette = dashboardStyles.match(/html\[data-theme="light"\]\s*\{([^}]*)\\}/)?.[1] ?? '';
+    const darkPalette = dashboardStyles.match(/html\[data-theme="dark"\]\s*\{([^}]*)\\}/)?.[1] ?? '';
     expect(lightPalette, 'Light must use a white card surface').toContain('--surface-bg: #ffffff;');
     expect(lightPalette, 'Light must use black primary text').toContain('--text: #111111;');
     expect(lightPalette, 'Light must use a grey page canvas').toContain('--page-bg: #f3f4f6;');
