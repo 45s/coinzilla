@@ -555,3 +555,9 @@ The audit also found that `RS-RUNTIME-SELL-SUBMISSION-001` encoded the stale beh
 ### LPR runtime scenario mapping audit — 2026-12-15
 
 The same audit found that all 15 existing `RS-RUNTIME` scenario definitions had empty business coverage metadata. The consolidated PR now maps each runtime case to its applicable domain rules, decisions, cycle states/transitions and invariants: shared CG/LPR resources, custom configuration, SELL dispatch/profitability, broker unknown/rejected outcomes, durable intent/outcome and reservation failures, partial cancellation, terminal reconciliation and STOP admission. These mappings are traceability metadata only; the runtime family remains PARTIAL until the mapped production assertions and readiness/durable-state gaps are verified. Do not infer VERIFIED status from populated arrays, registry counts or successful runner discovery.
+
+### Full LPR scenario-to-rule mapping audit — 2026-12-15
+
+The consolidated PR now fills the remaining scenario metadata gaps found during the 82-definition audit: all 15 runtime SELL scenarios, all 9 runtime graph/market-tick scenarios, shared-account quote reservation, shared-market volatility configuration conflict, and the RS-003-010/011 exchange-filter/missing-TradingRules cases. Two explicit domain rules were added for supported exchange filters and required TradingRules metadata; the below-target profitable resting SELL and shared-market volatility agreement also have explicit rule IDs.
+
+This establishes scenario-to-domain traceability across RS-001…RS-009 and RS-RUNTIME; it does not promote every scenario to VERIFIED. Scenario statuses remain PARTIAL/BLOCKED/UNSUPPORTED wherever independent oracles, exact production composition, persistence/readiness acceptance or failure-interleaving evidence is incomplete. #1780 remains the authoritative matrix. No additional LPR PR is to be opened.
