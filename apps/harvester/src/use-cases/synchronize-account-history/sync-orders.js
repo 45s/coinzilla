@@ -89,7 +89,7 @@ async function persistCanonicalOrder({ order, repositories, providerIdentity, en
   state.lastPersistedOrderId = order.brokerOrderId
 }
 
-async function resolveOrderHistoryCursor({ repositories, providerIdentity, environment, symbol, state }) {
+async function resolveOrderHistoryCursor({ repositories, providerIdentity, environment, symbol, state, now }) {
   state.currentHistoryType = "orders"
   state.currentOperation = "ORDER_CURSOR_READ"
   state.currentPageCursor = null
@@ -107,7 +107,7 @@ async function resolveOrderHistoryCursor({ repositories, providerIdentity, envir
       providerIdentity,
       environment,
       symbol,
-      updatedAt: new Date(state.now()).toISOString(),
+      updatedAt: new Date(now()).toISOString(),
     })
     return {
       orderId: 0,
@@ -350,6 +350,7 @@ async function fetchOrderHistoryForMarket({
     environment,
     symbol,
     state,
+    now,
   })
   let { orderId, lastOrderId } = cursor
   let requireAnchor = cursor.anchorOrderId !== null
