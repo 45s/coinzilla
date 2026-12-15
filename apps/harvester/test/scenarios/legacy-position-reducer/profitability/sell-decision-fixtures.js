@@ -227,3 +227,8 @@ export function createExpectedSellDecisionStopResult(explanation) {
     orderIntent: null,
   })
 }
+
+export const EXPECTED_QUOTE_FEE_MAKER_ROLE_ORDER_INTENT = Object.freeze({
+  ...EXPECTED_QUOTE_FEE_ORDER_INTENT,
+  reservedRole: "MAKER",
+})
