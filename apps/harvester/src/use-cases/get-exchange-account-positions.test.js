@@ -285,17 +285,15 @@ test("retains closed Binance markets with realized PnL and commission history", 
 })
 
 
-test("rejects partially supplied broker account provenance", async () => {
-  const fixture = createAccount({
-    fills: [makeFill({ providerInstanceId: "binance-testnet" })],
-  })
-  const result = await getExchangeAccountPositions({
-    account: fixture.account,
-    requestDelayMs: 0,
-  })
-
-  assert.equal(result.status, "unavailable")
-  assert.equal(result.positions[0].accountingStatus, "unavailable")
+test("rejects partially supplied broker account provenance", () => {
+  assert.throws(
+    () => makeFill({ providerInstanceId: "binance-testnet" }),
+    {
+      name: "TypeError",
+      message: /Fill provider provenance requires all three stable identifiers/,
+    },
+    "A Fill with only part of its account identity must be rejected before it can enter canonical history.",
+  )
 })
 
 
