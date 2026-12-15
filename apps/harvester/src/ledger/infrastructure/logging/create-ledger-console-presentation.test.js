@@ -21,8 +21,16 @@ test("shows the offending execution and exact inventory facts for Ledger account
     symbol: "DOGEUSDT",
     errorName: "RangeError",
     errorCode: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
-    execution: { id: "execution-12", tradeId: "12", side: "SELL", executedAt: 1_800_000_000_000 },
-    accountingFacts: { inventoryDebit: "4.01", remainingInventory: "4" },
+    execution: {
+      id: "execution-12",
+      tradeId: "12",
+      side: "SELL",
+      executedAt: 1_800_000_000_000,
+    },
+    accountingFacts: {
+      inventoryDebit: "4.01",
+      remainingInventory: "4",
+    },
   })
   assert.deepEqual(record.summary.details, {
     symbol: "DOGEUSDT",
@@ -42,7 +50,10 @@ test("shows failed markets and safe provider causes for Ledger history synchroni
     marketsFailed: ["ZROUSDT", "DOGEUSDT"],
     errorCode: "DB_PROVIDER_OPERATION_FAILED",
     errorName: "DatabaseProviderError",
-    causeChain: [{ name: "DatabaseProviderError", code: "DB_PROVIDER_OPERATION_FAILED" }, { name: "MongoServerError", code: 11000 }],
+    causeChain: [
+      { name: "DatabaseProviderError", code: "DB_PROVIDER_OPERATION_FAILED" },
+      { name: "MongoServerError", code: 11000 },
+    ],
   })
   assert.deepEqual(record.summary.details, {
     ms: 13_380,
@@ -61,6 +72,14 @@ test("keeps Ledger accounting summaries safe when execution facts are incomplete
 test("keeps Ledger history-sync summaries concise when provider context is incomplete", () => {
   const withErrorName = present({ message: "Ledger history synchronization failed", errorName: "DatabaseProviderError" })
   const withoutErrorName = present({ message: "Ledger history synchronization failed" })
-  assert.deepEqual(withErrorName.summary.details, { cause: "DatabaseProviderError" }, "A safe error name remains useful when the nested provider cause is absent.")
-  assert.deepEqual(withoutErrorName.summary.details, {}, "Missing provider context must remain explicitly absent.")
+  assert.deepEqual(
+    withErrorName.summary.details,
+    { cause: "DatabaseProviderError" },
+    "A safe error name remains useful when the nested provider cause is absent.",
+  )
+  assert.deepEqual(
+    withoutErrorName.summary.details,
+    {},
+    "Missing provider context must remain explicitly absent.",
+  )
 })
