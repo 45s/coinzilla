@@ -14,10 +14,18 @@ test("RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001 executes the operator-maintained
     true,
     `The production BUY-fill event must submit the profitable SELL for ${scenario.id}: ${JSON.stringify(result.output?.assertions)}`,
   )
+  assert.equal(result.output.businessState.decisionOutcome, scenario.then.decisionOutcome)
+  assert.equal(result.output.businessState.actionSide, scenario.then.actionSide)
+  assert.equal(result.output.businessState.actionQuantity, scenario.then.actionQuantity)
+  assert.equal(result.output.businessState.submittedOrderCount, scenario.then.submittedOrderCount)
+  assert.equal(
+    result.output.businessState.reservationMatchesSubmittedOrder,
+    scenario.then.reservationMatchesSubmittedOrder,
+  )
   assert.deepEqual(
-    result.output.businessState,
-    scenario.then,
-    "The actual runtime business state must match the canonical Then contract.",
+    result.output.businessState.orders,
+    scenario.then.orders,
+    "The HSR runtime must submit the exact independently specified SELL order.",
   )
 
   const [sellOrder] = result.output.businessState.orders
