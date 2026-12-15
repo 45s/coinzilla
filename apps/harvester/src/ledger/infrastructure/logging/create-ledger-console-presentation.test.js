@@ -51,8 +51,14 @@ test("shows failed markets and safe provider causes for Ledger history synchroni
     errorCode: "DB_PROVIDER_OPERATION_FAILED",
     errorName: "DatabaseProviderError",
     causeChain: [
-      { name: "DatabaseProviderError", code: "DB_PROVIDER_OPERATION_FAILED" },
-      { name: "MongoServerError", code: 11000 },
+      {
+        name: "DatabaseProviderError",
+        code: "DB_PROVIDER_OPERATION_FAILED",
+      },
+      {
+        name: "MongoServerError",
+        code: 11000,
+      },
     ],
   })
   assert.deepEqual(record.summary.details, {
@@ -70,8 +76,13 @@ test("keeps Ledger accounting summaries safe when execution facts are incomplete
 })
 
 test("keeps Ledger history-sync summaries concise when provider context is incomplete", () => {
-  const withErrorName = present({ message: "Ledger history synchronization failed", errorName: "DatabaseProviderError" })
-  const withoutErrorName = present({ message: "Ledger history synchronization failed" })
+  const withErrorName = present({
+    message: "Ledger history synchronization failed",
+    errorName: "DatabaseProviderError",
+  })
+  const withoutErrorName = present({
+    message: "Ledger history synchronization failed",
+  })
   assert.deepEqual(
     withErrorName.summary.details,
     { cause: "DatabaseProviderError" },
