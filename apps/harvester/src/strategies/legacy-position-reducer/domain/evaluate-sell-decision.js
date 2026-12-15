@@ -278,6 +278,7 @@ function resolveSellPolicyContext({ pairConfig, marketMetadata, cycleState, stop
   try {
     feePolicy = resolveSellFeePolicy({
       pairConfig,
+      marketMetadata,
     })
   } catch (error) {
     return createContextFailure({
