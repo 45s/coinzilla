@@ -66,6 +66,11 @@ function createAccount({
   const calls = []
   return {
     account: {
+      providerIdentity: {
+        providerType: "binance",
+        providerInstanceId: "binance-testnet",
+        accountId: "primary",
+      },
       providerInstanceId: "binance-testnet",
       providerType: "binance",
       accountId: "primary",
