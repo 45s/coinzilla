@@ -231,6 +231,34 @@ test("supports a third-asset SELL commission when its quote valuation is explici
     "The explicit third-asset fee policy must be preserved in the order intent.")
 })
 
+test("honors an explicit quote-asset SELL commission policy for non-Binance venues", () => {
+  const bitunixMarket = new Market({
+    venue: "bitunix",
+    symbol: "DOGEUSDT",
+    baseAsset,
+    quoteAsset,
+  })
+  const result = evaluateLegacyPositionReducerSellDecision({
+    ...validInput,
+    marketMetadata: createTradingRules({
+      marketOverride: bitunixMarket,
+    }),
+    pairConfig: {
+      ...validInput.pairConfig,
+      sellFeeAsset: "QUOTE",
+    },
+  })
+
+  assert.equal(result.decision.outcome, "SUBMIT",
+    "An explicitly configured venue fee policy must allow a valid SELL.")
+  assert.equal(result.orderIntent.feeAsset, "QUOTE",
+    "The configured commission asset must be preserved in the SELL intent.")
+  assert.equal(result.orderIntent.quoteFeeRate, "0.002",
+    "The selected maker/taker reserve must apply to quote only.")
+  assert.equal(result.orderIntent.baseFeeRate, "0",
+    "The same percentage must not be duplicated as a base debit.")
+})
+
 test("requires an explicit SELL commission asset policy for non-Binance venues", () => {
   const bitunixMarket = new Market({
     venue: "bitunix",
