@@ -1,0 +1,68 @@
+import { defineScenario } from "../../../shared/define-scenario.js"
+import { RUNTIME_SCENARIO_READINESS_REASONS } from "../../scenarios/runtime-factory.js"
+import { RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT } from "../../scenarios/runtime-factory.js"
+
+export const scenario = defineScenario({
+  id: "RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001",
+  family: "RS-RUNTIME",
+  name: "LINEAUSDT operator configuration submits a profitable resting SELL after a confirmed BUY fill",
+  priority: "P0",
+  authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
+  layer: "APPLICATION",
+  configFields: [],
+  covers: {
+    rules: [
+      "RS_BUY_CONFIRMED_FILL_ONLY",
+      "RS_SELL_PROFITABLE_LIMIT_RESTS_BELOW_MARKET",
+      "RS_PROFIT_RECOVERY_MINIMUM",
+      "RS_PROFIT_LEGACY_NON_NEGATIVE",
+      "RS_PROFIT_COMBINED_MINIMUM",
+      "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
+      "RS_ACCOUNT_BASE_RESERVATION",
+    ],
+    decisions: ["RS_SELL_ELIGIBILITY", "RS_SELL_PLAN", "RS_ACCOUNT_ALLOCATION"],
+    states: ["ACCUMULATING", "SELL_SUBMITTED"],
+    transitions: ["RS_ACCUMULATING_TO_SELL_SUBMITTED"],
+    invariants: [
+      "RS_STABLE_OWNERSHIP",
+      "RS_ONE_SELL_PER_CYCLE",
+      "RS_RESERVATION_CONSERVATION",
+      "RS_CUSTODY_CONSERVATION",
+      "RS_NO_CROSS_SUBSIDY",
+    ],
+  },
+  given: {
+    fixture: "operator-maintained production LPR pair configuration with offline exchange-rule fixtures",
+    input: RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT,
+  },
+  when: [{
+    type: "confirmed-buy-fill",
+    scenarioId: "RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001",
+  }],
+  then: {
+    decisionOutcome: "SUBMIT",
+    actionSide: "SELL",
+    submittedOrderCount: 1,
+    sellSubmittedByBuyFillEvent: true,
+    stopFactAppended: false,
+  },
+  mustNot: [
+    "skip the first profitable SELL because the market is below the target",
+    "use zero maker/taker fees when the production pair config specifies fees",
+    "submit a real exchange order",
+    "persist to a real account or durable operational store",
+  ],
+  implementation: ["apps/harvester/test/scenarios/legacy-position-reducer/runtime-scenario.js"],
+  test: {
+    file: "apps/harvester/test/scenarios/legacy-position-reducer/runtime",
+    title: "executes the production-config BUY-fill to SELL submission through HSR",
+  },
+  status: "PARTIAL",
+  evidence: null,
+  executionStatus: "EXECUTABLE",
+  executable: true,
+  readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
+  inputSchema: (await import("../../scenarios/runtime-factory.js")).RUNTIME_FIXTURE.inputSchema,
+  input: RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT,
+  execution: { executorId: "recovery-seller.production-runtime" },
+})

@@ -1,3 +1,5 @@
+import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
+
 export const RUNTIME_FIXTURE = Object.freeze({
   name: "Validated Recovery Seller runtime scenario fixture",
   inputSchema: Object.freeze({
@@ -208,3 +210,65 @@ export const RUNTIME_SCENARIO_READINESS_REASONS = Object.freeze([
 ])
 
 
+
+
+// These inputs take every strategy-policy value from the real operator-maintained
+// pair configuration. TradingRules values below are deterministic offline market
+// metadata fixtures; they are not asserted to be a live exchange snapshot.
+function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quantityIncrement, minQuantity, pricePrecision, quantityPrecision, marketPrice }) {
+  const pair = legacyPositionReducerPairs[symbol]
+  if (!pair) {
+    throw new Error(`Missing operator-maintained LPR pair configuration for ${symbol}`)
+  }
+  return Object.freeze({
+    ...RUNTIME_FIXTURE.input,
+    marketPrice,
+    symbol,
+    baseAssetCode,
+    quoteAssetCode: "USDT",
+    venue: "binance",
+    initialBuyPrice: marketPrice,
+    quoteBalanceFree: "1000",
+    baseBalanceFree: "0",
+    priceIncrement,
+    quantityIncrement,
+    minQuantity,
+    minNotional: "5",
+    investment: pair.investment,
+    orderQuantity: pair.orderQuantity,
+    sellQuantity: pair.sellQuantity,
+    keepQuantity: RUNTIME_FIXTURE.input.keepQuantity,
+    minProfit: pair.minProfit,
+    priceStepPercent: pair.priceStepPercent,
+    makerPercent: pair.makerPercent,
+    takerPercent: pair.takerPercent,
+    thirdAssetFeeQuoteValue: "0",
+    pricePrecision,
+    quantityPrecision,
+    legacyInvested: pair.legacyPosition.invested,
+    legacyQuantity: pair.legacyPosition.quantity,
+    enableVolatilityProtection: pair.enableVolatilityProtection,
+  })
+}
+
+export const RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput({
+  symbol: "ARBUSDT",
+  baseAssetCode: "ARB",
+  marketPrice: "0.0986",
+  priceIncrement: "0.0001",
+  quantityIncrement: "0.1",
+  minQuantity: "0.1",
+  pricePrecision: 4,
+  quantityPrecision: 1,
+})
+
+export const RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput({
+  symbol: "LINEAUSDT",
+  baseAssetCode: "LINEA",
+  marketPrice: "0.001611",
+  priceIncrement: "0.000001",
+  quantityIncrement: "1",
+  minQuantity: "1",
+  pricePrecision: 6,
+  quantityPrecision: 0,
+})
