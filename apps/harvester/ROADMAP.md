@@ -555,7 +555,7 @@ RS-005-016-A covers the full configured BUY → SELL → next BUY lifecycle. New
 
 The current canonical LPR scenario tree contains 82 per-business-case `scenario.js` definitions and 82 sibling `execution.test.js` files. This is an inventory count, not a claim that every #1780 matrix requirement is VERIFIED. RS-001…RS-009 retain their documented PARTIAL/MISSING dispositions where source-to-assertion, production-composition, independent-oracle or interleaving evidence remains incomplete. RS-010 restart/replay and third-asset valuation remain explicitly unsupported/blocked. Keep #1780 synchronized and do not promote unrelated families from this incident's CI results.
 
-Initial test-first evidence: the Windows Scenario Runner on the pre-fix test head executed the full production-flow RS-005-016 case and failed because the BUY-fill event returned `submitted: undefined` at market 0.55 below the 0.5775 target. This is the expected RED for the production defect. Fresh exact-head workflows are required after the production correction and all scenario/documentation updates. No LIVE or TESTNET exchange order operations are authorized.
+Initial test-first evidence: the Windows Scenario Runner on the pre-fix test head executed the full production-flow RS-005-016 case and failed because the BUY-fill event returned `submitted: undefined` at market 0.55 below the 0.5775 target. This is the expected RED for the production defect. Final exact-head verification completed on `d4faa91d1e970890abbfd04424fb125a0af4dd44`: all six required workflows passed, including Harvester Targeted Tests and the Windows Scenario Runner. See the consolidated PR #2149 for the exact run links and results. No LIVE or TESTNET exchange order operations are authorized.
 
 ### Runtime SELL scenario correction — same consolidated PR #2149
 
@@ -578,5 +578,19 @@ This establishes scenario-to-domain traceability across RS-001…RS-009 and RS-R
 - The query is isolated from MongoDB and the account WebSocket snapshot. Configured symbol pages can be complete, but account-wide market history remains explicitly incomplete because symbol-scoped Binance history cannot prove the absence of delisted/unconfigured symbols. Closed markets retain realized PnL and fee history; successful/partial reads use a short cache that explicit refresh bypasses.
 - Missing history/accounting facts fail closed per market; missing prices leave valuation unavailable without fabricating a price. No exchange mutations are exposed.
 - No live Atlas connection was performed: without the user's runtime log/credentials, the actual account's DNS/auth/network/role failure cannot be claimed repaired. The new diagnostics expose the real cause on the next Harvester health read. Implementation and exact-head verification remain in progress in PR #2146 until required CI passes.
+
+
+
+### Final exact-head verification — consolidated PR #2149 (2026-12-15)
+
+- Final verified PR head: `d4faa91d1e970890abbfd04424fb125a0af4dd44`; synchronized with current `develop` (0 commits behind).
+- Harvester Targeted Tests: PASS, including the canonical RS-005-016 production user-data event flow, RS-RUNTIME-SELL-SUBMISSION-001 immediate SELL-on-fill and no-duplicate/no-reprice assertions, LPR registry validation, and Windows Scenario Runner.
+- Unit Tests: PASS; all workspace package tests and Dashboard production build passed. Read-only Binance TESTNET integration was skipped.
+- Test Coverage: PASS.
+- Repository Quality: PASS, including actionlint, workspace ESLint, strict changed-file ESLint and JavaScript syntax.
+- External Documentation Links: PASS.
+- Dependency Audit: PASS.
+- No LIVE/TESTNET order placement or cancellation was performed. The user retains PR merge authority.
+- This closes the current BUY-fill → profitable resting SELL incident in one review PR. The broader #1780 matrix remains PARTIAL/BLOCKED/UNSUPPORTED where independent oracles, full failure interleavings, snapshot freshness, trusted STOP resolution, restart/replay or third-asset valuation remain unproven. Do not promote those families from this incident's green CI.
 
 The existing ZRO SELL-planner transition boundary test was also corrected: it previously asserted WAIT and zero submissions at market 19.99 below a 20.00 profitable plan. It now proves the resting SELL is submitted at 20.00 below target, is eligible at exact equality, and follows the market at 20.01. This prevents the unit/integration test suite from continuing to encode the removed market-trigger policy.
