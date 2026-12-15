@@ -164,7 +164,7 @@ export class LedgerComponent implements OnInit, OnDestroy {
     return formatLedgerMoney(amount, assetCode);
   }
 
-  formatPositionValue(value: string): string {
+  formatPositionValue(value: string | null): string {
     return formatLedgerPositionValue(value);
   }
 
