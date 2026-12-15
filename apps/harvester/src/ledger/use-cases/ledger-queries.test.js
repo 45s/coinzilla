@@ -451,9 +451,10 @@ it("walks bounded Ledger error causes and aggregate causes without looping", () 
 })
 
 it("bounds retained Ledger failure log state", () => {
-  const failureLogState = new Map(
-    Array.from({ length: 1_001 }, (_, index) => [`failure-${index}`, {}]),
-  )
+  const failureLogState = new Map()
+  for (let index = 0; index < 1_001; index += 1) {
+    failureLogState.set(`failure-${index}`, {})
+  }
 
   pruneLedgerFailureLogState(failureLogState)
 
@@ -463,14 +464,17 @@ it("bounds retained Ledger failure log state", () => {
 })
 
 it("continues reading full Ledger execution pages before projecting a market", async () => {
-  const firstPage = Array.from({ length: 10_000 }, (_, index) => makeExecution({
-    tradeId: String(index + 1),
-    side: "BUY",
-    quantity: "1",
-    quoteQuantity: "10",
-    executedAt: index + 1,
-    commissionStatus: index === 0 ? "INVALID" : "COMPLETE",
-  }))
+  const firstPage = []
+  for (let index = 0; index < 10_000; index += 1) {
+    firstPage.push(makeExecution({
+      tradeId: String(index + 1),
+      side: "BUY",
+      quantity: "1",
+      quoteQuantity: "10",
+      executedAt: index + 1,
+      commissionStatus: index === 0 ? "INVALID" : "COMPLETE",
+    }))
+  }
   const secondPage = [
     makeExecution({
       tradeId: "10001",
@@ -525,7 +529,10 @@ it("keeps malformed market metadata unavailable without losing its market identi
 it("rejects invalid Ledger query configuration before reading executions", async () => {
   const repository = createExecutionRepository([])
   assert.throws(
-    () => createLedgerQueries({ executionRepository: repository, now: 1 }),
+    () => createLedgerQueries({
+      executionRepository: repository,
+      now: 1,
+    }),
     /Ledger query clock must be a function/,
   )
   const queries = createLedgerQueries({ executionRepository: repository })
@@ -534,11 +541,17 @@ it("rejects invalid Ledger query configuration before reading executions", async
     /Ledger snapshot requires configured account scopes/,
   )
   await assert.rejects(
-    queries.getSnapshot({ accounts: [account], historyLimit: 0 }),
+    queries.getSnapshot({
+      accounts: [account],
+      historyLimit: 0,
+    }),
     /Ledger history limit must be between 1 and 500/,
   )
   await assert.rejects(
-    queries.getSnapshot({ accounts: [account], historyLimit: 501 }),
+    queries.getSnapshot({
+      accounts: [account],
+      historyLimit: 501,
+    }),
     /Ledger history limit must be between 1 and 500/,
   )
 })
