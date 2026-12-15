@@ -351,7 +351,7 @@ describe('AppComponent', () => {
     window.localStorage.removeItem('coinzilla.dashboard.theme');
   });
 
-  it('defaults to Light and reads a previously saved theme during component initialization', () => {
+  it('defaults to Light and normalizes stored theme preferences', () => {
     window.localStorage.setItem('coinzilla.dashboard.theme', 'dark');
     expect(readSavedDashboardTheme(window.localStorage), 'A previously saved Dark palette must take precedence over the default.').toBe('dark');
     expect(readSavedDashboardTheme(undefined), 'A fresh Dashboard install must use the Light default.').toBe('light');
