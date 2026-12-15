@@ -112,6 +112,17 @@ Keep the three test layers separate; do not turn every assertion into a business
 
 Never place LPR scenario definitions in `test/application`, bootstrap tests, or runner infrastructure. Never move ordinary unit tests into the scenario inventory to inflate scenario counts. No LIVE/TESTNET broker mutations or credentials are permitted in any default test layer.
 
+### Production-config SELL scenarios — P0
+
+The runtime HSR suite includes two scenarios that import the actual operator-maintained `legacyPositionReducerPairs` instead of copying fee, investment, tranche, legacy-basis, or sell-slice settings into a synthetic configuration:
+
+| Market | Investment | BUY quantity | Legacy invested / quantity | SELL slice | Maker / taker | Precision |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| ARBUSDT | 100 | 100 | 231 / 400 | 1 | 0.1% / 0.1% | price 4, quantity 1 |
+| LINEAUSDT | 100 | 7,000 | 400 / 25,000 | 10 | 0.1% / 0.1% | price 6, quantity 0 |
+
+The canonical cases are `RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001` and `RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001`. Their scenario inputs derive strategy-policy values directly from `apps/harvester/legacy-position-reducer.js`; precision is aligned with `token-specification.json`. Tick/step/minimum TradingRules are deterministic offline fixture inputs, not a claim that the fixture is a live exchange-info snapshot. Each case executes through HSR and the production LPR runtime evaluator. Both remain PARTIAL until exact-head HSR and required CI pass and the resulting order price/quantity and independent assertions are reviewed.
+
 ## 3. Repository map: current files and planned files
 
 ### 3.1 Existing production source tree
