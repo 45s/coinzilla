@@ -191,6 +191,12 @@ describe('LedgerComponent', () => {
     expect(rendered).toContain('BUY executions');
     expect(rendered).toContain('SELL executions');
     expect(rendered).not.toContain('DEMO');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.ledger-page'), 'Ledger must retain its page root for compact layout rules.').not.toBeNull();
+    expect(root.querySelector('.storage-panel'), 'MongoDB diagnostics must remain available in the compact storage panel.').not.toBeNull();
+    expect(root.querySelector('.metrics-grid'), 'Execution summary metrics must remain visible in a compact row.').not.toBeNull();
+    expect(root.querySelector('.sync-panel'), 'Broker synchronization status must remain visible in its compact panel.').not.toBeNull();
+    expect(root.querySelector('.ledger-table'), 'The market accounting table must retain a stable compact table hook.').not.toBeNull();
   });
 
 
