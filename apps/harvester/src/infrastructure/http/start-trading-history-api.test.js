@@ -804,6 +804,8 @@ function createEmptyLedgerPersistence() {
       },
       async saveOrderCursor() {},
       async saveTradeCursor() {},
+      async beginHistoryReconciliation() {},
+      async markHistoryReconciled() {},
     },
   }
 }
