@@ -61,7 +61,7 @@ export class AppComponent {
     }),
   );
   readonly themeOptions = DASHBOARD_THEMES;
-  readonly theme = signal<DashboardTheme>('current');
+  readonly theme = signal<DashboardTheme>('light');
   readonly activePage = signal<DashboardPage>('overview');
   readonly activeSection = signal<DashboardSection>('overview');
   readonly activeLabel = computed(() => getDashboardActiveLabel({

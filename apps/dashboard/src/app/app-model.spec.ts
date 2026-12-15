@@ -9,6 +9,7 @@ import {
   getDashboardSectionNavigationItems,
   isDashboardPrimaryTabActive,
   isDashboardTheme,
+  readSavedDashboardTheme,
   selectDashboardSection,
 } from './app-model';
 
@@ -76,9 +77,26 @@ describe('Dashboard navigation policies', () => {
 
 describe('Dashboard theme policy', () => {
   it('validates only declared theme values', () => {
-    expect(DASHBOARD_THEMES).toHaveLength(9);
-    expect(isDashboardTheme('staradmin')).toBe(true);
-    expect(isDashboardTheme('system')).toBe(true);
-    expect(isDashboardTheme('unknown')).toBe(false);
+    expect(DASHBOARD_THEMES, 'the theme picker must expose only the canonical Light and Dark choices').toEqual([
+      { value: 'light', label: 'Light' },
+      { value: 'dark', label: 'Dark' },
+    ]);
+    expect(isDashboardTheme('light'), 'Light must be a supported dashboard theme').toBe(true);
+    expect(isDashboardTheme('dark'), 'Dark must be a supported dashboard theme').toBe(true);
+    expect(isDashboardTheme('staradmin'), 'legacy StarAdmin must no longer be selectable').toBe(false);
+    expect(isDashboardTheme('system'), 'OS-dependent System mode must no longer be selectable').toBe(false);
+    expect(isDashboardTheme('unknown'), 'unknown theme identifiers must be rejected').toBe(false);
+  });
+
+  it('defaults new, invalid and legacy saved preferences to light while preserving dark', () => {
+    expect(readSavedDashboardTheme(null), 'missing storage must use the Light default').toBe('light');
+    expect(readSavedDashboardTheme({ getItem: () => null }), 'a first visit must use Light').toBe('light');
+    expect(readSavedDashboardTheme({ getItem: () => 'dark' }), 'an explicit Dark preference must survive reload').toBe('dark');
+    expect(readSavedDashboardTheme({ getItem: () => 'staradmin' }), 'legacy StarAdmin preferences must fall back to Light').toBe('light');
+    expect(readSavedDashboardTheme({ getItem: () => 'system' }), 'legacy System preferences must fall back to Light').toBe('light');
+    expect(readSavedDashboardTheme({ getItem: () => 'unknown' }), 'invalid saved themes must fall back to Light').toBe('light');
+    expect(readSavedDashboardTheme({
+      getItem: () => { throw new Error('storage unavailable'); },
+    }), 'storage exceptions must not prevent the Light default').toBe('light');
   });
 });

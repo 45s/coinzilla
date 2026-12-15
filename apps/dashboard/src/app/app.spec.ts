@@ -324,7 +324,7 @@ describe('AppComponent', () => {
     fixture.destroy();
   });
 
-  it('offers the StarAdmin palette alongside existing themes and persists the selected theme', async () => {
+  it('offers only Light and Dark themes and persists the selected theme', async () => {
     window.localStorage.removeItem('coinzilla.dashboard.theme');
     await TestBed.configureTestingModule({
       imports: [AppComponent],
@@ -335,34 +335,32 @@ describe('AppComponent', () => {
     fixture.detectChanges();
 
     const select = fixture.nativeElement.querySelector('select[aria-label="Dashboard theme"]') as HTMLSelectElement;
-    expect(select.value, 'A new Dashboard installation must select StarAdmin automatically.').toBe('staradmin');
-    expect(document.documentElement.dataset['theme'], 'The root document must receive the selected StarAdmin palette.').toBe('staradmin');
-    expect(select.options.length, 'The theme picker must retain all existing themes and add StarAdmin.').toBe(9);
-    expect(Array.from(select.options).map((option) => option.value), 'All existing theme choices must remain available.').toEqual([
-      'staradmin', 'current', 'midnight', 'light', 'oled', 'green', 'arctic', 'warm', 'system',
-    ]);
+    expect(select.value, 'A new Dashboard installation must select Light automatically.').toBe('light');
+    expect(document.documentElement.dataset['theme'], 'The root document must receive the default Light palette.').toBe('light');
+    expect(select.options.length, 'The theme picker must expose exactly two canonical choices.').toBe(2);
+    expect(Array.from(select.options).map((option) => option.value), 'The only available theme choices must be Light and Dark.').toEqual(['light', 'dark']);
 
-    select.value = 'light';
+    select.value = 'dark';
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect(document.documentElement.dataset['theme'], 'Selecting a theme must update the active document palette.').toBe('light');
-    expect(window.localStorage.getItem('coinzilla.dashboard.theme'), 'The selected palette must persist across page reloads.').toBe('light');
+    expect(document.documentElement.dataset['theme'], 'Selecting Dark must update the active document palette.').toBe('dark');
+    expect(window.localStorage.getItem('coinzilla.dashboard.theme'), 'The selected Dark palette must persist across page reloads.').toBe('dark');
 
     fixture.destroy();
     window.localStorage.removeItem('coinzilla.dashboard.theme');
   });
 
-  it('defaults to StarAdmin and reads a previously saved theme during component initialization', () => {
-    window.localStorage.setItem('coinzilla.dashboard.theme', 'light');
-    expect(readSavedDashboardTheme(window.localStorage), 'A previously saved palette must take precedence over the default.').toBe('light');
-    expect(readSavedDashboardTheme(undefined), 'A fresh Dashboard install must use the new StarAdmin design.').toBe('staradmin');
+  it('defaults to Light and normalizes stored theme preferences', () => {
+    window.localStorage.setItem('coinzilla.dashboard.theme', 'dark');
+    expect(readSavedDashboardTheme(window.localStorage), 'A previously saved Dark palette must take precedence over the default.').toBe('dark');
+    expect(readSavedDashboardTheme(undefined), 'A fresh Dashboard install must use the Light default.').toBe('light');
     expect(readSavedDashboardTheme({
       getItem: () => 'not-a-theme',
-    }), 'An invalid saved theme must safely fall back to StarAdmin.').toBe('staradmin');
+    }), 'An invalid saved theme must safely fall back to Light.').toBe('light');
     expect(readSavedDashboardTheme({
       getItem: () => { throw new Error('storage unavailable'); },
-    }), 'Unavailable browser storage must safely fall back to StarAdmin.').toBe('staradmin');
+    }), 'Unavailable browser storage must safely fall back to Light.').toBe('light');
     window.localStorage.removeItem('coinzilla.dashboard.theme');
   });
 });

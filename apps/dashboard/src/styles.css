@@ -1,22 +1,29 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family: 'DM Sans', Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --line: #2a3545;
-  --muted: #748196;
-  --page-bg: #10151f;
-  --sidebar-bg: #111722;
-  --topbar-bg: rgba(16, 21, 31, 0.92);
-  --surface-bg: #151e2b;
-  --panel-bg: #111a27;
-  --raised-bg: #192230;
-  --control-bg: #151e2b;
-  --text: #e7edf5;
-  --text-soft: #c8d2df;
-  --accent: #65d6ad;
-  --accent-strong: #83e3c0;
+  --page-bg: #f3f4f6;
+  --sidebar-bg: #ffffff;
+  --topbar-bg: #ffffff;
+  --surface-bg: #ffffff;
+  --panel-bg: #ffffff;
+  --raised-bg: #f9fafb;
+  --control-bg: #ffffff;
+  --line: #d1d5db;
+  --border: var(--line);
+  --muted: #555d68;
+  --text: #111111;
+  --text-soft: #374151;
+  --accent: #0866cc;
+  --accent-strong: #064f9e;
+  --accent-blue: #0866cc;
+  --success: #008a36;
+  --danger: #d71920;
+  --warning: #8a6500;
+  --surface: var(--surface-bg);
+  --surface-raised: var(--raised-bg);
   background: var(--page-bg);
   color: var(--text);
 }
@@ -35,9 +42,7 @@ body {
   min-width: 360px;
   min-height: 100vh;
   margin: 0;
-  background:
-    radial-gradient(ellipse at 75% -20%, rgba(57, 89, 109, 0.12), transparent 48%),
-    var(--page-bg);
+  background: var(--page-bg);
   color: var(--text);
 }
 
@@ -56,370 +61,261 @@ a:focus-visible {
   background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
-/* Dashboard palettes. "current" intentionally keeps the original appearance. */
-html[data-theme="midnight"] {
-  color-scheme: dark;
-  --page-bg: #0b1220;
-  --sidebar-bg: #0e1727;
-  --topbar-bg: rgba(11, 18, 32, 0.94);
-  --surface-bg: #162338;
-  --panel-bg: #111d30;
-  --raised-bg: #1b2b43;
-  --control-bg: #162338;
-  --line: #2b3d56;
-  --muted: #8395ad;
-  --text: #eaf1fb;
-  --text-soft: #c5d2e4;
-  --accent: #72a7ff;
-  --accent-strong: #9bc1ff;
-}
-
+/* Two deliberately simple, high-contrast palettes. Light is the first-visit default. */
 html[data-theme="light"] {
   color-scheme: light;
-  --page-bg: #f4f6fa;
+  --page-bg: #f3f4f6;
   --sidebar-bg: #ffffff;
-  --topbar-bg: rgba(255, 255, 255, 0.94);
+  --topbar-bg: #ffffff;
   --surface-bg: #ffffff;
   --panel-bg: #ffffff;
-  --raised-bg: #f8fafc;
-  --control-bg: #f8fafc;
-  --line: #dce2eb;
-  --muted: #718096;
-  --text: #182335;
-  --text-soft: #35445a;
-  --accent: #2563eb;
-  --accent-strong: #1d4ed8;
+  --raised-bg: #f9fafb;
+  --control-bg: #ffffff;
+  --line: #d1d5db;
+  --muted: #555d68;
+  --text: #111111;
+  --text-soft: #374151;
+  --accent: #0866cc;
+  --accent-strong: #064f9e;
+  --accent-blue: #0866cc;
+  --success: #008a36;
+  --danger: #d71920;
+  --warning: #8a6500;
+  --surface: var(--surface-bg);
+  --surface-raised: var(--raised-bg);
+  --border: var(--line);
 }
 
-html[data-theme="oled"] {
+html[data-theme="dark"] {
   color-scheme: dark;
-  --page-bg: #030405;
-  --sidebar-bg: #050607;
-  --topbar-bg: rgba(3, 4, 5, 0.94);
-  --surface-bg: #0b0c10;
-  --panel-bg: #07080b;
-  --raised-bg: #111218;
-  --control-bg: #0b0c10;
-  --line: #24242e;
-  --muted: #858596;
-  --text: #f3f3fa;
-  --text-soft: #c8c8d7;
-  --accent: #00d6d6;
-  --accent-strong: #73ffff;
+  --page-bg: #080b10;
+  --sidebar-bg: #10151d;
+  --topbar-bg: #10151d;
+  --surface-bg: #151c26;
+  --panel-bg: #111923;
+  --raised-bg: #1a2430;
+  --control-bg: #151c26;
+  --line: #3c4653;
+  --muted: #a1a1aa;
+  --text: #ffffff;
+  --text-soft: #d1d5db;
+  --accent: #60a5fa;
+  --accent-strong: #93c5fd;
+  --accent-blue: #60a5fa;
+  --success: #4ade80;
+  --danger: #ff5b5b;
+  --warning: #facc15;
+  --surface: var(--surface-bg);
+  --surface-raised: var(--raised-bg);
+  --border: var(--line);
 }
 
-html[data-theme="green"] {
-  color-scheme: dark;
-  --page-bg: #08110d;
-  --sidebar-bg: #0a1510;
-  --topbar-bg: rgba(8, 17, 13, 0.94);
-  --surface-bg: #14251b;
-  --panel-bg: #0d1b13;
-  --raised-bg: #1b3426;
-  --control-bg: #14251b;
-  --line: #294636;
-  --muted: #7f9a89;
-  --text: #e5f4e9;
-  --text-soft: #bfd5c6;
-  --accent: #5ee6a8;
-  --accent-strong: #91f4c3;
-}
-
-html[data-theme="arctic"] {
-  color-scheme: dark;
-  --page-bg: #101b27;
-  --sidebar-bg: #132231;
-  --topbar-bg: rgba(16, 27, 39, 0.94);
-  --surface-bg: #203244;
-  --panel-bg: #172737;
-  --raised-bg: #293f53;
-  --control-bg: #203244;
-  --line: #344d63;
-  --muted: #9aafc1;
-  --text: #eff7fc;
-  --text-soft: #d0e0eb;
-  --accent: #79c8f2;
-  --accent-strong: #a7e0ff;
-}
-
-html[data-theme="warm"] {
-  color-scheme: dark;
-  --page-bg: #191714;
-  --sidebar-bg: #211f1c;
-  --topbar-bg: rgba(25, 23, 20, 0.94);
-  --surface-bg: #302c26;
-  --panel-bg: #25221e;
-  --raised-bg: #3b3731;
-  --control-bg: #302c26;
-  --line: #494238;
-  --muted: #a59a89;
-  --text: #f3eee5;
-  --text-soft: #d8cec0;
-  --accent: #d6a85c;
-  --accent-strong: #edc47e;
-}
-
-/* System mode follows the operating system without changing the saved choice. */
-html[data-theme="system"] {
-  color-scheme: dark;
-  --page-bg: #10151f;
-  --sidebar-bg: #111722;
-  --topbar-bg: rgba(16, 21, 31, 0.92);
-  --surface-bg: #151e2b;
-  --panel-bg: #111a27;
-  --raised-bg: #192230;
-  --control-bg: #151e2b;
-  --line: #2a3545;
-  --muted: #748196;
-  --text: #e7edf5;
-  --text-soft: #c8d2df;
-  --accent: #65d6ad;
-  --accent-strong: #83e3c0;
-}
-
-@media (prefers-color-scheme: light) {
-  html[data-theme="system"] {
-    color-scheme: light;
-    --page-bg: #f4f6fa;
-    --sidebar-bg: #ffffff;
-    --topbar-bg: rgba(255, 255, 255, 0.94);
-    --surface-bg: #ffffff;
-    --panel-bg: #ffffff;
-    --raised-bg: #f8fafc;
-    --control-bg: #f8fafc;
-    --line: #dce2eb;
-    --muted: #718096;
-    --text: #182335;
-    --text-soft: #35445a;
-    --accent: #2563eb;
-    --accent-strong: #1d4ed8;
-  }
-}
-
-/* Feature styles use these semantic aliases across every selectable palette. */
-html[data-theme]:not([data-theme="current"]):not([data-theme="staradmin"]) {
+html[data-theme] {
   --surface: var(--surface-bg);
   --surface-raised: var(--raised-bg);
   --border: var(--line);
 }
 
 /* Shared surfaces and typography use the selected palette across feature pages. */
-html[data-theme]:not([data-theme="current"]) .sidebar {
+html[data-theme] .sidebar {
   background: var(--sidebar-bg);
   border-color: var(--line);
 }
-html[data-theme]:not([data-theme="current"]) .topbar {
+html[data-theme] .topbar {
   background: var(--topbar-bg);
   border-color: var(--line);
 }
-html[data-theme]:not([data-theme="current"]) .main-panel,
-html[data-theme]:not([data-theme="current"]) .page-content {
+html[data-theme] .main-panel,
+html[data-theme] .page-content {
   color: var(--text);
 }
-html[data-theme]:not([data-theme="current"]) .breadcrumb strong,
-html[data-theme]:not([data-theme="current"]) .page-heading h1,
-html[data-theme]:not([data-theme="current"]) h1,
-html[data-theme]:not([data-theme="current"]) h2,
-html[data-theme]:not([data-theme="current"]) h3,
-html[data-theme]:not([data-theme="current"]) .metric-value,
-html[data-theme]:not([data-theme="current"]) .panel-heading h2,
-html[data-theme]:not([data-theme="current"]) .service-copy strong,
-html[data-theme]:not([data-theme="current"]) .market-cell,
-html[data-theme]:not([data-theme="current"]) .pair-symbol {
+html[data-theme] .breadcrumb strong,
+html[data-theme] .page-heading h1,
+html[data-theme] h1,
+html[data-theme] h2,
+html[data-theme] h3,
+html[data-theme] .metric-value,
+html[data-theme] .panel-heading h2,
+html[data-theme] .service-copy strong,
+html[data-theme] .market-cell,
+html[data-theme] .pair-symbol {
   color: var(--text);
 }
-html[data-theme]:not([data-theme="current"]) .metric-card,
-html[data-theme]:not([data-theme="current"]) .panel,
-html[data-theme]:not([data-theme="current"]) .connection-panel,
-html[data-theme]:not([data-theme="current"]) .filter-panel,
-html[data-theme]:not([data-theme="current"]) .records-panel,
-html[data-theme]:not([data-theme="current"]) .details-panel,
-html[data-theme]:not([data-theme="current"]) .state-panel,
-html[data-theme]:not([data-theme="current"]) .screener-table-panel,
-html[data-theme]:not([data-theme="current"]) .filter-workspace,
-html[data-theme]:not([data-theme="current"]) .label-manager,
-html[data-theme]:not([data-theme="current"]) .summary-strip,
-html[data-theme]:not([data-theme="current"]) .table-scroll,
-html[data-theme]:not([data-theme="current"]) .command-panel,
-html[data-theme]:not([data-theme="current"]) .snapshot-card,
-html[data-theme]:not([data-theme="current"]) .market-control-row,
-html[data-theme]:not([data-theme="current"]) .operator-connection {
+html[data-theme] .metric-card,
+html[data-theme] .panel,
+html[data-theme] .connection-panel,
+html[data-theme] .filter-panel,
+html[data-theme] .records-panel,
+html[data-theme] .details-panel,
+html[data-theme] .state-panel,
+html[data-theme] .screener-table-panel,
+html[data-theme] .filter-workspace,
+html[data-theme] .label-manager,
+html[data-theme] .summary-strip,
+html[data-theme] .table-scroll,
+html[data-theme] .command-panel,
+html[data-theme] .snapshot-card,
+html[data-theme] .market-control-row,
+html[data-theme] .operator-connection {
   border-color: var(--line);
   background: var(--panel-bg);
 }
-html[data-theme]:not([data-theme="current"]) .service-row,
-html[data-theme]:not([data-theme="current"]) td,
-html[data-theme]:not([data-theme="current"]) .pagination,
-html[data-theme]:not([data-theme="current"]) .table-footer {
+html[data-theme] .service-row,
+html[data-theme] td,
+html[data-theme] .pagination,
+html[data-theme] .table-footer {
   border-color: var(--line);
 }
-html[data-theme]:not([data-theme="current"]) .market-table th,
-html[data-theme]:not([data-theme="current"]) thead,
-html[data-theme]:not([data-theme="current"]) .details-grid div {
+html[data-theme] .market-table th,
+html[data-theme] thead,
+html[data-theme] .details-grid div {
   background: var(--surface-bg);
   color: var(--muted);
 }
-html[data-theme]:not([data-theme="current"]) .market-table td,
-html[data-theme]:not([data-theme="current"]) td,
-html[data-theme]:not([data-theme="current"]) .market-table .price-value,
-html[data-theme]:not([data-theme="current"]) .market-table .volume-value {
+html[data-theme] .market-table td,
+html[data-theme] td,
+html[data-theme] .market-table .price-value,
+html[data-theme] .market-table .volume-value {
   color: var(--text-soft);
 }
-html[data-theme]:not([data-theme="current"]) input:not([type="checkbox"]):not([type="color"]),
-html[data-theme]:not([data-theme="current"]) select,
-html[data-theme]:not([data-theme="current"]) textarea,
-html[data-theme]:not([data-theme="current"]) .market-label-options {
+html[data-theme] input:not([type="checkbox"]):not([type="color"]),
+html[data-theme] select,
+html[data-theme] textarea,
+html[data-theme] .market-label-options {
   border-color: var(--line);
   background: var(--control-bg);
   color: var(--text);
 }
-html[data-theme]:not([data-theme="current"]) .theme-picker select {
+html[data-theme] .theme-picker select {
   border-color: var(--line);
   background: var(--control-bg);
   color: var(--text);
 }
-html[data-theme]:not([data-theme="current"]) .page-description,
-html[data-theme]:not([data-theme="current"]) .connection-copy p,
-html[data-theme]:not([data-theme="current"]) .table-heading p,
-html[data-theme]:not([data-theme="current"]) .details-heading p,
-html[data-theme]:not([data-theme="current"]) .metric-label,
-html[data-theme]:not([data-theme="current"]) .breadcrumb,
-html[data-theme]:not([data-theme="current"]) .page-footer,
-html[data-theme]:not([data-theme="current"]) .workspace-label,
-html[data-theme]:not([data-theme="current"]) .sidebar-footer,
-html[data-theme]:not([data-theme="current"]) .sidebar-status small,
-html[data-theme]:not([data-theme="current"]) .page-heading p,
-html[data-theme]:not([data-theme="current"]) .muted-hint {
+html[data-theme] .page-description,
+html[data-theme] .connection-copy p,
+html[data-theme] .table-heading p,
+html[data-theme] .details-heading p,
+html[data-theme] .metric-label,
+html[data-theme] .breadcrumb,
+html[data-theme] .page-footer,
+html[data-theme] .workspace-label,
+html[data-theme] .sidebar-footer,
+html[data-theme] .sidebar-status small,
+html[data-theme] .page-heading p,
+html[data-theme] .muted-hint {
   color: var(--muted);
 }
-html[data-theme]:not([data-theme="current"]) .nav-item {
+html[data-theme] .nav-item {
   color: var(--text-soft);
 }
-html[data-theme]:not([data-theme="current"]) .nav-item.active {
+html[data-theme] .nav-item.active {
   border-color: color-mix(in srgb, var(--accent) 25%, transparent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent-strong);
 }
-html[data-theme]:not([data-theme="current"]) .nav-item.active .nav-icon,
-html[data-theme]:not([data-theme="current"]) .nav-icon,
-html[data-theme]:not([data-theme="current"]) .eyebrow,
-html[data-theme]:not([data-theme="current"]) .market-label-editor summary {
+html[data-theme] .nav-item.active .nav-icon,
+html[data-theme] .nav-icon,
+html[data-theme] .eyebrow,
+html[data-theme] .market-label-editor summary {
   color: var(--accent-strong);
 }
-html[data-theme]:not([data-theme="current"]) .refresh-button,
-html[data-theme]:not([data-theme="current"]) .details-button,
-html[data-theme]:not([data-theme="current"]) .preset-controls button,
-html[data-theme]:not([data-theme="current"]) .label-create button:not(.color-swatch),
-html[data-theme]:not([data-theme="current"]) .connection-controls button,
-html[data-theme]:not([data-theme="current"]) .apply-button {
+html[data-theme] .refresh-button,
+html[data-theme] .details-button,
+html[data-theme] .preset-controls button,
+html[data-theme] .label-create button:not(.color-swatch),
+html[data-theme] .connection-controls button,
+html[data-theme] .apply-button {
   border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
   background: color-mix(in srgb, var(--accent) 12%, var(--surface-bg));
   color: var(--accent-strong);
 }
-html[data-theme]:not([data-theme="current"]) .connection-controls button,
-html[data-theme]:not([data-theme="current"]) .apply-button {
+html[data-theme] .connection-controls button,
+html[data-theme] .apply-button {
   background: var(--accent);
   color: var(--page-bg);
 }
-html[data-theme]:not([data-theme="current"]) .source-banner,
-html[data-theme]:not([data-theme="current"]) .sidebar-status {
+html[data-theme] .source-banner,
+html[data-theme] .sidebar-status {
   border-color: var(--line);
   background: var(--surface-bg);
   color: var(--text-soft);
 }
-html[data-theme]:not([data-theme="current"]) .source-banner strong {
+html[data-theme] .source-banner strong {
   color: var(--text);
 }
-html[data-theme]:not([data-theme="current"]) .snapshot-card pre {
+html[data-theme] .snapshot-card pre {
   background: var(--page-bg);
   color: var(--text-soft);
 }
-html[data-theme]:not([data-theme="current"]) .search-control,
-html[data-theme]:not([data-theme="current"]) .range-filters input,
-html[data-theme]:not([data-theme="current"]) .preset-controls input,
-html[data-theme]:not([data-theme="current"]) .preset-controls select,
-html[data-theme]:not([data-theme="current"]) .label-filter select,
-html[data-theme]:not([data-theme="current"]) .label-create input:not([type="color"]) {
+html[data-theme] .search-control,
+html[data-theme] .range-filters input,
+html[data-theme] .preset-controls input,
+html[data-theme] .preset-controls select,
+html[data-theme] .label-filter select,
+html[data-theme] .label-create input:not([type="color"]) {
   border-color: var(--line);
   background: var(--control-bg);
   color: var(--text);
 }
-html[data-theme]:not([data-theme="current"]) .search-control input {
+html[data-theme] .search-control input {
   background: transparent;
   color: var(--text);
 }
-html[data-theme]:not([data-theme="current"]) .market-table tbody tr:hover {
+html[data-theme] .market-table tbody tr:hover {
   background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
-html[data-theme]:not([data-theme="current"]) .chart-grid {
+html[data-theme] .chart-grid {
   stroke: var(--line);
 }
-html[data-theme]:not([data-theme="current"]) .chart-line,
-html[data-theme]:not([data-theme="current"]) .chart-point,
-html[data-theme]:not([data-theme="current"]) .metric-change.positive {
+html[data-theme] .chart-line,
+html[data-theme] .chart-point,
+html[data-theme] .metric-change.positive {
   stroke: var(--accent);
   color: var(--accent-strong);
 }
-html[data-theme]:not([data-theme="current"]) .chart-point {
+html[data-theme] .chart-point {
   fill: var(--page-bg);
 }
-html[data-theme]:not([data-theme="current"]) .chart-summary strong {
+html[data-theme] .chart-summary strong {
   color: var(--text);
 }
-html[data-theme]:not([data-theme="current"]) .chart-summary > span,
-html[data-theme]:not([data-theme="current"]) .pnl-value,
-html[data-theme]:not([data-theme="current"]) .pnl-change,
-html[data-theme]:not([data-theme="current"]) .side-pill,
-html[data-theme]:not([data-theme="current"]) .side-tag {
+html[data-theme] .chart-summary > span,
+html[data-theme] .pnl-value,
+html[data-theme] .pnl-change,
+html[data-theme] .side-pill,
+html[data-theme] .side-tag {
   color: var(--accent-strong);
 }
-html[data-theme]:not([data-theme="current"]) .details-grid {
+html[data-theme] .details-grid {
   border-color: var(--line);
   background: var(--line);
 }
-html[data-theme]:not([data-theme="current"]) .details-grid dd {
+html[data-theme] .details-grid dd {
   color: var(--text-soft);
 }
-html[data-theme]:not([data-theme="current"]) .favorite-row {
+html[data-theme] .favorite-row {
   background: color-mix(in srgb, #e6bb65 4%, transparent);
 }
-html[data-theme]:not([data-theme="current"]) .theme-picker select {
+html[data-theme] .theme-picker select {
   max-width: 174px;
 }
 
 @media (max-width: 760px) {
-  html[data-theme]:not([data-theme="current"]) .theme-picker select {
+  html[data-theme] .theme-picker select {
     max-width: 122px;
   }
 }
 
-@media (prefers-color-scheme: light) {
-  html[data-theme="system"] .metric-card,
-  html[data-theme="system"] .panel,
-  html[data-theme="system"] .connection-panel,
-  html[data-theme="system"] .filter-panel,
-  html[data-theme="system"] .records-panel,
-  html[data-theme="system"] .details-panel,
-  html[data-theme="system"] .state-panel,
-  html[data-theme="system"] .screener-table-panel,
-  html[data-theme="system"] .filter-workspace,
-  html[data-theme="system"] .label-manager,
-  html[data-theme="system"] .command-panel,
-  html[data-theme="system"] .snapshot-card,
-  html[data-theme="system"] .market-control-row,
-  html[data-theme="system"] .operator-connection {
-    background: var(--panel-bg);
-    border-color: var(--line);
-  }
-}
 
+html[data-theme] .pnl-value.positive,
+html[data-theme] .pnl-change.positive,
+html[data-theme] .pnl-value.pnl-positive,
+html[data-theme] .pnl-change.pnl-positive { color: var(--success); }
+html[data-theme] .pnl-value.negative,
+html[data-theme] .pnl-change.negative,
+html[data-theme] .pnl-value.pnl-negative,
+html[data-theme] .pnl-change.pnl-negative { color: var(--danger); }
 
-/* Keep the original theme's focus and selection treatment unchanged. */
-html[data-theme="current"] button:focus-visible,
-html[data-theme="current"] a:focus-visible {
-  outline-color: #76dfbd;
-}
-
-html[data-theme="current"] ::selection {
-  background: rgba(101, 214, 173, 0.28);
-}
+html[data-theme] .ledger-page thead { background: var(--raised-bg); }
+html[data-theme] .ledger-page th { border-bottom: 1px solid var(--line); color: var(--muted); }
+html[data-theme] .ledger-page td { border-top-color: var(--line); color: var(--text-soft); }

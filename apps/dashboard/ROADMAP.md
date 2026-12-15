@@ -1,10 +1,12 @@
 # Dashboard application roadmap
 
 **Owner:** Dashboard application
-**Last reviewed:** 2026-12-14
+**Last reviewed:** 2026-12-15
 **Tracking:** [Issue #1623](https://github.com/45s/coinzilla/issues/1623)
 
 ## Active priorities
+
+- **High-contrast dashboard themes:** [#2154](https://github.com/45s/coinzilla/issues/2154) / [PR #2155](https://github.com/45s/coinzilla/pull/2155) replaces legacy palette variants with simple Light (default) and Dark themes using neutral surfaces and consistent semantic status colors. Ledger receives matching readable table, panel and status styling.
 
 - **Persisted trading-history workspace usability:** [#2134](https://github.com/45s/coinzilla/issues/2134) / [PR #2135](https://github.com/45s/coinzilla/pull/2135) keeps the horizontal workspace navigation sticky and improves persisted Fills/Commissions references and HTTP 503 diagnostics. Follow-up [#2136](https://github.com/45s/coinzilla/issues/2136) / [PR #2137](https://github.com/45s/coinzilla/pull/2137) fixes nested vertical scrollbars and sticky-navigation hit testing. Harvester persistence recovery remains independently tracked in [#1854](https://github.com/45s/coinzilla/issues/1854); Dashboard does not fabricate records or change backend persistence.
 

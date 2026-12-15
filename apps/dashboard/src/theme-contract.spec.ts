@@ -2,41 +2,49 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const dashboardStyles = readFileSync('src/styles.css', 'utf8');
+const ledgerStyles = readFileSync('src/app/features/ledger/page.css', 'utf8');
+const dashboardHtml = readFileSync('src/index.html', 'utf8');
 
 describe('dashboard theme surface contract', () => {
-  it('maps feature surface aliases to the active palette tokens', () => {
-    const aliases = dashboardStyles.match(
-      /html\[data-theme\]:not\(\[data-theme="current"\]\):not\(\[data-theme="staradmin"\]\)\s*\{([^}]*)\}/,
-    )?.[1];
-
-    expect(aliases).toContain('--surface: var(--surface-bg);');
-    expect(aliases).toContain('--surface-raised: var(--raised-bg);');
-    expect(aliases).toContain('--border: var(--line);');
+  it('defines only the simple light and dark theme selectors', () => {
+    expect(dashboardStyles, 'the shared stylesheet must define the Light palette').toContain('html[data-theme="light"]');
+    expect(dashboardStyles, 'the shared stylesheet must define the Dark palette').toContain('html[data-theme="dark"]');
+    for (const legacyTheme of ['staradmin', 'current', 'midnight', 'oled', 'green', 'arctic', 'warm', 'system']) {
+      expect(dashboardStyles, `legacy theme ${legacyTheme} must not remain selectable in the shared stylesheet`)
+        .not.toContain(`data-theme="${legacyTheme}"`);
+    }
   });
 
-  it('keeps System feature surfaces aligned with both OS color schemes', () => {
-    const darkSystem = dashboardStyles.match(
-      /html\[data-theme="system"\]\s*\{([^}]*)\}/,
-    )?.[1];
-    const lightSystem = dashboardStyles.match(
-      /@media\s*\(prefers-color-scheme:\s*light\)\s*\{\s*html\[data-theme="system"\]\s*\{([^}]*)\}/,
-    )?.[1];
-
-    expect(darkSystem).toContain('--panel-bg: #111a27;');
-    expect(darkSystem).toContain('color-scheme: dark;');
-    expect(lightSystem).toContain('--panel-bg: #ffffff;');
-    expect(lightSystem).toContain('--text: #182335;');
-    expect(lightSystem).toContain('color-scheme: light;');
+  it('sets Light before Angular starts to avoid a first-paint theme flash', () => {
+    expect(dashboardHtml, 'the initial document must render with the Light default before app startup').toContain('<html lang="en" data-theme="light">');
   });
 
-  it('keeps native select controls readable in the selected palette', () => {
-    expect(dashboardStyles).toContain('html[data-theme]:not([data-theme="current"]) select,');
-    expect(dashboardStyles).toContain('background: var(--control-bg);');
-    expect(dashboardStyles).toContain('color: var(--text);');
+  it('uses white, black and grey neutral surfaces with high-contrast theme text', () => {
+    const lightPalette = dashboardStyles.match(/html\[data-theme="light"\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    const darkPalette = dashboardStyles.match(/html\[data-theme="dark"\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(lightPalette, 'Light must use a white card surface').toContain('--surface-bg: #ffffff;');
+    expect(lightPalette, 'Light must use black primary text').toContain('--text: #111111;');
+    expect(lightPalette, 'Light must use a grey page canvas').toContain('--page-bg: #f3f4f6;');
+    expect(darkPalette, 'Dark must use a near-black page canvas').toContain('--page-bg: #080b10;');
+    expect(darkPalette, 'Dark must use white primary text').toContain('--text: #ffffff;');
+    expect(darkPalette, 'Dark must use charcoal card surfaces').toContain('--surface-bg: #151c26;');
   });
 
-  it('applies shared panel surfaces to GitHub PR summaries and tables', () => {
-    expect(dashboardStyles).toContain('html[data-theme]:not([data-theme="current"]) .summary-strip');
-    expect(dashboardStyles).toContain('html[data-theme]:not([data-theme="current"]) .table-scroll');
+  it('uses explicit semantic colors for status and interaction', () => {
+    expect(dashboardStyles, 'success and profit must use green').toContain('--success: #008a36;');
+    expect(dashboardStyles, 'failure and loss must use red').toContain('--danger: #d71920;');
+    expect(dashboardStyles, 'warnings and pending states must use yellow').toContain('--warning: #8a6500;');
+    expect(dashboardStyles, 'navigation and primary actions must use blue').toContain('--accent-blue: #0866cc;');
+    expect(dashboardStyles, 'secondary text and separators must use grey tokens').toContain('--muted: #555d68;');
+  });
+
+  it('keeps Ledger status and profit/loss colors semantic and theme-aware', () => {
+    expect(ledgerStyles, 'positive Ledger values must use the semantic success token').toContain('var(--success)');
+    expect(ledgerStyles, 'negative Ledger values must use the semantic danger token').toContain('var(--danger)');
+    expect(ledgerStyles, 'pending Ledger states must use the semantic warning token').toContain('var(--warning)');
+    expect(ledgerStyles, 'Ledger separators must use the selected theme border token').toContain('var(--line)');
+    expect(dashboardStyles, 'Ledger table headings must use a distinct raised surface in both themes').toContain('html[data-theme] .ledger-page thead { background: var(--raised-bg); }');
+    expect(ledgerStyles, 'Ledger must not retain the former low-contrast green').not.toContain('#65d6ad');
+    expect(ledgerStyles, 'Ledger must not retain the former low-contrast red').not.toContain('#e59a9a');
   });
 });
