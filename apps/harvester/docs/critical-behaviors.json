@@ -444,6 +444,11 @@
           "path": "src/shared/application/create-recovery-sell-cancellation-workflow.test.js",
           "name": "does not preserve UNKNOWN SELL coverage when canonical fill reconciliation fails",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/fetch-account-trade-history.test.js",
+          "name": "fails closed while preserving the original broker error code and cause",
+          "kind": "failure"
         }
       ],
       "invariants": [
