@@ -31,7 +31,10 @@ function evaluateSellDecisionInput(input) {
   )
 }
 
-function createSellDecisionAssertion({ actual, expected }) {
+function createSellDecisionAssertion({
+    actual,
+    expected,
+  }) {
   return Object.freeze({
     name: "production SELL decision, fee reserve and exchange readiness match the canonical scenario oracle",
     passed: isDeepStrictEqual(actual, expected),
@@ -40,7 +43,11 @@ function createSellDecisionAssertion({ actual, expected }) {
   })
 }
 
-function createSellDecisionTrace({ definition, actual, assertion }) {
+function createSellDecisionTrace({
+      definition,
+      actual,
+      assertion,
+    }) {
   return Object.freeze([
     Object.freeze({
       id: "input-1",
@@ -78,7 +85,9 @@ async function executeSellDecisionScenario({
   const sellDecisionInputs = sellDecisionCases ?? [definition.given.sellDecisionInput]
   const evaluatedCases = sellDecisionInputs.map(evaluateSellDecisionInput)
   const actual = sellDecisionCases
-    ? Object.freeze({ cases: Object.freeze(evaluatedCases) })
+    ? Object.freeze({
+      cases: Object.freeze(evaluatedCases),
+    })
     : evaluatedCases[0]
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
