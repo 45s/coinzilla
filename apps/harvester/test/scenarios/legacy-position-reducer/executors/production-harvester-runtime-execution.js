@@ -825,10 +825,9 @@ async function submitRecoverySell({ scenarioContext }) {
       `The BUY-fill event must create exactly one recovery SELL submission; observed ${sellSubmissionsAtBuyFill.length}.`,
     )
   }
-  scenarioContext.sellSubmittedByBuyFillEvent = true
-  scenarioContext.sellOrderIdentityAtBuyFill = sellOrderAtBuyFill.clientOrderId
-  scenarioContext.sellLimitPriceAtBuyFill = sellOrderAtBuyFill.limitPrice.amount
-  scenarioContext.sellSubmissionCountAtBuyFill = sellSubmissionsAtBuyFill.length
+  const sellOrderIdentityAtBuyFill = sellOrderAtBuyFill.clientOrderId
+  const sellLimitPriceAtBuyFill = sellOrderAtBuyFill.limitPrice.amount
+  const sellSubmissionCountAtBuyFill = sellSubmissionsAtBuyFill.length
 
   // A later market tick is deliberately sent only after the resting SELL exists.
   // It must neither create a duplicate SELL nor reprice the reserved order.
@@ -856,10 +855,9 @@ async function submitRecoverySell({ scenarioContext }) {
   const sameLimitPrice = sellOrderAfterMarketTick?.limitPrice.amount ===
     sellOrderAtBuyFill.limitPrice.amount
   const oneSellSubmissionRemains = sellSubmissionCountAfterMarketTick === 1
-  scenarioContext.sellRemainedSingleAndUnrepricedAfterMarketTick =
+  const sellRemainedSingleAndUnrepricedAfterMarketTick =
     sameOrderIdentity && sameLimitPrice && oneSellSubmissionRemains
-  scenarioContext.sellSubmissionCountAfterMarketTick = sellSubmissionCountAfterMarketTick
-  if (!scenarioContext.sellRemainedSingleAndUnrepricedAfterMarketTick) {
+  if (!sellRemainedSingleAndUnrepricedAfterMarketTick) {
     throw new Error(
       `A later market tick must not duplicate or reprice the already-reserved recovery SELL. ${JSON.stringify({
         marketResult,
@@ -876,7 +874,15 @@ async function submitRecoverySell({ scenarioContext }) {
       })}`,
     )
   }
-  return sellOrderAtBuyFill
+  return Object.freeze({
+    sellOrder: sellOrderAtBuyFill,
+    sellSubmittedByBuyFillEvent: true,
+    sellRemainedSingleAndUnrepricedAfterMarketTick,
+    sellOrderIdentityAtBuyFill,
+    sellLimitPriceAtBuyFill,
+    sellSubmissionCountAtBuyFill,
+    sellSubmissionCountAfterMarketTick,
+  })
 }
 
 function createAssertion({ name, actual, expected }) {
@@ -888,7 +894,7 @@ function createAssertion({ name, actual, expected }) {
   })
 }
 
-function collectSellEvidence({ scenarioContext }) {
+function collectSellEvidence({ scenarioContext, sellProgress }) {
   const records = scenarioContext.store.getRecords()
   const sellIntent = records.find((record) =>
     record.factType === "ORDER_SUBMISSION_INTENT" &&
@@ -915,12 +921,13 @@ function collectSellEvidence({ scenarioContext }) {
     submissionCount: scenarioContext.submissions.length,
     buySubmissionCount: buySubmissionAttempts.length,
     sellSubmissionCount: sellSubmissionAttempts.length,
-    sellSubmittedByBuyFillEvent: scenarioContext.sellSubmittedByBuyFillEvent === true,
+    sellSubmittedByBuyFillEvent: sellProgress.sellSubmittedByBuyFillEvent,
     sellRemainedSingleAndUnrepricedAfterMarketTick:
-      scenarioContext.sellRemainedSingleAndUnrepricedAfterMarketTick === true,
-    sellLimitPriceAtBuyFill: scenarioContext.sellLimitPriceAtBuyFill ?? null,
-    sellSubmissionCountAtBuyFill: scenarioContext.sellSubmissionCountAtBuyFill ?? null,
-    sellSubmissionCountAfterMarketTick: scenarioContext.sellSubmissionCountAfterMarketTick ?? null,
+      sellProgress.sellRemainedSingleAndUnrepricedAfterMarketTick,
+    sellLimitPriceAtBuyFill: sellProgress.sellLimitPriceAtBuyFill,
+    sellOrderIdentityAtBuyFill: sellProgress.sellOrderIdentityAtBuyFill,
+    sellSubmissionCountAtBuyFill: sellProgress.sellSubmissionCountAtBuyFill,
+    sellSubmissionCountAfterMarketTick: sellProgress.sellSubmissionCountAfterMarketTick,
     brokerBoundaryOperations: scenarioContext.brokerBoundaryTrace.map((entry) => entry.operation),
     blockedBrokerOperations: scenarioContext.getBlockedBrokerOperations(),
   }
@@ -1265,11 +1272,13 @@ export async function executeLegacyPositionReducerHarvesterScenario({
     buyOrder,
   })
   const buyFill = buyFillResult.fill
-  const sellOrder = await submitRecoverySell({
+  const sellProgress = await submitRecoverySell({
     scenarioContext,
   })
+  const sellOrder = sellProgress.sellOrder
   const evidence = collectSellEvidence({
     scenarioContext,
+    sellProgress,
   })
   return createLegacyPositionReducerScenarioResult({
     definition,
