@@ -61,7 +61,8 @@
     "src/strategies/legacy-position-reducer/",
     "src/shared/domain/orders/strategy-submission-ownership.js",
     "src/shared/domain/",
-    "src/ledger/use-cases/"
+    "src/ledger/use-cases/",
+    "src/ledger/infrastructure/logging/"
   ],
   "behaviors": [
     {
@@ -5159,11 +5160,16 @@
       "invariants": [
         "Broker execution identity is scoped by environment, provider instance and account.",
         "Repeated identical execution history is idempotent and conflicting immutable facts are rejected.",
-        "Market summaries and active positions are derived from persisted canonical executions; unknown commission accounting remains unavailable rather than being treated as zero."
+        "Market summaries and active positions are derived from persisted canonical executions; unknown commission accounting remains unavailable rather than being treated as zero.",
+        "Intermediate progress snapshots are observational and cannot abort canonical broker-history retrieval; final synchronization-status persistence remains required.",
+        "Binance Spot position reporting exposes cumulative gross BUY and SELL quantities separately from fee-adjusted remaining inventory.",
+        "Operator console summaries preserve the offending trade, side and exact inventory debit/remaining facts for market-accounting failures, plus failed markets and safe provider cause codes for synchronization failures."
       ],
       "sourceModules": [
         "src/ledger/use-cases/synchronize-ledger.js",
         "src/ledger/use-cases/ledger-queries.js",
+        "src/ledger/use-cases/get-exchange-account-positions.js",
+        "src/ledger/infrastructure/logging/create-ledger-console-presentation.js",
         "src/use-cases/synchronize-account-history/sync-acc-history.js",
         "src/use-cases/synchronize-account-history/sync-orders.js",
         "src/use-cases/synchronize-account-history/sync-fills.js",
@@ -5199,6 +5205,31 @@
           "path": "src/ledger/use-cases/synchronize-ledger.test.js",
           "name": "persists per-market progress and preserves the last successful synchronization timestamp",
           "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "does not abort broker-history synchronization when a progress-status write fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/logging/create-ledger-console-presentation.test.js",
+          "name": "shows the offending execution and exact inventory facts for Ledger accounting failures",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/logging/create-ledger-console-presentation.test.js",
+          "name": "shows failed markets and safe provider causes for Ledger history synchronization failures",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/use-cases/get-exchange-account-positions.test.js",
+          "name": "reports gross bought and sold base quantities separately from remaining inventory",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "continues scanning later markets after a progress-status write fails in the real history synchronizer",
+          "kind": "failure"
         },
         {
           "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
@@ -8868,6 +8899,15 @@
     },
     {
       "path": "src/ledger/use-cases/get-exchange-account-positions.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/logging/create-ledger-console-presentation.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

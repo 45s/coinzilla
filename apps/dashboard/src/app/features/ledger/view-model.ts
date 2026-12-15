@@ -48,6 +48,13 @@ export function formatLedgerEnvironment(environment: LedgerEnvironment): string 
   return environment === 'live' ? 'LIVE' : 'TESTNET';
 }
 
+export function formatLedgerBroker(providerType: string): string {
+  const normalized = providerType.trim().toLowerCase();
+  if (normalized === 'binance') return 'Binance';
+  if (normalized === 'bitunix') return 'Bitunix';
+  return providerType;
+}
+
 export function formatLedgerSyncStatus(
   status: LedgerSyncRunStatus['status'] | LedgerSyncStartResult['status'] | null,
 ): string {
