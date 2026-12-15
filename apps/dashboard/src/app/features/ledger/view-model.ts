@@ -16,7 +16,7 @@ export function formatLedgerMoney(amount: string | null, assetCode?: string): st
  * Non-zero values below the display precision remain visibly non-zero.
  */
 export function formatLedgerPositionValue(value: string): string {
-  const match = /^([+-]?)(\\d+)(?:\\.(\\d*))?$/.exec(value);
+  const match = /^([+-]?)(\d+)(?:\\.(\d*))?$/.exec(value);
   if (!match) return value;
 
   const [, sign, integerPart, fractionalPart = ''] = match;
