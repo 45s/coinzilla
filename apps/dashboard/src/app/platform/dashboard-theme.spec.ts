@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createBrowserDashboardThemePort } from './dashboard-theme';
+import type { DashboardTheme } from '../app-model';
 
 describe('createBrowserDashboardThemePort', () => {
   it('reads, applies, and persists the selected dashboard theme', () => {
@@ -15,8 +16,8 @@ describe('createBrowserDashboardThemePort', () => {
     const theme = createBrowserDashboardThemePort(document);
 
     expect(theme.readSavedTheme()).toBe('light');
-    theme.apply('dark');
-    theme.save('dark');
+    theme.apply('dark' as DashboardTheme);
+    theme.save('dark' as DashboardTheme);
 
     expect(document.documentElement.dataset['theme']).toBe('dark');
     expect(storage.setItem).toHaveBeenCalledWith('coinzilla.dashboard.theme', 'dark');
