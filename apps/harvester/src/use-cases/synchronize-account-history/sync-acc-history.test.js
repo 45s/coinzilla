@@ -237,9 +237,16 @@ test("reconciles an existing legacy Ledger non-destructively from the oldest ava
   })
   const preservedExecution = { fill: { fillId: "pre-existing-execution" } }
   repositories.fills.push(preservedExecution)
-  const calls = { orders: [], fills: [] }
+  const calls = {
+    orders: [],
+    fills: [],
+  }
   const broker = createPagedBroker({
-    orders: [createOrder({ orderId: "10" })],
+    orders: [
+      createOrder({
+        orderId: "10",
+      }),
+    ],
     fills: [createFill({ tradeId: "1", orderId: "10" })],
     calls,
   })
@@ -274,9 +281,16 @@ test("fails closed when the saved ORDER_ID anchor is absent from broker history"
     lastExecutedAt: 200,
     reconciliationVersion: 1,
   })
-  const calls = { orders: [], fills: [] }
+  const calls = {
+    orders: [],
+    fills: [],
+  }
   const broker = createPagedBroker({
-    orders: [createOrder({ orderId: "11" })],
+    orders: [
+      createOrder({
+        orderId: "11",
+      }),
+    ],
     fills: [createFill({ tradeId: "51", orderId: "11" })],
     calls,
   })
@@ -322,8 +336,14 @@ test("reconciles executions by re-reading the saved order anchor instead of skip
       createOrder({ orderId: "11" }),
     ],
     fills: [
-      createFill({ tradeId: "1", orderId: "10" }),
-      createFill({ tradeId: "2", orderId: "11" }),
+      createFill({
+        tradeId: "1",
+        orderId: "10",
+      }),
+      createFill({
+        tradeId: "2",
+        orderId: "11",
+      }),
     ],
     calls,
   })
@@ -1065,7 +1085,10 @@ function createMarketFailureBroker({ calls, orderFailure, tradeFailure }) {
       const orderMarket = symbol === "BTCUSDT" ? market : new Market({
         venue: "binance",
         symbol,
-        baseAsset: new Asset({ id: "eth", code: "ETH" }),
+        baseAsset: new Asset({
+          id: "eth",
+          code: "ETH",
+        }),
         quoteAsset,
       })
       return {
