@@ -17,7 +17,7 @@ test("RS-004-016: zero versus nonzero makerPercent selects LIMIT_MAKER versus LI
   )
   assert.deepEqual(
     result.output.output,
-    scenario.then,
+    scenario.then.cases,
     "HSR must compare the production SELL decision and exact plan with the independently authored Then oracle.",
   )
   assert.equal(
