@@ -11,6 +11,7 @@ import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-n
 
 const SCENARIO_RUN_STATUS_POLL_INTERVAL_MS = 20
 const SCENARIO_RUN_STATUS_POLL_ATTEMPTS = 500
+const MAX_STORED_SCENARIO_RUNS = 100
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getLegacyPositionReducerRunnerCatalog } from "../../../test/scenarios/legacy-position-reducer/runner-adapter.js"
 import { legacyPositionReducerScenarioRegistry } from "../../../test/scenarios/legacy-position-reducer/registry/index.js"
@@ -565,12 +566,13 @@ async function assertWindowsScenarioRunHistory({ apiBase, completedRuns }) {
   assert.equal(historyResponse.status, 200,
     "The Dashboard history endpoint must return completed Windows simulation runs.")
   const historyEnvelope = await historyResponse.json()
-  assert.equal(historyEnvelope.data.length, completedRuns.length,
-    "Every completed Windows scenario path must appear in authoritative run history.")
+  const expectedRetainedRuns = completedRuns.slice(-MAX_STORED_SCENARIO_RUNS)
+  assert.equal(historyEnvelope.data.length, expectedRetainedRuns.length,
+    "Bounded Scenario Runner history must retain the newest 100 completed Windows runs.")
   assert.deepEqual(
     historyEnvelope.data.map((run) => run.runId).sort(),
-    completedRuns.map((run) => run.runId).sort(),
-    "Run history must contain the exact completed scenario run identities.",
+    expectedRetainedRuns.map((run) => run.runId).sort(),
+    "Run history must contain the exact newest retained scenario run identities.",
   )
 }
 

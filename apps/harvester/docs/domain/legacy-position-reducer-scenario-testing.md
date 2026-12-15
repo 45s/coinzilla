@@ -2282,7 +2282,6 @@ The mapping is intentionally many-to-many where one behavior needs both a domain
 | K.07 | `RS-010-006` |
 | K.08 | `RS-010-007` |
 
-
 ### RS-004 profitability and SELL-policy scenario mapping — 2026-12-15
 
 Canonical HSR definitions and paired `execution.test.js` files now exist for `RS-004-001` through `RS-004-011` and `RS-004-013` through `RS-004-020`. The new cases independently assert recovery threshold equality/below/above, legacy break-even/below/above, combined-cycle non-subsidy, third/quote/base fee assets, maker/taker fee reserve, `LIMIT_MAKER` versus `LIMIT`, tick/step rounding, fail-closed fee/filter metadata, absence of SELL intent on blocked gates, and the complete exact SELL plan.
@@ -3011,3 +3010,8 @@ The consolidated PR #2149 fills those mappings:
 - All 15 RS-RUNTIME scenarios and all 9 runtime graph scenarios now declare their applicable domain rule, decision, state, transition and invariant mappings.
 
 This is coverage traceability, not a blanket VERIFIED claim. The 102 scenario definitions and their 102 execution tests must still prove each mapped contract with independent expected values and production composition where required. Scenarios marked PARTIAL/BLOCKED/UNSUPPORTED retain those statuses until the exact evidence in #1780 is satisfied. In particular, do not infer that a rule is tested merely because it appears in a `covers` array.
+
+
+### Windows Scenario Runner bounded history acceptance — 2026-12-15
+
+The Windows local API acceptance executes every executable LPR scenario and asserts each returned run completes with its scenario assertions. The Scenario Runner intentionally retains at most 100 terminal run records; when the 101st executable case completes, the oldest terminal record is pruned. The acceptance therefore compares the authoritative history endpoint with the newest 100 completed run identities while still requiring every one of the 101 executable scenario submissions to complete successfully. This verifies bounded history behavior without treating intentional retention pruning as a missing scenario execution.
