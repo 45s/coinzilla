@@ -580,7 +580,6 @@ This establishes scenario-to-domain traceability across RS-001…RS-009 and RS-R
 - No live Atlas connection was performed: without the user's runtime log/credentials, the actual account's DNS/auth/network/role failure cannot be claimed repaired. The new diagnostics expose the real cause on the next Harvester health read. Implementation and exact-head verification remain in progress in PR #2146 until required CI passes.
 
 
-
 ### Final exact-head verification — consolidated PR #2149 (2026-12-15)
 
 - Final verified PR head: `d4faa91d1e970890abbfd04424fb125a0af4dd44`; synchronized with current `develop` (0 commits behind).
