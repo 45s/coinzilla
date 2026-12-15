@@ -72,18 +72,16 @@ export const BASE_SELL_DECISION_INPUT = Object.freeze({
   }),
 })
 
-// The scenario input validator currently supports primitive fields only.
-// These policy cases intentionally use nested Market/TradingRules and case arrays;
-// the production SELL decision performs the authoritative nested validation.
-const NESTED_SELL_DECISION_INPUT_SCHEMA = Object.freeze({
+// All domain inputs are fixed Given fixtures. The external scenario input
+// is intentionally empty; the HSR executor reads and validates the nested Given.
+export const SELL_DECISION_INPUT_SCHEMA = Object.freeze({
   type: "object",
   required: [],
-  additionalProperties: true,
+  additionalProperties: false,
   properties: Object.freeze({}),
 })
 
-export const SELL_DECISION_INPUT_SCHEMA = NESTED_SELL_DECISION_INPUT_SCHEMA
-export const SELL_DECISION_CASES_SCHEMA = NESTED_SELL_DECISION_INPUT_SCHEMA
+export const SELL_DECISION_CASES_SCHEMA = SELL_DECISION_INPUT_SCHEMA
 
 export const EXPECTED_SUBMIT_DECISION = Object.freeze({
   outcome: "SUBMIT",
