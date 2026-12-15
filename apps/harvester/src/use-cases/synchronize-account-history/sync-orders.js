@@ -89,6 +89,44 @@ async function persistCanonicalOrder({ order, repositories, providerIdentity, en
   state.lastPersistedOrderId = order.brokerOrderId
 }
 
+async function resolveStoredOrderAnchor({ repositories, providerIdentity, environment, symbol, cursor }) {
+  const storedOrderId = cursor.lastOrderId === null || cursor.lastOrderId === undefined
+    ? null
+    : requireNumericCursor({
+        value: cursor.lastOrderId,
+        field: "stored order ID",
+        symbol,
+      })
+  if (storedOrderId === null) {
+    return {
+      orderId: 0,
+      lastOrderId: -1,
+      anchorOrderId: null,
+    }
+  }
+  if (storedOrderId >= Number.MAX_SAFE_INTEGER) {
+    throw new RangeError(`Stored Binance order history cursor cannot advance for ${symbol}`)
+  }
+  const oldestPendingOrderId = await repositories.orderRepository.getOldestPendingOrderId({
+    providerIdentity,
+    environment,
+    symbol,
+  })
+  const pendingOrderId = oldestPendingOrderId === null
+    ? storedOrderId
+    : requireNumericCursor({
+        value: oldestPendingOrderId,
+        field: "pending order ID",
+        symbol,
+      })
+  const anchorOrderId = Math.min(storedOrderId, pendingOrderId)
+  return {
+    orderId: anchorOrderId,
+    lastOrderId: anchorOrderId - 1,
+    anchorOrderId: String(anchorOrderId),
+  }
+}
+
 async function resolveOrderHistoryCursor({ repositories, providerIdentity, environment, symbol, state, now }) {
   state.currentHistoryType = "orders"
   state.currentOperation = "ORDER_CURSOR_READ"
@@ -113,46 +151,15 @@ async function resolveOrderHistoryCursor({ repositories, providerIdentity, envir
       orderId: 0,
       lastOrderId: -1,
       anchorOrderId: null,
-      fullReconciliation: true,
     }
   }
-  const storedOrderId = cursor.lastOrderId === null || cursor.lastOrderId === undefined
-    ? null
-    : requireNumericCursor({
-        value: cursor.lastOrderId,
-        field: "stored order ID",
-        symbol,
-      })
-  if (storedOrderId === null) {
-    return {
-      orderId: 0,
-      lastOrderId: -1,
-      anchorOrderId: null,
-      fullReconciliation: false,
-    }
-  }
-  if (storedOrderId >= Number.MAX_SAFE_INTEGER) {
-    throw new RangeError(`Stored Binance order history cursor cannot advance for ${symbol}`)
-  }
-  const oldestPendingOrderId = await repositories.orderRepository.getOldestPendingOrderId({
+  return resolveStoredOrderAnchor({
+    repositories,
     providerIdentity,
     environment,
     symbol,
+    cursor,
   })
-  const pendingOrderId = oldestPendingOrderId === null
-    ? storedOrderId
-    : requireNumericCursor({
-        value: oldestPendingOrderId,
-        field: "pending order ID",
-        symbol,
-      })
-  const anchorOrderId = Math.min(storedOrderId, pendingOrderId)
-  return {
-    orderId: anchorOrderId,
-    lastOrderId: anchorOrderId - 1,
-    anchorOrderId: String(anchorOrderId),
-    fullReconciliation: false,
-  }
 }
 
 async function requestOrderPage({ broker, symbol, orderId, limit, requestDelayMs, sleep, state }) {
@@ -335,6 +342,47 @@ async function markFullReconciliationComplete({ repositories, providerIdentity, 
   })
 }
 
+async function requestAndValidateOrderPage({
+  broker,
+  symbol,
+  orderId,
+  limit,
+  requestDelayMs,
+  sleep,
+  state,
+  lastOrderId,
+  providerIdentity,
+  anchorOrderId,
+  requireAnchor,
+}) {
+  const page = await requestOrderPage({
+    broker,
+    symbol,
+    orderId,
+    limit,
+    requestDelayMs,
+    sleep,
+    state,
+  })
+  if (requireAnchor) {
+    state.currentOperation = "ORDER_ANCHOR_VALIDATE"
+    state.currentBrokerOrderId = anchorOrderId
+    if (page.length === 0 || String(page[0].brokerOrderId) !== anchorOrderId) {
+      throw new Error(`Saved Binance ORDER_ID anchor ${anchorOrderId} was not found in history for ${symbol}; checkpoint was not advanced`)
+    }
+  }
+  return {
+    page,
+    validated: validateOrderPage({
+      page,
+      symbol,
+      lastOrderId,
+      state,
+      providerIdentity,
+    }),
+  }
+}
+
 async function fetchOrderHistoryForMarket({
   broker,
   symbol,
@@ -358,7 +406,7 @@ async function fetchOrderHistoryForMarket({
   let { orderId, lastOrderId } = cursor
   let requireAnchor = cursor.anchorOrderId !== null
   while (true) {
-    const page = await requestOrderPage({
+    const result = await requestAndValidateOrderPage({
       broker,
       symbol,
       orderId,
@@ -366,28 +414,15 @@ async function fetchOrderHistoryForMarket({
       requestDelayMs,
       sleep,
       state,
-    })
-    if (requireAnchor) {
-      state.currentOperation = "ORDER_ANCHOR_VALIDATE"
-      state.currentBrokerOrderId = cursor.anchorOrderId
-    }
-    if (requireAnchor && (
-      page.length === 0 ||
-      String(page[0].brokerOrderId) !== cursor.anchorOrderId
-    )) {
-      throw new Error(`Saved Binance ORDER_ID anchor ${cursor.anchorOrderId} was not found in history for ${symbol}; checkpoint was not advanced`)
-    }
-    requireAnchor = false
-    const validated = validateOrderPage({
-      page,
-      symbol,
       lastOrderId,
-      state,
       providerIdentity,
+      anchorOrderId: cursor.anchorOrderId,
+      requireAnchor,
     })
+    requireAnchor = false
     lastOrderId = await persistAndAdvanceOrderPage({
-      page,
-      validated,
+      page: result.page,
+      validated: result.validated,
       repositories,
       providerIdentity,
       environment,
@@ -399,7 +434,7 @@ async function fetchOrderHistoryForMarket({
       requestDelayMs,
       sleep,
     })
-    if (page.length < limit) {
+    if (result.page.length < limit) {
       await markFullReconciliationComplete({
         repositories,
         providerIdentity,
