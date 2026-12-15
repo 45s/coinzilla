@@ -505,3 +505,13 @@ The application accounting workflow is split by responsibility while preserving 
 - `transition-snapshot.test.js` — rejects incomplete authoritative account evidence.
 
 The extracted modules share the coordinator's single serialized account queue; they do not own independent commit boundaries.
+
+## LPR scenario coverage mapping audit — 2026-12-15
+
+The canonical LPR scenario tree contains 82 `scenario.js` definitions and 82 sibling `execution.test.js` files. The consolidated PR #2149 now connects the remaining direct runtime/shared-account scenarios to the domain catalog:
+- 15 `RS-RUNTIME-SELL-*` and 9 `RS-RUNTIME-GRAPH-*` scenarios have explicit applicable rule/decision/state/transition/invariant mappings.
+- RS-008-017 maps shared-market volatility configuration agreement; RS-008-018 maps account-wide cross-market quote commitments.
+- RS-003-010 and RS-003-011 map supported exchange-filter fail-closed behavior and required TradingRules metadata.
+- RS-005-016-A/B and RS-RUNTIME-SELL-SUBMISSION-001 explicitly map profitable resting SELL submission below market during BUY-fill event handling.
+
+The count and mappings are not verification. The affected families remain PARTIAL until exact-head scenario assertions, independent financial/quantity oracles and production-flow/persistence evidence meet #1780 acceptance. Do not mark all LPR logic VERIFIED merely because each definition is registered or has a non-empty `covers` mapping.
