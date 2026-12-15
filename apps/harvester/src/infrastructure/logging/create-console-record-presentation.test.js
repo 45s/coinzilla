@@ -233,3 +233,21 @@ test("keeps Ledger history-sync summaries concise when provider context is incom
   })
   assert.deepEqual(withoutErrorName.summary.details, {})
 })
+
+
+test("keeps the shared console presentation domain-neutral for Ledger accounting failures", () => {
+  const record = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "error",
+    method: "error",
+    data: {
+      message: "Ledger market accounting projection is unavailable",
+      symbol: "DOGEUSDT",
+      errorCode: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+      execution: { tradeId: "12", side: "SELL" },
+      accountingFacts: { inventoryDebit: "4.01", remainingInventory: "4" },
+    },
+  })
+
+  assert.deepEqual(record.summary.details, {}, "Ledger-specific fields must be formatted by the Ledger-owned presentation adapter, not shared infrastructure.")
+})

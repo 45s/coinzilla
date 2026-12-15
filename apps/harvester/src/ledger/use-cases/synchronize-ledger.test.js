@@ -504,3 +504,33 @@ it("does not abort broker-history synchronization when a progress-status write f
   assert.equal(progressFailureLog.level, "warn")
   assert.equal(progressFailureLog.errorName, "Error")
 })
+
+
+it("continues scanning later markets after a progress-status write fails in the real history synchronizer", async () => {
+  const orderMarkets = []
+  const tradeMarkets = []
+  const dependencies = createDependencies({
+    failStatusWriteAt: 2,
+  })
+  const result = await dependencies.service.synchronize(createSyncInput({
+    symbols: ["DOGEUSDT", "LINKUSDT"],
+    broker: {
+      getCanonicalOrderHistory: async ({ symbol }) => {
+        orderMarkets.push(symbol)
+        return { ok: true, data: [] }
+      },
+      getFills: async ({ symbol }) => {
+        tradeMarkets.push(symbol)
+        return { ok: true, data: [] }
+      },
+    },
+  }))
+
+  assert.equal(result.status, "completed", "A failed observational progress write must not fail a complete broker-history scan.")
+  assert.deepEqual(orderMarkets, ["DOGEUSDT", "LINKUSDT"], "The real synchronizer must query order history for every configured market.")
+  assert.deepEqual(tradeMarkets, ["DOGEUSDT", "LINKUSDT"], "The real synchronizer must query trade history for every configured market.")
+  assert.equal(dependencies.savedStatuses.at(-1).status.status, "completed", "Final synchronization status must remain durably persisted.")
+  assert.ok(dependencies.logEntries.some(({ message, level }) =>
+    message === "Ledger history synchronization progress could not be persisted" && level === "warn"),
+  "The failed progress snapshot must remain visible as a warning.")
+})
