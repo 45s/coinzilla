@@ -111,11 +111,13 @@ export const scenario = defineScenario({
     inputKey: "sellDecisionInput",
     saveAs: "sellDecision",
   }],
-  then: Object.freeze([
-  createExpectedSellDecisionStopResult("Legacy Position Reducer cannot submit a second SELL or trade from a non-accumulating cycle"),
-  createExpectedSellDecisionStopResult("Legacy Position Reducer SELL planning failed: recoveryCostBasis must be greater than zero"),
-  createExpectedSellDecisionStopResult("Legacy Position Reducer exchange-filter validation failed: Required Legacy Position Reducer exchange filter is unavailable: MIN_NOTIONAL"),
-]),
+  then: Object.freeze({
+    cases: Object.freeze([
+    createExpectedSellDecisionStopResult("Legacy Position Reducer cannot submit a second SELL or trade from a non-accumulating cycle"),
+    createExpectedSellDecisionStopResult("Legacy Position Reducer SELL planning failed: recoveryCostBasis must be greater than zero"),
+    createExpectedSellDecisionStopResult("Legacy Position Reducer exchange-filter validation failed: Required Legacy Position Reducer exchange filter is unavailable: MIN_NOTIONAL"),
+    ]),
+  }),
   mustNot: [
     "submit a SELL when fee policy, profitability, cycle or exchange filters are invalid",
     "replace independently calculated allocation proceeds with gross order value",
