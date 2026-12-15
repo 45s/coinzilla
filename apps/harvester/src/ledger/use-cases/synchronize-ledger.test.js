@@ -407,3 +407,39 @@ it("reports a failed synchronization when durable running-status persistence fai
   assert.equal(result.status, "failed")
   assert.equal(result.errorCode, "LEDGER_SYNCHRONIZATION_FAILED")
 })
+
+
+it("persists per-market progress and preserves the last successful synchronization timestamp", async () => {
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: async ({ onProgress }) => {
+      await onProgress?.({
+        currentMarket: "DOGEUSDT",
+        marketsAttempted: ["DOGEUSDT"],
+        ordersObserved: 2,
+        fillsObserved: 1,
+        fillsPersisted: 1,
+        lastPersistedTradeId: "trade-17",
+        lastExecutedAt: 1_800_000_000_000,
+      })
+      return {
+        ok: true,
+        data: {
+          marketsAttempted: ["DOGEUSDT"],
+          marketsQueried: ["DOGEUSDT"],
+          marketsFailed: [],
+          lastPersistedTradeId: "trade-17",
+          lastExecutedAt: 1_800_000_000_000,
+        },
+      }
+    },
+  })
+  await dependencies.service.synchronize(createSyncInput())
+  const progress = dependencies.savedStatuses.find(({ status }) =>
+    status.currentMarket === "DOGEUSDT")
+  const completed = dependencies.savedStatuses.at(-1).status
+  assert.ok(progress, "The active market must be durably visible while history pages are being imported.")
+  assert.equal(progress.status.lastPersistedTradeId, "trade-17")
+  assert.equal(progress.status.lastExecutedAt, 1_800_000_000_000)
+  assert.equal(completed.lastSuccessfulSyncAt, completed.completedAt,
+    "A successful run must advance the durable last-success timestamp.")
+})
