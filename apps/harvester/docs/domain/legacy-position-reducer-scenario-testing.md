@@ -3011,7 +3011,6 @@ The consolidated PR #2149 fills those mappings:
 
 This is coverage traceability, not a blanket VERIFIED claim. The 102 scenario definitions and their 102 execution tests must still prove each mapped contract with independent expected values and production composition where required. Scenarios marked PARTIAL/BLOCKED/UNSUPPORTED retain those statuses until the exact evidence in #1780 is satisfied. In particular, do not infer that a rule is tested merely because it appears in a `covers` array.
 
-
 ### Windows Scenario Runner bounded history acceptance — 2026-12-15
 
 The Windows local API and public Linux DSR acceptances execute every executable LPR scenario and assert each returned run completes with its scenario assertions. The Scenario Runner intentionally retains at most 100 terminal run records; when the 101st executable case completes, the oldest terminal record is pruned. Both acceptances therefore compare authoritative history with the newest 100 completed run identities while still requiring every one of the 101 executable scenario submissions to complete successfully. Each run is checked by its returned run detail at execution time, so bounded retention is not mistaken for a missing scenario execution. The public DSR acceptance collects each completed run ID, fetches that run's detail immediately, and then verifies that the final history collection contains the exact newest 100 identities.
