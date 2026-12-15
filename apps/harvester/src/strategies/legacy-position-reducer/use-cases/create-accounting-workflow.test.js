@@ -1325,6 +1325,13 @@ test("tracks cycle-scoped actual BUY execution VWAP from distinct canonical fill
   assert.equal(workflow.getBuyExecutionQuantity({ cycleId: "rs-cycle-vwap-1" }), "3")
   assert.equal(workflow.getBuyExecutionVwap({ cycleId: "rs-cycle-vwap-1" }), "5.333333333333333333")
   assert.equal(workflow.getBuyExecutionVwap({ cycleId: "different-cycle" }), undefined)
+})  const executionState = workflow.getBuyExecutionState({ cycleId: "rs-cycle-vwap-1" })
+  assert.equal(executionState.quantity, "3",
+    "The cycle execution snapshot must expose the exact accumulated canonical BUY quantity.")
+  assert.equal(executionState.vwap, "5.333333333333333333",
+    "The cycle execution snapshot must expose the same canonical-fill VWAP as the direct accessor.")
+  assert.equal(workflow.getBuyExecutionState({ cycleId: "different-cycle" }), undefined,
+    "A missing cycle must not fabricate a BUY execution snapshot.")
 })
 
 test("exposes LPR submission callbacks that preserve ownership across acknowledgement, uncertainty, rejection and deferral", () => {
@@ -2089,4 +2096,25 @@ test("fails closed when the active SELL legacy reservation is missing or over-co
     () => workflow.getRemainingLegacySellReservationQuantity({ order: overConsumedOrder }),
     (error) => error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
   )
+})
+
+
+test("recovers the serialized workflow queue after a previously rejected queue promise", async () => {
+  const sharedState = {
+    portfolio: new Portfolio(),
+    orderRegistry: OrderRegistry.empty(),
+    legacyPositions: new Map(),
+    updateQueue: Promise.reject(new Error("prior transition queue failure")),
+  }
+  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
+
+  await assert.rejects(
+    workflow.initializeLegacyPositions({ records: [] }),
+    /prior transition queue failure/,
+    "The first operation must observe the previously rejected serialization boundary.",
+  )
+  const recovered = await workflow.initializeLegacyPositions({ records: [] })
+  assert.equal(recovered.ok, true,
+    "A failed prior queue task must not permanently poison subsequent serialized accounting operations.")
+  assert.deepEqual(recovered.data, { initialized: 0 })
 })

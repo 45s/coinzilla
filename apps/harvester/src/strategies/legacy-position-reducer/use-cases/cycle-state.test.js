@@ -1,7 +1,15 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { createLegacyPositionReducerTransitionCycleState } from "./cycle-state.js"
+import {
+  createLegacyPositionReducerCycleStateApi,
+  createLegacyPositionReducerSnapshotCycleState,
+  createLegacyPositionReducerTransitionCycleState,
+  getLatestBuyExecutionForMarket,
+  getOrCreateLegacyPositionReducerCycleState,
+  getLegacyPositionReducerMarketActiveOrders,
+  resolveLegacyPositionReducerTransitionCycleState,
+} from "./cycle-state.js"
 
 test("preserves canonical LPR cycle identity while adding market routing context", () => {
   const cycleState = createLegacyPositionReducerTransitionCycleState({
@@ -18,4 +26,238 @@ test("preserves canonical LPR cycle identity while adding market routing context
     "the owned Position identity must be preserved")
   assert.equal(cycleState.status, "ACCUMULATING",
     "a new cycle must begin in the canonical accumulating state")
+})
+
+
+const marketId = "market:ZROUSDT"
+const lprStrategyId = "legacy-position-reducer"
+
+function createCycleStateFixture({ activeOrders = [], ownershipByClientOrderId = new Map() } = {}) {
+  return {
+    legacyPositionReducerBuyExecutionByCycle: new Map(),
+    legacyPositionReducerSellReservations: new Map(),
+    legacyPositionReducerCycleStates: new Map(),
+    legacyPositionReducerCycleOutcomes: new Map(),
+    orderRegistry: {
+      getActiveOrders: () => activeOrders,
+      getOwnership: ({ clientOrderId }) => ownershipByClientOrderId.get(clientOrderId),
+    },
+  }
+}
+
+function createActiveOrder({ clientOrderId, side = "SELL", orderMarketId = marketId } = {}) {
+  return {
+    clientOrderId,
+    brokerOrderId: `broker-${clientOrderId}`,
+    market: { id: orderMarketId },
+    side,
+    status: "OPEN",
+    originalQuantity: { amount: "1" },
+    executedQuantity: { amount: "0" },
+    limitPrice: { amount: "2" },
+  }
+}
+
+function createLprOwnership({ cycleId = "cycle-1", positionId = "position-1" } = {}) {
+  return {
+    strategyId: lprStrategyId,
+    cycleId,
+    positionId,
+  }
+}
+
+test("resolves the latest BUY execution and reuses or replaces cycle identity safely", () => {
+  const state = createCycleStateFixture()
+  const firstExecution = { marketId, cycleId: "cycle-1", positionId: "position-1" }
+  const latestExecution = { marketId, cycleId: "cycle-2", positionId: "position-2" }
+  state.legacyPositionReducerBuyExecutionByCycle.set("cycle-1", firstExecution)
+  state.legacyPositionReducerBuyExecutionByCycle.set("other-market", {
+    marketId: "market:OTHERUSDT",
+    cycleId: "other-cycle",
+    positionId: "other-position",
+  })
+  state.legacyPositionReducerBuyExecutionByCycle.set("cycle-2", latestExecution)
+
+  assert.equal(
+    getLatestBuyExecutionForMarket({ state, marketId }),
+    latestExecution,
+    "The latest execution for this market must be selected without crossing market boundaries.",
+  )
+
+  state.legacyPositionReducerCycleStates.set(marketId, {
+    marketId,
+    cycleId: "active-cycle",
+    positionId: "active-position",
+    status: "ACCUMULATING",
+  })
+  const accumulating = getOrCreateLegacyPositionReducerCycleState({
+    state,
+    marketId,
+    createCycleId: () => "unused-cycle",
+  })
+  assert.equal(accumulating.cycleId, "active-cycle")
+  assert.equal(state.legacyPositionReducerCycleStates.get(marketId), accumulating)
+
+  const submittedState = {
+    marketId,
+    cycleId: "submitted-cycle",
+    positionId: "submitted-position",
+    status: "SELL_SUBMITTED",
+  }
+  state.legacyPositionReducerCycleStates.set(marketId, submittedState)
+  const submitted = getOrCreateLegacyPositionReducerCycleState({
+    state,
+    marketId,
+    createCycleId: () => "unused-cycle",
+  })
+  assert.notEqual(submitted, submittedState)
+  assert.equal(submitted.status, "SELL_SUBMITTED")
+
+  state.legacyPositionReducerCycleStates.delete(marketId)
+  state.legacyPositionReducerCycleOutcomes.set("cycle-2", { status: "SELL_SUBMITTED" })
+  const recoveredSubmitted = getOrCreateLegacyPositionReducerCycleState({
+    state,
+    marketId,
+    createCycleId: () => "unused-cycle",
+  })
+  assert.equal(recoveredSubmitted.cycleId, "cycle-2")
+  assert.equal(recoveredSubmitted.status, "SELL_SUBMITTED")
+
+  state.legacyPositionReducerCycleOutcomes.set("cycle-2", { status: "CLOSED" })
+  const nextCycle = getOrCreateLegacyPositionReducerCycleState({
+    state,
+    marketId,
+    createCycleId: () => "cycle-3",
+  })
+  assert.equal(nextCycle.cycleId, "cycle-3")
+  assert.throws(
+    () => getOrCreateLegacyPositionReducerCycleState({
+      state: createCycleStateFixture(),
+      marketId,
+      createCycleId: () => "",
+    }),
+    /non-empty string/,
+    "A new cycle must never be created with an empty identity.",
+  )
+})
+
+test("projects only LPR and unowned active orders while preserving fail-closed visibility", () => {
+  const lprOrder = createActiveOrder({ clientOrderId: "lpr-sell" })
+  const foreignOrder = createActiveOrder({ clientOrderId: "foreign-sell" })
+  const unownedOrder = createActiveOrder({ clientOrderId: "unowned-sell" })
+  const otherMarketOrder = createActiveOrder({
+    clientOrderId: "other-market-sell",
+    orderMarketId: "market:OTHERUSDT",
+  })
+  const ownerships = new Map([
+    ["lpr-sell", createLprOwnership()],
+    ["foreign-sell", { strategyId: "conservative" }],
+  ])
+  const state = createCycleStateFixture({
+    activeOrders: [lprOrder, foreignOrder, unownedOrder, otherMarketOrder],
+    ownershipByClientOrderId: ownerships,
+  })
+
+  const activeOrders = getLegacyPositionReducerMarketActiveOrders({ state, marketId })
+  assert.deepEqual(
+    activeOrders.map((order) => order.clientOrderId),
+    ["lpr-sell", "unowned-sell"],
+    "Foreign strategy orders must be excluded while unowned same-market orders remain visible.",
+  )
+  assert.equal(activeOrders[0].ownership.strategyId, lprStrategyId)
+  assert.equal(activeOrders[1].ownership, undefined)
+})
+
+test("reconstructs the cycle from SELL, BUY, reservation and empty-order evidence", () => {
+  const buyOrder = {
+    ...createActiveOrder({ clientOrderId: "buy-1", side: "BUY" }),
+    ownership: createLprOwnership({ cycleId: "buy-cycle", positionId: "buy-position" }),
+  }
+  const sellOrder = {
+    ...createActiveOrder({ clientOrderId: "sell-1", side: "SELL" }),
+    ownership: createLprOwnership({ cycleId: "sell-cycle", positionId: "sell-position" }),
+  }
+  const state = createCycleStateFixture()
+  const sellState = resolveLegacyPositionReducerTransitionCycleState({
+    state,
+    marketId,
+    activeOrders: [buyOrder, sellOrder],
+    createCycleId: () => "unused",
+  })
+  assert.equal(sellState.cycleId, "sell-cycle")
+  assert.equal(sellState.status, "SELL_SUBMITTED")
+  assert.equal(sellState.sellOrderIdentity.clientOrderId, "sell-1")
+
+  const buyState = resolveLegacyPositionReducerTransitionCycleState({
+    state,
+    marketId,
+    activeOrders: [buyOrder],
+    createCycleId: () => "unused",
+  })
+  assert.equal(buyState.cycleId, "buy-cycle")
+  assert.equal(buyState.status, "ACCUMULATING")
+
+  state.legacyPositionReducerSellReservations.set("reserved-cycle", {
+    marketId,
+    cycleId: "reserved-cycle",
+    positionId: "reserved-position",
+    clientOrderId: "reserved-sell",
+    brokerOrderId: "broker-reserved-sell",
+  })
+  const reservedState = resolveLegacyPositionReducerTransitionCycleState({
+    state,
+    marketId,
+    activeOrders: [],
+    createCycleId: () => "unused",
+  })
+  assert.equal(reservedState.status, "SELL_SUBMITTED")
+  assert.equal(reservedState.sellOrderIdentity.clientOrderId, "reserved-sell")
+
+  state.legacyPositionReducerSellReservations.clear()
+  const freshState = resolveLegacyPositionReducerTransitionCycleState({
+    state,
+    marketId,
+    activeOrders: [],
+    createCycleId: () => "fresh-cycle",
+  })
+  assert.equal(freshState.cycleId, "fresh-cycle")
+})
+
+test("exposes snapshot and cycle-state API projections for every public lookup", () => {
+  const sellOrder = createActiveOrder({ clientOrderId: "snapshot-sell" })
+  const ownerships = new Map([["snapshot-sell", createLprOwnership()]])
+  const state = createCycleStateFixture({
+    activeOrders: [sellOrder],
+    ownershipByClientOrderId: ownerships,
+  })
+  state.legacyPositionReducerBuyExecutionByCycle.set("cycle-1", {
+    marketId,
+    cycleId: "cycle-1",
+    positionId: "position-1",
+  })
+  state.legacyPositionReducerCycleOutcomes.set("cycle-1", { status: "CLOSED" })
+  state.legacyPositionReducerSellReservations.set("cycle-1", {
+    marketId,
+    cycleId: "cycle-1",
+    positionId: "position-1",
+    clientOrderId: "snapshot-sell",
+  })
+
+  const snapshot = createLegacyPositionReducerSnapshotCycleState({
+    state,
+    marketId,
+    createCycleId: () => "unused",
+  })
+  assert.equal(snapshot.cycleState.status, "SELL_SUBMITTED")
+  assert.equal(snapshot.activeOrders.length, 1)
+
+  const api = createLegacyPositionReducerCycleStateApi({
+    state,
+    createCycleId: () => "api-cycle",
+  })
+  assert.equal(api.getOrCreateCycleState({ marketId }).cycleId, "cycle-1")
+  assert.equal(api.getCycleStateForMarket({ marketId }).cycleId, "cycle-1")
+  assert.equal(api.getCycleOutcome({ cycleId: "cycle-1" }).status, "CLOSED")
+  assert.equal(api.getLatestBuyExecutionForMarket({ marketId }).cycleId, "cycle-1")
+  assert.equal(api.getReservedSellCycleForMarket({ marketId }).clientOrderId, "snapshot-sell")
 })

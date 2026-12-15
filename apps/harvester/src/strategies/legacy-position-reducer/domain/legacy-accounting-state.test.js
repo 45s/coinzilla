@@ -295,3 +295,22 @@ test("derives additional legacy Spot quantity only from the current shared Portf
     "A stale or independently reconstructed Portfolio must never be used to establish legacy custody.",
   )
 })
+
+
+test("derives missing historical Fill IDs from persisted Fill fingerprints", () => {
+  const record = createRecord({
+    appliedFillFingerprints: [{
+      id: "historical-fill-2",
+      fillFingerprint: "fill-fingerprint-2",
+      allocationFingerprint: "allocation-fingerprint-2",
+    }],
+  })
+  delete record.accounting.appliedFillIds
+
+  const positions = createLegacyPositionMap([record])
+  assert.deepEqual(
+    positions.get(btcUsdtMarket.id).accounting.appliedFillIds,
+    ["historical-fill-2"],
+    "Historical fingerprint records must deterministically restore their canonical Fill IDs.",
+  )
+})
