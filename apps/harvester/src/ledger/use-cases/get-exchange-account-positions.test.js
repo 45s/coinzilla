@@ -165,7 +165,7 @@ test("uses fee-aware partial-fill accounting and preserves exact decimal values"
   }])
 })
 
-test("reports the inventory invariant instead of inventing cost basis when history is invalid", async () => {
+test("reports unavailable accounting instead of inventing cost basis when history is invalid", async () => {
   const fixture = createAccount({
     fills: [makeFill({
       side: "SELL",
