@@ -383,6 +383,55 @@ async function requestAndValidateOrderPage({
   }
 }
 
+async function reconcileOrderHistoryPage({
+  broker,
+  symbol,
+  repositories,
+  providerIdentity,
+  environment,
+  limit,
+  requestDelayMs,
+  sleep,
+  now,
+  state,
+  orderId,
+  lastOrderId,
+  anchorOrderId,
+  requireAnchor,
+}) {
+  const result = await requestAndValidateOrderPage({
+    broker,
+    symbol,
+    orderId,
+    limit,
+    requestDelayMs,
+    sleep,
+    state,
+    lastOrderId,
+    providerIdentity,
+    anchorOrderId,
+    requireAnchor,
+  })
+  const nextOrderId = await persistAndAdvanceOrderPage({
+    page: result.page,
+    validated: result.validated,
+    repositories,
+    providerIdentity,
+    environment,
+    symbol,
+    now,
+    state,
+    broker,
+    limit,
+    requestDelayMs,
+    sleep,
+  })
+  return {
+    pageLength: result.page.length,
+    lastOrderId: nextOrderId,
+  }
+}
+
 async function fetchOrderHistoryForMarket({
   broker,
   symbol,
@@ -406,35 +455,25 @@ async function fetchOrderHistoryForMarket({
   let { orderId, lastOrderId } = cursor
   let requireAnchor = cursor.anchorOrderId !== null
   while (true) {
-    const result = await requestAndValidateOrderPage({
+    const page = await reconcileOrderHistoryPage({
       broker,
       symbol,
-      orderId,
+      repositories,
+      providerIdentity,
+      environment,
       limit,
       requestDelayMs,
       sleep,
+      now,
       state,
+      orderId,
       lastOrderId,
-      providerIdentity,
       anchorOrderId: cursor.anchorOrderId,
       requireAnchor,
     })
     requireAnchor = false
-    lastOrderId = await persistAndAdvanceOrderPage({
-      page: result.page,
-      validated: result.validated,
-      repositories,
-      providerIdentity,
-      environment,
-      symbol,
-      now,
-      state,
-      broker,
-      limit,
-      requestDelayMs,
-      sleep,
-    })
-    if (result.page.length < limit) {
+    lastOrderId = page.lastOrderId
+    if (page.pageLength < limit) {
       await markFullReconciliationComplete({
         repositories,
         providerIdentity,
