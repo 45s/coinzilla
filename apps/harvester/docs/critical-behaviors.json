@@ -60,7 +60,8 @@
     "src/strategies/coin-grabber/conservative/",
     "src/strategies/legacy-position-reducer/",
     "src/shared/domain/orders/strategy-submission-ownership.js",
-    "src/shared/domain/"
+    "src/shared/domain/",
+    "src/ledger/use-cases/"
   ],
   "behaviors": [
     {
@@ -443,6 +444,11 @@
         {
           "path": "src/shared/application/create-recovery-sell-cancellation-workflow.test.js",
           "name": "does not preserve UNKNOWN SELL coverage when canonical fill reconciliation fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/fetch-account-trade-history.test.js",
+          "name": "fails closed while preserving the original broker error code and cause",
           "kind": "failure"
         }
       ],
@@ -5156,27 +5162,27 @@
         "Market summaries and active positions are derived from persisted canonical executions; unknown commission accounting remains unavailable rather than being treated as zero."
       ],
       "sourceModules": [
-        "src/use-cases/ledger/synchronize-ledger.js",
-        "src/use-cases/ledger/ledger-queries.js"
+        "src/ledger/use-cases/synchronize-ledger.js",
+        "src/ledger/use-cases/ledger-queries.js"
       ],
       "tests": [
         {
-          "path": "src/use-cases/ledger/synchronize-ledger.test.js",
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
           "name": "persists executions and reports a completed one-shot synchronization",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/ledger/synchronize-ledger.test.js",
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
           "name": "reports failure when no market history was imported",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/ledger/ledger-queries.test.js",
+          "path": "src/ledger/use-cases/ledger-queries.test.js",
           "name": "calculates market summaries and emits only remaining active positions",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/ledger/ledger-queries.test.js",
+          "path": "src/ledger/use-cases/ledger-queries.test.js",
           "name": "marks accounting unavailable instead of treating unknown commissions as zero",
           "kind": "failure"
         }
@@ -5267,6 +5273,41 @@
         "A failed or timed-out safety participant remains incomplete unless a new authoritative proof after an order-related recovery succeeds; non-order durability failures cannot be cleared by an order sweep.",
         "The final cross-strategy barrier blocks successful shutdown for every open, pending, unknown or ownership-ambiguous order.",
         "A bounded retry may repeat only markets with owned-order reconciliation, cancellation or SELL-terminality blockers, and only after fresh reconciliation while that market remains unsafe; Journal durability, user-data drain, recovery-input and recovery-coverage failures remain immediate fail-closed blockers."
+      ]
+    },
+    {
+      "id": "BINANCE_EXECUTION_POSITION_ACCOUNTING",
+      "title": "Read-only Binance Spot position accounting from canonical execution history",
+      "sourceModules": [
+        "src/ledger/use-cases/get-exchange-account-positions.js"
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "Open and closed position quantities, weighted-average cost basis and realized profit/loss are derived only from canonical, account-scoped trade fills; conflicting or insufficient execution facts fail closed.",
+        "Current-price failures suppress valuation without fabricating a price or changing execution accounting; wallet balances are never used as cost-basis evidence.",
+        "Pagination completeness for configured symbols is distinct from market-universe completeness and must never be reported as account-wide history completeness."
+      ],
+      "tests": [
+        {
+          "path": "src/ledger/use-cases/get-exchange-account-positions.test.js",
+          "name": "calculates Binance positions from paginated execution history and current prices",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/get-exchange-account-positions.test.js",
+          "name": "reports unavailable accounting instead of inventing cost basis when history is invalid",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/use-cases/get-exchange-account-positions.test.js",
+          "name": "reports current-price failure without fabricating market valuation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/use-cases/get-exchange-account-positions.test.js",
+          "name": "rejects broker fills that already carry conflicting account provenance",
+          "kind": "failure"
+        }
       ]
     }
   ],
@@ -8757,7 +8798,7 @@
       }
     },
     {
-      "path": "src/use-cases/ledger/synchronize-ledger.js",
+      "path": "src/ledger/use-cases/synchronize-ledger.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -8766,7 +8807,7 @@
       }
     },
     {
-      "path": "src/use-cases/ledger/ledger-queries.js",
+      "path": "src/ledger/use-cases/ledger-queries.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -8794,6 +8835,15 @@
     },
     {
       "path": "src/shared/application/create-owned-sell-shutdown-workflow.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/use-cases/get-exchange-account-positions.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

@@ -6,6 +6,7 @@ import {
   OnDestroy,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -13,14 +14,19 @@ import {
 import { createIntervalTimer } from '../../platform/interval-timer';
 import { LedgerApi } from './api';
 import { ExchangesApi } from '../exchanges/api';
-import { readExchangeBalances, type ExchangeBalanceRow } from '../exchanges/view-model';
-import type { ExchangeAccountData } from '../exchanges/contracts';
+import type { ExchangeAccountData, ExchangeAccountPosition, ExchangeAccountPositions } from '../exchanges/contracts';
 import {
   createInitialLedgerDashboardState,
   createLedgerDashboardController,
 } from './application/ledger-dashboard';
 import { isLedgerSynchronizationRunning } from './application/is-sync-running';
+import { createBinancePositionLoader } from './application/load-binance-positions';
 import type { LedgerDashboardState } from './application/ledger-dashboard';
+
+type BinancePositionState = Record<string, {
+  readonly data: ExchangeAccountPositions | null;
+  readonly error: string | null;
+}>;
 import {
   formatLedgerAccount,
   formatLedgerCommissionSummary,
@@ -45,23 +51,26 @@ export class LedgerComponent implements OnInit, OnDestroy {
   private readonly exchangesApi = inject(ExchangesApi);
   private releaseExchangeConnection: (() => void) | null = null;
   readonly activeTab = signal<'mongodb' | 'binance'>('mongodb');
+  readonly binancePositions = signal<BinancePositionState>({});
+  readonly binancePositionsLoading = signal(false);
   private readonly zone = inject(NgZone);
+  private readonly loadBinancePositionResults = createBinancePositionLoader({ gateway: this.api });
   private readonly controller = createLedgerDashboardController({
     gateway: this.api,
     onStateChange: (state) => this.state.set(state),
   });
   private automaticRefreshPending = false;
+  private lastLoadedBinanceAccountIds = '';
   private readonly liveRefreshTimer = this.zone.runOutsideAngular(() => createIntervalTimer({
     callback: () => void this.refreshLiveLedger(),
     intervalMs: 5_000,
   }));
 
   readonly snapshot = computed(() => this.state().snapshot);
-  readonly binanceAccounts = computed(() => this.exchangesApi.accounts().filter((account) => account.providerType.toLowerCase() === 'binance'));
+  readonly binanceAccounts = computed(() => this.exchangesApi.accounts()
+    .filter((account) => account.providerType.toLowerCase() === 'binance'));
   readonly exchangeLoading = this.exchangesApi.loading;
   readonly exchangeErrorMessage = this.exchangesApi.errorMessage;
-  readonly exchangeLiveStatus = this.exchangesApi.liveStatus;
-  readonly exchangeLastUpdated = this.exchangesApi.lastUpdated;
   readonly marketSummaries = computed(() => this.snapshot()?.marketSummaries ?? []);
   readonly positions = computed(() => this.snapshot()?.positions ?? []);
   readonly executions = computed(() => this.snapshot()?.executions ?? []);
@@ -85,6 +94,22 @@ export class LedgerComponent implements OnInit, OnDestroy {
     ...this.syncStatuses().map((entry) => entry.environment),
   ])].map(formatLedgerEnvironment));
 
+  constructor() {
+    effect(() => {
+      const accounts = this.binanceAccounts();
+      const accountIds = accounts.map((account) => account.providerInstanceId).sort().join('|');
+      if (accounts.length === 0) {
+        this.lastLoadedBinanceAccountIds = '';
+        return;
+      }
+      if (this.activeTab() !== 'binance' || accountIds === this.lastLoadedBinanceAccountIds) {
+        return;
+      }
+      this.lastLoadedBinanceAccountIds = accountIds;
+      void this.loadBinancePositions();
+    });
+  }
+
   ngOnInit(): void {
     this.releaseExchangeConnection = this.exchangesApi.connect();
     void this.load();
@@ -102,6 +127,9 @@ export class LedgerComponent implements OnInit, OnDestroy {
   }
 
   async refresh(): Promise<void> {
+    if (this.activeTab() === 'binance') {
+      await this.loadBinancePositions({ forceRefresh: true });
+    }
     this.exchangesApi.refresh();
     await this.controller.refresh();
   }
@@ -110,8 +138,17 @@ export class LedgerComponent implements OnInit, OnDestroy {
     this.activeTab.set(tab);
   }
 
-  balances(account: ExchangeAccountData): readonly ExchangeBalanceRow[] {
-    return readExchangeBalances(account);
+  async loadBinancePositions({ forceRefresh = false }: { readonly forceRefresh?: boolean } = {}): Promise<void> {
+    const accounts = this.binanceAccounts();
+    if (accounts.length === 0 || this.binancePositionsLoading()) {
+      return;
+    }
+    this.binancePositionsLoading.set(true);
+    try {
+      this.binancePositions.set(await this.loadBinancePositionResults(accounts, { forceRefresh }));
+    } finally {
+      this.binancePositionsLoading.set(false);
+    }
   }
 
   async synchronizeHistory(): Promise<void> {
@@ -134,6 +171,16 @@ export class LedgerComponent implements OnInit, OnDestroy {
     return formatLedgerEnvironment(environment);
   }
 
+  formatPositionStatus(status: ExchangeAccountPosition['positionStatus']): string {
+    if (status === 'open') {
+      return 'Open position';
+    }
+    if (status === 'closed') {
+      return 'Closed · realized history';
+    }
+    return 'Accounting unavailable';
+  }
+
   formatCollectionPresence(hasRecords: boolean | null | undefined): string {
     if (hasRecords === true) {
       return 'Present';
@@ -150,8 +197,14 @@ export class LedgerComponent implements OnInit, OnDestroy {
       label = 'Connected';
     } else if (status === 'not_configured') {
       label = 'Not configured';
-    } else if (status === 'unavailable') {
+    } else if (status === 'unavailable' || status === 'initialization_failed') {
       label = 'Unavailable';
+    } else if (status === 'misconfigured') {
+      label = 'Misconfigured';
+    } else if (status === 'disabled') {
+      label = 'Disabled';
+    } else if (status === 'initializing') {
+      label = 'Initializing';
     }
     return stale ? `Last known · ${label}` : label;
   }

@@ -274,6 +274,7 @@
   margin: 0 auto;
   padding: 32px 34px 20px;
 }
+.page-content:has(app-ledger) { width: 100%; max-width: none; padding-right: 0; padding-left: 0; }
 
 .page-footer {
   display: flex;
@@ -324,6 +325,7 @@
   .page-content {
     padding: 25px 20px 18px;
   }
+  .page-content:has(app-ledger) { padding-right: 0; padding-left: 0; }
 }
 
 @media (max-width: 560px) {
@@ -343,6 +345,7 @@
   .page-content {
     padding: 20px 13px 15px;
   }
+  .page-content:has(app-ledger) { padding-right: 0; padding-left: 0; }
 
   .page-footer {
     flex-direction: column;

@@ -360,7 +360,7 @@ function getAllowedSourceReadResults() {
   return {
     allowedSourceRead: filesystem.readFileSync(fileURLToPath(import.meta.url), "utf8").length > 0,
     allowedPersistenceSourceRead: filesystem.readFileSync(
-      fileURLToPath(new URL("../../../../src/persistence/infrastructure/ledger-execution-repository.js", import.meta.url)),
+      fileURLToPath(new URL("../../../../src/ledger/infrastructure/ledger-execution-repository.js", import.meta.url)),
       "utf8",
     ).length > 0,
     allowedUserDataProductionSourceRead: filesystem.readFileSync(

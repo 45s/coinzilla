@@ -9,7 +9,7 @@ const FORBIDDEN_IMPORTS = [
   /from\s+["']@coinzilla\/db["']/u,
   /from\s+["']node:sqlite["']/u,
   /from\s+["'](?:node:fs(?:\/promises)?|node:path|fs|path|mongodb|better-sqlite3|sqlite3|pg|mysql2)["']/u,
-  /from\s+["'][^"']*persistence\/infrastructure/u,
+  /from\s+["'][^"']*(?:persistence|ledger)\/infrastructure/u,
   /import\s*\(\s*["'](?:@coinzilla\/db|node:sqlite|node:fs(?:\/promises)?|node:path|mongodb|better-sqlite3|sqlite3|pg|mysql2)["']\s*\)/u,
 ]
 
@@ -44,13 +44,19 @@ async function assertNoInfrastructurePersistenceImports({ directory, layer }) {
 it("keeps Domain independent from database providers and persistence infrastructure", async () => {
   await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "domain"),
 layer: "Domain" })
+  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "ledger", "domain"),
+    layer: "Ledger domain" })
 })
 
 it("keeps Application use cases and ports independent from database providers", async () => {
   await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "application"),
 layer: "Application" })
+  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "ledger", "application"),
+    layer: "Ledger application" })
   await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "use-cases"),
 layer: "Application use cases" })
+  await assertNoInfrastructurePersistenceImports({ directory: join(sourceRoot, "ledger", "use-cases"),
+    layer: "Ledger use cases" })
 })
 
 it("keeps strategies independent from database providers and persistence infrastructure", async () => {
@@ -58,16 +64,19 @@ it("keeps strategies independent from database providers and persistence infrast
 layer: "Strategies" })
 })
 
-it("keeps provider construction inside the persistence infrastructure boundary", async () => {
+it("keeps provider construction inside owning infrastructure boundaries", async () => {
   const files = await collectJavaScriptFiles(sourceRoot)
-  const allowedPrefix = join(sourceRoot, "persistence", "infrastructure")
+  const allowedPrefixes = [
+    join(sourceRoot, "persistence", "infrastructure"),
+    join(sourceRoot, "ledger", "infrastructure"),
+  ]
   const providerImports = [
     /from\s+["']@coinzilla\/db["']/u,
     /from\s+["']node:sqlite["']/u,
     /\bcreate(?:Database|SqliteProvider|MongoProvider|SqliteDatabase)\s*\(/u,
   ]
   for (const file of files) {
-    if (file.startsWith(allowedPrefix)) {
+    if (allowedPrefixes.some((prefix) => file.startsWith(prefix))) {
       continue
     }
     const source = await readFile(file, "utf8")
@@ -75,7 +84,7 @@ it("keeps provider construction inside the persistence infrastructure boundary",
       assert.equal(
         pattern.test(source),
         false,
-        `Provider construction must stay in persistence infrastructure: ${file}`,
+        `Provider construction must stay in persistence or Ledger infrastructure: ${file}`,
       )
     }
   }
