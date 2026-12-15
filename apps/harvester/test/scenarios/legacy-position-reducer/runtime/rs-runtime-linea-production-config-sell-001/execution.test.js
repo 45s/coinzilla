@@ -15,7 +15,7 @@ test("RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001 executes the operator-maintain
     `The production BUY-fill event must submit the profitable SELL for ${scenario.id}: ${JSON.stringify(result.output?.assertions)}`,
   )
   assert.deepEqual(
-    result.output.output,
+    result.output.businessState,
     scenario.then,
     "The actual runtime business state must match the canonical Then contract.",
   )
