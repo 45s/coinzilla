@@ -165,7 +165,7 @@ test("uses fee-aware partial-fill accounting and preserves exact decimal values"
   }])
 })
 
-test("reports unavailable accounting instead of inventing cost basis when history is invalid", async () => {
+test("reports the inventory invariant instead of inventing cost basis when history is invalid", async () => {
   const fixture = createAccount({
     fills: [makeFill({
       side: "SELL",
@@ -180,7 +180,7 @@ test("reports unavailable accounting instead of inventing cost basis when histor
 
   assert.equal(result.status, "unavailable")
   assert.equal(result.positions[0].accountingStatus, "unavailable")
-  assert.equal(result.positions[0].errorCode, "LEDGER_ACCOUNTING_UNAVAILABLE")
+  assert.equal(result.positions[0].errorCode, "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY")
 })
 
 test("reports current-price failure without fabricating market valuation", async () => {

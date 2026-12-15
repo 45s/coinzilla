@@ -60,6 +60,16 @@ The storage-status resource is independent of broker synchronization. It perform
 
 All execution values and calculated accounting values are decimal strings. Dashboard clients must not convert them to JavaScript numbers. The read model calculates weighted-average cost basis from immutable execution facts and returns per-market summaries and remaining positions; it does not combine different quote assets into one account-wide P&L total. Accounting is marked unavailable for a market when required commission valuation or execution facts are incomplete or inconsistent.
 
+## Binance execution-derived positions
+
+The Dashboard's Binance tab uses the separate read-only endpoint:
+
+| Method | Resource | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/exchanges/accounts/{providerInstanceId}/positions` | Fee-aware Binance Spot positions calculated from paginated broker trade history and current Spot ticker prices |
+
+The endpoint reads the already-connected Binance Spot account runtime for configured symbols. It does not read MongoDB Ledger executions, derive cost basis from wallet balances, or place/modify/cancel orders. It applies exact-decimal weighted-average accounting, includes realized/unrealized PnL and commissions, and returns explicit available/partial/unavailable states when history, fees, accounting facts or prices are incomplete. Successful and partial responses are cached briefly; `?refresh=true` bypasses that cache. The scan is symbol-scoped to configured markets and cannot prove account-wide completeness for delisted or unconfigured symbols. The response reports that limitation rather than presenting the result as a complete account inventory.
+
 ## Local-only security boundary
 
 The HTTP and WebSocket endpoints have no authentication. This is a deliberate local-only tradeoff for a single-user development machine, not a production or remote-host configuration. The listener is fixed to loopback, HTTP CORS, WebSocket upgrades, and operator commands accept only HTTP origins on exact `localhost` or `127.0.0.1` hosts, on any valid port. External and LAN origins remain rejected. Do not expose this listener through a reverse proxy, container port mapping, LAN interface, or public host.

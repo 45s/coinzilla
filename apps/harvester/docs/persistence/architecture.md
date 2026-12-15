@@ -44,7 +44,7 @@ Account snapshot evidence is written through the ADR-0001 Operational State Stor
 | Profile | Default | Supported providers | Capability requirements | Configuration |
 |---|---|---|---|---|
 | `tradingHistory` | enabled, optional | `sqlite` | Generic record CRUD, unique record identity, read-after-write, graceful close, relational migrations and transactional migration support | `HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED`; `HARVESTER_TRADING_HISTORY_PROVIDER` |
-| `ledger` | enabled, optional; MongoDB is not configured until a URI is supplied | `mongodb`, `sqlite` | Generic record CRUD, unique record identity, read-after-write and graceful close | `HARVESTER_LEDGER_PERSISTENCE_ENABLED`; `HARVESTER_LEDGER_PERSISTENCE_PROVIDER`; provider-specific settings below |
+| `ledger` | enabled, optional; MongoDB is not configured until a URI is supplied | `mongodb` only | Generic record CRUD, unique record identity, read-after-write and graceful close | `HARVESTER_LEDGER_PERSISTENCE_ENABLED`; `HARVESTER_LEDGER_PERSISTENCE_PROVIDER`; provider-specific settings below |
 | `operationalState` | fixed JSONL implementation; constructed only when existing application configuration requires it | `jsonl` only | Durable append, ordered writes, verified checkpoint and graceful close | `HARVESTER_OPERATIONAL_STATE_PROVIDER=jsonl`; `OPERATIONAL_STATE_DIRECTORY` |
 
 Boolean environment overrides accept exactly `true` or `false`. Unsupported provider names, malformed booleans, and provider/profile capability mismatches are rejected before provider initialization. A required profile cannot be disabled.
@@ -78,14 +78,7 @@ MongoDB is the only active Ledger provider; `HARVESTER_LEDGER_PERSISTENCE_PROVID
 - `HARVESTER_LEDGER_MONGODB_URI`
 - `HARVESTER_LEDGER_MONGODB_DATABASE` (default `coinzilla_ledger`)
 
-To use SQLite instead:
-
-- `HARVESTER_LEDGER_PERSISTENCE_PROVIDER=sqlite`
-- `TRADING_MODE=testnet` or `TRADING_MODE=live` must be explicit and validated.
-- `HARVESTER_DATABASE_DIRECTORY` optionally selects the common database root.
-- The Ledger file is `testnet/ledger.db` or `production/ledger.db`, beside but separate from `harvester.db`.
-
-Legacy Ledger SQLite files are not selected by the active runtime. If an operator must migrate an existing SQLite Ledger store, the offline migration utility reads the source directly and writes to MongoDB; the trading-history SQLite database is never reused. Ledger record collections and IDs retain the provider-neutral `@coinzilla/db` record contract.
+SQLite is not a Ledger runtime provider. Setting `HARVESTER_LEDGER_PERSISTENCE_PROVIDER=sqlite` is rejected before any provider is opened. Legacy Ledger SQLite stores may be read or exported only by the offline migration/archival utility; they are never selected by Harvester startup. The relational trading-history SQLite database is separate and is never reused as a Ledger fallback. Ledger record collections and IDs retain the provider-neutral `@coinzilla/db` record contract.
 
 Set `HARVESTER_LEDGER_PERSISTENCE_ENABLED=false` to disable the optional Ledger profile. Disabled, not configured, and unavailable are separate health states. No unavailable provider is replaced with a memory repository or no-op writer.
 
@@ -141,11 +134,9 @@ The central composition exposes an aggregate database-persistence `operatingProf
 
 Optional Ledger and trading-history failures do not change strategy decisions or trading readiness. The Operational State Store is different: when current runtime configuration requires it, unavailable or unverified durable state prevents unsafe broker-capable startup. It is never replaced by memory or an ordinary reporting database.
 
-## 7. Data migration and provider switching
+## 7. Offline Ledger data migration
 
-Provider selection is startup-only. Do not change provider while Harvester is running.
-
-Legacy SQLite and MongoDB Ledger records share the same collection names, record IDs and JSON record contract. A controlled migration must be an explicit offline operation:
+The active Ledger runtime accepts MongoDB only; SQLite is never a selectable runtime provider. The offline migration utility is a controlled copy/verification tool for existing MongoDB and legacy SQLite stores, not a runtime provider switch. Do not change provider while Harvester is running.
 
 1. Stop all Harvester processes that can write the selected Ledger scope.
 2. Preserve the source database. The command creates and verifies an additional SQLite backup; for a MongoDB source, take and verify a provider-native backup before running the command.
@@ -154,23 +145,23 @@ Legacy SQLite and MongoDB Ledger records share the same collection names, record
 5. Copy complete records without numeric conversion; exact decimal strings, IDs, timestamps, account/provider/environment scope and cursor values must remain unchanged.
 6. Verify per-collection counts and deterministic content checksums after copy.
 7. Re-read the source and verify it did not change during migration. If it changed, report the migration incomplete and retain both stores.
-8. Keep the source untouched until an operator independently verifies the target and selects it on a later controlled restart. Rollback is a provider configuration change back to the preserved source; do not delete either copy automatically.
+8. Keep the source untouched until an operator independently verifies the target. If the migration fails, retain both stores and backups; repair or rerun the offline copy. Do not select SQLite on a Harvester runtime restart.
 
 No startup path automatically migrates or overwrites data. The offline migration command is available as:
 
 ```bash
-pnpm --filter @coinzilla/harvester ledger:migrate-provider -- --from mongodb --to sqlite --environment testnet --confirm-offline --confirm-source-backup
+pnpm --filter @coinzilla/harvester ledger:migrate-provider -- --from sqlite --to mongodb --environment testnet --confirm-offline --confirm-source-backup
 ```
 
-Reverse `--from` and `--to` to migrate SQLite to MongoDB. For a MongoDB source, configure `HARVESTER_LEDGER_MIGRATION_SOURCE_MONGODB_URI` (or the existing `HARVESTER_LEDGER_MONGODB_URI`) and optionally `HARVESTER_LEDGER_MIGRATION_SOURCE_MONGODB_DATABASE`. For a MongoDB target, configure `HARVESTER_LEDGER_MIGRATION_TARGET_MONGODB_URI` and optionally `HARVESTER_LEDGER_MIGRATION_TARGET_MONGODB_DATABASE`. SQLite uses the explicit `--environment` and the normal `HARVESTER_DATABASE_DIRECTORY` resolver.
+For offline archival only, the tool can also copy MongoDB to SQLite with `--from mongodb --to sqlite`; that SQLite target cannot be selected by the active Ledger runtime. The `--from sqlite --to mongodb` direction populates the only supported runtime provider. For a MongoDB source, configure `HARVESTER_LEDGER_MIGRATION_SOURCE_MONGODB_URI` (or the existing `HARVESTER_LEDGER_MONGODB_URI`) and optionally `HARVESTER_LEDGER_MIGRATION_SOURCE_MONGODB_DATABASE`. For a MongoDB target, configure `HARVESTER_LEDGER_MIGRATION_TARGET_MONGODB_URI` and optionally `HARVESTER_LEDGER_MIGRATION_TARGET_MONGODB_DATABASE`. SQLite uses the explicit `--environment` and the normal `HARVESTER_DATABASE_DIRECTORY` resolver.
 
 The command refuses same-provider migrations, requires explicit environment, offline and verified-source-backup confirmations, streams every record from the four Ledger collections in 500-record pages (bounded memory), preserves IDs and JSON decimal strings, accepts only identical pre-existing records when resuming, and rejects conflicting IDs or target-only records. It computes SHA-256 checksums over canonical record representations and verifies source stability plus exact target counts/checksums after copying. It never deletes or modifies source records. A failed/interrupted copy leaves both stores intact; rerun the same command to resume from identical IDs, then review and retain the printed per-collection count/checksum report. For SQLite sources, the command creates an additional uniquely named backup and verifies SQLite integrity plus exact provider-record count/content checksum before copying. For MongoDB sources, the operator must take and verify a provider-native backup before supplying `--confirm-source-backup`; this confirmation is an operator attestation, not a MongoDB backup tool. Keep the source and its backup until the target has been independently verified after a controlled restart. Rollback is selecting the preserved source provider on a later restart.
 
 **Restore and rollback**
 
-- Normal rollback does not require restoring data: the migration never modifies the source. Reconfigure the previous provider and restart Harvester; retain the target for investigation or a later resume.
-- Restore a SQLite backup only if the source `ledger.db` is lost or corrupted: stop every writer, copy the current file aside rather than overwriting it, restore the verified `*.pre-ledger-provider-migration.*.backup` file to the exact `ledger.db` path resolved for the selected environment, and require `PRAGMA integrity_check` to return `ok` before restarting. Then verify the Ledger CRUD health probe and the expected record counts/checksums.
-- Restore a MongoDB source with the provider's native restore tooling (for example, the managed-cluster backup/restore facility or `mongorestore`). Verify the restored database and collection counts/checksums before selecting it on a controlled restart. Harvester does not automate MongoDB backup or restore.
+- The migration never modifies the source. Do not switch the active runtime to SQLite. If a MongoDB target needs recovery, use the verified provider-native backup or rerun the offline migration from the preserved legacy source.
+- Restore a SQLite backup only for offline migration-source recovery, never for runtime selection: preserve the current file, restore the verified `*.pre-ledger-provider-migration.*.backup` source copy, and require `PRAGMA integrity_check` to return `ok` before rerunning the migration.
+- Restore a MongoDB source or target with the provider's native restore tooling (for example, the managed-cluster backup/restore facility or `mongorestore`). Verify the restored database and collection counts/checksums before using it. Harvester does not automate MongoDB backup or restore.
 
 The Operational State Store is not migrated by this process. Its ADR-0001 recovery compatibility and rollback gates remain separate.
 

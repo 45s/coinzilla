@@ -6,6 +6,8 @@ The 2026-12-14 reporting failures tracked by [#2148](https://github.com/45s/coin
 
 The original runtime log did not contain the exact ZRO/DOGE persisted execution records or underlying provider operation. The diagnostics make those failures actionable but do not claim a data-specific correction or unobserved Atlas connectivity repair. Identify the exact records and provider operation from safe runtime diagnostics before considering any data repair.
 
+All Ledger-owned source now lives under `src/ledger/{domain,use-cases,application,infrastructure}/`; shared persistence roots no longer contain duplicate Ledger modules. The active Ledger runtime is MongoDB-only. Dashboard keeps MongoDB Positions and Binance Spot Positions as separate read-only sources; the Binance view uses configured-symbol trade history and explicitly reports its account-wide coverage limitation.
+
 **Scope:** current Harvester priorities only. Issue threads own task details and status; domain specifications and ADRs own behavior.
 **Last reviewed:** 2026-12-14
 
