@@ -434,7 +434,9 @@ test("completes deferred SELL recalculation only after terminal order reconcilia
     "The replacement intent must be removed only after terminal reconciliation.")
   assert.equal(
     completeDeferredLegacyPositionReducerSellRecalculation({
-      dependencies: { state },
+      dependencies: {
+        state,
+      },
       order: {
         ...order,
         status: "OPEN",
@@ -468,7 +470,10 @@ test("fails closed when a terminal partial BUY has no durable STOP workflow", as
   delete fixture.dependencies.latchLegacyPositionReducerStop
   const result = await handlePartiallyFilledLegacyPositionReducerBuyTerminal({
     dependencies: fixture.dependencies,
-    order: { ...fixture.buyOrder, status: "CANCELED" },
+    order: {
+      ...fixture.buyOrder,
+      status: "CANCELED",
+    },
     symbol: "ADAUSDT",
   })
 

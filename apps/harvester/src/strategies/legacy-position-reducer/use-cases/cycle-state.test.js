@@ -28,7 +28,6 @@ test("preserves canonical LPR cycle identity while adding market routing context
     "a new cycle must begin in the canonical accumulating state")
 })
 
-
 const marketId = "market:ZROUSDT"
 const lprStrategyId = "legacy-position-reducer"
 
