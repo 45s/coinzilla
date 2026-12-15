@@ -46,11 +46,14 @@ async function executeSellDecisionScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
+  const expected = Array.isArray(input.cases)
+    ? definition.then.cases
+    : definition.then
   const assertion = Object.freeze({
     name: "production SELL decision, fee reserve and exchange readiness match the canonical scenario oracle",
-    passed: isDeepStrictEqual(actual, definition.then),
+    passed: isDeepStrictEqual(actual, expected),
     actual,
-    expected: definition.then,
+    expected,
   })
   return Object.freeze({
     runId,
@@ -59,7 +62,7 @@ async function executeSellDecisionScenario({
     scenarioName: definition.name,
     input,
     output: actual,
-    expected: definition.then,
+    expected,
     assertions: Object.freeze([assertion]),
     passed: assertion.passed,
     trace: Object.freeze([
