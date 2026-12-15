@@ -1038,35 +1038,41 @@ test("persists each broker-confirmed live fill to the MongoDB Ledger without wai
 
 
 
+
 async function createStartupLedgerSyncFixture() {
   const eventBus = new EventBus()
   const persistence = createEmptyLedgerPersistence()
   const statuses = new Map()
   let releaseHistoryPage
-  let resolveRunning
-  let resolveCompleted
   let fillRequests = 0
-  const historyPageGate = new Promise((resolveGate) => { releaseHistoryPage = resolveGate })
-  const running = new Promise((resolveGate) => { resolveRunning = resolveGate })
-  const completed = new Promise((resolveGate) => { resolveCompleted = resolveGate })
+  const historyPageGate = new Promise((resolveGate) => {
+    releaseHistoryPage = resolveGate
+  })
   const broker = {
     async getCanonicalOrderHistory() {
-      return { ok: true, data: [] }
+      return {
+        ok: true,
+        data: [],
+      }
     },
     async getFills() {
       fillRequests += 1
-      resolveRunning()
       await historyPageGate
-      return { ok: true, data: [] }
+      return {
+        ok: true,
+        data: [],
+      }
     },
   }
   persistence.executionRepository.saveSyncStatus = async ({ scope, status }) => {
     statuses.set(JSON.stringify(scope), status)
-    if (status.status === "completed") resolveCompleted(status)
     return status
   }
   persistence.executionRepository.getSyncStatus = async ({ environment, providerIdentity }) =>
-    statuses.get(JSON.stringify({ environment, providerIdentity })) ?? null
+    statuses.get(JSON.stringify({
+      environment,
+      providerIdentity,
+    })) ?? null
   let serverInput
   const service = await startTradingHistoryApi({
     database: createDatabase(),
@@ -1082,12 +1088,21 @@ async function createStartupLedgerSyncFixture() {
         getBrokerHistoryReader: () => broker,
       }],
     },
-    env: { TRADING_MODE: "testnet" },
-    logger: { info() {}, warn() {}, error() {} },
+    env: {
+      TRADING_MODE: "testnet",
+    },
+    logger: {
+      info() {},
+      warn() {},
+      error() {},
+    },
     startServer: async (input) => {
       serverInput = input
       return {
-        address: { address: "127.0.0.1", port: 4201 },
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
         close: async () => {},
       }
     },
@@ -1097,9 +1112,7 @@ async function createStartupLedgerSyncFixture() {
     service,
     serverInput,
     fillRequests: () => fillRequests,
-    running,
     releaseHistoryPage,
-    completed,
   }
 }
 
@@ -1111,9 +1124,10 @@ test("automatically synchronizes MongoDB Ledger history during API startup and s
     const manualResults = await fixture.serverInput.ledger.startSynchronization()
     assert.equal(manualResults[0].status, "already_running", "The Dashboard manual trigger must reuse the active startup synchronization guard.")
     fixture.releaseHistoryPage()
-    const finalStatus = await fixture.completed
-    assert.equal(finalStatus.status, "completed", "The startup synchronization must persist its successful final status.")
-    assert.equal(finalStatus.marketsQueried[0], "DOGEUSDT", "The startup synchronization must report the market whose broker history was scanned.")
+    await new Promise((resolveGate) => setImmediate(resolveGate))
+    const statuses = await fixture.serverInput.ledger.getSynchronizationStatuses()
+    assert.equal(statuses[0].status.status, "completed", "The startup synchronization must persist its successful final status.")
+    assert.equal(statuses[0].status.marketsQueried[0], "DOGEUSDT", "The startup synchronization must report the market whose broker history was scanned.")
   } finally {
     fixture.releaseHistoryPage()
     await fixture.service.close()
