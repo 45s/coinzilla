@@ -37,3 +37,15 @@ describe('Ledger position value formatting', () => {
     expect(formatPositionValue?.('1e-8')).toBe('1e-8');
   });
 });
+
+
+describe('Ledger broker label formatting', () => {
+  it('labels Binance and Bitunix from the persisted provider type', () => {
+    expect(viewModel.formatLedgerBroker('binance'), 'Binance positions must show their recorded broker.').toBe('Binance');
+    expect(viewModel.formatLedgerBroker('bitunix'), 'Bitunix positions must show their recorded broker.').toBe('Bitunix');
+  });
+
+  it('preserves unknown provider types instead of guessing a broker', () => {
+    expect(viewModel.formatLedgerBroker('custom-venue'), 'Unknown provider names must remain visible without being mapped to a known broker.').toBe('custom-venue');
+  });
+});
