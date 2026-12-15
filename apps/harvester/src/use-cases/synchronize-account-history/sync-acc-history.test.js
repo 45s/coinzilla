@@ -187,14 +187,17 @@ function createPagedBroker({ orders, fills, calls }) {
         data: page,
       }
     },
-    getFills: async ({ symbol, fromId, limit }) => {
+    getFills: async ({ symbol, orderId, fromId, limit }) => {
       calls.fills.push({
         symbol,
+        orderId,
         fromId,
         limit,
       })
       const page = fills
-        .filter((fill) => fill.market.symbol === symbol && Number(fill.tradeId) >= fromId)
+        .filter((fill) => fill.market.symbol === symbol && (
+          orderId === undefined ? Number(fill.tradeId) >= fromId : fill.brokerOrderId === String(orderId)
+        ))
         .slice(0, limit)
       return {
         ok: true,
@@ -203,6 +206,58 @@ function createPagedBroker({ orders, fills, calls }) {
     },
   }
 }
+
+
+test("reconciles executions by re-reading the saved order anchor instead of skipping to the next trade ID", async () => {
+  const repositories = createRepositories()
+  repositories.cursors.set("BTCUSDT", {
+    lastOrderId: "10",
+    lastTradeId: "999",
+    lastExecutedAt: 200,
+  })
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const broker = createPagedBroker({
+    orders: [
+      createOrder({ orderId: "10" }),
+      createOrder({ orderId: "11" }),
+    ],
+    fills: [
+      createFill({ tradeId: "1", orderId: "10" }),
+      createFill({ tradeId: "2", orderId: "11" }),
+    ],
+    calls,
+  })
+
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    limit: 10,
+    requestDelayMs: 0,
+    now: () => 300,
+  })
+
+  assert.equal(result.ok, true, result.errors?.map((error) => error.message).join("; "))
+  assert.equal(calls.orders[0].orderId, 10, "The last persisted ORDER_ID must be fetched inclusively as the reconciliation anchor.")
+  assert.deepEqual(
+    calls.fills.map(({ orderId }) => orderId),
+    ["10", "11"],
+    "Every order must have its own execution-history query; a global trade-ID cursor cannot recover earlier missing executions.",
+  )
+  assert.deepEqual(
+    repositories.fills.map(({ fill }) => fill.tradeId).sort(),
+    ["1", "2"],
+    "A missing execution on the saved anchor order must be re-imported even when its trade ID is behind the old cursor.",
+  )
+  assert.equal(repositories.cursors.get("BTCUSDT").lastOrderId, "11")
+})
 
 test("paginates configured-market order and trade history and persists exchange provenance", async () => {
   const repositories = createRepositories()
