@@ -5161,6 +5161,7 @@
         "Repeated identical execution history is idempotent and conflicting immutable facts are rejected.",
         "Market summaries and active positions are derived from persisted canonical executions; unknown commission accounting remains unavailable rather than being treated as zero.",
         "Intermediate progress snapshots are observational and cannot abort canonical broker-history retrieval; final synchronization-status persistence remains required.",
+        "Binance Spot position reporting exposes cumulative gross BUY and SELL quantities separately from fee-adjusted remaining inventory.",
         "Operator console summaries preserve the offending trade, side and exact inventory debit/remaining facts for market-accounting failures, plus failed markets and safe provider cause codes for synchronization failures."
       ],
       "sourceModules": [
