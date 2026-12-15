@@ -90,6 +90,20 @@ function summarizeLedgerAccountingFailure({ data, message } = {}) {
   }
 }
 
+function summarizeLedgerSyncCause({ causeChain, errorName } = {}) {
+  const cause = Array.isArray(causeChain) ? causeChain[1] : null
+  const name = typeof cause?.name === "string" ? cause.name : errorName
+  const code = typeof cause?.code === "string" || Number.isSafeInteger(cause?.code)
+    ? cause.code
+    : null
+  if (typeof name !== "string") {
+    return undefined
+  }
+  return code === null
+    ? name.slice(0, 64)
+    : `${name.slice(0, 48)}/${code}`
+}
+
 function summarizeLedgerHistorySynchronizationFailure({ data, message } = {}) {
   const details = {}
   if (Number.isSafeInteger(data.durationMs) && data.durationMs >= 0) {
@@ -107,15 +121,12 @@ function summarizeLedgerHistorySynchronizationFailure({ data, message } = {}) {
   if (typeof data.errorCode === "string") {
     details.code = data.errorCode.slice(0, 64)
   }
-  const cause = Array.isArray(data.causeChain) ? data.causeChain[1] : null
-  const causeName = typeof cause?.name === "string" ? cause.name : data.errorName
-  const causeCode = typeof cause?.code === "string" || Number.isSafeInteger(cause?.code)
-    ? cause.code
-    : null
-  if (typeof causeName === "string") {
-    details.cause = causeCode === null
-      ? causeName.slice(0, 64)
-      : `${causeName.slice(0, 48)}/${causeCode}`
+  const cause = summarizeLedgerSyncCause({
+    causeChain: data.causeChain,
+    errorName: data.errorName,
+  })
+  if (cause !== undefined) {
+    details.cause = cause
   }
   return {
     message,
