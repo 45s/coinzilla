@@ -8,41 +8,48 @@ import {
 } from "../../../../src/strategies/legacy-position-reducer/domain/stop-decision.js"
 import { runLegacyPositionReducerDomainScenario } from "../runners/run-domain-scenario.js"
 
-export async function executeStopAdmissionScenario({
-  definition,
-  runId,
-  input,
-  signal,
-} = {}) {
+function assertScenarioNotAborted(signal) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const execution = await runLegacyPositionReducerDomainScenario({
+}
+
+function createStopAdmissionHandlers() {
+  return {
+    "latch-stop": ({ input: stepInput }) => latchLegacyPositionReducerStop({
+      state: createLegacyPositionReducerStopState(),
+      decision: createLegacyPositionReducerStopDecision(stepInput),
+    }),
+    "evaluate-new-buy": ({ input: stepInput, context }) => evaluateLegacyPositionReducerBuyDecision({
+      ...stepInput,
+      stopState: context.stopState,
+    }),
+    "reconcile-existing-order": ({ input: stepInput, context }) => evaluateLegacyPositionReducerBuyDecision({
+      ...stepInput,
+      stopState: context.stopState,
+    }),
+    "evaluate-first-sell": ({ input: stepInput, context }) => evaluateLegacyPositionReducerSellDecision({
+      ...stepInput,
+      stopState: context.stopState,
+    }),
+  }
+}
+
+async function executeStopAdmissionDomainScenario({ definition }) {
+  return runLegacyPositionReducerDomainScenario({
     scenario: definition,
-    handlers: {
-      "latch-stop": ({ input: stepInput }) => latchLegacyPositionReducerStop({
-        state: createLegacyPositionReducerStopState(),
-        decision: createLegacyPositionReducerStopDecision(stepInput),
-      }),
-      "evaluate-new-buy": ({ input: stepInput, context }) => evaluateLegacyPositionReducerBuyDecision({
-        ...stepInput,
-        stopState: context.stopState,
-      }),
-      "reconcile-existing-order": ({ input: stepInput, context }) => evaluateLegacyPositionReducerBuyDecision({
-        ...stepInput,
-        stopState: context.stopState,
-      }),
-      "evaluate-first-sell": ({ input: stepInput, context }) => evaluateLegacyPositionReducerSellDecision({
-        ...stepInput,
-        stopState: context.stopState,
-      }),
-    },
+    handlers: createStopAdmissionHandlers(),
   })
-  if (signal?.aborted) {
-    throw new Error("Scenario worker was cancelled")
-  }
-  const { stopState, buyResult, reconciliationResult, sellResult } = execution.context
-  const actual = {
+}
+
+function createStopAdmissionBusinessState({ execution }) {
+  const {
+    stopState,
+    buyResult,
+    reconciliationResult,
+    sellResult,
+  } = execution.context
+  return {
     scenarioId: execution.scenarioId,
     stopStatus: stopState.status,
     buyOutcome: buyResult.decision.outcome,
@@ -67,6 +74,32 @@ export async function executeStopAdmissionScenario({
     stopAfterSell: sellResult.stopState.status,
     originalStopDecisionPreserved: sellResult.stopState.decision === stopState.decision,
   }
+}
+
+function createStopAdmissionTrace() {
+  return Object.freeze([
+    Object.freeze({
+      id: "stop-latch",
+      kind: "production-domain-function",
+      label: "Latch the sticky Legacy Position Reducer STOP decision",
+      source: "latchLegacyPositionReducerStop",
+    }),
+    Object.freeze({
+      id: "buy-admission",
+      kind: "production-domain-function",
+      label: "Evaluate BUY and reconciliation admission under STOP",
+      source: "evaluateLegacyPositionReducerBuyDecision",
+    }),
+    Object.freeze({
+      id: "sell-admission",
+      kind: "production-domain-function",
+      label: "Evaluate first SELL admission without clearing STOP",
+      source: "evaluateLegacyPositionReducerSellDecision",
+    }),
+  ])
+}
+
+function createStopAdmissionAssertion({ definition, actual }) {
   const { scenarioId, ...actualBusinessState } = actual
   const expected = definition.then
   const assertion = Object.freeze({
@@ -75,6 +108,30 @@ export async function executeStopAdmissionScenario({
       isDeepStrictEqual(actualBusinessState, expected),
     actual: actualBusinessState,
     expected,
+  })
+  return {
+    expected,
+    assertion,
+  }
+}
+
+export async function executeStopAdmissionScenario({
+  definition,
+  runId,
+  input,
+  signal,
+} = {}) {
+  assertScenarioNotAborted(signal)
+  const execution = await executeStopAdmissionDomainScenario({
+    definition,
+  })
+  assertScenarioNotAborted(signal)
+  const actual = createStopAdmissionBusinessState({
+    execution,
+  })
+  const { expected, assertion } = createStopAdmissionAssertion({
+    definition,
+    actual,
   })
   return Object.freeze({
     runId,
@@ -86,26 +143,7 @@ export async function executeStopAdmissionScenario({
     expected,
     assertions: Object.freeze([assertion]),
     passed: assertion.passed,
-    trace: Object.freeze([
-      Object.freeze({
-        id: "stop-latch",
-        kind: "production-domain-function",
-        label: "Latch the sticky Legacy Position Reducer STOP decision",
-        source: "latchLegacyPositionReducerStop",
-      }),
-      Object.freeze({
-        id: "buy-admission",
-        kind: "production-domain-function",
-        label: "Evaluate BUY and reconciliation admission under STOP",
-        source: "evaluateLegacyPositionReducerBuyDecision",
-      }),
-      Object.freeze({
-        id: "sell-admission",
-        kind: "production-domain-function",
-        label: "Evaluate first SELL admission without clearing STOP",
-        source: "evaluateLegacyPositionReducerSellDecision",
-      }),
-    ]),
+    trace: createStopAdmissionTrace(),
     diagnostics: Object.freeze([]),
     source: "production-domain-functions",
   })
