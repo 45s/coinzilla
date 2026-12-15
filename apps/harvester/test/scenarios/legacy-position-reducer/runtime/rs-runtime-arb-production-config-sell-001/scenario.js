@@ -49,10 +49,11 @@ export const scenario = defineScenario({
     fixture: "operator-maintained production LPR pair configuration with offline exchange-rule fixtures",
     input: RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT,
   },
-  when: [{
-    type: "submit-initial-buy-through-production-market-data",
-    scenarioId: "RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001",
-  }],
+  when: [
+    { type: "submit-initial-buy-through-production-market-data" },
+    { type: "emit-confirmed-buy-fill-through-production-user-data-pipeline" },
+    { type: "submit-profitable-resting-sell-before-next-market-tick" },
+  ],
   then: {
     action: {
       side: "SELL",
@@ -101,6 +102,8 @@ export const scenario = defineScenario({
     "apps/harvester/src/shared/bootstrap/create-harvester-portfolio-context.js",
     "apps/harvester/src/shared/bootstrap/start-harvester-runtime-contexts.js",
     "apps/harvester/src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js",
     "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js",
     "apps/harvester/src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
     "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
