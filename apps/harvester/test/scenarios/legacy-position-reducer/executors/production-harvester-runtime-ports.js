@@ -824,12 +824,16 @@ function createScenarioBrokerInstance({
 }
 
 function sumCommissionAmountForAsset({ fill, assetId }) {
-  return (fill.commissions ?? [])
-    .filter((commission) => commission.amount.asset.id === assetId)
-    .reduce((total, commission) => addDecimal({
-      left: total,
-      right: commission.amount.amount,
-    }), "0")
+  let total = "0"
+  for (const commission of fill.commissions ?? []) {
+    if (commission.amount.asset.id === assetId) {
+      total = addDecimal({
+        left: total,
+        right: commission.amount.amount,
+      })
+    }
+  }
+  return total
 }
 
 function createScenarioBalanceUpdater({ account }) {
