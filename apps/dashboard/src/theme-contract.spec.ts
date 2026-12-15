@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 const dashboardStyles = readFileSync('src/styles.css', 'utf8');
 const ledgerStyles = readFileSync('src/app/features/ledger/page.css', 'utf8');
+const dashboardHtml = readFileSync('src/index.html', 'utf8');
 
 describe('dashboard theme surface contract', () => {
   it('defines only the simple light and dark theme selectors', () => {
@@ -12,6 +13,10 @@ describe('dashboard theme surface contract', () => {
       expect(dashboardStyles, `legacy theme ${legacyTheme} must not remain selectable in the shared stylesheet`)
         .not.toContain(`data-theme="${legacyTheme}"`);
     }
+  });
+
+  it('sets Light before Angular starts to avoid a first-paint theme flash', () => {
+    expect(dashboardHtml, 'the initial document must render with the Light default before app startup').toContain('<html lang="en" data-theme="light">');
   });
 
   it('uses white, black and grey neutral surfaces with high-contrast theme text', () => {
