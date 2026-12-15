@@ -220,6 +220,7 @@ describe('LedgerComponent', () => {
     expect(root.textContent).toContain('Remaining cost basis');
 
     binanceTab.click();
+    fixture.detectChanges();
     const positionsRequest = http.expectOne('http://127.0.0.1:4201/api/v1/exchanges/accounts/binance-primary/positions');
     positionsRequest.flush({
       ok: true,
@@ -255,7 +256,10 @@ describe('LedgerComponent', () => {
         }],
       },
     });
-    await vi.waitFor(() => expect(fixture.componentInstance.binancePositions()['binance-primary']?.data).toBeDefined());
+    await vi.waitFor(() => expect(
+      fixture.componentInstance.binancePositions()['binance-primary']?.data,
+      'Selecting the Binance tab must load its execution-derived positions exactly once.',
+    ).toBeDefined());
     fixture.detectChanges();
 
     const rendered = root.textContent ?? '';
