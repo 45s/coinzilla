@@ -363,6 +363,8 @@
                       <tr>
                         <th>Token</th>
                         <th>Quantity</th>
+                        <th>Bought</th>
+                        <th>Sold</th>
                         <th>Avg price</th>
                         <th>Invested</th>
                         <th>Current price</th>
@@ -378,6 +380,8 @@
                           <td><strong>{{ position.symbol }}</strong><small>{{ formatPositionStatus(position.positionStatus) }}</small></td>
                           @if (position.accountingStatus === 'available') {
                             <td class="numeric metric-quantity">{{ formatPositionValue(position.quantity) }} {{ position.baseAssetCode }}</td>
+                            <td class="numeric">{{ position.totalBoughtQuantity === null ? '—' : formatPositionValue(position.totalBoughtQuantity) + ' ' + position.baseAssetCode }}</td>
+                            <td class="numeric">{{ position.totalSoldQuantity === null ? '—' : formatPositionValue(position.totalSoldQuantity) + ' ' + position.baseAssetCode }}</td>
                             <td class="numeric" [class.metric-cost]="position.averagePrice !== null">{{ position.averagePrice === null ? '—' : formatPositionValue(position.averagePrice) }} {{ position.quoteAssetCode }}</td>
                             <td class="numeric" [class.metric-cost]="position.invested !== null">{{ position.invested === null ? '—' : formatPositionValue(position.invested) }} {{ position.quoteAssetCode }}</td>
                             <td class="numeric" [class.metric-current]="position.currentPrice !== null">{{ position.currentPrice === null ? 'Unavailable' : formatPositionValue(position.currentPrice) }} {{ position.quoteAssetCode }}</td>
@@ -394,7 +398,7 @@
                               }
                             </td>
                           } @else {
-                            <td colspan="8" class="unavailable-cell">{{ position.errorCode }}</td>
+                            <td colspan="10" class="unavailable-cell">{{ position.errorCode }}</td>
                           }
                         </tr>
                       }
