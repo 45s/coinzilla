@@ -35,7 +35,7 @@ export const scenario = defineScenario({
     input: RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT,
   },
   when: [{
-    type: "confirmed-buy-fill",
+    type: "execute-production-runtime-scenario",
     scenarioId: "RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001",
   }],
   then: {
