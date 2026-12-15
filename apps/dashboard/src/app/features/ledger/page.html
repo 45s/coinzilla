@@ -3,7 +3,7 @@
     <div>
       <div class="eyebrow">TRADING HISTORY</div>
       <h1>Ledger</h1>
-      <p>Broker-confirmed executions, market accounting and remaining positions.</p>
+      <p>Broker-confirmed executions · accounting · open positions</p>
     </div>
     <div class="page-actions">
       @for (environment of environmentLabels(); track environment) {
@@ -17,8 +17,6 @@
       }
     </div>
   </header>
-
-  <p class="page-description">Two independent sources: persisted MongoDB execution accounting and Binance Spot positions derived from trade executions.</p>
 
   <nav class="ledger-tabs" role="tablist" aria-label="Ledger data source">
     <button type="button" role="tab" class="ledger-tab" [class.active]="activeTab() === 'mongodb'" [attr.aria-selected]="activeTab() === 'mongodb'" (click)="selectTab('mongodb')">MongoDB Positions</button>
@@ -77,9 +75,6 @@
     @if (state().storageStatusErrorMessage) {
       <div class="storage-message failure-detail">{{ state().storageStatusErrorMessage }}</div>
     }
-    <div class="storage-actions">
-      <button type="button" class="quiet-button" [disabled]="state().loading" (click)="refresh()">Refresh status</button>
-    </div>
   </section>
   
     @if (state().errorMessage; as errorMessage) {
@@ -119,7 +114,7 @@
         </article>
       </section>
   
-      <section class="ledger-panel">
+      <section class="ledger-panel sync-panel">
         <div class="panel-heading">
           <div>
             <h2>Synchronization</h2>
@@ -169,7 +164,7 @@
           <div class="empty-state">No broker executions have been recorded yet. Live fills are saved automatically; use Sync history to import earlier trades.</div>
         } @else {
           <div class="table-scroll">
-            <table>
+            <table class="ledger-table">
               <thead>
                 <tr>
                   <th>Market / account</th>
@@ -230,7 +225,7 @@
           <div class="empty-state">No open positions in the synchronized execution history.</div>
         } @else {
           <div class="table-scroll">
-            <table>
+            <table class="ledger-table">
               <thead>
                 <tr>
                   <th>Market / account</th>
@@ -275,7 +270,7 @@
           <div class="empty-state">No execution records are available yet. New live fills are saved automatically; use Sync history to import earlier broker fills.</div>
         } @else {
           <div class="table-scroll">
-            <table>
+            <table class="ledger-table">
               <thead>
                 <tr>
                   <th>Executed</th>
@@ -351,7 +346,7 @@
                 <div class="empty-state">No open positions or closed execution history were found in the queried Binance markets.</div>
               } @else if (data.positions.length > 0) {
                 <div class="table-scroll">
-                  <table>
+                  <table class="ledger-table">
                     <thead>
                       <tr>
                         <th>Token</th>
