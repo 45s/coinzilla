@@ -435,7 +435,7 @@ async function persistReconciliationCursor({ database, record, existing, mode, v
       changes,
     })
     if (!updated) {
-      throw new Error(`Ledger history checkpoint disappeared while ${mode} reconciliation`, { cause: error })
+      throw new Error(`Ledger history checkpoint disappeared while ${mode} reconciliation`)
     }
     return updated
   }
@@ -466,7 +466,7 @@ async function persistReconciliationCursor({ database, record, existing, mode, v
       changes,
     })
     if (!updated) {
-      throw new Error(`Ledger history checkpoint disappeared while ${mode} reconciliation`)
+      throw new Error(`Ledger history checkpoint disappeared while ${mode} reconciliation`, { cause: error })
     }
     return updated
   }
