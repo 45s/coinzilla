@@ -45,6 +45,7 @@ export const scenario = defineScenario({
     submittedOrderCount: 1,
     reservationMatchesSubmittedOrder: true,
   },
+  subcases: [],
   mustNot: [
     "skip the first profitable SELL because the market is below the target",
     "use zero maker/taker fees when the production pair config specifies fees",
