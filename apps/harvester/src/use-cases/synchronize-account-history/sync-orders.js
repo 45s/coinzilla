@@ -367,6 +367,10 @@ async function fetchOrderHistoryForMarket({
       sleep,
       state,
     })
+    if (requireAnchor) {
+      state.currentOperation = "ORDER_ANCHOR_VALIDATE"
+      state.currentBrokerOrderId = cursor.anchorOrderId
+    }
     if (requireAnchor && (
       page.length === 0 ||
       String(page[0].brokerOrderId) !== cursor.anchorOrderId
