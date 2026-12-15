@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createBrowserDashboardThemePort } from './dashboard-theme';
 import type { DashboardTheme } from '../app-model';
+
+import { createBrowserDashboardThemePort } from './dashboard-theme';
 
 describe('createBrowserDashboardThemePort', () => {
   it('reads, applies, and persists the selected dashboard theme', () => {
@@ -15,12 +16,12 @@ describe('createBrowserDashboardThemePort', () => {
     } as unknown as Document;
     const theme = createBrowserDashboardThemePort(document);
 
-    expect(theme.readSavedTheme()).toBe('light');
+    expect(theme.readSavedTheme(), 'the stored Light choice must be restored').toBe('light');
     theme.apply('dark' as DashboardTheme);
     theme.save('dark' as DashboardTheme);
 
-    expect(document.documentElement.dataset['theme']).toBe('dark');
-    expect(storage.setItem).toHaveBeenCalledWith('coinzilla.dashboard.theme', 'dark');
+    expect(document.documentElement.dataset['theme'], 'the selected Dark theme must be applied to the document').toBe('dark');
+    expect(storage.setItem, 'the selected Dark theme must be persisted for the next visit').toHaveBeenCalledWith('coinzilla.dashboard.theme', 'dark');
   });
 
   it('tolerates unavailable browser storage while continuing to apply the theme', () => {
@@ -34,9 +35,9 @@ describe('createBrowserDashboardThemePort', () => {
     } as unknown as Document;
     const theme = createBrowserDashboardThemePort(document);
 
-    expect(theme.readSavedTheme()).toBe('light');
-    expect(() => theme.save('light')).not.toThrow();
+    expect(theme.readSavedTheme(), 'unavailable browser storage must use the Light default').toBe('light');
+    expect(() => theme.save('light'), 'theme persistence must tolerate unavailable browser storage').not.toThrow();
     theme.apply('light');
-    expect(document.documentElement.dataset['theme']).toBe('light');
+    expect(document.documentElement.dataset['theme'], 'the Light theme must still apply when storage is unavailable').toBe('light');
   });
 });
