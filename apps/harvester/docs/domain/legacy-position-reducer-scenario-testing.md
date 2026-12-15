@@ -3017,10 +3017,14 @@ The Windows local API and public Linux DSR acceptances execute every executable 
 
 ### LPR function coverage hardening — 2026-12-15
 
-Focused unit cases target 100% observed function coverage across all 49 production LPR modules, while the critical-module contract continues to enforce its repository-wide measured-baseline policy (maximum 95% floor, never above the recorded baseline). The added cases exercise cycle-state projections and lookups, durable reservation preview and ownership resolution, historical Fill fingerprint normalization, serialized queue recovery, BUY execution state access, terminal BUY status/STOP branches, durable reconciliation append failure, and terminal-order ownership rejection. Line and branch floors remain independently enforced by the critical-module inventory.
+Exact PR #2167 coverage run 49648386126 on head 492a0f2a552a6275a88b45c506fbf2dc7dbe4a45 measured **100% function coverage in all 49 production LPR modules**, with each module's unit tests colocated beside its source. The 229-module Harvester critical-coverage gate passed (overall 92.12% lines, 85.92% branches and 96.85% functions). The LPR function result is observed production-source coverage, not a coverage waiver or test-only implementation. The added cases exercise cycle-state projections and lookups, durable reservation preview and ownership resolution, historical Fill fingerprint normalization, serialized queue recovery, BUY execution state access, terminal BUY status/STOP branches, durable reconciliation append failure, terminal-order ownership rejection, SELL preview failure, post-cancellation refresh failure and both reservation APIs. Existing line and branch floors remain independently enforced.
 
 The LPR unit suite is kept beside source modules; added test cases are split by observable behavior so no single test function exceeds the Harvester function-size standard. The measured-baseline coverage contract is preserved and is not weakened to obtain a green result.
 
 The added unit cases retain the repository's small-function standard and use production-facing inputs; no coverage waiver or test-only implementation was introduced.
 
 The latest strict changed-file lint findings were resolved in the same PR branch; no lint suppression or rule relaxation was added.
+
+### Exact-head verification closeout — 2026-12-15
+
+On exact PR #2167 head `492a0f2a552a6275a88b45c506fbf2dc7dbe4a45`, all six required GitHub workflows passed. The Harvester unit suite reported 5,032 passing tests and zero failures. The HSR canonical registry contains 102 definitions with 102 paired execution tests; 101 execute and one remains explicitly blocked. The production ARBUSDT/LINEAUSDT BUY-fill-to-resting-SELL regression, configured Harvester regression set, and Windows Scenario Runner acceptance passed. Issue #1780 remains OPEN because its full A–K evidence matrix is not yet VERIFIED; do not infer issue completion from the green PR workflows or 100% LPR function coverage.
