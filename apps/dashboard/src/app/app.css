@@ -744,10 +744,6 @@
     display: none;
   }
 
-  .theme-picker select {
-    max-width: 112px;
-  }
-
   .nav-item {
     padding: 0 7px;
   }
