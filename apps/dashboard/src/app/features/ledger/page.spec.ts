@@ -365,27 +365,27 @@ describe('LedgerComponent', () => {
     expect(rows).toHaveLength(3);
     expect(rows[0]?.querySelector('td:nth-child(2)')?.textContent?.trim(), 'Binance-only execution rows must still identify their broker explicitly.').toBe('Binance');
     const positiveRow = rows[0];
-    expect(positiveRow.querySelector('td:nth-child(2)')?.classList.contains('metric-quantity')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(5)')?.classList.contains('metric-cost')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(6)')?.classList.contains('metric-cost')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(7)')?.classList.contains('metric-current')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(10)')?.classList.contains('positive')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(9)')?.classList.contains('positive')).toBe(true);
-    expect(positiveRow.querySelector('td:nth-child(8)')?.classList.contains('positive')).toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(3)')?.classList.contains('metric-quantity'), 'Quantity styling must remain on the quantity column after adding Broker.').toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(6)')?.classList.contains('metric-cost'), 'Average price styling must remain on its column after adding Broker.').toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(7)')?.classList.contains('metric-cost'), 'Invested cost styling must remain on its column after adding Broker.').toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(8)')?.classList.contains('metric-current'), 'Current price styling must remain on its column after adding Broker.').toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(11)')?.classList.contains('positive'), 'Realized PnL sign styling must remain aligned after adding Broker.').toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(10)')?.classList.contains('positive'), 'Unrealized PnL value styling must remain aligned after adding Broker.').toBe(true);
+    expect(positiveRow.querySelector('td:nth-child(9)')?.classList.contains('positive'), 'Unrealized PnL percentage styling must remain aligned after adding Broker.').toBe(true);
 
     const negativeRow = rows[1];
-    expect(negativeRow.querySelector('td:nth-child(2)')?.classList.contains('metric-quantity')).toBe(true);
-    expect(negativeRow.querySelector('td:nth-child(8)')?.classList.contains('negative')).toBe(true);
-    expect(negativeRow.querySelector('td:nth-child(9)')?.classList.contains('negative')).toBe(true);
-    expect(negativeRow.querySelector('td:nth-child(10)')?.classList.contains('positive')).toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(3)')?.classList.contains('metric-quantity'), 'Negative position quantity must keep its quantity styling.').toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(9)')?.classList.contains('negative'), 'Negative PnL percentage must keep its sign styling.').toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(10)')?.classList.contains('negative'), 'Negative PnL value must keep its sign styling.').toBe(true);
+    expect(negativeRow.querySelector('td:nth-child(11)')?.classList.contains('positive'), 'Positive realized PnL must keep its sign styling.').toBe(true);
 
     const unavailableValuesRow = rows[2];
-    expect(unavailableValuesRow.querySelector('td:nth-child(5)')?.classList.contains('metric-cost')).toBe(false);
-    expect(unavailableValuesRow.querySelector('td:nth-child(6)')?.classList.contains('metric-cost')).toBe(false);
-    expect(unavailableValuesRow.querySelector('td:nth-child(7)')?.classList.contains('metric-current')).toBe(false);
-    for (const column of [8, 9, 10]) {
-      expect(unavailableValuesRow.querySelector(`td:nth-child(${column})`)?.classList.contains('positive')).toBe(false);
-      expect(unavailableValuesRow.querySelector(`td:nth-child(${column})`)?.classList.contains('negative')).toBe(false);
+    expect(unavailableValuesRow.querySelector('td:nth-child(6)')?.classList.contains('metric-cost'), 'Unavailable average price must not receive cost styling.').toBe(false);
+    expect(unavailableValuesRow.querySelector('td:nth-child(7)')?.classList.contains('metric-cost'), 'Unavailable invested cost must not receive cost styling.').toBe(false);
+    expect(unavailableValuesRow.querySelector('td:nth-child(8)')?.classList.contains('metric-current'), 'Unavailable current price must not receive current-price styling.').toBe(false);
+    for (const column of [9, 10, 11]) {
+      expect(unavailableValuesRow.querySelector(`td:nth-child(${column})`)?.classList.contains('positive'), 'Unavailable PnL fields must not be styled as positive.').toBe(false);
+      expect(unavailableValuesRow.querySelector(`td:nth-child(${column})`)?.classList.contains('negative'), 'Unavailable PnL fields must not be styled as negative.').toBe(false);
     }
   });
 
