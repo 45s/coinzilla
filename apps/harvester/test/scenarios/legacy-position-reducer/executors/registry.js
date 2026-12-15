@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util"
 import { createScenarioExecutorRegistry } from "../../shared/execution-contract.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../../../src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js"
 import {
   createLegacyPositionReducerHarvesterOptions,
   executeLegacyPositionReducerHarvesterRuntimeScenario,
@@ -15,6 +16,79 @@ function createLazyExecutor({ modulePath, exportName, mapInput = (input) => inpu
   }
 }
 
+
+function projectSellDecisionResult(result) {
+  return Object.freeze({
+    stopState: result.stopState.status,
+    decision: result.decision ?? null,
+    orderIntent: result.orderIntent ?? null,
+  })
+}
+
+function evaluateSellDecisionInput(input) {
+  return projectSellDecisionResult(
+    evaluateLegacyPositionReducerSellDecision(input),
+  )
+}
+
+async function executeSellDecisionScenario({
+  definition,
+  runId,
+  input,
+  signal,
+}) {
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  const actual = Array.isArray(input.cases)
+    ? input.cases.map(evaluateSellDecisionInput)
+    : evaluateSellDecisionInput(input)
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  const assertion = Object.freeze({
+    name: "production SELL decision, fee reserve and exchange readiness match the canonical scenario oracle",
+    passed: isDeepStrictEqual(actual, definition.then),
+    actual,
+    expected: definition.then,
+  })
+  return Object.freeze({
+    runId,
+    strategyId: "legacy-position-reducer",
+    scenarioId: definition.id,
+    scenarioName: definition.name,
+    input,
+    output: actual,
+    expected: definition.then,
+    assertions: Object.freeze([assertion]),
+    passed: assertion.passed,
+    trace: Object.freeze([
+      Object.freeze({
+        id: "input-1",
+        kind: "input",
+        label: "Canonical production SELL policy inputs",
+        inputs: input,
+      }),
+      Object.freeze({
+        id: "decision-1",
+        kind: "production-domain-function",
+        label: "Legacy Position Reducer SELL decision",
+        source: "evaluateLegacyPositionReducerSellDecision",
+        inputs: input,
+        outputs: actual,
+      }),
+      Object.freeze({
+        id: "assertions-1",
+        kind: "assertion",
+        label: "Compare production SELL decision with the independent scenario oracle",
+        source: "scenario-assertions",
+        outputs: [assertion],
+      }),
+    ]),
+    diagnostics: Object.freeze([]),
+    source: "production-domain-function",
+  })
+}
 
 async function executeProfitabilityScenario({
   definition,
@@ -131,6 +205,10 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
     {
       executorId: "recovery-seller.profitability",
       execute: executeProfitabilityScenario,
+    },
+    {
+      executorId: "recovery-seller.sell-decision",
+      execute: executeSellDecisionScenario,
     },
     {
       executorId: "recovery-seller.shared-account-quote-reservation",
