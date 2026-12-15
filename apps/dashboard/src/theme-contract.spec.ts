@@ -6,30 +6,39 @@ const ledgerStyles = readFileSync('src/app/features/ledger/page.css', 'utf8');
 
 describe('dashboard theme surface contract', () => {
   it('defines only the simple light and dark theme selectors', () => {
-    expect(dashboardStyles).toContain('html[data-theme="light"]');
-    expect(dashboardStyles).toContain('html[data-theme="dark"]');
+    expect(dashboardStyles, 'the shared stylesheet must define the Light palette').toContain('html[data-theme="light"]');
+    expect(dashboardStyles, 'the shared stylesheet must define the Dark palette').toContain('html[data-theme="dark"]');
     for (const legacyTheme of ['staradmin', 'current', 'midnight', 'oled', 'green', 'arctic', 'warm', 'system']) {
-      expect(dashboardStyles).not.toContain(`data-theme="${legacyTheme}"`);
+      expect(dashboardStyles, `legacy theme ${legacyTheme} must not remain selectable in the shared stylesheet`)
+        .not.toContain(`data-theme="${legacyTheme}"`);
     }
   });
 
-  it('uses neutral high-contrast surfaces and semantic status colors', () => {
-    for (const token of ['--page-bg', '--surface-bg', '--panel-bg', '--line', '--text', '--text-soft',
-      '--accent-blue', '--success', '--danger', '--warning', '--muted']) {
-      expect(dashboardStyles).toContain(token);
-    }
-    expect(dashboardStyles).toContain('--success: #008a36;');
-    expect(dashboardStyles).toContain('--danger: #d71920;');
-    expect(dashboardStyles).toContain('--warning: #8a6500;');
-    expect(dashboardStyles).toContain('--accent-blue: #0866cc;');
+  it('uses white, black and grey neutral surfaces with high-contrast theme text', () => {
+    const lightPalette = dashboardStyles.match(/html\\[data-theme="light"\\]\\s*\\{([^}]*)\\}/)?.[1] ?? '';
+    const darkPalette = dashboardStyles.match(/html\\[data-theme="dark"\\]\\s*\\{([^}]*)\\}/)?.[1] ?? '';
+    expect(lightPalette, 'Light must use a white card surface').toContain('--surface-bg: #ffffff;');
+    expect(lightPalette, 'Light must use black primary text').toContain('--text: #111111;');
+    expect(lightPalette, 'Light must use a grey page canvas').toContain('--page-bg: #f3f4f6;');
+    expect(darkPalette, 'Dark must use a near-black page canvas').toContain('--page-bg: #080b10;');
+    expect(darkPalette, 'Dark must use white primary text').toContain('--text: #ffffff;');
+    expect(darkPalette, 'Dark must use charcoal card surfaces').toContain('--surface-bg: #151c26;');
+  });
+
+  it('uses explicit semantic colors for status and interaction', () => {
+    expect(dashboardStyles, 'success and profit must use green').toContain('--success: #008a36;');
+    expect(dashboardStyles, 'failure and loss must use red').toContain('--danger: #d71920;');
+    expect(dashboardStyles, 'warnings and pending states must use yellow').toContain('--warning: #8a6500;');
+    expect(dashboardStyles, 'navigation and primary actions must use blue').toContain('--accent-blue: #0866cc;');
+    expect(dashboardStyles, 'secondary text and separators must use grey tokens').toContain('--muted: #555d68;');
   });
 
   it('keeps Ledger status and profit/loss colors semantic and theme-aware', () => {
-    expect(ledgerStyles).toContain('var(--success)');
-    expect(ledgerStyles).toContain('var(--danger)');
-    expect(ledgerStyles).toContain('var(--warning)');
-    expect(ledgerStyles).toContain('var(--line)');
-    expect(ledgerStyles).not.toContain('#65d6ad');
-    expect(ledgerStyles).not.toContain('#e59a9a');
+    expect(ledgerStyles, 'positive Ledger values must use the semantic success token').toContain('var(--success)');
+    expect(ledgerStyles, 'negative Ledger values must use the semantic danger token').toContain('var(--danger)');
+    expect(ledgerStyles, 'pending Ledger states must use the semantic warning token').toContain('var(--warning)');
+    expect(ledgerStyles, 'Ledger separators must use the selected theme border token').toContain('var(--line)');
+    expect(ledgerStyles, 'Ledger must not retain the former low-contrast green').not.toContain('#65d6ad');
+    expect(ledgerStyles, 'Ledger must not retain the former low-contrast red').not.toContain('#e59a9a');
   });
 });
