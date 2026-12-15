@@ -230,6 +230,13 @@ function normalizeCursor({ value, field } = {}) {
   return cursor
 }
 
+function validateLastExecutedAt(value) {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new TypeError("Ledger history cursor lastExecutedAt must be a non-negative safe integer")
+  }
+  return value
+}
+
 function validateUpdatedAt(updatedAt) {
   const value = requireString({
     value: updatedAt,
@@ -242,12 +249,13 @@ function validateUpdatedAt(updatedAt) {
   return value
 }
 
-function createCursorRecord({ identity, lastOrderId, lastTradeId, updatedAt } = {}) {
+function createCursorRecord({ identity, lastOrderId, lastTradeId, lastExecutedAt, updatedAt } = {}) {
   return {
     id: createCursorId(identity),
     ...identity,
     lastOrderId,
     lastTradeId,
+    lastExecutedAt,
     updatedAt,
   }
 }
@@ -291,10 +299,15 @@ async function persistCursorRecord({ database, record, existing, cursorField } =
       currentValue: latestValue,
       nextValue: record[cursorField],
     })
+    const incomingTradeCursorIsNewer = cursorField === "lastTradeId"
+      && (latestValue === null || BigInt(record.lastTradeId) > BigInt(latestValue))
     const merged = {
       ...record,
       lastOrderId: cursorField === "lastOrderId" ? value : latest.lastOrderId ?? null,
       lastTradeId: cursorField === "lastTradeId" ? value : latest.lastTradeId ?? null,
+      lastExecutedAt: incomingTradeCursorIsNewer
+        ? record.lastExecutedAt
+        : latest.lastExecutedAt ?? null,
     }
     const changes = { ...merged }
     delete changes.id
@@ -326,10 +339,16 @@ async function saveCursor({ database, input, cursorField } = {}) {
     currentValue,
     nextValue: value,
   })
+  const advancesTradeCursor = cursorField === "lastTradeId"
+    && (currentValue === null || BigInt(nextValue) > BigInt(currentValue))
+  const lastExecutedAt = advancesTradeCursor
+    ? validateLastExecutedAt(input.lastExecutedAt)
+    : existing?.lastExecutedAt ?? null
   const record = createCursorRecord({
     identity,
     lastOrderId: cursorField === "lastOrderId" ? nextValue : existing?.lastOrderId ?? null,
     lastTradeId: cursorField === "lastTradeId" ? nextValue : existing?.lastTradeId ?? null,
+    lastExecutedAt,
     updatedAt,
   })
   return persistCursorRecord({
@@ -349,6 +368,7 @@ async function getCursor({ database, input } = {}) {
   return {
     lastOrderId: record?.lastOrderId ?? null,
     lastTradeId: record?.lastTradeId ?? null,
+    lastExecutedAt: record?.lastExecutedAt ?? null,
   }
 }
 
