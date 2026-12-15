@@ -2963,6 +2963,7 @@ These mappings improve traceability and allow the registry to detect unknown rul
 ## 2026-12-15 — complete scenario-to-business-rule traceability audit
 
 The audit of the canonical LPR scenario tree found two structural gaps that made the suite look broader than its executable business proof:
+
 1. The 15 `RS-RUNTIME-SELL-*` definitions and 9 `RS-RUNTIME-GRAPH-*` / market-tick production scenarios had empty `covers` metadata, so runtime execution cases were not trace-linked to the LPR domain rule/decision/state/transition/invariant catalog.
 2. The shared-account quote reservation and shared-market volatility conflict cases had empty coverage metadata, and RS-003-010/011 (supported exchange filter violation and missing required TradingRules metadata) had empty rule mappings.
 
