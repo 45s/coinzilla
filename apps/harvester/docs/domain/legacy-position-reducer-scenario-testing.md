@@ -1677,8 +1677,17 @@ Required cases:
 13. A new cycle is created only after approved terminal reconciliation, accounting commit and completion gates pass.
 14. Legacy exhaustion transitions to recovery-only cycles only under the explicit contract.
 15. Reaching the recovery investment limit blocks new BUYs only; an already-open recovery SELL remains live and untouched, is not canceled/replaced/repriced, and continues through terminal reconciliation.
+16. When the current market is below an independently eligible profitable SELL plan, submit the SELL immediately as a resting LIMIT at the planned minimum price (rounded upward to the supported PRICE_INCREMENT). The profitable plan price is a limit floor, not a market-price trigger; do not suppress the SELL or fall through to another BUY. When market is at/above the floor, preserve the existing market-following limit behavior.
 
 Core source ownership: cycle state, lifecycle decision, accounting workflow, order submitter, order callbacks, reservation and terminal reconciliation.
+
+#### RS-005-016-B — profitable resting SELL below current market
+
+The canonical production-composed RS-005-016 scenario now has two mapped subcases:
+- **RS-005-016-A — TEST-MAPPED:** configured BUY → confirmed BUY Fill → production user-data event orchestration → mixed recovery/legacy SELL → canonical terminal reconciliation → durable accounting → cycle closure → next-cycle BUY.
+- **RS-005-016-B — TEST-MAPPED:** the same production BUY-fill event occurs with market 0.55 USDT below the independently derived 0.5775 USDT ARBUSDT profitable limit. The event itself must submit one owned SELL LIMIT at 0.5775; a later simulated execution at 0.60 USDT proves the resting order can subsequently fill. The scenario asserts the plan oracle, actual submitted action, broker acknowledgement and absence of a manual follow-up market tick.
+
+The focused transition-evaluator regression separately covers a market at 12.3 with a profitable plan at 12.4. This correction does not weaken recovery, legacy or combined profitability gates, fees, quantity allocation, exchange filters, custody authorization, durable submission, one-SELL reservation, STOP, pause or terminal reconciliation. Both RS-005-016 subcases remain TEST-MAPPED until the consolidated PR is merged and exact merged-head evidence is recorded; RS-005 and the broader #1780 matrix remain PARTIAL.
 
 ### RS-006 — Exact-once mixed SELL accounting and atomicity (P0)
 
