@@ -39,6 +39,8 @@ The API starts with Harvester at `http://127.0.0.1:4201`. It uses Harvester's se
 
 The `HARVESTER_API_PORT` setting can change the listener port. The host is fixed to `127.0.0.1`. The API starts when the active runtime and EventBus are available; relational history persistence is required only for persisted-history resources. The Dashboard may be served from any valid HTTP port on `localhost` or `127.0.0.1`. Harvester closes the API listener before closing the shared database connection.
 
+Identical API failures are rate-limited to one error per 60 seconds per method, route, operation and safe provider cause. Every request still receives its original failure response. The next report includes the suppressed count, and the first successful 2xx response for the same route emits an explicit recovery log and clears the failure state.
+
 The Ledger page refreshes its read-only snapshot periodically (currently every five seconds). This can repeat a failed GET while no trading occurs; it is a read-side polling behavior, not evidence of new broker activity. The API failure diagnostic must retain the actual method, route, Ledger operation, provider collection and safe cause classification so repeated polling can be distinguished from persistence or accounting changes.
 
 ## Ledger execution history
