@@ -8,7 +8,10 @@ import { YOUTUBE_MANAGER_MIGRATIONS } from "./youtube-manager-migrations.js"
  * @returns {Promise<ReturnType<typeof createSqliteDatabase>>}
  */
 export async function createYoutubeManagerDatabase({ filename, timeout = 5_000 }) {
-  const database = createSqliteDatabase({ filename, timeout })
+  const database = createSqliteDatabase({
+    filename,
+    timeout,
+  })
   try {
     await database.connect()
     await database.migrate(YOUTUBE_MANAGER_MIGRATIONS)
@@ -20,7 +23,9 @@ export async function createYoutubeManagerDatabase({ filename, timeout = 5_000 }
       throw new AggregateError(
         [error, closeError],
         "YouTube Manager database initialization and cleanup both failed",
-        { cause: error },
+        {
+          cause: closeError,
+        },
       )
     }
     throw error
