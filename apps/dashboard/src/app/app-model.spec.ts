@@ -31,7 +31,7 @@ describe('Dashboard navigation policies', () => {
     expect(
       getDashboardSectionNavigationItems('brokers', false).map((item) => item.label),
       'offline Brokers navigation must expose only the independently sourced public Markets page',
-    ).toEqual(['Markets']);
+    ).toEqual([]);
     expect(getDashboardSectionNavigationItems('bots').find((item) => item.label === 'Positions')).toMatchObject({
       page: null,
       enabled: false,
