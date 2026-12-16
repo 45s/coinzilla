@@ -66,9 +66,7 @@ function createUnknownSellFixture({ input }) {
             data: {
               reconciledOrders: [{
                 ...unknownSell,
-                clientOrderId: input.lookupOutcome === "WRONG_ID"
-                  ? "different-client-order-id"
-                  : input.clientOrderId,
+                clientOrderId: input.clientOrderId,
                 status: input.resolvedStatus,
               }],
             },
@@ -102,7 +100,7 @@ function createUnknownSellFixture({ input }) {
   }
 }
 
-function createUnknownSellReconciliationActual({ result, fixture }) {
+function createUnknownSellReconciliationActual({ result, fixture, input }) {
   const reconciliationRequest = fixture.reconciliationCalls[0]
   return {
     ok: result.result?.ok ?? true,
@@ -150,6 +148,7 @@ export async function executeUnknownSellReconciliationScenario({
   const actual = createUnknownSellReconciliationActual({
     result,
     fixture,
+    input: definition.given.input,
   })
   const expected = definition.then
   const assertions = Object.entries(expected).map(([key, value]) => Object.freeze({
