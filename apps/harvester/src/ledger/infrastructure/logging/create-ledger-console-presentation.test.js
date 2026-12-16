@@ -129,3 +129,31 @@ test("preserves safe string provider cause codes", () => {
 
   assert.equal(record.summary.details.cause, "MongoServerError/E11000")
 })
+
+
+test("skips aggregate wrappers to show the native provider cause in history-sync summaries", () => {
+  const record = present({
+    message: "Ledger history synchronization failed",
+    errorName: "AccountHistorySynchronizationError",
+    errorCode: "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED",
+    causeChain: [
+      {
+        name: "AccountHistorySynchronizationError",
+        code: "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED",
+      },
+      {
+        name: "AggregateError",
+        code: null,
+      },
+      {
+        name: "MongoServerError",
+        code: 11000,
+      },
+    ],
+  })
+
+  assert.deepEqual(record.summary.details, {
+    code: "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED",
+    cause: "MongoServerError/11000",
+  }, "The operator summary must show the native provider cause through domain aggregate wrappers.")
+})
