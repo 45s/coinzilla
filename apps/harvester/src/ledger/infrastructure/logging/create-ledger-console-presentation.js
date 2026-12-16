@@ -39,7 +39,10 @@ function summarizeLedgerAccountingFailure({ data, message } = {}) {
 }
 
 function summarizeLedgerSyncCause({ causeChain, errorName } = {}) {
-  const cause = Array.isArray(causeChain) ? causeChain[1] : null
+  const nestedCauses = Array.isArray(causeChain) ? causeChain.slice(1) : []
+  const cause = nestedCauses.find((entry) => entry?.name !== "AggregateError"
+    && (typeof entry?.code === "string" || Number.isSafeInteger(entry?.code)))
+    ?? nestedCauses.find((entry) => entry?.name !== "AggregateError")
   const name = typeof cause?.name === "string" ? cause.name : errorName
   const code = typeof cause?.code === "string" || Number.isSafeInteger(cause?.code) ? cause.code : null
   if (typeof name !== "string") {
