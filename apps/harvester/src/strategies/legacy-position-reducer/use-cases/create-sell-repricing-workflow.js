@@ -790,16 +790,15 @@ async function deferBuyFillForShutdown({
   })
 }
 
-async function reconcileBuyFillActiveSell({ dependencies, order, symbol }) {
-  let activeSellCheck
+async function validateActiveSellForBuyFill({ dependencies, order, symbol }) {
+  traceLprOrder({
+    dependencies,
+    stage: "active_sell_validation.request",
+    symbol,
+    order,
+  })
   try {
-    traceLprOrder({
-      dependencies,
-      stage: "active_sell_validation.request",
-      symbol,
-      order,
-    })
-    activeSellCheck = await validateSingleActiveLegacyPositionReducerSell({
+    return await validateSingleActiveLegacyPositionReducerSell({
       dependencies,
       order,
       symbol,
@@ -817,17 +816,9 @@ async function reconcileBuyFillActiveSell({ dependencies, order, symbol }) {
     })
     throw error
   }
-  traceLprOrder({
-    dependencies,
-    stage: "active_sell_validation.result",
-    symbol,
-    order,
-    activeSellCount: activeSellCheck.activeSells?.length ?? 0,
-    failed: Boolean(activeSellCheck.result),
-  })
-  if (activeSellCheck.result) {
-    return activeSellCheck
-  }
+}
+
+async function reconcileExistingSellForBuyFill({ dependencies, order, symbol, activeSellCheck }) {
   try {
     const transition = await reconcileExistingLegacyPositionReducerSellForBuyFill({
       dependencies,
@@ -852,6 +843,31 @@ async function reconcileBuyFillActiveSell({ dependencies, order, symbol }) {
     })
     throw error
   }
+}
+
+async function reconcileBuyFillActiveSell({ dependencies, order, symbol }) {
+  const activeSellCheck = await validateActiveSellForBuyFill({
+    dependencies,
+    order,
+    symbol,
+  })
+  traceLprOrder({
+    dependencies,
+    stage: "active_sell_validation.result",
+    symbol,
+    order,
+    activeSellCount: activeSellCheck.activeSells?.length ?? 0,
+    failed: Boolean(activeSellCheck.result),
+  })
+  if (activeSellCheck.result) {
+    return activeSellCheck
+  }
+  return reconcileExistingSellForBuyFill({
+    dependencies,
+    order,
+    symbol,
+    activeSellCheck,
+  })
 }
 
 function createBuyFillRecalculationResult({
