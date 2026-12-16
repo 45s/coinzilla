@@ -56,3 +56,11 @@ test("rejects unsupported methods without executing a route", async () => {
     assert.equal(response.headers.get("allow"), "GET, HEAD")
   })
 })
+
+test("reports readiness unavailable when the persistent database is not ready", async () => {
+  await withServer(async (port) => {
+    const response = await fetch(`http://127.0.0.1:${port}/health/ready`)
+    assert.equal(response.status, 503, "Readiness must fail while the database dependency is unavailable.")
+    assert.deepEqual(await response.json(), { status: "unavailable" }, "The readiness response must not expose database details.")
+  }, { isReady: () => false })
+})
