@@ -456,9 +456,7 @@ td small {
 .metric-card strong, .storage-details strong, .account-copy strong, td strong,
 .page-heading h1, .panel-heading h2 { color: var(--text); }
 .ledger-tabs { border-color: var(--line); }
-.ledger-tab { color: var(--muted); }
-.ledger-tab.active { border-bottom-color: var(--accent-blue); color: var(--accent-blue); }
-.ledger-tab:focus-visible { outline-color: var(--accent-blue); }
+.ledger-tab { color: var(--muted); }.ledger-tab:focus-visible { outline-color: var(--accent-blue); }
 .environment-tag { border-color: color-mix(in srgb, var(--success) 35%, var(--line)); background: color-mix(in srgb, var(--success) 9%, var(--surface-bg)); color: var(--success); }
 .environment-tag.live { border-color: color-mix(in srgb, var(--warning) 35%, var(--line)); background: color-mix(in srgb, var(--warning) 9%, var(--surface-bg)); color: var(--warning); }
 .sync-button { background: var(--accent-blue); color: #ffffff; }
@@ -478,7 +476,6 @@ td, .account-row, .storage-message { border-color: var(--line); }
 .loading-mark { border-color: var(--line); border-top-color: var(--accent-blue); }
 .quiet-button { border-color: var(--line); color: var(--text); }
 .quiet-button:hover:not(:disabled) { border-color: var(--accent-blue); color: var(--accent-blue); }
-.table-scroll { overflow: visible; }
 tbody tr:nth-child(even) { background: var(--raised-bg); }
 tbody tr:hover { background: color-mix(in srgb, var(--accent-blue) 5%, var(--surface-bg)); }
 @media (max-width: 760px) {
@@ -568,26 +565,29 @@ tbody tr:hover { background: color-mix(in srgb, var(--accent-blue) 5%, var(--sur
   font-weight: 700;
 }
 
-/*
- * Keep these selectors more specific than the shared html[data-theme] td rule.
- * Otherwise the global neutral table-cell color masks all position metric colors.
- */
-.binance-positions td.metric-quantity {
+.binance-positions td.metric-quantity,
+.ledger-table td.metric-quantity {
   color: var(--metric-quantity);
 }
 
-.binance-positions td.metric-cost {
+.binance-positions td.metric-cost,
+.ledger-table td.metric-cost,
+.ledger-table td small.metric-cost {
   color: var(--metric-cost);
 }
 
-.binance-positions td.metric-current {
+.binance-positions td.metric-current,
+.ledger-table td.metric-current {
   color: var(--metric-current);
 }
 
-.binance-positions td.position-pnl.positive {
+.binance-positions td.position-pnl.positive,
+.ledger-table td.positive {
   color: var(--success);
 }
 
-.binance-positions td.position-pnl.negative {
+.binance-positions td.position-pnl.negative,
+.ledger-table td.negative {
   color: var(--danger);
 }
+

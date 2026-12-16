@@ -57,3 +57,14 @@ describe('Ledger broker label formatting', () => {
     expect(formatBroker?.('custom-venue'), 'Unknown provider names must remain visible without being mapped to a known broker.').toBe('custom-venue');
   });
 });
+
+
+describe('Ledger money display formatting', () => {
+  it('rounds persisted decimal strings to the Binance tab three-decimal display precision without changing source values', () => {
+    expect(viewModel.formatLedgerMoney('175.9033224388367935033867899484981', 'USDT'), 'Long persisted decimals must be compacted to three fractional digits.').toBe('175.903 USDT');
+    expect(viewModel.formatLedgerMoney('0.0004', 'DOGE'), 'Non-zero quantities below display precision must remain visibly non-zero.').toBe('<0.001 DOGE');
+    expect(viewModel.formatLedgerMoney('-0.0004', 'USDT'), 'Negative sub-thousandth values must retain their sign.').toBe('-<0.001 USDT');
+    expect(viewModel.formatLedgerMoney(null, 'USDT'), 'Unavailable values must remain explicit and must not be rounded to zero.').toBe('Unavailable');
+    expect(viewModel.formatLedgerMoney('unavailable', 'USDT'), 'Non-decimal status text must remain unchanged.').toBe('unavailable USDT');
+  });
+});

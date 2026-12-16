@@ -7,7 +7,8 @@ import type {
 
 export function formatLedgerMoney(amount: string | null, assetCode?: string): string {
   if (amount === null) return 'Unavailable';
-  return assetCode ? `${amount} ${assetCode}` : amount;
+  const formattedAmount = formatLedgerPositionValue(amount);
+  return assetCode ? `${formattedAmount} ${assetCode}` : formattedAmount;
 }
 
 /**

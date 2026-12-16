@@ -85,9 +85,9 @@ function createSnapshot() {
         remainingQuantity: '1.00000000',
         averageEntryPrice: '10.00000000',
         remainingCostBasis: '10.00000000',
-        currentPrice: null,
-        unrealizedProfitLoss: null,
-        valuationStatus: 'unavailable' as const,
+        currentPrice: '12.345678',
+        unrealizedProfitLoss: '0.0004',
+        valuationStatus: 'available' as const,
       },
       {
         environment: 'live',
@@ -101,9 +101,9 @@ function createSnapshot() {
         remainingQuantity: '3.00000000',
         averageEntryPrice: '0.10000000',
         remainingCostBasis: '0.30000000',
-        currentPrice: null,
-        unrealizedProfitLoss: null,
-        valuationStatus: 'unavailable' as const,
+        currentPrice: '0.098765',
+        unrealizedProfitLoss: '-0.123456',
+        valuationStatus: 'available' as const,
       },
     ],
     executions: [{
@@ -200,9 +200,9 @@ describe('LedgerComponent', () => {
     const rendered = root.textContent ?? '';
     expect(rendered).toContain('Ledger');
     expect(rendered).toContain('DOGEUSDT');
-    expect(rendered).toContain('5.00000000 USDT');
-    expect(rendered).toContain('1.00000000 DOGE');
-    expect(rendered).toContain('20.00000000 USDT');
+    expect(rendered).toContain('5.000 USDT');
+    expect(rendered).toContain('1.000 DOGE');
+    expect(rendered).toContain('20.000 USDT');
     expect(rendered).toContain('COMPLETE');
     const openPositionsSection = Array.from(root.querySelectorAll('.ledger-panel'))
       .find((panel) => panel.querySelector('h2')?.textContent?.includes('Open positions'));
@@ -218,6 +218,18 @@ describe('LedgerComponent', () => {
     expect(rendered).toContain('BUY executions');
     expect(rendered).toContain('SELL executions');
     expect(rendered).not.toContain('DEMO');
+
+    const marketSummaryRow = root.querySelector('.ledger-table tbody tr');
+    expect(marketSummaryRow?.querySelector('td:nth-child(3)')?.textContent, 'Market summary bought quantity and value must use three-decimal display precision.').toContain('2.000 DOGE');
+    expect(marketSummaryRow?.querySelector('td:nth-child(7)')?.classList.contains('positive'), 'Positive realized P&L must use the same semantic positive color as Binance.').toBe(true);
+    const openPositionRowsForFormatting = Array.from(openPositionsSection?.querySelectorAll('tbody tr') ?? []);
+    expect(openPositionRowsForFormatting[0]?.querySelector('td:nth-child(3)')?.classList.contains('metric-quantity'), 'MongoDB position quantity must use the Binance quantity color.').toBe(true);
+    expect(openPositionRowsForFormatting[0]?.querySelector('td:nth-child(4)')?.classList.contains('metric-cost'), 'MongoDB average entry must use the Binance cost color.').toBe(true);
+    expect(openPositionRowsForFormatting[0]?.querySelector('td:nth-child(6)')?.classList.contains('metric-current'), 'Available MongoDB current prices must use the Binance current-price color.').toBe(true);
+    expect(openPositionRowsForFormatting[0]?.querySelector('td:nth-child(7)')?.classList.contains('positive'), 'Positive MongoDB unrealized P&L must use the Binance positive color.').toBe(true);
+    expect(openPositionRowsForFormatting[1]?.querySelector('td:nth-child(7)')?.classList.contains('negative'), 'Negative MongoDB unrealized P&L must use the Binance negative color.').toBe(true);
+    expect(openPositionRowsForFormatting[0]?.textContent, 'MongoDB values smaller than the display precision must remain visible as non-zero.').toContain('<0.001 USDT');
+
     expect(root.querySelector('.ledger-page'), 'Ledger must retain its page root for compact layout rules.').not.toBeNull();
     expect(root.querySelector('.storage-panel'), 'MongoDB diagnostics must remain available in the compact storage panel.').not.toBeNull();
     expect(root.querySelector('.metrics-grid'), 'Execution summary metrics must remain visible in a compact row.').not.toBeNull();
