@@ -129,7 +129,10 @@ describe('AppComponent', () => {
     vi.stubGlobal('WebSocket', BotsTestWebSocket as unknown as typeof WebSocket);
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(), provideHttpClientTesting(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -217,7 +220,10 @@ describe('AppComponent', () => {
     vi.stubGlobal('WebSocket', TestWebSocket as unknown as typeof WebSocket);
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -248,7 +254,10 @@ describe('AppComponent', () => {
   it('navigates to the read-only GitHub PRs page and loads public GitHub data', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(), provideHttpClientTesting(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -284,7 +293,10 @@ describe('AppComponent', () => {
   it('shows section-specific tabs and keeps future destinations visibly unavailable', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -336,7 +348,10 @@ describe('AppComponent', () => {
     window.localStorage.removeItem('coinzilla.dashboard.theme');
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
