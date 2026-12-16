@@ -105,7 +105,7 @@ describe('Dashboard theme policy', () => {
 describe('Harvester offline navigation regression', () => {
   it('hides every Brokers destination when Harvester is unavailable', () => {
     expect(
-      getDashboardSectionNavigationItems('brokers', false),
+      getDashboardSectionNavigationItems('brokers'),
       'all current Brokers destinations depend on the Harvester API and must be hidden offline',
     ).toEqual([]);
   });
