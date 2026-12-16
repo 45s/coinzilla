@@ -7,6 +7,8 @@ const commonLegacyPositionReducerFields = {
   minProfit: 0.01,
   makerPercent: 0.1,
   takerPercent: 0.1,
+  // Binance Spot SELL commissions default to QUOTE; no third-asset fee value applies.
+  thirdAssetFeeQuoteValue: "0",
 };
 
 /**
