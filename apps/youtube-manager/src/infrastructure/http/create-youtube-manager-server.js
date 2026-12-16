@@ -91,7 +91,10 @@ function handleRequest({ request, response, isReady }) {
     })
     return
   }
-  handleNotFound({ request, response })
+  handleNotFound({
+    request,
+    response,
+  })
 }
 
 /**
