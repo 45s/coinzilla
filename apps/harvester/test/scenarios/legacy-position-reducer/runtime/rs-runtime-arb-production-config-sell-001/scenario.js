@@ -21,6 +21,7 @@ export const scenario = defineScenario({
     "RS_PAIR.priceStepPercent",
     "RS_PAIR.makerPercent",
     "RS_PAIR.takerPercent",
+    "RS_PAIR.thirdAssetFeeQuoteValue",
     "RS_MARKET.pricePrecision",
     "RS_MARKET.quantityPrecision",
   ],
