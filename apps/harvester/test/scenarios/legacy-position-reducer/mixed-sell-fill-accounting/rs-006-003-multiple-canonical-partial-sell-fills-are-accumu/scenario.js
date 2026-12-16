@@ -1,5 +1,10 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
-import { DSR_INPUT_SCHEMA, testFile, multiFillTestTitle, replayTestTitle } from "../../scenarios/mixed-sell-fill-accounting-factory.js"
+import { DSR_INPUT_SCHEMA } from "../../scenarios/mixed-sell-fill-accounting-factory.js"
+
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-fill-accounting/rs-006-003-multiple-canonical-partial-sell-fills-are-accumu/execution.test.js"
+const multiFillTestTitle = "RS-006-003 executes canonical mixed-SELL fill accounting through HSR"
+const replayTestFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-fill-accounting/rs-006-019-duplicate-terminal-mixed-sell-replay-is-exact-no-op/execution.test.js"
+const replayTestTitle = "RS-006-019 executes duplicate terminal mixed-SELL replay through HSR"
 
 const definition = {
     id: "RS-006-003",
@@ -79,7 +84,7 @@ const definition = {
       description: "replaying the same two-Fill terminal mixed-SELL boundary is an exact no-op in both projections",
       status: "TEST-MAPPED",
       test: {
-        file: testFile,
+        file: replayTestFile,
         title: replayTestTitle,
       },
       evidence: null,
