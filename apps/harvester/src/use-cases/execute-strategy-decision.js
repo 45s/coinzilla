@@ -588,7 +588,10 @@ async function registerPendingOrder({ context, candidate }) {
 }
 
 async function prepareRegisteredSubmission({ context, candidate }) {
-  const registeredOwnership = await registerPendingOrder({ context, candidate })
+  const registeredOwnership = await registerPendingOrder({
+    context,
+    candidate,
+  })
   const submissionCandidate = createSubmissionCandidateWithRegisteredOwnership({
     candidate,
     registeredOwnership,
@@ -619,7 +622,10 @@ async function prepareRegisteredSubmission({ context, candidate }) {
     })
     return postRegistrationResult
   }
-  return persistPreparedSubmission({ context, candidate: submissionCandidate })
+  return persistPreparedSubmission({
+    context,
+    candidate: submissionCandidate,
+  })
 }
 
 async function preparePendingSubmission({ context, candidate } = {}) {
@@ -651,7 +657,10 @@ async function preparePendingSubmission({ context, candidate } = {}) {
       deferral: initialDeferral,
     })
   }
-  return prepareRegisteredSubmission({ context, candidate })
+  return prepareRegisteredSubmission({
+    context,
+    candidate,
+  })
 }
 
 function classifyBrokerSubmissionFailure({ pendingOrder, brokerResult } = {}) {
@@ -820,42 +829,67 @@ function getFinalSubmissionDeferral({ context, candidate }) {
   }
 }
 
+function createBrokerPlacementResponseDiagnostic({ brokerResult }) {
+  return {
+    ok: brokerResult?.ok === true,
+    brokerOrderId: brokerResult?.data?.brokerOrderId ?? null,
+    clientOrderId: brokerResult?.data?.clientOrderId ?? null,
+    status: brokerResult?.data?.status ?? null,
+    errorCodes: brokerResult?.errors?.map((error) => error?.code ?? error?.name) ?? [],
+  }
+}
+
+function traceBrokerPlacementResponse({
+      context,
+      candidate,
+      brokerResult,
+    }) {
+  traceLprOrder({
+    context,
+    stage: "place_order.response",
+    order: candidate.pendingOrder,
+    purpose: candidate.purpose,
+    ownership: candidate.ownership,
+    result: createBrokerPlacementResponseDiagnostic({ brokerResult }),
+  })
+}
+
+function traceBrokerPlacementException({
+      context,
+      candidate,
+      error,
+    }) {
+  traceLprOrder({
+    context,
+    stage: "place_order.exception",
+    order: candidate.pendingOrder,
+    purpose: candidate.purpose,
+    ownership: candidate.ownership,
+    error: {
+      name: error?.name,
+      code: error?.code,
+    },
+  })
+}
+
 async function invokeBrokerOrder({ context, candidate }) {
-  const { orderIntent, pendingOrder, purpose, ownership } = candidate
+  const { orderIntent } = candidate
   traceLprOrder({
     context,
     stage: "place_order.request",
-    order: pendingOrder,
+    order: candidate.pendingOrder,
     orderIntent,
-    purpose,
-    ownership,
+    purpose: candidate.purpose,
+    ownership: candidate.ownership,
   })
   try {
-    const brokerResult = await context.broker.placeOrder({ order: orderIntent })
-    traceLprOrder({
-      context,
-      stage: "place_order.response",
-      order: pendingOrder,
-      purpose,
-      ownership,
-      result: {
-        ok: brokerResult?.ok === true,
-        brokerOrderId: brokerResult?.data?.brokerOrderId ?? null,
-        clientOrderId: brokerResult?.data?.clientOrderId ?? null,
-        status: brokerResult?.data?.status ?? null,
-        errorCodes: brokerResult?.errors?.map((error) => error?.code ?? error?.name) ?? [],
-      },
+    const brokerResult = await context.broker.placeOrder({
+      order: orderIntent,
     })
+    traceBrokerPlacementResponse({ context, candidate, brokerResult })
     return { brokerResult }
   } catch (error) {
-    traceLprOrder({
-      context,
-      stage: "place_order.exception",
-      order: pendingOrder,
-      purpose,
-      ownership,
-      error: { name: error?.name, code: error?.code },
-    })
+    traceBrokerPlacementException({ context, candidate, error })
     return { error }
   }
 }
@@ -873,7 +907,11 @@ async function handleBrokerPlacementResult({ context, candidate, brokerResult })
         brokerResult,
       }),
     })
-    return handleBrokerFailureResult({ context, candidate, brokerResult })
+    return handleBrokerFailureResult({
+      context,
+      candidate,
+      brokerResult,
+    })
   }
   const acknowledgedOrder = brokerResult.data
   traceLprOrder({
@@ -891,13 +929,23 @@ async function handleBrokerPlacementResult({ context, candidate, brokerResult })
       acknowledgedClientOrderId: acknowledgedOrder.clientOrderId,
       ownership: candidate.ownership,
     })
-    return handleMismatchedAcknowledgement({ context, candidate })
+    return handleMismatchedAcknowledgement({
+      context,
+      candidate,
+    })
   }
-  return handleBrokerAcknowledgement({ context, candidate, acknowledgedOrder })
+  return handleBrokerAcknowledgement({
+    context,
+    candidate,
+    acknowledgedOrder,
+  })
 }
 
 async function submitBrokerOrder({ context, candidate } = {}) {
-  const gate = getFinalSubmissionDeferral({ context, candidate })
+  const gate = getFinalSubmissionDeferral({
+    context,
+    candidate,
+  })
   if (gate.deferral) {
     traceLprOrder({
       context,
@@ -915,7 +963,10 @@ async function submitBrokerOrder({ context, candidate } = {}) {
       error: gate.error,
     })
   }
-  const placement = await invokeBrokerOrder({ context, candidate })
+  const placement = await invokeBrokerOrder({
+    context,
+    candidate,
+  })
   if (placement.error) {
     return handleBrokerPlacementException({
       context,
@@ -969,7 +1020,12 @@ function findLegacyPositionReducerSellAction({ decision }) {
     action?.strategyId === "legacy-position-reducer" && action?.side === "SELL")
 }
 
-function traceStrategyDecisionExecutionError({ context, decision, marketMetadata, error }) {
+function traceStrategyDecisionExecutionError({
+      context,
+      decision,
+      marketMetadata,
+      error,
+    }) {
   if (process.env.DEBUG_LPR_SELL_ORDER !== "enabled") {
     return
   }
@@ -1001,9 +1057,17 @@ async function executeStrategyDecision({ context, decision, marketMetadata } = {
       decision,
       marketMetadata,
     })
-    return await executePendingOrders({ context, pendingOrders })
+    return await executePendingOrders({
+      context,
+      pendingOrders,
+    })
   } catch (error) {
-    traceStrategyDecisionExecutionError({ context, decision, marketMetadata, error })
+    traceStrategyDecisionExecutionError({
+      context,
+      decision,
+      marketMetadata,
+      error,
+    })
     return toResult({ error })
   }
 }

@@ -85,6 +85,35 @@ async function handleDeferredSellRecalculationEvent({ dependencies, order, symbo
   return result
 }
 
+async function handleOwnedLegacyPositionReducerOrderEvent({
+  state,
+  pause,
+  dependencies,
+  recoveryMode,
+  eventContext,
+}) {
+  const unreconciledSell = await handleUnreconciledSellEvent({
+    state,
+    pause,
+    ...eventContext,
+  })
+  if (unreconciledSell) {
+    return unreconciledSell
+  }
+  const buyStatus = await handleBuyStatusEvent({
+    dependencies,
+    recoveryMode,
+    ...eventContext,
+  })
+  if (buyStatus) {
+    return buyStatus
+  }
+  return handleDeferredSellRecalculationEvent({
+    dependencies,
+    ...eventContext,
+  })
+}
+
 export async function handleLegacyPositionReducerOrderStatus({
   dependencies,
   order,
@@ -92,7 +121,11 @@ export async function handleLegacyPositionReducerOrderStatus({
   recoveryMode,
 } = {}) {
   const { state, pause, logger } = dependencies
-  const trace = createLprOrderEventTrace({ logger, order, symbol })
+  const trace = createLprOrderEventTrace({
+    logger,
+    order,
+    symbol,
+  })
   trace({
     stage: "received",
     recoveryMode: recoveryMode === true,
@@ -119,28 +152,15 @@ export async function handleLegacyPositionReducerOrderStatus({
     symbol,
     trace,
   }
-  const unreconciledSell = await handleUnreconciledSellEvent({
+  const handled = await handleOwnedLegacyPositionReducerOrderEvent({
     state,
     pause,
-    ...eventContext,
-  })
-  if (unreconciledSell) {
-    return unreconciledSell
-  }
-  const buyStatus = await handleBuyStatusEvent({
     dependencies: eventDependencies,
     recoveryMode,
-    ...eventContext,
+    eventContext,
   })
-  if (buyStatus) {
-    return buyStatus
-  }
-  const deferredRecalculation = await handleDeferredSellRecalculationEvent({
-    dependencies: eventDependencies,
-    ...eventContext,
-  })
-  if (deferredRecalculation) {
-    return deferredRecalculation
+  if (handled) {
+    return handled
   }
   const terminalOrder = isTerminalLegacyPositionReducerOrderStatus(order.status)
   trace({

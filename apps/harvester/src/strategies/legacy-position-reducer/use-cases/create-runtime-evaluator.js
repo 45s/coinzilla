@@ -217,61 +217,110 @@ function createRuntimeTransitionEvaluator({
   })
 }
 
-async function evaluateLegacyPositionReducerRuntimeInput({
+function createRuntimeSkipResult({ logger, symbol, reason, marketPrice }) {
+  traceLprOrder({
+    logger,
+    event: {
+      message: "LPR_ORDER_TRACE runtime.skipped",
+      symbol,
+      reason,
+      marketPrice: marketPrice?.price ?? null,
+    },
+  })
+  return toResult({
+    data: {
+      skipped: true,
+      reason,
+    },
+  })
+}
+
+async function resolveLegacyPositionReducerRuntimeContext({
   input,
   legacyPositionReducerPairs,
   isMarketPriceFresh,
   getLegacyPositionReducerMarketMetadata,
-  evaluateTransition,
   logger,
 }) {
   const { symbol } = input
   const marketPrice = input.state?.prices?.get(symbol)
   if (!marketPrice || isMarketPriceFresh(marketPrice) !== true) {
-    traceLprOrder({
+    return createRuntimeSkipResult({
       logger,
-      event: { message: "LPR_ORDER_TRACE runtime.skipped",
-       symbol,
-       reason: "MARKET_PRICE_NOT_FRESH",
-       marketPrice: marketPrice?.price ?? null } })
-    return toResult({
-      data: {
-        skipped: true,
-        reason: "MARKET_PRICE_NOT_FRESH",
-      },
+      symbol,
+      reason: "MARKET_PRICE_NOT_FRESH",
+      marketPrice,
     })
   }
   const pairConfig = legacyPositionReducerPairs?.[symbol]
   if (!pairConfig) {
-    traceLprOrder({
+    return createRuntimeSkipResult({
       logger,
-      event: { message: "LPR_ORDER_TRACE runtime.skipped",
-       symbol,
-       reason: "RECOVERY_SELLER_PAIR_NOT_CONFIGURED" } })
-    return toResult({
-      data: {
-        skipped: true,
-        reason: "RECOVERY_SELLER_PAIR_NOT_CONFIGURED",
-      },
+      symbol,
+      reason: "RECOVERY_SELLER_PAIR_NOT_CONFIGURED",
+      marketPrice,
     })
   }
-  const marketMetadata = await getLegacyPositionReducerMarketMetadata({ symbol })
+  let marketMetadata
+  try {
+    marketMetadata = await getLegacyPositionReducerMarketMetadata({ symbol })
+  } catch (error) {
+    traceLprOrder({
+      logger,
+      event: {
+        message: "LPR_ORDER_TRACE runtime.market_metadata.error",
+        symbol,
+        error: { name: error?.name, code: error?.code },
+      },
+    })
+    return toResult({ error })
+  }
   if (!marketMetadata) {
     traceLprOrder({
       logger,
-      event: { message: "LPR_ORDER_TRACE runtime.failed",
-       symbol,
-       reason: "MARKET_METADATA_UNAVAILABLE" } })
+      event: {
+        message: "LPR_ORDER_TRACE runtime.failed",
+        symbol,
+        reason: "MARKET_METADATA_UNAVAILABLE",
+      },
+    })
     return toResult({
       error: new TypeError(`Legacy Position Reducer market metadata is unavailable for ${symbol}`),
     })
   }
+  return toResult({
+    data: {
+      symbol,
+      marketPrice,
+      pairConfig,
+      marketMetadata,
+    },
+  })
+}
+
+function normalizeRuntimeTransitionResult({ result }) {
+  if (result?.ok === true || result?.ok === false) {
+    return result
+  }
+  if (!result || typeof result !== "object" || Array.isArray(result)) {
+    return toResult({
+      error: new TypeError("Legacy Position Reducer transition evaluator returned an invalid result"),
+    })
+  }
+  return toResult({ data: result })
+}
+
+async function evaluateResolvedRuntimeTransition({ input, context, evaluateTransition, logger }) {
+  const { symbol, marketPrice, pairConfig, marketMetadata } = context
   traceLprOrder({
     logger,
-    event: { message: "LPR_ORDER_TRACE runtime.transition.invoke",
-     symbol,
-     marketPrice: marketPrice.price,
-     marketId: marketMetadata.market?.id } })
+    event: {
+      message: "LPR_ORDER_TRACE runtime.transition.invoke",
+      symbol,
+      marketPrice: marketPrice.price,
+      marketId: marketMetadata.market?.id,
+    },
+  })
   const result = await evaluateTransition({
     ...input,
     symbol,
@@ -281,19 +330,25 @@ async function evaluateLegacyPositionReducerRuntimeInput({
   })
   traceLprOrder({
     logger,
-    event: { message: "LPR_ORDER_TRACE runtime.transition.result",
-     symbol,
-     result } })
-  if (result?.ok === true || result?.ok === false) {
-    return result
+    event: {
+      message: "LPR_ORDER_TRACE runtime.transition.result",
+      symbol,
+      result,
+    },
+  })
+  return normalizeRuntimeTransitionResult({ result })
+}
+
+async function evaluateLegacyPositionReducerRuntimeInput(options) {
+  const contextResult = await resolveLegacyPositionReducerRuntimeContext(options)
+  if (contextResult?.ok !== true) {
+    return contextResult
   }
-  if (!result || typeof result !== "object" || Array.isArray(result)) {
-    return toResult({
-      error: new TypeError("Legacy Position Reducer transition evaluator returned an invalid result"),
-    })
-  }
-  return toResult({
-    data: result,
+  return evaluateResolvedRuntimeTransition({
+    input: options.input,
+    context: contextResult.data,
+    evaluateTransition: options.evaluateTransition,
+    logger: options.logger,
   })
 }
 

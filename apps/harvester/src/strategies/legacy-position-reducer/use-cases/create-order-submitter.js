@@ -93,7 +93,10 @@ async function persistDurableSubmissionIntent({ input, onDurableSubmissionIntent
     durable: result?.data?.durable === true,
     ok: result?.ok === true,
   })
-  assertDurableSubmissionIntent({ input, result })
+  assertDurableSubmissionIntent({
+    input,
+    result,
+  })
   return result
 }
 
@@ -423,7 +426,10 @@ function traceSubmissionExecutionError({ logger, marketMetadata, action, error }
     stage: "decision.execution_error",
     symbol: marketMetadata?.market?.symbol,
     action,
-    error: { name: error?.name, code: error?.code },
+    error: {
+      name: error?.name,
+      code: error?.code,
+    },
   })
 }
 
@@ -457,7 +463,10 @@ async function executeLegacyPositionReducerSubmission({
     action: ownedAction,
     result,
   })
-  return createSubmissionHandlerResult({ result, lifecycleDecision })
+  return createSubmissionHandlerResult({
+    result,
+    lifecycleDecision,
+  })
 }
 
 async function handleLegacyPositionReducerSubmission({
@@ -492,7 +501,12 @@ async function handleLegacyPositionReducerSubmission({
       lifecycleDecision,
     })
   } catch (error) {
-    traceSubmissionExecutionError({ logger, marketMetadata, action, error })
+    traceSubmissionExecutionError({
+      logger,
+      marketMetadata,
+      action,
+      error,
+    })
     return toResult({ error })
   }
 }
