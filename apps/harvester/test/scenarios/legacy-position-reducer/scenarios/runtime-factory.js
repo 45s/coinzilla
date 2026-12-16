@@ -168,6 +168,7 @@ properties: Object.freeze({
     makerPercent: 0,
     takerPercent: 0,
     buyCommissionPercent: 0,
+    thirdAssetFeeQuoteValue: "0",
     pricePrecision: 3,
     quantityPrecision: 2,
     legacyInvested: 100,
