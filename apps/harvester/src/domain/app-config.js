@@ -42,6 +42,16 @@ const requirePrecision = ({ value,
   path }) => { if (!Number.isInteger(value) || value < 0) {fail({ path,
 expectation: "a non-negative integer" })} }
 
+const NON_NEGATIVE_DECIMAL_STRING_PATTERN = /^(?:0|[1-9]\\d*)(?:\\.\\d+)?$/
+const requireNonNegativeDecimalString = ({ value, path }) => {
+  if (typeof value !== "string" || !NON_NEGATIVE_DECIMAL_STRING_PATTERN.test(value)) {
+    fail({
+      path,
+      expectation: "a non-negative decimal string such as \"0\"",
+    })
+  }
+}
+
 
 function validateComponentConfig(config) {
   if (config.components === undefined) {
@@ -388,6 +398,10 @@ function validateLegacyPositionReducerPairTradingSettings({ pair, pairPath }) {
     min: 0,
     max: 100,
     exclusiveMax: true,
+  })
+  requireNonNegativeDecimalString({
+    value: pair.thirdAssetFeeQuoteValue,
+    path: `${pairPath}.thirdAssetFeeQuoteValue`,
   })
   requireNumber({
     value: pair.investment,
