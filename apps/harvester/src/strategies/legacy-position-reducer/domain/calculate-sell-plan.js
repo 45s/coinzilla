@@ -512,8 +512,8 @@ function prepareSellPlanQuantities({
  * from authoritative Spot custody after active reservations are deducted. If
  * legacy remains but no such quantity is available, planning fails closed.
  *
- * thirdAssetFeeQuoteValue is a required explicit quote-currency estimate. Pass
- * "0" only when no third-asset fee applies; missing/unvalued fees are not zero.
+ * thirdAssetFeeQuoteValue is an optional pure-planner arithmetic input. Production
+ * LPR rejects THIRD-asset fee policies before planning; no operator config is read.
  * The highest total-net-proceeds target required by recovery, legacy and combined
  * profitability is used. Quote/base/third-asset fee assumptions are planning
  * inputs; actual fill
@@ -582,7 +582,7 @@ export function calculateLegacyPositionReducerSellPlan({
   minProfit,
   quoteFeeRate,
   baseFeeRate,
-  thirdAssetFeeQuoteValue,
+  thirdAssetFeeQuoteValue = "0",
   priceTickSize,
   quantityStepSize,
 } = {}) {

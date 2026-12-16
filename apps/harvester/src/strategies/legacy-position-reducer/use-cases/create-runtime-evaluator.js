@@ -76,7 +76,6 @@ async function getLegacyPositionReducerRuntimeSnapshot({
     sellAdmissionBlocked,
     marketPaused,
     reconciliationComplete,
-    thirdAssetFeeQuoteValue: pairConfig.thirdAssetFeeQuoteValue,
   })
   const portfolioReaderAvailable = typeof legacyPositionReducerWorkflow.getPortfolio === "function"
   const canonicalPortfolioReaderAvailable = typeof getPortfolio === "function"

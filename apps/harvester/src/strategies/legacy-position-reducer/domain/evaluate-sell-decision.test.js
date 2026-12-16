@@ -385,20 +385,21 @@ test("latches STOP when a required exchange filter is unavailable", () => {
     "The evaluator must not return an order intent without every required filter.")
 })
 
-test("latches STOP when third-asset commission quote valuation is missing", () => {
-  const planInput = { ...validInput.planInput }
-  delete planInput.thirdAssetFeeQuoteValue
+test("latches STOP when the configured SELL fee asset is THIRD without an authoritative valuation source", () => {
   const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
-    planInput,
+    pairConfig: {
+      ...validInput.pairConfig,
+      sellFeeAsset: "THIRD",
+    },
   })
 
   assert.equal(result.decision.outcome, "BLOCK",
-    "An unvalued third-asset commission must fail closed before SELL authorization.")
+    "An explicitly selected third-asset fee policy must fail closed before SELL authorization.")
   assert.equal(result.stopState.status, "STOPPED",
-    "Missing third-asset quote valuation must latch the global STOP.")
+    "Unsupported third-asset commission valuation must latch the global STOP.")
   assert.equal(result.orderIntent, undefined,
-    "The evaluator must not treat missing third-asset valuation as zero or submit.")
+    "The evaluator must not submit a SELL with an unvalued third-asset commission.")
 })
 
 test("uses the existing per-pair minProfit instead of a separate planner value", () => {

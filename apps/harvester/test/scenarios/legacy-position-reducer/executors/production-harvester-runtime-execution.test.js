@@ -8,7 +8,12 @@ import {
   Money,
   Quantity,
 } from "../../../bootstrap/broker-test-support.js"
-import { createScenarioOperationalStateStore } from "./production-harvester-runtime-ports.js"
+import {
+  createLegacyPositionReducerHarvesterRuntimeOptions,
+  createScenarioOperationalStateStore,
+} from "./production-harvester-runtime-ports.js"
+import { scenario as arbProductionConfigScenario } from "../runtime/rs-runtime-arb-production-config-sell-001/scenario.js"
+import { scenario as lineaProductionConfigScenario } from "../runtime/rs-runtime-linea-production-config-sell-001/scenario.js"
 import {
   applyRecoverySellerProductionGraphEvent,
   captureRecoverySellerProductionGraphEvidence,
@@ -442,4 +447,26 @@ test("production graph preserves partial execution quantity through cancellation
   assert.equal(expired.executedOrder.status, "EXPIRED")
   assert.equal(expired.executedOrder.executedQuantity.amount, "0")
   assert.equal(buyRuntime.events[0].executionType, "EXPIRED")
+})
+
+
+test("production-config HSR options do not invent third-asset fee settings for ARB or LINEA", async () => {
+  for (const definition of [
+    arbProductionConfigScenario,
+    lineaProductionConfigScenario,
+  ]) {
+    const options = await createLegacyPositionReducerHarvesterRuntimeOptions({
+      definition,
+      runId: `missing-third-fee-config-${definition.input.symbol}`,
+      input: definition.input,
+    })
+    const pair = options.appConfig.strategies[StrategyId.LEGACY_POSITION_REDUCER]
+      .pairs[definition.input.symbol]
+
+    assert.equal(
+      Object.hasOwn(pair, "thirdAssetFeeQuoteValue"),
+      false,
+      `${definition.input.symbol} HSR production configuration must preserve the operator config's absence of thirdAssetFeeQuoteValue instead of injecting a fixture default.`,
+    )
+  }
 })

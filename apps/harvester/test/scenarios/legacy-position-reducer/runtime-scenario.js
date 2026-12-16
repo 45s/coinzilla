@@ -85,7 +85,6 @@ function createRuntimeScenarioAppConfig({ input }) {
     priceStepPercent: input.priceStepPercent,
     makerPercent: input.makerPercent,
     takerPercent: input.takerPercent,
-    thirdAssetFeeQuoteValue: input.thirdAssetFeeQuoteValue,
     pricePrecision: input.pricePrecision,
     quantityPrecision: input.quantityPrecision,
     legacyPosition: {

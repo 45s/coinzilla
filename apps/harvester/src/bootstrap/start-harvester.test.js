@@ -196,7 +196,6 @@ function createLegacyPositionReducerStartupConfig({
     priceStepPercent: 0.5,
     makerPercent,
     takerPercent,
-    thirdAssetFeeQuoteValue: "0",
   }
   return {
     ...appConfig,
