@@ -29,7 +29,10 @@ function printProcessIdentity() {
   process.stdout.write(`${formatProcessIdentity()}\n`)
 }
 
-function registerShutdown({ server, database }) {
+function registerShutdown({
+    server,
+    database,
+  }) {
   let shuttingDown = false
   const shutdown = (signal) => {
     if (shuttingDown) {
