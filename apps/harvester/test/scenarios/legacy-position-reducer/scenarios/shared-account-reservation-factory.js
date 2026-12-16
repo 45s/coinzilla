@@ -109,6 +109,7 @@ function createSharedAccountScenarioRecord({
 export function makeSharedAccountReservationScenario({
   id,
   subcaseId,
+  matrixRowId,
   name,
   testFile,
   testTitle,
