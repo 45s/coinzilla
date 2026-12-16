@@ -65,7 +65,7 @@ export const scenario = defineScenario({
     "append a second durable terminal reconciliation fact",
   ],
   subcases: [{
-    id: "RS-006-003-B",
+    id: "RS-006-019-A",
     description: "replaying the same two-Fill terminal mixed-SELL boundary is an exact no-op in both projections",
     status: "TEST-MAPPED",
     test: {

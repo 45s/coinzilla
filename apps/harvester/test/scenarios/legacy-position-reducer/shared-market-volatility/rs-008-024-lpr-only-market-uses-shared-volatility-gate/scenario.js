@@ -2,7 +2,8 @@ import { makeSharedMarketVolatilityScenario } from "../../scenarios/shared-marke
 
 export const scenario = makeSharedMarketVolatilityScenario({
   id: "RS-008-024",
-  subcaseId: "RS-008-017-A",
+  subcaseId: "RS-008-024-A",
+  matrixRowId: "RS-008-017-A",
   name: "an enabled LPR-only market receives the shared market-owned volatility submission gate without a CG route",
   testFile: "apps/harvester/test/scenarios/legacy-position-reducer/shared-market-volatility/rs-008-024-lpr-only-market-uses-shared-volatility-gate/execution.test.js",
   testTitle: "RS-008-024 executes its shared-market volatility safety contract through HSR",

@@ -33,11 +33,11 @@ function createSharedMarketVolatilityMustNot({ mustNot }) {
   ]
 }
 
-function createSharedMarketVolatilityAuthority({ subcaseId }) {
+function createSharedMarketVolatilityAuthority({ matrixRowId, subcaseId }) {
   return [
     "apps/harvester/docs/volatility-protection.md",
     "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md#rs-008--cg-rs-shared-account-resources-and-concurrency-p0",
-    `issue-1780: ${subcaseId}`,
+    `issue-1780: ${matrixRowId ?? subcaseId}`,
   ]
 }
 
@@ -65,6 +65,7 @@ function createSharedMarketVolatilityImplementation() {
 function createSharedMarketVolatilityRecord({
   id,
   subcaseId,
+  matrixRowId,
   name,
   testFile,
   testTitle,
@@ -84,7 +85,10 @@ function createSharedMarketVolatilityRecord({
     family: "RS-008",
     name,
     priority: "P0",
-    authority: createSharedMarketVolatilityAuthority({ subcaseId }),
+    authority: createSharedMarketVolatilityAuthority({
+      matrixRowId,
+      subcaseId,
+    }),
     layer: "APPLICATION",
     configFields,
     covers: createSharedMarketVolatilityCoverage({ covers }),
@@ -133,6 +137,7 @@ export function makeSharedMarketVolatilityScenario({
   return defineScenario(createSharedMarketVolatilityRecord({
     id,
     subcaseId,
+    matrixRowId,
     name,
     testFile,
     testTitle,

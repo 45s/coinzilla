@@ -2,7 +2,8 @@ import { makeSharedAccountReservationScenario } from "../../scenarios/shared-acc
 
 export const scenario = makeSharedAccountReservationScenario({
   id: "RS-008-022",
-  subcaseId: "RS-008-018-E",
+  subcaseId: "RS-008-022-A",
+  matrixRowId: "RS-008-018-E",
   name: "concurrent CG BUY evaluations serialize against an existing RS quote reservation",
   testFile: "apps/harvester/test/scenarios/legacy-position-reducer/shared-account-quote-reservation/rs-008-022-concurrent-cg-buy-intents-serialize-with-rs-quote/execution.test.js",
   testTitle: "RS-008-022 executes its shared CG/LPR account reservation contract through HSR",
@@ -23,7 +24,7 @@ export const scenario = makeSharedAccountReservationScenario({
   "cgSubmittedCount": 1
 },
   implementation: [
-  "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/trading-engine.js",
+  "apps/harvester/src/shared/bootstrap/create-harvester-trading-engine.js",
   "apps/harvester/src/domain/orders/allocate-order-commitments.js"
 ],
 })

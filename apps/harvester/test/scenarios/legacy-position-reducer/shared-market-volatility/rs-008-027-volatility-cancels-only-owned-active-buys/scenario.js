@@ -2,7 +2,8 @@ import { makeSharedMarketVolatilityScenario } from "../../scenarios/shared-marke
 
 export const scenario = makeSharedMarketVolatilityScenario({
   id: "RS-008-027",
-  subcaseId: "RS-008-017-E",
+  subcaseId: "RS-008-027-A",
+  matrixRowId: "RS-008-017-E",
   name: "volatility cancellation cancels acknowledged CG and LPR BUYs but preserves SELL and external/manual orders",
   testFile: "apps/harvester/test/scenarios/legacy-position-reducer/shared-market-volatility/rs-008-027-volatility-cancels-only-owned-active-buys/execution.test.js",
   testTitle: "RS-008-027 executes its shared-market volatility safety contract through HSR",
@@ -21,9 +22,7 @@ export const scenario = makeSharedMarketVolatilityScenario({
 },
   configFields: [],
   covers: {
-  "rules": [
-    "RS_STABLE_OWNERSHIP"
-  ],
+  "rules": [],
   "invariants": [
     "RS_STABLE_OWNERSHIP"
   ]

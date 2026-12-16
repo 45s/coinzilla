@@ -2,7 +2,8 @@ import { makeSharedAccountReservationScenario } from "../../scenarios/shared-acc
 
 export const scenario = makeSharedAccountReservationScenario({
   id: "RS-008-021",
-  subcaseId: "RS-008-018-B",
+  subcaseId: "RS-008-021-A",
+  matrixRowId: "RS-008-018-B",
   name: "same-market CG and LPR BUY fills update independent strategy-owned Positions inside one shared Portfolio",
   testFile: "apps/harvester/test/scenarios/legacy-position-reducer/shared-account-quote-reservation/rs-008-021-same-market-strategy-owned-positions-remain-independent/execution.test.js",
   testTitle: "RS-008-021 executes same-market CG/LPR Position ownership isolation through HSR",

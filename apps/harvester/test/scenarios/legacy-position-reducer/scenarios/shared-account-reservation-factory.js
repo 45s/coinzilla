@@ -50,6 +50,7 @@ function createSharedAccountTestReference({ testFile, testTitle }) {
 function createSharedAccountScenarioRecord({
   id,
   subcaseId,
+  matrixRowId,
   name,
   testFile,
   testTitle,
@@ -69,7 +70,7 @@ function createSharedAccountScenarioRecord({
     priority: "P0",
     authority: [
       "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md#rs-008--cg-rs-shared-account-resources-and-concurrency-p0",
-      `issue-1780: ${subcaseId}`,
+      `issue-1780: ${matrixRowId ?? subcaseId}`,
     ],
     layer: "APPLICATION",
     configFields: [],
@@ -119,6 +120,7 @@ export function makeSharedAccountReservationScenario({
   return defineScenario(createSharedAccountScenarioRecord({
     id,
     subcaseId,
+    matrixRowId,
     name,
     testFile,
     testTitle,

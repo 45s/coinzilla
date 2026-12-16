@@ -2,7 +2,8 @@ import { makeSharedMarketVolatilityScenario } from "../../scenarios/shared-marke
 
 export const scenario = makeSharedMarketVolatilityScenario({
   id: "RS-008-025",
-  subcaseId: "RS-008-017-C",
+  subcaseId: "RS-008-025-A",
+  matrixRowId: "RS-008-017-C",
   name: "disabled volatility protection skips volatility reads while independent market pause still blocks BUY",
   testFile: "apps/harvester/test/scenarios/legacy-position-reducer/shared-market-volatility/rs-008-025-disabled-volatility-skips-only-volatility-work/execution.test.js",
   testTitle: "RS-008-025 executes its shared-market volatility safety contract through HSR",
