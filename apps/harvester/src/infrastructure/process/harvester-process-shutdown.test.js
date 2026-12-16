@@ -1061,12 +1061,19 @@ test("does not report process shutdown complete before shared cleanup and proces
       },
     },
     journalService: {
-      close: async () => ({ ok: true, closed: true, durable: true }),
+      close: async () => ({
+        ok: true,
+        closed: true,
+        durable: true,
+      }),
     },
     processLock: {
       release: async () => {
         events.push("process-lock-release")
-        return { ok: true, released: true }
+        return {
+          ok: true,
+          released: true,
+        }
       },
     },
     closeObservability: async () => {
