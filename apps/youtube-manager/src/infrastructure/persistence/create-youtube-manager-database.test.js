@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createYoutubeManagerDatabase } from "./create-youtube-manager-database.js"
 
-test("creates the versioned YouTube Manager schema and reopens it without data loss", async () => {
+test("creates the versioned YouTube Manager relational schema", async () => {
   const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
   try {
     const tables = database.prepare(
