@@ -1128,7 +1128,10 @@ function createProcessHoldRetryDependencies(calls) {
       processLock: {
         release: async () => {
           calls.push("process-lock-release")
-          return { ok: true, released: true }
+          return {
+            ok: true,
+            released: true,
+          }
         },
       },
       logTelegramNotificationSummary: () => {},
