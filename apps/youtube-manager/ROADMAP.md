@@ -1,7 +1,7 @@
 # YouTube Manager service roadmap
 
-**Owner:** YouTube Manager application  
-**Tracking:** [Issue #2179](https://github.com/45s/coinzilla/issues/2179)  
+**Owner:** YouTube Manager application
+**Tracking:** [Issue #2179](https://github.com/45s/coinzilla/issues/2179)
 **Initial server foundation (implementation on open PR; not merged):** [PR #2180](https://github.com/45s/coinzilla/pull/2180)
 
 ## Current state
