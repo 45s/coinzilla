@@ -1,45 +1,46 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-<title id="title">Coinzilla friendly Godzilla mascot</title>
-<desc id="desc">A cute charcoal Godzilla with golden dorsal spikes and belly, posed in front of a bright gold coin.</desc>
+<title id="title">Coinzilla coin collector</title>
+<desc id="desc">A friendly charcoal Godzilla mascot happily hugging a pile of golden coins.</desc>
 <defs>
- <linearGradient id="gold" x1="90" y1="35" x2="420" y2="470" gradientUnits="userSpaceOnUse"><stop stop-color="#FFF3B0"/><stop offset=".52" stop-color="#F7C94E"/><stop offset="1" stop-color="#D99420"/></linearGradient>
- <linearGradient id="coinEdge" x1="70" y1="55" x2="445" y2="465" gradientUnits="userSpaceOnUse"><stop stop-color="#FFF8CF"/><stop offset=".45" stop-color="#E9A92C"/><stop offset="1" stop-color="#A96512"/></linearGradient>
- <linearGradient id="skin" x1="160" y1="150" x2="350" y2="450" gradientUnits="userSpaceOnUse"><stop stop-color="#505969"/><stop offset="1" stop-color="#242B38"/></linearGradient>
- <linearGradient id="belly" x1="255" y1="300" x2="355" y2="450" gradientUnits="userSpaceOnUse"><stop stop-color="#FFE28A"/><stop offset="1" stop-color="#E9A72B"/></linearGradient>
-</defs>
-<!-- coin -->
-<circle cx="256" cy="256" r="242" fill="#171C26"/>
-<circle cx="256" cy="256" r="231" fill="url(#coinEdge)"/>
-<circle cx="256" cy="256" r="218" fill="url(#gold)" stroke="#FFF0A6" stroke-width="4"/>
-<circle cx="256" cy="256" r="204" fill="none" stroke="#C27D19" stroke-width="3" opacity=".65"/>
-<path d="M112 151c31-51 79-85 135-96" fill="none" stroke="#FFF9D8" stroke-width="8" stroke-linecap="round" opacity=".7"/>
-<path d="M392 104c40 35 65 83 72 134" fill="none" stroke="#FFF0A8" stroke-width="5" stroke-linecap="round" opacity=".6"/>
-<!-- back spikes -->
-<path d="M156 333 103 319 139 292 94 276 143 255 116 227 164 232 151 194 190 214 207 175 231 214 260 190 267 234 300 224 282 265 310 286 271 304Z" fill="#F0B32F" stroke="#202733" stroke-width="12" stroke-linejoin="round"/>
-<path d="m112 315 31-24-39-15 42-19-24-25 43 5-9-32 35 18 17-33 22 34 27-21 5 36 30-9-18 31 26 19-34 15 8 29Z" fill="#FFD95F"/>
-<!-- body silhouette -->
-<path d="M137 344c-3-54 9-105 38-140 29-35 67-52 111-51 56 1 103 31 124 80 13 31 15 72 8 112l-13 77c-6 34-35 57-72 57H210c-43 0-70-28-73-68Z" fill="url(#skin)" stroke="#202733" stroke-width="13" stroke-linejoin="round"/>
-<!-- head -->
-<path d="M169 229c1-61 42-105 102-113 59-8 111 21 130 69 12 29 7 58-10 80-17 21-43 31-75 31H226c-36 0-57-25-57-67Z" fill="url(#skin)" stroke="#202733" stroke-width="12" stroke-linejoin="round"/>
-<!-- snout -->
-<path d="M300 221c24-26 66-35 101-23 28 10 44 29 43 49-1 22-22 37-53 40l-79 5c-25 1-43-12-43-32 0-14 11-29 31-39Z" fill="#657080" stroke="#202733" stroke-width="11" stroke-linejoin="round"/>
-<!-- eyebrow and eye -->
-<path d="M218 188c18-13 41-16 61-8" fill="none" stroke="#202733" stroke-width="11" stroke-linecap="round"/>
-<ellipse cx="247" cy="211" rx="17" ry="21" fill="#F8C84C" stroke="#202733" stroke-width="6"/>
-<ellipse cx="251" cy="212" rx="6" ry="11" fill="#202733"/>
-<circle cx="254" cy="206" r="3.5" fill="#FFF9DF"/>
-<!-- nostril and smile -->
-<path d="M393 237c8-5 16-4 22 1" fill="none" stroke="#202733" stroke-width="7" stroke-linecap="round"/>
-<path d="M331 267c22 12 49 13 73 3" fill="none" stroke="#202733" stroke-width="7" stroke-linecap="round"/>
-<path d="m355 272 8 10 7-9m13 7 8 7 5-10" fill="#FFF0C5"/>
-<!-- golden belly plate -->
-<path d="M238 300c29-15 71-17 101-5 16 35 20 87 8 145H222c-11-49-7-104 16-140Z" fill="url(#belly)" stroke="#202733" stroke-width="10" stroke-linejoin="round"/>
-<path d="M248 335c25-10 53-12 80-6M237 373c31-8 65-8 95 0M233 411h95" fill="none" stroke="#C98920" stroke-width="7" stroke-linecap="round" opacity=".8"/>
-<!-- little arms hugging the belly -->
-<path d="M178 319c-31 2-49 17-50 38-1 18 13 28 30 24l44-12" fill="none" stroke="#202733" stroke-width="29" stroke-linecap="round"/>
-<path d="M178 319c-31 2-49 17-50 38-1 18 13 28 30 24l44-12" fill="none" stroke="#505A69" stroke-width="18" stroke-linecap="round"/>
-<path d="M354 315c30 0 48 16 49 36 1 18-12 29-29 26l-31-7" fill="none" stroke="#202733" stroke-width="29" stroke-linecap="round"/>
-<path d="M354 315c30 0 48 16 49 36 1 18-12 29-29 26l-31-7" fill="none" stroke="#505A69" stroke-width="18" stroke-linecap="round"/>
-<!-- subtle cheek freckles -->
-<g fill="#8992A0" opacity=".65"><circle cx="188" cy="264" r="5"/><circle cx="179" cy="278" r="3.5"/><circle cx="200" cy="280" r="3.5"/></g>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFF0A0"/><stop offset=".5" stop-color="#F6BD35"/><stop offset="1" stop-color="#D98213"/></linearGradient>
+ <linearGradient id="skin" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#586273"/><stop offset="1" stop-color="#252D3B"/></linearGradient>
+ <linearGradient id="belly" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFE68A"/><stop offset="1" stop-color="#E9A52A"/></linearGradient>
+ </defs>
+ <!-- scattered treasure -->
+ <g stroke="#9C5C10" stroke-width="5" stroke-linejoin="round">
+  <ellipse cx="366" cy="425" rx="67" ry="22" fill="#C77B17"/><path d="M299 425v-22c0 12 30 22 67 22s67-10 67-22v22c0 13-30 23-67 23s-67-10-67-23Z" fill="url(#gold)"/><ellipse cx="366" cy="402" rx="67" ry="22" fill="#FFE17A"/>
+  <ellipse cx="439" cy="371" rx="42" ry="16" fill="#C77B17"/><path d="M397 371v-18c0 9 19 16 42 16s42-7 42-16v18c0 10-19 18-42 18s-42-8-42-18Z" fill="url(#gold)"/><ellipse cx="439" cy="353" rx="42" ry="16" fill="#FFE17A"/>
+  <ellipse cx="315" cy="366" rx="54" ry="18" fill="#C77B17"/><path d="M261 366v-18c0 10 24 18 54 18s54-8 54-18v18c0 10-24 18-54 18s-54-8-54-18Z" fill="url(#gold)"/><ellipse cx="315" cy="348" rx="54" ry="18" fill="#FFE17A"/>
+  <ellipse cx="402" cy="310" rx="44" ry="17" transform="rotate(-18 402 310)" fill="url(#gold)"/><ellipse cx="402" cy="310" rx="22" ry="8" transform="rotate(-18 402 310)" fill="none" stroke="#FFF1B4" stroke-width="4"/>
+ </g>
+ <!-- tail and back silhouette -->
+ <path d="M183 383c-66 42-118 14-122-31-3-27 17-48 40-48-16 18-12 37 3 44 17 8 39-4 58-28l42 25Z" fill="url(#skin)" stroke="#202735" stroke-width="12" stroke-linejoin="round"/>
+ <!-- golden dorsal plates -->
+ <path d="m126 332-39-17 31-22-39-17 42-19-23-29 47 4-8-38 43 20 17-42 26 39 31-25 3 47 36-8-19 39 30 18-39 19 8 36Z" fill="#F6BD35" stroke="#202735" stroke-width="11" stroke-linejoin="round"/>
+ <path d="m111 307 25-17-29-15 33-15-17-21 39 5-5-27 33 17 16-32 21 31 24-19 4 37 28-6-16 29 22 14-31 16 5 27Z" fill="#FFE17A"/>
+ <!-- body -->
+ <path d="M112 378c-5-71 17-142 66-179 35-27 79-35 120-20 49 18 77 63 78 122l-2 110c-1 44-32 72-80 72H195c-47 0-80-38-83-105Z" fill="url(#skin)" stroke="#202735" stroke-width="13" stroke-linejoin="round"/>
+ <!-- head -->
+ <path d="M150 211c0-59 39-103 98-111 60-8 111 24 124 75 9 35-5 68-34 84-17 9-39 13-68 13h-64c-35 0-56-23-56-61Z" fill="url(#skin)" stroke="#202735" stroke-width="12" stroke-linejoin="round"/>
+ <!-- muzzle -->
+ <path d="M277 204c28-26 69-32 103-16 24 12 34 32 25 51-8 17-27 25-55 24l-71-4c-22-1-35-14-33-30 1-10 12-19 31-25Z" fill="#697486" stroke="#202735" stroke-width="10" stroke-linejoin="round"/>
+ <!-- eyes and friendly grin -->
+ <path d="M193 175c17-13 39-15 58-6" fill="none" stroke="#202735" stroke-width="10" stroke-linecap="round"/>
+ <ellipse cx="224" cy="196" rx="17" ry="21" fill="#F6BD35" stroke="#202735" stroke-width="6"/><ellipse cx="228" cy="197" rx="6" ry="11" fill="#202735"/><circle cx="231" cy="190" r="4" fill="#fff"/>
+ <path d="M310 236c20 11 42 12 62 3" fill="none" stroke="#202735" stroke-width="7" stroke-linecap="round"/>
+ <path d="m329 239 7 9 7-8m12 5 7 7 5-9" fill="#FFF1C5"/>
+ <!-- golden belly -->
+ <path d="M223 276c28-13 63-14 91-3 14 34 17 89 8 151H214c-9-54-7-112 9-148Z" fill="url(#belly)" stroke="#202735" stroke-width="10" stroke-linejoin="round"/>
+ <path d="M232 315c25-8 52-9 76-3M223 352c30-7 62-7 91 0M222 391c29-5 57-5 85 0" fill="none" stroke="#C7831D" stroke-width="6" stroke-linecap="round"/>
+ <!-- arms wrapping around treasure -->
+ <path d="M162 294c-30 3-49 21-47 43 1 18 17 27 35 21l60-27" fill="none" stroke="#202735" stroke-width="34" stroke-linecap="round"/>
+ <path d="M162 294c-30 3-49 21-47 43 1 18 17 27 35 21l60-27" fill="none" stroke="#596476" stroke-width="21" stroke-linecap="round"/>
+ <path d="M325 291c35-8 65 6 71 28 5 18-9 32-28 30l-52-14" fill="none" stroke="#202735" stroke-width="34" stroke-linecap="round"/>
+ <path d="M325 291c35-8 65 6 71 28 5 18-9 32-28 30l-52-14" fill="none" stroke="#596476" stroke-width="21" stroke-linecap="round"/>
+ <!-- coin stack nestled in the hug -->
+ <g stroke="#A96612" stroke-width="5">
+  <ellipse cx="306" cy="330" rx="48" ry="16" fill="#C77B17"/><path d="M258 330v-24c0 9 21 16 48 16s48-7 48-16v24c0 10-21 18-48 18s-48-8-48-18Z" fill="url(#gold)"/><ellipse cx="306" cy="306" rx="48" ry="16" fill="#FFE17A"/>
+  <ellipse cx="374" cy="350" rx="43" ry="15" fill="#C77B17"/><path d="M331 350v-22c0 8 19 15 43 15s43-7 43-15v22c0 9-19 16-43 16s-43-7-43-16Z" fill="url(#gold)"/><ellipse cx="374" cy="328" rx="43" ry="15" fill="#FFE17A"/>
+ </g>
+ <g fill="none" stroke="#FFF4C4" stroke-width="4" opacity=".9"><path d="m291 305 15-7 15 7-15 7Z"/><path d="m362 327 12-6 12 6-12 6Z"/><path d="m350 402 14-7 14 7-14 7Z"/></g>
 </svg>
