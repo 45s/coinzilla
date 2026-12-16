@@ -1,63 +1,58 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title desc">
 <title id="title">Coinzilla — The Money Maker</title>
-<desc id="desc">A bold, premium three-quarter portrait of a muscular orange tyrannosaur mascot presenting a gold coin.</desc>
+<desc id="desc">A confident, athletic orange tyrannosaur mascot with a strong dinosaur silhouette, small clawed arms and a gold coin.</desc>
 <defs>
- <linearGradient id="skin" x1=".12" y1="0" x2=".86" y2="1"><stop stop-color="#FFC16A"/><stop offset=".28" stop-color="#FF8A2D"/><stop offset=".66" stop-color="#E85D20"/><stop offset="1" stop-color="#9E351D"/></linearGradient>
- <linearGradient id="skinLit" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFD28B"/><stop offset=".5" stop-color="#F78A3A"/><stop offset="1" stop-color="#C84A20"/></linearGradient>
- <linearGradient id="under" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFE0AC"/><stop offset="1" stop-color="#D98248"/></linearGradient>
- <linearGradient id="metal" x1=".1" y1="0" x2=".9" y2="1"><stop stop-color="#FFF4B9"/><stop offset=".22" stop-color="#FFD65C"/><stop offset=".55" stop-color="#E9A72B"/><stop offset=".82" stop-color="#BD741C"/><stop offset="1" stop-color="#FFE18A"/></linearGradient>
- <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#314A68"/><stop offset="1" stop-color="#111F35"/></linearGradient>
- <filter id="drop" x="-25%" y="-25%" width="150%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="10"/><feOffset dy="12"/><feComponentTransfer><feFuncA type="linear" slope=".22"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <linearGradient id="hide" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#FFC477"/><stop offset=".42" stop-color="#F68A38"/><stop offset="1" stop-color="#C84B25"/></linearGradient>
+  <linearGradient id="light" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFD99A"/><stop offset="1" stop-color="#F18A3C"/></linearGradient>
+  <linearGradient id="belly" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFE0A0"/><stop offset="1" stop-color="#D88A4B"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFF0A6"/><stop offset=".32" stop-color="#F7C64E"/><stop offset=".72" stop-color="#D99525"/><stop offset="1" stop-color="#FFE28A"/></linearGradient>
+  <linearGradient id="navy" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#263E5B"/><stop offset="1" stop-color="#14243A"/></linearGradient>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="9"/></filter>
 </defs>
-<!-- clean brand medallion backdrop -->
-<circle cx="320" cy="309" r="277" fill="#14243B" opacity=".045"/>
-<circle cx="320" cy="309" r="258" fill="none" stroke="#D99A37" stroke-width="3" opacity=".24"/>
-<g filter="url(#drop)">
- <!-- rear shoulder and torso: powerful bust, not a standing cartoon -->
- <path d="M91 568c8-82 37-142 91-181 39-29 86-42 151-42 91 0 155 42 188 113 17 36 25 73 27 110H91z" fill="url(#skin)" stroke="#8E351F" stroke-width="12" stroke-linejoin="round"/>
- <path d="M171 568c12-67 46-111 96-133 43-19 95-18 138 3 37 18 61 59 71 130H171z" fill="url(#blue)" stroke="#101D32" stroke-width="8"/>
- <path d="M244 447c25 15 52 22 81 22 28 0 53-8 77-23l21 30c-31 30-64 45-99 45-37 0-71-15-101-44z" fill="#F2B23F"/>
- <!-- neck -->
- <path d="M203 341c-18-42-25-86-14-132 12-50 50-91 111-107 55-15 115-1 149 36 23 25 34 57 31 93-2 36-17 71-43 99l-13 74c-4 25-25 43-53 44l-105 1c-35 0-57-22-57-56z" fill="url(#skin)" stroke="#8E351F" stroke-width="12" stroke-linejoin="round"/>
- <!-- head silhouette and snout, distinct side-three-quarter profile -->
- <path d="M171 248c-19-22-25-54-16-83 13-43 54-74 106-82 31-5 62-1 86 12 24-8 49-6 69 7 25 16 39 44 38 73l52 34c21 14 22 36 2 51-22 17-54 23-91 22l-31 36c-25 27-65 41-109 34-53-9-91-44-106-104z" fill="url(#skinLit)" stroke="#8E351F" stroke-width="12" stroke-linejoin="round"/>
- <!-- crown plates -->
- <path d="M176 170l-15-38 43 21 10-47 32 37 23-48 22 42 33-34 9 40 34-20-2 45" fill="#D95624" stroke="#8E351F" stroke-width="8" stroke-linejoin="round"/>
- <!-- face shadow plane -->
- <path d="M183 218c24-30 61-44 104-38 23 4 42 15 58 33-15 25-40 43-72 49-35 7-68-7-90-44z" fill="#C94C21" opacity=".48"/>
- <!-- eye socket and assertive eye -->
- <path d="M205 191c21-20 53-26 79-14" fill="none" stroke="#7E2C1B" stroke-width="17" stroke-linecap="round"/>
- <path d="M211 207c14-16 37-20 54-10 12 7 12 22 0 30-18 12-43 2-54-20z" fill="#FFF1D1"/>
- <ellipse cx="245" cy="213" rx="8" ry="12" fill="#14243B"/>
- <circle cx="248" cy="208" r="3.5" fill="#fff"/>
- <!-- nostrils -->
- <ellipse cx="442" cy="226" rx="8" ry="5" fill="#87351F" transform="rotate(-10 442 226)"/>
- <ellipse cx="466" cy="219" rx="5" ry="3.5" fill="#87351F"/>
- <!-- muzzle and jaw -->
- <path d="M282 257c43 16 94 14 145-4 17-6 34 1 34 17 0 24-26 43-64 50-50 9-94-2-119-22-16-13-14-34 4-41z" fill="#F6A05B" stroke="#8E351F" stroke-width="9" stroke-linejoin="round"/>
- <path d="M314 290c39 12 82 10 119-5" fill="none" stroke="#87351F" stroke-width="7" stroke-linecap="round"/>
- <path d="M333 288l10 17 11-15 12 16 12-17 11 13 12-18" fill="#FFF6E3" stroke="#9B482B" stroke-width="3" stroke-linejoin="round"/>
- <!-- cheek and neck contour -->
- <path d="M185 258c17 50 51 77 97 82m-55-49c18 19 40 29 66 31" fill="none" stroke="#FFD08B" stroke-width="9" stroke-linecap="round" opacity=".7"/>
- <path d="M254 357c28 14 62 18 96 9m-87 20c30 13 62 15 91 7" fill="none" stroke="#B94A25" stroke-width="7" stroke-linecap="round" opacity=".6"/>
- <!-- left bicep/arm across chest -->
- <path d="M126 390c-13-34-3-70 25-91 24-18 57-15 76 6 18 19 20 48 4 69l-35 48c-18 25-50 31-70 12-13-12-13-29 0-44z" fill="url(#skin)" stroke="#8E351F" stroke-width="11" stroke-linejoin="round"/>
- <path d="M146 348c18-16 39-17 55-5m-62 30c15-10 31-10 45-3" fill="none" stroke="#FFD08B" stroke-width="8" stroke-linecap="round" opacity=".8"/>
- <!-- forearm presenting coin -->
- <path d="M348 387c26-23 62-25 89-4 24 18 29 48 12 72l-21 29c-17 24-50 30-73 12-22-17-25-48-7-70z" fill="url(#skinLit)" stroke="#8E351F" stroke-width="11" stroke-linejoin="round"/>
- <path d="M383 408c18-12 39-9 51 4m-62 12c16-10 33-8 46 3" fill="none" stroke="#FFD08B" stroke-width="8" stroke-linecap="round"/>
- <!-- gold coin held proudly at chest -->
- <circle cx="461" cy="380" r="100" fill="#75491E" opacity=".22"/>
- <circle cx="451" cy="366" r="96" fill="url(#metal)" stroke="#9A641E" stroke-width="11"/>
- <circle cx="451" cy="366" r="81" fill="none" stroke="#FFF0A1" stroke-width="5"/>
- <circle cx="451" cy="366" r="70" fill="none" stroke="#B9781F" stroke-width="2.5" opacity=".75"/>
- <path d="M481 318c-10-11-24-15-40-11-21 5-27 24-12 39 10 10 29 13 39 23 16 17 2 41-21 45-18 3-34-4-45-17m40-108-1 122" fill="none" stroke="#A56A1D" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
- <path d="M479 318c-10-11-24-15-40-11-21 5-27 24-12 39 10 10 29 13 39 23 16 17 2 41-21 45-18 3-34-4-45-17m40-108-1 122" fill="none" stroke="#FFF1A6" stroke-width="3" stroke-linecap="round" opacity=".85"/>
- <!-- hand wrapping coin edge, four clear fingers -->
- <path d="M375 318c-15-11-31-4-32 10-1 12 11 20 25 19m-25 1c-14-7-27 1-25 15 2 12 15 18 28 12m-19 2c-12-4-22 5-17 17 4 10 16 14 28 7" fill="none" stroke="#8E351F" stroke-width="13" stroke-linecap="round"/>
- <path d="M369 323c-8-5-16-1-17 6m-17 20c-7-4-14 1-13 8m-2 18c-6-2-11 3-9 9" fill="none" stroke="#FFD08B" stroke-width="5" stroke-linecap="round"/>
- <!-- premium cuff -->
- <path d="M355 292l32-17 24 39-33 19z" fill="url(#blue)" stroke="#101D32" stroke-width="6" stroke-linejoin="round"/>
- <path d="M368 292l21 33" stroke="#E9B13C" stroke-width="6" stroke-linecap="round"/>
-</g>
+<!-- restrained brand medallion -->
+<circle cx="320" cy="314" r="274" fill="#14243A" opacity=".035"/>
+<circle cx="320" cy="314" r="258" fill="none" stroke="#D7A044" stroke-width="3" opacity=".3"/>
+<ellipse cx="318" cy="568" rx="207" ry="22" fill="#14243A" opacity=".12" filter="url(#shadow)"/>
+<!-- tail and powerful torso -->
+<path d="M190 421C139 440 94 476 63 521c55-10 104-29 150-61" fill="url(#hide)" stroke="#79391F" stroke-width="9" stroke-linejoin="round"/>
+<path d="M158 566c7-91 41-157 102-192 43-25 94-33 145-21 73 17 120 85 133 213H158Z" fill="url(#hide)" stroke="#79391F" stroke-width="10" stroke-linejoin="round"/>
+<!-- belly plates -->
+<path d="M267 385c-31 45-42 102-37 181h154c-3-72-22-130-57-177-20-8-41-10-60-4Z" fill="url(#belly)" opacity=".96"/>
+<path d="M253 444c32 17 69 22 108 12M242 485c38 17 81 22 124 12M236 526c40 14 85 17 132 8" fill="none" stroke="#C77A43" stroke-width="5" stroke-linecap="round" opacity=".48"/>
+<!-- neck, flowing into skull -->
+<path d="M218 371c-35-38-49-87-39-137 12-58 57-101 120-111 58-9 111 15 139 60 23 37 24 82 4 122-17 34-44 59-77 74l-14 79c-37-19-82-27-126-14l-7-73Z" fill="url(#hide)" stroke="#79391F" stroke-width="10" stroke-linejoin="round"/>
+<!-- head: broad tyrannosaur skull, smooth brow and long muzzle -->
+<path d="M166 232c-5-43 15-82 51-105 36-23 86-28 128-13 24 9 43 25 57 47 25 1 52 9 74 24 19 13 30 29 29 44-1 15-15 26-38 32-22 6-48 7-72 5-15 22-40 39-72 48-45 12-93 5-124-20-19-15-30-36-33-62Z" fill="url(#light)" stroke="#79391F" stroke-width="10" stroke-linejoin="round"/>
+<!-- subtle brow ridge and eye -->
+<path d="M206 190c23-18 54-23 81-12" fill="none" stroke="#8A3E22" stroke-width="13" stroke-linecap="round"/>
+<path d="M211 207c15-13 36-15 51-5 8 6 9 17 1 24-16 13-41 5-52-19Z" fill="#FFF5DC"/>
+<ellipse cx="244" cy="212" rx="7" ry="10" fill="#18283D"/>
+<circle cx="247" cy="208" r="3" fill="#fff"/>
+<!-- nostril and confident closed jaw -->
+<ellipse cx="461" cy="226" rx="7" ry="4.5" fill="#873B22" transform="rotate(-8 461 226)"/>
+<path d="M282 263c49 10 101 9 150-3 20-5 36-2 43 6-8 22-34 38-69 44-46 8-91-1-121-23" fill="#D86A32" stroke="#79391F" stroke-width="8" stroke-linejoin="round"/>
+<path d="M306 280c44 8 91 7 133-5" fill="none" stroke="#78391F" stroke-width="5" stroke-linecap="round"/>
+<!-- only a few low, rounded dorsal scutes, not horns -->
+<path d="M188 147c5-12 12-19 22-24 2 10 1 18-3 27m18-37c7-11 15-17 25-20 0 11-3 19-10 27m22-31c8-8 17-12 27-12-3 10-8 17-16 23" fill="#E97934" stroke="#9A4926" stroke-width="6" stroke-linejoin="round"/>
+<!-- small, recognizably dinosaur forearms -->
+<path d="M267 354c-19-19-40-22-54-9-12 12-8 29 8 38l34 20c14 8 29 4 34-9 4-12-5-26-22-40Z" fill="url(#light)" stroke="#79391F" stroke-width="8" stroke-linejoin="round"/>
+<path d="M245 377l-15 20m34-9-12 19" stroke="#79391F" stroke-width="6" stroke-linecap="round"/>
+<path d="M390 358c16-16 36-18 49-6 11 11 8 27-6 36l-26 18c-14 9-29 6-35-6-6-13 2-29 18-42Z" fill="url(#light)" stroke="#79391F" stroke-width="8" stroke-linejoin="round"/>
+<path d="M423 386l17 17m-36-7 13 19" stroke="#79391F" stroke-width="6" stroke-linecap="round"/>
+<!-- tailored navy-and-gold chest accent -->
+<path d="M221 565c12-44 30-74 55-92 27 17 57 24 91 19 21-3 39-10 55-22 22 22 36 54 43 95H221Z" fill="url(#navy)"/>
+<path d="M279 477c27 12 56 16 86 11 15-2 30-7 43-14l13 21c-24 18-51 27-81 27-30 0-58-9-82-27l21-18Z" fill="#E9B348"/>
+<!-- substantial coin, held at chest height -->
+<circle cx="464" cy="413" r="94" fill="#14243A" opacity=".16"/>
+<circle cx="456" cy="402" r="91" fill="url(#gold)" stroke="#98611F" stroke-width="9"/>
+<circle cx="456" cy="402" r="77" fill="none" stroke="#FFF0A5" stroke-width="4"/>
+<circle cx="456" cy="402" r="67" fill="none" stroke="#B87920" stroke-width="2" opacity=".7"/>
+<path d="M485 357c-10-10-23-14-37-10-20 5-26 22-12 36 9 9 26 12 36 21 14 14 3 36-18 40-16 3-31-3-41-15m37-96-1 108" fill="none" stroke="#A56C1E" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M485 357c-10-10-23-14-37-10-20 5-26 22-12 36 9 9 26 12 36 21 14 14 3 36-18 40-16 3-31-3-41-15m37-96-1 108" fill="none" stroke="#FFF2B2" stroke-width="2.5" stroke-linecap="round" opacity=".85"/>
+<!-- dinosaur fingers wrap the lower-left rim -->
+<path d="M387 376c-13-10-27-6-29 6-2 10 8 18 20 19m-24 1c-12-6-23 1-21 12 2 10 13 15 25 10m-18 5c-10-3-18 5-14 14 4 8 14 11 24 5" fill="none" stroke="#79391F" stroke-width="11" stroke-linecap="round"/>
+<path d="M384 381c-7-4-13-1-15 5m-17 23c-6-3-12 1-11 7m-1 16c-5-1-9 3-7 8" fill="none" stroke="#FFD99A" stroke-width="4" stroke-linecap="round"/>
+<!-- tiny polished cuff -->
+<path d="M369 342l28-14 18 29-29 16Z" fill="url(#navy)" stroke="#14243A" stroke-width="5" stroke-linejoin="round"/>
+<path d="M381 340l17 27" stroke="#E9B348" stroke-width="5" stroke-linecap="round"/>
 </svg>
