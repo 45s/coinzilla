@@ -27,10 +27,23 @@ export const scenario = defineScenario({
       purpose: "RECOVERY_SELL",
     },
     partialFills: [
-      { tradeId: "rs-multi-fill-sell-trade-1", quantity: "2.5", quoteQuantity: "5.25", quoteCommission: "0.001" },
-      { tradeId: "rs-multi-fill-sell-trade-2", quantity: "2.51", quoteQuantity: "5.271", quoteCommission: "0.002" },
+      {
+        tradeId: "rs-multi-fill-sell-trade-1",
+        quantity: "2.5",
+        quoteQuantity: "5.25",
+        quoteCommission: "0.001",
+      },
+      {
+        tradeId: "rs-multi-fill-sell-trade-2",
+        quantity: "2.51",
+        quoteQuantity: "5.271",
+        quoteCommission: "0.002",
+      },
     ],
-    allocations: { recoveryQuantity: "5", legacyQuantity: "0.01" },
+    allocations: {
+      recoveryQuantity: "5",
+      legacyQuantity: "0.01",
+    },
   },
   when: [{
     type: "replay-committed-terminal-mixed-sell",

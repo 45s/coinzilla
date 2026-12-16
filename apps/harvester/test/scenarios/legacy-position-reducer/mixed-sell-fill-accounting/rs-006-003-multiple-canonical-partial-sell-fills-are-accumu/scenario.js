@@ -3,8 +3,8 @@ import { DSR_INPUT_SCHEMA } from "../../scenarios/mixed-sell-fill-accounting-fac
 
 const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-fill-accounting/rs-006-003-multiple-canonical-partial-sell-fills-are-accumu/execution.test.js"
 const multiFillTestTitle = "RS-006-003 executes canonical mixed-SELL fill accounting through HSR"
-const replayTestFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-fill-accounting/rs-006-019-duplicate-terminal-mixed-sell-replay-is-exact-no-op/execution.test.js"
-const replayTestTitle = "RS-006-019 executes duplicate terminal mixed-SELL replay through HSR"
+
+
 
 const definition = {
     id: "RS-006-003",

@@ -2,7 +2,7 @@ import { defineScenario } from "../../../shared/define-scenario.js"
 import { DSR_INPUT_SCHEMA } from "../../scenarios/mixed-sell-fill-accounting-factory.js"
 
 const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-fill-accounting/rs-006-012-durable-mixed-sell-reconciliation-failure-does-n/execution.test.js"
-const testTitle = "RS-006-012 executes canonical mixed-SELL fill accounting through HSR"
+
 
 const definition = {
     id: "RS-006-012",

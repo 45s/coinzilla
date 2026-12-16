@@ -1,4 +1,4 @@
-import { makeSharedAccountReservationScenario } from "../../../scenarios/shared-account-reservation-factory.js"
+import { makeSharedAccountReservationScenario } from "../../scenarios/shared-account-reservation-factory.js"
 
 export const scenario = makeSharedAccountReservationScenario({
   id: "RS-008-023",

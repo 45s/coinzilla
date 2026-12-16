@@ -1,4 +1,4 @@
-import { makeSharedMarketVolatilityScenario } from "../../../scenarios/shared-market-volatility-factory.js"
+import { makeSharedMarketVolatilityScenario } from "../../scenarios/shared-market-volatility-factory.js"
 
 export const scenario = makeSharedMarketVolatilityScenario({
   id: "RS-008-024",

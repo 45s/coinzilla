@@ -3028,3 +3028,8 @@ The latest strict changed-file lint findings were resolved in the same PR branch
 ### Exact-head verification closeout — 2026-12-15
 
 On exact PR #2167 head `492a0f2a552a6275a88b45c506fbf2dc7dbe4a45`, all six required GitHub workflows passed. The Harvester unit suite reported 5,032 passing tests and zero failures. The HSR canonical registry contains 102 definitions with 102 paired execution tests; 101 execute and one remains explicitly blocked. The production ARBUSDT/LINEAUSDT BUY-fill-to-resting-SELL regression, configured Harvester regression set, and Windows Scenario Runner acceptance passed. Issue #1780 remains OPEN because its full A–K evidence matrix is not yet VERIFIED; do not infer issue completion from the green PR workflows or 100% LPR function coverage.
+
+
+## 2026-12-16 — nested HSR scenario discovery and strict lint repair
+
+The newly added RS-007/RS-008 per-business-case scenario definitions must resolve their shared factory imports from the owning `legacy-position-reducer` scenario root. Nested case folders therefore use the two-level relative path to `scenarios/`; a three-level path escapes the strategy directory and prevents the entire discovered registry from loading. Unused legacy replay/test-title constants were removed from the RS-006 definitions, and compact object literals in the duplicate-replay definition were expanded to the repository's strict formatting contract. This is test-harness/documentation-only; no production trading policy, accounting, configuration, or exchange behavior changes.
