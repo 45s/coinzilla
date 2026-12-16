@@ -378,4 +378,42 @@ describe('AppComponent', () => {
     }), 'Unavailable browser storage must safely fall back to Light.').toBe('light');
     window.localStorage.removeItem('coinzilla.dashboard.theme');
   });
+  it('hides Harvester-dependent navigation and blocks direct page selection while unavailable', async () => {
+    vi.stubGlobal('WebSocket', BotsTestWebSocket as unknown as typeof WebSocket);
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'unavailable'>('unavailable') } },
+        provideHttpClient(), provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .expectOne('http://127.0.0.1:4201/api/v1/trading/operator/status')
+      .error(new ProgressEvent('error'));
+
+    const root = fixture.nativeElement as HTMLElement;
+    const labels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.trim());
+    expect(labels, 'offline navigation must retain Overview, Brokers, and GitHub entry points').toEqual([
+      '◫Overview', '⇄Brokers', '⑂GitHub',
+    ]);
+    const brokers = Array.from(root.querySelectorAll('button.nav-item'))
+      .find((button) => button.textContent?.includes('Brokers')) as HTMLButtonElement;
+    brokers.click();
+    fixture.detectChanges();
+    expect(
+      Array.from(root.querySelectorAll('.section-nav-item')).map((item) => item.textContent?.trim()),
+      'offline Brokers navigation must retain only public Markets',
+    ).toEqual(['Markets']);
+
+    fixture.componentInstance.selectSubPage('orders');
+    expect(fixture.componentInstance.activePage(), 'direct selection of persisted Orders must be rejected while Harvester is offline').toBe('markets');
+    fixture.componentInstance.selectSection('bots');
+    expect(fixture.componentInstance.activePage(), 'direct selection of the Bots section must be rejected while Harvester is offline').toBe('markets');
+    fixture.destroy();
+    vi.unstubAllGlobals();
+  });
+
 });
