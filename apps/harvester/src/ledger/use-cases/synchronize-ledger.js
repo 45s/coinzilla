@@ -97,10 +97,34 @@ function createRunningStatus({
   })
 }
 
+function resolveSynchronizationErrors({ result } = {}) {
+  return Array.isArray(result?.errors)
+    ? result.errors.filter((error) => error !== null && error !== undefined)
+    : []
+}
+
+function resolveSynchronizationError({ result } = {}) {
+  const errors = resolveSynchronizationErrors({ result })
+  if (errors.length === 1) {
+    return errors[0]
+  }
+  if (errors.length > 1) {
+    return new AggregateError(errors, "Ledger account-history synchronization failed")
+  }
+  return undefined
+}
+
+function resolveSynchronizationErrorCode({ result } = {}) {
+  return resolveSynchronizationErrors({ result })
+    .find((error) => typeof error?.code === "string")?.code ?? null
+}
+
 function resolveDiagnostics({ result } = {}) {
-  return result?.ok === true
-    ? result.data ?? {}
-    : result?.error?.historyDiagnostics ?? {}
+  if (result?.ok === true) {
+    return result.data ?? {}
+  }
+  return resolveSynchronizationErrors({ result })
+    .find((error) => error?.historyDiagnostics)?.historyDiagnostics ?? {}
 }
 
 function resolveFinalStatus({ result, diagnostics } = {}) {
@@ -292,7 +316,7 @@ function logSynchronizationOutcome({ logger, input, scope, status, startedAt, no
     status,
     startedAt,
     now,
-    error: result?.error,
+    error: resolveSynchronizationError({ result }),
   })
 }
 
@@ -433,7 +457,7 @@ async function runAccountHistorySynchronization({
     status,
     diagnostics,
     counters,
-    errorCode: result?.ok === true ? null : result?.error?.code,
+    errorCode: result?.ok === true ? null : resolveSynchronizationErrorCode({ result }),
     lastSuccessfulSyncAt,
   })
 }async function runAndPersistSynchronization({
