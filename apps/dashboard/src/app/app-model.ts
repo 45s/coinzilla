@@ -1,4 +1,5 @@
 import type { TradingHistoryResource } from './features/trading-history/contracts';
+import { isHarvesterDependentPage } from './harvester-availability';
 
 export type DashboardPage =
   | 'ledger'
@@ -68,6 +69,7 @@ export function readSavedDashboardTheme(
 
 export function getDashboardSectionNavigationItems(
   section: DashboardSection,
+  harvesterAvailable = true,
 ): readonly DashboardSectionNavigationItem[] {
   if (section === 'brokers') {
     return [
@@ -76,6 +78,9 @@ export function getDashboardSectionNavigationItems(
       { label: 'History', page: 'fills', enabled: true },
       { label: 'Ledger', page: 'ledger', enabled: true },
     ];
+  }
+  if (section === 'brokers' && !harvesterAvailable) {
+    return [{ label: 'Markets', page: 'markets', enabled: true }];
   }
   if (section === 'bots') {
     return [
@@ -92,7 +97,7 @@ export function getDashboardSecondaryNavigationItems(input: {
   readonly section: DashboardSection;
   readonly page: DashboardPage;
 }): readonly DashboardSecondaryNavigationItem[] {
-  if (input.section !== 'brokers') return [];
+  if (input.section !== 'brokers' || isHarvesterDependentPage(input.page)) return [];
 
   if (input.page === 'orders' || input.page === 'open-orders' || input.page === 'exchanges') {
     return [
