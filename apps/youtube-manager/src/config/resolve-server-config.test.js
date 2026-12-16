@@ -21,6 +21,10 @@ test("accepts an explicitly configured deployment host and port", () => {
   })
 })
 
+test("rejects a non-object environment", () => {
+  assert.throws(() => resolveServerConfig({ env: null }), /env must be an object/)
+})
+
 test("rejects an empty host", () => {
   assert.throws(
     () => resolveServerConfig({ env: { YOUTUBE_MANAGER_HOST: "" } }),
