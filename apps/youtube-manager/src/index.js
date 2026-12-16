@@ -47,6 +47,7 @@ function registerShutdown({ server }) {
 }
 
 async function startServer() {
+  printProcessIdentity()
   const config = resolveServerConfig({ env: process.env })
   const { server } = createYoutubeManagerServer()
   await new Promise((resolve, reject) => {
@@ -54,7 +55,6 @@ async function startServer() {
     server.listen(config.port, config.host, resolve)
   })
   const address = server.address()
-  printProcessIdentity()
   process.stdout.write(`youtube-manager listening host=${config.host} port=${address.port}\n`)
   registerShutdown({ server })
 }
