@@ -82,7 +82,7 @@ test("outer process-stop orchestration uses concise shutdown phase and milestone
       `${expectedTime} shutdown state established`,
       `${expectedTime} shutdown phase OPERATOR_CONTROL_STOP STARTED`,
       `${expectedTime} shutdown phase OPERATOR_CONTROL_STOP COMPLETED`,
-      `${expectedTime} shutdown phase SHUTDOWN_COMPLETED COMPLETED`,
+      `${expectedTime} shutdown phase RUNTIME_STOP_COMPLETED COMPLETED`,
     ],
     "The outer process-stop lifecycle must use the shared concise format and keep instantaneous milestones distinct from work phases.",
   )
