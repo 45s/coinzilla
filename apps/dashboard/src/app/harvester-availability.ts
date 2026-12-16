@@ -21,6 +21,7 @@ export function isHarvesterDependentPage(page: string): page is HarvesterDepende
     'bots',
     'operator',
     'scenario-runner',
+    'markets',
     'orders',
     'open-orders',
     'exchanges',
