@@ -96,8 +96,10 @@ export function getDashboardSectionNavigationItems(
 export function getDashboardSecondaryNavigationItems(input: {
   readonly section: DashboardSection;
   readonly page: DashboardPage;
+  readonly harvesterAvailable?: boolean;
 }): readonly DashboardSecondaryNavigationItem[] {
-  if (input.section !== 'brokers' || isHarvesterDependentPage(input.page)) return [];
+  if (input.section !== 'brokers'
+    || (input.harvesterAvailable === false && isHarvesterDependentPage(input.page))) return [];
 
   if (input.page === 'orders' || input.page === 'open-orders' || input.page === 'exchanges') {
     return [
