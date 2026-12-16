@@ -18,7 +18,7 @@ describe('workspace navigation shell', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const primaryLabels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.trim());
+    const primaryLabels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.querySelector('span:not(.nav-icon)')?.textContent?.trim());
     for (const label of ['Markets', 'Orders', 'History', 'Ledger']) expect(primaryLabels).toContain(label);
     expect(primaryLabels).not.toContain('Brokers');
 
@@ -81,8 +81,8 @@ describe('workspace navigation shell', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const labels = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
-      .map((button) => button.textContent?.trim());
-    expect(labels).toEqual(['◫Overview', '⑂GitHub']);
+      .map((button) => button.querySelector('span:not(.nav-icon)')?.textContent?.trim());
+    expect(labels).toEqual(['Overview', 'GitHub']);
     fixture.destroy();
   });
 });
