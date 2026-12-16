@@ -133,7 +133,7 @@ test("does not mark an account connected without an encrypted refresh credential
       "INSERT INTO youtube_accounts (id, owner_id, google_subject, status, scopes_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
     assert.throws(() => insertAccount.run(
-      "a1", "owner-1", "google-1", "reauthorization_required", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z",
+      "a1", "owner-1", "google-1", "connected", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z",
     ), /CHECK constraint failed/,
     "An account without an encrypted refresh credential must not be represented as connected.")
     assert.doesNotThrow(() => insertAccount.run(
