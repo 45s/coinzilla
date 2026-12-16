@@ -6,7 +6,7 @@
 
 ## Active priorities
 
-- **Automatic Ledger history sync and live progress:** [#2163](https://github.com/45s/coinzilla/issues/2163) / [PR #2164](https://github.com/45s/coinzilla/pull/2164) extends the existing Ledger page to show Harvester's automatic startup synchronization, current market, last persisted execution checkpoint and last successful sync. The existing manual Sync history action uses the same backend service; Dashboard remains read-only.
+- **Automatic Ledger history sync and live progress:** [#2163](https://github.com/45s/coinzilla/issues/2163) / [PR #2164](https://github.com/45s/coinzilla/pull/2164) extends the existing Ledger page to show Harvester's automatic startup synchronization, current market, last persisted execution checkpoint and last successful sync. Follow-up in progress: [#2168](https://github.com/45s/coinzilla/issues/2168) / [PR #2169](https://github.com/45s/coinzilla/pull/2169) adds order-anchored reconciliation and retains the last persisted ORDER_ID with its market in completed sync status. The existing manual Sync history action uses the same backend service; Dashboard remains read-only.
 
 - **Ledger position metric readability:** [#2159](https://github.com/45s/coinzilla/issues/2159) / [PR #2160](https://github.com/45s/coinzilla/pull/2160) adds responsive outer gutters, theme-aware metric colors, and three-decimal display formatting for Binance Spot positions. Source decimal strings and accounting precision remain unchanged; sub-0.001 non-zero values stay visibly non-zero. Missing values and fees remain neutral.
 
