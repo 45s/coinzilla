@@ -476,7 +476,6 @@ td, .account-row, .storage-message { border-color: var(--line); }
 .loading-mark { border-color: var(--line); border-top-color: var(--accent-blue); }
 .quiet-button { border-color: var(--line); color: var(--text); }
 .quiet-button:hover:not(:disabled) { border-color: var(--accent-blue); color: var(--accent-blue); }
-.table-scroll { overflow: visible; }
 tbody tr:nth-child(even) { background: var(--raised-bg); }
 tbody tr:hover { background: color-mix(in srgb, var(--accent-blue) 5%, var(--surface-bg)); }
 @media (max-width: 760px) {
