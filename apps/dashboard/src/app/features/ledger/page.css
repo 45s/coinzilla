@@ -591,3 +591,26 @@ tbody tr:hover { background: color-mix(in srgb, var(--accent-blue) 5%, var(--sur
 .binance-positions td.position-pnl.negative {
   color: var(--danger);
 }
+
+
+/* Apply the Binance metric palette to persisted MongoDB Ledger tables as well. */
+.ledger-table td.metric-quantity {
+  color: var(--metric-quantity);
+}
+
+.ledger-table td.metric-cost,
+.ledger-table td small.metric-cost {
+  color: var(--metric-cost);
+}
+
+.ledger-table td.metric-current {
+  color: var(--metric-current);
+}
+
+.ledger-table td.positive {
+  color: var(--success);
+}
+
+.ledger-table td.negative {
+  color: var(--danger);
+}
