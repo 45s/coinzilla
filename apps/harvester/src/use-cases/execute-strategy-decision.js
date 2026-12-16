@@ -5,12 +5,24 @@ import { createPendingCanonicalOrder } from "../domain/orders/create-pending-can
 import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/orders/provider-provenance.js"
 import { validateOrderAgainstTradingRules } from "../domain/orders/validate-order-against-trading-rules.js"
 
+function traceLprOrder({ context,
+    stage, ...details } = {}) {
+  if (process.env.DEBUG_LPR_SELL_ORDER === "enabled" &&
+      details.ownership?.strategyId === "legacy-position-reducer") {
+    context.logger?.warn?.({
+      message: `LPR_ORDER_TRACE broker.${stage}`,
+      ...details,
+    })
+  }
+}
+
 function getOwnershipMetadata({ ownership } = {}) {
   return ownership === undefined ? {} : { ownership }
 }
 
 function createSubmissionDeferralResolver({ canSubmit } = {}) {
-  return ({ order, purpose, ownership } = {}) => {
+  return ({ order,
+    purpose, ownership } = {}) => {
     const gate = canSubmit({
       order,
       purpose,
@@ -19,7 +31,8 @@ function createSubmissionDeferralResolver({ canSubmit } = {}) {
     if (gate === true) {return null}
     if (gate === false) {return { reason: "SUBMISSION_NOT_ALLOWED" }}
     if (!gate || typeof gate !== "object" || Array.isArray(gate) || typeof gate.allowed !== "boolean") {
-      throw new TypeError("canSubmit must return a boolean or a structured { allowed, reason, details } result")
+      throw new TypeError("canSubmit must return a boolean or a structured { allowed,
+    reason, details } result")
     }
     if (gate.allowed) {return null}
     if (typeof gate.reason !== "string" || !gate.reason.trim()) {
@@ -108,6 +121,7 @@ function validateDurableSubmissionCallbacks({
 function createExecutionContext({ options } = {}) {
   const {
     broker,
+    logger,
     onPendingOrder,
     onAcknowledgedOrder,
     onSubmissionFailure,
@@ -147,6 +161,7 @@ function createExecutionContext({ options } = {}) {
   })
   return {
     broker,
+    logger,
     providerIdentity,
     onPendingOrder,
     onAcknowledgedOrder,
@@ -162,7 +177,9 @@ function createExecutionContext({ options } = {}) {
   }
 }
 
-function createPendingOrderCandidate({ action, marketMetadata, clientOrderId, providerIdentity } = {}) {
+function createPendingOrderCandidate({ action,
+    marketMetadata,
+    clientOrderId, providerIdentity } = {}) {
   const orderIntent = {
     symbol: marketMetadata.market.symbol,
     side: action.side,
@@ -218,7 +235,9 @@ async function notifyOrderValidationFailure({
   })
 }
 
-async function validateDecision({ context, decision, marketMetadata, notifyValidationFailure = true } = {}) {
+async function validateDecision({ context,
+    decision,
+    marketMetadata, notifyValidationFailure = true } = {}) {
   try {
     if (!decision || typeof decision !== "object" || !Array.isArray(decision.actions)) {
       throw new TypeError("validateDecision requires a strategy decision with actions")
@@ -270,7 +289,8 @@ async function validateDecision({ context, decision, marketMetadata, notifyValid
   }
 }
 
-async function createPendingOrderCandidates({ context, decision, marketMetadata } = {}) {
+async function createPendingOrderCandidates({ context,
+    decision, marketMetadata } = {}) {
   return Promise.all(decision.actions.map(async (action) => {
     const candidate = createPendingOrderCandidate({
       action,
@@ -295,7 +315,10 @@ async function createPendingOrderCandidates({ context, decision, marketMetadata 
   }))
 }
 
-async function persistDurableSubmissionOutcome({ context, order, outcome, purpose, ownership } = {}) {
+async function persistDurableSubmissionOutcome({ context,
+    order,
+    outcome,
+    purpose, ownership } = {}) {
   if (!context.onDurableSubmissionOutcome) {
     return toResult({ data: { skipped: true } })
   }
@@ -320,7 +343,8 @@ async function persistDurableSubmissionOutcome({ context, order, outcome, purpos
 }
 
 async function persistDurableSubmissionIntent({ context, candidate } = {}) {
-  const { pendingOrder, purpose, ownership } = candidate
+  const { pendingOrder,
+    purpose, ownership } = candidate
   try {
     const result = await context.onDurableSubmissionIntent({
       order: pendingOrder,
@@ -346,7 +370,12 @@ async function deferAfterDurableSubmissionIntent({
   deferral,
   error,
 } = {}) {
-  const { pendingOrder, purpose, ownership } = candidate
+  const { pendingOrder,
+    purpose, ownership } = candidate
+  traceLprOrder({ context,
+    stage: "durable_intent.persist",
+    order: pendingOrder,
+    purpose, ownership })
   const durableOutcome = await persistDurableSubmissionOutcome({
     context,
     order: pendingOrder,
@@ -354,6 +383,11 @@ async function deferAfterDurableSubmissionIntent({
     purpose,
     ownership,
   })
+  traceLprOrder({ context,
+    stage: "durable_intent.result",
+    order: pendingOrder,
+    purpose,
+    ownership, durableOutcome })
   if (!durableOutcome.ok) {
     await context.onSubmissionFailure({
       order: pendingOrder,
@@ -378,8 +412,11 @@ async function deferAfterDurableSubmissionIntent({
   })
 }
 
-async function deferRegisteredSubmission({ context, candidate, errors, reason } = {}) {
-  const { pendingOrder: order, purpose, ownership } = candidate
+async function deferRegisteredSubmission({ context,
+    candidate,
+    errors, reason } = {}) {
+  const { pendingOrder: order,
+    purpose, ownership } = candidate
   try {
     await context.onSubmissionDeferred({
       order,
@@ -402,8 +439,10 @@ async function deferRegisteredSubmission({ context, candidate, errors, reason } 
   }
 }
 
-async function deferUnregisteredSubmission({ context, candidate, deferral } = {}) {
-  const { pendingOrder: order, purpose, ownership } = candidate
+async function deferUnregisteredSubmission({ context,
+    candidate, deferral } = {}) {
+  const { pendingOrder: order,
+    purpose, ownership } = candidate
   await context.onSubmissionDeferred({
     order,
     purpose,
@@ -420,7 +459,8 @@ async function deferUnregisteredSubmission({ context, candidate, deferral } = {}
 }
 
 async function getPostRegistrationSubmissionDeferral({ context, candidate } = {}) {
-  const { pendingOrder: order, purpose, ownership } = candidate
+  const { pendingOrder: order,
+    purpose, ownership } = candidate
   try {
     return {
       deferral: context.getSubmissionDeferral({
@@ -588,8 +628,10 @@ function classifyBrokerSubmissionFailure({ pendingOrder, brokerResult } = {}) {
   }
 }
 
-async function handleBrokerPlacementException({ context, candidate, error } = {}) {
-  const { pendingOrder, purpose, ownership } = candidate
+async function handleBrokerPlacementException({ context,
+    candidate, error } = {}) {
+  const { pendingOrder,
+    purpose, ownership } = candidate
   const durableOutcome = await persistDurableSubmissionOutcome({
     context,
     order: pendingOrder,
@@ -615,8 +657,10 @@ async function handleBrokerPlacementException({ context, candidate, error } = {}
   return toResult({ error })
 }
 
-async function handleBrokerFailureResult({ context, candidate, brokerResult } = {}) {
-  const { pendingOrder, purpose, ownership } = candidate
+async function handleBrokerFailureResult({ context,
+    candidate, brokerResult } = {}) {
+  const { pendingOrder,
+    purpose, ownership } = candidate
   const { errors, outcome } = classifyBrokerSubmissionFailure({
     pendingOrder,
     brokerResult,
@@ -647,7 +691,8 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
 }
 
 async function handleMismatchedAcknowledgement({ context, candidate } = {}) {
-  const { pendingOrder, purpose, ownership } = candidate
+  const { pendingOrder,
+    purpose, ownership } = candidate
   const error = new Error("Broker acknowledgement clientOrderId does not match submitted order")
   const durableOutcome = await persistDurableSubmissionOutcome({
     context,
@@ -674,8 +719,11 @@ async function handleMismatchedAcknowledgement({ context, candidate } = {}) {
   return toResult({ error })
 }
 
-async function handleBrokerAcknowledgement({ context, candidate, acknowledgedOrder: brokerAcknowledgedOrder } = {}) {
-  const { pendingOrder, purpose, ownership } = candidate
+async function handleBrokerAcknowledgement({ context,
+    candidate,
+    acknowledgedOrder: brokerAcknowledgedOrder } = {}) {
+  const { pendingOrder,
+    purpose, ownership } = candidate
   const acknowledgedOrder = attachAcknowledgedOrderProviderIdentity({
     pendingOrder,
     brokerAcknowledgedOrder,
@@ -714,7 +762,9 @@ async function handleBrokerAcknowledgement({ context, candidate, acknowledgedOrd
 }
 
 async function submitBrokerOrder({ context, candidate } = {}) {
-  const { orderIntent, pendingOrder, purpose, ownership } = candidate
+  const { orderIntent,
+    pendingOrder,
+    purpose, ownership } = candidate
   let finalDeferral
   try {
     finalDeferral = context.getSubmissionDeferral({
@@ -740,10 +790,28 @@ async function submitBrokerOrder({ context, candidate } = {}) {
       deferral: finalDeferral,
     })
   }
+  traceLprOrder({ context,
+    stage: "place_order.request",
+    order: pendingOrder,
+    orderIntent,
+    purpose, ownership })
   let brokerResult
   try {
     brokerResult = await context.broker.placeOrder({ order: orderIntent })
+    traceLprOrder({ context,
+    stage: "place_order.response",
+    order: pendingOrder,
+    purpose,
+    ownership, brokerResult })
   } catch (error) {
+    traceLprOrder({ context,
+    stage: "place_order.exception",
+    order: pendingOrder,
+    purpose,
+    ownership,
+    error: { name: error?.name,
+    message: error?.message,
+    code: error?.code } })
     return handleBrokerPlacementException({
       context,
       candidate,
@@ -758,6 +826,10 @@ async function submitBrokerOrder({ context, candidate } = {}) {
     })
   }
   const acknowledgedOrder = brokerResult.data
+  traceLprOrder({ context,
+    stage: "acknowledgement.received",
+    order: acknowledgedOrder,
+    purpose, ownership })
   if (acknowledgedOrder.clientOrderId !== pendingOrder.clientOrderId) {
     return handleMismatchedAcknowledgement({
       context,
@@ -805,7 +877,8 @@ async function executePendingOrders({ context, pendingOrders } = {}) {
   return toResult({ data: { submittedOrders } })
 }
 
-async function executeStrategyDecision({ context, decision, marketMetadata } = {}) {
+async function executeStrategyDecision({ context,
+    decision, marketMetadata } = {}) {
   try {
     if (!decision || typeof decision !== "object" || !Array.isArray(decision.actions)) {
       throw new TypeError("executeStrategyDecision requires a strategy decision with actions")
@@ -843,7 +916,8 @@ export function makeExecuteStrategyDecision(options = {}) {
       marketMetadata,
     })
   execute.isCurrentProcessClientOrderId = context.isCurrentProcessClientOrderId
-  execute.validate = async ({ decision, marketMetadata, notifyValidationFailure = true } = {}) =>
+  execute.validate = async ({ decision,
+    marketMetadata, notifyValidationFailure = true } = {}) =>
     validateDecision({
       context,
       decision,
