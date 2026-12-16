@@ -5,13 +5,30 @@ import { mapHarvesterStoppedData } from "../../application/events/lifecycle-even
 const DEFAULT_SHUTDOWN_CLEANUP_TIMEOUT_MS = 5_000
 const DEFAULT_OBSERVABILITY_CLEANUP_TIMEOUT_MS = 30_000
 const DEFAULT_RUNTIME_STOP_TIMEOUT_MS = 720_000
+const DEFAULT_SHUTDOWN_PROCESS_HOLD_INTERVAL_MS = 60_000
 
 const logSystem = ({ logger, message } = {}) => {
+  const record = { message }
   if (typeof logger?.system === "function") {
-    logger.system(message)
+    logger.system(record)
     return
   }
-  logger?.info?.(message)
+  logger?.info?.(record)
+}
+
+function createShutdownProcessHold({
+  setIntervalFn = setInterval,
+  clearIntervalFn = clearInterval,
+} = {}) {
+  const handle = setIntervalFn(() => {}, DEFAULT_SHUTDOWN_PROCESS_HOLD_INTERVAL_MS)
+  let released = false
+  return () => {
+    if (released) {
+      return
+    }
+    released = true
+    clearIntervalFn(handle)
+  }
 }
 
 function createShutdownTimeoutError({ phase, timeoutMs } = {}) {
@@ -731,7 +748,17 @@ async function runRuntimeShutdown(dependencies = {}) {
  */
 export function createRuntimeShutdownHandler(dependencies = {}) {
   let shutdownPromise
+  let releaseShutdownProcessHold
   const shutdownState = new Map()
+  const retainProcessForShutdownRetry = () => {
+    if (releaseShutdownProcessHold) {
+      return
+    }
+    releaseShutdownProcessHold = createShutdownProcessHold({
+      setIntervalFn: dependencies.setIntervalFn,
+      clearIntervalFn: dependencies.clearIntervalFn,
+    })
+  }
   return (reason) => {
     if (shutdownPromise) {
       return shutdownPromise
@@ -743,8 +770,12 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
     })
       .then(({ runtimeStopped, shutdownComplete }) => {
         if (!runtimeStopped || !shutdownComplete) {
+          retainProcessForShutdownRetry()
           shutdownPromise = undefined
+          return
         }
+        releaseShutdownProcessHold?.()
+        releaseShutdownProcessHold = undefined
       })
       .catch((error) => {
         process.exitCode = 1
@@ -756,6 +787,7 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
         } catch {
           // The process must retain its runtime resources when shutdown is unproven.
         }
+        retainProcessForShutdownRetry()
         shutdownPromise = undefined
       })
     return shutdownPromise
