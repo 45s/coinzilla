@@ -573,3 +573,8 @@ td {
     grid-column: 1 / -1;
   }
 }
+
+
+.overview-heading { position:relative; overflow:hidden; }
+.overview-mascot { position:absolute; right:16%; bottom:-28px; width:142px; height:142px; object-fit:contain; opacity:.13; pointer-events:none; }
+@media (max-width:620px) { .overview-mascot { right:2%; width:94px; height:94px; opacity:.09; } }
