@@ -102,14 +102,10 @@ export function validatePage({ result, symbol, limit, historyType }) {
     const providerErrors = Array.isArray(result?.errors) ? result.errors : []
     const details = providerErrors.map((error) => error?.message ?? String(error)).join("; ")
     const [providerError] = providerErrors
-    const error = new Error(
+    throw new Error(
       `Unable to fetch Binance ${historyType} history for ${symbol}${details ? `: ${details}` : ""}`,
       { cause: providerError },
     )
-    if (providerError?.code !== undefined) {
-      error.code = providerError.code
-    }
-    throw error
   }
   if (result.data.length > limit) {
     throw new Error(`Binance ${historyType} history exceeded the requested page size for ${symbol}`)
