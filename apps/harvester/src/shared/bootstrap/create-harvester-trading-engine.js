@@ -129,7 +129,11 @@ export function createHarvesterTradingEngineDependencies({ options = {} } = {}) 
     allowUnknownOrderReconciliation: canReconcileLegacyPositionReducerUnknownSell,
     handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
     legacyPositionReducerSubmissionPolicy: createLegacyPositionReducerSubmissionPolicy(),
-    createLegacyPositionReducerOrderSubmitter,
+    createLegacyPositionReducerOrderSubmitter: (submitterOptions = {}) =>
+      createLegacyPositionReducerOrderSubmitter({
+        ...submitterOptions,
+        logger: canonicalOptions.legacyPositionReducerLogger ?? logger,
+      }),
     createLegacyPositionReducerActionAuthorizer,
     validateRecoverySellCancellationScope: validateLegacyPositionReducerCancellationScope,
     getAdditionalTrackedBaseQuantity,
