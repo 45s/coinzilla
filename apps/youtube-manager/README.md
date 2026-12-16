@@ -38,6 +38,7 @@ The refresh-token columns accept only a complete encrypted envelope (ciphertext,
 ## Current delivery boundaries
 
 Implemented:
+
 - Independent workspace service, startup identity and graceful shutdown.
 - Validated HTTP and SQLite configuration.
 - Persistent SQLite startup, application-owned migrations and readiness gating.
@@ -45,6 +46,7 @@ Implemented:
 - Deterministic offline tests for schema, persistence, constraints, invalid database startup and health readiness.
 
 Not yet implemented:
+
 - Coinzilla-user authentication/session and the trusted Dashboard-to-server boundary.
 - OAuth authorization/callback/refresh/revoke flows and cryptographic key management.
 - Account or comment CRUD/API routes.
