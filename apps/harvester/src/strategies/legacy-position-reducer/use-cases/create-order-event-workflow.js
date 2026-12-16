@@ -9,6 +9,25 @@ import {
   handleLegacyPositionReducerBuyOrderStatus,
 } from "./create-sell-repricing-workflow.js"
 
+function createLprOrderEventTrace({ logger, order, symbol } = {}) {
+  return (event) => {
+    if (process.env.DEBUG_LPR_SELL_ORDER === "enabled") {
+      logger?.warn?.({
+        message: `LPR_ORDER_TRACE order_event.${event.stage}`,
+        symbol,
+        order: {
+          clientOrderId: order?.clientOrderId,
+          brokerOrderId: order?.brokerOrderId,
+          side: order?.side,
+          status: order?.status,
+          executedQuantity: order?.executedQuantity,
+        },
+        ...event,
+      })
+    }
+  }
+}
+
 /**
  * Legacy Position Reducer order-event entry point.
  * Shared event orchestration delegates strategy-specific lifecycle decisions to
@@ -27,18 +46,7 @@ import {
  */
 export async function handleLegacyPositionReducerOrderStatus({ dependencies, order, symbol, recoveryMode } = {}) {
   const { state, pause, logger } = dependencies
-  const trace = (event) => {
-    if (process.env.DEBUG_LPR_SELL_ORDER === "enabled") {
-      logger?.warn?.({ message: `LPR_ORDER_TRACE order_event.${event.stage}`,
-         symbol,
-         order: { clientOrderId: order?.clientOrderId,
-           brokerOrderId: order?.brokerOrderId,
-           side: order?.side,
-           status: order?.status,
-           executedQuantity: order?.executedQuantity },
-         ...event })
-    }
-  }
+  const trace = createLprOrderEventTrace({ logger, order, symbol })
   trace({ stage: "received", recoveryMode: recoveryMode === true })
   const legacyPositionReducerDependencies = {
     ...dependencies,
