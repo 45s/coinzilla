@@ -16,7 +16,10 @@ test("creates the versioned YouTube Manager relational schema", async () => {
     const migrations = database.prepare(
       "SELECT version, name FROM schema_migrations ORDER BY version",
     ).all()
-    assert.deepEqual(migrations, [{ version: 1, name: "youtube-manager-initial-schema" }],
+    assert.deepEqual(migrations, [{
+      version: 1,
+      name: "youtube-manager-initial-schema",
+    }],
       "A fresh database must record exactly the initial application schema migration.")
   } finally {
     await database.close()
@@ -79,7 +82,10 @@ test("applies migrations idempotently and persists the schema across connections
     const second = await createYoutubeManagerDatabase({ filename })
     try {
       const account = second.prepare("SELECT owner_id, google_subject FROM youtube_accounts WHERE id = ?").get("a1")
-      assert.deepEqual(account, { owner_id: "owner-1", google_subject: "google-1" },
+      assert.deepEqual(account, {
+        owner_id: "owner-1",
+        google_subject: "google-1",
+      },
         "A file-backed SQLite database must retain account metadata after process-style reconnection.")
       assert.equal(second.prepare("SELECT COUNT(*) AS count FROM schema_migrations").get().count, 1,
         "Restarting the service must not duplicate an already-applied schema migration.")
@@ -87,7 +93,10 @@ test("applies migrations idempotently and persists the schema across connections
       await second.close()
     }
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   }
 })
 
