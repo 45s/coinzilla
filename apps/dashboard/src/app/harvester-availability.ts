@@ -4,6 +4,7 @@ export type HarvesterDependentPage =
   | 'bots'
   | 'operator'
   | 'scenario-runner'
+  | 'markets'
   | 'orders'
   | 'open-orders'
   | 'exchanges'
