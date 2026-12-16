@@ -385,6 +385,7 @@ async function evaluateLegacyPositionReducerBuyTransition({
 
 async function evaluateLegacyPositionReducerTransition({
   logger,
+  isLprOrderTraceEnabled,
   input,
   getSnapshot,
   submitOrder,
@@ -477,6 +478,7 @@ async function evaluateLegacyPositionReducerTransition({
 export function createLegacyPositionReducerTransitionEvaluator({
   getSnapshot,
   logger,
+  isLprOrderTraceEnabled = false,
   submitOrder,
   authorizeAction = async () => toResult({ data: { allowed: true } }),
   evaluateBuyDecision = evaluateLegacyPositionReducerBuyDecision,
@@ -496,6 +498,7 @@ export function createLegacyPositionReducerTransitionEvaluator({
   }
   return (input = {}) => evaluateLegacyPositionReducerTransition({
     logger,
+    isLprOrderTraceEnabled,
     input,
     getSnapshot,
     submitOrder,
