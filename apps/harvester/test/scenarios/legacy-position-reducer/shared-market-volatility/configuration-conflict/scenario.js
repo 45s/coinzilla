@@ -7,12 +7,8 @@ const DSR_INPUT_SCHEMA = Object.freeze({
   additionalProperties: false,
 })
 
-const testFile = "apps/harvester/test/bootstrap/market-evaluation.test.js"
-const testTitle = "rejects conflicting CG/LPR volatility settings for the same enabled market"
-const lprOnlyTestTitle = "RS-008-017-A: LPR-only market receives the shared market-owned volatility submission gate"
-const disabledProtectionTestTitle = "RS-008-017-C: disabled volatility protection skips only volatility work and preserves other gates"
-const recoverySellTestTitle = "RS-008-017-D: recovery SELL bypasses volatility only and retains other submission gates"
-const cancellationTestTitle = "RS-008-017-E: volatility cancellation cancels CG/LPR owned BUYs but never SELL or external orders"
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/shared-market-volatility/configuration-conflict/execution.test.js"
+const testTitle = "RS-008-017 executes shared-market volatility configuration through HSR"
 
 export const legacyPositionReducerSharedMarketVolatilityScenario = defineScenario({
   id: "RS-008-017",
@@ -66,52 +62,55 @@ export const legacyPositionReducerSharedMarketVolatilityScenario = defineScenari
     "start Harvester or connect a broker while validating this configuration",
     "submit, cancel or otherwise mutate any order",
   ],
-  subcases: [{
-    id: "RS-008-017-E",
-    description: "market-owned volatility cancellation includes current-process CG and LPR BUY orders but excludes registered SELL orders and external/manual orders outside the OrderRegistry",
-    status: "TEST-MAPPED",
-    test: {
-      file: "apps/harvester/src/use-cases/conservative-trading-engine.multi-market.test.js",
-      title: cancellationTestTitle,
+  subcases: [
+    {
+      id: "RS-008-017-A",
+      description: "an enabled LPR-only market without a CG execution route receives the shared market-owned volatility submission gate",
+      status: "TEST-MAPPED",
+      test: {
+        file: "apps/harvester/test/scenarios/legacy-position-reducer/shared-market-volatility/rs-008-024-lpr-only-market-uses-shared-volatility-gate/execution.test.js",
+        title: "RS-008-024 executes its shared-market volatility safety contract through HSR",
+      },
+      evidence: null,
     },
-    evidence: null,
-  }, {
-    id: "RS-008-017-A",
-    description: "an enabled LPR-only market without a CG execution route receives the shared market-owned volatility submission gate",
-    status: "TEST-MAPPED",
-    test: {
-      file: testFile,
-      title: lprOnlyTestTitle,
+    {
+      id: "RS-008-017-B",
+      description: "same-market enabled CG and LPR routes with conflicting explicit volatility-protection booleans fail during configuration resolution",
+      status: "TEST-MAPPED",
+      test: { file: testFile, title: testTitle },
+      evidence: null,
     },
-    evidence: null,
-  }, {
-    id: "RS-008-017-B",
-    description: "same-market enabled CG and LPR routes with conflicting explicit volatility-protection booleans fail during configuration resolution",
-    status: "TEST-MAPPED",
-    test: {
-      file: testFile,
-      title: testTitle,
+    {
+      id: "RS-008-017-C",
+      description: "disabled volatility protection skips volatility-specific reads and blocking, while an independent market pause still blocks the order",
+      status: "TEST-MAPPED",
+      test: {
+        file: "apps/harvester/test/scenarios/legacy-position-reducer/shared-market-volatility/rs-008-025-disabled-volatility-skips-only-volatility-work/execution.test.js",
+        title: "RS-008-025 executes its shared-market volatility safety contract through HSR",
+      },
+      evidence: null,
     },
-    evidence: null,
-  }, {
-    id: "RS-008-017-C",
-    description: "disabled volatility protection skips volatility-specific reads and blocking, while an independent market pause still blocks the order",
-    status: "TEST-MAPPED",
-    test: {
-      file: testFile,
-      title: disabledProtectionTestTitle,
+    {
+      id: "RS-008-017-D",
+      description: "a recovery SELL bypasses active volatility protection only; an independent market pause still blocks it, while all other gates satisfied permit the SELL",
+      status: "TEST-MAPPED",
+      test: {
+        file: "apps/harvester/test/scenarios/legacy-position-reducer/shared-market-volatility/rs-008-026-recovery-sell-bypasses-only-volatility-gate/execution.test.js",
+        title: "RS-008-026 executes its shared-market volatility safety contract through HSR",
+      },
+      evidence: null,
     },
-    evidence: null,
-  }, {
-    id: "RS-008-017-D",
-    description: "a recovery SELL bypasses active volatility protection only; an independent market pause still blocks it, while all other gates satisfied permit the SELL",
-    status: "TEST-MAPPED",
-    test: {
-      file: testFile,
-      title: recoverySellTestTitle,
+    {
+      id: "RS-008-017-E",
+      description: "market-owned volatility cancellation includes current-process CG and LPR BUY orders but excludes registered SELL orders and external/manual orders outside the OrderRegistry",
+      status: "TEST-MAPPED",
+      test: {
+        file: "apps/harvester/test/scenarios/legacy-position-reducer/shared-market-volatility/rs-008-027-volatility-cancels-only-owned-active-buys/execution.test.js",
+        title: "RS-008-027 executes its shared-market volatility safety contract through HSR",
+      },
+      evidence: null,
     },
-    evidence: null,
-  }],
+  ],
   implementation: [
     "apps/harvester/src/bootstrap/config/resolve-harvester-options.js",
   ],
