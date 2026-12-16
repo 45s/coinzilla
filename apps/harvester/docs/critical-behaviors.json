@@ -7778,6 +7778,11 @@
         "lines": 75,
         "branches": 50,
         "functions": 95
+      },
+      "latestObserved": {
+        "lines": 78.87,
+        "branches": 54.17,
+        "functions": 100
       }
     },
     {
@@ -7793,7 +7798,12 @@
         "functions": 95
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline.",
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/domain/calculate-sell-plan.js",
@@ -7808,7 +7818,12 @@
         "functions": 95
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline.",
+      "latestObserved": {
+        "lines": 99.04,
+        "branches": 94.12,
+        "functions": 100
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/domain/cycle-state.js",
@@ -7823,8 +7838,8 @@
         "functions": 95
       },
       "latestObserved": {
-        "lines": 93.21,
-        "branches": 84.88,
+        "lines": 93.24,
+        "branches": 85.06,
         "functions": 100
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
@@ -7843,8 +7858,8 @@
         "functions": 95
       },
       "latestObserved": {
-        "lines": 90.65,
-        "branches": 80.69,
+        "lines": 91.65,
+        "branches": 81.5,
         "functions": 100
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
@@ -7863,7 +7878,12 @@
         "functions": 95
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline.",
+      "latestObserved": {
+        "lines": 97.57,
+        "branches": 93.33,
+        "functions": 100
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.js",
@@ -7878,7 +7898,12 @@
         "functions": 90
       },
       "baselineRevision": "e80d999f315c7027b19faa40d226206844492fba",
-      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage run 48600254680, Harvester job 149344472508; module was not present in the existing measured module inventory."
+      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage run 48600254680, Harvester job 149344472508; module was not present in the existing measured module inventory.",
+      "latestObserved": {
+        "lines": 96.02,
+        "branches": 88.64,
+        "functions": 100
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/domain/accounting-error.js",
@@ -7914,7 +7939,7 @@
       },
       "latestObserved": {
         "lines": 100,
-        "branches": 81.82,
+        "branches": 83.33,
         "functions": 100
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
@@ -7931,6 +7956,11 @@
         "lines": 90,
         "branches": 65,
         "functions": 95
+      },
+      "latestObserved": {
+        "lines": 93.5,
+        "branches": 70.21,
+        "functions": 100
       }
     },
     {
@@ -7944,6 +7974,11 @@
         "lines": 90,
         "branches": 80,
         "functions": 95
+      },
+      "latestObserved": {
+        "lines": 94.54,
+        "branches": 81.82,
+        "functions": 100
       }
     },
     {
@@ -7959,7 +7994,12 @@
         "functions": 95
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline.",
+      "latestObserved": {
+        "lines": 89.6,
+        "branches": 86.27,
+        "functions": 100
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/domain/lifecycle-state.js",
@@ -7974,7 +8014,12 @@
         "functions": 95
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline.",
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/domain/mixed-sell-fill-accounting.js",
@@ -7989,7 +8034,12 @@
         "functions": 95
       },
       "baselineRevision": "e80d999f315c7027b19faa40d226206844492fba",
-      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage workflow run 48600254680, Harvester job 149344472508. The source blob is unchanged at the current PR head."
+      "baselineSource": "Initial measured module coverage from exact PR #2114 Test Coverage workflow run 48600254680, Harvester job 149344472508. The source blob is unchanged at the current PR head.",
+      "latestObserved": {
+        "lines": 85.15,
+        "branches": 77.42,
+        "functions": 100
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js",
@@ -8004,7 +8054,12 @@
         "functions": 95
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline.",
+      "latestObserved": {
+        "lines": 97.71,
+        "branches": 92.86,
+        "functions": 100
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/domain/mixed-sell-fill-reconciliation.js",
@@ -8019,7 +8074,12 @@
         "functions": 95
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline.",
+      "latestObserved": {
+        "lines": 87.3,
+        "branches": 80.77,
+        "functions": 100
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/domain/stop-decision.js",
@@ -8034,7 +8094,12 @@
         "functions": 95
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
-      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline.",
+      "latestObserved": {
+        "lines": 98.1,
+        "branches": 95.08,
+        "functions": 100
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
@@ -8049,9 +8114,9 @@
         "functions": 0
       },
       "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       }
     },
     {
@@ -8065,6 +8130,11 @@
         "lines": 95,
         "branches": 95,
         "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       }
     },
     {
@@ -8080,8 +8150,8 @@
         "functions": 95
       },
       "latestObserved": {
-        "lines": 96.85,
-        "branches": 90.91,
+        "lines": 97.04,
+        "branches": 92,
         "functions": 100
       }
     },
@@ -8118,9 +8188,9 @@
         "functions": 90
       },
       "latestObserved": {
-        "lines": 92.09,
-        "branches": 81.97,
-        "functions": 93.1
+        "lines": 94.14,
+        "branches": 82.81,
+        "functions": 100
       }
     },
     {
@@ -8136,7 +8206,7 @@
         "functions": 95
       },
       "latestObserved": {
-        "lines": 81.68,
+        "lines": 81.77,
         "branches": 66.67,
         "functions": 100
       }
@@ -8148,6 +8218,11 @@
         "lines": 80,
         "branches": 80,
         "functions": 80
+      },
+      "latestObserved": {
+        "lines": 95.45,
+        "branches": 91.67,
+        "functions": 100
       }
     },
     {
@@ -8163,8 +8238,8 @@
         "functions": 95
       },
       "latestObserved": {
-        "lines": 97.4,
-        "branches": 91.67,
+        "lines": 97.56,
+        "branches": 90.91,
         "functions": 100
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
@@ -8183,8 +8258,8 @@
         "functions": 95
       },
       "latestObserved": {
-        "lines": 90.03,
-        "branches": 74.63,
+        "lines": 98.99,
+        "branches": 95.05,
         "functions": 100
       }
     },
@@ -8201,8 +8276,8 @@
         "functions": 95
       },
       "latestObserved": {
-        "lines": 96.56,
-        "branches": 81.03,
+        "lines": 100,
+        "branches": 89.13,
         "functions": 100
       }
     },
@@ -8219,9 +8294,9 @@
         "functions": 90
       },
       "latestObserved": {
-        "lines": 84.03,
-        "branches": 81,
-        "functions": 90
+        "lines": 94.25,
+        "branches": 88.52,
+        "functions": 100
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
@@ -8239,8 +8314,8 @@
         "functions": 95
       },
       "latestObserved": {
-        "lines": 96.53,
-        "branches": 93.22,
+        "lines": 96.62,
+        "branches": 92.86,
         "functions": 100
       }
     },
@@ -8257,9 +8332,9 @@
         "functions": 0
       },
       "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 85.15,
+        "branches": 90.91,
+        "functions": 100
       }
     },
     {
@@ -8275,8 +8350,8 @@
         "functions": 95
       },
       "latestObserved": {
-        "lines": 90.19,
-        "branches": 73.13,
+        "lines": 90.26,
+        "branches": 72.46,
         "functions": 100
       }
     },
@@ -8313,9 +8388,9 @@
         "functions": 85
       },
       "latestObserved": {
-        "lines": 83.5,
-        "branches": 92.5,
-        "functions": 85
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       },
       "baselineRevision": "a87b932915848b576281916426aba94ce8737af3",
       "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
@@ -8333,7 +8408,12 @@
         "functions": 95
       },
       "baselineRevision": "39b7055272bd92ab84abeeef872955f6124ab7da",
-      "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
+      "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889.",
+      "latestObserved": {
+        "lines": 98.65,
+        "branches": 97.06,
+        "functions": 100
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/use-cases/helpers/calculate-terminal-mixed-sell-profitability.js",
@@ -8422,6 +8502,11 @@
         "lines": 80,
         "branches": 80,
         "functions": 80
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 85.71,
+        "functions": 100
       }
     },
     {
@@ -8455,9 +8540,9 @@
         "functions": 90
       },
       "latestObserved": {
-        "lines": 80.92,
-        "branches": 60.61,
-        "functions": 91.67
+        "lines": 89.2,
+        "branches": 69.23,
+        "functions": 100
       }
     },
     {
@@ -8473,7 +8558,7 @@
         "functions": 95
       },
       "latestObserved": {
-        "lines": 98.78,
+        "lines": 98.81,
         "branches": 92.45,
         "functions": 100
       }
@@ -8485,6 +8570,11 @@
         "lines": 80,
         "branches": 80,
         "functions": 80
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       }
     },
     {
@@ -8494,6 +8584,11 @@
         "lines": 80,
         "branches": 80,
         "functions": 80
+      },
+      "latestObserved": {
+        "lines": 96.34,
+        "branches": 92.86,
+        "functions": 100
       }
     },
     {
@@ -8509,9 +8604,9 @@
         "functions": 90
       },
       "latestObserved": {
-        "lines": 83.26,
-        "branches": 72.97,
-        "functions": 93.33
+        "lines": 85.71,
+        "branches": 77.78,
+        "functions": 100
       },
       "baselineRevision": "a87b932915848b576281916426aba94ce8737af3",
       "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
@@ -8529,9 +8624,9 @@
         "functions": 90
       },
       "latestObserved": {
-        "lines": 83.2,
-        "branches": 79.03,
-        "functions": 93.75
+        "lines": 87.09,
+        "branches": 83.58,
+        "functions": 100
       },
       "baselineRevision": "a87b932915848b576281916426aba94ce8737af3",
       "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
@@ -8563,6 +8658,11 @@
         "lines": 80,
         "branches": 80,
         "functions": 80
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       }
     },
     {
@@ -8572,6 +8672,11 @@
         "lines": 80,
         "branches": 80,
         "functions": 80
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       }
     },
     {
@@ -9014,19 +9119,19 @@
     ]
   },
   "latestCoverageMeasurement": {
-    "measuredAt": "2026-12-14T15:58:58Z",
-    "branch": "fix/conservative-shutdown-retry-failed-market-pass",
-    "prHeadSha": "922012eb8d3cde1f3403668713c2c5ce8178915c",
-    "baseDevelopSha": "54688bfcdeeab20346f717b97d6ea7e93ad8b0d6",
-    "workflowRunId": 49327957539,
-    "harvesterJobId": 151789215664,
+    "measuredAt": "2026-12-16T02:46:16Z",
+    "branch": "test/harvester/lpr-complete-coverage",
+    "prHeadSha": "6811eef55415bd5703214ebdd809710b302a153a",
+    "baseDevelopSha": "327fe33e3a46e73b02418261c54647e1afb64e51",
+    "workflowRunId": 49703574711,
+    "harvesterJobId": 153106891359,
     "aggregate": {
-      "lines": 91.93,
-      "branches": 85.72,
-      "functions": 96.68
+      "lines": 92.12,
+      "branches": 85.94,
+      "functions": 96.85
     },
-    "checkedCriticalModuleCount": 223,
+    "checkedCriticalModuleCount": 229,
     "gatePassed": true,
-    "note": "Exact PR #2139 implementation and regression-test head passed the Harvester critical-module coverage gate for all 223 modules. The Conservative shutdown participant measured 88.39% lines, 80.90% branches and 96.19% functions, above its existing 85%/80%/95% floors. All six PR workflows passed on this head; the final subsequent commit updates coverage metadata only."
+    "note": "Exact PR #2167 code head 6811eef55415bd5703214ebdd809710b302a153a passed the Harvester critical-module coverage gate for all 229 modules. All 49 production Legacy Position Reducer modules measured 100% function coverage with colocated unit tests; evaluate-sell-decision.js measured 97.57% lines, 93.33% branches and 100% functions. The full Harvester unit suite completed 5,037 tests: 5,032 passed, 0 failed and 5 skipped. The canonical LPR inventory contains 102 scenario definitions and 102 paired HSR execution tests; 101 are executable and one remains explicitly blocked pending separate production proof. RS-004-013 and RS-004-018 fail-closed HSR scenarios passed. Production-config ARBUSDT and LINEAUSDT BUY-fill-to-SELL scenarios and the Windows Scenario Runner acceptance passed. All six required PR workflows passed. The read-only Binance TESTNET integration step was skipped; no LIVE/TESTNET exchange mutation was performed."
   }
 }

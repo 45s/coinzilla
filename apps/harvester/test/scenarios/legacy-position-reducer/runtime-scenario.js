@@ -10,7 +10,7 @@ import {
   Quantity,
   TradingRules,
 } from "@coinzilla/entities"
-import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
+import { addDecimal, compareDecimal, multiplyDecimal, percentageToRate, subtractDecimal, toResult } from "@coinzilla/utils"
 import { validateScenarioInput as validateInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
 import { AccountSnapshot } from "../../../src/domain/account/account-snapshot.js"
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
@@ -398,7 +398,19 @@ function createRuntimeScenarioBuyFill({
   buyQuantity,
   buyPrice,
   buyQuoteQuantity,
+  buyCommissionAmount = "0",
 }) {
+  const commissions = compareDecimal({
+    left: buyCommissionAmount,
+    right: "0",
+  }) > 0
+    ? [new Commission({
+      amount: new Money({
+        amount: buyCommissionAmount,
+        asset: baseAsset,
+      }),
+    })]
+    : []
   return new Fill({
     tradeId: "rs-scenario-buy-fill-1",
     brokerOrderId: buyOrder.brokerOrderId,
@@ -417,7 +429,7 @@ function createRuntimeScenarioBuyFill({
       amount: buyQuoteQuantity,
       asset: quoteAsset,
     }),
-    commissions: [],
+    commissions,
     commissionStatus: "COMPLETE",
   })
 }
@@ -474,22 +486,64 @@ function createRuntimeScenarioWorkflowOptions({
   }
 }
 
-async function createRuntimeScenarioWorkflow({
+function calculateRuntimeScenarioBuyCommission({
+  buyQuantity,
+  buyCommissionPercent,
+}) {
+  const buyCommissionRate = percentageToRate({
+    percent: String(buyCommissionPercent),
+  })
+  const amount = multiplyDecimal({
+    left: buyQuantity,
+    right: buyCommissionRate,
+  })
+  return {
+    amount,
+    netQuantity: subtractDecimal({
+      left: buyQuantity,
+      right: amount,
+    }),
+  }
+}
+
+function createRuntimeScenarioBuyAmounts({
+  pairConfig,
+  initialBuyPrice,
+  buyCommissionPercent,
+}) {
+  const buyQuantity = String(pairConfig.orderQuantity)
+  const buyQuoteQuantity = multiplyDecimal({
+    left: initialBuyPrice,
+    right: buyQuantity,
+  })
+  const {
+    amount: buyCommissionAmount,
+    netQuantity: netBuyQuantity,
+  } = calculateRuntimeScenarioBuyCommission({
+    buyQuantity,
+    buyCommissionPercent,
+  })
+  return {
+    buyQuantity,
+    buyPrice: initialBuyPrice,
+    buyQuoteQuantity,
+    buyCommissionAmount,
+    netBuyQuantity,
+    legacyInvested: String(pairConfig.legacyPosition.invested),
+    legacyQuantity: String(pairConfig.legacyPosition.quantity),
+  }
+}
+
+function createRuntimeScenarioAccountingWorkflow({
   market,
   baseAsset,
   quoteAsset,
-  pairConfig,
-  initialBuyPrice,
+  buyQuantity,
+  buyPrice,
+  legacyInvested,
+  legacyQuantity,
   operationalStateStore,
 }) {
-  const buyQuantity = String(pairConfig.orderQuantity)
-  const buyPrice = initialBuyPrice
-  const buyQuoteQuantity = multiplyDecimal({
-    left: buyPrice,
-    right: buyQuantity,
-  })
-  const legacyInvested = String(pairConfig.legacyPosition.invested)
-  const legacyQuantity = String(pairConfig.legacyPosition.quantity)
   const { buyOrder, ownership } = createRuntimeScenarioBuyOrder({
     market,
     baseAsset,
@@ -507,14 +561,42 @@ async function createRuntimeScenarioWorkflow({
       operationalStateStore,
     }),
   )
+  return {
+    buyOrder,
+    workflow,
+  }
+}
+
+async function createRuntimeScenarioWorkflow({
+  market,
+  baseAsset,
+  quoteAsset,
+  pairConfig,
+  initialBuyPrice,
+  buyCommissionPercent = 0,
+  operationalStateStore,
+}) {
+  const amounts = createRuntimeScenarioBuyAmounts({
+    pairConfig,
+    initialBuyPrice,
+    buyCommissionPercent,
+  })
+  const { buyOrder, workflow } = createRuntimeScenarioAccountingWorkflow({
+    market,
+    baseAsset,
+    quoteAsset,
+    ...amounts,
+    operationalStateStore,
+  })
   const fill = createRuntimeScenarioBuyFill({
     market,
     baseAsset,
     quoteAsset,
     buyOrder,
-    buyQuantity,
-    buyPrice,
-    buyQuoteQuantity,
+    buyQuantity: amounts.buyQuantity,
+    buyPrice: amounts.buyPrice,
+    buyQuoteQuantity: amounts.buyQuoteQuantity,
+    buyCommissionAmount: amounts.buyCommissionAmount,
   })
   const applied = await workflow.applyBuyFill({ fill })
   if (applied?.ok !== true) {
@@ -523,9 +605,10 @@ async function createRuntimeScenarioWorkflow({
   return {
     workflow,
     fill,
-    buyQuantity,
-    buyQuoteQuantity,
-    legacyQuantity,
+    buyQuantity: amounts.buyQuantity,
+    netBuyQuantity: amounts.netBuyQuantity,
+    buyQuoteQuantity: amounts.buyQuoteQuantity,
+    legacyQuantity: amounts.legacyQuantity,
   }
 }
 
@@ -635,7 +718,8 @@ function createRuntimeScenarioSubmitter({
     canSubmit: () => true,
     createClientOrderId: createRuntimeScenarioClientOrderIdGenerator({ scenarioId }),
     onSellReserved: async ({ order, ownership, durableIntent }) => {
-      if (scenarioId === "RS-RUNTIME-SELL-RESERVATION-FAILURE-001") {
+      if (scenarioId === "RS-RUNTIME-SELL-RESERVATION-FAILURE-001" ||
+          scenarioId === "RS-007-004") {
         return toResult({
           error: new Error("Simulated sole-SELL reservation callback failure"),
         })
@@ -707,9 +791,11 @@ async function createRuntimeScenarioState({
   const operationalStateStore = createRuntimeScenarioStore({
     failStopPersistence: scenarioId === "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001" ||
       scenarioId === "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
-    failSubmissionIntentPersistence: scenarioId === "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001",
+    failSubmissionIntentPersistence: scenarioId === "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001" ||
+      scenarioId === "RS-007-002",
     failSubmissionOutcomePersistence: scenarioId === "RS-RUNTIME-SELL-OUTCOME-PERSISTENCE-FAILURE-001" ||
-      scenarioId === "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
+      scenarioId === "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001" ||
+      scenarioId === "RS-007-003",
     failTerminalReconciliationPersistence:
       scenarioId === "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001",
   })
@@ -725,12 +811,13 @@ async function createRuntimeScenarioState({
     quoteAsset,
     pairConfig,
     initialBuyPrice: effectiveInput.initialBuyPrice,
+    buyCommissionPercent: effectiveInput.buyCommissionPercent ?? 0,
     operationalStateStore,
   })
   const accountSnapshot = createRuntimeScenarioAccountSnapshot({
     baseAsset,
     quoteAsset,
-    buyQuantity: seed.buyQuantity,
+    buyQuantity: seed.netBuyQuantity,
     legacyQuantity: seed.legacyQuantity,
     buyQuoteQuantity: seed.buyQuoteQuantity,
     quoteBalanceFree: effectiveInput.quoteBalanceFree,
@@ -763,7 +850,8 @@ async function createRuntimeScenarioExecutionPorts({
     quoteAsset,
     scenarioId,
     rejectSellSubmission: scenarioId === "RS-RUNTIME-SELL-REJECTION-001",
-    throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001",
+    throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001" ||
+      scenarioId === "RS-007-001",
   })
   const submitter = createRuntimeScenarioSubmitter({
     broker,
@@ -1352,7 +1440,10 @@ async function reconcileRuntimeScenarioTerminalSell({
   })
 }
 
-async function reconcileRuntimeScenarioPartialSell({ runtime, execution }) {
+async function reconcileRuntimeScenarioPartialSell({
+      runtime,
+      execution,
+    }) {
   const { orderRegistry, openOrder } = resolveSubmittedRuntimeSellOrder({
     runtime,
     execution,
@@ -1543,6 +1634,9 @@ function createRuntimeScenarioPostFailureBusinessFacts({ terminalSell }) {
     postFailureSellAdmissionBlocked: terminalSell?.postFailureSellAdmissionBlocked,
     postFailureSubmittedOrderCount: terminalSell?.postFailureSubmittedOrderCount,
     postFailureActionSubmitted: terminalSell?.postFailureActionSubmitted,
+    retryAttemptBlocked: terminalSell?.retryAttemptBlocked,
+    followUpBrokerSubmissionCallCount: terminalSell?.followUpBrokerSubmissionCallCount,
+    originalReservationIdentityPreserved: terminalSell?.originalReservationIdentityPreserved,
   }
 }
 
@@ -1584,7 +1678,10 @@ function createRuntimeScenarioBusinessState({ scenario, output, assertions }) {
   return Object.freeze(businessState)
 }
 
-function createRejectedSellAssertions({ output, expected }) {
+function createRejectedSellAssertions({
+      output,
+      expected,
+    }) {
   return [
     createAssertion({
       name: "production SELL submitter observes the simulated broker rejection",
@@ -1609,7 +1706,10 @@ function createRejectedSellAssertions({ output, expected }) {
   ]
 }
 
-function createSubmittedSellAssertions({ output, expected }) {
+function createSubmittedSellAssertions({
+      output,
+      expected,
+    }) {
   return [
     createAssertion({
       name: "production LPR transition selects a SELL action",
@@ -1825,7 +1925,10 @@ function createTerminalSellOrderIdentityAssertion({ output, expected }) {
   })
 }
 
-function createPartialSellAssertions({ output, expected }) {
+function createPartialSellAssertions({
+      output,
+      expected,
+    }) {
   const assertions = expected.terminalReconciliationFailed === true
     ? createTerminalReconciliationPersistenceFailureAssertions({
       output,
@@ -1930,7 +2033,10 @@ function createStopAdmissionAssertions({ output, expected }) {
   ]
 }
 
-function createSubmissionIntentPersistenceFailureAssertions({ output, expected }) {
+function createSubmissionIntentPersistenceFailureAssertions({
+      output,
+      expected,
+    }) {
   return [
     createAssertion({
       name: "production SELL submitter reports failed durable intent before broker placement",
@@ -1970,7 +2076,10 @@ function createSubmissionIntentPersistenceFailureAssertions({ output, expected }
   ]
 }
 
-function createSubmissionOutcomePersistenceFailureAssertions({ output, expected }) {
+function createSubmissionOutcomePersistenceFailureAssertions({
+      output,
+      expected,
+    }) {
   return [
     createAssertion({
       name: "production submitter fails closed when acknowledged outcome persistence fails",
@@ -2015,7 +2124,10 @@ function createSubmissionOutcomePersistenceFailureAssertions({ output, expected 
   ]
 }
 
-function createBrokerPlacementExceptionAssertions({ output, expected }) {
+function createBrokerPlacementExceptionAssertions({
+      output,
+      expected,
+    }) {
   return [
     createAssertion({
       name: "broker placement exception is classified as an unresolved submission",
@@ -2061,7 +2173,10 @@ function createBrokerPlacementExceptionAssertions({ output, expected }) {
   ]
 }
 
-function createSubmissionReservationFailureAssertions({ output, expected }) {
+function createSubmissionReservationFailureAssertions({
+      output,
+      expected,
+    }) {
   return [
     createAssertion({
       name: "sole-SELL reservation callback failure is surfaced without successful submission",
@@ -2097,6 +2212,29 @@ function createSubmissionReservationFailureAssertions({ output, expected }) {
       name: "durable LPR STOP leaves the first recovery SELL gate available after reservation failure",
       actual: output.sellAdmissionBlocked,
       expected: expected.sellAdmissionBlocked,
+    }),
+  ]
+}
+
+function createRetryAttemptAssertions({ output, expected }) {
+  if (expected.retryAttemptBlocked !== true) {
+    return []
+  }
+  return [
+    createAssertion({
+      name: "a repeated runtime evaluation is blocked while the original SELL outcome is unresolved",
+      actual: output.terminalSell?.retryAttemptBlocked,
+      expected: true,
+    }),
+    createAssertion({
+      name: "the repeated evaluation does not make a second broker placement call",
+      actual: output.terminalSell?.followUpBrokerSubmissionCallCount,
+      expected: expected.followUpBrokerSubmissionCallCount,
+    }),
+    createAssertion({
+      name: "the original SELL reservation identity remains unchanged after the blocked retry",
+      actual: output.terminalSell?.originalReservationIdentityPreserved,
+      expected: true,
     }),
   ]
 }
@@ -2141,6 +2279,10 @@ function createRuntimeScenarioAssertions({ output, expected }) {
   }
   return [
     ...assertions,
+    ...createRetryAttemptAssertions({
+      output,
+      expected,
+    }),
     ...createStopAdmissionAssertions({
       output,
       expected,
@@ -2148,7 +2290,11 @@ function createRuntimeScenarioAssertions({ output, expected }) {
   ]
 }
 
-function createRuntimeScenarioEvaluationTrace({ runtime, effectiveInput, output }) {
+function createRuntimeScenarioEvaluationTrace({
+      runtime,
+      effectiveInput,
+      output,
+    }) {
   return {
     id: "runtime-1",
     kind: "production-runtime",
@@ -2229,6 +2375,30 @@ function createRuntimeScenarioTerminalTraceStep({ output }) {
   }
 }
 
+function createRuntimeScenarioRetryTraceStep({ output }) {
+  return {
+    id: "retry-1",
+    kind: "safety-stop",
+    label: "Repeat the production evaluation while the original SELL outcome is unresolved",
+    outputs: {
+      retryAttemptBlocked: output.terminalSell.retryAttemptBlocked,
+      followUpBrokerSubmissionCallCount: output.terminalSell.followUpBrokerSubmissionCallCount,
+      originalReservationIdentityPreserved: output.terminalSell.originalReservationIdentityPreserved,
+    },
+    source: "createLegacyPositionReducerRuntimeDispatch",
+  }
+}
+
+function createRuntimeScenarioStopAdmissionTraceStep({ output }) {
+  return {
+    id: "stop-admission-1",
+    kind: "safety-stop",
+    label: "Verify STOP remains active while an eligible first recovery SELL is submitted",
+    outputs: output.stopAdmissionChecks,
+    source: "createLegacyPositionReducerRuntimeEvaluator",
+  }
+}
+
 function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertions }) {
   const steps = [
     {
@@ -2259,17 +2429,14 @@ function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertion
   if (output.submissionRejected) {
     steps.push(createRuntimeScenarioStopTraceStep({ output }))
   }
-  if (output.terminalSell) {
+  if (output.terminalSell?.orderStatus) {
     steps.push(createRuntimeScenarioTerminalTraceStep({ output }))
   }
+  if (output.terminalSell?.retryAttemptBlocked !== undefined) {
+    steps.push(createRuntimeScenarioRetryTraceStep({ output }))
+  }
   if (output.stopAdmissionChecks) {
-    steps.push({
-      id: "stop-admission-1",
-      kind: "safety-stop",
-      label: "Verify STOP remains active while an eligible first recovery SELL is submitted",
-      outputs: output.stopAdmissionChecks,
-      source: "createLegacyPositionReducerRuntimeEvaluator",
-    })
+    steps.push(createRuntimeScenarioStopAdmissionTraceStep({ output }))
   }
   steps.push({
     id: "assertions-1",
@@ -2284,7 +2451,8 @@ function resolveRuntimeScenarioInput({ scenarioId, input, signal }) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const scenario = legacyPositionReducerScenarioRegistry.find((item) => item.id === scenarioId && item.family === "RS-RUNTIME")
+  const scenario = legacyPositionReducerScenarioRegistry.find((item) =>
+    item.id === scenarioId && ["RS-RUNTIME", "RS-007"].includes(item.family))
   if (!scenario) {
     throw new TypeError(`Unsupported production Legacy Position Reducer runtime scenario: ${scenarioId}`)
   }
@@ -2309,10 +2477,14 @@ function isRuntimeScenarioExpectedSubmissionFailure({ scenarioId }) {
   return [
     "RS-RUNTIME-SELL-REJECTION-001",
     "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001",
+    "RS-007-002",
     "RS-RUNTIME-SELL-OUTCOME-PERSISTENCE-FAILURE-001",
+    "RS-007-003",
     "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
     "RS-RUNTIME-SELL-BROKER-EXCEPTION-001",
+    "RS-007-001",
     "RS-RUNTIME-SELL-RESERVATION-FAILURE-001",
+    "RS-007-004",
   ].includes(scenarioId)
 }
 
@@ -2352,7 +2524,63 @@ async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveI
   }
 }
 
+async function executeRuntimeScenarioRetryAttempt({
+      runtime,
+      effectiveInput,
+      execution,
+    }) {
+  const cycleId = execution.submittedAction?.cycleId
+  const reservationBeforeRetry = runtime.seed.workflow.getReservedSellCycle({ cycleId })
+  const followUp = await executeRuntimeScenarioDispatch({
+    runtime,
+    effectiveInput,
+    expectBlocked: true,
+  })
+  const reservationAfterRetry = runtime.seed.workflow.getReservedSellCycle({ cycleId })
+  return {
+    retryAttemptBlocked: !followUp.submittedAction &&
+      (followUp.data.submittedOrders?.length ?? 0) === 0,
+    followUpBrokerSubmissionCallCount: runtime.getSubmissionCallCount(),
+    originalReservationIdentityPreserved: Boolean(reservationBeforeRetry?.clientOrderId) &&
+      reservationBeforeRetry.clientOrderId === reservationAfterRetry?.clientOrderId,
+  }
+}
+
+async function executeRuntimeScenarioStopPersistenceFailure({
+    runtime,
+    effectiveInput,
+    execution,
+  }) {
+  const terminalSell = await reconcileRuntimeScenarioFilledSell({
+    runtime,
+    execution,
+    stopPersistenceFailure: true,
+  })
+  const followUp = await executeRuntimeScenarioDispatch({
+    runtime,
+    effectiveInput: {
+      ...effectiveInput,
+      marketPrice: "9",
+    },
+    expectBlocked: true,
+  })
+  return {
+    ...terminalSell,
+    postFailureBuyAdmissionBlocked: runtime.stopWorkflow.isBuyAdmissionBlocked(),
+    postFailureSellAdmissionBlocked: runtime.stopWorkflow.isSellAdmissionBlocked(),
+    postFailureSubmittedOrderCount: followUp.data.submittedOrders?.length ?? 0,
+    postFailureActionSubmitted: Boolean(followUp.submittedAction),
+  }
+}
+
 async function executeRuntimeScenarioTerminalSell({ runtime, scenarioId, effectiveInput, execution }) {
+  if (scenarioId === "RS-007-001") {
+    return executeRuntimeScenarioRetryAttempt({
+      runtime,
+      effectiveInput,
+      execution,
+    })
+  }
   if (scenarioId === "RS-RUNTIME-SELL-PARTIAL-CANCEL-001") {
     return reconcileRuntimeScenarioPartialSell({
       runtime,
@@ -2375,26 +2603,11 @@ async function executeRuntimeScenarioTerminalSell({ runtime, scenarioId, effecti
   if (scenarioId !== "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001") {
     return null
   }
-  const terminalSell = await reconcileRuntimeScenarioFilledSell({
+  return executeRuntimeScenarioStopPersistenceFailure({
     runtime,
+    effectiveInput,
     execution,
-    stopPersistenceFailure: true,
   })
-  const followUp = await executeRuntimeScenarioDispatch({
-    runtime,
-    effectiveInput: {
-      ...effectiveInput,
-      marketPrice: "9",
-    },
-    expectBlocked: true,
-  })
-  return {
-    ...terminalSell,
-    postFailureBuyAdmissionBlocked: runtime.stopWorkflow.isBuyAdmissionBlocked(),
-    postFailureSellAdmissionBlocked: runtime.stopWorkflow.isSellAdmissionBlocked(),
-    postFailureSubmittedOrderCount: followUp.data.submittedOrders?.length ?? 0,
-    postFailureActionSubmitted: Boolean(followUp.submittedAction),
-  }
 }
 
 async function executeRuntimeScenario({ scenarioId, effectiveInput, signal }) {

@@ -10,16 +10,16 @@ import {
   Quantity,
   TradingRules,
 } from "@coinzilla/entities"
-import { Portfolio } from "../../../domain/portfolio/portfolio.js"
-import { OrderRegistry } from "../../../domain/orders/order-registry.js"
+import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
+import { OrderRegistry } from "../../../src/domain/orders/order-registry.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../domain/legacy-position.js"
-import { createLegacyPositionReducerRuntimeDispatch } from "./runtime-dispatch.js"
-import { createLegacyPositionReducerAccountingWorkflow } from "../use-cases/create-accounting-workflow.js"
-import { createLegacyPositionReducerOrderSubmitter } from "../use-cases/create-order-submitter.js"
-import { createLegacyPositionReducerStopWorkflow } from "../use-cases/create-stop-workflow.js"
+} from "../../../src/strategies/legacy-position-reducer/domain/legacy-position.js"
+import { createLegacyPositionReducerRuntimeDispatch } from "../../../src/strategies/legacy-position-reducer/bootstrap/runtime-dispatch.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
+import { createLegacyPositionReducerOrderSubmitter } from "../../../src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js"
+import { createLegacyPositionReducerStopWorkflow } from "../../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
 
 const baseAsset = new Asset({
   id: "zro",

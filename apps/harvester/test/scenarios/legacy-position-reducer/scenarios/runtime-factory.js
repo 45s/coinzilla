@@ -1,3 +1,6 @@
+import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
+import tokenSpecifications from "../../../../token-specification.json" with { type: "json" }
+
 export const RUNTIME_FIXTURE = Object.freeze({
   name: "Validated Recovery Seller runtime scenario fixture",
   inputSchema: Object.freeze({
@@ -93,6 +96,11 @@ properties: Object.freeze({
       takerPercent: Object.freeze({
         type: "number",
       }),
+      buyCommissionPercent: Object.freeze({
+        type: "number",
+        minimum: 0,
+        exclusiveMaximum: 100,
+      }),
       thirdAssetFeeQuoteValue: Object.freeze({
         type: "string",
         pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
@@ -159,6 +167,7 @@ properties: Object.freeze({
     priceStepPercent: 0.05,
     makerPercent: 0,
     takerPercent: 0,
+    buyCommissionPercent: 0,
     thirdAssetFeeQuoteValue: "0",
     pricePrecision: 3,
     quantityPrecision: 2,
@@ -208,3 +217,68 @@ export const RUNTIME_SCENARIO_READINESS_REASONS = Object.freeze([
 ])
 
 
+
+
+// These inputs take every strategy-policy value from the real operator-maintained
+// pair configuration. TradingRules values below are deterministic offline market
+// metadata fixtures; they are not asserted to be a live exchange snapshot.
+function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quantityIncrement, minQuantity, marketPrice }) {
+  const pair = legacyPositionReducerPairs[symbol]
+  if (!pair) {
+    throw new Error(`Missing operator-maintained LPR pair configuration for ${symbol}`)
+  }
+  const marketSpecification = tokenSpecifications[baseAssetCode]?.markets?.[symbol]
+  if (!marketSpecification || marketSpecification.quoteAsset !== "USDT") {
+    throw new Error(`Missing authoritative token precision specification for ${symbol}`)
+  }
+  return Object.freeze({
+    ...RUNTIME_FIXTURE.input,
+    marketPrice,
+    symbol,
+    baseAssetCode,
+    quoteAssetCode: "USDT",
+    venue: "binance",
+    initialBuyPrice: marketPrice,
+    quoteBalanceFree: "1000",
+    baseBalanceFree: String(pair.legacyPosition.quantity),
+    priceIncrement,
+    quantityIncrement,
+    minQuantity,
+    minNotional: "5",
+    investment: pair.investment,
+    orderQuantity: pair.orderQuantity,
+    sellQuantity: pair.sellQuantity,
+    keepQuantity: RUNTIME_FIXTURE.input.keepQuantity,
+    minProfit: pair.minProfit,
+    priceStepPercent: pair.priceStepPercent,
+    makerPercent: pair.makerPercent,
+    takerPercent: pair.takerPercent,
+    buyCommissionPercent: pair.makerPercent === 0
+      ? pair.makerPercent
+      : Math.max(pair.makerPercent, pair.takerPercent),
+    thirdAssetFeeQuoteValue: "0",
+    pricePrecision: marketSpecification.pricePrecision,
+    quantityPrecision: marketSpecification.quantityPrecision,
+    legacyInvested: pair.legacyPosition.invested,
+    legacyQuantity: pair.legacyPosition.quantity,
+    enableVolatilityProtection: pair.enableVolatilityProtection,
+  })
+}
+
+export const RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput({
+  symbol: "ARBUSDT",
+  baseAssetCode: "ARB",
+  marketPrice: "0.0986",
+  priceIncrement: "0.0001",
+  quantityIncrement: "0.1",
+  minQuantity: "0.1",
+})
+
+export const RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput({
+  symbol: "LINEAUSDT",
+  baseAssetCode: "LINEA",
+  marketPrice: "0.001611",
+  priceIncrement: "0.000001",
+  quantityIncrement: "1",
+  minQuantity: "1",
+})

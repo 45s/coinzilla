@@ -8,8 +8,8 @@ const DSR_INPUT_SCHEMA = Object.freeze({
 })
 
 
-const testFile = "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/conservative-trading-engine.multi-market.test.js"
-const testTitle = "RS-008-018-A: RS-owned quote reservation blocks CG BUY across markets"
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/shared-account-quote-reservation/cross-market-commitment/execution.test.js"
+const testTitle = "RS-008-018 executes shared CG/LPR account quote reservation through HSR"
 
 export const recoverySellerSharedQuoteReservationScenario = defineScenario({
   id: "RS-008-018",
@@ -71,22 +71,12 @@ export const recoverySellerSharedQuoteReservationScenario = defineScenario({
   ],
   subcases: [
     {
-      id: "RS-008-018-C",
-      description: "aggregate CG and RS quote commitments defer a further BUY that would exceed shared account free quote",
+      id: "RS-008-018-A",
+      description: "an existing RS-owned BUY commitment on DOGEUSDT leaves insufficient account quote for a new CG BUY on SOLUSDT",
       status: "TEST-MAPPED",
       test: {
-        file: "apps/harvester/src/domain/orders/allocate-order-commitments.test.js",
-        title: "RS-008-018-C: aggregates CG and RS quote reservations before authorizing another BUY",
-      },
-      evidence: null,
-    },
-    {
-      id: "RS-008-018-D",
-      description: "aggregate CG and RS SELL commitments prevent overselling shared account base inventory",
-      status: "TEST-MAPPED",
-      test: {
-        file: "apps/harvester/src/domain/orders/allocate-order-commitments.test.js",
-        title: "RS-008-018-D: rejects aggregate CG and RS SELL commitments that oversell shared base inventory",
+        file: testFile,
+        title: testTitle,
       },
       evidence: null,
     },
@@ -95,8 +85,28 @@ export const recoverySellerSharedQuoteReservationScenario = defineScenario({
       description: "concurrent same-market CG and RS BUY fills update independent strategy-owned Positions in the same account Portfolio",
       status: "TEST-MAPPED",
       test: {
-        file: "apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.test.js",
-        title: "RS-008-018-B: concurrent same-market CG and RS fills retain independent Positions",
+        file: "apps/harvester/test/scenarios/legacy-position-reducer/shared-account-quote-reservation/rs-008-021-same-market-strategy-owned-positions-remain-independent/execution.test.js",
+        title: "RS-008-021 executes same-market CG/LPR Position ownership isolation through HSR",
+      },
+      evidence: null,
+    },
+    {
+      id: "RS-008-018-C",
+      description: "aggregate CG and RS quote commitments defer a further BUY that would exceed shared account free quote",
+      status: "TEST-MAPPED",
+      test: {
+        file: "apps/harvester/test/scenarios/legacy-position-reducer/shared-account-quote-reservation/rs-008-019-aggregate-quote-commitments-defer-another-buy/execution.test.js",
+        title: "RS-008-019 executes its shared CG/LPR account reservation contract through HSR",
+      },
+      evidence: null,
+    },
+    {
+      id: "RS-008-018-D",
+      description: "aggregate CG and RS SELL commitments prevent overselling shared account base inventory",
+      status: "TEST-MAPPED",
+      test: {
+        file: "apps/harvester/test/scenarios/legacy-position-reducer/shared-account-quote-reservation/rs-008-020-aggregate-sell-commitments-prevent-oversell/execution.test.js",
+        title: "RS-008-020 executes its shared CG/LPR account reservation contract through HSR",
       },
       evidence: null,
     },
@@ -105,8 +115,8 @@ export const recoverySellerSharedQuoteReservationScenario = defineScenario({
       description: "concurrent CG BUY evaluations on different markets serialize against an existing RS quote reservation so the account cannot double-spend",
       status: "TEST-MAPPED",
       test: {
-        file: "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/conservative-trading-engine.multi-market.test.js",
-        title: "RS-008-018-E: concurrent CG BUY intents serialize against a shared RS quote reservation",
+        file: "apps/harvester/test/scenarios/legacy-position-reducer/shared-account-quote-reservation/rs-008-022-concurrent-cg-buy-intents-serialize-with-rs-quote/execution.test.js",
+        title: "RS-008-022 executes its shared CG/LPR account reservation contract through HSR",
       },
       evidence: null,
     },
@@ -115,21 +125,12 @@ export const recoverySellerSharedQuoteReservationScenario = defineScenario({
       description: "the real Conservative engine rejects a CG SELL when an existing RS-owned SELL reservation exhausts shared free base",
       status: "TEST-MAPPED",
       test: {
-        file: "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/conservative-trading-engine.multi-market.test.js",
-        title: "RS-008-018-F: runtime CG SELL is rejected when an RS SELL reserves all shared free base",
+        file: "apps/harvester/test/scenarios/legacy-position-reducer/shared-account-quote-reservation/rs-008-023-cg-sell-is-blocked-by-rs-base-reservation/execution.test.js",
+        title: "RS-008-023 executes its shared CG/LPR account reservation contract through HSR",
       },
       evidence: null,
     },
-    {
-      id: "RS-008-018-A",
-    description: "an existing RS-owned BUY commitment on DOGEUSDT leaves insufficient account quote for a new CG BUY on SOLUSDT",
-    status: "TEST-MAPPED",
-    test: {
-      file: testFile,
-      title: testTitle,
-    },
-    evidence: null,
-  }],
+  ],
   implementation: [
     "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js",
     "apps/harvester/src/domain/orders/order-registry.js",

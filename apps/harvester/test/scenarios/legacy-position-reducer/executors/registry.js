@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util"
 import { createScenarioExecutorRegistry } from "../../shared/execution-contract.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../../../src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js"
 import {
   createLegacyPositionReducerHarvesterOptions,
   executeLegacyPositionReducerHarvesterRuntimeScenario,
@@ -15,6 +16,106 @@ function createLazyExecutor({ modulePath, exportName, mapInput = (input) => inpu
   }
 }
 
+
+function projectSellDecisionResult(result) {
+  return Object.freeze({
+    stopState: result.stopState.status,
+    decision: result.decision ?? null,
+    orderIntent: result.orderIntent ?? null,
+  })
+}
+
+function evaluateSellDecisionInput(input) {
+  return projectSellDecisionResult(
+    evaluateLegacyPositionReducerSellDecision(input),
+  )
+}
+
+function createSellDecisionAssertion({
+    actual,
+    expected,
+  }) {
+  return Object.freeze({
+    name: "production SELL decision, fee reserve and exchange readiness match the canonical scenario oracle",
+    passed: isDeepStrictEqual(actual, expected),
+    actual,
+    expected,
+  })
+}
+
+function createSellDecisionTrace({
+      definition,
+      actual,
+      assertion,
+    }) {
+  return Object.freeze([
+    Object.freeze({
+      id: "input-1",
+      kind: "input",
+      label: "Canonical production SELL policy inputs",
+      inputs: definition.given,
+    }),
+    Object.freeze({
+      id: "decision-1",
+      kind: "production-domain-function",
+      label: "Legacy Position Reducer SELL decision",
+      source: "evaluateLegacyPositionReducerSellDecision",
+      inputs: definition.given,
+      outputs: actual,
+    }),
+    Object.freeze({
+      id: "assertions-1",
+      kind: "assertion",
+      label: "Compare production SELL decision with the independent scenario oracle",
+      source: "scenario-assertions",
+      outputs: [assertion],
+    }),
+  ])
+}
+
+async function executeSellDecisionScenario({
+  definition,
+  runId,
+  signal,
+}) {
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  const { sellDecisionCases } = definition.given
+  const sellDecisionInputs = sellDecisionCases ?? [definition.given.sellDecisionInput]
+  const evaluatedCases = sellDecisionInputs.map(evaluateSellDecisionInput)
+  const actual = sellDecisionCases
+    ? Object.freeze({
+      cases: Object.freeze(evaluatedCases),
+    })
+    : evaluatedCases[0]
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  const expected = definition.then
+  const assertion = createSellDecisionAssertion({
+    actual,
+    expected,
+  })
+  return Object.freeze({
+    runId,
+    strategyId: "legacy-position-reducer",
+    scenarioId: definition.id,
+    scenarioName: definition.name,
+    input: definition.given,
+    output: actual,
+    expected,
+    assertions: Object.freeze([assertion]),
+    passed: assertion.passed,
+    trace: createSellDecisionTrace({
+      definition,
+      actual,
+      assertion,
+    }),
+    diagnostics: Object.freeze([]),
+    source: "production-domain-function",
+  })
+}
 
 async function executeProfitabilityScenario({
   definition,
@@ -133,6 +234,10 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
       execute: executeProfitabilityScenario,
     },
     {
+      executorId: "recovery-seller.sell-decision",
+      execute: executeSellDecisionScenario,
+    },
+    {
       executorId: "recovery-seller.shared-account-quote-reservation",
       execute: createLazyExecutor({
         modulePath: "./shared-account-quote-reservation.js",
@@ -154,6 +259,13 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
       applyGraphEvent: applyLegacyPositionReducerProductionGraphEvent,
       captureGraphEvidence: captureLegacyPositionReducerProductionGraphEvidence,
       evaluateGraphGuard: evaluateLegacyPositionReducerProductionGraphGuard,
+    },
+    {
+      executorId: "recovery-seller.unknown-sell-reconciliation",
+      execute: createLazyExecutor({
+        modulePath: "./unknown-sell-reconciliation.js",
+        exportName: "executeUnknownSellReconciliationScenario",
+      }),
     },
     {
       executorId: "recovery-seller.production-runtime",

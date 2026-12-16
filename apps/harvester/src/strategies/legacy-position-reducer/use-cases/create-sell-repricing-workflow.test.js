@@ -4,6 +4,8 @@ import { test } from "node:test"
 import {
   handlePartiallyFilledLegacyPositionReducerBuyTerminal,
   handleLegacyPositionReducerBuyFill,
+  handleLegacyPositionReducerBuyOrderStatus,
+  completeDeferredLegacyPositionReducerSellRecalculation,
 } from "./create-sell-repricing-workflow.js"
 
 function makeOrder({ clientOrderId, side, status, price, quantity, executedQuantity = "0" }) {
@@ -403,4 +405,141 @@ test("fails closed when post-cancellation custody refresh fails", async () => {
     "The workflow must refresh before comparison and again after canonical SELL cancellation.")
   assert.equal(fixture.calls.filter((call) => call.type === "cancel").length, 1,
     "Only the stale SELL may be canceled before the post-cancellation refresh fails.")
+})
+
+
+test("completes deferred SELL recalculation only after terminal order reconciliation", () => {
+  const state = {
+    replacementIntents: new Set(["ADAUSDT"]),
+    reconciledTerminalOrderClientIds: new Set(["sell-terminal-1"]),
+  }
+  const order = makeOrder({
+    clientOrderId: "sell-terminal-1",
+    side: "SELL",
+    status: "CANCELED",
+    price: "12.3",
+    quantity: "55",
+  })
+  const result = completeDeferredLegacyPositionReducerSellRecalculation({
+    dependencies: {
+      state,
+    },
+    order,
+    symbol: "ADAUSDT",
+  })
+
+  assert.equal(result.ok, true, "A reconciled terminal SELL must release its deferred replacement intent.")
+  assert.equal(result.data.recoverySellRecalculationScheduled, true)
+  assert.equal(state.replacementIntents.has("ADAUSDT"), false,
+    "The replacement intent must be removed only after terminal reconciliation.")
+  assert.equal(
+    completeDeferredLegacyPositionReducerSellRecalculation({
+      dependencies: {
+        state,
+      },
+      order: {
+        ...order,
+        status: "OPEN",
+      },
+      symbol: "ADAUSDT",
+    }),
+    null,
+    "A nonterminal SELL must not complete a deferred recalculation.",
+  )
+})
+
+test("routes BUY status through recovery deferral while recovery mode is active", async () => {
+  const fixture = makeDependencies()
+  const result = await handleLegacyPositionReducerBuyOrderStatus({
+    dependencies: fixture.dependencies,
+    order: fixture.buyOrder,
+    symbol: "ADAUSDT",
+    recoveryMode: true,
+  })
+
+  assert.equal(result.ok, true, "A BUY status event during recovery must return a deferred transition.")
+  assert.equal(result.data.recoveryReplacementDeferred, true)
+  assert.equal(fixture.state.deferredEvaluations.has("ADAUSDT"), true,
+    "The recovery evaluator must retain the affected market for later reconciliation.")
+  assert.equal(fixture.calls.length, 0,
+    "Recovery deferral must not refresh custody or cancel SELL orders before reconciliation.")
+})
+
+test("fails closed when a terminal partial BUY has no durable STOP workflow", async () => {
+  const fixture = makeDependencies()
+  delete fixture.dependencies.latchLegacyPositionReducerStop
+  const result = await handlePartiallyFilledLegacyPositionReducerBuyTerminal({
+    dependencies: fixture.dependencies,
+    order: {
+      ...fixture.buyOrder,
+      status: "CANCELED",
+    },
+    symbol: "ADAUSDT",
+  })
+
+  assert.equal(result.ok, false, "A terminal partial BUY without STOP support must not reprice SELL coverage.")
+  assert.equal(result.errors[0].code, "HARVESTER_RS_STOP_WORKFLOW_UNAVAILABLE")
+  assert.equal(fixture.calls.some((call) => call.type === "cancel"), false,
+    "A missing durable STOP workflow must leave the existing SELL untouched.")
+})
+
+
+test("fails closed when the refreshed SELL planner is unavailable", async () => {
+  const activeSell = makeOrder({
+    clientOrderId: "sell-preview-unavailable",
+    side: "SELL",
+    status: "OPEN",
+    price: "12.2",
+    quantity: "40",
+  })
+  const fixture = makeDependencies({ activeSell })
+  delete fixture.dependencies.getLegacyPositionReducerSellPlan
+
+  const result = await handleLegacyPositionReducerBuyFill({
+    dependencies: fixture.dependencies,
+    order: fixture.buyOrder,
+    symbol: "ADAUSDT",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "HARVESTER_RS_SELL_TARGET_PREVIEW_UNAVAILABLE")
+  assert.equal(fixture.calls.some((call) => call.type === "cancel"), false,
+    "Missing SELL planning must preserve the currently acknowledged SELL.")
+})
+
+test("retains the replacement intent when post-cancellation custody refresh throws", async () => {
+  const activeSell = makeOrder({
+    clientOrderId: "sell-refresh-throws",
+    side: "SELL",
+    status: "OPEN",
+    price: "12.2",
+    quantity: "40",
+  })
+  const fixture = makeDependencies({ activeSell })
+  const refreshError = new Error("post-cancel custody refresh threw")
+  fixture.dependencies.refreshAccountSnapshot = async ({ reason }) => {
+    fixture.calls.push({
+      type: "refresh",
+      reason,
+    })
+    if (reason === "RECOVERY_SELLER_SELL_RECONCILED") {
+      throw refreshError
+    }
+    return {
+      ok: true,
+      data: { refreshed: true },
+    }
+  }
+
+  const result = await handleLegacyPositionReducerBuyFill({
+    dependencies: fixture.dependencies,
+    order: fixture.buyOrder,
+    symbol: "ADAUSDT",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "HARVESTER_RS_SELL_RECONCILIATION_ACCOUNT_REFRESH_FAILED")
+  assert.equal(result.errors[0].cause, refreshError)
+  assert.equal(fixture.state.replacementIntents.has("ADAUSDT"), true)
+  assert.equal(fixture.calls.filter((call) => call.type === "cancel").length, 1)
 })

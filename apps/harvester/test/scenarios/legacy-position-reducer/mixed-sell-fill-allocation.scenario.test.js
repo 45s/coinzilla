@@ -538,6 +538,35 @@ export async function commitMultiFillAccountingScenario(fixture) {
   })
 }
 
+export async function executeDuplicateTerminalMixedSellReplay() {
+  const fixture = createMultiFillAccountingScenarioFixture()
+  const first = await commitMultiFillAccountingScenario(fixture)
+  const portfolioAfterFirst = fixture.workflow.getPortfolio()
+  const legacyPositionAfterFirst = fixture.workflow.getLegacyPosition({ marketId: fixture.market.id })
+  const legacyAccountingAfterFirst = fixture.workflow.getLegacyAccounting({ marketId: fixture.market.id })
+  const registryAfterFirst = fixture.workflow.getOrderRegistry()
+
+  const replay = await fixture.workflow.reconcileTerminalMixedSell({
+    reconciliation: fixture.reconciliation,
+    terminalOrder: fixture.terminalSellOrder,
+    canonicalFills: fixture.canonicalFills,
+    canonicalFillAllocations: fixture.canonicalFillAllocations,
+    minProfit: "0.2",
+  })
+
+  return {
+    firstCommitApplied: first.ok === true && first.data.applied === true,
+    duplicateReplayAccepted: replay.ok === true && replay.data.duplicate === true,
+    portfolioUnchanged: fixture.workflow.getPortfolio() === portfolioAfterFirst,
+    legacyPositionUnchanged: fixture.workflow.getLegacyPosition({ marketId: fixture.market.id }) === legacyPositionAfterFirst,
+    legacyAccountingUnchanged: fixture.workflow.getLegacyAccounting({ marketId: fixture.market.id }) === legacyAccountingAfterFirst,
+    orderRegistryUnchanged: fixture.workflow.getOrderRegistry() === registryAfterFirst,
+    appliedSellFillCount: fixture.workflow.getPortfolio().appliedFillIds
+      .filter((fillId) => fixture.canonicalFills.some(({ id }) => id === fillId)).length,
+    durableCommitCount: fixture.durableCommitCount(),
+  }
+}
+
 test("RS-006-003-A: multiple partial SELL fills are accumulated and reconciled exactly", async () => {
   const fixture = createMultiFillAccountingScenarioFixture()
   const result = await commitMultiFillAccountingScenario(fixture)
@@ -1024,5 +1053,7 @@ export const legacyPositionReducerMixedSellFillHandlers = Object.freeze({
     executeDuplicateCanonicalSellFillStaging,
   "stage-a-conflicting-sell-fill-with-the-same-canonical-identity":
     executeConflictingCanonicalSellFillStaging,
+  "replay-committed-terminal-mixed-sell":
+    executeDuplicateTerminalMixedSellReplay,
 })
 

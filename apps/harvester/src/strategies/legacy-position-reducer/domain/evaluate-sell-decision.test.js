@@ -93,6 +93,7 @@ function createFilterConstraint({ type, kind, amount, asset }) {
 }
 
 function createTradingRules({
+  marketOverride = market,
   minimumPrice = "0.01",
   maximumPrice = "100",
   minimumQuantity = "0.01",
@@ -117,10 +118,10 @@ function createTradingRules({
       amount: amounts[filter.type] ?? filter.defaultAmount,
     }))
   return {
-    market,
+    market: marketOverride,
     supportedOrderTypes,
     tradingRules: new TradingRules({
-      market,
+      market: marketOverride,
       constraints,
     }),
   }
@@ -171,10 +172,7 @@ test("selects ordinary LIMIT and the higher configured fee when makerPercent is 
       makerPercent: 0.075,
       takerPercent: 0.2,
     },
-    planInput: {
-      ...validInput.planInput,
-      recoveryQuantity: "1.002",
-    },
+    planInput: validInput.planInput,
   })
 
   assert.equal(result.decision.outcome, "SUBMIT",
@@ -183,8 +181,105 @@ test("selects ordinary LIMIT and the higher configured fee when makerPercent is 
     "A non-zero makerPercent must select ordinary LIMIT exactly as Conservative does.")
   assert.equal(result.orderIntent.quoteFeeRate, "0.002",
     "An ordinary LIMIT SELL must reserve the higher configured maker/taker fee.")
-  assert.equal(result.orderIntent.baseFeeRate, "0.002",
-    "The base-asset fee allowance must use the same worst-case configured rate.")
+  assert.equal(result.orderIntent.baseFeeRate, "0",
+    "A Binance Spot SELL receives quote asset, so the fee reserve must not be duplicated as a base-asset debit.")
+  assert.equal(result.orderIntent.feeAsset, "QUOTE",
+    "Binance Spot SELL commission policy must be explicit at the order-intent boundary.")
+})
+
+test("supports an explicitly configured base-asset SELL commission reserve", () => {
+  const result = evaluateLegacyPositionReducerSellDecision({
+    ...validInput,
+    pairConfig: {
+      ...validInput.pairConfig,
+      makerPercent: 1,
+      takerPercent: 1,
+      sellFeeAsset: "BASE",
+    },
+    planInput: {
+      ...validInput.planInput,
+      recoveryQuantity: "1.01",
+      recoveryCostBasis: "10.1",
+    },
+  })
+
+  assert.equal(result.decision.outcome, "SUBMIT",
+    "A valid explicit base-fee policy must remain supported when verified inventory can cover its fee reserve.")
+  assert.equal(result.orderIntent.quoteFeeRate, "0",
+    "Base-denominated SELL commission must not also be reserved in quote.")
+  assert.equal(result.orderIntent.baseFeeRate, "0.01",
+    "The explicit base-fee policy must reserve the configured fee against base inventory.")
+  assert.equal(result.orderIntent.feeAsset, "BASE",
+    "The selected commission asset policy must remain visible on the intent.")
+})
+
+test("honors an explicit quote-asset SELL commission policy for non-Binance venues", () => {
+  const bitunixMarket = new Market({
+    venue: "bitunix",
+    symbol: "DOGEUSDT",
+    baseAsset,
+    quoteAsset,
+  })
+  const result = evaluateLegacyPositionReducerSellDecision({
+    ...validInput,
+    marketMetadata: createTradingRules({
+      marketOverride: bitunixMarket,
+    }),
+    pairConfig: {
+      ...validInput.pairConfig,
+      makerPercent: 0.1,
+      takerPercent: 0.2,
+      sellFeeAsset: "QUOTE",
+    },
+  })
+
+  assert.equal(result.decision.outcome, "SUBMIT",
+    "An explicitly configured venue fee policy must allow a valid SELL.")
+  assert.equal(result.orderIntent.feeAsset, "QUOTE",
+    "The configured commission asset must be preserved in the SELL intent.")
+  assert.equal(result.orderIntent.quoteFeeRate, "0.002",
+    "The selected maker/taker reserve must apply to quote only.")
+  assert.equal(result.orderIntent.baseFeeRate, "0",
+    "The same percentage must not be duplicated as a base debit.")
+})
+
+test("requires an explicit SELL commission asset policy for non-Binance venues", () => {
+  const bitunixMarket = new Market({
+    venue: "bitunix",
+    symbol: "DOGEUSDT",
+    baseAsset,
+    quoteAsset,
+  })
+  const result = evaluateLegacyPositionReducerSellDecision({
+    ...validInput,
+    marketMetadata: createTradingRules({ marketOverride: bitunixMarket }),
+  })
+
+  assert.equal(result.decision.outcome, "BLOCK",
+    "Unknown venue fee semantics must not silently reuse Binance or double-reserve base and quote fees.")
+  assert.equal(result.stopState.status, "STOPPED",
+    "An unknown SELL fee-asset policy must latch the global fail-closed STOP.")
+  assert.equal(result.orderIntent, undefined,
+    "No SELL intent may be returned until the venue's commission asset policy is explicit.")
+  assert.match(result.decision.explanation, /configure sellFeeAsset/,
+    "The blocker must tell operators which explicit policy is required.")
+})
+
+test("fails closed when a third-asset SELL commission has no quote valuation", () => {
+  const result = evaluateLegacyPositionReducerSellDecision({
+    ...validInput,
+    pairConfig: {
+      ...validInput.pairConfig,
+      sellFeeAsset: "THIRD",
+    },
+  })
+
+  assert.equal(result.decision.outcome, "BLOCK",
+    "Third-asset commission without a quote valuation must fail closed.")
+  assert.equal(result.orderIntent, undefined,
+    "An unvalued third-asset fee must never produce a SELL intent.")
+  assert.match(result.decision.explanation, /third-asset SELL commission valuation has no approved authoritative quote source/i,
+    "Third-asset fees must remain blocked until an authoritative quote valuation source is approved.")
 })
 
 test("latches global STOP instead of submitting a SELL that violates MIN_NOTIONAL", () => {
@@ -422,4 +517,28 @@ test("latches STOP when pair percentages or minProfit are not finite numbers", (
     assert.equal(result.orderIntent, undefined,
       "A non-numeric pair policy value must never produce a SELL intent.")
   }
+})
+
+
+test("fails closed when a third-asset SELL fee has only an unverified quote amount", () => {
+  const result = evaluateLegacyPositionReducerSellDecision({
+    ...validInput,
+    pairConfig: {
+      ...validInput.pairConfig,
+      sellFeeAsset: "THIRD",
+    },
+    planInput: {
+      ...validInput.planInput,
+      thirdAssetFeeQuoteValue: "0.05",
+    },
+  })
+
+  assert.equal(result.decision.outcome, "BLOCK",
+    "A positive quote amount without an approved authoritative valuation source must not authorize a third-asset SELL.")
+  assert.equal(result.stopState.status, "STOPPED",
+    "An unverified third-asset commission valuation must latch the fail-closed LPR STOP.")
+  assert.equal(result.orderIntent, undefined,
+    "No SELL intent may be created from an unverified third-asset commission quote amount.")
+  assert.match(result.decision.explanation, /third-asset SELL commission valuation has no approved authoritative quote source/i,
+    "The STOP explanation must identify the missing authoritative third-asset valuation source.")
 })

@@ -24,6 +24,8 @@ const TRACE_SOURCES = Object.freeze({
     "createLegacyPositionReducerAccountingWorkflow.reconcileTerminalMixedSell",
   "reconcile-terminal-mixed-sell-after-profitability-miss":
     "createLegacyPositionReducerAccountingWorkflow.reconcileTerminalMixedSell",
+  "replay-committed-terminal-mixed-sell":
+    "createLegacyPositionReducerAccountingWorkflow.reconcileTerminalMixedSell",
 })
 
 function createTrace({ definition, actual }) {

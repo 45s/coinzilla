@@ -1,5 +1,8 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
-import { DSR_INPUT_SCHEMA, testFile } from "../../scenarios/mixed-sell-fill-accounting-factory.js"
+import { DSR_INPUT_SCHEMA } from "../../scenarios/mixed-sell-fill-accounting-factory.js"
+
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-fill-accounting/rs-006-014-identical-canonical-sell-fill-deliveries-from-in/execution.test.js"
+
 
 const definition = {
     id: "RS-006-014",
@@ -44,7 +47,7 @@ const definition = {
       status: "TEST-MAPPED",
       test: {
         file: testFile,
-        title: "RS-006-014-A: identical canonical SELL Fill replay from REST and stream stages once",
+        title: "RS-006-014 executes canonical mixed-SELL fill accounting through HSR",
       },
       evidence: null,
     }],
@@ -54,7 +57,7 @@ const definition = {
     ],
     test: {
       file: testFile,
-      title: "RS-006-014-A: identical canonical SELL Fill replay from REST and stream stages once",
+      title: "RS-006-014 executes canonical mixed-SELL fill accounting through HSR",
     },
     status: "PARTIAL",
     evidence: null,

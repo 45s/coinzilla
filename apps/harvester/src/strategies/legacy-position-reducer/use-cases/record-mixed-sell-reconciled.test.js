@@ -215,3 +215,41 @@ test("does not persist a terminal boundary for incomplete or foreign accounting 
   assert.equal(uncommitted.errors[0].code, "RS_MIXED_SELL_ACCOUNTING_NOT_COMMITTED", "Uncommitted accounting must produce its distinct stable error code.")
   assert.equal(appendCount, 0, "Invalid reconciliation evidence must be rejected before any durable append.")
 })
+
+
+test("fails closed when the durable reconciliation append throws or is not confirmed durable", async () => {
+  const appendFailure = new Error("operational state disk unavailable")
+  const failedAppend = await recordLegacyPositionReducerMixedSellReconciled({
+    operationalStateStore: {
+      append: async () => {
+        throw appendFailure
+      },
+    },
+    terminalOrder: makeOrder(),
+    ownership,
+    canonicalFills: [makeFill()],
+    accountingApplied: true,
+    eligible: false,
+  })
+  assert.equal(failedAppend.ok, false)
+  assert.equal(failedAppend.errors[0].code, "RS_MIXED_SELL_DURABLE_FACT_COMMIT_FAILED")
+  assert.equal(failedAppend.errors[0].cause, appendFailure,
+    "The original durable append failure must remain available as the accounting error cause.")
+
+  const unconfirmedAppend = await recordLegacyPositionReducerMixedSellReconciled({
+    operationalStateStore: {
+      append: async () => ({
+        ok: true,
+        data: { durable: false },
+      }),
+    },
+    terminalOrder: makeOrder(),
+    ownership,
+    canonicalFills: [makeFill()],
+    accountingApplied: true,
+    eligible: false,
+  })
+  assert.equal(unconfirmedAppend.ok, false)
+  assert.equal(unconfirmedAppend.errors[0].code, "RS_MIXED_SELL_DURABLE_FACT_COMMIT_FAILED",
+    "An append without durable acknowledgement must not create a terminal reconciliation boundary.")
+})

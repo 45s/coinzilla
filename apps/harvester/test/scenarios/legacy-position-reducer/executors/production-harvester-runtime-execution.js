@@ -5,10 +5,12 @@ import {
   Money,
   Quantity,
 } from "../../../bootstrap/broker-test-support.js"
+import { Commission } from "@coinzilla/entities"
 import {
   addDecimal,
   compareDecimal,
   multiplyDecimal,
+  percentageToRate,
   subtractDecimal,
 } from "@coinzilla/utils"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
@@ -300,9 +302,26 @@ function createFilledOrder({ order, now }) {
   })
 }
 
-function createBuyFill({ order, quoteAsset, baseAsset }) {
+function createBuyFill({ order, quoteAsset, baseAsset, buyCommissionPercent = 0 }) {
   const price = order.limitPrice.amount
   const quantity = order.originalQuantity.amount
+  const commissionAmount = multiplyDecimal({
+    left: quantity,
+    right: percentageToRate({
+      percent: String(buyCommissionPercent),
+    }),
+  })
+  const commissions = compareDecimal({
+    left: commissionAmount,
+    right: "0",
+  }) > 0
+    ? [new Commission({
+      amount: new Money({
+        amount: commissionAmount,
+        asset: baseAsset,
+      }),
+    })]
+    : []
   return new Fill({
     tradeId: "hsr-recovery-seller-initial-buy-fill",
     brokerOrderId: order.brokerOrderId,
@@ -327,7 +346,7 @@ function createBuyFill({ order, quoteAsset, baseAsset }) {
       }),
       asset: quoteAsset,
     }),
-    commissions: [],
+    commissions,
     commissionStatus: "COMPLETE",
   })
 }
@@ -770,6 +789,7 @@ async function processInitialBuyFill({ harvester, scenarioContext, buyOrder }) {
     order: buyOrder,
     quoteAsset,
     baseAsset,
+    buyCommissionPercent: scenarioContext.input.buyCommissionPercent ?? 0,
   })
   const executedOrder = createFilledOrder({
     order: buyOrder,
@@ -930,7 +950,7 @@ function collectSellEvidence({ scenarioContext, sellProgress }) {
   }
 }
 
-function createRuntimeStateAssertions({ harvester, buyFillResult }) {
+function createRuntimeStateAssertions({ harvester, buyFill, buyFillResult, expectedBuyCommission }) {
   return [
     createAssertion({
       name: "production Harvester runtime is trading-enabled",
@@ -958,16 +978,29 @@ function createRuntimeStateAssertions({ harvester, buyFillResult }) {
       actual: buyFillResult?.queueDrained,
       expected: true,
     }),
+    createAssertion({
+      name: "the canonical BUY Fill records the configured base-asset commission exactly",
+      actual: {
+        grossQuantity: buyFill.quantity.amount,
+        commissionAmount: buyFill.commissions[0]?.amount.amount ?? "0",
+        commissionAsset: buyFill.commissions[0]?.amount.asset.code ?? null,
+      },
+      expected: expectedBuyCommission,
+    }),
   ]
 }
 
-function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence, expectedOrders }) {
-  const [expectedBuyOrder, expectedSellOrder] = expectedOrders
+function createBuyOrderAssertions({ buyOrder, expectedBuyOrder, evidence }) {
   return [
     createAssertion({
       name: "the first production order is the canonical expected BUY",
       actual: buyOrder.side,
       expected: expectedBuyOrder.side,
+    }),
+    createAssertion({
+      name: "the production BUY uses the canonical expected order type",
+      actual: buyOrder.type,
+      expected: expectedBuyOrder.type,
     }),
     createAssertion({
       name: "the production BUY uses the canonical expected limit price",
@@ -984,10 +1017,20 @@ function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence, expecte
       actual: evidence.buySubmissionCount,
       expected: 1,
     }),
+  ]
+}
+
+function createSellOrderAssertions({ sellOrder, expectedSellOrder }) {
+  return [
     createAssertion({
       name: "the second production order is the canonical expected SELL",
       actual: sellOrder.side,
       expected: expectedSellOrder.side,
+    }),
+    createAssertion({
+      name: "the production SELL uses the canonical expected order type",
+      actual: sellOrder.type,
+      expected: expectedSellOrder.type,
     }),
     createAssertion({
       name: "the production SELL uses the canonical expected limit price",
@@ -999,6 +1042,11 @@ function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence, expecte
       actual: sellOrder.originalQuantity.amount,
       expected: expectedSellOrder.quantity,
     }),
+  ]
+}
+
+function createSellLifecycleAssertions({ evidence }) {
+  return [
     createAssertion({
       name: "the BUY-fill user-data event submits the profitable resting SELL before any later market tick",
       actual: evidence.sellSubmittedByBuyFillEvent,
@@ -1022,7 +1070,135 @@ function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence, expecte
   ]
 }
 
-function createPersistenceAssertions({ evidence }) {
+function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence, expectedOrders }) {
+  const [expectedBuyOrder, expectedSellOrder] = expectedOrders
+  return [
+    ...createBuyOrderAssertions({
+      buyOrder,
+      expectedBuyOrder,
+      evidence,
+    }),
+    ...createSellOrderAssertions({
+      sellOrder,
+      expectedSellOrder,
+    }),
+    ...createSellLifecycleAssertions({
+      evidence,
+    }),
+  ]
+}
+function hasMatchingSellOrderOwnership({
+      ownership,
+      sellOrder,
+    }) {
+  return Boolean(
+    ownership?.clientOrderId === sellOrder.clientOrderId &&
+    ownership?.brokerOrderId === sellOrder.brokerOrderId &&
+    ownership?.strategyId === "legacy-position-reducer" &&
+    ownership?.positionId &&
+    ownership?.cycleId &&
+    ownership?.purpose === "RECOVERY_SELL",
+  )
+}
+
+function hasMatchingSellIntentOwnership({
+      intent,
+      ownership,
+      sellOrder,
+    }) {
+  return Boolean(
+    intent?.clientOrderId === sellOrder.clientOrderId &&
+    intent?.strategyId === ownership.strategyId &&
+    intent?.positionId === ownership.positionId &&
+    intent?.cycleId === ownership.cycleId &&
+    intent?.purpose === ownership.purpose &&
+    intent?.price === sellOrder.limitPrice.amount &&
+    intent?.quantity === sellOrder.originalQuantity.amount,
+  )
+}
+
+function hasMatchingSellOutcomeIdentity({ outcome, sellOrder }) {
+  return Boolean(
+    outcome?.clientOrderId === sellOrder.clientOrderId &&
+    outcome?.brokerOrderId === sellOrder.brokerOrderId &&
+    outcome?.outcome === "ACKNOWLEDGED",
+  )
+}
+
+function hasMatchingSellOutcomeDetails({ outcome, ownership, sellOrder }) {
+  return Boolean(
+    outcome?.strategyId === ownership.strategyId &&
+    outcome?.positionId === ownership.positionId &&
+    outcome?.cycleId === ownership.cycleId &&
+    outcome?.purpose === ownership.purpose &&
+    outcome?.price === sellOrder.limitPrice.amount &&
+    outcome?.quantity === sellOrder.originalQuantity.amount,
+  )
+}
+
+function hasMatchingSellOutcomeOwnership({
+  outcome,
+  ownership,
+  sellOrder,
+}) {
+  return hasMatchingSellOutcomeIdentity({
+    outcome,
+    sellOrder,
+  }) && hasMatchingSellOutcomeDetails({
+    outcome,
+    ownership,
+    sellOrder,
+  })
+}
+
+function hasOrderedSellSubmissionFacts({
+  intentIndex,
+  outcomeIndex,
+}) {
+  return intentIndex >= 0 && outcomeIndex > intentIndex
+}
+
+function createSellOwnershipEvidence({ harvester, sellOrder, evidence }) {
+  const ownership = harvester.getOrderOwnership({
+    clientOrderId: sellOrder.clientOrderId,
+    brokerOrderId: sellOrder.brokerOrderId,
+  })
+  const intent = evidence.sellIntent?.data
+  const outcome = evidence.sellOutcome?.data
+  const intentIndex = evidence.records.findIndex((record) =>
+    record.factType === "ORDER_SUBMISSION_INTENT" &&
+    record.data?.clientOrderId === sellOrder.clientOrderId)
+  const outcomeIndex = evidence.records.findIndex((record) =>
+    record.factType === "ORDER_SUBMISSION_OUTCOME" &&
+    record.data?.clientOrderId === sellOrder.clientOrderId)
+  const ownershipMatches = Boolean(
+    hasMatchingSellOrderOwnership({
+      ownership,
+      sellOrder,
+    }) &&
+    hasMatchingSellIntentOwnership({
+      intent,
+      ownership,
+      sellOrder,
+    }) &&
+    hasMatchingSellOutcomeOwnership({
+      outcome,
+      ownership,
+      sellOrder,
+    }) &&
+    hasOrderedSellSubmissionFacts({
+      intentIndex,
+      outcomeIndex,
+    }),
+  )
+  return Object.freeze({
+    ownership,
+    intentIndex,
+    outcomeIndex,
+    ownershipMatches,
+  })
+}
+function createPersistenceAssertions({ evidence, sellOwnershipEvidence }) {
   return [
     createAssertion({
       name: "the SELL intent is recorded before broker acknowledgement",
@@ -1032,6 +1208,11 @@ function createPersistenceAssertions({ evidence }) {
     createAssertion({
       name: "the SELL outcome is recorded after broker acknowledgement",
       actual: evidence.sellOutcome !== undefined,
+      expected: true,
+    }),
+    createAssertion({
+      name: "the durable SELL intent, registered cycle ownership and acknowledged outcome identify the same order",
+      actual: sellOwnershipEvidence.ownershipMatches,
       expected: true,
     }),
     createAssertion({
@@ -1052,11 +1233,13 @@ function createBoundaryAssertions({ evidence }) {
   ]
 }
 
-function createScenarioAssertions({ harvester, buyFillResult, buyOrder, sellOrder, evidence, expectedOrders }) {
+function createScenarioAssertions({ harvester, buyFill, buyFillResult, buyOrder, sellOrder, evidence, sellOwnershipEvidence, expectedOrders, expectedBuyCommission }) {
   return Object.freeze([
     ...createRuntimeStateAssertions({
       harvester,
+      buyFill,
       buyFillResult,
+      expectedBuyCommission,
     }),
     ...createOrderLifecycleAssertions({
       buyOrder,
@@ -1066,6 +1249,7 @@ function createScenarioAssertions({ harvester, buyFillResult, buyOrder, sellOrde
     }),
     ...createPersistenceAssertions({
       evidence,
+      sellOwnershipEvidence,
     }),
     ...createBoundaryAssertions({
       evidence,
@@ -1076,6 +1260,7 @@ function createScenarioAssertions({ harvester, buyFillResult, buyOrder, sellOrde
 function projectSubmittedOrder({ order }) {
   return Object.freeze({
     side: order.side,
+    type: order.type,
     price: order.limitPrice.amount,
     quantity: order.originalQuantity.amount,
     executedQuantity: order.executedQuantity.amount,
@@ -1089,7 +1274,9 @@ function createScenarioOutput({
   sellOrder,
   evidence,
   assertions,
+  buyFill,
   buyFillResult,
+  sellOwnershipEvidence,
 }) {
   return Object.freeze({
     scenarioId: definition.id,
@@ -1112,11 +1299,17 @@ function createScenarioOutput({
     brokerSubmissionCallCount: evidence.submissionCount,
     buySubmissionCallCount: evidence.buySubmissionCount,
     sellSubmissionCallCount: evidence.sellSubmissionCount,
+    buyFill: Object.freeze({
+      grossQuantity: buyFill.quantity.amount,
+      commissionAmount: buyFill.commissions[0]?.amount.amount ?? "0",
+      commissionAsset: buyFill.commissions[0]?.amount.asset.code ?? null,
+    }),
     sellSubmittedByBuyFillEvent: evidence.sellSubmittedByBuyFillEvent,
     sellRemainedSingleAndUnrepricedAfterMarketTick: evidence.sellRemainedSingleAndUnrepricedAfterMarketTick,
     userDataQueueDrained: buyFillResult.queueDrained === true,
     brokerBoundaryOperations: Object.freeze([...evidence.brokerBoundaryOperations]),
-    reservedSellCycle: evidence.sellIntent !== undefined,
+    durableSellIntentRecorded: evidence.sellIntent !== undefined,
+    sellReservationGatePassed: sellOwnershipEvidence.ownershipMatches,
     stopFactAppended: evidence.stopFactAppended,
     simulationFacts: Object.freeze(evidence.records.map((record) => record.factType)),
   })
@@ -1190,9 +1383,8 @@ function createScenarioTrace({ harvester, scenarioContext, buyOrder, buyFill, bu
   ])
 }
 
-function createLegacyPositionReducerScenarioResult({
+function createScenarioResultArtifacts({
   definition,
-  runId,
   harvester,
   scenarioContext,
   buyOrder,
@@ -1201,13 +1393,25 @@ function createLegacyPositionReducerScenarioResult({
   sellOrder,
   evidence,
 }) {
+  const sellOwnershipEvidence = createSellOwnershipEvidence({
+    harvester,
+    sellOrder,
+    evidence,
+  })
   const assertions = createScenarioAssertions({
     harvester,
+    buyFill,
     buyOrder,
     buyFillResult,
     sellOrder,
     evidence,
+    sellOwnershipEvidence,
     expectedOrders: definition.then.orders,
+    expectedBuyCommission: definition.then.buyFill ?? {
+      grossQuantity: buyFill.quantity.amount,
+      commissionAmount: "0",
+      commissionAsset: null,
+    },
   })
   const output = createScenarioOutput({
     definition,
@@ -1215,7 +1419,9 @@ function createLegacyPositionReducerScenarioResult({
     sellOrder,
     evidence,
     assertions,
+    buyFill,
     buyFillResult,
+    sellOwnershipEvidence,
   })
   const trace = createScenarioTrace({
     harvester,
@@ -1227,21 +1433,48 @@ function createLegacyPositionReducerScenarioResult({
     assertions,
   })
   return Object.freeze({
+    assertions,
+    output,
+    trace,
+  })
+}
+
+function createLegacyPositionReducerScenarioResult({
+  definition,
+  runId,
+  harvester,
+  scenarioContext,
+  buyOrder,
+  buyFill,
+  buyFillResult,
+  sellOrder,
+  evidence,
+}) {
+  const artifacts = createScenarioResultArtifacts({
+    definition,
+    harvester,
+    scenarioContext,
+    buyOrder,
+    buyFill,
+    buyFillResult,
+    sellOrder,
+    evidence,
+  })
+  return Object.freeze({
     runId,
     strategyId: "LPR",
     scenarioId: definition.id,
     scenarioName: definition.name,
     input: scenarioContext.input,
-    output,
+    output: artifacts.output,
     expected: definition.then,
-    assertions,
-    passed: assertions.every((assertion) => assertion.passed),
-    trace,
+    assertions: artifacts.assertions,
+    passed: artifacts.assertions.every((assertion) => assertion.passed),
+    trace: artifacts.trace,
     diagnostics: Object.freeze([]),
     source: "production-harvester-runtime",
   })
 }
-
 export async function executeLegacyPositionReducerHarvesterScenario({
   definition,
   runId,
