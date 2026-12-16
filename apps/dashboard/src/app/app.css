@@ -712,3 +712,20 @@
   }
 }
 
+
+/* Keep the approved header logo compact in the horizontal navigation. */
+.brand-mascot {
+  display: block;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  object-fit: contain;
+}
+
+@media (max-width: 760px) {
+  .brand-mascot {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+}
