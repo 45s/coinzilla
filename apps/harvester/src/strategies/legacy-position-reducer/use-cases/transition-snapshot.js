@@ -22,7 +22,6 @@ function createLegacyPositionReducerTransitionPlanInput({
   accountSnapshot,
   recoveryPosition,
   activeOrders,
-  thirdAssetFeeQuoteValue,
   reservationOperations,
 }) {
   const legacyRecord = getLegacyPositionRecord({
@@ -65,7 +64,6 @@ function createLegacyPositionReducerTransitionPlanInput({
     verifiedUnreservedLegacyQuantity,
     recoveryCostBasis: recoveryPosition?.spent ?? "0",
     legacyAverageCost: legacyRecord.position.averageCost,
-    thirdAssetFeeQuoteValue: thirdAssetFeeQuoteValue ?? pairConfig.thirdAssetFeeQuoteValue,
   })
 }
 
@@ -114,7 +112,6 @@ export function createLegacyPositionReducerTransitionSnapshot({
   sellAdmissionBlocked,
   marketPaused,
   reconciliationComplete,
-  thirdAssetFeeQuoteValue,
   reservationOperations,
 }) {
   const market = marketMetadata?.market
@@ -138,7 +135,6 @@ export function createLegacyPositionReducerTransitionSnapshot({
     accountSnapshot,
     recoveryPosition,
     activeOrders,
-    thirdAssetFeeQuoteValue,
     reservationOperations,
   })
   return Object.freeze({

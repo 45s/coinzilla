@@ -243,7 +243,7 @@ test("fails closed when decimal precision would omit the recovery allocation", (
   )
 })
 
-test("rejects invalid fee rates and missing third-asset quote valuation input", () => {
+test("rejects invalid fee rates", () => {
   assert.throws(
     () => calculateLegacyPositionReducerSellPlan({
       ...validInput,
@@ -251,14 +251,6 @@ test("rejects invalid fee rates and missing third-asset quote valuation input", 
     }),
     /quoteFeeRate/,
     "Quote fee rates at or above 100% cannot produce a valid net-proceeds plan.",
-  )
-  assert.throws(
-    () => calculateLegacyPositionReducerSellPlan({
-      ...validInput,
-      thirdAssetFeeQuoteValue: undefined,
-    }),
-    /thirdAssetFeeQuoteValue/,
-    "Missing third-asset valuation must not be treated as a zero fee.",
   )
 })
 
@@ -271,4 +263,14 @@ test("rejects minProfit below the existing Conservative quote-asset minimum", ()
     /minProfit must be at least 0.01/,
     "Legacy Position Reducer must enforce the existing per-pair minimum profit floor rather than accepting a smaller positive amount.",
   )
+})
+
+
+test("plans a supported quote/base-fee SELL without an operator third-asset valuation setting", () => {
+  const input = { ...validInput }
+  delete input.thirdAssetFeeQuoteValue
+  const plan = calculateLegacyPositionReducerSellPlan(input)
+
+  assert.deepEqual(plan, calculateLegacyPositionReducerSellPlan(validInput),
+    "The production LPR plan must not require an operator-configured third-asset quote amount when the SELL fee policy is quote/base and third-asset fees are rejected separately.")
 })
