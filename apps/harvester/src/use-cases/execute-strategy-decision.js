@@ -312,12 +312,14 @@ async function persistDurableSubmissionOutcome({ context, order, outcome, purpos
     return toResult({ data: { skipped: true } })
   }
   try {
+    traceLprOrder({ context, stage: "durable_outcome.request", order, purpose, ownership, outcome })
     const result = await context.onDurableSubmissionOutcome({
       order,
       outcome,
       purpose,
       ...getOwnershipMetadata({ ownership }),
     })
+    traceLprOrder({ context, stage: "durable_outcome.response", order, purpose, ownership, outcome, ok: result?.ok === true, durable: result?.data?.durable === true })
     if (result?.ok !== true || result.data?.durable !== true) {
       return toResult({
         errors: result?.errors?.length
@@ -545,6 +547,7 @@ async function preparePendingSubmission({ context, candidate } = {}) {
     }),
   })
   if (initialDeferral) {
+    traceLprOrder({ context, stage: "submission.deferred_before_registration", order: candidate.pendingOrder, ownership: candidate.ownership, reason: initialDeferral.reason, details: initialDeferral.details })
     return deferUnregisteredSubmission({
       context,
       candidate,
@@ -583,6 +586,7 @@ async function preparePendingSubmission({ context, candidate } = {}) {
     candidate: submissionCandidate,
   })
   if (postRegistrationResult) {
+    traceLprOrder({ context, stage: "submission.deferred_after_registration", order: submissionCandidate.pendingOrder, ownership: submissionCandidate.ownership, deferred: true })
     return postRegistrationResult
   }
   return persistPreparedSubmission({
@@ -758,6 +762,7 @@ async function submitBrokerOrder({ context, candidate } = {}) {
     })
   }
   if (finalDeferral) {
+    traceLprOrder({ context, stage: "submission.deferred_before_broker", order: pendingOrder, purpose, ownership, reason: finalDeferral.reason, details: finalDeferral.details })
     return deferAfterDurableSubmissionIntent({
       context,
       candidate,
@@ -864,6 +869,15 @@ async function executeStrategyDecision({ context, decision, marketMetadata } = {
       pendingOrders,
     })
   } catch (error) {
+    const lprAction = decision?.actions?.find((action) => action?.strategyId === "legacy-position-reducer" && action?.side === "SELL")
+    if (lprAction) {
+      context.logger?.warn?.({
+        message: "LPR_ORDER_TRACE broker.decision_execution.error",
+        symbol: marketMetadata?.market?.symbol,
+        action: lprAction,
+        error: { name: error?.name, message: error?.message, code: error?.code },
+      })
+    }
     return toResult({ error })
   }
 }
