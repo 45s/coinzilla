@@ -85,7 +85,7 @@ test("grosses up quote commission after applying all independent profitability t
 })
 
 
-test("grosses up quote and third-asset fees after selecting the strictest allocation target", () => {
+test("grosses up quote fees and a supplied third-asset quote amount as pure arithmetic", () => {
   const plan = calculateLegacyPositionReducerSellPlan({
     ...validInput,
     quoteFeeRate: "0.01",
@@ -100,7 +100,7 @@ test("grosses up quote and third-asset fees after selecting the strictest alloca
     "The fee-adjusted mixed SELL price must round upward to the configured tick.")
 })
 
-test("adds a reliably quote-valued third-asset commission to gross proceeds", () => {
+test("adds a supplied third-asset quote amount in pure planner arithmetic", () => {
   const plan = calculateLegacyPositionReducerSellPlan({
     ...validInput,
     recoveryQuantity: "1",
