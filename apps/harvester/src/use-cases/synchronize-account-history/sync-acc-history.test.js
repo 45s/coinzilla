@@ -414,6 +414,8 @@ test("paginates configured-market order and trade history and persists exchange 
   assert.equal(result.data.retentionCoverageConfirmed, false)
   assert.equal(result.data.ordersPersisted, 1)
   assert.equal(result.data.fillsPersisted, 1)
+  assert.equal(result.data.lastPersistedOrderId, "10", "Completed diagnostics must retain the final persisted broker ORDER_ID.")
+  assert.equal(result.data.lastPersistedOrderMarket, "BTCUSDT", "The retained ORDER_ID must identify its market.")
   assert.ok(
     calls.orders.every(({ includeFollowingOrders }) => includeFollowingOrders === true),
     "Every historical order scan must explicitly request inclusive lower-bound pagination.",
