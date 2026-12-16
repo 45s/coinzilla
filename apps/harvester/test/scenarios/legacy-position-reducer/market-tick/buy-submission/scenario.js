@@ -45,6 +45,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
           minProfit: 0.01,
           makerPercent: 0.1,
           takerPercent: 0.1,
+          thirdAssetFeeQuoteValue: "0",
           legacyPosition: {
             invested: 231,
             quantity: 400,
