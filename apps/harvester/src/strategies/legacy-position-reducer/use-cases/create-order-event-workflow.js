@@ -27,9 +27,11 @@ import {
  */
 export async function handleLegacyPositionReducerOrderStatus({ dependencies,
     order,
-    symbol, recoveryMode } = {}) {
+    symbol,
+    recoveryMode } = {}) {
   const { state,
-    pause, logger } = dependencies
+    pause,
+    logger } = dependencies
   const trace = (event) => {
     if (process.env.DEBUG_LPR_SELL_ORDER === "enabled") {
       logger?.warn?.({ message: `LPR_ORDER_TRACE order_event.${event.stage}`,
@@ -98,7 +100,8 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies,
   trace({ stage: "deferred_sell_recalculation_not_handled" })
 
   const terminalOrder = isTerminalLegacyPositionReducerOrderStatus(order.status)
-  trace({ stage: "completed_without_special_handler", terminalOrder })
+  trace({ stage: "completed_without_special_handler",
+    terminalOrder })
   return toResult({
     data: {
       order,
