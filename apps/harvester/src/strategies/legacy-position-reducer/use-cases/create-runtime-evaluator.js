@@ -6,7 +6,8 @@ function isLprOrderTraceEnabled() {
   return process.env.DEBUG_LPR_SELL_ORDER === "enabled"
 }
 
-function traceLprOrder({ logger, event } = {}) {
+function traceLprOrder({ logger,
+    event } = {}) {
   if (isLprOrderTraceEnabled()) {
     logger?.warn?.(event)
   }
@@ -34,14 +35,16 @@ function assertRuntimeDependencies({
     [hasBlockingOpenOrdersForSymbol, "hasBlockingOpenOrdersForSymbol"],
     [submitOrder, "submitOrder"],
   ]
-  for (const [dependency, name] of dependencies) {
+  for (const [dependency,
+    name] of dependencies) {
     if (typeof dependency !== "function") {
       throw new TypeError(`${name} must be a function`)
     }
   }
 }
 
-function isMarketPaused({ state, symbol }) {
+function isMarketPaused({ state,
+    symbol }) {
   return state.paused?.has(symbol) === true ||
     state.durablePausedMarkets?.has(symbol) === true ||
     state.operatorPausedMarkets?.has(symbol) === true
@@ -60,8 +63,10 @@ async function getLegacyPositionReducerRuntimeSnapshot({
   const { symbol,
     state,
     marketPrice,
-    marketMetadata, pairConfig } = input
-  const [accountSnapshot, stopState] = await Promise.all([
+    marketMetadata,
+    pairConfig } = input
+  const [accountSnapshot,
+    stopState] = await Promise.all([
     getAccountSnapshot({ symbol }),
     legacyPositionReducerStopWorkflow.getState(),
   ])
@@ -134,7 +139,8 @@ function createLegacyPositionReducerActiveOrderDiagnostic({ order }) {
   })
 }
 
-function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot }) {
+function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input,
+    snapshot }) {
   return Object.freeze({
     message: "Harvester Legacy Position Reducer runtime snapshot",
     symbol: input.symbol,
@@ -199,7 +205,8 @@ function createRuntimeTransitionEvaluator({
         isStopping,
         hasBlockingOpenOrdersForSymbol,
       })
-      const diagnostic = createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot })
+      const diagnostic = createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input,
+    snapshot })
       traceLprOrder({ logger,
     event: { ...diagnostic,
     message: "LPR_ORDER_TRACE runtime.snapshot" } })
@@ -273,7 +280,8 @@ async function evaluateLegacyPositionReducerRuntimeInput({
   })
   traceLprOrder({ logger,
     event: { message: "LPR_ORDER_TRACE runtime.transition.result",
-    symbol, result } })
+    symbol,
+    result } })
   if (result?.ok === true || result?.ok === false) {
     return result
   }
@@ -350,7 +358,8 @@ function createLegacyPositionReducerSellPlanPreview({
   })
 }
 
-function resolveLegacyPositionReducerSellPlanPreviewInput({ legacyPositionReducerWorkflow, snapshot } = {}) {
+function resolveLegacyPositionReducerSellPlanPreviewInput({ legacyPositionReducerWorkflow,
+    snapshot } = {}) {
   if (typeof legacyPositionReducerWorkflow.getSellPlanPreviewInput === "function") {
     return legacyPositionReducerWorkflow.getSellPlanPreviewInput({ snapshot })
   }
@@ -383,7 +392,8 @@ async function getLegacyPositionReducerSellPlan({
     if (contextResult?.ok !== true) {
       return contextResult
     }
-    const { pairConfig, marketMetadata } = contextResult.data
+    const { pairConfig,
+    marketMetadata } = contextResult.data
     const snapshot = await getLegacyPositionReducerRuntimeSnapshot({
       input: {
         ...input,
