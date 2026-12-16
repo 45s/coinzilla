@@ -66,6 +66,7 @@ export class AppComponent {
     getDashboardSecondaryNavigationItems({
       section: this.activeSection(),
       page: this.activePage(),
+      harvesterAvailable: shouldShowHarvesterNavigation(this.harvesterAvailability.state()),
     }),
   );
   readonly theme = signal<DashboardTheme>('light');
