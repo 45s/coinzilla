@@ -5,7 +5,14 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { acquireHarvesterProcessLock } from "../process-lock/acquire-harvester-process-lock.js"
-import { createRuntimeShutdownHandler } from "./harvester-process-shutdown.js"
+import { createRuntimeShutdownHandler as createRuntimeShutdownHandlerWithProcessHold } from "./harvester-process-shutdown.js"
+
+const createRuntimeShutdownHandler = (dependencies = {}) =>
+  createRuntimeShutdownHandlerWithProcessHold({
+    setIntervalFn: () => null,
+    clearIntervalFn: () => {},
+    ...dependencies,
+  })
 
 function createShutdownChildSource({ lockModuleUrl, shutdownModuleUrl } = {}) {
   return `
@@ -1063,6 +1070,69 @@ function createRuntimeShutdownLogDependencies(events) {
     logTelegramNotificationSummary: () => {},
   }
 }
+
+test("keeps the process alive after incomplete shutdown and releases the hold only after a successful retry", async () => {
+  const calls = []
+  const previousExitCode = process.exitCode
+  let attempts = 0
+  let holdHandle
+  process.exitCode = 0
+  const handler = createRuntimeShutdownHandlerWithProcessHold({
+    setIntervalFn: (callback, intervalMs) => {
+      calls.push(`process-hold-start:${intervalMs}`)
+      holdHandle = { callback }
+      return holdHandle
+    },
+    clearIntervalFn: (handle) => {
+      assert.equal(handle, holdHandle)
+      calls.push("process-hold-release")
+    },
+    runtime: {
+      stop: async () => {
+        attempts += 1
+        if (attempts === 1) {
+          return { ok: false, errors: [new Error("strategy safety is unresolved")] }
+        }
+        return {
+          ok: true,
+          status: "STOPPED",
+          data: { durableProcessStopAcknowledged: true },
+        }
+      },
+    },
+    logger: { error: () => {}, system: () => {} },
+    eventPublisher: { publish: () => ({ ok: true }) },
+    eventBus: { flush: async () => ({ ok: true }) },
+    closeObservability: async () => [],
+    closeLogger: async () => ({ ok: true }),
+    processLock: {
+      release: async () => {
+        calls.push("process-lock-release")
+        return { ok: true, released: true }
+      },
+    },
+    logTelegramNotificationSummary: () => {},
+  })
+
+  try {
+    await handler("SIGTERM")
+    assert.equal(process.exitCode, 1, "An unproven runtime stop must remain an unsuccessful shutdown.")
+    assert.ok(calls.includes("process-hold-start:60000"), "The process must retain a referenced event-loop handle after incomplete shutdown.")
+    assert.equal(calls.includes("process-hold-release"), false, "The process hold must not be released while shutdown is incomplete.")
+    assert.equal(calls.includes("process-lock-release"), false, "The process lock must remain held while strategy safety is unresolved.")
+
+    await handler("SIGTERM")
+    assert.equal(attempts, 2, "A later signal must retry the failed runtime stop.")
+    assert.ok(calls.includes("process-lock-release"), "The process lock may be released after all cleanup succeeds.")
+    assert.equal(calls.at(-1), "process-hold-release", "The process hold must be released only after process-lock release succeeds.")
+  } finally {
+    if (holdHandle && !calls.includes("process-hold-release")) {
+      // Ensure a failing assertion cannot leave a referenced handle in the test process.
+      calls.push("process-hold-release")
+    }
+    process.exitCode = previousExitCode
+  }
+})
 
 test("does not report process shutdown complete before shared cleanup and process-lock release", async () => {
   const events = []
