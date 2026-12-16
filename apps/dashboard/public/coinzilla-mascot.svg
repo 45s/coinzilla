@@ -1,23 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title desc">
-  <title id="title">Coinzilla raptor</title>
-  <desc id="desc">A bold, unmistakable raptor profile in dark charcoal over a gold coin.</desc>
-  <defs>
-    <linearGradient id="gold" x1="120" y1="70" x2="520" y2="570" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFE99A"/><stop offset=".48" stop-color="#F8BE36"/><stop offset="1" stop-color="#D98912"/>
-    </linearGradient>
-  </defs>
-  <circle cx="320" cy="320" r="292" fill="#171A20"/>
-  <circle cx="320" cy="320" r="270" fill="url(#gold)"/>
-  <circle cx="320" cy="320" r="247" fill="none" stroke="#FFF0B7" stroke-width="7" opacity=".8"/>
-  <path d="M117 357c18-17 38-29 62-36 4-42 19-79 46-109 30-34 72-53 120-56l28-2 29-62c4-9 17-9 21 1l22 56c35 9 65 27 87 54l30 37c11 14 8 34-7 44l-42 27-22 50c-15 34-45 58-81 65l-70 13-42 66c-8 12-26 9-29-5l-12-52-58-13c-35-8-65-31-82-63Z" fill="#20242B"/>
-  <path d="m334 157 28-5 29-59 18 66 41 12c30 9 55 27 74 51l28 36-48 18-42-10-30 23-53-5-37 20-60-10-35 18-47-18 22-47c24-51 75-85 132-90Z" fill="#303640"/>
-  <path d="M169 342c29-18 59-28 91-29l55-2 48 15 43-18 54 10 45-22 43 19-38 30-21 48c-13 29-40 49-72 54l-69 10-48 70-12-64-64-13c-37-8-67-34-80-69l-15-39Z" fill="#20242B"/>
-  <path d="m173 335 82-24 61 5 45 17 49-17 48 11 48-19 35 17-37 27-47 4-38 23-55-9-44 18-52-17-45 7Z" fill="#171A20"/>
-  <path d="m286 300 45-19 46 7 37-17 46 12 36-8-22 26-44 9-40 23-51-11-38 13-34-19Z" fill="#F6B82F"/>
-  <path d="m414 280 26-18 37 8 24 20-35 12-36-8Z" fill="#171A20"/>
-  <path d="m490 316 42-8 30 17-39 18-34-10Z" fill="#171A20"/>
-  <path d="m314 343 22 5 13 19-24-3Z M372 345l23 3 13 19-25-3Z M430 340l22-3 14 17-24 5Z M482 329l20-7 14 15-22 8Z" fill="#FFF0B7"/>
-  <path d="m238 405 46 12 25 45-14-51-57-6Z" fill="#171A20"/>
-  <path d="M174 167c36-38 82-64 132-76" fill="none" stroke="#FFF4CE" stroke-width="11" stroke-linecap="round" opacity=".6"/>
-  <circle cx="436" cy="236" r="15" fill="#F5B82E"/><circle cx="436" cy="236" r="6" fill="#FFF7DB"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">Coinzilla Raptor</title>
+<desc id="desc">A fierce raptor head in profile, with a crested crown and sharp teeth, set against a gold coin.</desc>
+<defs>
+  <linearGradient id="gold" x1="75" y1="40" x2="435" y2="475" gradientUnits="userSpaceOnUse"><stop stop-color="#FFE99A"/><stop offset=".5" stop-color="#F4B72D"/><stop offset="1" stop-color="#D88912"/></linearGradient>
+  <linearGradient id="steel" x1="150" y1="120" x2="380" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#343A45"/><stop offset="1" stop-color="#171B22"/></linearGradient>
+</defs>
+<circle cx="256" cy="256" r="244" fill="#171B22"/>
+<circle cx="256" cy="256" r="225" fill="url(#gold)"/>
+<circle cx="256" cy="256" r="207" fill="none" stroke="#FFF0B8" stroke-width="5"/>
+<!-- Side-profile raptor skull, facing right -->
+<path d="M104 344c13-37 35-67 67-88-1-29 8-57 27-81 24-30 61-49 103-52l22-1 25-47c4-8 15-7 18 2l16 48c31 8 58 26 78 51l24 31c8 10 4 25-8 31l-35 17-18 34c-12 23-33 39-59 44l-42 8-22 34-14-31-47 1c-49 1-91-13-135-1Z" fill="url(#steel)"/>
+<!-- crown ridge and brow -->
+<path d="m197 208 17-31 26 12 18-35 25 12 20-34 18 40 31 6 13 38-45-10-30 18-48-8-38 12Z" fill="#3B424E"/>
+<path d="m350 203 28-14 31 9-27 19Z" fill="#F5B82E"/>
+<ellipse cx="378" cy="205" rx="6" ry="7" fill="#171B22"/>
+<!-- open jaw -->
+<path d="M125 314c41-23 80-32 119-28l53 5 44-11 48 3 47-18 34 13-31 21-39 9-40 22-51-4-43 13-49-10-50 5Z" fill="#F5B82E"/>
+<path d="M127 321c40-14 78-15 116-5l54 14 44-8 45-20 45 1 36-19-12 31-31 24c-19 15-42 23-66 22l-54-2-34 39-9-42-59-8c-32-4-59-13-75-27Z" fill="#171B22"/>
+<!-- upper and lower teeth -->
+<path d="m248 294 15 3 9 19-18-6Z M293 296l16 1 9 18-18-4Z M340 290l16-4 8 17-18 5Z M385 281l14-6 7 14-16 6Z" fill="#FFF2C8"/>
+<path d="m267 328 14 5 7 16-16-7Z M315 332l15-4 6 15-17 5Z M362 323l15-8 8 14-17 8Z" fill="#FFF2C8"/>
+<ellipse cx="447" cy="255" rx="7" ry="5" fill="#171B22"/>
+<!-- neck scales -->
+<path d="m158 351 24-9 9 17-24 9Z M192 369l22-7 8 16-22 8Z M226 381l20-4 6 15-20 5Z" fill="#F5B82E"/>
+<path d="M113 180c31-37 74-62 121-73" fill="none" stroke="#FFF5D4" stroke-width="9" stroke-linecap="round" opacity=".65"/>
 </svg>
