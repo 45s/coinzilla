@@ -21,6 +21,15 @@ These instructions apply to all work under `apps/youtube-manager/`. Follow the r
 - Do not implement account rotation, unattended bulk posting, repetitive/spam comments, engagement manipulation or policy-evasion behavior.
 - Treat revoked credentials, quota exhaustion, disabled comments, moderation restrictions and ambiguous network outcomes as explicit states; never report an unknown outcome as success.
 
+## Persistence and security
+
+- Use the public `@coinzilla/db` entry point and `createSqliteDatabase` for application-owned relational migrations; never import `node:sqlite` directly.
+- Keep schema/migrations/repositories in this app. Do not add YouTube-specific tables or policies to `packages/db`.
+- Every account, draft and submission record is owner-scoped. Composite foreign keys must preserve owner boundaries.
+- Never add plaintext token columns. Persist credentials only as a complete authenticated-encryption envelope after deployment-managed key management is implemented.
+- Do not expose account/OAuth/comment data routes until authenticated Coinzilla-user identity, authorization, CSRF and origin policy are implemented and reviewed.
+- Keep SQLite on local same-host storage; use the shared WAL-aware backup API, not live main-file copies.
+
 ## Development
 
 From the repository root:
