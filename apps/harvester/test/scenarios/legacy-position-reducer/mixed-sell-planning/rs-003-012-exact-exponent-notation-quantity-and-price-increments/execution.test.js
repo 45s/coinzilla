@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { executeWithHsr } from "../../../../shared/hsr.js"
+import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
 
 test("RS-003-012 executes the exponent-notation TradingRules boundary through HSR", async () => {
