@@ -1055,7 +1055,7 @@ side: "BUY" }],
 })
 
 
-function createOperatorPauseRecoveryPosition({ market }) {
+export function createOperatorPauseRecoveryPosition({ market }) {
   const recoveryFill = new Fill({
     tradeId: "operator-pause-recovery-buy",
     brokerOrderId: "operator-pause-recovery-order",
@@ -1090,7 +1090,7 @@ function createOperatorPauseRecoveryPosition({ market }) {
   }
 }
 
-function createOperatorPauseStrategyPolicy() {
+export function createOperatorPauseStrategyPolicy() {
   return {
     evaluate: ({ marketPrice, activeOrders = [] }) => {
       const buy = {
@@ -2371,7 +2371,7 @@ test("RS-008-018-A: RS-owned quote reservation blocks CG BUY across markets", as
   )
 })
 
-function createLegacyPositionReducerSharedBaseReservationRegistry() {
+export function createLegacyPositionReducerSharedBaseReservationRegistry() {
   const market = marketsBySymbol.get("DOGEUSDT")
   const order = createVolatilityCancellationOrder({
     market,
