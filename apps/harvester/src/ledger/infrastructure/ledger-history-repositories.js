@@ -13,7 +13,7 @@ function requireString({ value, field }) {
   return value
 }
 
-function resolveIdentity({ providerIdentity, environment, symbol } = {}) {
+function resolveAccountIdentity({ providerIdentity, environment } = {}) {
   const identity = {
     providerType: requireString({
       value: providerIdentity?.providerType,
@@ -31,15 +31,24 @@ function resolveIdentity({ providerIdentity, environment, symbol } = {}) {
       value: environment,
       field: "environment",
     }),
-    symbol: requireString({
-      value: symbol,
-      field: "symbol",
-    }),
   }
   if (!["testnet", "live"].includes(identity.environment)) {
     throw new TypeError("Ledger history environment must be testnet or live")
   }
   return identity
+}
+
+function resolveIdentity({ providerIdentity, environment, symbol } = {}) {
+  return {
+    ...resolveAccountIdentity({
+      providerIdentity,
+      environment,
+    }),
+    symbol: requireString({
+      value: symbol,
+      field: "symbol",
+    }),
+  }
 }
 
 function createCursorId(identity) {
@@ -144,10 +153,9 @@ async function findByExchangeOrderIdentity({
   marketId,
   brokerOrderId,
 } = {}) {
-  const identity = resolveIdentity({
+  const identity = resolveAccountIdentity({
     providerIdentity,
     environment,
-    symbol: "unused",
   })
   const targetMarketId = requireString({
     value: marketId,
