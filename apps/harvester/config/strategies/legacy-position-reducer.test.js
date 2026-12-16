@@ -46,6 +46,7 @@ test("declares the approved LINEAUSDT Legacy Position Reducer configuration and 
 
   const config = await loadAppConfig()
   const pair = config.strategies["legacy-position-reducer"].pairs.LINEAUSDT
+  assert.equal(pair.thirdAssetFeeQuoteValue, "0", "LINEAUSDT fee valuation must survive config loading unchanged.")
   assert.equal(pair.pricePrecision, 6, "LINEAUSDT price precision must resolve from its TESTNET tick size.")
   assert.equal(pair.quantityPrecision, 0, "LINEAUSDT quantity precision must resolve from its TESTNET step size.")
 })
@@ -76,6 +77,7 @@ function createEnabledLegacyPositionReducerConfig() {
         },
         pricePrecision: 3,
         quantityPrecision: 1,
+        thirdAssetFeeQuoteValue: "0",
       },
     },
   }
@@ -95,6 +97,24 @@ test("declares explicit zero third-asset SELL fee valuation for every Binance LP
 test("validates explicit LPR legacy authorization and per-market trading configuration", () => {
   const config = createEnabledLegacyPositionReducerConfig()
   assert.equal(validateAppConfig(config), config)
+})
+
+test("rejects LPR pair configuration when the required SELL planner fee input is missing or malformed", () => {
+  const missing = createEnabledLegacyPositionReducerConfig()
+  delete missing.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs.ZROUSDT.thirdAssetFeeQuoteValue
+  assert.throws(
+    () => validateAppConfig(missing),
+    /thirdAssetFeeQuoteValue.*non-negative decimal string/i,
+    "A missing SELL planner input must fail during startup configuration validation.",
+  )
+
+  const malformed = createEnabledLegacyPositionReducerConfig()
+  malformed.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs.ZROUSDT.thirdAssetFeeQuoteValue = "not-a-decimal"
+  assert.throws(
+    () => validateAppConfig(malformed),
+    /thirdAssetFeeQuoteValue.*non-negative decimal string/i,
+    "A malformed SELL planner input must fail during startup configuration validation.",
+  )
 })
 
 test("rejects enabled LPR without a configured market and explicit legacy basis", () => {
