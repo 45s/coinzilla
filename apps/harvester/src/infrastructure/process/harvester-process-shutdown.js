@@ -185,7 +185,7 @@ async function stopRuntimeForShutdown({ runtime, logger, shutdownState } = {}) {
   try {
     logSystem({
       logger,
-      message: "Shutdown completed.",
+      message: "Harvester runtime stopped; process cleanup pending.",
     })
   } catch {
     // A diagnostic failure cannot invalidate the durable STOPPED acknowledgement.
