@@ -2234,6 +2234,8 @@ function createStartupHistoryPersistence({ persistedOrders, persistedFills }) {
       }),
       saveOrderCursor: async () => {},
       saveTradeCursor: async () => {},
+      beginHistoryReconciliation: async () => {},
+      markHistoryReconciled: async () => {},
     },
   }
 }
@@ -2241,6 +2243,9 @@ function createStartupHistoryPersistence({ persistedOrders, persistedFills }) {
 function createHistoryCursorFailureOrder() {
   const metadata = createMarketMetadata("BTCUSDT")
   return new CanonicalOrder({
+    providerInstanceId: "binanceTestnet",
+    providerType: "binance",
+    accountId: "binance-primary",
     clientOrderId: "h-history-cursor-failure",
     brokerOrderId: "100",
     market: metadata.market,
@@ -2320,7 +2325,7 @@ function assertHistoryCursorFailureDiagnostics({
   assert.equal(failure.historyDiagnostics.orderPagesChecked, 2, "Both configured markets must receive an order-history request.")
   assert.equal(failure.historyDiagnostics.ordersObserved, 1, "The failed market order must be counted as observed.")
   assert.equal(failure.historyDiagnostics.ordersPersisted, 1, "The persisted order must remain visible after cursor failure.")
-  assert.equal(failure.historyDiagnostics.fillPagesChecked, 1, "Only the independent market may proceed to its fill scan.")
+  assert.equal(failure.historyDiagnostics.fillPagesChecked, 1, "The failed order page must fetch its order-scoped fills before the order checkpoint can advance.")
   assert.equal(failure.historyDiagnostics.failureCount, 1, "The aggregate must contain exactly the failed market.")
   assert.deepEqual(failure.historyDiagnostics.marketsAttempted, ["BTCUSDT", "ETHUSDT"], "Diagnostics must preserve the configured market attempt order.")
   assert.deepEqual(failure.historyDiagnostics.orderMarketsQueried, ["ETHUSDT"], "Only the later market may complete order history.")
@@ -2335,8 +2340,8 @@ function assertHistoryCursorFailureDiagnostics({
   assert.equal(runtime.tradingEnabled, true, "A history-projection failure must remain visible without becoming trading-state authority.")
   assert.equal(persistedOrders.length, 1, "The page's order must remain persisted when only cursor advancement fails.")
   assert.equal(persistedFills.length, 0, "Fill history must not start after the order cursor write fails.")
-  assert.equal(calls.includes("history:fills:BTCUSDT:0"), false, "The failed market must skip its fill scan.")
-  assert.equal(calls.includes("history:fills:ETHUSDT:0"), true, "A later independent market must still scan its fills.")
+  assert.equal(calls.includes("history:fills:BTCUSDT:0"), true, "The failed market's order fills must be reconciled before the order checkpoint write.")
+  assert.equal(calls.includes("history:fills:ETHUSDT:0"), false, "A market with no orders must not issue an unscoped fill-history query.")
 }
 
 test("logs partial startup history diagnostics when an order cursor write fails", async () => {

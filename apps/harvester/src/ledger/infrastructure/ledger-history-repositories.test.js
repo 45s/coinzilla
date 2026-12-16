@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { it } from "node:test"
+import { createOrderHistoryRecord } from "../../domain/order-history/order-history-record.js"
 import { createLedgerHistoryRepositories } from "./ledger-history-repositories.js"
 
 function createFakeDatabase() {
@@ -54,6 +55,57 @@ const providerIdentity = {
   providerType: "binance",
   providerInstanceId: "binance-primary",
   accountId: "account-one",
+}
+
+function createHistoryRecord({
+  brokerOrderId = "100",
+  clientOrderId = `client-${brokerOrderId}`,
+  status = "NEW",
+  executedQuantity = "0",
+  remainingQuantity = "1",
+  side = "BUY",
+  eventId = "event-1",
+  eventTimestamp = "2026-11-30T10:00:00.000Z",
+} = {}) {
+  return createOrderHistoryRecord({
+    order: {
+      providerInstanceId: providerIdentity.providerInstanceId,
+      providerType: providerIdentity.providerType,
+      accountId: providerIdentity.accountId,
+      clientOrderId,
+      market: {
+        id: "binance:DOGEUSDT",
+        venue: "binance",
+        symbol: "DOGEUSDT",
+        baseAsset: {
+          id: "doge",
+          code: "DOGE",
+        },
+        quoteAsset: {
+          id: "usdt",
+          code: "USDT",
+        },
+      },
+      symbol: "DOGEUSDT",
+      brokerOrderId,
+      side,
+      type: "LIMIT",
+      originalQuantity: "1",
+      executedQuantity,
+      remainingQuantity,
+      status,
+      createdAt: 100,
+      updatedAt: 200,
+    },
+    sourceEvent: {
+      id: eventId,
+      name: "history.order_reconciled",
+      source: "binance-history",
+      timestamp: eventTimestamp,
+    },
+    environment: "testnet",
+    includeUnfilled: true,
+  })
 }
 
 function createOrder({
@@ -226,10 +278,422 @@ it("keeps order and trade history cursors monotonic and account-scoped", async (
     lastOrderId: "20",
     lastTradeId: "8",
     lastExecutedAt: 1_800_000_000_000,
+    reconciliationVersion: null,
   }, "Broker history cursors and execution timestamps must never move backwards on an older retry.")
   assert.deepEqual(otherAccountCursor, {
     lastOrderId: null,
     lastTradeId: null,
     lastExecutedAt: null,
+    reconciliationVersion: null,
   }, "Broker history cursors must not leak across account boundaries.")
+})
+
+
+it("marks a completed non-destructive history backfill without changing its order anchor", async () => {
+  const database = createFakeDatabase()
+  const repositories = createLedgerHistoryRepositories({ database })
+  const cursorInput = {
+    providerIdentity,
+    environment: "testnet",
+    symbol: "DOGEUSDT",
+    updatedAt: "2026-11-30T10:00:00.000Z",
+  }
+  await repositories.cursorRepository.saveOrderCursor({
+    ...cursorInput,
+    lastOrderId: "120",
+  })
+  await repositories.cursorRepository.markHistoryReconciled({
+    ...cursorInput,
+    version: 1,
+  })
+
+  assert.deepEqual(await repositories.cursorRepository.get(cursorInput), {
+    lastOrderId: "120",
+    lastTradeId: null,
+    lastExecutedAt: null,
+    reconciliationVersion: 1,
+  }, "The reconciliation marker must be durable and must not delete or rewrite existing order/execution records.")
+})
+
+
+it("restarts only legacy cursor metadata for a full backfill and preserves Ledger business records", async () => {
+  const database = createFakeDatabase()
+  const repositories = createLedgerHistoryRepositories({ database })
+  const cursorInput = {
+    providerIdentity,
+    environment: "live",
+    symbol: "DOGEUSDT",
+    updatedAt: "2026-11-30T10:00:00.000Z",
+  }
+  const order = createOrder({
+    id: "keep-order",
+    brokerOrderId: "120",
+    status: "FILLED",
+  })
+  await database.create({
+    collection: "ledger_orders",
+    record: order,
+  })
+  await database.create({
+    collection: "ledger_executions",
+    record: {
+      id: "keep-execution",
+      tradeId: "500",
+      amount: "1.25",
+    },
+  })
+  await repositories.cursorRepository.saveOrderCursor({
+    ...cursorInput,
+    lastOrderId: "999",
+  })
+  await repositories.cursorRepository.saveTradeCursor({
+    ...cursorInput,
+    lastTradeId: "5000",
+    lastExecutedAt: 1_800_000_000_000,
+  })
+
+  await repositories.cursorRepository.beginHistoryReconciliation(cursorInput)
+
+  assert.deepEqual(await repositories.cursorRepository.get(cursorInput), {
+    lastOrderId: null,
+    lastTradeId: null,
+    lastExecutedAt: null,
+    reconciliationVersion: 0,
+  }, "Only obsolete checkpoint metadata is reset before the one-time full replay.")
+  assert.deepEqual(await database.readOne({
+    collection: "ledger_orders",
+    id: "keep-order",
+  }), order)
+  assert.deepEqual(await database.readOne({
+    collection: "ledger_executions",
+    id: "keep-execution",
+  }), {
+    id: "keep-execution",
+    tradeId: "500",
+    amount: "1.25",
+  })
+})
+
+
+it("upserts historical order snapshots idempotently and merges later execution progress", async () => {
+  const database = createFakeDatabase()
+  const repositories = createLedgerHistoryRepositories({ database })
+  const initial = createHistoryRecord()
+  const created = await repositories.orderRepository.upsertHistorical(initial)
+  const duplicate = await repositories.orderRepository.upsertHistorical(initial)
+  const updated = await repositories.orderRepository.upsertHistorical(createHistoryRecord({
+    status: "PARTIALLY_FILLED",
+    executedQuantity: "0.25",
+    remainingQuantity: "0.75",
+    eventId: "event-2",
+    eventTimestamp: "2026-11-30T10:01:00.000Z",
+  }))
+
+  assert.deepEqual(created, initial)
+  assert.deepEqual(duplicate, initial, "A duplicate source event must remain idempotent.")
+  assert.equal(updated.status, "PARTIALLY_FILLED")
+  assert.equal(updated.executedQuantity, "0.25")
+})
+
+it("rejects invalid historical records, immutable conflicts and disappeared order records", async () => {
+  const database = createFakeDatabase()
+  const repositories = createLedgerHistoryRepositories({ database })
+  await assert.rejects(
+    repositories.orderRepository.upsertHistorical({ id: " " }),
+    /stable record ID/,
+  )
+
+  const initial = createHistoryRecord()
+  await repositories.orderRepository.upsertHistorical(initial)
+  await assert.rejects(
+    repositories.orderRepository.upsertHistorical(createHistoryRecord({
+      side: "SELL",
+      eventId: "event-conflict",
+    })),
+    (error) => error.code === "HARVESTER_ORDER_HISTORY_IDENTITY_CONFLICT",
+  )
+
+  const disappearingDatabase = createFakeDatabase()
+  const disappearingRepositories = createLedgerHistoryRepositories({
+    database: disappearingDatabase,
+  })
+  await disappearingRepositories.orderRepository.upsertHistorical(initial)
+  disappearingDatabase.update = async () => null
+  await assert.rejects(
+    disappearingRepositories.orderRepository.upsertHistorical(createHistoryRecord({
+      status: "PARTIALLY_FILLED",
+      executedQuantity: "0.25",
+      remainingQuantity: "0.75",
+      eventId: "event-3",
+    })),
+    (error) => error.code === "HARVESTER_ORDER_HISTORY_IDENTITY_CONFLICT",
+  )
+})
+
+it("recovers a concurrent historical-order create and rethrows unrelated or unresolved conflicts", async () => {
+  const record = createHistoryRecord()
+  const concurrentDatabase = createFakeDatabase()
+  const create = concurrentDatabase.create.bind(concurrentDatabase)
+  concurrentDatabase.create = async (input) => {
+    await create(input)
+    const error = new Error("concurrent create")
+    error.code = "DB_RECORD_CONFLICT"
+    throw error
+  }
+  const concurrentRepositories = createLedgerHistoryRepositories({
+    database: concurrentDatabase,
+  })
+  assert.deepEqual(await concurrentRepositories.orderRepository.upsertHistorical(record), record)
+
+  const unresolvedDatabase = createFakeDatabase()
+  unresolvedDatabase.create = async () => {
+    const error = new Error("unresolved conflict")
+    error.code = "DB_RECORD_CONFLICT"
+    throw error
+  }
+  const unresolvedRepositories = createLedgerHistoryRepositories({
+    database: unresolvedDatabase,
+  })
+  await assert.rejects(
+    unresolvedRepositories.orderRepository.upsertHistorical(record),
+    /unresolved conflict/,
+  )
+
+  const failedDatabase = createFakeDatabase()
+  failedDatabase.create = async () => {
+    throw new Error("database unavailable")
+  }
+  const failedRepositories = createLedgerHistoryRepositories({
+    database: failedDatabase,
+  })
+  await assert.rejects(
+    failedRepositories.orderRepository.upsertHistorical(record),
+    /database unavailable/,
+  )
+})
+
+it("returns null for absent order matches and pending orders and validates repository identity", async () => {
+  const database = createFakeDatabase()
+  const repositories = createLedgerHistoryRepositories({ database })
+  assert.equal(await repositories.orderRepository.findByExchangeOrderIdentity({
+    providerIdentity,
+    environment: "testnet",
+    marketId: "binance:DOGEUSDT",
+    brokerOrderId: "missing",
+  }), null)
+  assert.equal(await repositories.orderRepository.getOldestPendingOrderId({
+    providerIdentity,
+    environment: "testnet",
+    symbol: "DOGEUSDT",
+  }), null)
+  await assert.rejects(
+    repositories.orderRepository.findByExchangeOrderIdentity({
+      providerIdentity: {
+        ...providerIdentity,
+        accountId: "",
+      },
+      environment: "testnet",
+      marketId: "binance:DOGEUSDT",
+      brokerOrderId: "100",
+    }),
+    /accountId must be a non-empty string/,
+  )
+  await assert.rejects(
+    repositories.orderRepository.getOldestPendingOrderId({
+      providerIdentity,
+      environment: "paper",
+      symbol: "DOGEUSDT",
+    }),
+    /environment must be testnet or live/,
+  )
+  await assert.rejects(
+    repositories.orderRepository.findByExchangeOrderIdentity({
+      providerIdentity,
+      environment: "testnet",
+      marketId: "",
+      brokerOrderId: "100",
+    }),
+    /marketId must be a non-empty string/,
+  )
+  await assert.rejects(
+    repositories.orderRepository.findByExchangeOrderIdentity({
+      providerIdentity,
+      environment: "testnet",
+      marketId: "binance:DOGEUSDT",
+      brokerOrderId: "",
+    }),
+    /brokerOrderId must be a non-empty string/,
+  )
+})
+
+it("validates cursor values, timestamps, reconciliation versions and database capabilities", async () => {
+  const database = createFakeDatabase()
+  const repositories = createLedgerHistoryRepositories({ database })
+  const cursorInput = {
+    providerIdentity,
+    environment: "testnet",
+    symbol: "DOGEUSDT",
+    updatedAt: "2026-11-30T10:00:00.000Z",
+  }
+  await assert.rejects(
+    repositories.cursorRepository.saveOrderCursor({
+      ...cursorInput,
+      lastOrderId: "not-numeric",
+    }),
+    /decimal digits/,
+  )
+  await assert.rejects(
+    repositories.cursorRepository.saveOrderCursor({
+      ...cursorInput,
+      lastOrderId: null,
+    }),
+    /cannot be null/,
+  )
+  await assert.rejects(
+    repositories.cursorRepository.saveTradeCursor({
+      ...cursorInput,
+      lastTradeId: "1",
+      lastExecutedAt: -1,
+    }),
+    /non-negative safe integer/,
+  )
+  await assert.rejects(
+    repositories.cursorRepository.saveOrderCursor({
+      ...cursorInput,
+      lastOrderId: "1",
+      updatedAt: "not-a-date",
+    }),
+    /canonical UTC ISO-8601/,
+  )
+  await assert.rejects(
+    repositories.cursorRepository.markHistoryReconciled({
+      ...cursorInput,
+      version: 0,
+    }),
+    /positive safe integer/,
+  )
+  assert.throws(
+    () => createLedgerHistoryRepositories({ database: {} }),
+    /provider-neutral database CRUD/,
+  )
+})
+
+it("creates and marks an empty history cursor and fails if its checkpoint disappears", async () => {
+  const database = createFakeDatabase()
+  const repositories = createLedgerHistoryRepositories({ database })
+  const cursorInput = {
+    providerIdentity,
+    environment: "testnet",
+    symbol: "DOGEUSDT",
+    updatedAt: "2026-11-30T10:00:00.000Z",
+  }
+  await repositories.cursorRepository.beginHistoryReconciliation(cursorInput)
+  assert.deepEqual(await repositories.cursorRepository.get(cursorInput), {
+    lastOrderId: null,
+    lastTradeId: null,
+    lastExecutedAt: null,
+    reconciliationVersion: 0,
+  })
+  await repositories.cursorRepository.markHistoryReconciled({
+    ...cursorInput,
+    version: 1,
+  })
+  assert.equal((await repositories.cursorRepository.get(cursorInput)).reconciliationVersion, 1)
+
+  const disappearingDatabase = createFakeDatabase()
+  const disappearingRepositories = createLedgerHistoryRepositories({
+    database: disappearingDatabase,
+  })
+  await disappearingRepositories.cursorRepository.beginHistoryReconciliation(cursorInput)
+  disappearingDatabase.update = async () => null
+  await assert.rejects(
+    disappearingRepositories.cursorRepository.beginHistoryReconciliation(cursorInput),
+    /checkpoint disappeared while starting reconciliation/,
+  )
+})
+
+it("merges concurrent cursor creation without moving order or trade checkpoints backwards", async () => {
+  const cursorInput = {
+    providerIdentity,
+    environment: "testnet",
+    symbol: "DOGEUSDT",
+    updatedAt: "2026-11-30T10:00:00.000Z",
+  }
+  const database = createFakeDatabase()
+  const create = database.create.bind(database)
+  database.create = async ({ collection, record }) => {
+    if (collection === "ledger_history_sync_cursors") {
+      await create({
+        collection,
+        record: {
+          ...record,
+          lastOrderId: "20",
+          lastTradeId: "8",
+          lastExecutedAt: 1_800_000_000_000,
+        },
+      })
+      const error = new Error("concurrent cursor create")
+      error.code = "DB_RECORD_CONFLICT"
+      throw error
+    }
+    return create({
+      collection,
+      record,
+    })
+  }
+  const repositories = createLedgerHistoryRepositories({ database })
+  await repositories.cursorRepository.saveOrderCursor({
+    ...cursorInput,
+    lastOrderId: "10",
+  })
+  assert.deepEqual(await repositories.cursorRepository.get(cursorInput), {
+    lastOrderId: "20",
+    lastTradeId: "8",
+    lastExecutedAt: 1_800_000_000_000,
+    reconciliationVersion: null,
+  })
+})
+
+it("preserves a concurrent order checkpoint when completing reconciliation", async () => {
+  const cursorInput = {
+    providerIdentity,
+    environment: "testnet",
+    symbol: "DOGEUSDT",
+    updatedAt: "2026-11-30T10:00:00.000Z",
+  }
+  const database = createFakeDatabase()
+  const create = database.create.bind(database)
+  database.create = async ({ collection, record }) => {
+    if (collection === "ledger_history_sync_cursors") {
+      await create({
+        collection,
+        record: {
+          ...record,
+          lastOrderId: "20",
+          lastTradeId: "8",
+          lastExecutedAt: 1_800_000_000_000,
+          reconciliationVersion: 0,
+        },
+      })
+      const error = new Error("concurrent reconciliation marker create")
+      error.code = "DB_RECORD_CONFLICT"
+      throw error
+    }
+    return create({
+      collection,
+      record,
+    })
+  }
+  const repositories = createLedgerHistoryRepositories({ database })
+  await repositories.cursorRepository.markHistoryReconciled({
+    ...cursorInput,
+    version: 1,
+  })
+
+  assert.deepEqual(await repositories.cursorRepository.get(cursorInput), {
+    lastOrderId: "20",
+    lastTradeId: "8",
+    lastExecutedAt: 1_800_000_000_000,
+    reconciliationVersion: 1,
+  }, "Completing reconciliation must never erase a checkpoint written by a concurrent sync.")
 })

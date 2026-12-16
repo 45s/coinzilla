@@ -21,6 +21,8 @@ it("validates all application-owned Ledger repository contracts", () => {
     get() {},
     saveOrderCursor() {},
     saveTradeCursor() {},
+    beginHistoryReconciliation() {},
+    markHistoryReconciled() {},
   }
   assert.equal(assertLedgerExecutionRepository({ repository: executionRepository }), executionRepository)
   assert.equal(assertLedgerExecutionQueryRepository({ repository: executionRepository }), executionRepository)

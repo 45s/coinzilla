@@ -62,7 +62,8 @@
     "src/shared/domain/orders/strategy-submission-ownership.js",
     "src/shared/domain/",
     "src/ledger/use-cases/",
-    "src/ledger/infrastructure/logging/"
+    "src/ledger/infrastructure/logging/",
+    "src/ledger/infrastructure/ledger-history-repositories.js"
   ],
   "behaviors": [
     {
@@ -5173,7 +5174,9 @@
         "src/use-cases/synchronize-account-history/sync-acc-history.js",
         "src/use-cases/synchronize-account-history/sync-orders.js",
         "src/use-cases/synchronize-account-history/sync-fills.js",
-        "src/use-cases/synchronize-account-history/helpers/create-history-diagnostics.js"
+        "src/use-cases/synchronize-account-history/helpers/create-history-diagnostics.js",
+        "src/ledger/infrastructure/ledger-history-repositories.js",
+        "src/use-cases/synchronize-account-history/helpers/validate-input.js"
       ],
       "tests": [
         {
@@ -5240,6 +5243,31 @@
           "path": "src/infrastructure/http/start-trading-history-api.test.js",
           "name": "automatically synchronizes MongoDB Ledger history during API startup and shares the account guard with manual sync",
           "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "reconciles an existing legacy Ledger non-destructively from the oldest available order history",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "reconciles executions by re-reading the saved order anchor instead of skipping to the next trade ID",
+          "kind": "integration"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "marks a completed non-destructive history backfill without changing its order anchor",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "restarts only legacy cursor metadata for a full backfill and preserves Ledger business records",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "fails closed when the saved ORDER_ID anchor is absent from broker history",
+          "kind": "failure"
         }
       ]
     },
@@ -8944,6 +8972,24 @@
     },
     {
       "path": "src/use-cases/synchronize-account-history/helpers/create-history-diagnostics.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-history-repositories.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/synchronize-account-history/helpers/validate-input.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

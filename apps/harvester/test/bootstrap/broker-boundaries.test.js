@@ -40,6 +40,8 @@ function createStartupHistoryPersistence({ persistedOrders, persistedFills }) {
       }),
       saveOrderCursor: async () => {},
       saveTradeCursor: async () => {},
+      beginHistoryReconciliation: async () => {},
+      markHistoryReconciled: async () => {},
     },
   }
 }
@@ -255,8 +257,8 @@ test("synchronizes configured Binance history before activating the trading engi
     const fillHistoryIndex = calls.indexOf("history:fills:BTCUSDT:0")
     const marketDataIndex = calls.indexOf("subscribe:BTCUSDT")
     assert.ok(orderHistoryIndex >= 0, "Startup must query canonical order history for the configured execution market.")
-    assert.ok(fillHistoryIndex > orderHistoryIndex, "Startup must query trade history after loading the market's order identities.")
-    assert.ok(fillHistoryIndex < marketDataIndex, "Startup history synchronization must finish before market-data activation.")
+    assert.equal(fillHistoryIndex, -1, "An empty order history must not trigger an unscoped fill-history request.")
+    assert.ok(orderHistoryIndex < marketDataIndex, "Startup order-history synchronization must finish before market-data activation.")
     assert.equal(runtime.tradingEnabled, true, "A read-only history scan must not change trading enablement.")
     assert.equal(persistedOrders.length, 0, "An empty exchange history must not fabricate orders.")
     assert.equal(persistedFills.length, 0, "An empty exchange history must not fabricate fills.")
