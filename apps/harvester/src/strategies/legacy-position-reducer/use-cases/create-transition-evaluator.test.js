@@ -467,3 +467,162 @@ test("does not emit LPR warning traces when tracing is disabled", async () => {
     }
   }
 })
+
+
+test("reports invalid transition inputs and snapshots without submitting orders", async () => {
+  const invalidInputs = [
+    { symbol: "", marketPrice, marketMetadata, pairConfig: { minProfit: "0" } },
+    { symbol: marketPrice.symbol, marketPrice: null, marketMetadata, pairConfig: { minProfit: "0" } },
+    { symbol: marketPrice.symbol, marketPrice: { ...marketPrice, price: "0" }, marketMetadata, pairConfig: { minProfit: "0" } },
+    { symbol: marketPrice.symbol, marketPrice, marketMetadata: {}, pairConfig: { minProfit: "0" } },
+    { symbol: marketPrice.symbol, marketPrice, marketMetadata, pairConfig: [] },
+  ]
+  for (const input of invalidInputs) {
+    let submitted = false
+    const evaluate = createEvaluator({
+      onSubmit: () => {
+        submitted = true
+      },
+    })
+    const result = await evaluate(input)
+    assert.equal(result.ok, false)
+    assert.equal(submitted, false)
+  }
+
+  const invalidSnapshots = [
+    null,
+    { ...snapshot, activeOrders: undefined },
+    { ...snapshot, strategyStopped: undefined },
+  ]
+  for (const state of invalidSnapshots) {
+    const evaluate = createEvaluator({ state })
+    const result = await evaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+    assert.equal(result.ok, false)
+  }
+})
+
+test("fails closed when recovery inventory or normalized SELL price filters are invalid", async () => {
+  const invalidInventoryEvaluator = createEvaluator({
+    state: {
+      ...snapshot,
+      recoveryPosition: { quantity: "not-a-decimal" },
+    },
+  })
+  const invalidInventoryResult = await invalidInventoryEvaluator({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(invalidInventoryResult.ok, false)
+
+  const invalidFilterMetadata = {
+    ...marketMetadata,
+    tradingRules: { constraints: [] },
+  }
+  const invalidFilterEvaluator = createEvaluator()
+  const invalidFilterResult = await invalidFilterEvaluator({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata: invalidFilterMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(invalidFilterResult.ok, false)
+})
+
+test("does not submit when authorization denies or returns an invalid result", async () => {
+  for (const authorization of [
+    { ok: true, data: { allowed: false } },
+    { unexpected: true },
+  ]) {
+    let submitCalls = 0
+    const evaluate = createLegacyPositionReducerTransitionEvaluator({
+      getSnapshot: async () => snapshot,
+      authorizeAction: async () => authorization,
+      evaluateSellDecision: () => createSellDecision(),
+      evaluateBuyDecision: () => createBuyDecision({ outcome: "WAIT" }),
+      submitOrder: async () => {
+        submitCalls += 1
+        return { ok: true, data: { submitted: true } }
+      },
+    })
+    const result = await evaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+    assert.equal(submitCalls, 0)
+    if (authorization.ok === true) {
+      assert.equal(result.data.allowed, false)
+    } else {
+      assert.equal(result.ok, false)
+      assert.match(result.errors[0].message, /authorization returned an invalid result/)
+    }
+  }
+})
+
+test("reports incomplete policy actions and failed snapshot reads without placing orders", async () => {
+  const invalidSellIntent = createLegacyPositionReducerTransitionEvaluator({
+    getSnapshot: async () => snapshot,
+    evaluateSellDecision: () => ({
+      decision: { outcome: "SUBMIT" },
+      orderIntent: { side: "BUY", plan: {} },
+    }),
+    submitOrder: async () => {
+      throw new Error("incomplete SELL intent must not be submitted")
+    },
+  })
+  const invalidSellResult = await invalidSellIntent({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(invalidSellResult.ok, false)
+  assert.match(invalidSellResult.errors[0].message, /incomplete order intent/)
+
+  const invalidBuyAction = createLegacyPositionReducerTransitionEvaluator({
+    getSnapshot: async () => ({
+      ...snapshot,
+      sellAdmissionBlocked: true,
+    }),
+    evaluateBuyDecision: () => ({
+      decision: { outcome: "SUBMIT" },
+      action: { side: "SELL" },
+    }),
+    submitOrder: async () => {
+      throw new Error("incomplete BUY action must not be submitted")
+    },
+  })
+  const invalidBuyResult = await invalidBuyAction({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(invalidBuyResult.ok, false)
+  assert.match(invalidBuyResult.errors[0].message, /incomplete order action/)
+
+  const failedSnapshot = createLegacyPositionReducerTransitionEvaluator({
+    getSnapshot: async () => {
+      throw new Error("snapshot read failed")
+    },
+    submitOrder: async () => {
+      throw new Error("snapshot failure must not submit")
+    },
+  })
+  const failedSnapshotResult = await failedSnapshot({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(failedSnapshotResult.ok, false)
+  assert.match(failedSnapshotResult.errors[0].message, /snapshot read failed/)
+})

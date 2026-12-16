@@ -45,7 +45,10 @@ function validateLegacyPositionReducerAction({ action } = {}) {
   })
 }
 
-function traceUnresolvedSubmissionRequest({ logger, input }) {
+function traceUnresolvedSubmissionRequest({
+    logger,
+    input,
+  }) {
   traceLprOrder({
     logger,
     stage: "unresolved_stop.request",
@@ -74,7 +77,10 @@ async function persistUnresolvedSubmission({ onUnresolvedSubmission, input, logg
   }
 }
 
-function assertDurableUnresolvedSubmission({ result, input }) {
+function assertDurableUnresolvedSubmission({
+    result,
+    input,
+  }) {
   if (result?.ok === true && result.data?.durable === true) {
     return
   }

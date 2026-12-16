@@ -88,3 +88,72 @@ test("dispatches historical RS-owned order events through the canonical LPR life
   assert.equal(result.data.terminalFillHistoryReconciled, false)
 })
 
+
+test("emits visible LPR order-event ownership diagnostics when tracing is enabled", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const order = makeOrder()
+    const result = await handleLegacyPositionReducerOrderStatus({
+      dependencies: {
+        logger: { warn: (event) => warnings.push(event) },
+        state: {
+          registry: {
+            getOwnership: () => ({ strategyId: "CG_conservative" }),
+          },
+        },
+        pause: async () => {
+          throw new Error("non-LPR events must not pause this workflow")
+        },
+      },
+      order,
+      symbol: "ADAUSDT",
+    })
+
+    assert.equal(result, null)
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE order_event.received"))
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE order_event.ownership_resolved"))
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE order_event.ignored_non_lpr_order"))
+    assert.equal(warnings[0].order.clientOrderId, order.clientOrderId)
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
+})
+
+test("pauses and returns before later handlers for an unreconciled terminal LPR SELL", async () => {
+  const order = {
+    ...makeOrder(),
+    side: "SELL",
+    status: "FILLED",
+  }
+  let pauseInput
+  const result = await handleLegacyPositionReducerOrderStatus({
+    dependencies: {
+      state: {
+        registry: {
+          getOwnership: () => ({
+            strategyId: "legacy-position-reducer",
+            positionId: "position-1",
+            cycleId: "cycle-1",
+          }),
+          getActiveOrders: () => [],
+        },
+        reconciledTerminalOrderClientIds: new Set(),
+      },
+      pause: async (input) => {
+        pauseInput = input
+      },
+    },
+    order,
+    symbol: "ADAUSDT",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(pauseInput.reason, "RS_TERMINAL_SELL_RECONCILIATION_MISSING")
+  assert.equal(result.stage, "RS_TERMINAL_SELL_RECONCILIATION")
+})
