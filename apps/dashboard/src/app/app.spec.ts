@@ -1,9 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppComponent } from './app';
+import { HarvesterAvailabilityService } from './harvester-availability.service';
 import { readSavedDashboardTheme } from './app-model';
 
 class BotsTestWebSocket extends EventTarget {
@@ -94,7 +96,10 @@ describe('AppComponent', () => {
     vi.stubGlobal('WebSocket', BotsTestWebSocket as unknown as typeof WebSocket);
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(), provideHttpClientTesting(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -165,7 +170,10 @@ describe('AppComponent', () => {
   it('navigates to real-record Orders, Fills and Commissions pages', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
