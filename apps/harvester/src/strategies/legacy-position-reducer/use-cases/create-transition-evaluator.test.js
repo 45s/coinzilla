@@ -64,8 +64,7 @@ const snapshot = Object.freeze({
   lastBuyPrice: "10",
 })
 
-function createSellDecision({ price = "12",
-    outcome = "SUBMIT" } = {}) {
+function createSellDecision({ price = "12", outcome = "SUBMIT" } = {}) {
   return Object.freeze({
     stopState,
     decision: Object.freeze({
@@ -113,10 +112,8 @@ function createEvaluator({
   sellDecision = createSellDecision(),
   buyDecision = createBuyDecision(),
   onSubmit = () => undefined,
-  logger,
 } = {}) {
   return createLegacyPositionReducerTransitionEvaluator({
-    logger,
     getSnapshot: async () => state,
     evaluateSellDecision: () => sellDecision,
     evaluateBuyDecision: () => buyDecision,
@@ -150,15 +147,12 @@ test("submits one owned SELL at the higher market price while preserving the pro
     pairConfig: { minProfit: "0" },
   })
 
-  assert.equal(result.ok,
-    true)
+  assert.equal(result.ok, true)
   assert.equal(submitted.action.side, "SELL")
   assert.equal(submitted.action.purpose, "RECOVERY_SELL")
   assert.equal(submitted.action.strategyId, "legacy-position-reducer")
-  assert.equal(submitted.action.positionId,
-    cycleState.positionId)
-  assert.equal(submitted.action.cycleId,
-    cycleState.cycleId)
+  assert.equal(submitted.action.positionId, cycleState.positionId)
+  assert.equal(submitted.action.cycleId, cycleState.cycleId)
   assert.equal(submitted.action.price, "12.3")
   assert.equal(submitted.action.plan.price, "12")
   assert.equal(submitted.action.quantity, "1")
@@ -182,17 +176,14 @@ test("submits the profitable recovery SELL limit immediately while the market is
     pairConfig: { minProfit: "0" },
   })
 
-  assert.equal(result.ok,
-    true,
+  assert.equal(result.ok, true,
     "An eligible profitable SELL must be submitted even when the current market is below its limit target.")
   assert.equal(submitted.action.side, "SELL",
     "A market below the profitable target must not fall through to another BUY.")
   assert.equal(submitted.action.purpose, "RECOVERY_SELL")
   assert.equal(submitted.action.strategyId, "legacy-position-reducer")
-  assert.equal(submitted.action.positionId,
-    cycleState.positionId)
-  assert.equal(submitted.action.cycleId,
-    cycleState.cycleId)
+  assert.equal(submitted.action.positionId, cycleState.positionId)
+  assert.equal(submitted.action.cycleId, cycleState.cycleId)
   assert.equal(submitted.action.price, "12.4",
     "The resting SELL limit must use the profitable plan price, not the lower market price.")
   assert.equal(submitted.action.plan.price, "12.4",
@@ -231,8 +222,7 @@ test("does not evaluate SELL before the first recovery Position exists", async (
     pairConfig: { minProfit: "0" },
   })
 
-  assert.equal(result.ok,
-    true)
+  assert.equal(result.ok, true)
   assert.equal(sellEvaluations, 0)
   assert.equal(submitted.action.side, "BUY")
 })
@@ -276,8 +266,7 @@ test("allows an eligible first SELL while the LPR STOP blocks new BUY spending",
     pairConfig: { minProfit: "0" },
   })
 
-  assert.equal(result.ok,
-    true,
+  assert.equal(result.ok, true,
     "The transition must return a successful result when the eligible SELL is submitted under account STOP.")
   assert.equal(submitted.action.side, "SELL",
     "A latched STOP must not prevent an otherwise eligible first recovery SELL.")
@@ -315,8 +304,7 @@ test("does not submit a BUY after the SELL policy latches STOP", async () => {
   })
 
   assert.equal(result.decision.reasonCode, "RS_STOPPED")
-  assert.equal(submitted,
-    false)
+  assert.equal(submitted, false)
 })
 
 test("submits eligible recovery SELL coverage while the owned BUY remains partially filled", async () => {
@@ -363,8 +351,7 @@ test("submits eligible recovery SELL coverage while the owned BUY remains partia
     pairConfig: { minProfit: "0" },
   })
 
-  assert.equal(result.ok,
-    true)
+  assert.equal(result.ok, true)
   assert.equal(sellEvaluations, 1)
   assert.equal(submitted.action.side, "SELL")
   assert.equal(submitted.action.quantity, "1")
@@ -415,51 +402,6 @@ test("does not evaluate a first recovery SELL while STOP persistence is unverifi
     "The transition must wait while the STOP durability boundary is unresolved.")
   assert.equal(sellEvaluations, 0,
     "The SELL policy must not run before the STOP fact is durably acknowledged.")
-  assert.equal(submitted,
-    false,
+  assert.equal(submitted, false,
     "No order may be submitted while STOP persistence is unverified.")
-})
-
-
-test("emits transition input, snapshot, decision and submission warning traces only when enabled", async () => {
-  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
-  const warnings = []
-  const logger = {
-    warn: (event) => warnings.push(event),
-  }
-  try {
-    delete process.env.DEBUG_LPR_SELL_ORDER
-    const disabledEvaluate = createEvaluator({ logger })
-    await disabledEvaluate({
-      symbol: marketPrice.symbol,
-      marketPrice,
-      marketMetadata,
-      pairConfig: { minProfit: "0" },
-    })
-    assert.equal(warnings.length, 0,
-      "LPR diagnostic warnings must remain silent unless the explicit environment flag is enabled.")
-
-    process.env.DEBUG_LPR_SELL_ORDER = "enabled"
-    const enabledEvaluate = createEvaluator({ logger })
-    await enabledEvaluate({
-      symbol: marketPrice.symbol,
-      marketPrice,
-      marketMetadata,
-      pairConfig: { minProfit: "0" },
-    })
-    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE transition.start"),
-      "Enabled tracing must record the transition input boundary.")
-    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE snapshot.output"),
-      "Enabled tracing must record the authoritative snapshot and eligibility gates.")
-    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE sell_decision.output"),
-      "Enabled tracing must record the SELL policy output.")
-    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE submission.result"),
-      "Enabled tracing must record the submitter result.")
-  } finally {
-    if (previousFlag === undefined) {
-      delete process.env.DEBUG_LPR_SELL_ORDER
-    } else {
-      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
-    }
-  }
 })
