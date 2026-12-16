@@ -90,7 +90,10 @@ async function cancelActiveLegacyPositionReducerSell({ dependencies, order, symb
       stage: "sell_cancel_reconcile.error",
       symbol,
       clientOrderId: order.clientOrderId,
-      error: { name: error?.name, code: error?.code },
+      error: {
+        name: error?.name,
+        code: error?.code,
+      },
     })
     throw error
   }
@@ -580,7 +583,10 @@ async function getLegacyPositionReducerSellPlanForPreview({ dependencies, state,
       dependencies,
       stage: "sell_plan.error",
       symbol,
-      error: { name: cause?.name, code: cause?.code },
+      error: {
+        name: cause?.name,
+        code: cause?.code,
+      },
     })
     return createLegacyPositionReducerSellPlanPreviewFailure({
       symbol,
@@ -804,7 +810,10 @@ async function reconcileBuyFillActiveSell({ dependencies, order, symbol }) {
       stage: "active_sell_validation.error",
       symbol,
       order,
-      error: { name: error?.name, code: error?.code },
+      error: {
+        name: error?.name,
+        code: error?.code,
+      },
     })
     throw error
   }
@@ -836,7 +845,10 @@ async function reconcileBuyFillActiveSell({ dependencies, order, symbol }) {
       stage: "active_sell_reconciliation.error",
       symbol,
       order,
-      error: { name: error?.name, code: error?.code },
+      error: {
+        name: error?.name,
+        code: error?.code,
+      },
     })
     throw error
   }

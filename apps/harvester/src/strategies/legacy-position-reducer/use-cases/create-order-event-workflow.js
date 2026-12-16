@@ -85,6 +85,14 @@ async function handleDeferredSellRecalculationEvent({ dependencies, order, symbo
   return result
 }
 
+function createLegacyPositionReducerOrderEventDependencies({ dependencies }) {
+  return {
+    ...dependencies,
+    getLegacyPositionReducerSellPlan:
+      dependencies.getLegacyPositionReducerSellPlan ?? dependencies.getStrategySellPlan,
+  }
+}
+
 async function handleOwnedLegacyPositionReducerOrderEvent({
   state,
   pause,
@@ -130,11 +138,9 @@ export async function handleLegacyPositionReducerOrderStatus({
     stage: "received",
     recoveryMode: recoveryMode === true,
   })
-  const eventDependencies = {
-    ...dependencies,
-    getLegacyPositionReducerSellPlan:
-      dependencies.getLegacyPositionReducerSellPlan ?? dependencies.getStrategySellPlan,
-  }
+  const eventDependencies = createLegacyPositionReducerOrderEventDependencies({
+    dependencies,
+  })
   const ownership = state.registry.getOwnership?.({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,

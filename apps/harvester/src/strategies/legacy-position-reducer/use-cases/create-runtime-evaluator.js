@@ -235,6 +235,44 @@ function createRuntimeSkipResult({ logger, symbol, reason, marketPrice }) {
   })
 }
 
+async function getRuntimeMarketMetadataResult({
+  symbol,
+  getLegacyPositionReducerMarketMetadata,
+  logger,
+}) {
+  let marketMetadata
+  try {
+    marketMetadata = await getLegacyPositionReducerMarketMetadata({ symbol })
+  } catch (error) {
+    traceLprOrder({
+      logger,
+      event: {
+        message: "LPR_ORDER_TRACE runtime.market_metadata.error",
+        symbol,
+        error: {
+          name: error?.name,
+          code: error?.code,
+        },
+      },
+    })
+    return toResult({ error })
+  }
+  if (!marketMetadata) {
+    traceLprOrder({
+      logger,
+      event: {
+        message: "LPR_ORDER_TRACE runtime.failed",
+        symbol,
+        reason: "MARKET_METADATA_UNAVAILABLE",
+      },
+    })
+    return toResult({
+      error: new TypeError(`Legacy Position Reducer market metadata is unavailable for ${symbol}`),
+    })
+  }
+  return toResult({ data: marketMetadata })
+}
+
 async function resolveLegacyPositionReducerRuntimeContext({
   input,
   legacyPositionReducerPairs,
@@ -261,39 +299,20 @@ async function resolveLegacyPositionReducerRuntimeContext({
       marketPrice,
     })
   }
-  let marketMetadata
-  try {
-    marketMetadata = await getLegacyPositionReducerMarketMetadata({ symbol })
-  } catch (error) {
-    traceLprOrder({
-      logger,
-      event: {
-        message: "LPR_ORDER_TRACE runtime.market_metadata.error",
-        symbol,
-        error: { name: error?.name, code: error?.code },
-      },
-    })
-    return toResult({ error })
-  }
-  if (!marketMetadata) {
-    traceLprOrder({
-      logger,
-      event: {
-        message: "LPR_ORDER_TRACE runtime.failed",
-        symbol,
-        reason: "MARKET_METADATA_UNAVAILABLE",
-      },
-    })
-    return toResult({
-      error: new TypeError(`Legacy Position Reducer market metadata is unavailable for ${symbol}`),
-    })
+  const metadataResult = await getRuntimeMarketMetadataResult({
+    symbol,
+    getLegacyPositionReducerMarketMetadata,
+    logger,
+  })
+  if (metadataResult?.ok !== true) {
+    return metadataResult
   }
   return toResult({
     data: {
       symbol,
       marketPrice,
       pairConfig,
-      marketMetadata,
+      marketMetadata: metadataResult.data,
     },
   })
 }

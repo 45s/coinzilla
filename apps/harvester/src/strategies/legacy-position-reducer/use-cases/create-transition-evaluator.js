@@ -288,6 +288,16 @@ function createSellActionFromDecision({ sellDecision, snapshot, input }) {
   })
 }
 
+function handleBlockedSellDecision({ logger, input, sellDecision }) {
+  logger?.warn?.({
+    message: "LPR_ORDER_TRACE sell_decision.blocked",
+    symbol: input.symbol,
+    reason: sellDecision.decision?.reasonCode ??
+      sellDecision.decision?.explanation ?? "NO_SUBMIT_DECISION",
+  })
+  return sellDecision.decision?.outcome === "SUBMIT" ? undefined : sellDecision
+}
+
 async function evaluateLegacyPositionReducerSellTransition({
   logger,
   input,
@@ -321,13 +331,11 @@ async function evaluateLegacyPositionReducerSellTransition({
     input,
   })
   if (!action) {
-    logger?.warn?.({
-      message: "LPR_ORDER_TRACE sell_decision.blocked",
-      symbol: input.symbol,
-      reason: sellDecision.decision?.reasonCode ??
-        sellDecision.decision?.explanation ?? "NO_SUBMIT_DECISION",
+    return handleBlockedSellDecision({
+      logger,
+      input,
+      sellDecision,
     })
-    return sellDecision.decision?.outcome === "SUBMIT" ? undefined : sellDecision
   }
   logger?.warn?.({
     message: "LPR_ORDER_TRACE sell_action.created",
@@ -434,7 +442,10 @@ async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
     sellEligibility,
     gates: createTransitionSnapshotDiagnostic({ snapshot }),
   })
-  return { snapshot, sellEligibility }
+  return {
+    snapshot,
+    sellEligibility,
+  }
 }
 
 async function evaluateTransitionSnapshot(options) {

@@ -886,10 +886,18 @@ async function invokeBrokerOrder({ context, candidate }) {
     const brokerResult = await context.broker.placeOrder({
       order: orderIntent,
     })
-    traceBrokerPlacementResponse({ context, candidate, brokerResult })
+    traceBrokerPlacementResponse({
+      context,
+      candidate,
+      brokerResult,
+    })
     return { brokerResult }
   } catch (error) {
-    traceBrokerPlacementException({ context, candidate, error })
+    traceBrokerPlacementException({
+      context,
+      candidate,
+      error,
+    })
     return { error }
   }
 }
