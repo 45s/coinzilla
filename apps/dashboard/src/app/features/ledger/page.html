@@ -203,21 +203,21 @@
                     </td>
                     <td>{{ formatBroker(summary.providerType) }}</td>
                     @if (summary.accountingStatus === 'available') {
-                      <td class="numeric">
+                      <td class="numeric metric-quantity">
                         {{ formatMoney(summary.totalBoughtQuantity, summary.baseAssetCode) }}
-                        <small>{{ formatMoney(summary.totalBoughtValue, summary.quoteAssetCode) }}</small>
+                        <small class="metric-cost">{{ formatMoney(summary.totalBoughtValue, summary.quoteAssetCode) }}</small>
                       </td>
-                      <td class="numeric">{{ formatMoney(summary.averageBuyPrice, summary.quoteAssetCode) }}</td>
-                      <td class="numeric">
+                      <td class="numeric metric-cost">{{ formatMoney(summary.averageBuyPrice, summary.quoteAssetCode) }}</td>
+                      <td class="numeric metric-quantity">
                         {{ formatMoney(summary.totalSoldQuantity, summary.baseAssetCode) }}
-                        <small>{{ formatMoney(summary.totalSoldValue, summary.quoteAssetCode) }}</small>
+                        <small class="metric-cost">{{ formatMoney(summary.totalSoldValue, summary.quoteAssetCode) }}</small>
                       </td>
-                      <td class="numeric">{{ formatMoney(summary.averageSellPrice, summary.quoteAssetCode) }}</td>
+                      <td class="numeric metric-cost">{{ formatMoney(summary.averageSellPrice, summary.quoteAssetCode) }}</td>
                       <td class="numeric" [class.positive]="summary.realizedProfitLoss.startsWith('-') === false" [class.negative]="summary.realizedProfitLoss.startsWith('-')">
                         {{ formatMoney(summary.realizedProfitLoss, summary.quoteAssetCode) }}
                       </td>
-                      <td class="numeric">{{ formatMoney(summary.remainingQuantity, summary.baseAssetCode) }}</td>
-                      <td class="numeric">{{ formatMoney(summary.remainingCostBasis, summary.quoteAssetCode) }}</td>
+                      <td class="numeric metric-quantity">{{ formatMoney(summary.remainingQuantity, summary.baseAssetCode) }}</td>
+                      <td class="numeric metric-cost">{{ formatMoney(summary.remainingCostBasis, summary.quoteAssetCode) }}</td>
                       <td><span class="status-tag">Available</span></td>
                     } @else {
                       <td colspan="7" class="unavailable-cell">Accounting unavailable · {{ summary.errorCode }}</td>
@@ -263,11 +263,11 @@
                       <small>{{ formatEnvironment(position.environment) }} · {{ position.providerInstanceId }} · {{ position.accountId }}</small>
                     </td>
                     <td>{{ formatBroker(position.providerType) }}</td>
-                    <td class="numeric">{{ formatMoney(position.remainingQuantity, position.baseAssetCode) }}</td>
-                    <td class="numeric">{{ formatMoney(position.averageEntryPrice, position.quoteAssetCode) }}</td>
-                    <td class="numeric">{{ formatMoney(position.remainingCostBasis, position.quoteAssetCode) }}</td>
-                    <td class="numeric">{{ formatMoney(position.currentPrice, position.quoteAssetCode) }}</td>
-                    <td class="numeric">{{ formatMoney(position.unrealizedProfitLoss, position.quoteAssetCode) }}</td>
+                    <td class="numeric metric-quantity">{{ formatMoney(position.remainingQuantity, position.baseAssetCode) }}</td>
+                    <td class="numeric metric-cost">{{ formatMoney(position.averageEntryPrice, position.quoteAssetCode) }}</td>
+                    <td class="numeric metric-cost">{{ formatMoney(position.remainingCostBasis, position.quoteAssetCode) }}</td>
+                    <td class="numeric" [class.metric-current]="position.currentPrice !== null">{{ formatMoney(position.currentPrice, position.quoteAssetCode) }}</td>
+                    <td class="numeric" [class.positive]="position.unrealizedProfitLoss !== null && !position.unrealizedProfitLoss.startsWith('-')" [class.negative]="position.unrealizedProfitLoss?.startsWith('-')">{{ formatMoney(position.unrealizedProfitLoss, position.quoteAssetCode) }}</td>
                     <td><span class="status-tag" [class.failed]="position.valuationStatus === 'unavailable'">{{ position.valuationStatus }}</span></td>
                   </tr>
                 }
@@ -313,9 +313,9 @@
                     </td>
                     <td>{{ formatBroker(execution.providerType) }}</td>
                     <td><span class="side-tag" [class.sell]="execution.side === 'SELL'">{{ execution.side }}</span></td>
-                    <td class="numeric">{{ formatMoney(execution.quantity.amount, execution.quantity.asset.code) }}</td>
-                    <td class="numeric">{{ formatMoney(execution.price.amount, execution.price.asset.code) }}</td>
-                    <td class="numeric">{{ formatMoney(execution.quoteQuantity.amount, execution.quoteQuantity.asset.code) }}</td>
+                    <td class="numeric metric-quantity">{{ formatMoney(execution.quantity.amount, execution.quantity.asset.code) }}</td>
+                    <td class="numeric metric-cost">{{ formatMoney(execution.price.amount, execution.price.asset.code) }}</td>
+                    <td class="numeric metric-cost">{{ formatMoney(execution.quoteQuantity.amount, execution.quoteQuantity.asset.code) }}</td>
                     <td class="numeric">{{ formatCommissionSummary(execution) }}</td>
                     <td>{{ execution.commissionStatus }}</td>
                   </tr>
