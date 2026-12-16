@@ -34,11 +34,13 @@ test("shows the offending execution and exact inventory facts for Ledger account
   assert.deepEqual(record.summary.details, {
     symbol: "DOGEUSDT",
     code: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+    executionId: "execution-12",
+    executedAt: 1_800_000_000_000,
     trade: "12",
     side: "SELL",
     debit: "4.01",
     remaining: "4",
-  }, "Ledger accounting diagnostics must retain the exact facts needed to identify an oversell.")
+  }, "Ledger accounting diagnostics must retain the canonical execution identity, timestamp and exact facts needed to identify an oversell.")
 })
 
 test("shows failed markets and safe provider causes for Ledger history synchronization failures", () => {
