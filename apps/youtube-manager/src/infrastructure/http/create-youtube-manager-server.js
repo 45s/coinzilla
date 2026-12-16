@@ -16,7 +16,7 @@ function sendJson({ request, response, statusCode, body, headers = {} }) {
     response.setHeader(name, value)
   }
   response.writeHead(statusCode)
-  response.end(request.method === "HEAD" ? undefined : JSON.stringify(body))
+  response.end(method === "HEAD" ? undefined : JSON.stringify(body))
 }
 
 function handleHealthRequest({ request, response }) {
@@ -57,8 +57,9 @@ function handleMethodNotAllowed({ request, response }) {
   })
 }
 
-function handleRequest(request, response) {
-  const methodAllowed = request.method === "GET" || request.method === "HEAD"
+function handleRequest({ request, response }) {
+  const { method } = request
+  const methodAllowed = method === "GET" || method === "HEAD"
   if (!methodAllowed) {
     handleMethodNotAllowed({ request, response })
     return
@@ -78,6 +79,9 @@ function handleRequest(request, response) {
  */
 export function createYoutubeManagerServer() {
   return Object.freeze({
-    server: createServer(handleRequest),
+    server: createServer((request, response) => handleRequest({
+      request,
+      response,
+    })),
   })
 }
