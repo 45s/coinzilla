@@ -261,6 +261,13 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
       evaluateGraphGuard: evaluateLegacyPositionReducerProductionGraphGuard,
     },
     {
+      executorId: "recovery-seller.unknown-sell-reconciliation",
+      execute: createLazyExecutor({
+        modulePath: "./unknown-sell-reconciliation.js",
+        exportName: "executeUnknownSellReconciliationScenario",
+      }),
+    },
+    {
       executorId: "recovery-seller.production-runtime",
       execute: createLazyExecutor({
         modulePath: "../runtime-scenario.js",
