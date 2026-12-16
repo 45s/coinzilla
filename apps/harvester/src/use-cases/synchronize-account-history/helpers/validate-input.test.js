@@ -229,8 +229,10 @@ test("reports broker page error details and rejects non-array history data", () 
       assert.match(error.message, /rate limit; transport unavailable/)
       assert.equal(error.cause, providerError,
         "The account-history boundary must preserve the original broker error as cause.")
-      assert.equal(error.code, -1003,
-        "The account-history boundary must preserve the native provider error code.")
+      assert.equal(error.cause.code, -1003,
+        "The original provider error and its native code must remain intact in the cause chain.")
+      assert.equal(error.code, undefined,
+        "The wrapper must not shadow the native provider error identity with a copied code.")
       return true
     },
   )
