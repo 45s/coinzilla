@@ -1,17 +1,62 @@
 import { isDeepStrictEqual } from "node:util"
 import { addDecimal } from "@coinzilla/utils"
+import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
+import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
-import {
-  createHarness,
-  createLegacyPositionReducerSharedBaseReservationRegistry,
-  createLegacyPositionReducerSharedQuoteReservationRegistry,
-  createOperatorPauseRecoveryPosition,
-  createOperatorPauseStrategyPolicy,
-} from "../../../../src/strategies/coin-grabber/conservative/use-cases/trading-engine.multi-market.test.js"
 
 async function runSharedQuoteReservation({ definition }) {
   const input = definition.given.input
   const stepType = definition.when[0].type
+
+  if (stepType === "apply-shared-cg-lpr-portfolio-fills") {
+    const baseAsset = new Asset({ id: "asset:ETH", code: "ETH" })
+    const quoteAsset = new Asset({ id: "asset:USDT", code: "USDT" })
+    const market = new Market({
+      venue: "binance",
+      symbol: "ETHUSDT",
+      baseAsset,
+      quoteAsset,
+    })
+    const makeFill = ({ tradeId, quantity, quoteQuantity }) => new Fill({
+      tradeId,
+      brokerOrderId: `broker-${tradeId}`,
+      market,
+      side: "BUY",
+      price: new Money({ amount: "100", asset: quoteAsset }),
+      quantity: new Quantity({ amount: quantity, asset: baseAsset }),
+      quoteQuantity: new Money({ amount: quoteQuantity, asset: quoteAsset }),
+      commissions: [],
+      commissionStatus: "COMPLETE",
+    })
+    const cgPositionId = "position:cg:ethusdt"
+    const lprPositionId = "position:lpr:ethusdt"
+    const cgFill = makeFill({ tradeId: "cg-buy", quantity: "10", quoteQuantity: "1000" })
+    const lprFill = makeFill({ tradeId: "lpr-buy", quantity: "3", quoteQuantity: "600" })
+    const cgApplied = new Portfolio().applyFill({
+      fill: cgFill,
+      positionId: cgPositionId,
+      strategyId: StrategyId.COIN_GRABBER,
+    })
+    const lprApplied = cgApplied.portfolio.applyFill({
+      fill: lprFill,
+      positionId: lprPositionId,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    })
+    const portfolio = lprApplied.portfolio
+    const cgPosition = portfolio.getPosition({ positionId: cgPositionId })
+    const lprPosition = portfolio.getPosition({ positionId: lprPositionId })
+    return {
+      portfolioPositionCount: portfolio.positions.length,
+      cgStrategyOwner: cgPosition.strategyId,
+      cgBaseQuantity: cgPosition.baseQuantity.amount,
+      cgQuoteSpent: cgPosition.spent.amount,
+      lprStrategyOwner: lprPosition.strategyId,
+      lprBaseQuantity: lprPosition.baseQuantity.amount,
+      lprQuoteSpent: lprPosition.spent.amount,
+      aggregateBaseQuantity: portfolio.getTotalBaseQuantity({ market }).amount,
+    }
+  }
 
   if (stepType === "allocate-shared-buy-commitments") {
     const result = allocateOrderCommitments({
