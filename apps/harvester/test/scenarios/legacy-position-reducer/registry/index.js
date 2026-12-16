@@ -40,8 +40,8 @@ if (LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS.length !== 25) {
 const legacyPositionReducerMixedSellPlanningScenarios = discoveredScenarioDefinitions.filter(
   ({ family }) => family === "RS-003",
 )
-if (legacyPositionReducerMixedSellPlanningScenarios.length !== 11) {
-  throw new Error(`Expected 11 discovered RS-003 mixed-SELL planning cases; found ${legacyPositionReducerMixedSellPlanningScenarios.length}.`)
+if (legacyPositionReducerMixedSellPlanningScenarios.length !== 12) {
+  throw new Error(`Expected 12 discovered RS-003 mixed-SELL planning cases; found ${legacyPositionReducerMixedSellPlanningScenarios.length}.`)
 }
 const legacyPositionReducerSimpleCycleScenario = discoveredScenarioDefinitions.find(
   ({ id }) => id === "RS-005-016",
