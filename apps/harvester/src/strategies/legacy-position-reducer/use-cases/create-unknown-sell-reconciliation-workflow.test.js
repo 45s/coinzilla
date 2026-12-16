@@ -104,3 +104,50 @@ test("classifies terminal Legacy Position Reducer order states explicitly", () =
   assert.equal(isTerminalLegacyPositionReducerOrderStatus("FILLED"), true, "FILLED must be recognized as a terminal Legacy Position Reducer order state.")
   assert.equal(isTerminalLegacyPositionReducerOrderStatus("OPEN"), false, "OPEN must not be classified as a terminal order state.")
 })
+
+test("pauses the affected market when canonical reconciliation of an UNKNOWN SELL fails", async () => {
+  const buyOrder = makeOrder({
+    clientOrderId: "buy-1",
+    side: "BUY",
+    status: "PARTIALLY_FILLED",
+  })
+  const unknownSell = makeOrder({
+    clientOrderId: "sell-1",
+    status: "UNKNOWN",
+  })
+  let reconciliationRequest
+  const fixture = makeDependencies({
+    activeSells: [unknownSell],
+    reconciliation: async (request) => {
+      reconciliationRequest = request
+      return {
+        ok: false,
+        errors: [new Error("Canonical REST reconciliation is unavailable.")],
+      }
+    },
+  })
+
+  const result = await validateSingleActiveLegacyPositionReducerSell({
+    dependencies: fixture.dependencies,
+    order: buyOrder,
+    symbol: "ADAUSDT",
+  })
+
+  assert.equal(result.result.ok, false)
+  assert.equal(result.result.failure.stage, "RS_SELL_UNKNOWN_RECONCILIATION")
+  assert.equal(result.result.failure.retryable, true)
+  assert.deepEqual(reconciliationRequest, {
+    symbol: "ADAUSDT",
+    marketId: "ada-market",
+    strategyId: "legacy-position-reducer",
+    positionId: "position-1",
+    cycleId: "cycle-1",
+    reconcileOnly: true,
+  })
+  assert.equal(
+    fixture.calls.some((call) =>
+      call.type === "pause" && call.reason === "RS_SELL_UNKNOWN_RECONCILIATION_FAILED"),
+    true,
+    "A failed canonical lookup must pause the affected market while the SELL remains UNKNOWN.",
+  )
+})
