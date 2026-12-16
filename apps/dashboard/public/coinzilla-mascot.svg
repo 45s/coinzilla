@@ -1,32 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title desc">
   <title id="title">Coinzilla raptor</title>
-  <desc id="desc">A bold charcoal raptor head set against a gold coin, the Coinzilla dashboard mascot.</desc>
+  <desc id="desc">A bold, unmistakable raptor profile in dark charcoal over a gold coin.</desc>
   <defs>
-    <linearGradient id="coin" x1="112" y1="72" x2="530" y2="568" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFE08A"/>
-      <stop offset=".48" stop-color="#F5B82E"/>
-      <stop offset="1" stop-color="#D98A12"/>
-    </linearGradient>
-    <linearGradient id="edge" x1="110" y1="100" x2="520" y2="550" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFF0B8"/>
-      <stop offset="1" stop-color="#B96C08"/>
+    <linearGradient id="gold" x1="120" y1="70" x2="520" y2="570" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE99A"/><stop offset=".48" stop-color="#F8BE36"/><stop offset="1" stop-color="#D98912"/>
     </linearGradient>
   </defs>
-  <circle cx="320" cy="320" r="286" fill="#171A20"/>
-  <circle cx="320" cy="320" r="265" fill="url(#coin)"/>
-  <circle cx="320" cy="320" r="242" fill="none" stroke="url(#edge)" stroke-width="8" opacity=".9"/>
-  <path d="M151 375c-8-28-3-57 15-84l42-62c22-32 57-54 97-61l43-8 31-46c7-10 22-7 25 5l9 43 52 17c30 10 54 31 69 58l22 40c8 15 3 33-12 41l-37 19-11 47c-7 30-29 55-59 66l-49 18-34 60c-7 12-25 10-29-3l-15-51-54-9c-47-8-85-42-99-90Z" fill="#20232A"/>
-  <path d="m199 268 40-58c18-26 46-43 77-48l48-8 20-30 6 42 61 20c23 8 43 25 55 46l20 35-43 12-31-15-22 21-52-3-39 25-58-8-34 23-52-12Z" fill="#30343C"/>
-  <path d="M184 331c20-21 43-34 72-39l55-9 48 14 46-15 43 12 46-18 31 18-34 18-13 49c-6 23-23 42-46 50l-54 19-39 69-14-58-64-11c-39-7-70-34-81-72l-6-27Z" fill="#20232A"/>
-  <path d="m246 294 47-21 50 8 37-20 48 12 34-9-17 29-40 9-40 24-52-10-37 15-38-17Z" fill="#F5B82E"/>
-  <path d="m363 265 28-22 42 7 28 19-37 13-35-4Z" fill="#171A20"/>
-  <path d="m464 294 43 1 28 20-39 10-34-12Z" fill="#171A20"/>
-  <path d="m280 354 28 8 13 25-27-5Z" fill="#FFF1C9"/>
-  <path d="m340 363 28 5 13 25-27-5Z" fill="#FFF1C9"/>
-  <path d="m400 355 27 1 13 22-27 1Z" fill="#FFF1C9"/>
-  <path d="m455 337 25-8 13 17-26 10Z" fill="#FFF1C9"/>
-  <path d="M232 411c32 24 71 34 112 28l-22 40-14-58-76-10Z" fill="#171A20"/>
-  <path d="M169 175c30-34 70-61 116-77" fill="none" stroke="#FFF3C7" stroke-width="12" stroke-linecap="round" opacity=".55"/>
-  <circle cx="414" cy="239" r="12" fill="#F5B82E"/>
-  <circle cx="414" cy="239" r="5" fill="#FFF4D5"/>
+  <circle cx="320" cy="320" r="292" fill="#171A20"/>
+  <circle cx="320" cy="320" r="270" fill="url(#gold)"/>
+  <circle cx="320" cy="320" r="247" fill="none" stroke="#FFF0B7" stroke-width="7" opacity=".8"/>
+  <path d="M117 357c18-17 38-29 62-36 4-42 19-79 46-109 30-34 72-53 120-56l28-2 29-62c4-9 17-9 21 1l22 56c35 9 65 27 87 54l30 37c11 14 8 34-7 44l-42 27-22 50c-15 34-45 58-81 65l-70 13-42 66c-8 12-26 9-29-5l-12-52-58-13c-35-8-65-31-82-63Z" fill="#20242B"/>
+  <path d="m334 157 28-5 29-59 18 66 41 12c30 9 55 27 74 51l28 36-48 18-42-10-30 23-53-5-37 20-60-10-35 18-47-18 22-47c24-51 75-85 132-90Z" fill="#303640"/>
+  <path d="M169 342c29-18 59-28 91-29l55-2 48 15 43-18 54 10 45-22 43 19-38 30-21 48c-13 29-40 49-72 54l-69 10-48 70-12-64-64-13c-37-8-67-34-80-69l-15-39Z" fill="#20242B"/>
+  <path d="m173 335 82-24 61 5 45 17 49-17 48 11 48-19 35 17-37 27-47 4-38 23-55-9-44 18-52-17-45 7Z" fill="#171A20"/>
+  <path d="m286 300 45-19 46 7 37-17 46 12 36-8-22 26-44 9-40 23-51-11-38 13-34-19Z" fill="#F6B82F"/>
+  <path d="m414 280 26-18 37 8 24 20-35 12-36-8Z" fill="#171A20"/>
+  <path d="m490 316 42-8 30 17-39 18-34-10Z" fill="#171A20"/>
+  <path d="m314 343 22 5 13 19-24-3Z M372 345l23 3 13 19-25-3Z M430 340l22-3 14 17-24 5Z M482 329l20-7 14 15-22 8Z" fill="#FFF0B7"/>
+  <path d="m238 405 46 12 25 45-14-51-57-6Z" fill="#171A20"/>
+  <path d="M174 167c36-38 82-64 132-76" fill="none" stroke="#FFF4CE" stroke-width="11" stroke-linecap="round" opacity=".6"/>
+  <circle cx="436" cy="236" r="15" fill="#F5B82E"/><circle cx="436" cy="236" r="6" fill="#FFF7DB"/>
 </svg>
