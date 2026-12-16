@@ -3055,3 +3055,6 @@ PR #2167 was synchronized with the latest `develop` history by a merge commit wh
 ### 2026-12-16 — exact-head strict ESLint follow-up
 
 The first synchronized exact-head quality run exposed four remaining test-only quality defects: an oversized shared-Portfolio scenario helper, an overly complex UNKNOWN SELL projection helper, and two oversized scenario-record builders. These have been decomposed into small projection/metadata helpers without changing the business fixtures, expected values, scenario IDs, production dependencies, or trading behavior. The run also exposed compact helper-call object literals; those are formatted to the repository's strict object-property rule. The resulting commit requires a fresh exact-head CI run; no earlier result is reused.
+
+
+The strict quality refactor is committed at `b296d2544e3bbd5cc6f8f786f3a2783314190f2b`. This note is the verification trigger/record for that source state; final results must be read from the new exact head, not from the preceding failed run.
