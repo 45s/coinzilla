@@ -1196,7 +1196,7 @@ test("continues independent markets after a trade-history failure", async () => 
   assert.equal(error.cause.errors[0], tradeFailure, "The original trade-history error object must remain the cause.")
   assert.deepEqual(calls.orders.map(({ symbol }) => symbol), ["BTCUSDT", "ETHUSDT"], "Both configured markets must receive an order-history attempt.")
   assert.deepEqual(calls.fills.map(({ symbol }) => symbol), ["BTCUSDT", "ETHUSDT"], "The later market must still receive an order-scoped fill-history attempt.")
-  assert.deepEqual(diagnostics.orderMarketsQueried, ["BTCUSDT", "ETHUSDT"], "Both markets must complete order history before fill scanning.")
+  assert.deepEqual(diagnostics.orderMarketsQueried, ["ETHUSDT"], "A market is reported as queried only after every order and its order-scoped executions have been reconciled and checkpointed.")
   assert.deepEqual(diagnostics.fillMarketsQueried, ["ETHUSDT"], "Only the later market may complete fill history.")
   assert.deepEqual(diagnostics.marketsQueried, ["ETHUSDT"], "Only fully synchronized markets may be marked queried.")
   assert.deepEqual(diagnostics.marketsFailed, ["BTCUSDT"], "The failed market must remain in diagnostics.")
