@@ -110,12 +110,6 @@ export const EXPECTED_PLAN_ZERO_FEE = Object.freeze({
   price: "20",
 })
 
-export const EXPECTED_PLAN_THIRD_FEE = Object.freeze({
-  ...EXPECTED_PLAN_ZERO_FEE,
-  grossQuoteProceeds: "20.25",
-  price: "20.05",
-})
-
 export const EXPECTED_PLAN_QUOTE_FEE = Object.freeze({
   ...EXPECTED_PLAN_ZERO_FEE,
   grossQuoteProceeds: "20.240480961923847695390781563126252506",
@@ -141,18 +135,6 @@ export const EXPECTED_PLAN_BASE_FEE = Object.freeze({
   legacyCostBasis: "0.02",
   grossQuoteProceeds: "20.020000000000000000000000000000000021",
   price: "20.05",
-})
-
-export const EXPECTED_THIRD_FEE_ORDER_INTENT = Object.freeze({
-  side: "SELL",
-  type: "LIMIT",
-  price: "20.05",
-  quantity: "1.01",
-  quoteFeeRate: "0",
-  baseFeeRate: "0",
-  feeAsset: "THIRD",
-  reservedRole: "MAKER",
-  plan: EXPECTED_PLAN_THIRD_FEE,
 })
 
 export const EXPECTED_QUOTE_FEE_ORDER_INTENT = Object.freeze({
@@ -207,6 +189,10 @@ export function createExpectedSellDecisionStopResult(explanation) {
     orderIntent: null,
   })
 }
+
+export const EXPECTED_UNVERIFIED_THIRD_FEE_STOP = createExpectedSellDecisionStopResult(
+  "Legacy Position Reducer fee policy validation failed: Third-asset SELL commission valuation has no approved authoritative quote source; no SELL may be submitted",
+)
 
 export const EXPECTED_QUOTE_FEE_MAKER_ROLE_ORDER_INTENT = Object.freeze({
   ...EXPECTED_QUOTE_FEE_ORDER_INTENT,
