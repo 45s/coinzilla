@@ -104,3 +104,24 @@ test("fails startup when SQLite cannot open the configured database path", async
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+test("requires a submission to use the account assigned to its draft", async () => {
+  const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
+  try {
+    const insertAccount = database.prepare(
+      "INSERT INTO youtube_accounts (id, owner_id, google_subject, status, scopes_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    insertAccount.run("a1", "owner-1", "google-1", "connected", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
+    insertAccount.run("a2", "owner-1", "google-2", "connected", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
+    database.prepare(
+      "INSERT INTO comment_drafts (id, owner_id, account_id, video_id, body, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("d1", "owner-1", "a1", "video-1", "hello", "ready", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
+    assert.throws(() => database.prepare(
+      "INSERT INTO comment_submissions (id, owner_id, draft_id, account_id, submission_key, attempt_number, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("s1", "owner-1", "d1", "a2", "key-1", 1, "pending", "2026-01-01T00:00:00.000Z"),
+    /FOREIGN KEY constraint failed/,
+    "A submission must use the same connected Google account that was explicitly assigned to its draft.")
+  } finally {
+    await database.close()
+  }
+})
