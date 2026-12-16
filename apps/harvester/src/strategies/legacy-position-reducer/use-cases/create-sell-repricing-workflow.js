@@ -1,6 +1,12 @@
 import { compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
+import {
+  LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
+  LegacyPositionReducerStopAcknowledgementError,
+  LegacyPositionReducerTransitionError,
+} from "../domain/transition-error.js"
+
 function traceLprOrder({ dependencies, stage, ...details } = {}) {
   if (process.env.DEBUG_LPR_SELL_ORDER === "enabled") {
     dependencies.logger?.warn?.({
@@ -9,11 +15,6 @@ function traceLprOrder({ dependencies, stage, ...details } = {}) {
     })
   }
 }
-import {
-  LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
-  LegacyPositionReducerStopAcknowledgementError,
-  LegacyPositionReducerTransitionError,
-} from "../domain/transition-error.js"
 import { failureResult, withFailure } from "../../../use-cases/recovery-failure.js"
 import {
   deferLegacyPositionReducerBuyReconciliation,
