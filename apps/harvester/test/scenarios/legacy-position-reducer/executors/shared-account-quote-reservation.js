@@ -4,6 +4,13 @@ import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
+import {
+  createHarness,
+  createLegacyPositionReducerSharedBaseReservationRegistry,
+  createLegacyPositionReducerSharedQuoteReservationRegistry,
+  createOperatorPauseRecoveryPosition,
+  createOperatorPauseStrategyPolicy,
+} from "../../../../src/strategies/coin-grabber/conservative/use-cases/trading-engine.multi-market.test.js"
 
 async function runSharedQuoteReservation({ definition }) {
   const input = definition.given.input
@@ -189,9 +196,9 @@ async function runSharedQuoteReservation({ definition }) {
   }
 }
 
-function createQuoteReservationAssertion({ actual, expected }) {
+function createQuoteReservationAssertion({ definition, actual, expected }) {
   return Object.freeze({
-    name: "production Conservative engine preserves the RS-owned account quote reservation",
+    name: `production shared-account scenario ${definition.id} matches its independent business oracle`,
     passed: isDeepStrictEqual(actual, expected),
     actual,
     expected,
@@ -199,12 +206,18 @@ function createQuoteReservationAssertion({ actual, expected }) {
 }
 
 function createQuoteReservationTrace({ definition, actual }) {
+  const stepType = definition.when[0].type
+  const source = stepType.startsWith("allocate-")
+    ? "allocateOrderCommitments"
+    : stepType === "apply-shared-cg-lpr-portfolio-fills"
+      ? "Portfolio.applyFill"
+      : "ConservativeTradingEngine.processMarketPrice"
   return Object.freeze([
     Object.freeze({
-      id: "account-wide-quote-allocation",
+      id: "shared-account-business-operation",
       kind: "production-application-workflow",
-      label: "Evaluate CG BUY against account-wide CG/RS commitments",
-      source: "ConservativeTradingEngine.processMarketPrice",
+      label: `Execute ${stepType} against shared account state`,
+      source,
       inputs: definition.given.input,
       outputs: actual,
     }),
@@ -225,12 +238,13 @@ export async function executeSharedAccountQuoteReservationScenario({
     throw new Error("Scenario worker was cancelled")
   }
   const assertion = createQuoteReservationAssertion({
+    definition,
     actual,
     expected: definition.then,
   })
   return Object.freeze({
     runId,
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: definition.id,
     scenarioName: definition.name,
     input,
