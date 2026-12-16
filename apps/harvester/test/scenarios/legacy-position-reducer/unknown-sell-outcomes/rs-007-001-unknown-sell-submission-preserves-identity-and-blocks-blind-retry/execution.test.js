@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { executeWithHsr } from "../../../../shared/hsr.js"
+import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
 
 test("RS-007-001 executes unknown SELL outcome and no-blind-retry behavior through HSR", async () => {
