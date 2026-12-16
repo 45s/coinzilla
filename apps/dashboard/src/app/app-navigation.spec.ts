@@ -1,15 +1,20 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
 
 import { AppComponent } from './app';
+import { HarvesterAvailabilityService } from './harvester-availability.service';
 
 describe('workspace navigation shell', () => {
   it('keeps broker section navigation inside a sticky header across the page', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(), provideHttpClientTesting(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
