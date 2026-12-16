@@ -48,6 +48,7 @@ The workspace dependency graph is intentionally one-way: the Harvester applicati
 | --- | --- |
 | `@coinzilla/harvester` | `@coinzilla/brokers`, `@coinzilla/db`, `@coinzilla/entities`, `@coinzilla/event-bus`, `@coinzilla/indicators`, `@coinzilla/journal`, `@coinzilla/notifiers`, `@coinzilla/utils` |
 | `@coinzilla/dashboard` | None |
+| `@coinzilla/youtube-manager` | `@coinzilla/db`, `@coinzilla/utils` |
 | `@coinzilla/brokers` | `@coinzilla/entities`, `@coinzilla/utils` |
 | `@coinzilla/db` | `@coinzilla/utils` |
 | `@coinzilla/entities` | `@coinzilla/utils` |
