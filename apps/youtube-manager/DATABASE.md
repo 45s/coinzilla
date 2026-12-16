@@ -58,7 +58,7 @@ erDiagram
 
 ## Credential and OAuth state safety
 
-- Refresh tokens have no plaintext column. A complete envelope requires ciphertext, nonce, authentication tag and encryption-key version; SQLite rejects partial envelopes.
+- Refresh tokens have no plaintext column. A complete envelope requires ciphertext, nonce, authentication tag and encryption-key version; SQLite rejects partial envelopes. An account cannot be marked connected without the encrypted refresh-token envelope, and revoked/disconnected accounts cannot retain it.
 - PKCE verifier material is represented only by an encrypted envelope. OAuth state is represented by a hash, not the raw state value.
 - This schema does not itself perform encryption. OAuth remains disabled until authenticated encryption, key provisioning/rotation, redaction and recovery are implemented and tested.
 - Do not persist access tokens unless a separately reviewed, short-lived cache contract requires it. Never return credentials from API routes.
