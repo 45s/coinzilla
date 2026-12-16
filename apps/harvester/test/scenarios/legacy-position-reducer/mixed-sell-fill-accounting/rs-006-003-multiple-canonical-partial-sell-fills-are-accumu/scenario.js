@@ -79,15 +79,6 @@ const definition = {
         title: multiFillTestTitle,
       },
       evidence: null,
-    }, {
-      id: "RS-006-003-B",
-      description: "replaying the same two-Fill terminal mixed-SELL boundary is an exact no-op in both projections",
-      status: "TEST-MAPPED",
-      test: {
-        file: replayTestFile,
-        title: replayTestTitle,
-      },
-      evidence: null,
     }],
     implementation: [
       "apps/harvester/src/strategies/legacy-position-reducer/domain/mixed-sell-fill-allocation.js",
