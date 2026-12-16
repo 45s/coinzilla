@@ -143,6 +143,7 @@ function createSubmitter({
   onDurableSubmissionIntent,
   onDurableSubmissionOutcome,
   canSubmit = () => true,
+  logger,
 } = {}) {
   const workflow = createLegacyPositionReducerAccountingWorkflow({
     sharedState,
@@ -150,6 +151,7 @@ function createSubmitter({
   const durableFacts = []
   const submit = createLegacyPositionReducerOrderSubmitter({
     broker,
+    logger,
     legacyPositionReducerAccountingWorkflow: workflow,
     onDurableSubmissionIntent: onDurableSubmissionIntent ?? (async (fact) => {
       durableFacts.push({
@@ -934,4 +936,61 @@ test("latches unresolved SELL submission when the failure callback throws", asyn
   assert.equal(result.ok, false, "A failed submission callback must remain a failed result.")
   assert.equal(result.errors[0], failureCallbackError, "The original submission failure callback error must be preserved.")
   assert.equal(unresolved.length, 1, "An unknown broker outcome must still invoke the durable unresolved STOP.")
+})
+
+
+test("emits visible warning traces across durable LPR SELL reservation and broker acknowledgement", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const sharedState = createSharedState()
+    const unresolved = []
+    const broker = createBroker()
+    const { submit } = createSubmitter({
+      sharedState,
+      broker,
+      unresolved,
+      logger: { warn: (event) => warnings.push(event) },
+      onSellReserved: async () => ({
+        ok: true,
+        data: { durable: true },
+      }),
+    })
+    const result = await submit({
+      lifecycleDecision: {
+        outcome: "SUBMIT",
+        reasonCode: "RECOVERY_SELL_ELIGIBLE",
+      },
+      action: createAction({ side: "SELL" }),
+      marketMetadata,
+    })
+
+    assert.equal(result.ok, true, "A fully acknowledged LPR SELL must complete the submission workflow.")
+    assert.equal(result.data.submitted, true)
+    assert.equal(unresolved.length, 0)
+    const messages = warnings.map((event) => event.message)
+    for (const stage of [
+      "reservation.intent.request",
+      "reservation.intent.result",
+      "reservation.cycle_reservation.request",
+      "reservation.cycle_reservation.result",
+      "broker.pending_order.registration.request",
+      "broker.pending_order.registration.result",
+      "broker.place_order.request",
+      "broker.place_order.response",
+      "broker.acknowledgement.received",
+      "broker.durable_outcome.request",
+      "broker.durable_outcome.response",
+    ]) {
+      assert.ok(messages.includes(`LPR_ORDER_TRACE ${stage}`),
+        `Enabled LPR tracing must expose the ${stage} lifecycle boundary.`)
+    }
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
 })

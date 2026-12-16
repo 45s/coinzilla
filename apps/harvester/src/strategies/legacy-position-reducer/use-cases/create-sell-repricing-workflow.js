@@ -35,12 +35,30 @@ async function cancelActiveLegacyPositionReducerSell({ dependencies, order, symb
     brokerOrderId: order.brokerOrderId,
   })
   dependencies.state.replacementIntents.add(symbol)
+  traceLprOrder({
+    dependencies,
+    stage: "sell_cancel_reconcile.request",
+    symbol,
+    clientOrderId: order.clientOrderId,
+    positionId: ownership?.positionId,
+    cycleId: ownership?.cycleId,
+  })
   const cancellation = await dependencies.cancelAndReconcileRecoverySells({
     symbol,
     marketId: order.market.id,
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: ownership?.positionId,
     cycleId: ownership?.cycleId,
+  })
+  traceLprOrder({
+    dependencies,
+    stage: "sell_cancel_reconcile.result",
+    symbol,
+    clientOrderId: order.clientOrderId,
+    ok: cancellation?.ok === true,
+    canceled: cancellation?.data?.canceled ?? null,
+    deferred: cancellation?.data?.deferred === true,
+    errorCodes: cancellation?.errors?.map((error) => error?.code ?? error?.name) ?? [],
   })
   if (!cancellation?.ok) {
     return withFailure(cancellation, {
@@ -419,9 +437,55 @@ function createLegacyPositionReducerSellPlanPreviewFailure({ symbol, message, co
   })
 }
 
+function hasSellPlanPreviewDependencies({ dependencies }) {
+  return typeof dependencies.refreshAccountSnapshot === "function" &&
+    typeof dependencies.getLegacyPositionReducerSellPlan === "function"
+}
+
+async function refreshSellPlanPreviewAccount({ dependencies, symbol }) {
+  traceLprOrder({
+    dependencies,
+    stage: "account_refresh.request",
+    symbol,
+    reason: "RECOVERY_SELLER_BUY_FILL",
+  })
+  const result = await dependencies.refreshAccountSnapshot({
+    reason: "RECOVERY_SELLER_BUY_FILL",
+  })
+  traceLprOrder({
+    dependencies,
+    stage: "account_refresh.result",
+    symbol,
+    ok: result?.ok === true,
+    errorCodes: result?.errors?.map((error) => error?.code ?? error?.name) ?? [],
+  })
+  return result
+}
+
+async function evaluateSellPlanPreview({ dependencies, state, symbol }) {
+  traceLprOrder({
+    dependencies,
+    stage: "sell_plan.request",
+    symbol,
+  })
+  const result = await dependencies.getLegacyPositionReducerSellPlan({
+    state,
+    symbol,
+  })
+  traceLprOrder({
+    dependencies,
+    stage: "sell_plan.result",
+    symbol,
+    ok: result?.ok === true,
+    decision: result?.data?.sellDecision?.decision ?? null,
+    plan: result?.data?.sellDecision?.orderIntent ?? null,
+    errorCodes: result?.errors?.map((error) => error?.code ?? error?.name) ?? [],
+  })
+  return result
+}
+
 async function getLegacyPositionReducerSellPlanForPreview({ dependencies, state, symbol } = {}) {
-  if (typeof dependencies.refreshAccountSnapshot !== "function" ||
-      typeof dependencies.getLegacyPositionReducerSellPlan !== "function") {
+  if (!hasSellPlanPreviewDependencies({ dependencies })) {
     return createLegacyPositionReducerSellPlanPreviewFailure({
       symbol,
       message: "Legacy Position Reducer SELL-target preview requires account refresh and runtime planning",
@@ -430,39 +494,15 @@ async function getLegacyPositionReducerSellPlanForPreview({ dependencies, state,
     })
   }
   try {
-    traceLprOrder({ dependencies,
-       stage: "account_refresh.request",
-       symbol,
-       reason: "RECOVERY_SELLER_BUY_FILL" })
-    const refreshResult = await dependencies.refreshAccountSnapshot({
-      reason: "RECOVERY_SELLER_BUY_FILL",
-    })
-    traceLprOrder({ dependencies,
-       stage: "account_refresh.result",
-       symbol,
-       ok: refreshResult?.ok === true,
-       errorCodes: refreshResult?.errors?.map((error) => error?.code ?? error?.name) ?? [] })
+    const refreshResult = await refreshSellPlanPreviewAccount({ dependencies, symbol })
     if (refreshResult?.ok === false) {
       return refreshResult
     }
-    traceLprOrder({ dependencies,
-       stage: "sell_plan.request",
-       symbol })
-    const sellPlanResult = await dependencies.getLegacyPositionReducerSellPlan({
-      state,
-      symbol,
-    })
-    traceLprOrder({ dependencies,
-       stage: "sell_plan.result",
-       symbol,
-       ok: sellPlanResult?.ok === true,
-       decision: sellPlanResult?.data?.sellDecision?.decision ?? null,
-       plan: sellPlanResult?.data?.sellDecision?.orderIntent ?? null,
-       errorCodes: sellPlanResult?.errors?.map((error) => error?.code ?? error?.name) ?? [] })
-    if (sellPlanResult?.ok === true) {
+    const sellPlanResult = await evaluateSellPlanPreview({ dependencies, state, symbol })
+    if (sellPlanResult?.ok === true || sellPlanResult) {
       return sellPlanResult
     }
-    return sellPlanResult ?? createLegacyPositionReducerSellPlanPreviewFailure({
+    return createLegacyPositionReducerSellPlanPreviewFailure({
       symbol,
       message: "Legacy Position Reducer sell-target preview failed",
       code: "HARVESTER_RS_SELL_TARGET_PREVIEW_FAILED",
@@ -628,84 +668,6 @@ function createLegacyPositionReducerBuyFillResult({ order, accountSnapshotRefres
   })
 }
 
-function classifyAndTraceLegacyPositionReducerBuyFill({
-  dependencies,
-  order,
-  symbol,
-  allowTerminalPartialFill,
-}) {
-  const classification = classifyLegacyPositionReducerBuyFill({
-    order,
-    allowTerminalPartialFill,
-  })
-  traceLprOrder({
-    dependencies,
-    stage: "buy_fill.classified",
-    symbol,
-    order,
-    classification,
-  })
-  return classification
-}
-
-async function deferBuyFillForShutdown({
-  dependencies,
-  order,
-  symbol,
-  terminalPartialFill,
-}) {
-  if (dependencies.isStopping?.() !== true) {
-    return null
-  }
-  traceLprOrder({
-    dependencies,
-    stage: "buy_fill.deferred_shutdown",
-    symbol,
-    order,
-  })
-  return deferLegacyPositionReducerBuyFillDuringShutdown({
-    state: dependencies.state,
-    symbol,
-    order,
-    terminalPartialFill,
-  })
-}
-
-async function reconcileBuyFillActiveSell({ dependencies, order, symbol }) {
-  traceLprOrder({
-    dependencies,
-    stage: "active_sell_validation.request",
-    symbol,
-    order,
-  })
-  const activeSellCheck = await validateSingleActiveLegacyPositionReducerSell({
-    dependencies,
-    order,
-    symbol,
-  })
-  traceLprOrder({
-    dependencies,
-    stage: "active_sell_validation.result",
-    symbol,
-    order,
-    activeSellCount: activeSellCheck.activeSells?.length ?? 0,
-    failed: Boolean(activeSellCheck.result),
-  })
-  if (activeSellCheck.result) {
-    return activeSellCheck
-  }
-  const transition = await reconcileExistingLegacyPositionReducerSellForBuyFill({
-    dependencies,
-    activeSells: activeSellCheck.activeSells,
-    order,
-    state: dependencies.state,
-    symbol,
-  })
-  return transition.result
-    ? { result: transition.result }
-    : { accountSnapshotRefreshed: transition.accountSnapshotRefreshed === true }
-}
-
 export async function handleLegacyPositionReducerBuyFill({
   dependencies,
   order,
@@ -713,59 +675,83 @@ export async function handleLegacyPositionReducerBuyFill({
   allowTerminalPartialFill = false,
 } = {}) {
   const normalizedDependencies = normalizeLegacyPositionReducerDependencies(dependencies)
-  traceLprOrder({
-    dependencies: normalizedDependencies,
-    stage: "buy_fill.received",
-    symbol,
+  traceLprOrder({ dependencies: normalizedDependencies,
+     stage: "buy_fill.received",
+     symbol,
+     order,
+     allowTerminalPartialFill })
+  const classification = classifyLegacyPositionReducerBuyFill({
     order,
     allowTerminalPartialFill,
   })
-  const classification = classifyAndTraceLegacyPositionReducerBuyFill({
-    dependencies: normalizedDependencies,
-    order,
-    symbol,
-    allowTerminalPartialFill,
-  })
+  traceLprOrder({ dependencies: normalizedDependencies,
+     stage: "buy_fill.classified",
+     symbol,
+     order,
+     classification })
   if (!classification.eligible) {
-    traceLprOrder({
-      dependencies: normalizedDependencies,
-      stage: "buy_fill.ignored",
-      symbol,
-      order,
-      reason: "BUY_FILL_NOT_ELIGIBLE",
-    })
+    traceLprOrder({ dependencies: normalizedDependencies,
+       stage: "buy_fill.ignored",
+       symbol,
+       order,
+       reason: "BUY_FILL_NOT_ELIGIBLE" })
     return null
   }
-  const shutdownResult = await deferBuyFillForShutdown({
+  const { terminalPartialFill } = classification
+  const { state, isStopping } = normalizedDependencies
+  if (isStopping?.() === true) {
+    traceLprOrder({ dependencies: normalizedDependencies,
+       stage: "buy_fill.deferred_shutdown",
+       symbol,
+       order })
+    return deferLegacyPositionReducerBuyFillDuringShutdown({
+      state,
+      symbol,
+      order,
+      terminalPartialFill,
+    })
+  }
+  traceLprOrder({ dependencies: normalizedDependencies,
+     stage: "active_sell_validation.request",
+     symbol,
+     order })
+  const activeSellCheck = await validateSingleActiveLegacyPositionReducerSell({
     dependencies: normalizedDependencies,
     order,
     symbol,
-    terminalPartialFill: classification.terminalPartialFill,
   })
-  if (shutdownResult) {
-    return shutdownResult
+  traceLprOrder({ dependencies: normalizedDependencies,
+     stage: "active_sell_validation.result",
+     symbol,
+     order,
+     activeSellCount: activeSellCheck.activeSells?.length ?? 0,
+     failed: Boolean(activeSellCheck.result) })
+  if (activeSellCheck.result) {
+    return activeSellCheck.result
   }
-  const activeSellTransition = await reconcileBuyFillActiveSell({
+  const activeSellTransition = await reconcileExistingLegacyPositionReducerSellForBuyFill({
     dependencies: normalizedDependencies,
+    activeSells: activeSellCheck.activeSells,
     order,
+    state,
     symbol,
   })
   if (activeSellTransition.result) {
     return activeSellTransition.result
   }
+  const { accountSnapshotRefreshed } = activeSellTransition
   const result = createLegacyPositionReducerBuyFillResult({
     order,
-    accountSnapshotRefreshed: activeSellTransition.accountSnapshotRefreshed,
-    terminalPartialFill: classification.terminalPartialFill,
+    accountSnapshotRefreshed,
+    terminalPartialFill,
   })
-  traceLprOrder({
-    dependencies: normalizedDependencies,
-    stage: "buy_fill.recalculation_scheduled",
-    symbol,
-    order,
-    accountSnapshotRefreshed: activeSellTransition.accountSnapshotRefreshed,
-    result: { ok: result?.ok === true, deferred: result?.data?.deferred === true },
-  })
+  traceLprOrder({ dependencies: normalizedDependencies,
+     stage: "buy_fill.recalculation_scheduled",
+     symbol,
+     order,
+     accountSnapshotRefreshed,
+     result: { ok: result?.ok === true,
+       deferred: result?.data?.deferred === true } })
   return result
 }
 

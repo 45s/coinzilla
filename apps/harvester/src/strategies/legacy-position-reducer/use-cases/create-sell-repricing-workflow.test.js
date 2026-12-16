@@ -34,9 +34,10 @@ function createPauseRecorder(calls) {
   }
 }
 
-function createRepricingDependencies({ state, calls, stopping }) {
+function createRepricingDependencies({ state, calls, stopping, logger }) {
   return {
     state,
+    logger,
     isStopping: () => stopping,
     refreshAccountSnapshot: async (options) => {
       calls.push({
@@ -91,7 +92,7 @@ function createRepricingDependencies({ state, calls, stopping }) {
   }
 }
 
-function makeDependencies({ activeSell, stopping = false } = {}) {
+function makeDependencies({ activeSell, stopping = false, logger } = {}) {
   const calls = []
   const buyOrder = makeOrder({
     clientOrderId: "buy-1",
@@ -124,6 +125,7 @@ function makeDependencies({ activeSell, stopping = false } = {}) {
       state,
       calls,
       stopping,
+      logger,
     }),
   }
 }
@@ -542,4 +544,58 @@ test("retains the replacement intent when post-cancellation custody refresh thro
   assert.equal(result.errors[0].cause, refreshError)
   assert.equal(fixture.state.replacementIntents.has("ADAUSDT"), true)
   assert.equal(fixture.calls.filter((call) => call.type === "cancel").length, 1)
+})
+
+
+test("emits warning traces for BUY-fill account refresh, SELL replanning and scoped cancellation", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const activeSell = makeOrder({
+      clientOrderId: "sell-stale-1",
+      side: "SELL",
+      status: "OPEN",
+      price: "12.2",
+      quantity: "40",
+    })
+    const fixture = makeDependencies({
+      activeSell,
+      logger: { warn: (event) => warnings.push(event) },
+    })
+    const result = await handleLegacyPositionReducerBuyFill({
+      dependencies: fixture.dependencies,
+      order: fixture.buyOrder,
+      symbol: "ADAUSDT",
+    })
+
+    assert.equal(result.ok, true)
+    const messages = warnings.map((event) => event.message)
+    for (const stage of [
+      "buy_fill.received",
+      "buy_fill.classified",
+      "active_sell_validation.request",
+      "active_sell_validation.result",
+      "account_refresh.request",
+      "account_refresh.result",
+      "sell_plan.request",
+      "sell_plan.result",
+      "sell_cancel_reconcile.request",
+      "sell_cancel_reconcile.result",
+    ]) {
+      assert.ok(messages.includes(`LPR_ORDER_TRACE repricing.${stage}`),
+        `Enabled LPR tracing must expose the ${stage} repricing boundary.`)
+    }
+    const cancellation = warnings.find((event) =>
+      event.message === "LPR_ORDER_TRACE repricing.sell_cancel_reconcile.request")
+    assert.equal(cancellation.symbol, "ADAUSDT")
+    assert.equal(cancellation.positionId, "position-1")
+    assert.equal(cancellation.cycleId, "cycle-1")
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
 })
