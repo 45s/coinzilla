@@ -526,6 +526,27 @@ test("validates the master recovery component selection", () => {
 })
 
 
+test("rejects missing or malformed LPR SELL planner fee valuation during startup validation", async () => {
+  const effectiveConfig = await loadAppConfig()
+  const missing = structuredClone(effectiveConfig)
+  delete missing.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs.ARBUSDT.thirdAssetFeeQuoteValue
+  assert.throws(
+    () => validateAppConfig(missing),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === "strategies.legacy-position-reducer.pairs.ARBUSDT.thirdAssetFeeQuoteValue",
+    "A missing required SELL planner input must fail during startup validation.",
+  )
+
+  const malformed = structuredClone(effectiveConfig)
+  malformed.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs.ARBUSDT.thirdAssetFeeQuoteValue = "not-a-decimal"
+  assert.throws(
+    () => validateAppConfig(malformed),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === "strategies.legacy-position-reducer.pairs.ARBUSDT.thirdAssetFeeQuoteValue",
+    "A malformed SELL planner input must fail during startup validation.",
+  )
+})
+
 test("registers and validates the canonical Legacy Position Reducer configuration", async () => {
   const effectiveConfig = await loadAppConfig()
   const lprConfig = effectiveConfig.strategies[StrategyId.LEGACY_POSITION_REDUCER]
