@@ -4,7 +4,7 @@ import test from "node:test"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
 
-test("RS-004-018: unknown fee assets, unvalued third-asset fees and unsupported exchange rules fail closed", async () => {
+test("RS-004-018: unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed", async () => {
   const result = await executeWithHsr({
     strategyId: "legacy-position-reducer",
     scenario,
