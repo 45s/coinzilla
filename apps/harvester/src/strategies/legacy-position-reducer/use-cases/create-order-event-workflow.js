@@ -25,26 +25,8 @@ import {
  * @param {boolean} [options.recoveryMode] - Whether the event is being reconciled during recovery.
  * @returns {Promise<object|null>} A transition result for an LPR-owned order, or null for another strategy.
  */
-export async function handleLegacyPositionReducerOrderStatus({ dependencies,
-    order,
-    symbol,
-    recoveryMode } = {}) {
-  const { state,
-    pause,
-    logger } = dependencies
-  const trace = (event) => {
-    if (process.env.DEBUG_LPR_SELL_ORDER === "enabled") {
-      logger?.warn?.({ message: `LPR_ORDER_TRACE order_event.${event.stage}`,
-    symbol,
-    order: { clientOrderId: order?.clientOrderId,
-    brokerOrderId: order?.brokerOrderId,
-    side: order?.side,
-    status: order?.status,
-    executedQuantity: order?.executedQuantity }, ...event })
-    }
-  }
-  trace({ stage: "received",
-    recoveryMode: recoveryMode === true })
+export async function handleLegacyPositionReducerOrderStatus({ dependencies, order, symbol, recoveryMode } = {}) {
+  const { state, pause } = dependencies
   const legacyPositionReducerDependencies = {
     ...dependencies,
     getLegacyPositionReducerSellPlan:
@@ -54,10 +36,7 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies,
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
-  trace({ stage: "ownership_resolved",
-    ownership: ownership ?? null })
   if (!isLegacyPositionReducerStrategyId(ownership?.strategyId)) {
-    trace({ stage: "ignored_non_lpr_order" })
     return null
   }
 
@@ -68,11 +47,8 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies,
     symbol,
   })
   if (unreconciledSellResult) {
-    trace({ stage: "unreconciled_sell_handled",
-    result: unreconciledSellResult })
     return unreconciledSellResult
   }
-  trace({ stage: "unreconciled_sell_not_handled" })
 
   const buyStatusResult = await handleLegacyPositionReducerBuyOrderStatus({
     dependencies: legacyPositionReducerDependencies,
@@ -81,11 +57,8 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies,
     recoveryMode,
   })
   if (buyStatusResult) {
-    trace({ stage: "buy_status_handled",
-    result: buyStatusResult })
     return buyStatusResult
   }
-  trace({ stage: "buy_status_not_handled" })
 
   const deferredSellRecalculation = await completeDeferredLegacyPositionReducerSellRecalculation({
     dependencies: legacyPositionReducerDependencies,
@@ -93,15 +66,10 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies,
     symbol,
   })
   if (deferredSellRecalculation) {
-    trace({ stage: "deferred_sell_recalculation_handled",
-    result: deferredSellRecalculation })
     return deferredSellRecalculation
   }
-  trace({ stage: "deferred_sell_recalculation_not_handled" })
 
   const terminalOrder = isTerminalLegacyPositionReducerOrderStatus(order.status)
-  trace({ stage: "completed_without_special_handler",
-    terminalOrder })
   return toResult({
     data: {
       order,
