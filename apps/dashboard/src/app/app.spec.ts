@@ -410,7 +410,7 @@ describe('AppComponent', () => {
       .error(new ProgressEvent('error'));
 
     const root = fixture.nativeElement as HTMLElement;
-    const labels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.replace(/\\s+/g, ' ').trim());
+    const labels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.replace(/\s+/g, ' ').trim());
     expect(labels, 'offline navigation must retain only independent Overview and GitHub entry points').toEqual([
       '◫ Overview', '⑂ GitHub',
     ]);
@@ -455,7 +455,7 @@ describe('AppComponent', () => {
     expect(fixture.componentInstance.activePage(), 'an outage must evict the user from a dependent workspace').toBe('overview');
     expect(
       Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
-        .map((button) => button.textContent?.replace(/\\s+/g, ' ').trim()),
+        .map((button) => button.textContent?.replace(/\s+/g, ' ').trim()),
       'offline primary navigation must hide all Harvester-dependent workspaces',
     ).toEqual(['◫ Overview', '⑂ GitHub']);
 
