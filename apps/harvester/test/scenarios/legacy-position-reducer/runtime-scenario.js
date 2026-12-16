@@ -2499,7 +2499,7 @@ async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveI
   }
 }
 
-async async function executeRuntimeScenarioRetryAttempt({
+async function executeRuntimeScenarioRetryAttempt({
       runtime,
       effectiveInput,
       execution,

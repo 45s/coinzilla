@@ -3070,3 +3070,6 @@ The strict ESLint annotations at the scenario-record call sites are now correcte
 
 
 Strict ESLint follow-up for the two remaining complete object-argument line-break violations is committed at `586fa19303134566426c32fdcd40e76dfe0d7448`.
+
+
+The exact-head strict-ESLint run identified a syntax regression introduced during the runtime scenario helper extraction: a duplicated `async` modifier on the new retry helper. The modifier is corrected; no behavior change is intended. The next run must verify parsing and scenario execution before further edits.
