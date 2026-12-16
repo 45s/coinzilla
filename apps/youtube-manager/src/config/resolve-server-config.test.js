@@ -51,7 +51,7 @@ test("rejects malformed and out-of-range ports", () => {
 })
 
 test("rejects an empty or whitespace-padded database path", () => {
-  for (const filename of ["", " ./manager.sqlite", "./manager.sqlite "]) {
+  for (const filename of ["", " ./manager.sqlite", "./manager.sqlite ", ":memory:"]) {
     assert.throws(
       () => resolveServerConfig({ env: { YOUTUBE_MANAGER_DATABASE_PATH: filename } }),
       /YOUTUBE_MANAGER_DATABASE_PATH/,
