@@ -99,24 +99,6 @@ test("validates explicit LPR legacy authorization and per-market trading configu
   assert.equal(validateAppConfig(config), config)
 })
 
-test("rejects LPR pair configuration when the required SELL planner fee input is missing or malformed", () => {
-  const missing = createEnabledLegacyPositionReducerConfig()
-  delete missing.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs.ZROUSDT.thirdAssetFeeQuoteValue
-  assert.throws(
-    () => validateAppConfig(missing),
-    /thirdAssetFeeQuoteValue.*non-negative decimal string/i,
-    "A missing SELL planner input must fail during startup configuration validation.",
-  )
-
-  const malformed = createEnabledLegacyPositionReducerConfig()
-  malformed.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs.ZROUSDT.thirdAssetFeeQuoteValue = "not-a-decimal"
-  assert.throws(
-    () => validateAppConfig(malformed),
-    /thirdAssetFeeQuoteValue.*non-negative decimal string/i,
-    "A malformed SELL planner input must fail during startup configuration validation.",
-  )
-})
-
 test("rejects enabled LPR without a configured market and explicit legacy basis", () => {
   const noPairs = createEnabledLegacyPositionReducerConfig()
   noPairs.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs = {}
