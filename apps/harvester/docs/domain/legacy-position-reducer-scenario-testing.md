@@ -3087,3 +3087,6 @@ The object-property and prefer-destructuring corrections are committed at `c77b8
 ### 2026-12-16 — registry validation corrections
 
 The exact-head Harvester unit run found one registry-contract failure: several new RS-006/RS-008 scenario subcase IDs referenced earlier matrix rows instead of using the required parent-scenario-plus-letter identity; the original matrix row is now preserved separately as `matrixRowId`. The shared-market volatility scenario no longer classifies the ownership invariant as a rule, and two implementation references now point to the existing production Harvester trading-engine composition. These are registry/documentation identity corrections; the expected business assertions are unchanged.
+
+
+Registry-contract corrections are committed at `237afcf0952420eb9b7cd11d88d07c0776d38910`. This exact head supersedes the failed registry-validation run; rerun the full required workflow set before claiming completion.
