@@ -209,12 +209,15 @@ test("rejects invalid pagination limits, delays and timing dependencies", () => 
 })
 
 test("reports broker page error details and rejects non-array history data", () => {
+  const providerError = Object.assign(new Error("rate limit"), {
+    code: -1003,
+  })
   assert.throws(
     () => validatePage({
       result: {
         ok: false,
         errors: [
-          { message: "rate limit" },
+          providerError,
           "transport unavailable",
         ],
       },
@@ -222,7 +225,14 @@ test("reports broker page error details and rejects non-array history data", () 
       limit: 10,
       historyType: "order",
     }),
-    /rate limit; transport unavailable/,
+    (error) => {
+      assert.match(error.message, /rate limit; transport unavailable/)
+      assert.equal(error.cause, providerError,
+        "The account-history boundary must preserve the original broker error as cause.")
+      assert.equal(error.code, -1003,
+        "The account-history boundary must preserve the native provider error code.")
+      return true
+    },
   )
   assert.throws(
     () => validatePage({
