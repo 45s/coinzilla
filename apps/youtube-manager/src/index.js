@@ -4,7 +4,7 @@ import packageMetadata from "../package.json" with { type: "json" }
 import { resolveServerConfig } from "./config/resolve-server-config.js"
 import { createYoutubeManagerServer } from "./infrastructure/http/create-youtube-manager-server.js"
 
-const APPLICATION_ROOT = fileURLToPath(new URL("../../", import.meta.url))
+const APPLICATION_ROOT = fileURLToPath(new URL("../", import.meta.url))
 const BUILD_METADATA = captureBuildMetadata({
   application: "youtube-manager",
   version: packageMetadata.version,
