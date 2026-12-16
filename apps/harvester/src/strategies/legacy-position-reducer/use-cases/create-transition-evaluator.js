@@ -362,7 +362,7 @@ async function evaluateLegacyPositionReducerTransition({
       evaluateBuyDecision,
     })
   } catch (error) {
-    logger?.warn?.({ message: "LPR_ORDER_TRACE transition.error", symbol: input?.symbol, error: { name: error?.name, message: error?.message, stack: error?.stack } })
+    logger?.warn?.({ message: "LPR_ORDER_TRACE transition.error", symbol: input?.symbol, error: { name: error?.name, message: error?.message, code: error?.code } })
     return toResult({
       error,
     })
