@@ -254,6 +254,9 @@ importers:
 
   apps/youtube-manager:
     dependencies:
+      '@coinzilla/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@coinzilla/utils':
         specifier: workspace:*
         version: link:../../packages/utils
