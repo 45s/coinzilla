@@ -465,6 +465,9 @@ async function persistReconciliationCursor({ database, record, existing, mode, v
     }
     const changes = { ...record }
     if (mode === "completing") {
+      changes.lastOrderId = latest.lastOrderId ?? record.lastOrderId
+      changes.lastTradeId = latest.lastTradeId ?? record.lastTradeId
+      changes.lastExecutedAt = latest.lastExecutedAt ?? record.lastExecutedAt
       changes.reconciliationVersion = Math.max(latest.reconciliationVersion ?? 0, version)
     }
     delete changes.id
