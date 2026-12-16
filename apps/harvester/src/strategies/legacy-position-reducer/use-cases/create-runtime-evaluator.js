@@ -360,7 +360,7 @@ async function evaluateResolvedRuntimeTransition({ input, context, evaluateTrans
 
 async function evaluateLegacyPositionReducerRuntimeInput(options) {
   const contextResult = await resolveLegacyPositionReducerRuntimeContext(options)
-  if (contextResult?.ok !== true) {
+  if (contextResult?.ok !== true || contextResult.data?.skipped === true) {
     return contextResult
   }
   return evaluateResolvedRuntimeTransition({

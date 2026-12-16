@@ -45,9 +45,41 @@ function validateLegacyPositionReducerAction({ action } = {}) {
   })
 }
 
-function createUnresolvedSubmissionCallback({ onUnresolvedSubmission } = {}) {
+function createUnresolvedSubmissionCallback({ onUnresolvedSubmission, logger } = {}) {
   return async (input = {}) => {
-    const result = await onUnresolvedSubmission(input)
+    traceLprOrder({
+      logger,
+      stage: "unresolved_stop.request",
+      symbol: input.symbol ?? input.order?.market?.symbol,
+      order: input.order,
+      outcome: input.outcome ?? "UNKNOWN",
+      reason: input.reason ?? null,
+    })
+    let result
+    try {
+      result = await onUnresolvedSubmission(input)
+    } catch (error) {
+      traceLprOrder({
+        logger,
+        stage: "unresolved_stop.error",
+        symbol: input.symbol ?? input.order?.market?.symbol,
+        order: input.order,
+        error: {
+          name: error?.name,
+          code: error?.code,
+        },
+      })
+      throw error
+    }
+    traceLprOrder({
+      logger,
+      stage: "unresolved_stop.result",
+      symbol: input.symbol ?? input.order?.market?.symbol,
+      order: input.order,
+      ok: result?.ok === true,
+      durable: result?.data?.durable === true,
+      errorCodes: result?.errors?.map((error) => error?.code ?? error?.name) ?? [],
+    })
     if (result?.ok !== true || result.data?.durable !== true) {
       throw result?.errors?.[0] ??
         new LegacyPositionReducerTransitionError({
@@ -84,7 +116,22 @@ async function persistDurableSubmissionIntent({ input, onDurableSubmissionIntent
     symbol: input.symbol,
     order: input.order,
   })
-  const result = await onDurableSubmissionIntent(input)
+  let result
+  try {
+    result = await onDurableSubmissionIntent(input)
+  } catch (error) {
+    traceLprOrder({
+      logger,
+      stage: "intent.error",
+      symbol: input.symbol,
+      order: input.order,
+      error: {
+        name: error?.name,
+        code: error?.code,
+      },
+    })
+    throw error
+  }
   traceLprOrder({
     logger,
     stage: "intent.result",
@@ -168,12 +215,28 @@ async function reserveLegacyPositionReducerPendingOrder({
     ownership: input.ownership,
     sellPlan: input.sellPlan,
   })
-  const reserved = await onSellReserved({
-    order: input.order,
-    ownership: input.ownership,
-    sellPlan: input.sellPlan,
-    durableIntent: true,
-  })
+  let reserved
+  try {
+    reserved = await onSellReserved({
+      order: input.order,
+      ownership: input.ownership,
+      sellPlan: input.sellPlan,
+      durableIntent: true,
+    })
+  } catch (error) {
+    traceLprOrder({
+      logger,
+      stage: "cycle_reservation.error",
+      symbol: input.symbol,
+      order: input.order,
+      ownership: input.ownership,
+      error: {
+        name: error?.name,
+        code: error?.code,
+      },
+    })
+    throw error
+  }
   traceLprOrder({
     logger,
     stage: "cycle_reservation.result",
@@ -186,6 +249,32 @@ async function reserveLegacyPositionReducerPendingOrder({
   assertDurableLegacyPositionReducerSellReservation({
     reserved,
     input,
+  })
+}
+
+function traceLprReservationFailure({
+  logger,
+  input,
+  durableIntentAttempted,
+  durableIntentCommitted,
+  registrationAttempted,
+  error,
+}) {
+  traceLprOrder({
+    logger,
+    stage: "failed",
+    symbol: input.symbol ?? input.order?.market?.symbol,
+    order: input.order,
+    durableIntentAttempted,
+    durableIntentCommitted,
+    registrationAttempted,
+    reason: durableIntentAttempted && !durableIntentCommitted
+      ? "SELL_INTENT_PERSISTENCE_FAILED"
+      : "SELL_SUBMISSION_REQUIRES_RECONCILIATION",
+    error: {
+      name: error?.name,
+      code: error?.code,
+    },
   })
 }
 
@@ -219,6 +308,14 @@ function createPendingOrderCallback({
       registrationAttempted = true
       return await executionCallbacks.onPendingOrder(input)
     } catch (error) {
+      traceLprReservationFailure({
+        logger,
+        input,
+        durableIntentAttempted,
+        durableIntentCommitted,
+        registrationAttempted,
+        error,
+      })
       if (durableIntentAttempted || registrationAttempted) {
         await latchUnresolvedSubmission({
           ...input,
@@ -263,9 +360,11 @@ function createSubmissionDeferredCallback({
 function createSubmissionFailureCallback({
   executionCallbacks,
   onUnresolvedSubmission,
+  logger,
 } = {}) {
   const latchUnresolvedSubmission = createUnresolvedSubmissionCallback({
     onUnresolvedSubmission,
+    logger,
   })
   return async (input = {}) => {
     let callbackError
@@ -334,6 +433,7 @@ function createLegacyPositionReducerExecutor({
   })
   const latchUnresolvedSubmission = createUnresolvedSubmissionCallback({
     onUnresolvedSubmission,
+    logger,
   })
   return makeExecuteStrategyDecision({
     broker,
@@ -353,6 +453,7 @@ function createLegacyPositionReducerExecutor({
     onSubmissionFailure: createSubmissionFailureCallback({
       executionCallbacks,
       onUnresolvedSubmission,
+      logger,
     }),
     onDurableSubmissionIntent: durableSubmissionIntent.onDurableSubmissionIntent,
     onDurableSubmissionOutcome,

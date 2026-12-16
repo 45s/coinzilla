@@ -190,6 +190,20 @@ function createSubmitter({
   }
 }
 
+async function withLprOrderTrace(callback) {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    await callback()
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
+}
+
 function createAction({ side = "BUY" } = {}) {
   return {
     side,
@@ -558,9 +572,10 @@ test("latches durable STOP without registering an order when SELL intent persist
   })
 })
 
-test("latches STOP when durable intent commits but sole-SELL reservation fails", async () => {
+test("latches STOP when durable intent commits but sole-SELL reservation fails", async () => withLprOrderTrace(async () => {
   const sharedState = createSharedState()
   const unresolved = []
+  const warnings = []
   let placeOrderCalls = 0
   const broker = createBroker({
     onPlaceOrder: () => {
@@ -571,6 +586,7 @@ test("latches STOP when durable intent commits but sole-SELL reservation fails",
     sharedState,
     broker,
     unresolved,
+    logger: { warn: (event) => warnings.push(event) },
     onSellReserved: async () => ({
       ok: false,
       errors: [new Error("sole SELL reservation append failed")],
@@ -599,7 +615,18 @@ test("latches STOP when durable intent commits but sole-SELL reservation fails",
     "The broker must never be called when the sole-SELL reservation was not durably acknowledged.")
   assert.equal(sharedState.orderRegistry.getActiveOrders().length, 0,
     "The unsubmitted SELL must not be registered as an active broker order.")
-})
+  const messages = warnings.map((event) => event.message)
+  for (const stage of [
+    "reservation.cycle_reservation.request",
+    "reservation.cycle_reservation.result",
+    "reservation.failed",
+    "reservation.unresolved_stop.request",
+    "reservation.unresolved_stop.result",
+  ]) {
+    assert.ok(messages.includes(`LPR_ORDER_TRACE ${stage}`),
+      `Enabled LPR tracing must expose the ${stage} failure/STOP boundary.`)
+  }
+}))
 
 test("latches STOP when the reserved sole SELL is deferred before broker submission", async () => {
   const sharedState = createSharedState()
