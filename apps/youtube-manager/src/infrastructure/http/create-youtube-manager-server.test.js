@@ -72,3 +72,11 @@ test("rejects a non-function readiness probe", () => {
     "The HTTP server must reject an invalid readiness dependency at composition time.",
   )
 })
+
+test("fails readiness closed when the database readiness probe throws", async () => {
+  await withServer(async (port) => {
+    const response = await fetch(`http://127.0.0.1:${port}/health/ready`)
+    assert.equal(response.status, 503, "A readiness probe failure must not make the service appear healthy.")
+    assert.deepEqual(await response.json(), { status: "unavailable" }, "Probe exceptions must not leak internal database diagnostics.")
+  }, { isReady: () => { throw new Error("database state unavailable") } })
+})
