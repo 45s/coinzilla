@@ -29,7 +29,14 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies, ord
   const { state, pause, logger } = dependencies
   const trace = (event) => {
     if (process.env.DEBUG_LPR_SELL_ORDER === "enabled") {
-      logger?.warn?.({ message: `LPR_ORDER_TRACE order_event.${event.stage}`, symbol, order: { clientOrderId: order?.clientOrderId, brokerOrderId: order?.brokerOrderId, side: order?.side, status: order?.status, executedQuantity: order?.executedQuantity }, ...event })
+      logger?.warn?.({ message: `LPR_ORDER_TRACE order_event.${event.stage}`,
+         symbol,
+         order: { clientOrderId: order?.clientOrderId,
+           brokerOrderId: order?.brokerOrderId,
+           side: order?.side,
+           status: order?.status,
+           executedQuantity: order?.executedQuantity },
+         ...event })
     }
   }
   trace({ stage: "received", recoveryMode: recoveryMode === true })
