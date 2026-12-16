@@ -84,6 +84,10 @@ HSR uses isolated simulation ports with production Harvester application/domain 
 
 See the [DSR specification](docs/features/scenario-runner/SPEC.md) and [implementation roadmap](docs/features/scenario-runner/RUNNER_ROADMAP.md).
 
+## Primary navigation
+
+The horizontal primary navigation exposes Overview, Bots, Markets, Orders, History, Ledger, GitHub and Scenario Runner directly. The Brokers grouping has been removed. Orders retains its Orders, Open Orders and Exchanges context tabs; History retains Fills and Commissions. Harvester-dependent destinations remain hidden and inaccessible while the local Harvester API is checking or unavailable. Bots keeps its own Operators, Orders, Positions and Portfolio section navigation.
+
 ## Bots workspace
 
 The **Bots** page is a structured live view over Harvester's existing operator snapshots. It receives a complete versioned snapshot on connect and reconnect, then receives newer complete snapshots after relevant process, broker, readiness, market, fill, recovery, account-audit, and successful operator BUY-control events. Revisions are monotonic; an older read racing a newer event is discarded server-side, and the client ignores duplicate or out-of-order messages. It shows process state and running duration, effective runtime strategy mode, TESTNET/LIVE environment, readiness and blockers, enabled/blocked/disabled markets, the latest sampled market prices/freshness, and Portfolio inventory/recovery accounting. The Bots stream is state-driven and intentionally does not broadcast every market-price tick. Decimal amounts remain strings and are rendered without browser-side financial calculations.
