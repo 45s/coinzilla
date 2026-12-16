@@ -62,15 +62,25 @@ function handleRequest({ request, response }) {
   const { method } = request
   const methodAllowed = method === "GET" || method === "HEAD"
   if (!methodAllowed) {
-    handleMethodNotAllowed({ request, response })
+    handleMethodNotAllowed({
+      request,
+      response,
+    })
     return
   }
-  const pathname = new URL(request.url ?? "/", "http://localhost").pathname
+  const { url } = request
+  const pathname = new URL(url ?? "/", "http://localhost").pathname
   if (HEALTH_PATHS.has(pathname)) {
-    handleHealthRequest({ request, response })
+    handleHealthRequest({
+      request,
+      response,
+    })
     return
   }
-  handleNotFound({ request, response })
+  handleNotFound({
+    request,
+    response,
+  })
 }
 
 /**
@@ -80,9 +90,12 @@ function handleRequest({ request, response }) {
  */
 export function createYoutubeManagerServer() {
   return Object.freeze({
-    server: createServer((request, response) => handleRequest({
-      request,
-      response,
-    })),
+    server: createServer((...args) => {
+      const [request, response] = args
+      return handleRequest({
+        request,
+        response,
+      })
+    }),
   })
 }
