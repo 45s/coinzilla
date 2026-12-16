@@ -57,6 +57,7 @@ export const YOUTUBE_MANAGER_MIGRATIONS = Object.freeze([
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL,
           UNIQUE (id, owner_id),
+          UNIQUE (id, owner_id, account_id),
           FOREIGN KEY (account_id, owner_id)
             REFERENCES youtube_accounts(id, owner_id)
             ON DELETE RESTRICT
@@ -81,8 +82,8 @@ export const YOUTUBE_MANAGER_MIGRATIONS = Object.freeze([
           FOREIGN KEY (draft_id, owner_id)
             REFERENCES comment_drafts(id, owner_id)
             ON DELETE RESTRICT,
-          FOREIGN KEY (account_id, owner_id)
-            REFERENCES youtube_accounts(id, owner_id)
+          FOREIGN KEY (draft_id, owner_id, account_id)
+            REFERENCES comment_drafts(id, owner_id, account_id)
             ON DELETE RESTRICT
         );
 
