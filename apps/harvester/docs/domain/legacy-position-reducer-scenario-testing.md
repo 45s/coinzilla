@@ -3073,3 +3073,6 @@ Strict ESLint follow-up for the two remaining complete object-argument line-brea
 
 
 The exact-head strict-ESLint run identified a syntax regression introduced during the runtime scenario helper extraction: a duplicated `async` modifier on the new retry helper. The modifier is corrected; no behavior change is intended. The next run must verify parsing and scenario execution before further edits.
+
+
+The duplicate async modifier correction is committed at `a95d6272d2ecd5aad0d8d7122b3fa6d409b0a257`; rerun all required checks against the latest branch head.
