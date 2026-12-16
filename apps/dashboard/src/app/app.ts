@@ -54,7 +54,7 @@ export class AppComponent {
 
   readonly navigationItems = computed(() => shouldShowHarvesterNavigation(this.harvesterAvailability.state())
     ? DASHBOARD_NAVIGATION_ITEMS
-    : DASHBOARD_NAVIGATION_ITEMS.filter((item) => item.section === 'overview' || item.section === 'brokers' || item.section === 'github'));
+    : DASHBOARD_NAVIGATION_ITEMS.filter((item) => item.section === 'overview' || item.section === 'github'));
 
   readonly sectionNavigationItems = computed(() =>
     getDashboardSectionNavigationItems(
