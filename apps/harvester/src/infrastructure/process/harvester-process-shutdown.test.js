@@ -1024,3 +1024,84 @@ test("accepts an explicit idempotent already-released process-lock result", asyn
     process.exitCode = previousExitCode
   }
 })
+
+
+test("does not report process shutdown complete before shared cleanup and process-lock release", async () => {
+  const events = []
+  const previousExitCode = process.exitCode
+  process.exitCode = 0
+  const handler = createRuntimeShutdownHandler({
+    runtime: {
+      stop: async () => {
+        events.push("runtime-stop")
+        return {
+          ok: true,
+          status: "STOPPED",
+          data: { durableProcessStopAcknowledged: true },
+        }
+      },
+    },
+    logger: {
+      system: ({ message }) => events.push(`system:${message}`),
+      error: () => {},
+    },
+    eventPublisher: {
+      publish: () => ({ ok: true }),
+    },
+    eventBus: {
+      flush: async () => {
+        events.push("event-bus-flush")
+        return { ok: true }
+      },
+    },
+    telegramNotifications: {
+      close: async () => {
+        events.push("telegram-close")
+        return { ok: true }
+      },
+    },
+    journalService: {
+      close: async () => ({ ok: true, closed: true, durable: true }),
+    },
+    processLock: {
+      release: async () => {
+        events.push("process-lock-release")
+        return { ok: true, released: true }
+      },
+    },
+    closeObservability: async () => {
+      events.push("observability-close")
+      return []
+    },
+    closeLogger: async () => {
+      events.push("logger-close")
+      return { ok: true }
+    },
+    logTelegramNotificationSummary: () => {},
+  })
+
+  try {
+    await handler("SIGTERM")
+
+    assert.equal(
+      events.includes("system:Shutdown completed."),
+      false,
+      "The runtime-stop acknowledgement must not be logged as complete process shutdown before EventBus, Telegram, persistence, logger, and lock cleanup.",
+    )
+    assert.ok(
+      events.includes("system:Harvester runtime stopped; process cleanup pending."),
+      "The runtime boundary must be described accurately while process-owned cleanup is still pending.",
+    )
+    assert.ok(
+      events.indexOf("system:Harvester runtime stopped; process cleanup pending.") < events.indexOf("event-bus-flush"),
+      "The runtime-stop diagnostic must precede the separately awaited process-resource cleanup.",
+    )
+    assert.ok(
+      events.indexOf("logger-close") < events.indexOf("process-lock-release"),
+      "The process lock must remain held until the logger has closed successfully.",
+    )
+    assert.equal(process.exitCode, 0, "A fully completed process shutdown must retain a successful exit code.")
+  } finally {
+    process.exitCode = previousExitCode
+  }
+})
