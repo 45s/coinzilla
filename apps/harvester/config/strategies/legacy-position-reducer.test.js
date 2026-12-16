@@ -34,6 +34,7 @@ test("declares the approved LINEAUSDT Legacy Position Reducer configuration and 
       priceStepPercent: 0.5,
       makerPercent: 0.1,
       takerPercent: 0.1,
+      thirdAssetFeeQuoteValue: "0",
     },
     "LINEAUSDT must match the operator-approved Legacy Position Reducer settings exactly.",
   )
@@ -80,6 +81,16 @@ function createEnabledLegacyPositionReducerConfig() {
   }
   return config
 }
+
+test("declares explicit zero third-asset SELL fee valuation for every Binance LPR pair", () => {
+  for (const [symbol, pair] of Object.entries(legacyPositionReducerPairs)) {
+    assert.equal(
+      pair.thirdAssetFeeQuoteValue,
+      "0",
+      `${symbol} must explicitly declare zero third-asset SELL fee valuation because Binance SELL fees default to QUOTE.`,
+    )
+  }
+})
 
 test("validates explicit LPR legacy authorization and per-market trading configuration", () => {
   const config = createEnabledLegacyPositionReducerConfig()
