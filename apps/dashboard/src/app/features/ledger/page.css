@@ -456,9 +456,7 @@ td small {
 .metric-card strong, .storage-details strong, .account-copy strong, td strong,
 .page-heading h1, .panel-heading h2 { color: var(--text); }
 .ledger-tabs { border-color: var(--line); }
-.ledger-tab { color: var(--muted); }
-.ledger-tab.active { border-bottom-color: var(--accent-blue); color: var(--accent-blue); }
-.ledger-tab:focus-visible { outline-color: var(--accent-blue); }
+.ledger-tab { color: var(--muted); }.ledger-tab:focus-visible { outline-color: var(--accent-blue); }
 .environment-tag { border-color: color-mix(in srgb, var(--success) 35%, var(--line)); background: color-mix(in srgb, var(--success) 9%, var(--surface-bg)); color: var(--success); }
 .environment-tag.live { border-color: color-mix(in srgb, var(--warning) 35%, var(--line)); background: color-mix(in srgb, var(--warning) 9%, var(--surface-bg)); color: var(--warning); }
 .sync-button { background: var(--accent-blue); color: #ffffff; }
