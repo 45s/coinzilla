@@ -33,6 +33,31 @@ function createSharedMarketVolatilityMustNot({ mustNot }) {
   ]
 }
 
+function createSharedMarketVolatilityAuthority({ subcaseId }) {
+  return [
+    "apps/harvester/docs/volatility-protection.md",
+    "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md#rs-008--cg-rs-shared-account-resources-and-concurrency-p0",
+    `issue-1780: ${subcaseId}`,
+  ]
+}
+
+function createSharedMarketVolatilitySubcase({ subcaseId, name, test }) {
+  return [{
+    id: subcaseId,
+    description: name,
+    status: "TEST-MAPPED",
+    test,
+    evidence: null,
+  }]
+}
+
+function createSharedMarketVolatilityImplementation() {
+  return [
+    "apps/harvester/src/shared/application/create-submission-gate.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/index.js",
+  ]
+}
+
 function createSharedMarketVolatilityRecord({
   id,
   subcaseId,
@@ -55,11 +80,7 @@ function createSharedMarketVolatilityRecord({
     family: "RS-008",
     name,
     priority: "P0",
-    authority: [
-      "apps/harvester/docs/volatility-protection.md",
-      "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md#rs-008--cg-rs-shared-account-resources-and-concurrency-p0",
-      `issue-1780: ${subcaseId}`,
-    ],
+    authority: createSharedMarketVolatilityAuthority({ subcaseId }),
     layer: "APPLICATION",
     configFields,
     covers: createSharedMarketVolatilityCoverage({ covers }),
@@ -72,17 +93,8 @@ function createSharedMarketVolatilityRecord({
     }],
     then: expected,
     mustNot: createSharedMarketVolatilityMustNot({ mustNot }),
-    subcases: [{
-      id: subcaseId,
-      description: name,
-      status: "TEST-MAPPED",
-      test,
-      evidence: null,
-    }],
-    implementation: [
-      "apps/harvester/src/shared/application/create-submission-gate.js",
-      "apps/harvester/src/strategies/legacy-position-reducer/index.js",
-    ],
+    subcases: createSharedMarketVolatilitySubcase({ subcaseId, name, test }),
+    implementation: createSharedMarketVolatilityImplementation(),
     test,
     status: "TEST-MAPPED",
     evidence: null,

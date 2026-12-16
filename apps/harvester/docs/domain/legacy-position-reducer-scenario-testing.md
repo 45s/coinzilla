@@ -3050,3 +3050,8 @@ The executor decomposition was subsequently formatted to preserve the repository
 ### 2026-12-16 — branch synchronization and exact-head verification reset
 
 PR #2167 was synchronized with the latest `develop` history by a merge commit whose second parent is the current base. This supersedes the stale base/HEAD and CI evidence recorded earlier in the PR description. The current branch is under renewed verification; no prior CI result is carried forward to the synchronized head.
+
+
+### 2026-12-16 — exact-head strict ESLint follow-up
+
+The first synchronized exact-head quality run exposed four remaining test-only quality defects: an oversized shared-Portfolio scenario helper, an overly complex UNKNOWN SELL projection helper, and two oversized scenario-record builders. These have been decomposed into small projection/metadata helpers without changing the business fixtures, expected values, scenario IDs, production dependencies, or trading behavior. The run also exposed compact helper-call object literals; those are formatted to the repository's strict object-property rule. The resulting commit requires a fresh exact-head CI run; no earlier result is reused.

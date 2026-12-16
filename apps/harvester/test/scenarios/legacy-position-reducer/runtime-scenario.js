@@ -2258,8 +2258,14 @@ function createRuntimeScenarioAssertions({ output, expected }) {
   }
   return [
     ...assertions,
-    ...createRetryAttemptAssertions({ output, expected }),
-    ...createStopAdmissionAssertions({ output, expected }),
+    ...createRetryAttemptAssertions({
+      output,
+      expected,
+    }),
+    ...createStopAdmissionAssertions({
+      output,
+      expected,
+    }),
   ]
 }
 

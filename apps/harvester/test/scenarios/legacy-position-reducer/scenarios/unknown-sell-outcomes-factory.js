@@ -39,6 +39,32 @@ function createUnknownSellOutcomeImplementation() {
   ]
 }
 
+function createUnknownSellOutcomeAuthority() {
+  return [
+    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "issue-1780: RS-007 unknown outcomes and no blind retry",
+  ]
+}
+
+function createUnknownSellOutcomeConfigFields() {
+  return [
+    "RS_PAIR.investment",
+    "RS_PAIR.sellQuantity",
+    "RS_PAIR.legacyPosition.invested",
+    "RS_PAIR.legacyPosition.quantity",
+  ]
+}
+
+function createUnknownSellOutcomeSubcase({ id, name, test }) {
+  return [{
+    id: `${id}-A`,
+    description: name,
+    status: "TEST-MAPPED",
+    test,
+    evidence: null,
+  }]
+}
+
 function createUnknownSellOutcomeRecord({
   id,
   name,
@@ -56,17 +82,9 @@ function createUnknownSellOutcomeRecord({
     family: "RS-007",
     name,
     priority: "P0",
-    authority: [
-      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
-      "issue-1780: RS-007 unknown outcomes and no blind retry",
-    ],
+    authority: createUnknownSellOutcomeAuthority(),
     layer: "APPLICATION",
-    configFields: [
-      "RS_PAIR.investment",
-      "RS_PAIR.sellQuantity",
-      "RS_PAIR.legacyPosition.invested",
-      "RS_PAIR.legacyPosition.quantity",
-    ],
+    configFields: createUnknownSellOutcomeConfigFields(),
     covers: createUnknownSellOutcomeCoverage(),
     given: {
       fixture: "validated deterministic LPR runtime configuration with a run-local broker and operational-state store",
@@ -82,13 +100,7 @@ function createUnknownSellOutcomeRecord({
       "persist to a real account or durable operational store",
       ...mustNot,
     ],
-    subcases: [{
-      id: `${id}-A`,
-      description: name,
-      status: "TEST-MAPPED",
-      test,
-      evidence: null,
-    }],
+    subcases: createUnknownSellOutcomeSubcase({ id, name, test }),
     implementation: createUnknownSellOutcomeImplementation(),
     test,
     status: "TEST-MAPPED",

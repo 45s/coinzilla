@@ -159,22 +159,36 @@ function projectReconciliationRequest({ reconciliationCalls }) {
   }
 }
 
-function createUnknownSellReconciliationActual({
-  result,
-  fixture,
-  input,
-}) {
+function createUnknownSellLifecycleFacts({ result }) {
   return {
     ok: result.result?.ok ?? true,
     activeSellCount: result.activeSells?.length ?? 0,
     activeSellClientOrderId: result.activeSells?.[0]?.clientOrderId ?? null,
     activeSellStatus: result.activeSells?.[0]?.status ?? null,
     deferred: result.result?.data?.recoveryReplacementDeferred === true,
-    deferredSymbolRecorded: fixture.state.deferredEvaluations.has(input.symbol),
+  }
+}
+
+function createUnknownSellPauseFacts({ fixture }) {
+  return {
     pauseCount: fixture.pauseCalls.length,
     pauseReason: fixture.pauseCalls[0]?.reason ?? null,
+  }
+}
+
+function createUnknownSellFailureFacts({ result }) {
+  return {
     failureStage: result.result?.failure?.stage ?? null,
     failureRetryable: result.result?.failure?.retryable ?? null,
+  }
+}
+
+function createUnknownSellReconciliationActual({ result, fixture, input }) {
+  return {
+    ...createUnknownSellLifecycleFacts({ result }),
+    deferredSymbolRecorded: fixture.state.deferredEvaluations.has(input.symbol),
+    ...createUnknownSellPauseFacts({ fixture }),
+    ...createUnknownSellFailureFacts({ result }),
     reconciliationCallCount: fixture.reconciliationCalls.length,
     reconciliationRequest: projectReconciliationRequest({
       reconciliationCalls: fixture.reconciliationCalls,

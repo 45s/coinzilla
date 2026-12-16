@@ -12,7 +12,7 @@ import {
   createOperatorPauseStrategyPolicy,
 } from "../../../../src/strategies/coin-grabber/conservative/use-cases/trading-engine.multi-market.test.js"
 
-function applySharedCgLprPortfolioFills() {
+function createSharedPortfolioMarket() {
   const baseAsset = new Asset({
     id: "asset:ETH",
     code: "ETH",
@@ -21,13 +21,20 @@ function applySharedCgLprPortfolioFills() {
     id: "asset:USDT",
     code: "USDT",
   })
-  const market = new Market({
-    venue: "binance",
-    symbol: "ETHUSDT",
+  return {
     baseAsset,
     quoteAsset,
-  })
-  const makeFill = ({ tradeId, quantity, quoteQuantity }) => new Fill({
+    market: new Market({
+      venue: "binance",
+      symbol: "ETHUSDT",
+      baseAsset,
+      quoteAsset,
+    }),
+  }
+}
+
+function createSharedPortfolioFill({ tradeId, quantity, quoteQuantity, market, baseAsset, quoteAsset }) {
+  return new Fill({
     tradeId,
     brokerOrderId: `broker-${tradeId}`,
     market,
@@ -47,29 +54,9 @@ function applySharedCgLprPortfolioFills() {
     commissions: [],
     commissionStatus: "COMPLETE",
   })
-  const cgPositionId = "position:cg:ethusdt"
-  const lprPositionId = "position:lpr:ethusdt"
-  const cgFill = makeFill({
-    tradeId: "cg-buy",
-    quantity: "10",
-    quoteQuantity: "1000",
-  })
-  const lprFill = makeFill({
-    tradeId: "lpr-buy",
-    quantity: "3",
-    quoteQuantity: "600",
-  })
-  const cgApplied = new Portfolio().applyFill({
-    fill: cgFill,
-    positionId: cgPositionId,
-    strategyId: StrategyId.COIN_GRABBER,
-  })
-  const lprApplied = cgApplied.portfolio.applyFill({
-    fill: lprFill,
-    positionId: lprPositionId,
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-  })
-  const portfolio = lprApplied.portfolio
+}
+
+function projectSharedPortfolioFillState({ portfolio, market, cgPositionId, lprPositionId }) {
   const cgPosition = portfolio.getPosition({
     positionId: cgPositionId,
   })
@@ -88,6 +75,44 @@ function applySharedCgLprPortfolioFills() {
       market,
     }).amount,
   }
+}
+
+function applySharedCgLprPortfolioFills() {
+  const { baseAsset, quoteAsset, market } = createSharedPortfolioMarket()
+  const cgPositionId = "position:cg:ethusdt"
+  const lprPositionId = "position:lpr:ethusdt"
+  const cgFill = createSharedPortfolioFill({
+    tradeId: "cg-buy",
+    quantity: "10",
+    quoteQuantity: "1000",
+    market,
+    baseAsset,
+    quoteAsset,
+  })
+  const lprFill = createSharedPortfolioFill({
+    tradeId: "lpr-buy",
+    quantity: "3",
+    quoteQuantity: "600",
+    market,
+    baseAsset,
+    quoteAsset,
+  })
+  const cgApplied = new Portfolio().applyFill({
+    fill: cgFill,
+    positionId: cgPositionId,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const lprApplied = cgApplied.portfolio.applyFill({
+    fill: lprFill,
+    positionId: lprPositionId,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  })
+  return projectSharedPortfolioFillState({
+    portfolio: lprApplied.portfolio,
+    market,
+    cgPositionId,
+    lprPositionId,
+  })
 }
 
 function allocateSharedBuyCommitments({ input }) {
