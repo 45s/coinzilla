@@ -18,10 +18,10 @@ describe('Harvester availability policy', () => {
   });
 
   it('guards every Harvester-dependent page while preserving independent pages', () => {
-    for (const page of ['bots', 'operator', 'scenario-runner', 'orders', 'open-orders', 'exchanges', 'fills', 'commissions', 'ledger'] as const) {
+    for (const page of ['bots', 'operator', 'scenario-runner', 'markets', 'orders', 'open-orders', 'exchanges', 'fills', 'commissions', 'ledger'] as const) {
       expect(isHarvesterDependentPage(page), `${page} must be treated as dependent on Harvester`).toBe(true);
     }
-    for (const page of ['overview', 'markets', 'github-prs'] as const) {
+    for (const page of ['overview', 'github-prs'] as const) {
       expect(isHarvesterDependentPage(page), `${page} must remain available without Harvester`).toBe(false);
     }
   });
