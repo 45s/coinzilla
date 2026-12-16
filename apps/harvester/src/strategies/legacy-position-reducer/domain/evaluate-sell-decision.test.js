@@ -539,3 +539,27 @@ test("latches STOP when pair percentages or minProfit are not finite numbers", (
       "A non-numeric pair policy value must never produce a SELL intent.")
   }
 })
+
+
+test("fails closed when a third-asset SELL fee has only an unverified quote amount", () => {
+  const result = evaluateLegacyPositionReducerSellDecision({
+    ...validInput,
+    pairConfig: {
+      ...validInput.pairConfig,
+      sellFeeAsset: "THIRD",
+    },
+    planInput: {
+      ...validInput.planInput,
+      thirdAssetFeeQuoteValue: "0.05",
+    },
+  })
+
+  assert.equal(result.decision.outcome, "BLOCK",
+    "A positive quote amount without an approved authoritative valuation source must not authorize a third-asset SELL.")
+  assert.equal(result.stopState.status, "STOPPED",
+    "An unverified third-asset commission valuation must latch the fail-closed LPR STOP.")
+  assert.equal(result.orderIntent, undefined,
+    "No SELL intent may be created from an unverified third-asset commission quote amount.")
+  assert.match(result.decision.explanation, /authoritative third-asset commission valuation source/i,
+    "The STOP explanation must identify the missing authoritative third-asset valuation source.")
+})
