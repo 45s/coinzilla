@@ -278,7 +278,7 @@ test("fails closed when a third-asset SELL commission has no quote valuation", (
     "Third-asset commission without a quote valuation must fail closed.")
   assert.equal(result.orderIntent, undefined,
     "An unvalued third-asset fee must never produce a SELL intent.")
-  assert.match(result.decision.explanation, /authoritative third-asset commission valuation source/i,
+  assert.match(result.decision.explanation, /third-asset SELL commission valuation has no approved authoritative quote source/i,
     "Third-asset fees must remain blocked until an authoritative quote valuation source is approved.")
 })
 
@@ -539,6 +539,6 @@ test("fails closed when a third-asset SELL fee has only an unverified quote amou
     "An unverified third-asset commission valuation must latch the fail-closed LPR STOP.")
   assert.equal(result.orderIntent, undefined,
     "No SELL intent may be created from an unverified third-asset commission quote amount.")
-  assert.match(result.decision.explanation, /authoritative third-asset commission valuation source/i,
+  assert.match(result.decision.explanation, /third-asset SELL commission valuation has no approved authoritative quote source/i,
     "The STOP explanation must identify the missing authoritative third-asset valuation source.")
 })
