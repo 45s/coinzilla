@@ -74,7 +74,10 @@ export const recoverySellerSharedQuoteReservationScenario = defineScenario({
       id: "RS-008-018-A",
       description: "an existing RS-owned BUY commitment on DOGEUSDT leaves insufficient account quote for a new CG BUY on SOLUSDT",
       status: "TEST-MAPPED",
-      test: { file: testFile, title: testTitle },
+      test: {
+        file: testFile,
+        title: testTitle,
+      },
       evidence: null,
     },
     {

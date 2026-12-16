@@ -3039,3 +3039,6 @@ The 2026-12-16 import repair also covers every nested RS-007 unknown-SELL reconc
 
 
 The same 2026-12-16 strict-quality repair decomposes the LPR shared-account, shared-market-volatility, unknown-SELL reconciliation, and runtime scenario executors/factories into bounded helpers. This preserves the existing canonical scenario inputs, production dependencies, independent expected outputs, and trace contents; it changes no production module or trading behavior.
+
+
+Strict changed-file formatting was also corrected in the RS-008 cross-market quote reservation and shared-market volatility configuration scenario definitions. Their scenario inputs, subcase mappings, and expected business outcomes are unchanged.

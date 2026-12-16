@@ -77,7 +77,10 @@ export const legacyPositionReducerSharedMarketVolatilityScenario = defineScenari
       id: "RS-008-017-B",
       description: "same-market enabled CG and LPR routes with conflicting explicit volatility-protection booleans fail during configuration resolution",
       status: "TEST-MAPPED",
-      test: { file: testFile, title: testTitle },
+      test: {
+        file: testFile,
+        title: testTitle,
+      },
       evidence: null,
     },
     {
