@@ -8,7 +8,7 @@ import { AppComponent } from './app';
 import { HarvesterAvailabilityService } from './harvester-availability.service';
 
 describe('workspace navigation shell', () => {
-  it('keeps broker section navigation inside a sticky header across the page', async () => {
+  it('exposes Markets, Orders, History and Ledger as first-level navigation without Brokers', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
@@ -20,15 +20,21 @@ describe('workspace navigation shell', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const brokersButton = Array.from(root.querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('Brokers')) as HTMLButtonElement;
-    brokersButton.click();
+    const primaryLabels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.trim());
+    expect(primaryLabels, 'Markets, Orders, History and Ledger must be directly accessible in the primary navigation.').toContain('Markets');
+    expect(primaryLabels, 'Orders must be promoted out of the removed Brokers section.').toContain('Orders');
+    expect(primaryLabels, 'History must be promoted out of the removed Brokers section.').toContain('History');
+    expect(primaryLabels, 'Ledger must be promoted out of the removed Brokers section.').toContain('Ledger');
+    expect(primaryLabels, 'The Brokers wrapper must no longer appear in the primary navigation.').not.toContain('Brokers');
+    const marketsButton = Array.from(root.querySelectorAll('button.nav-item'))
+      .find((button) => button.textContent?.includes('Markets')) as HTMLButtonElement;
+    marketsButton.click();
     fixture.detectChanges();
 
     const header = root.querySelector('.workspace-header');
     const sectionNavigation = root.querySelector('.section-nav');
-    expect(header, 'The topbar and broker navigation must share one sticky workspace header.').not.toBeNull();
-    expect(sectionNavigation, 'Selecting Brokers must render Markets, Orders, History and Ledger navigation.').not.toBeNull();
+    expect(header, 'The first-level navigation must remain inside the sticky workspace header.').not.toBeNull();
+    expect(sectionNavigation, 'Promoted pages must not render the removed Brokers section navigation.').toBeNull();
     expect(
       getComputedStyle(header as HTMLElement).position,
       'The complete workspace header must remain sticky while the page content scrolls.',
