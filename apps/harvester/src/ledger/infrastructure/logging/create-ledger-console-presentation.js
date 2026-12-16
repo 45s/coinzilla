@@ -6,26 +6,67 @@
 
 import { createConsoleRecordPresentation } from "../../../infrastructure/logging/create-console-record-presentation.js"
 
+function addBoundedStringDetail({ details, key, value, maxLength } = {}) {
+  if (typeof value === "string") {
+    details[key] = value.slice(0, maxLength)
+  }
+}
+
+function addNonNegativeSafeIntegerDetail({ details, key, value } = {}) {
+  if (Number.isSafeInteger(value) && value >= 0) {
+    details[key] = value
+  }
+}
+
 function summarizeLedgerAccountingFailure({ data, message } = {}) {
   const details = {}
-  if (typeof data.symbol === "string") {
-    details.symbol = data.symbol.slice(0, 16)
-  }
-  if (typeof data.errorCode === "string") {
-    details.code = data.errorCode.slice(0, 64)
-  }
-  if (typeof data.execution?.tradeId === "string") {
-    details.trade = data.execution.tradeId.slice(0, 32)
-  }
-  if (typeof data.execution?.side === "string") {
-    details.side = data.execution.side.slice(0, 8)
-  }
-  if (typeof data.accountingFacts?.inventoryDebit === "string") {
-    details.debit = data.accountingFacts.inventoryDebit.slice(0, 32)
-  }
-  if (typeof data.accountingFacts?.remainingInventory === "string") {
-    details.remaining = data.accountingFacts.remainingInventory.slice(0, 32)
-  }
+  addBoundedStringDetail({
+    details,
+    key: "symbol",
+    value: data.symbol,
+    maxLength: 16,
+  })
+  addBoundedStringDetail({
+    details,
+    key: "code",
+    value: data.errorCode,
+    maxLength: 64,
+  })
+  addBoundedStringDetail({
+    details,
+    key: "executionId",
+    value: data.execution?.id,
+    maxLength: 64,
+  })
+  addNonNegativeSafeIntegerDetail({
+    details,
+    key: "executedAt",
+    value: data.execution?.executedAt,
+  })
+  addBoundedStringDetail({
+    details,
+    key: "trade",
+    value: data.execution?.tradeId,
+    maxLength: 32,
+  })
+  addBoundedStringDetail({
+    details,
+    key: "side",
+    value: data.execution?.side,
+    maxLength: 8,
+  })
+  addBoundedStringDetail({
+    details,
+    key: "debit",
+    value: data.accountingFacts?.inventoryDebit,
+    maxLength: 32,
+  })
+  addBoundedStringDetail({
+    details,
+    key: "remaining",
+    value: data.accountingFacts?.remainingInventory,
+    maxLength: 32,
+  })
   return {
     message,
     details,
@@ -33,7 +74,10 @@ function summarizeLedgerAccountingFailure({ data, message } = {}) {
 }
 
 function summarizeLedgerSyncCause({ causeChain, errorName } = {}) {
-  const cause = Array.isArray(causeChain) ? causeChain[1] : null
+  const nestedCauses = Array.isArray(causeChain) ? causeChain.slice(1) : []
+  const cause = nestedCauses.find((entry) => entry?.name !== "AggregateError"
+    && (typeof entry?.code === "string" || Number.isSafeInteger(entry?.code)))
+    ?? nestedCauses.find((entry) => entry?.name !== "AggregateError")
   const name = typeof cause?.name === "string" ? cause.name : errorName
   const code = typeof cause?.code === "string" || Number.isSafeInteger(cause?.code) ? cause.code : null
   if (typeof name !== "string") {
