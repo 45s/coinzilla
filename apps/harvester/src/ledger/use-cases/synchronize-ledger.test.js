@@ -198,7 +198,7 @@ it("reports partial completion when some markets succeed and others fail", async
   const dependencies = createDependencies({
     synchronizeAccountHistoryUseCase: async () => ({
       ok: false,
-      error: {
+      errors: [{
         code: "HARVESTER_ACCOUNT_HISTORY_SYNCHRONIZATION_FAILED",
         message: "One market history page failed.",
         historyDiagnostics: {
@@ -208,7 +208,7 @@ it("reports partial completion when some markets succeed and others fail", async
           fillsObserved: 4,
           fillsPersisted: 2,
         },
-      },
+      }],
     }),
   })
   const result = await dependencies.service.synchronize(createSyncInput({
