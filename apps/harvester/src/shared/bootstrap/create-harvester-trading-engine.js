@@ -1,4 +1,5 @@
-import { StrategyId, isLegacyPositionReducerStrategyId } from "../domain/strategy-ids.js"
+import { StrategyId,
+    isLegacyPositionReducerStrategyId } from "../domain/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
 import {
   createConservativeEngineBaseContext,
@@ -56,7 +57,8 @@ function createLegacyPositionReducerEvaluator({
   })
 }
 
-function createHarvesterStrategyLoggers({ logger, volatilityLogger = logger } = {}) {
+function createHarvesterStrategyLoggers({ logger,
+    volatilityLogger = logger } = {}) {
   return {
     volatilityLogger,
     logger: logger
