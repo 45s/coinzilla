@@ -3033,3 +3033,6 @@ On exact PR #2167 head `492a0f2a552a6275a88b45c506fbf2dc7dbe4a45`, all six requi
 ## 2026-12-16 — nested HSR scenario discovery and strict lint repair
 
 The newly added RS-007/RS-008 per-business-case scenario definitions must resolve their shared factory imports from the owning `legacy-position-reducer` scenario root. Nested case folders therefore use the two-level relative path to `scenarios/`; a three-level path escapes the strategy directory and prevents the entire discovered registry from loading. Unused legacy replay/test-title constants were removed from the RS-006 definitions, and compact object literals in the duplicate-replay definition were expanded to the repository's strict formatting contract. This is test-harness/documentation-only; no production trading policy, accounting, configuration, or exchange behavior changes.
+
+
+The 2026-12-16 import repair also covers every nested RS-007 unknown-SELL reconciliation case and the remaining RS-008 shared-market volatility cases. Recursive registry discovery is now expected to resolve every nested scenario factory from the strategy-owned `scenarios/` directory; no case may escape into the strategy-neutral scenario root.

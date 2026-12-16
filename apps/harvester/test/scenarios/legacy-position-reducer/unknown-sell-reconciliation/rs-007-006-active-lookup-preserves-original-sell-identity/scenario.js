@@ -1,4 +1,4 @@
-import { makeUnknownSellReconciliationScenario } from "../../../scenarios/unknown-sell-reconciliation-factory.js"
+import { makeUnknownSellReconciliationScenario } from "../../scenarios/unknown-sell-reconciliation-factory.js"
 
 export const scenario = makeUnknownSellReconciliationScenario({
   id: "RS-007-006",
