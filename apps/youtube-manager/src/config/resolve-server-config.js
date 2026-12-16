@@ -1,5 +1,7 @@
 const DEFAULT_HOST = "127.0.0.1"
 const DEFAULT_PORT = 4300
+const DEFAULT_DATABASE_FILENAME = "./data/youtube-manager.sqlite"
+const DEFAULT_DATABASE_TIMEOUT_MS = 5_000
 
 function resolveHost(env) {
   const host = env.YOUTUBE_MANAGER_HOST ?? DEFAULT_HOST
@@ -21,12 +23,31 @@ function resolvePort(env) {
   return port
 }
 
+function resolveDatabaseFilename(env) {
+  const filename = env.YOUTUBE_MANAGER_DATABASE_PATH ?? DEFAULT_DATABASE_FILENAME
+  if (typeof filename !== "string" || filename.trim() === "" || filename !== filename.trim()) {
+    throw new TypeError("YOUTUBE_MANAGER_DATABASE_PATH must be a non-empty path.")
+  }
+  return filename
+}
+
+function resolveDatabaseTimeout(env) {
+  const rawTimeout = env.YOUTUBE_MANAGER_DATABASE_TIMEOUT_MS ?? String(DEFAULT_DATABASE_TIMEOUT_MS)
+  if (typeof rawTimeout !== "string" || !/^(0|[1-9]\d{0,7})$/.test(rawTimeout)) {
+    throw new TypeError("YOUTUBE_MANAGER_DATABASE_TIMEOUT_MS must be a non-negative integer.")
+  }
+  const timeout = Number(rawTimeout)
+  if (!Number.isSafeInteger(timeout) || timeout > 60_000) {
+    throw new TypeError("YOUTUBE_MANAGER_DATABASE_TIMEOUT_MS must be between 0 and 60000.")
+  }
+  return timeout
+}
+
 /**
- * Resolve the YouTube Manager listener configuration without reading ambient
- * process state or performing I/O.
+ * Resolve the YouTube Manager listener and persistence configuration.
  *
  * @param {{ env?: Record<string, unknown> }} [options]
- * @returns {{ host: string, port: number }}
+ * @returns {{ host: string, port: number, databaseFilename: string, databaseTimeout: number }}
  */
 export function resolveServerConfig({ env = {} } = {}) {
   if (env === null || typeof env !== "object" || Array.isArray(env)) {
@@ -35,5 +56,7 @@ export function resolveServerConfig({ env = {} } = {}) {
   return Object.freeze({
     host: resolveHost(env),
     port: resolvePort(env),
+    databaseFilename: resolveDatabaseFilename(env),
+    databaseTimeout: resolveDatabaseTimeout(env),
   })
 }
