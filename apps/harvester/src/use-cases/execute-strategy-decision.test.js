@@ -953,7 +953,7 @@ function createOwnershipRecordingExecutor({ observed, setBrokerOrder } = {}) {
   })
 }
 
-function createLprSellBrokerTraceExecutor({ warnings } = {}) {
+function createLprSellBrokerTraceExecutor({ warnings, placeOrder, onSubmissionFailure } = {}) {
   return makeExecuteStrategyDecision({
     logger: {
       warn: (event) => warnings.push(event),
@@ -962,18 +962,18 @@ function createLprSellBrokerTraceExecutor({ warnings } = {}) {
       providerInstanceId: "binanceTestnet",
       providerType: "binance",
       accountId: "binance-primary",
-      placeOrder: async ({ order }) => ({
+      placeOrder: placeOrder ?? (async ({ order }) => ({
         ok: true,
         data: makeAcknowledgement({
           clientOrderId: order.clientOrderId,
           side: "SELL",
         }),
-      }),
+      })),
     },
     canSubmit: () => true,
     onPendingOrder: async () => {},
     onAcknowledgedOrder: async () => {},
-    onSubmissionFailure: async () => assert.fail("unexpected SELL submission failure"),
+    onSubmissionFailure: onSubmissionFailure ?? (async () => assert.fail("unexpected SELL submission failure")),
     onDurableSubmissionIntent: async () => ({
       ok: true,
       data: { durable: true },
@@ -1040,6 +1040,52 @@ test("logs the complete LPR SELL broker request and acknowledgement lifecycle", 
       warnings,
       ownership,
     })
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
+})
+
+test("logs LPR SELL broker exceptions and durable UNKNOWN outcomes", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  const ownership = {
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "rs-position-broker-error",
+    purpose: "RECOVERY_SELL",
+    cycleId: "rs-cycle-broker-error",
+  }
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const execute = createLprSellBrokerTraceExecutor({
+      warnings,
+      placeOrder: async () => {
+        throw new Error("simulated broker transport failure")
+      },
+      onSubmissionFailure: async () => {},
+    })
+    const result = await execute({
+      decision: createLprSellTraceDecision({ ownership }),
+      marketMetadata,
+    })
+    assert.equal(result.ok, false)
+    const messages = warnings.map((event) => event.message)
+    for (const stage of [
+      "place_order.request",
+      "place_order.exception",
+      "durable_outcome.request",
+      "durable_outcome.response",
+    ]) {
+      assert.ok(messages.includes(`LPR_ORDER_TRACE broker.${stage}`),
+        `LPR SELL failure lifecycle must emit ${stage}.`)
+    }
+    const failure = warnings.find((event) =>
+      event.message === "LPR_ORDER_TRACE broker.place_order.exception")
+    assert.equal(failure.ownership.positionId, ownership.positionId)
+    assert.equal(failure.error.name, "Error")
   } finally {
     if (previousFlag === undefined) {
       delete process.env.DEBUG_LPR_SELL_ORDER

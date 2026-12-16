@@ -351,6 +351,17 @@ async function persistDurableSubmissionOutcome({ context, order, outcome, purpos
     }
     return result
   } catch (error) {
+    traceLprOrder({
+      context,
+      stage: "durable_outcome.error",
+      order,
+      purpose,
+      ownership,
+      error: {
+        name: error?.name,
+        code: error?.code,
+      },
+    })
     return toResult({ error })
   }
 }
@@ -384,6 +395,17 @@ async function persistDurableSubmissionIntent({ context, candidate } = {}) {
     }
     return result
   } catch (error) {
+    traceLprOrder({
+      context,
+      stage: "durable_intent.error",
+      order: pendingOrder,
+      purpose,
+      ownership,
+      error: {
+        name: error?.name,
+        code: error?.code,
+      },
+    })
     return toResult({ error })
   }
 }
@@ -570,12 +592,28 @@ async function registerPendingOrder({ context, candidate }) {
     purpose: candidate.purpose,
     ownership: candidate.ownership,
   })
-  const registration = await context.onPendingOrder({
-    order: candidate.pendingOrder,
-    purpose: candidate.purpose,
-    sellPlan: candidate.sellPlan,
-    ...getOwnershipMetadata({ ownership: candidate.ownership }),
-  })
+  let registration
+  try {
+    registration = await context.onPendingOrder({
+      order: candidate.pendingOrder,
+      purpose: candidate.purpose,
+      sellPlan: candidate.sellPlan,
+      ...getOwnershipMetadata({ ownership: candidate.ownership }),
+    })
+  } catch (error) {
+    traceLprOrder({
+      context,
+      stage: "pending_order.registration.error",
+      order: candidate.pendingOrder,
+      purpose: candidate.purpose,
+      ownership: candidate.ownership,
+      error: {
+        name: error?.name,
+        code: error?.code,
+      },
+    })
+    throw error
+  }
   const registeredOwnership = registration?.ownership
   traceLprOrder({
     context,
