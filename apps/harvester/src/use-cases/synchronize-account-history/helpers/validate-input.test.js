@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import {
   requireNumericCursor,
+  validateOptions,
   validatePage,
 } from "./validate-input.js"
 
@@ -52,5 +53,195 @@ test("rejects malformed and oversized exchange history pages", () => {
     }),
     /exceeded the requested page size/,
     "A broker page larger than the requested limit must be rejected.",
+  )
+})
+
+
+function createValidOptions(overrides = {}) {
+  return {
+    broker: {
+      getCanonicalOrderHistory() {},
+      getFills() {},
+    },
+    symbols: ["BTCUSDT"],
+    providerIdentity: {
+      providerType: "binance",
+      providerInstanceId: "binance-primary",
+      accountId: "account-one",
+    },
+    environment: "testnet",
+    orderRepository: {
+      upsertHistorical() {},
+      findByExchangeOrderIdentity() {},
+      getOldestPendingOrderId() {},
+    },
+    fillRepository: {
+      upsert() {},
+    },
+    cursorRepository: {
+      get() {},
+      saveOrderCursor() {},
+      saveTradeCursor() {},
+      beginHistoryReconciliation() {},
+      markHistoryReconciled() {},
+    },
+    limit: 1000,
+    requestDelayMs: 0,
+    sleep() {},
+    now() {
+      return 1
+    },
+    ...overrides,
+  }
+}
+
+test("validates the complete Binance history synchronization boundary", () => {
+  assert.doesNotThrow(
+    () => validateOptions(createValidOptions()),
+    "A complete Binance broker, account, repository and pagination configuration must be accepted.",
+  )
+})
+
+test("rejects incomplete broker methods, market symbols and provider identity", () => {
+  for (const broker of [
+    {},
+    {
+      getCanonicalOrderHistory() {},
+    },
+  ]) {
+    assert.throws(
+      () => validateOptions(createValidOptions({ broker })),
+      /canonical order and fill history methods/,
+    )
+  }
+
+  for (const symbols of [undefined, [], [""]]) {
+    assert.throws(
+      () => validateOptions(createValidOptions({ symbols })),
+      /configured market symbols/,
+    )
+  }
+  assert.throws(
+    () => validateOptions(createValidOptions({ symbols: ["BTCUSDT", "BTCUSDT"] })),
+    /symbols must be unique/,
+  )
+  assert.throws(
+    () => validateOptions(createValidOptions({
+      providerIdentity: {
+        providerType: "bitunix",
+        providerInstanceId: "bitunix-primary",
+        accountId: "account-one",
+      },
+    })),
+    /supports Binance only/,
+  )
+  assert.throws(
+    () => validateOptions(createValidOptions({
+      providerIdentity: {
+        providerType: "binance",
+        providerInstanceId: "invalid instance",
+        accountId: "account-one",
+      },
+    })),
+    /providerInstanceId must be a stable provider identifier/,
+  )
+  assert.throws(
+    () => validateOptions(createValidOptions({
+      providerIdentity: {
+        providerType: "binance",
+        providerInstanceId: "binance-primary",
+        accountId: "",
+      },
+    })),
+    /accountId must be a stable provider identifier/,
+  )
+  assert.throws(
+    () => validateOptions(createValidOptions({ environment: "paper" })),
+    /environment must be testnet or live/,
+  )
+})
+
+test("requires every order, fill and cursor repository operation", () => {
+  for (const method of ["upsertHistorical", "findByExchangeOrderIdentity", "getOldestPendingOrderId"]) {
+    const options = createValidOptions()
+    delete options.orderRepository[method]
+    assert.throws(() => validateOptions(options), /history and cursor repositories/)
+  }
+
+  const withoutFillRepository = createValidOptions()
+  delete withoutFillRepository.fillRepository.upsert
+  assert.throws(() => validateOptions(withoutFillRepository), /history and cursor repositories/)
+
+  for (const method of [
+    "get",
+    "saveOrderCursor",
+    "saveTradeCursor",
+    "beginHistoryReconciliation",
+    "markHistoryReconciled",
+  ]) {
+    const options = createValidOptions()
+    delete options.cursorRepository[method]
+    assert.throws(() => validateOptions(options), /history and cursor repositories/)
+  }
+})
+
+test("rejects invalid pagination limits, delays and timing dependencies", () => {
+  for (const limit of [0, 1001, 1.5]) {
+    assert.throws(
+      () => validateOptions(createValidOptions({ limit })),
+      /page size must be between 1 and 1000/,
+    )
+  }
+  for (const requestDelayMs of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(
+      () => validateOptions(createValidOptions({ requestDelayMs })),
+      /request delay must be a non-negative safe integer/,
+    )
+  }
+  assert.throws(
+    () => validateOptions(createValidOptions({ sleep: null })),
+    /requires sleep and clock functions/,
+  )
+  assert.throws(
+    () => validateOptions(createValidOptions({ now: null })),
+    /requires sleep and clock functions/,
+  )
+})
+
+test("reports broker page error details and rejects non-array history data", () => {
+  assert.throws(
+    () => validatePage({
+      result: {
+        ok: false,
+        errors: [
+          { message: "rate limit" },
+          "transport unavailable",
+        ],
+      },
+      symbol: "BTCUSDT",
+      limit: 10,
+      historyType: "order",
+    }),
+    /rate limit; transport unavailable/,
+  )
+  assert.throws(
+    () => validatePage({
+      result: {
+        ok: true,
+        data: "not-an-array",
+      },
+      symbol: "BTCUSDT",
+      limit: 10,
+      historyType: "trade",
+    }),
+    /Unable to fetch Binance trade history/,
+  )
+  assert.throws(
+    () => requireNumericCursor({
+      value: "not-numeric",
+      field: "trade ID",
+      symbol: "BTCUSDT",
+    }),
+    /is invalid for BTCUSDT/,
   )
 })

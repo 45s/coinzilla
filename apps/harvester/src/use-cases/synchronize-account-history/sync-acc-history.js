@@ -6,7 +6,6 @@ import {
 } from "./constants.js"
 import { createHistoryDiagnostics } from "./helpers/create-history-diagnostics.js"
 import { validateOptions } from "./helpers/validate-input.js"
-import { fetchFillHistoryForMarket } from "./sync-fills.js"
 import { fetchOrderHistoryForMarket } from "./sync-orders.js"
 
 const defaultSleep = ({ durationMs }) => new Promise((resolve) => {
@@ -75,6 +74,9 @@ function createFailureSnapshot({ error, symbol, state, fallbackStage }) {
     ...(typeof state.lastPersistedOrderId === "string" ? {
       lastPersistedOrderId: state.lastPersistedOrderId,
     } : {}),
+    ...(typeof state.lastPersistedOrderMarket === "string" ? {
+      lastPersistedOrderMarket: state.lastPersistedOrderMarket,
+    } : {}),
     ...(typeof state.lastPersistedTradeId === "string" ? {
       lastPersistedTradeId: state.lastPersistedTradeId,
     } : {}),
@@ -93,7 +95,6 @@ function resetCurrentMarketContext(state) {
   state.currentClientOrderId = null
   state.currentTradeId = null
   state.currentConflictDetails = null
-  state.lastPersistedOrderId = null
   state.lastPersistedTradeId = null
 }
 
@@ -124,11 +125,6 @@ async function synchronizeMarket({ input, state, symbol }) {
       state,
     })
     state.orderMarketsQueried.push(symbol)
-    await fetchFillHistoryForMarket({
-      ...input,
-      symbol,
-      state,
-    })
     state.fillMarketsQueried.push(symbol)
     state.marketsQueried.push(symbol)
   } catch (error) {
@@ -183,6 +179,7 @@ function createInitialState({ onProgress } = {}) {
     currentTradeId: null,
     currentConflictDetails: null,
     lastPersistedOrderId: null,
+    lastPersistedOrderMarket: null,
     lastPersistedTradeId: null,
     failures: [],
     errors: [],

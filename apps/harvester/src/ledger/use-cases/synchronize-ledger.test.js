@@ -1,5 +1,12 @@
 import assert from "node:assert/strict"
 import { it } from "node:test"
+import {
+  Asset,
+  CanonicalOrder,
+  Market,
+  Money,
+  Quantity,
+} from "@coinzilla/entities"
 import { createLedgerSynchronization } from "./synchronize-ledger.js"
 
 const scope = Object.freeze({
@@ -72,6 +79,8 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
     }),
     saveOrderCursor: async () => null,
     saveTradeCursor: async () => null,
+    beginHistoryReconciliation: async () => null,
+    markHistoryReconciled: async () => null,
   }
   const service = createLedgerSynchronization({
     executionRepository,
@@ -88,6 +97,48 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
     savedExecutions,
     logEntries,
   }
+}
+
+function createHistoryOrder(symbol) {
+  const baseCode = symbol.replace("USDT", "")
+  const baseAsset = new Asset({
+    id: baseCode.toLowerCase(),
+    code: baseCode,
+  })
+  const quoteAsset = new Asset({
+    id: "usdt",
+    code: "USDT",
+  })
+  const market = new Market({
+    venue: "binance",
+    symbol,
+    baseAsset,
+    quoteAsset,
+  })
+  return new CanonicalOrder({
+    ...scope.providerIdentity,
+    clientOrderId: `history-${symbol}`,
+    brokerOrderId: "1",
+    market,
+    side: "BUY",
+    type: "LIMIT",
+    limitPrice: new Money({
+      amount: "1",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "1",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
+    status: "OPEN",
+    createdAt: 1,
+    updatedAt: 1,
+    completedAt: 200,
+  })
 }
 
 function createSyncInput(overrides = {}) {
@@ -380,6 +431,8 @@ it("logs nested synchronization causes and tolerates diagnostic logger failures"
       get: async () => null,
       saveOrderCursor: async () => null,
       saveTradeCursor: async () => null,
+    beginHistoryReconciliation: async () => null,
+    markHistoryReconciled: async () => null,
     },
     synchronizeAccountHistoryUseCase: async () => {
       const root = new Error("root cause")
@@ -419,6 +472,8 @@ it("reports a failed synchronization when durable running-status persistence fai
       get: async () => null,
       saveOrderCursor: async () => null,
       saveTradeCursor: async () => null,
+    beginHistoryReconciliation: async () => null,
+    markHistoryReconciled: async () => null,
     },
     synchronizeAccountHistoryUseCase: async () => ({
       ok: true,
@@ -442,6 +497,8 @@ it("persists per-market progress and preserves the last successful synchronizati
         ordersObserved: 2,
         fillsObserved: 1,
         fillsPersisted: 1,
+        lastPersistedOrderId: "order-12",
+        lastPersistedOrderMarket: "DOGEUSDT",
         lastPersistedTradeId: "trade-17",
         lastExecutedAt: 1_800_000_000_000,
       })
@@ -451,6 +508,8 @@ it("persists per-market progress and preserves the last successful synchronizati
           marketsAttempted: ["DOGEUSDT"],
           marketsQueried: ["DOGEUSDT"],
           marketsFailed: [],
+          lastPersistedOrderId: "order-12",
+          lastPersistedOrderMarket: "DOGEUSDT",
           lastPersistedTradeId: "trade-17",
           lastExecutedAt: 1_800_000_000_000,
         },
@@ -462,8 +521,12 @@ it("persists per-market progress and preserves the last successful synchronizati
     status.currentMarket === "DOGEUSDT")
   const completed = dependencies.savedStatuses.at(-1).status
   assert.ok(progress, "The active market must be durably visible while history pages are being imported.")
+  assert.equal(progress.status.lastPersistedOrderId, "order-12")
+  assert.equal(progress.status.lastPersistedOrderMarket, "DOGEUSDT")
   assert.equal(progress.status.lastPersistedTradeId, "trade-17")
   assert.equal(progress.status.lastExecutedAt, 1_800_000_000_000)
+  assert.equal(completed.lastPersistedOrderId, "order-12")
+  assert.equal(completed.lastPersistedOrderMarket, "DOGEUSDT")
   assert.equal(completed.lastSuccessfulSyncAt, completed.completedAt,
     "A successful run must advance the durable last-success timestamp.")
 })
@@ -519,7 +582,7 @@ it("continues scanning later markets after a progress-status write fails in the 
         orderMarkets.push(symbol)
         return {
           ok: true,
-          data: [],
+          data: [createHistoryOrder(symbol)],
         }
       },
       getFills: async ({ symbol }) => {

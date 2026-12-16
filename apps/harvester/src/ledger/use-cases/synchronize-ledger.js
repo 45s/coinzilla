@@ -48,6 +48,17 @@ function validateSynchronizationInput({ input } = {}) {
   }
 }
 
+function toNullableStatusValue(value) {
+  return value ?? null
+}
+
+function createLastPersistedOrderFields(status = {}) {
+  return {
+    lastPersistedOrderId: toNullableStatusValue(status.lastPersistedOrderId),
+    lastPersistedOrderMarket: toNullableStatusValue(status.lastPersistedOrderMarket),
+  }
+}
+
 function createStatusProgressFields({ diagnostics = {}, counters = {} } = {}) {
   return {
     marketsAttempted: Object.freeze([...(diagnostics.marketsAttempted ?? [])]),
@@ -59,6 +70,7 @@ function createStatusProgressFields({ diagnostics = {}, counters = {} } = {}) {
     executionsInserted: counters.executionsInserted ?? 0,
     executionsDuplicate: counters.executionsDuplicate ?? 0,
     currentMarket: diagnostics.currentMarket ?? null,
+    ...createLastPersistedOrderFields(diagnostics),
     lastPersistedTradeId: diagnostics.lastPersistedTradeId ?? null,
     lastExecutedAt: diagnostics.lastExecutedAt ?? null,
   }
@@ -146,6 +158,7 @@ function createCompletedStatus({
     executionsInserted: counters.executionsInserted,
     executionsDuplicate: counters.executionsDuplicate,
     currentMarket: diagnostics.currentMarket ?? null,
+    ...createLastPersistedOrderFields(diagnostics),
     lastPersistedTradeId: diagnostics.lastPersistedTradeId ?? null,
     lastExecutedAt: diagnostics.lastExecutedAt ?? null,
     lastSuccessfulSyncAt: status === "completed" ? completedAtIso : lastSuccessfulSyncAt,
@@ -205,6 +218,7 @@ function createSynchronizationStatusFields(status = {}) {
     executionsInserted: status.executionsInserted ?? 0,
     executionsDuplicate: status.executionsDuplicate ?? 0,
     currentMarket: status.currentMarket ?? null,
+    ...createLastPersistedOrderFields(status),
     lastPersistedTradeId: status.lastPersistedTradeId ?? null,
     lastExecutedAt: status.lastExecutedAt ?? null,
     lastSuccessfulSyncAt: status.lastSuccessfulSyncAt ?? null,

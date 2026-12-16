@@ -6,11 +6,15 @@ import {
   mapCanonicalFill,
 } from "./helpers/map-history-records.js"
 import { waitBeforeRequest } from "./wait-before-request.js"
-import { createHistoryDiagnostics } from "./helpers/create-history-diagnostics.js"
 
-function validateCanonicalFill({ fill, symbol, lastTradeId, state }) {
-  if (!(fill instanceof Fill) || fill.market.symbol !== symbol || fill.market.venue !== "binance") {
-    throw new TypeError(`Binance trade history returned a non-canonical or wrong-market fill for ${symbol}`)
+function validateCanonicalFill({ fill, symbol, orderId, lastTradeId, state }) {
+  if (
+    !(fill instanceof Fill) ||
+    fill.market.symbol !== symbol ||
+    fill.market.venue !== "binance" ||
+    fill.brokerOrderId !== String(orderId)
+  ) {
+    throw new TypeError(`Binance order trade history returned a non-canonical, wrong-market, or wrong-order fill for ${symbol}:${orderId}`)
   }
   const tradeId = requireNumericCursor({
     value: fill.tradeId,
@@ -18,14 +22,14 @@ function validateCanonicalFill({ fill, symbol, lastTradeId, state }) {
     symbol,
   })
   if (tradeId <= lastTradeId) {
-    throw new Error(`Binance trade history cursor is not strictly increasing for ${symbol}`)
+    throw new Error(`Binance order trade history cursor is not strictly increasing for ${symbol}:${orderId}`)
   }
   if (!Number.isSafeInteger(fill.executedAt) || fill.executedAt < 0) {
-    throw new TypeError(`Binance trade history is missing a valid execution timestamp for ${symbol}`)
+    throw new TypeError(`Binance order trade history is missing a valid execution timestamp for ${symbol}:${orderId}`)
   }
   const key = `${fill.market.id}:${fill.tradeId}`
   if (state.fillIds.has(key)) {
-    throw new Error(`Binance trade history contains duplicate execution identity ${key}`)
+    throw new Error(`Binance order trade history contains duplicate execution identity ${key}`)
   }
   state.fillIds.add(key)
   return tradeId
@@ -66,41 +70,12 @@ async function persistCanonicalFill({ fill, repositories, providerIdentity, envi
   state.lastExecutedAt = fill.executedAt
 }
 
-async function resolveTradeHistoryCursor({ repositories, providerIdentity, environment, symbol, state }) {
+async function requestOrderFillPage({ broker, symbol, orderId, fromId, limit, requestDelayMs, sleep, state }) {
   state.currentHistoryType = "trades"
-  state.currentOperation = "TRADE_CURSOR_READ"
-  state.currentPageCursor = null
+  state.currentOperation = "ORDER_TRADE_PAGE_FETCH"
+  state.currentPageCursor = `order:${orderId}/trade:${fromId}`
   state.currentRecordIndex = null
-  state.currentBrokerOrderId = null
-  state.currentClientOrderId = null
-  state.currentTradeId = null
-  const cursor = await repositories.cursorRepository.get({
-    providerIdentity,
-    environment,
-    symbol,
-  })
-  const lastTradeId = cursor.lastTradeId === null || cursor.lastTradeId === undefined
-    ? -1
-    : requireNumericCursor({
-        value: cursor.lastTradeId,
-        field: "stored trade ID",
-        symbol,
-      })
-  if (lastTradeId >= Number.MAX_SAFE_INTEGER) {
-    throw new RangeError(`Stored Binance trade history cursor cannot advance for ${symbol}`)
-  }
-  return {
-    fromId: lastTradeId + 1,
-    lastTradeId,
-  }
-}
-
-async function requestFillPage({ broker, symbol, fromId, limit, requestDelayMs, sleep, state }) {
-  state.currentHistoryType = "trades"
-  state.currentOperation = "TRADE_PAGE_FETCH"
-  state.currentPageCursor = String(fromId)
-  state.currentRecordIndex = null
-  state.currentBrokerOrderId = null
+  state.currentBrokerOrderId = String(orderId)
   state.currentClientOrderId = null
   state.currentTradeId = null
   await waitBeforeRequest({
@@ -112,6 +87,7 @@ async function requestFillPage({ broker, symbol, fromId, limit, requestDelayMs, 
   state.fillPagesChecked += 1
   const result = await broker.getFills({
     symbol,
+    orderId,
     fromId,
     limit,
   })
@@ -119,23 +95,24 @@ async function requestFillPage({ broker, symbol, fromId, limit, requestDelayMs, 
     result,
     symbol,
     limit,
-    historyType: "trade",
+    historyType: "order trade",
   })
 }
 
-function validateFillPage({ page, symbol, lastTradeId, state }) {
-  state.currentOperation = "TRADE_PAGE_VALIDATE"
+function validateOrderFillPage({ page, symbol, orderId, lastTradeId, state }) {
+  state.currentOperation = "ORDER_TRADE_PAGE_VALIDATE"
   state.fillsObserved += page.length
   let nextTradeId = lastTradeId
   const fills = []
   for (const [index, fill] of page.entries()) {
     state.currentRecordIndex = index + 1
     state.currentTradeId = typeof fill?.tradeId === "string" ? fill.tradeId : null
-    state.currentBrokerOrderId = typeof fill?.brokerOrderId === "string" ? fill.brokerOrderId : null
+    state.currentBrokerOrderId = typeof fill?.brokerOrderId === "string" ? fill.brokerOrderId : String(orderId)
     state.currentClientOrderId = typeof fill?.clientOrderId === "string" ? fill.clientOrderId : null
     nextTradeId = validateCanonicalFill({
       fill,
       symbol,
+      orderId,
       lastTradeId: nextTradeId,
       state,
     })
@@ -147,7 +124,7 @@ function validateFillPage({ page, symbol, lastTradeId, state }) {
   }
 }
 
-async function persistFillPage({ fills, repositories, providerIdentity, environment, now, state }) {
+async function persistOrderFillPage({ fills, repositories, providerIdentity, environment, now, state }) {
   for (const [index, fill] of fills.entries()) {
     state.currentOperation = "FILL_RECORD_PERSIST"
     state.currentRecordIndex = index + 1
@@ -165,30 +142,25 @@ async function persistFillPage({ fills, repositories, providerIdentity, environm
   }
 }
 
-async function saveTradePageCursor({
-  page,
-  lastTradeId,
-  repositories,
-  providerIdentity,
-  environment,
-  symbol,
-  lastExecutedAt,
-  now,
-}) {
-  if (page.length === 0) {
-    return
-  }
+/**
+ * Reconcile every execution for one order. The trade ID is only a page cursor
+ * inside this order; the durable account-history checkpoint remains ORDER_ID.
+ * Replaying from zero is intentional and safe because execution upserts are
+ * immutable and idempotent.
+ */
+async function saveOrderTradeCursor({ repositories, providerIdentity, environment, symbol, validated, now, state }) {
+  state.currentOperation = "TRADE_CURSOR_SAVE"
   await repositories.cursorRepository.saveTradeCursor({
     providerIdentity,
     environment,
     symbol,
-    lastTradeId: String(lastTradeId),
-    lastExecutedAt,
+    lastTradeId: String(validated.lastTradeId),
+    lastExecutedAt: state.lastExecutedAt,
     updatedAt: new Date(now()).toISOString(),
   })
 }
 
-async function persistAndAdvanceTradePage({
+async function persistOrderFillPageAndCursor({
   page,
   validated,
   repositories,
@@ -198,7 +170,7 @@ async function persistAndAdvanceTradePage({
   now,
   state,
 }) {
-  await persistFillPage({
+  await persistOrderFillPage({
     fills: validated.fills,
     repositories,
     providerIdentity,
@@ -206,31 +178,77 @@ async function persistAndAdvanceTradePage({
     now,
     state,
   })
-  const { lastTradeId } = validated
-  state.currentOperation = "TRADE_CURSOR_SAVE"
-  state.currentRecordIndex = null
-  state.currentBrokerOrderId = null
-  state.currentClientOrderId = null
-  state.currentTradeId = null
-  await saveTradePageCursor({
+  if (page.length > 0) {
+    await saveOrderTradeCursor({
+      repositories,
+      providerIdentity,
+      environment,
+      symbol,
+      validated,
+      now,
+      state,
+    })
+  }
+}
+
+async function reconcileOrderFillPage({
+  broker,
+  order,
+  symbol,
+  repositories,
+  providerIdentity,
+  environment,
+  limit,
+  requestDelayMs,
+  sleep,
+  now,
+  state,
+  fromId,
+  lastTradeId,
+}) {
+  const orderId = order.brokerOrderId
+  const page = await requestOrderFillPage({
+    broker,
+    symbol,
+    orderId,
+    fromId,
+    limit,
+    requestDelayMs,
+    sleep,
+    state,
+  })
+  const validated = validateOrderFillPage({
     page,
+    symbol,
+    orderId,
     lastTradeId,
+    state,
+  })
+  await persistOrderFillPageAndCursor({
+    page,
+    validated,
     repositories,
     providerIdentity,
     environment,
     symbol,
-    lastExecutedAt: state.lastExecutedAt,
     now,
-  })
-  await state.onProgress?.(createHistoryDiagnostics({
     state,
-    historyPagesComplete: false,
-  }))
-  return lastTradeId
+  })
+  return {
+    pageLength: page.length,
+    lastTradeId: validated.lastTradeId,
+  }
 }
 
-async function fetchFillHistoryForMarket({
+/**
+ * Reconcile every execution for one order. The trade ID is only a page cursor
+ * inside this order; the durable account-history checkpoint remains ORDER_ID.
+ * Replaying from zero is intentional and safe because execution upserts are
+ * immutable and idempotent.
+ */
+async function fetchFillHistoryForOrder({
   broker,
+  order,
   symbol,
   repositories,
   providerIdentity,
@@ -241,49 +259,35 @@ async function fetchFillHistoryForMarket({
   now,
   state,
 }) {
-  let { fromId, lastTradeId } = await resolveTradeHistoryCursor({
-    repositories,
-    providerIdentity,
-    environment,
-    symbol,
-    state,
-  })
+  let fromId = 0
+  let lastTradeId = -1
   while (true) {
-    const page = await requestFillPage({
+    const page = await reconcileOrderFillPage({
       broker,
+      order,
       symbol,
-      fromId,
-      limit,
-      requestDelayMs,
-      sleep,
-      state,
-    })
-    const validated = validateFillPage({
-      page,
-      symbol,
-      lastTradeId,
-      state,
-    })
-    lastTradeId = await persistAndAdvanceTradePage({
-      page,
-      validated,
       repositories,
       providerIdentity,
       environment,
-      symbol,
+      limit,
+      requestDelayMs,
+      sleep,
       now,
       state,
+      fromId,
+      lastTradeId,
     })
-    if (page.length < limit) {
+    const { lastTradeId: nextTradeId } = page
+    lastTradeId = nextTradeId
+    if (page.pageLength < limit) {
       return
     }
     if (lastTradeId >= Number.MAX_SAFE_INTEGER) {
-      state.currentOperation = "TRADE_CURSOR_ADVANCE"
-      throw new RangeError(`Binance trade history cannot advance its cursor for ${symbol}`)
+      state.currentOperation = "ORDER_TRADE_CURSOR_ADVANCE"
+      throw new RangeError(`Binance order trade history cannot advance its cursor for ${symbol}:${order.brokerOrderId}`)
     }
     fromId = lastTradeId + 1
   }
 }
 
-
-export { fetchFillHistoryForMarket }
+export { fetchFillHistoryForOrder }

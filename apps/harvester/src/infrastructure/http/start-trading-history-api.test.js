@@ -4,6 +4,13 @@ import { resolve } from "node:path"
 import test from "node:test"
 import { setTimeout as delay } from "node:timers/promises"
 import { EventBus } from "@coinzilla/event-bus"
+import {
+  Asset,
+  CanonicalOrder,
+  Market,
+  Money,
+  Quantity,
+} from "@coinzilla/entities"
 import { startTradingHistoryApi } from "./start-trading-history-api.js"
 import { createLedgerExecutionRepository } from "../../ledger/infrastructure/ledger-execution-repository.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
@@ -806,6 +813,8 @@ function createEmptyLedgerPersistence() {
       },
       async saveOrderCursor() {},
       async saveTradeCursor() {},
+      async beginHistoryReconciliation() {},
+      async markHistoryReconciled() {},
     },
   }
 }
@@ -957,7 +966,6 @@ function createLiveFillEvent({ tradeId = "trade-17" } = {}) {
 }
 
 async function startLiveFillLedgerApi({ eventBus, database, onServerInput }) {
-  const { Asset, Market } = await import("@coinzilla/entities")
   const canonicalMarket = new Market({
     venue: "binance",
     symbol: "DOGEUSDT",
@@ -1044,6 +1052,49 @@ test("persists each broker-confirmed live fill to the MongoDB Ledger without wai
 
 
 
+function createStartupHistoryOrder() {
+  const baseAsset = new Asset({
+    id: "doge",
+    code: "DOGE",
+  })
+  const quoteAsset = new Asset({
+    id: "usdt",
+    code: "USDT",
+  })
+  const market = new Market({
+    venue: "binance",
+    symbol: "DOGEUSDT",
+    baseAsset,
+    quoteAsset,
+  })
+  return new CanonicalOrder({
+    providerInstanceId: "binance-testnet-primary",
+    providerType: "binance",
+    accountId: "binance-primary",
+    clientOrderId: "startup-history-order",
+    brokerOrderId: "1",
+    market,
+    side: "BUY",
+    type: "LIMIT",
+    limitPrice: new Money({
+      amount: "0.1",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "1",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
+    status: "OPEN",
+    createdAt: 1,
+    updatedAt: 1,
+    completedAt: 200,
+  })
+}
+
 function createStartupSyncBroker() {
   let releaseHistoryPage
   let resolveRunning
@@ -1058,7 +1109,7 @@ function createStartupSyncBroker() {
     async getCanonicalOrderHistory() {
       return {
         ok: true,
-        data: [],
+        data: [createStartupHistoryOrder()],
       }
     },
     async getFills() {

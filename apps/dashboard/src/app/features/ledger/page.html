@@ -137,6 +137,9 @@
                     @if (entry.status.currentMarket) {
                       <span>Current market: {{ entry.status.currentMarket }}</span>
                     }
+                    @if (entry.status.lastPersistedOrderId) {
+                      <span>Last saved order: {{ entry.status.lastPersistedOrderId }}{{ entry.status.lastPersistedOrderMarket ? " · " + entry.status.lastPersistedOrderMarket : "" }}</span>
+                    }
                     @if (entry.status.lastPersistedTradeId) {
                       <span>Last saved trade: {{ entry.status.lastPersistedTradeId }}</span>
                     }

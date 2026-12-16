@@ -13,7 +13,7 @@ function requireString({ value, field }) {
   return value
 }
 
-function resolveIdentity({ providerIdentity, environment, symbol } = {}) {
+function resolveAccountIdentity({ providerIdentity, environment } = {}) {
   const identity = {
     providerType: requireString({
       value: providerIdentity?.providerType,
@@ -31,15 +31,24 @@ function resolveIdentity({ providerIdentity, environment, symbol } = {}) {
       value: environment,
       field: "environment",
     }),
-    symbol: requireString({
-      value: symbol,
-      field: "symbol",
-    }),
   }
   if (!["testnet", "live"].includes(identity.environment)) {
     throw new TypeError("Ledger history environment must be testnet or live")
   }
   return identity
+}
+
+function resolveIdentity({ providerIdentity, environment, symbol } = {}) {
+  return {
+    ...resolveAccountIdentity({
+      providerIdentity,
+      environment,
+    }),
+    symbol: requireString({
+      value: symbol,
+      field: "symbol",
+    }),
+  }
 }
 
 function createCursorId(identity) {
@@ -144,10 +153,9 @@ async function findByExchangeOrderIdentity({
   marketId,
   brokerOrderId,
 } = {}) {
-  const identity = resolveIdentity({
+  const identity = resolveAccountIdentity({
     providerIdentity,
     environment,
-    symbol: "unused",
   })
   const targetMarketId = requireString({
     value: marketId,
@@ -249,13 +257,14 @@ function validateUpdatedAt(updatedAt) {
   return value
 }
 
-function createCursorRecord({ identity, lastOrderId, lastTradeId, lastExecutedAt, updatedAt } = {}) {
+function createCursorRecord({ identity, lastOrderId, lastTradeId, lastExecutedAt, reconciliationVersion = null, updatedAt } = {}) {
   return {
     id: createCursorId(identity),
     ...identity,
     lastOrderId,
     lastTradeId,
     lastExecutedAt,
+    reconciliationVersion,
     updatedAt,
   }
 }
@@ -283,6 +292,7 @@ function mergeConcurrentCursorRecord({ record, latest, cursorField } = {}) {
     lastExecutedAt: incomingTradeCursorIsNewer
       ? record.lastExecutedAt
       : latest.lastExecutedAt ?? null,
+    reconciliationVersion: latest.reconciliationVersion ?? record.reconciliationVersion ?? null,
   }
 }
 
@@ -326,22 +336,50 @@ async function persistCursorRecord({ database, record, existing, cursorField } =
     })
   }
 }
+function resolveCursorFieldValue({ cursorField, targetField, nextValue, existing }) {
+  return cursorField === targetField
+    ? nextValue
+    : existing?.[targetField] ?? null
+}
+
+function resolveCursorLastExecutedAt({ cursorField, currentValue, nextValue, existing, input }) {
+  if (cursorField !== "lastTradeId") {
+    return existing?.lastExecutedAt ?? null
+  }
+  const advancesTradeCursor = currentValue === null || BigInt(nextValue) > BigInt(currentValue)
+  return advancesTradeCursor
+    ? validateLastExecutedAt(input.lastExecutedAt)
+    : existing?.lastExecutedAt ?? null
+}
+
 function createCursorRecordForSave({ identity, input, existing, cursorField, value, updatedAt } = {}) {
   const currentValue = existing?.[cursorField] ?? null
   const nextValue = chooseCursorValue({
     currentValue,
     nextValue: value,
   })
-  const advancesTradeCursor = cursorField === "lastTradeId"
-    && (currentValue === null || BigInt(nextValue) > BigInt(currentValue))
-  const lastExecutedAt = advancesTradeCursor
-    ? validateLastExecutedAt(input.lastExecutedAt)
-    : existing?.lastExecutedAt ?? null
   return createCursorRecord({
     identity,
-    lastOrderId: cursorField === "lastOrderId" ? nextValue : existing?.lastOrderId ?? null,
-    lastTradeId: cursorField === "lastTradeId" ? nextValue : existing?.lastTradeId ?? null,
-    lastExecutedAt,
+    lastOrderId: resolveCursorFieldValue({
+      cursorField,
+      targetField: "lastOrderId",
+      nextValue,
+      existing,
+    }),
+    lastTradeId: resolveCursorFieldValue({
+      cursorField,
+      targetField: "lastTradeId",
+      nextValue,
+      existing,
+    }),
+    lastExecutedAt: resolveCursorLastExecutedAt({
+      cursorField,
+      currentValue,
+      nextValue,
+      existing,
+      input,
+    }),
+    reconciliationVersion: existing?.reconciliationVersion,
     updatedAt,
   })
 }
@@ -386,7 +424,121 @@ async function getCursor({ database, input } = {}) {
     lastOrderId: record?.lastOrderId ?? null,
     lastTradeId: record?.lastTradeId ?? null,
     lastExecutedAt: record?.lastExecutedAt ?? null,
+    reconciliationVersion: record?.reconciliationVersion ?? null,
   }
+}
+
+function isCursorConflict(error) {
+  return error instanceof DatabaseConflictError || error?.code === "DB_RECORD_CONFLICT"
+}
+
+async function persistReconciliationCursor({ database, record, existing, mode, version }) {
+  const { id } = record
+  if (existing) {
+    const changes = { ...record }
+    delete changes.id
+    const updated = await database.update({
+      collection: CURSOR_COLLECTION,
+      id,
+      changes,
+    })
+    if (!updated) {
+      throw new Error(`Ledger history checkpoint disappeared while ${mode} reconciliation`)
+    }
+    return updated
+  }
+  try {
+    return await database.create({
+      collection: CURSOR_COLLECTION,
+      record,
+    })
+  } catch (error) {
+    if (!isCursorConflict(error)) {
+      throw error
+    }
+    const latest = await database.readOne({
+      collection: CURSOR_COLLECTION,
+      id,
+    })
+    if (!latest) {
+      throw error
+    }
+    const changes = { ...record }
+    if (mode === "completing") {
+      changes.lastOrderId = latest.lastOrderId ?? record.lastOrderId
+      changes.lastTradeId = latest.lastTradeId ?? record.lastTradeId
+      changes.lastExecutedAt = latest.lastExecutedAt ?? record.lastExecutedAt
+      changes.reconciliationVersion = Math.max(latest.reconciliationVersion ?? 0, version)
+    }
+    delete changes.id
+    const updated = await database.update({
+      collection: CURSOR_COLLECTION,
+      id,
+      changes,
+    })
+    if (!updated) {
+      throw new Error(`Ledger history checkpoint disappeared while ${mode} reconciliation`, { cause: error })
+    }
+    return updated
+  }
+}
+
+async function beginHistoryReconciliation({ database, input } = {}) {
+  const identity = resolveIdentity(input)
+  const updatedAt = validateUpdatedAt(input.updatedAt)
+  const id = createCursorId(identity)
+  const existing = await database.readOne({
+    collection: CURSOR_COLLECTION,
+    id,
+  })
+  const record = createCursorRecord({
+    identity,
+    lastOrderId: null,
+    lastTradeId: null,
+    lastExecutedAt: null,
+    reconciliationVersion: 0,
+    updatedAt,
+  })
+  return persistReconciliationCursor({
+    database,
+    record: {
+      ...record,
+      id,
+    },
+    existing,
+    mode: "starting",
+  })
+}
+
+async function markHistoryReconciled({ database, input } = {}) {
+  const identity = resolveIdentity(input)
+  if (!Number.isSafeInteger(input.version) || input.version < 1) {
+    throw new TypeError("Ledger history reconciliation version must be a positive safe integer")
+  }
+  const updatedAt = validateUpdatedAt(input.updatedAt)
+  const id = createCursorId(identity)
+  const existing = await database.readOne({
+    collection: CURSOR_COLLECTION,
+    id,
+  })
+  const record = createCursorRecord({
+    identity,
+    lastOrderId: existing?.lastOrderId ?? null,
+    lastTradeId: existing?.lastTradeId ?? null,
+    lastExecutedAt: existing?.lastExecutedAt ?? null,
+    reconciliationVersion: Math.max(existing?.reconciliationVersion ?? 0, input.version),
+    updatedAt,
+  })
+  return persistReconciliationCursor({
+    database,
+    record: {
+      ...record,
+      id,
+    },
+    existing,
+    mode: "completing",
+    version: input.version,
+  })
 }
 
 export function createLedgerHistoryRepositories({ database } = {}) {
@@ -424,6 +576,14 @@ export function createLedgerHistoryRepositories({ database } = {}) {
         database,
         input,
         cursorField: "lastTradeId",
+      }),
+      beginHistoryReconciliation: (input) => beginHistoryReconciliation({
+        database,
+        input,
+      }),
+      markHistoryReconciled: (input) => markHistoryReconciled({
+        database,
+        input,
       }),
     }),
   })
