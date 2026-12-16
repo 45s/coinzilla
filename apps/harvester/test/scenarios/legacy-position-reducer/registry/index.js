@@ -28,8 +28,8 @@ if (legacyPositionReducerProductionBuyFillScenarios.length !== 2) {
   throw new Error(`Expected two discovered production BUY Fill cases; found ${legacyPositionReducerProductionBuyFillScenarios.length}.`)
 }
 const legacyPositionReducerMixedSellFillAccountingScenarios = discoveredScenarioDefinitions.filter(({ id }) => id.startsWith("RS-006-"))
-if (legacyPositionReducerMixedSellFillAccountingScenarios.length !== 6) {
-  throw new Error(`Expected six discovered RS-006 cases; found ${legacyPositionReducerMixedSellFillAccountingScenarios.length}.`)
+if (legacyPositionReducerMixedSellFillAccountingScenarios.length !== 7) {
+  throw new Error(`Expected seven discovered RS-006 cases; found ${legacyPositionReducerMixedSellFillAccountingScenarios.length}.`)
 }
 const LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS = discoveredScenarioDefinitions.filter(
   ({ family }) => family === "RS-RUNTIME",
