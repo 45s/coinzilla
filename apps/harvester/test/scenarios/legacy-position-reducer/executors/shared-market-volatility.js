@@ -1,5 +1,9 @@
 import { isDeepStrictEqual } from "node:util"
 import { resolveHarvesterOptions } from "../../../../src/bootstrap/config/resolve-harvester-options.js"
+import { createSubmissionGate } from "../../../../src/shared/application/create-submission-gate.js"
+import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
+import { createLegacyPositionReducerSubmissionPolicy } from "../../../../src/strategies/legacy-position-reducer/index.js"
+import { executeSharedMarketVolatilityCancellationScenario } from "../../../../src/strategies/coin-grabber/conservative/use-cases/trading-engine.multi-market.test.js"
 import { runLegacyPositionReducerApplicationScenario } from "../runners/run-application-scenario.js"
 
 const appConfig = {
@@ -108,30 +112,197 @@ function resolveConflictingSharedMarketVolatilityConfig({ input }) {
   })
 }
 
-async function resolveScenarioOutcome({ definition }) {
-  try {
-    await runLegacyPositionReducerApplicationScenario({
-      scenario: definition,
-      handlers: {
-        "resolve-shared-market-volatility-config":
-          resolveConflictingSharedMarketVolatilityConfig,
+function createRsOnlyVolatilityConfig({ marketSymbol = "ETHUSDT" } = {}) {
+  return {
+    ...appConfig,
+    strategies: {
+      ...appConfig.strategies,
+      "legacy-position-reducer": {
+        enabled: true,
+        pairs: {
+          [marketSymbol]: {
+            enabled: true,
+            tradingEnvironment: "testnet",
+            enableVolatilityProtection: true,
+            externalOrdersPolicy: "BLOCK",
+            investment: 10,
+            orderQuantity: 1,
+            minProfit: 0.01,
+            priceStepPercent: 0.5,
+            makerPercent: 0.1,
+            takerPercent: 0.1,
+            pricePrecision: 4,
+            quantityPrecision: 4,
+            legacyPosition: { invested: 10, quantity: 1 },
+            sellQuantity: 1,
+          },
+        },
       },
-    })
-    return {
-      configurationRejected: false,
-      error: null,
-    }
-  } catch (error) {
-    return {
-      configurationRejected: true,
-      error: error.message,
-    }
+    },
   }
 }
 
-function createVolatilityAssertion({ actual, expected }) {
+function createVolatilityProtectedSubmissionGate({
+  marketSymbol = "BTCUSDT",
+  marketPaused = false,
+  protectionEnabled = true,
+  volatilityCalls = [],
+} = {}) {
+  const state = {
+    shutdownBuyGate: false,
+    paused: new Set(marketPaused ? [marketSymbol] : []),
+    operatorPausedMarkets: new Set(),
+    volatilityProtection: new Map([[marketSymbol, {
+      mode: "PROTECTED",
+      reason: "HIGH_VOLATILITY",
+    }]]),
+    prices: new Map([[marketSymbol, { price: "100", timestamp: 1 }]]),
+    books: new Map(),
+  }
+  return createSubmissionGate({
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    strategySubmissionPolicies: {
+      [StrategyId.LEGACY_POSITION_REDUCER]: createLegacyPositionReducerSubmissionPolicy(),
+    },
+    state,
+    isShutdownRecoverySubmissionAllowed: () => false,
+    isStopping: () => false,
+    hasBlockingOpenOrdersForSymbol: () => false,
+    canTrade: () => true,
+    isMarketPriceFresh: () => true,
+    getVolatilityData: () => {
+      volatilityCalls.push(marketSymbol)
+      return {
+        ok: true,
+        data: {
+          status: { isReady: true },
+          metrics: { volatilityRatio: "2" },
+        },
+      }
+    },
+    isVolatilityProtectionEnabledForSymbol: () => protectionEnabled,
+    isMarketBookFresh: () => true,
+    isPostOnlyOrderCrossing: () => false,
+    getAccountSafetyBlocker: () => null,
+  })
+}
+
+function createSubmissionGateOrder({ side = "SELL", marketSymbol = "BTCUSDT" } = {}) {
+  return {
+    market: { id: `binance:spot:${marketSymbol}`, symbol: marketSymbol },
+    side,
+    type: "LIMIT",
+    limitPrice: { amount: "100" },
+  }
+}
+
+async function resolveScenarioOutcome({ definition }) {
+  const input = definition.given.input
+  const stepType = definition.when[0].type
+
+  if (stepType === "resolve-shared-market-volatility-config") {
+    try {
+      await runLegacyPositionReducerApplicationScenario({
+        scenario: definition,
+        handlers: {
+          "resolve-shared-market-volatility-config":
+            resolveConflictingSharedMarketVolatilityConfig,
+        },
+      })
+      return { configurationRejected: false, error: null }
+    } catch (error) {
+      return { configurationRejected: true, error: error.message }
+    }
+  }
+
+  if (stepType === "evaluate-rs-only-volatility-gate") {
+    const resolved = await resolveHarvesterOptions({
+      appConfig: createRsOnlyVolatilityConfig({ marketSymbol: input.marketSymbol }),
+      env: binanceEnv,
+      executionSymbols: [input.marketSymbol],
+      executionRoutes: [{
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        symbol: input.marketSymbol,
+      }],
+    })
+    const protectionEnabled = resolved.legacyPositionReducerPairs[input.marketSymbol]
+      .enableVolatilityProtection
+    const gate = createVolatilityProtectedSubmissionGate({
+      marketSymbol: input.marketSymbol,
+      protectionEnabled,
+    })
+    const decision = gate({
+      order: createSubmissionGateOrder({
+        side: "BUY",
+        marketSymbol: input.marketSymbol,
+      }),
+      purpose: "RECOVERY_BUY",
+    })
+    return {
+      configurationResolved: true,
+      conservativePairCount: Object.keys(resolved.conservativePairs).length,
+      lprPairCount: Object.keys(resolved.legacyPositionReducerPairs).length,
+      lprProtectionEnabled: protectionEnabled,
+      buyAllowed: decision.allowed,
+      buyBlockReason: decision.reason,
+    }
+  }
+
+  if (stepType === "evaluate-disabled-volatility-protection-gate") {
+    const volatilityCalls = []
+    const gate = createVolatilityProtectedSubmissionGate({
+      protectionEnabled: false,
+      volatilityCalls,
+    })
+    const unpausedDecision = gate({
+      order: createSubmissionGateOrder({ side: "BUY" }),
+      purpose: "RECOVERY_BUY",
+    })
+    const pausedGate = createVolatilityProtectedSubmissionGate({
+      marketPaused: true,
+      protectionEnabled: false,
+      volatilityCalls,
+    })
+    const pausedDecision = pausedGate({
+      order: createSubmissionGateOrder({ side: "BUY" }),
+      purpose: "RECOVERY_BUY",
+    })
+    return {
+      unpausedDecision,
+      volatilityReadCount: volatilityCalls.length,
+      pausedDecision,
+    }
+  }
+
+  if (stepType === "evaluate-recovery-sell-volatility-exception") {
+    const blockedGate = createVolatilityProtectedSubmissionGate({
+      marketPaused: true,
+    })
+    const pausedRecoverySell = blockedGate({
+      order: createSubmissionGateOrder({ side: "SELL" }),
+      purpose: "RECOVERY_SELL",
+    })
+    const eligibleGate = createVolatilityProtectedSubmissionGate()
+    const unpausedRecoverySell = eligibleGate({
+      order: createSubmissionGateOrder({ side: "SELL" }),
+      purpose: "RECOVERY_SELL",
+    })
+    return {
+      pausedRecoverySell,
+      unpausedRecoverySell,
+    }
+  }
+
+  if (stepType === "cancel-only-owned-buy-orders-under-volatility") {
+    return executeSharedMarketVolatilityCancellationScenario()
+  }
+
+  throw new Error(`Unsupported shared-market volatility HSR step: ${stepType}`)
+}
+
+function createVolatilityAssertion({ definition, actual, expected }) {
   return Object.freeze({
-    name: "production configuration resolver rejects conflicting shared-market volatility settings",
+    name: `production shared-market volatility scenario ${definition.id} matches its independent business oracle`,
     passed: isDeepStrictEqual(actual, expected),
     actual,
     expected,
@@ -139,12 +310,18 @@ function createVolatilityAssertion({ actual, expected }) {
 }
 
 function createVolatilityTrace({ definition, actual }) {
+  const stepType = definition.when[0].type
+  const source = stepType === "cancel-only-owned-buy-orders-under-volatility"
+    ? "makeVolatilityProtectionWorkflow.processVolatilitySnapshot"
+    : stepType.includes("gate") || stepType.includes("exception")
+      ? "createSubmissionGate"
+      : "resolveHarvesterOptions"
   return Object.freeze([
     Object.freeze({
-      id: "shared-market-volatility-config",
-      kind: "production-configuration",
-      label: "Resolve CG/LPR shared-market volatility settings before startup",
-      source: "resolveHarvesterOptions",
+      id: "shared-market-volatility-behavior",
+      kind: "production-application-workflow",
+      label: `Execute ${stepType} against the LPR shared-market policy`,
+      source,
       inputs: definition.given.input,
       outputs: actual,
     }),
@@ -165,6 +342,7 @@ export async function executeSharedMarketVolatilityScenario({
     throw new Error("Scenario worker was cancelled")
   }
   const assertion = createVolatilityAssertion({
+    definition,
     actual,
     expected: definition.then,
   })
