@@ -69,7 +69,8 @@ function createDurableSubmissionIntentCallbacks({ onDurableSubmissionIntent } = 
             context: { clientOrderId: input.order?.clientOrderId },
           })
       }
-      precommittedByClientOrderId.set(input.order.clientOrderId, result)
+      precommittedByClientOrderId.set(input.order.clientOrderId,
+    result)
       return result
     },
     onDurableSubmissionIntent: async (input = {}) => {
@@ -90,7 +91,8 @@ function assertLegacyPositionReducerSellPlan(input) {
   }
 }
 
-function assertDurableLegacyPositionReducerSellReservation({ reserved, input }) {
+function assertDurableLegacyPositionReducerSellReservation({ reserved,
+    input }) {
   if (reserved?.ok === true && reserved.data?.durable === true) {
     return
   }
@@ -243,7 +245,8 @@ function validateSubmitterOptions({
   if (typeof legacyPositionReducerAccountingWorkflow?.getExecutionCallbacks !== "function") {
     throw new TypeError("legacyPositionReducerAccountingWorkflow must expose getExecutionCallbacks")
   }
-  for (const [name, callback] of Object.entries({
+  for (const [name,
+    callback] of Object.entries({
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
     onUnresolvedSubmission,
@@ -300,16 +303,25 @@ function createLegacyPositionReducerExecutor({
   })
 }
 
-function createDefinedLegacyPositionReducerErrorContext({ clientOrderId, positionId, cycleId } = {}) {
+function createDefinedLegacyPositionReducerErrorContext({ clientOrderId,
+    positionId,
+    cycleId } = {}) {
   return Object.fromEntries([
-    ["clientOrderId", clientOrderId],
-    ["positionId", positionId],
-    ["cycleId", cycleId],
-  ].filter(([, value]) => value !== undefined))
+    ["clientOrderId",
+    clientOrderId],
+    ["positionId",
+    positionId],
+    ["cycleId",
+    cycleId],
+  ].filter(([,
+    value]) => value !== undefined))
 }
 
-function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved } = {}) {
-  return async ({ lifecycleDecision, action, marketMetadata } = {}) => {
+function createLegacyPositionReducerSubmissionHandler({ execute,
+    onSellReserved } = {}) {
+  return async ({ lifecycleDecision,
+    action,
+    marketMetadata } = {}) => {
     try {
       if (lifecycleDecision?.outcome !== "SUBMIT") {
         return toResult({
