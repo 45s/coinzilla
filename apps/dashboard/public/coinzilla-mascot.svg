@@ -1,27 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-<title id="title">Coinzilla Raptor</title>
-<desc id="desc">A fierce raptor head in profile, with a crested crown and sharp teeth, set against a gold coin.</desc>
-<defs>
-  <linearGradient id="gold" x1="75" y1="40" x2="435" y2="475" gradientUnits="userSpaceOnUse"><stop stop-color="#FFE99A"/><stop offset=".5" stop-color="#F4B72D"/><stop offset="1" stop-color="#D88912"/></linearGradient>
-  <linearGradient id="steel" x1="150" y1="120" x2="380" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#343A45"/><stop offset="1" stop-color="#171B22"/></linearGradient>
-</defs>
-<circle cx="256" cy="256" r="244" fill="#171B22"/>
-<circle cx="256" cy="256" r="225" fill="url(#gold)"/>
-<circle cx="256" cy="256" r="207" fill="none" stroke="#FFF0B8" stroke-width="5"/>
-<!-- Side-profile raptor skull, facing right -->
-<path d="M104 344c13-37 35-67 67-88-1-29 8-57 27-81 24-30 61-49 103-52l22-1 25-47c4-8 15-7 18 2l16 48c31 8 58 26 78 51l24 31c8 10 4 25-8 31l-35 17-18 34c-12 23-33 39-59 44l-42 8-22 34-14-31-47 1c-49 1-91-13-135-1Z" fill="url(#steel)"/>
-<!-- crown ridge and brow -->
-<path d="m197 208 17-31 26 12 18-35 25 12 20-34 18 40 31 6 13 38-45-10-30 18-48-8-38 12Z" fill="#3B424E"/>
-<path d="m350 203 28-14 31 9-27 19Z" fill="#F5B82E"/>
-<ellipse cx="378" cy="205" rx="6" ry="7" fill="#171B22"/>
-<!-- open jaw -->
-<path d="M125 314c41-23 80-32 119-28l53 5 44-11 48 3 47-18 34 13-31 21-39 9-40 22-51-4-43 13-49-10-50 5Z" fill="#F5B82E"/>
-<path d="M127 321c40-14 78-15 116-5l54 14 44-8 45-20 45 1 36-19-12 31-31 24c-19 15-42 23-66 22l-54-2-34 39-9-42-59-8c-32-4-59-13-75-27Z" fill="#171B22"/>
-<!-- upper and lower teeth -->
-<path d="m248 294 15 3 9 19-18-6Z M293 296l16 1 9 18-18-4Z M340 290l16-4 8 17-18 5Z M385 281l14-6 7 14-16 6Z" fill="#FFF2C8"/>
-<path d="m267 328 14 5 7 16-16-7Z M315 332l15-4 6 15-17 5Z M362 323l15-8 8 14-17 8Z" fill="#FFF2C8"/>
-<ellipse cx="447" cy="255" rx="7" ry="5" fill="#171B22"/>
-<!-- neck scales -->
-<path d="m158 351 24-9 9 17-24 9Z M192 369l22-7 8 16-22 8Z M226 381l20-4 6 15-20 5Z" fill="#F5B82E"/>
-<path d="M113 180c31-37 74-62 121-73" fill="none" stroke="#FFF5D4" stroke-width="9" stroke-linecap="round" opacity=".65"/>
+  <title id="title">Coinzilla Raptor</title>
+  <desc id="desc">A bold, geometric velociraptor head emblem in midnight charcoal and warm coin gold.</desc>
+  <defs>
+    <linearGradient id="coin" x1="78" y1="44" x2="430" y2="468" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE9A0"/>
+      <stop offset=".48" stop-color="#F5BD45"/>
+      <stop offset="1" stop-color="#C77A16"/>
+    </linearGradient>
+    <linearGradient id="head" x1="154" y1="115" x2="371" y2="402" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#343B49"/>
+      <stop offset="1" stop-color="#111722"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="92" y1="72" x2="418" y2="440" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF1BD"/>
+      <stop offset="1" stop-color="#A95F0D"/>
+    </linearGradient>
+    <clipPath id="inner"><circle cx="256" cy="256" r="202"/></clipPath>
+  </defs>
+
+  <circle cx="256" cy="256" r="249" fill="#111722"/>
+  <circle cx="256" cy="256" r="235" fill="url(#coin)"/>
+  <circle cx="256" cy="256" r="219" fill="none" stroke="#FFF0B5" stroke-width="3" opacity=".8"/>
+  <circle cx="256" cy="256" r="207" fill="none" stroke="#9D5D13" stroke-width="2" opacity=".55"/>
+  <g clip-path="url(#inner)">
+    <path d="M77 390c25-47 59-77 105-92-10-30-8-60 6-88 12-24 31-43 57-57l-10-43 38 25 22-50 24 52 37-24-4 48c28 8 52 24 71 48l29 37-37 13-15 31c-14 29-40 49-73 57l-44 10-28 48-15-39-52 4c-44 3-79 14-111 37Z" fill="url(#head)"/>
+    <path d="m184 177 28-37 25 25 25-47 27 36 29-22 7 38-37 7-28 25-44-4-33 18Z" fill="#202735"/>
+    <path d="M214 202c24-30 58-45 99-43 35 2 65 18 89 48l22 27-39 12-19 34c-12 20-31 34-56 40l-51 11-33-24-43-6c-22-3-42 1-62 12l-18-27c22-38 58-65 111-84Z" fill="#3A4352"/>
+    <path d="M317 215c25-13 50-15 75-5l31 25-39 14-31-5-35 15-29-13Z" fill="#F5BD45"/>
+    <path d="M368 225c10-8 23-10 36-5l-15 16Z" fill="#111722"/>
+    <circle cx="374" cy="220" r="6" fill="#FFF1C6"/>
+    <circle cx="375" cy="220" r="3" fill="#111722"/>
+    <path d="M108 322c37-26 76-39 117-37l56 8 44-12 49 1 51-24 23 13-36 29-48 10-37 23-55 1-43 18-49-13c-31-8-55-11-72-5Z" fill="#F5BD45"/>
+    <path d="M113 334c42-17 81-17 119-2l50 19 46-9 48-23 43-2 36-24-11 33-31 30c-20 18-44 27-72 27h-49l-35 42-11-44-58-10c-34-6-59-17-75-37Z" fill="#111722"/>
+    <path d="m248 294 13 2 10 21-17-7Zm44 5 14-1 10 20-17-5Zm43-7 15-5 8 18-17 7Zm43-11 14-7 8 14-16 8Z" fill="#FFF1C6"/>
+    <path d="m267 349 15 5 7 16-17-8Zm47-1 15-6 8 15-17 8Zm46-12 15-8 9 13-17 10Z" fill="#FFF1C6"/>
+    <path d="M128 371c35 5 69 20 102 44l-11 36H87Z" fill="#202735"/>
+    <path d="m173 379 22-7 10 18-23 9Zm40 18 21-5 9 17-23 7Zm39 15 19-4 8 16-21 6Z" fill="#F5BD45"/>
+    <path d="M106 184c29-36 68-61 115-74" fill="none" stroke="#FFF4D1" stroke-width="7" stroke-linecap="round" opacity=".55"/>
+  </g>
+  <path d="M256 36v15m0 410v15M36 256h15m410 0h15" stroke="#FFF0B5" stroke-width="4" stroke-linecap="round" opacity=".7"/>
 </svg>
