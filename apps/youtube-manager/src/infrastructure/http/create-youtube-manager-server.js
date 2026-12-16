@@ -20,12 +20,13 @@ function sendJson({ request, response, statusCode, body, headers = {} }) {
   response.end(method === "HEAD" ? undefined : JSON.stringify(body))
 }
 
-function handleHealthRequest({ request, response }) {
+function handleHealthRequest({ request, response, pathname, isReady }) {
+  const ready = pathname !== "/health/ready" || isReady()
   sendJson({
     request,
     response,
-    statusCode: 200,
-    body: { status: "ok" },
+    statusCode: ready ? 200 : 503,
+    body: { status: ready ? "ok" : "unavailable" },
   })
 }
 
@@ -58,7 +59,7 @@ function handleMethodNotAllowed({ request, response }) {
   })
 }
 
-function handleRequest({ request, response }) {
+function handleRequest({ request, response, isReady }) {
   const { method } = request
   const methodAllowed = method === "GET" || method === "HEAD"
   if (!methodAllowed) {
@@ -74,27 +75,31 @@ function handleRequest({ request, response }) {
     handleHealthRequest({
       request,
       response,
+      pathname,
+      isReady,
     })
     return
   }
-  handleNotFound({
-    request,
-    response,
-  })
+  handleNotFound({ request, response })
 }
 
 /**
  * Create the isolated YouTube Manager HTTP server.
  *
+ * @param {{ isReady?: () => boolean }} [options]
  * @returns {{ server: import("node:http").Server }}
  */
-export function createYoutubeManagerServer() {
+export function createYoutubeManagerServer({ isReady = () => true } = {}) {
+  if (typeof isReady !== "function") {
+    throw new TypeError("isReady must be a function.")
+  }
   return Object.freeze({
     server: createServer((...args) => {
       const [request, response] = args
       return handleRequest({
         request,
         response,
+        isReady,
       })
     }),
   })
