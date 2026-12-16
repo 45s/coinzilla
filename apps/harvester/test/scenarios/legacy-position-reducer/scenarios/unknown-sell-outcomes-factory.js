@@ -104,7 +104,11 @@ function createUnknownSellOutcomeRecord({
       "persist to a real account or durable operational store",
       ...mustNot,
     ],
-    subcases: createUnknownSellOutcomeSubcase({ id, name, test }),
+    subcases: createUnknownSellOutcomeSubcase({
+      id,
+      name,
+      test,
+    }),
     implementation: createUnknownSellOutcomeImplementation(),
     test,
     status: "TEST-MAPPED",

@@ -97,7 +97,11 @@ function createSharedMarketVolatilityRecord({
     }],
     then: expected,
     mustNot: createSharedMarketVolatilityMustNot({ mustNot }),
-    subcases: createSharedMarketVolatilitySubcase({ subcaseId, name, test }),
+    subcases: createSharedMarketVolatilitySubcase({
+      subcaseId,
+      name,
+      test,
+    }),
     implementation: createSharedMarketVolatilityImplementation(),
     test,
     status: "TEST-MAPPED",

@@ -3064,3 +3064,6 @@ The next exact-head strict-ESLint run narrowed the remaining failures to two hel
 
 
 Strict changed-file ESLint follow-up is committed at `7a5a5355b536afb23c2ba2cda04af1f0af80f174`; the exact-head checks are being rerun after the final two factory formatting corrections.
+
+
+The strict ESLint annotations at the scenario-record call sites are now corrected by expanding the complete object argument, not only the helper name. The next check run verifies this exact correction.
