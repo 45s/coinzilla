@@ -42,7 +42,7 @@ const requirePrecision = ({ value,
   path }) => { if (!Number.isInteger(value) || value < 0) {fail({ path,
 expectation: "a non-negative integer" })} }
 
-const NON_NEGATIVE_DECIMAL_STRING_PATTERN = /^(?:0|[1-9]\\d*)(?:\\.\\d+)?$/
+const NON_NEGATIVE_DECIMAL_STRING_PATTERN = /^(?:0|[1-9]\d*)(?:\.\d+)?$/
 const requireNonNegativeDecimalString = ({ value, path }) => {
   if (typeof value !== "string" || !NON_NEGATIVE_DECIMAL_STRING_PATTERN.test(value)) {
     fail({
