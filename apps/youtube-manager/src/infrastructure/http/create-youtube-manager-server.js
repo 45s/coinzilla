@@ -11,6 +11,7 @@ function applyResponseHeaders(response) {
 }
 
 function sendJson({ request, response, statusCode, body, headers = {} }) {
+  const { method } = request
   applyResponseHeaders(response)
   for (const [name, value] of Object.entries(headers)) {
     response.setHeader(name, value)
