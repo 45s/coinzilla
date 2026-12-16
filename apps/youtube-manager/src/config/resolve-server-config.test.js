@@ -32,16 +32,18 @@ test("rejects a non-object environment", () => {
     "A malformed environment input must fail before server or database side effects.")
 })
 
-test("rejects an empty host", () => {
-  assert.throws(
-    () => resolveServerConfig({ env: { YOUTUBE_MANAGER_HOST: "" } }),
-    /YOUTUBE_MANAGER_HOST/,
-    "An explicitly empty listener host must not silently select the loopback default.",
-  )
+test("rejects malformed, empty and whitespace-padded hosts", () => {
+  for (const host of ["", " 127.0.0.1 ", 4300]) {
+    assert.throws(
+      () => resolveServerConfig({ env: { YOUTUBE_MANAGER_HOST: host } }),
+      /YOUTUBE_MANAGER_HOST/,
+      "An invalid listener host must fail rather than silently select the loopback default.",
+    )
+  }
 })
 
 test("rejects malformed and out-of-range ports", () => {
-  for (const port of ["abc", "-1", "65536", "1.5", ""]) {
+  for (const port of ["abc", "-1", "65536", "1.5", "", 4300]) {
     assert.throws(
       () => resolveServerConfig({ env: { YOUTUBE_MANAGER_PORT: port } }),
       /YOUTUBE_MANAGER_PORT/,
@@ -51,7 +53,7 @@ test("rejects malformed and out-of-range ports", () => {
 })
 
 test("rejects an empty or whitespace-padded database path", () => {
-  for (const filename of ["", " ./manager.sqlite", "./manager.sqlite ", ":memory:"]) {
+  for (const filename of ["", " ./manager.sqlite", "./manager.sqlite ", ":memory:", 4300]) {
     assert.throws(
       () => resolveServerConfig({ env: { YOUTUBE_MANAGER_DATABASE_PATH: filename } }),
       /YOUTUBE_MANAGER_DATABASE_PATH/,
@@ -61,7 +63,7 @@ test("rejects an empty or whitespace-padded database path", () => {
 })
 
 test("rejects invalid SQLite lock timeouts", () => {
-  for (const timeout of ["-1", "1.5", "60001", ""]) {
+  for (const timeout of ["-1", "1.5", "60001", "", 5_000]) {
     assert.throws(
       () => resolveServerConfig({ env: { YOUTUBE_MANAGER_DATABASE_TIMEOUT_MS: timeout } }),
       /YOUTUBE_MANAGER_DATABASE_TIMEOUT_MS/,
