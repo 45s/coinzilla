@@ -71,6 +71,9 @@ export function getDashboardSectionNavigationItems(
   section: DashboardSection,
   harvesterAvailable = true,
 ): readonly DashboardSectionNavigationItem[] {
+  if (section === 'brokers' && !harvesterAvailable) {
+    return [{ label: 'Markets', page: 'markets', enabled: true }];
+  }
   if (section === 'brokers') {
     return [
       { label: 'Markets', page: 'markets', enabled: true },
@@ -78,9 +81,6 @@ export function getDashboardSectionNavigationItems(
       { label: 'History', page: 'fills', enabled: true },
       { label: 'Ledger', page: 'ledger', enabled: true },
     ];
-  }
-  if (section === 'brokers' && !harvesterAvailable) {
-    return [{ label: 'Markets', page: 'markets', enabled: true }];
   }
   if (section === 'bots') {
     return [
