@@ -16,6 +16,8 @@ const INITIAL_SCHEMA_SQL = `
     disconnected_at TEXT,
     UNIQUE (owner_id, google_subject),
     UNIQUE (id, owner_id),
+    CHECK (status != 'connected' OR refresh_token_ciphertext IS NOT NULL),
+    CHECK (status NOT IN ('revoked', 'disconnected') OR refresh_token_ciphertext IS NULL),
     CHECK (
       (refresh_token_ciphertext IS NULL AND refresh_token_nonce IS NULL AND refresh_token_tag IS NULL AND encryption_key_version IS NULL)
       OR
