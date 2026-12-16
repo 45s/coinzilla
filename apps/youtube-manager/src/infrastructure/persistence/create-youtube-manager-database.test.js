@@ -33,7 +33,7 @@ test("stores refresh credentials only as a complete encrypted envelope", async (
     assert.equal(names.includes("refresh_token"), false, "The schema must never provide a plaintext refresh-token column.")
     assert.throws(() => database.prepare(
       "INSERT INTO youtube_accounts (id, owner_id, google_subject, status, scopes_json, refresh_token_ciphertext, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    ).run("a1", "u1", "g1", "connected", "[]", "plaintext-is-not-an-envelope", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"),
+    ).run("a1", "u1", "g1", "reauthorization_required", "[]", "plaintext-is-not-an-envelope", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"),
     /CHECK constraint failed/,
     "A partial encrypted-token envelope must be rejected by SQLite.")
   } finally {
@@ -47,9 +47,9 @@ test("enforces owner-scoped Google identity and account ownership foreign keys",
     const insertAccount = database.prepare(
       "INSERT INTO youtube_accounts (id, owner_id, google_subject, status, scopes_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
-    insertAccount.run("a1", "owner-1", "google-1", "connected", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
+    insertAccount.run("a1", "owner-1", "google-1", "reauthorization_required", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
     assert.throws(() => insertAccount.run(
-      "a2", "owner-1", "google-1", "connected", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z",
+      "a2", "owner-1", "google-1", "reauthorization_required", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z",
     ), /UNIQUE constraint failed/,
     "One Coinzilla owner must not link the same Google identity twice.")
     assert.throws(() => database.prepare(
@@ -72,7 +72,7 @@ test("applies migrations idempotently and persists the schema across connections
     const first = await createYoutubeManagerDatabase({ filename })
     first.prepare(
       "INSERT INTO youtube_accounts (id, owner_id, google_subject, status, scopes_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-    ).run("a1", "owner-1", "google-1", "connected", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
+    ).run("a1", "owner-1", "google-1", "reauthorization_required", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
     await first.close()
     const second = await createYoutubeManagerDatabase({ filename })
     try {
@@ -111,8 +111,8 @@ test("requires a submission to use the account assigned to its draft", async () 
     const insertAccount = database.prepare(
       "INSERT INTO youtube_accounts (id, owner_id, google_subject, status, scopes_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
-    insertAccount.run("a1", "owner-1", "google-1", "connected", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
-    insertAccount.run("a2", "owner-1", "google-2", "connected", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
+    insertAccount.run("a1", "owner-1", "google-1", "reauthorization_required", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
+    insertAccount.run("a2", "owner-1", "google-2", "reauthorization_required", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
     database.prepare(
       "INSERT INTO comment_drafts (id, owner_id, account_id, video_id, body, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     ).run("d1", "owner-1", "a1", "video-1", "hello", "ready", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
@@ -133,7 +133,7 @@ test("does not mark an account connected without an encrypted refresh credential
       "INSERT INTO youtube_accounts (id, owner_id, google_subject, status, scopes_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
     assert.throws(() => insertAccount.run(
-      "a1", "owner-1", "google-1", "connected", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z",
+      "a1", "owner-1", "google-1", "reauthorization_required", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z",
     ), /CHECK constraint failed/,
     "An account without an encrypted refresh credential must not be represented as connected.")
     assert.doesNotThrow(() => insertAccount.run(
