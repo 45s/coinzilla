@@ -1,106 +1,73 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  DASHBOARD_NAVIGATION_ITEMS,
-  DASHBOARD_THEMES,
-  getDashboardActiveLabel,
-  getDashboardHistoryResource,
-  getDashboardSecondaryNavigationItems,
-  getDashboardSectionNavigationItems,
-  isDashboardPrimaryTabActive,
-  isDashboardTheme,
-  readSavedDashboardTheme,
-  selectDashboardSection,
+  DASHBOARD_NAVIGATION_ITEMS, DASHBOARD_THEMES, getDashboardActiveLabel, getDashboardHistoryResource,
+  getDashboardSecondaryNavigationItems, getDashboardSectionNavigationItems, isDashboardPrimaryTabActive,
+  isDashboardTheme, readSavedDashboardTheme, selectDashboardSection,
 } from './app-model';
 
 describe('Dashboard navigation policies', () => {
-  it('provides the expected section navigation and context-specific secondary tabs', () => {
+  it('defines direct primary destinations and context-specific secondary tabs', () => {
     expect(DASHBOARD_NAVIGATION_ITEMS.map((item) => item.page)).toEqual([
-      'overview',
-      'bots',
-      'markets',
-      'github-prs',
-      'scenario-runner',
+      'overview', 'bots', 'markets', 'orders', 'fills', 'ledger', 'github-prs', 'scenario-runner',
     ]);
-    expect(getDashboardSectionNavigationItems('brokers').map((item) => item.label)).toEqual([
-      'Markets',
-      'Orders',
-      'History',
-      'Ledger',
-    ]);
-    expect(
-      getDashboardSectionNavigationItems('brokers', false).map((item) => item.label),
-      'offline Brokers navigation must expose only the independently sourced public Markets page',
-    ).toEqual([]);
-    expect(getDashboardSectionNavigationItems('bots').find((item) => item.label === 'Positions')).toMatchObject({
-      page: null,
-      enabled: false,
-    });
+    expect(DASHBOARD_NAVIGATION_ITEMS.map((item) => item.label)).not.toContain('Brokers');
+    expect(getDashboardSectionNavigationItems('bots').map((item) => item.label))
+      .toEqual(['Operators', 'Orders', 'Positions', 'Portfolio']);
+    expect(getDashboardSectionNavigationItems('markets')).toEqual([]);
+    expect(getDashboardSecondaryNavigationItems({ section: 'orders', page: 'orders' }).map((item) => item.page))
+      .toEqual(['orders', 'open-orders', 'exchanges']);
+    expect(getDashboardSecondaryNavigationItems({ section: 'history', page: 'fills' }).map((item) => item.page))
+      .toEqual(['fills', 'commissions']);
+    expect(getDashboardSecondaryNavigationItems({ section: 'bots', page: 'bots' })).toEqual([]);
     expect(getDashboardSecondaryNavigationItems({
-      section: 'brokers',
-      page: 'orders',
-    }).map((item) => item.page)).toEqual(['orders', 'open-orders', 'exchanges']);
-    expect(getDashboardSecondaryNavigationItems({
-      section: 'brokers',
-      page: 'fills',
-    }).map((item) => item.page)).toEqual(['fills', 'commissions']);
-    expect(getDashboardSecondaryNavigationItems({
-      section: 'bots',
-      page: 'bots',
+      section: 'orders', page: 'orders', harvesterAvailable: false,
     })).toEqual([]);
   });
 
   it('resolves active labels and trading-history resource routing', () => {
-    expect(getDashboardActiveLabel({ section: 'brokers', page: 'commissions' })).toBe('Commissions');
+    expect(getDashboardActiveLabel({ section: 'history', page: 'commissions' })).toBe('Commissions');
     expect(getDashboardActiveLabel({ section: 'bots', page: 'operator' })).toBe('Operators');
     expect(getDashboardActiveLabel({ section: 'overview', page: 'overview' })).toBe('Overview');
-    expect(getDashboardActiveLabel({ section: 'brokers', page: 'ledger' })).toBe('Ledger');
+    expect(getDashboardActiveLabel({ section: 'ledger', page: 'ledger' })).toBe('Ledger');
     expect(getDashboardHistoryResource('scenario-runner')).toBe('orders');
     expect(getDashboardHistoryResource('ledger')).toBe('orders');
     expect(getDashboardHistoryResource('fills')).toBe('fills');
     expect(getDashboardHistoryResource('commissions')).toBe('commissions');
   });
 
-  it('maps selected sections to their landing page and preserves grouped tab activation', () => {
-    expect(selectDashboardSection('brokers')).toEqual({ section: 'brokers', page: 'markets' });
-    expect(selectDashboardSection('scenario-runner')).toEqual({
-      section: 'scenario-runner',
-      page: 'scenario-runner',
-    });
-    const ordersTab = getDashboardSectionNavigationItems('brokers')
+  it('maps each primary section to its landing page and keeps order-tab activation', () => {
+    expect(selectDashboardSection('orders')).toEqual({ section: 'orders', page: 'orders' });
+    expect(selectDashboardSection('history')).toEqual({ section: 'history', page: 'fills' });
+    expect(selectDashboardSection('ledger')).toEqual({ section: 'ledger', page: 'ledger' });
+    expect(selectDashboardSection('scenario-runner')).toEqual({ section: 'scenario-runner', page: 'scenario-runner' });
+    const ordersTab = getDashboardSecondaryNavigationItems({ section: 'orders', page: 'open-orders' })
       .find((item) => item.label === 'Orders');
     expect(ordersTab).toBeDefined();
-    if (!ordersTab) throw new Error('Expected the Brokers Orders tab to exist.');
+    if (!ordersTab) throw new Error('Expected Orders context tab.');
     expect(isDashboardPrimaryTabActive({
-      section: 'brokers',
-      page: 'open-orders',
-      item: ordersTab,
-    })).toBe(true);
+      section: 'orders', page: 'open-orders', item: { label: ordersTab.label, page: ordersTab.page, enabled: true },
+    })).toBe(false);
   });
 });
 
 describe('Dashboard theme policy', () => {
   it('validates only declared theme values', () => {
-    expect(DASHBOARD_THEMES, 'the theme picker must expose only the canonical Light and Dark choices').toEqual([
-      { value: 'light', label: 'Light' },
-      { value: 'dark', label: 'Dark' },
-    ]);
-    expect(isDashboardTheme('light'), 'Light must be a supported dashboard theme').toBe(true);
-    expect(isDashboardTheme('dark'), 'Dark must be a supported dashboard theme').toBe(true);
-    expect(isDashboardTheme('staradmin'), 'legacy StarAdmin must no longer be selectable').toBe(false);
-    expect(isDashboardTheme('system'), 'OS-dependent System mode must no longer be selectable').toBe(false);
-    expect(isDashboardTheme('unknown'), 'unknown theme identifiers must be rejected').toBe(false);
+    expect(DASHBOARD_THEMES).toEqual([{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]);
+    expect(isDashboardTheme('light')).toBe(true);
+    expect(isDashboardTheme('dark')).toBe(true);
+    expect(isDashboardTheme('staradmin')).toBe(false);
+    expect(isDashboardTheme('system')).toBe(false);
+    expect(isDashboardTheme('unknown')).toBe(false);
   });
 
   it('defaults new, invalid and legacy saved preferences to light while preserving dark', () => {
-    expect(readSavedDashboardTheme(null), 'missing storage must use the Light default').toBe('light');
-    expect(readSavedDashboardTheme({ getItem: () => null }), 'a first visit must use Light').toBe('light');
-    expect(readSavedDashboardTheme({ getItem: () => 'dark' }), 'an explicit Dark preference must survive reload').toBe('dark');
-    expect(readSavedDashboardTheme({ getItem: () => 'staradmin' }), 'legacy StarAdmin preferences must fall back to Light').toBe('light');
-    expect(readSavedDashboardTheme({ getItem: () => 'system' }), 'legacy System preferences must fall back to Light').toBe('light');
-    expect(readSavedDashboardTheme({ getItem: () => 'unknown' }), 'invalid saved themes must fall back to Light').toBe('light');
-    expect(readSavedDashboardTheme({
-      getItem: () => { throw new Error('storage unavailable'); },
-    }), 'storage exceptions must not prevent the Light default').toBe('light');
+    expect(readSavedDashboardTheme(null)).toBe('light');
+    expect(readSavedDashboardTheme({ getItem: () => null })).toBe('light');
+    expect(readSavedDashboardTheme({ getItem: () => 'dark' })).toBe('dark');
+    expect(readSavedDashboardTheme({ getItem: () => 'staradmin' })).toBe('light');
+    expect(readSavedDashboardTheme({ getItem: () => 'system' })).toBe('light');
+    expect(readSavedDashboardTheme({ getItem: () => 'unknown' })).toBe('light');
+    expect(readSavedDashboardTheme({ getItem: () => { throw new Error('storage unavailable'); } })).toBe('light');
   });
 });
