@@ -20,8 +20,16 @@ function sendJson({ request, response, statusCode, body, headers = {} }) {
   response.end(method === "HEAD" ? undefined : JSON.stringify(body))
 }
 
+function isReadinessAvailable(isReady) {
+  try {
+    return isReady() === true
+  } catch {
+    return false
+  }
+}
+
 function handleHealthRequest({ request, response, pathname, isReady }) {
-  const ready = pathname !== "/health/ready" || isReady()
+  const ready = pathname !== "/health/ready" || isReadinessAvailable(isReady)
   sendJson({
     request,
     response,
