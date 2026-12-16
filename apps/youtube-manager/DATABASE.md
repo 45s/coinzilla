@@ -12,7 +12,6 @@ This document describes the actual application migration in `src/infrastructure/
 erDiagram
     YOUTUBE_ACCOUNTS ||--o{ COMMENT_DRAFTS : owns
     COMMENT_DRAFTS ||--o{ COMMENT_SUBMISSIONS : attempts
-    YOUTUBE_ACCOUNTS ||--o{ COMMENT_SUBMISSIONS : submits
     YOUTUBE_ACCOUNTS {
         text id PK
         text owner_id
