@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { existsSync } from "node:fs"
 import { readFile, readdir } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { dirname, join, relative } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import test from "node:test"
 
@@ -48,6 +48,15 @@ async function assertScenarioExecutionContract({ scenarioPath, executionPath, st
     Object.values(scenarioModule).find((value) => value && typeof value === "object" &&
       typeof value.id === "string")
   assert.ok(scenario, `Canonical scenario export is missing: ${scenarioPath}`)
+  if (["RS-006", "RS-007"].includes(scenario.family)) {
+    const repositoryRoot = join(scenarioRoot, "../../../../")
+    const expectedTestPath = relative(repositoryRoot, executionPath).replaceAll("\\", "/")
+    assert.equal(
+      scenario.test?.file,
+      expectedTestPath,
+      `${scenario.id} must map to its own sibling HSR execution.test.js, not a legacy flat test file.`,
+    )
+  }
   if (scenario.executable === true) {
     assert.match(
       executionSource,
