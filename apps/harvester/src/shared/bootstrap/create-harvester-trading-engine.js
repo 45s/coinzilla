@@ -1,5 +1,4 @@
-import { StrategyId,
-    isLegacyPositionReducerStrategyId } from "../domain/strategy-ids.js"
+import { StrategyId, isLegacyPositionReducerStrategyId } from "../domain/strategy-ids.js"
 import { createStrategyLogger } from "../../application/logging/create-strategy-logger.js"
 import {
   createConservativeEngineBaseContext,
@@ -57,8 +56,7 @@ function createLegacyPositionReducerEvaluator({
   })
 }
 
-function createHarvesterStrategyLoggers({ logger,
-    volatilityLogger = logger } = {}) {
+function createHarvesterStrategyLoggers({ logger, volatilityLogger = logger } = {}) {
   return {
     volatilityLogger,
     logger: logger
@@ -131,11 +129,7 @@ export function createHarvesterTradingEngineDependencies({ options = {} } = {}) 
     allowUnknownOrderReconciliation: canReconcileLegacyPositionReducerUnknownSell,
     handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
     legacyPositionReducerSubmissionPolicy: createLegacyPositionReducerSubmissionPolicy(),
-    createLegacyPositionReducerOrderSubmitter: (submitterOptions = {}) =>
-      createLegacyPositionReducerOrderSubmitter({
-        ...submitterOptions,
-        logger: canonicalOptions.legacyPositionReducerLogger ?? logger,
-      }),
+    createLegacyPositionReducerOrderSubmitter,
     createLegacyPositionReducerActionAuthorizer,
     validateRecoverySellCancellationScope: validateLegacyPositionReducerCancellationScope,
     getAdditionalTrackedBaseQuantity,
