@@ -3042,3 +3042,6 @@ The same 2026-12-16 strict-quality repair decomposes the LPR shared-account, sha
 
 
 Strict changed-file formatting was also corrected in the RS-008 cross-market quote reservation and shared-market volatility configuration scenario definitions. Their scenario inputs, subcase mappings, and expected business outcomes are unchanged.
+
+
+The executor decomposition was subsequently formatted to preserve the repository's one-property-per-line object literal rule at helper call sites. These edits are source formatting only; scenario dispatch, assertions and trace data are unchanged.

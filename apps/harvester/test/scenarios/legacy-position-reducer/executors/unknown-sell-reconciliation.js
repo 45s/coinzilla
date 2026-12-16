@@ -159,7 +159,11 @@ function projectReconciliationRequest({ reconciliationCalls }) {
   }
 }
 
-function createUnknownSellReconciliationActual({ result, fixture, input }) {
+function createUnknownSellReconciliationActual({
+  result,
+  fixture,
+  input,
+}) {
   return {
     ok: result.result?.ok ?? true,
     activeSellCount: result.activeSells?.length ?? 0,
@@ -178,7 +182,10 @@ function createUnknownSellReconciliationActual({ result, fixture, input }) {
   }
 }
 
-function createUnknownSellAssertions({ actual, expected }) {
+function createUnknownSellAssertions({
+    actual,
+    expected,
+  }) {
   return Object.entries(expected).map(([key, value]) => Object.freeze({
     name: `production UNKNOWN SELL reconciliation ${key} matches the independent scenario oracle`,
     passed: isDeepStrictEqual(actual[key], value),
@@ -187,7 +194,12 @@ function createUnknownSellAssertions({ actual, expected }) {
   }))
 }
 
-function createUnknownSellTrace({ definition, fixture, actual, assertions }) {
+function createUnknownSellTrace({
+      definition,
+      fixture,
+      actual,
+      assertions,
+    }) {
   return Object.freeze([
     Object.freeze({
       id: "input-1",

@@ -1440,7 +1440,10 @@ async function reconcileRuntimeScenarioTerminalSell({
   })
 }
 
-async function reconcileRuntimeScenarioPartialSell({ runtime, execution }) {
+async function reconcileRuntimeScenarioPartialSell({
+      runtime,
+      execution,
+    }) {
   const { orderRegistry, openOrder } = resolveSubmittedRuntimeSellOrder({
     runtime,
     execution,
@@ -1675,7 +1678,10 @@ function createRuntimeScenarioBusinessState({ scenario, output, assertions }) {
   return Object.freeze(businessState)
 }
 
-function createRejectedSellAssertions({ output, expected }) {
+function createRejectedSellAssertions({
+      output,
+      expected,
+    }) {
   return [
     createAssertion({
       name: "production SELL submitter observes the simulated broker rejection",
@@ -1700,7 +1706,10 @@ function createRejectedSellAssertions({ output, expected }) {
   ]
 }
 
-function createSubmittedSellAssertions({ output, expected }) {
+function createSubmittedSellAssertions({
+      output,
+      expected,
+    }) {
   return [
     createAssertion({
       name: "production LPR transition selects a SELL action",
@@ -1916,7 +1925,10 @@ function createTerminalSellOrderIdentityAssertion({ output, expected }) {
   })
 }
 
-function createPartialSellAssertions({ output, expected }) {
+function createPartialSellAssertions({
+      output,
+      expected,
+    }) {
   const assertions = expected.terminalReconciliationFailed === true
     ? createTerminalReconciliationPersistenceFailureAssertions({
       output,
@@ -2021,7 +2033,10 @@ function createStopAdmissionAssertions({ output, expected }) {
   ]
 }
 
-function createSubmissionIntentPersistenceFailureAssertions({ output, expected }) {
+function createSubmissionIntentPersistenceFailureAssertions({
+      output,
+      expected,
+    }) {
   return [
     createAssertion({
       name: "production SELL submitter reports failed durable intent before broker placement",
@@ -2061,7 +2076,10 @@ function createSubmissionIntentPersistenceFailureAssertions({ output, expected }
   ]
 }
 
-function createSubmissionOutcomePersistenceFailureAssertions({ output, expected }) {
+function createSubmissionOutcomePersistenceFailureAssertions({
+      output,
+      expected,
+    }) {
   return [
     createAssertion({
       name: "production submitter fails closed when acknowledged outcome persistence fails",
@@ -2106,7 +2124,10 @@ function createSubmissionOutcomePersistenceFailureAssertions({ output, expected 
   ]
 }
 
-function createBrokerPlacementExceptionAssertions({ output, expected }) {
+function createBrokerPlacementExceptionAssertions({
+      output,
+      expected,
+    }) {
   return [
     createAssertion({
       name: "broker placement exception is classified as an unresolved submission",
@@ -2152,7 +2173,10 @@ function createBrokerPlacementExceptionAssertions({ output, expected }) {
   ]
 }
 
-function createSubmissionReservationFailureAssertions({ output, expected }) {
+function createSubmissionReservationFailureAssertions({
+      output,
+      expected,
+    }) {
   return [
     createAssertion({
       name: "sole-SELL reservation callback failure is surfaced without successful submission",
@@ -2239,7 +2263,11 @@ function createRuntimeScenarioAssertions({ output, expected }) {
   ]
 }
 
-function createRuntimeScenarioEvaluationTrace({ runtime, effectiveInput, output }) {
+function createRuntimeScenarioEvaluationTrace({
+      runtime,
+      effectiveInput,
+      output,
+    }) {
   return {
     id: "runtime-1",
     kind: "production-runtime",
@@ -2465,7 +2493,11 @@ async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveI
   }
 }
 
-async async function executeRuntimeScenarioRetryAttempt({ runtime, effectiveInput, execution }) {
+async async function executeRuntimeScenarioRetryAttempt({
+      runtime,
+      effectiveInput,
+      execution,
+    }) {
   const cycleId = execution.submittedAction?.cycleId
   const reservationBeforeRetry = runtime.seed.workflow.getReservedSellCycle({ cycleId })
   const followUp = await executeRuntimeScenarioDispatch({
@@ -2483,7 +2515,11 @@ async async function executeRuntimeScenarioRetryAttempt({ runtime, effectiveInpu
   }
 }
 
-async function executeRuntimeScenarioStopPersistenceFailure({ runtime, effectiveInput, execution }) {
+async function executeRuntimeScenarioStopPersistenceFailure({
+    runtime,
+    effectiveInput,
+    execution,
+  }) {
   const terminalSell = await reconcileRuntimeScenarioFilledSell({
     runtime,
     execution,
@@ -2514,7 +2550,10 @@ async function executeRuntimeScenarioTerminalSell({ runtime, scenarioId, effecti
     return reconcileRuntimeScenarioPartialSell({ runtime, execution })
   }
   if (scenarioId === "RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001") {
-    return reconcileRuntimeScenarioFilledSell({ runtime, execution })
+    return reconcileRuntimeScenarioFilledSell({
+      runtime,
+      execution,
+    })
   }
   if (scenarioId === "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001") {
     return reconcileRuntimeScenarioFilledSell({

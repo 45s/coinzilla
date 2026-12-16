@@ -268,7 +268,11 @@ async function runSharedQuoteReservation({ definition }) {
   return evaluateCrossMarketCommitment({ input })
 }
 
-function createQuoteReservationAssertion({ definition, actual, expected }) {
+function createQuoteReservationAssertion({
+    definition,
+    actual,
+    expected,
+  }) {
   return Object.freeze({
     name: `production shared-account scenario ${definition.id} matches its independent business oracle`,
     passed: isDeepStrictEqual(actual, expected),
@@ -287,7 +291,10 @@ function resolveQuoteReservationTraceSource({ stepType }) {
   return "ConservativeTradingEngine.processMarketPrice"
 }
 
-function createQuoteReservationTrace({ definition, actual }) {
+function createQuoteReservationTrace({
+    definition,
+    actual,
+  }) {
   const stepType = definition.when[0].type
   return Object.freeze([
     Object.freeze({

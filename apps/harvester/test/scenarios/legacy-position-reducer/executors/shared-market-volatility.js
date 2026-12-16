@@ -346,7 +346,11 @@ async function resolveScenarioOutcome({ definition }) {
   throw new Error(`Unsupported shared-market volatility HSR step: ${stepType}`)
 }
 
-function createVolatilityAssertion({ definition, actual, expected }) {
+function createVolatilityAssertion({
+    definition,
+    actual,
+    expected,
+  }) {
   return Object.freeze({
     name: `production shared-market volatility scenario ${definition.id} matches its independent business oracle`,
     passed: isDeepStrictEqual(actual, expected),
@@ -365,7 +369,10 @@ function resolveVolatilityTraceSource({ stepType }) {
   return "resolveHarvesterOptions"
 }
 
-function createVolatilityTrace({ definition, actual }) {
+function createVolatilityTrace({
+    definition,
+    actual,
+  }) {
   const stepType = definition.when[0].type
   return Object.freeze([
     Object.freeze({
