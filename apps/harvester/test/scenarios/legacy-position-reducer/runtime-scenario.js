@@ -847,7 +847,8 @@ async function createRuntimeScenarioExecutionPorts({
     quoteAsset,
     scenarioId,
     rejectSellSubmission: scenarioId === "RS-RUNTIME-SELL-REJECTION-001",
-    throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001",
+    throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001" ||
+      scenarioId === "RS-007-001",
   })
   const submitter = createRuntimeScenarioSubmitter({
     broker,
@@ -1627,6 +1628,9 @@ function createRuntimeScenarioPostFailureBusinessFacts({ terminalSell }) {
     postFailureSellAdmissionBlocked: terminalSell?.postFailureSellAdmissionBlocked,
     postFailureSubmittedOrderCount: terminalSell?.postFailureSubmittedOrderCount,
     postFailureActionSubmitted: terminalSell?.postFailureActionSubmitted,
+    retryAttemptBlocked: terminalSell?.retryAttemptBlocked,
+    followUpBrokerSubmissionCallCount: terminalSell?.followUpBrokerSubmissionCallCount,
+    originalReservationIdentityPreserved: terminalSell?.originalReservationIdentityPreserved,
   }
 }
 
@@ -2223,6 +2227,25 @@ function createRuntimeScenarioAssertions({ output, expected }) {
       expected,
     })
   }
+  if (expected.retryAttemptBlocked === true) {
+    assertions.push(
+      createAssertion({
+        name: "a repeated runtime evaluation is blocked while the original SELL outcome is unresolved",
+        actual: output.terminalSell?.retryAttemptBlocked,
+        expected: true,
+      }),
+      createAssertion({
+        name: "the repeated evaluation does not make a second broker placement call",
+        actual: output.terminalSell?.followUpBrokerSubmissionCallCount,
+        expected: expected.followUpBrokerSubmissionCallCount,
+      }),
+      createAssertion({
+        name: "the original SELL reservation identity remains unchanged after the blocked retry",
+        actual: output.terminalSell?.originalReservationIdentityPreserved,
+        expected: true,
+      }),
+    )
+  }
   return [
     ...assertions,
     ...createStopAdmissionAssertions({
@@ -2368,7 +2391,8 @@ function resolveRuntimeScenarioInput({ scenarioId, input, signal }) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const scenario = legacyPositionReducerScenarioRegistry.find((item) => item.id === scenarioId && item.family === "RS-RUNTIME")
+  const scenario = legacyPositionReducerScenarioRegistry.find((item) =>
+    item.id === scenarioId && ["RS-RUNTIME", "RS-007"].includes(item.family))
   if (!scenario) {
     throw new TypeError(`Unsupported production Legacy Position Reducer runtime scenario: ${scenarioId}`)
   }
@@ -2396,6 +2420,7 @@ function isRuntimeScenarioExpectedSubmissionFailure({ scenarioId }) {
     "RS-RUNTIME-SELL-OUTCOME-PERSISTENCE-FAILURE-001",
     "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
     "RS-RUNTIME-SELL-BROKER-EXCEPTION-001",
+    "RS-007-001",
     "RS-RUNTIME-SELL-RESERVATION-FAILURE-001",
   ].includes(scenarioId)
 }
@@ -2437,6 +2462,23 @@ async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveI
 }
 
 async function executeRuntimeScenarioTerminalSell({ runtime, scenarioId, effectiveInput, execution }) {
+  if (scenarioId === "RS-007-001") {
+    const cycleId = execution.submittedAction?.cycleId
+    const reservationBeforeRetry = runtime.seed.workflow.getReservedSellCycle({ cycleId })
+    const followUp = await executeRuntimeScenarioDispatch({
+      runtime,
+      effectiveInput,
+      expectBlocked: true,
+    })
+    const reservationAfterRetry = runtime.seed.workflow.getReservedSellCycle({ cycleId })
+    return {
+      retryAttemptBlocked: !followUp.submittedAction &&
+        (followUp.data.submittedOrders?.length ?? 0) === 0,
+      followUpBrokerSubmissionCallCount: runtime.getSubmissionCallCount(),
+      originalReservationIdentityPreserved: Boolean(reservationBeforeRetry?.clientOrderId) &&
+        reservationBeforeRetry.clientOrderId === reservationAfterRetry?.clientOrderId,
+    }
+  }
   if (scenarioId === "RS-RUNTIME-SELL-PARTIAL-CANCEL-001") {
     return reconcileRuntimeScenarioPartialSell({
       runtime,
