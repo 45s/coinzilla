@@ -1,0 +1,83 @@
+import { createServer } from "node:http"
+
+const HEALTH_PATHS = new Set(["/health/live", "/health/ready"])
+const ALLOWED_METHODS = "GET, HEAD"
+
+function applyResponseHeaders(response) {
+  response.setHeader("content-type", "application/json; charset=utf-8")
+  response.setHeader("cache-control", "no-store")
+  response.setHeader("x-content-type-options", "nosniff")
+  response.setHeader("referrer-policy", "no-referrer")
+}
+
+function sendJson({ request, response, statusCode, body, headers = {} }) {
+  applyResponseHeaders(response)
+  for (const [name, value] of Object.entries(headers)) {
+    response.setHeader(name, value)
+  }
+  response.writeHead(statusCode)
+  response.end(request.method === "HEAD" ? undefined : JSON.stringify(body))
+}
+
+function handleHealthRequest({ request, response }) {
+  sendJson({
+    request,
+    response,
+    statusCode: 200,
+    body: { status: "ok" },
+  })
+}
+
+function handleNotFound({ request, response }) {
+  sendJson({
+    request,
+    response,
+    statusCode: 404,
+    body: {
+      error: {
+        code: "NOT_FOUND",
+        message: "The requested resource was not found.",
+      },
+    },
+  })
+}
+
+function handleMethodNotAllowed({ request, response }) {
+  sendJson({
+    request,
+    response,
+    statusCode: 405,
+    headers: { allow: ALLOWED_METHODS },
+    body: {
+      error: {
+        code: "METHOD_NOT_ALLOWED",
+        message: "The requested method is not supported.",
+      },
+    },
+  })
+}
+
+function handleRequest(request, response) {
+  const methodAllowed = request.method === "GET" || request.method === "HEAD"
+  if (!methodAllowed) {
+    handleMethodNotAllowed({ request, response })
+    return
+  }
+  const pathname = new URL(request.url ?? "/", "http://localhost").pathname
+  if (HEALTH_PATHS.has(pathname)) {
+    handleHealthRequest({ request, response })
+    return
+  }
+  handleNotFound({ request, response })
+}
+
+/**
+ * Create the isolated YouTube Manager HTTP server.
+ *
+ * @returns {{ server: import("node:http").Server }}
+ */
+export function createYoutubeManagerServer() {
+  return Object.freeze({
+    server: createServer(handleRequest),
+  })
+}
