@@ -8,7 +8,8 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { evaluateLegacyPositionReducerBuyDecision } from "../domain/evaluate-buy-decision.js"
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
 
-function traceLprOrder({ logger, event } = {}) {
+function traceLprOrder({ logger,
+    event } = {}) {
   if (process.env.DEBUG_LPR_SELL_ORDER === "enabled") {
     logger?.warn?.(event)
   }
@@ -16,7 +17,8 @@ function traceLprOrder({ logger, event } = {}) {
 
 function validateTransitionInput({ symbol,
     marketPrice,
-    marketMetadata, pairConfig }) {
+    marketMetadata,
+    pairConfig }) {
   if (typeof symbol !== "string" || !symbol.trim()) {
     throw new TypeError("Legacy Position Reducer transition requires a market symbol")
   }
@@ -118,7 +120,8 @@ function getPriceTickSize({ marketMetadata }) {
 function createSellAction({ sellDecision,
     snapshot,
     marketPrice,
-    marketMetadata, minProfit }) {
+    marketMetadata,
+    minProfit }) {
   if (sellDecision.decision?.outcome !== "SUBMIT") {
     return undefined
   }
@@ -186,7 +189,8 @@ function createBuyAction({ buyDecision }) {
 }
 
 function evaluateBuy({ evaluateBuyDecision,
-    snapshot, input }) {
+    snapshot,
+    input }) {
   return evaluateBuyDecision({
     ...snapshot,
     strategyStopped: snapshot.strategyStopped === true || snapshot.buyAdmissionBlocked === true,
@@ -197,7 +201,8 @@ function evaluateBuy({ evaluateBuyDecision,
 }
 
 function evaluateSell({ evaluateSellDecision,
-    snapshot, input }) {
+    snapshot,
+    input }) {
   return evaluateSellDecision({
     pairConfig: input.pairConfig,
     marketMetadata: input.marketMetadata,
@@ -240,7 +245,8 @@ async function submitAuthorizedAction({
   traceLprOrder({ logger,
     event: { message: "LPR_ORDER_TRACE authorization.input",
     symbol: input.symbol,
-    action, lifecycleDecision } })
+    action,
+    lifecycleDecision } })
   const authorization = await authorizeAction({
     action,
     lifecycleDecision,
@@ -249,7 +255,8 @@ async function submitAuthorizedAction({
   })
   traceLprOrder({ logger,
     event: { message: "LPR_ORDER_TRACE authorization.output",
-    symbol: input.symbol, authorization } })
+    symbol: input.symbol,
+    authorization } })
   if (authorization?.ok !== true || authorization.data?.allowed !== true) {
     if (authorization?.ok === true || authorization?.ok === false) {
       return authorization
@@ -260,7 +267,8 @@ async function submitAuthorizedAction({
   }
   traceLprOrder({ logger,
     event: { message: "LPR_ORDER_TRACE submission.invoke",
-    symbol: input.symbol, action } })
+    symbol: input.symbol,
+    action } })
   const submission = await submitOrder({
     lifecycleDecision,
     action,
@@ -269,7 +277,8 @@ async function submitAuthorizedAction({
   traceLprOrder({ logger,
     event: { message: "LPR_ORDER_TRACE submission.result",
     symbol: input.symbol,
-    action, submission } })
+    action,
+    submission } })
   return submission
 }
 
@@ -296,7 +305,8 @@ async function evaluateLegacyPositionReducerSellTransition({
   })
   traceLprOrder({ logger,
     event: { message: "LPR_ORDER_TRACE sell_decision.output",
-    symbol: input.symbol, sellDecision } })
+    symbol: input.symbol,
+    sellDecision } })
   if (sellDecision.decision?.outcome !== "SUBMIT") {
     traceLprOrder({ logger,
     event: { message: "LPR_ORDER_TRACE sell_decision.blocked",
@@ -314,12 +324,14 @@ async function evaluateLegacyPositionReducerSellTransition({
   if (!action) {
     traceLprOrder({ logger,
     event: { message: "LPR_ORDER_TRACE sell_action.missing",
-    symbol: input.symbol, sellDecision } })
+    symbol: input.symbol,
+    sellDecision } })
     return undefined
   }
   traceLprOrder({ logger,
     event: { message: "LPR_ORDER_TRACE sell_action.created",
-    symbol: input.symbol, action } })
+    symbol: input.symbol,
+    action } })
   return submitAuthorizedAction({
     logger,
     authorizeAction,
@@ -352,7 +364,8 @@ async function evaluateLegacyPositionReducerBuyTransition({
   })
   traceLprOrder({ logger,
     event: { message: "LPR_ORDER_TRACE buy_decision.output",
-    symbol: input.symbol, buyDecision } })
+    symbol: input.symbol,
+    buyDecision } })
   const action = createBuyAction({
     buyDecision,
   })
@@ -469,7 +482,8 @@ export function createLegacyPositionReducerTransitionEvaluator({
   evaluateBuyDecision = evaluateLegacyPositionReducerBuyDecision,
   evaluateSellDecision = evaluateLegacyPositionReducerSellDecision,
 } = {}) {
-  for (const [name, callback] of Object.entries({
+  for (const [name,
+    callback] of Object.entries({
     getSnapshot,
     submitOrder,
     authorizeAction,
