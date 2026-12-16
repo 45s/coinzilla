@@ -65,7 +65,7 @@ The AI-agent task brief and repository engineering audit are different historica
 Each active application/package owns its local README, agent instructions, roadmap and documentation index where applicable:
 
 - [Harvester](../apps/harvester/README.md) — trading application guide
-- [Dashboard](../apps/dashboard/README.md) — Angular operational dashboard foundation
+- [Dashboard](../apps/dashboard/README.md) — Angular operational dashboard foundation\n- [YouTube Manager](../apps/youtube-manager/README.md) — isolated Google OAuth and YouTube API service (implementation in progress)\n- [YouTube Manager roadmap](../apps/youtube-manager/ROADMAP.md) — server, identity, OAuth, persistence and Dashboard integration phases
 - [Harvester documentation index](../apps/harvester/docs/README.md)
 - [Harvester Volatility Protection](../apps/harvester/docs/volatility-protection.md) — runtime protection implemented; historical threshold calibration remains open
 - [Harvester roadmap](../apps/harvester/ROADMAP.md)
