@@ -112,9 +112,11 @@ function createEvaluator({
   sellDecision = createSellDecision(),
   buyDecision = createBuyDecision(),
   onSubmit = () => undefined,
+  logger,
 } = {}) {
   return createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => state,
+    logger,
     evaluateSellDecision: () => sellDecision,
     evaluateBuyDecision: () => buyDecision,
     submitOrder: async (input) => {
@@ -404,4 +406,64 @@ test("does not evaluate a first recovery SELL while STOP persistence is unverifi
     "The SELL policy must not run before the STOP fact is durably acknowledged.")
   assert.equal(submitted, false,
     "No order may be submitted while STOP persistence is unverified.")
+})
+
+
+test("emits visible LPR SELL decision and authorization warnings when tracing is enabled", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const evaluate = createEvaluator({
+      logger: {
+        warn: (event) => warnings.push(event),
+      },
+    })
+    const result = await evaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+
+    assert.equal(result.ok, true)
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE sell_decision.input"))
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE sell_decision.output"))
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE authorization.input"))
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE submission.invoke"))
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
+})
+
+test("does not emit LPR warning traces when tracing is disabled", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  delete process.env.DEBUG_LPR_SELL_ORDER
+  try {
+    const evaluate = createEvaluator({
+      logger: {
+        warn: (event) => warnings.push(event),
+      },
+    })
+    const result = await evaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+
+    assert.equal(result.ok, true)
+    assert.equal(warnings.length, 0)
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
 })
