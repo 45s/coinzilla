@@ -66,7 +66,7 @@ function createUnknownSellFixture({ input }) {
   }
 }
 
-function createUnknownSellReconciliationActual({ result, fixture, input }) {
+function createUnknownSellReconciliationActual({ result, fixture }) {
   const reconciliationRequest = fixture.reconciliationCalls[0]
   return {
     ok: result.result?.ok ?? true,
@@ -112,7 +112,6 @@ export async function executeUnknownSellReconciliationScenario({
   const actual = createUnknownSellReconciliationActual({
     result,
     fixture,
-    input: definition.given.input,
   })
   const expected = definition.then
   const assertions = Object.entries(expected).map(([key, value]) => Object.freeze({
