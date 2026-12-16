@@ -76,7 +76,10 @@ async function startServer() {
   }
   const address = server.address()
   process.stdout.write(`youtube-manager listening host=${config.host} port=${address.port}\n`)
-  registerShutdown({ server, database })
+  registerShutdown({
+    server,
+    database,
+  })
 }
 
 if (process.argv.includes("--version")) {
