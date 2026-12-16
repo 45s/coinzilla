@@ -2284,7 +2284,7 @@ The mapping is intentionally many-to-many where one behavior needs both a domain
 
 ### RS-004 profitability and SELL-policy scenario mapping — 2026-12-15
 
-Canonical HSR definitions and paired `execution.test.js` files now exist for `RS-004-001` through `RS-004-011` and `RS-004-013` through `RS-004-020`. The new cases independently assert recovery threshold equality/below/above, legacy break-even/below/above, combined-cycle non-subsidy, third/quote/base fee assets, maker/taker fee reserve, `LIMIT_MAKER` versus `LIMIT`, tick/step rounding, fail-closed fee/filter metadata, absence of SELL intent on blocked gates, and the complete exact SELL plan.
+Canonical HSR definitions and paired `execution.test.js` files now exist for `RS-004-001` through `RS-004-011` and `RS-004-013` through `RS-004-020`. The new cases independently assert recovery threshold equality/below/above, legacy break-even/below/above, combined-cycle non-subsidy, fail-closed rejection of an unverified third-asset quote amount, quote/base fee reserves, maker/taker fee reserve, `LIMIT_MAKER` versus `LIMIT`, tick/step rounding, fail-closed fee/filter metadata, absence of SELL intent on blocked gates, and the complete exact SELL plan. The pure SELL planner's third-asset quote arithmetic is not an approved runtime valuation source; successful third-asset valuation remains BLOCKED.
 
 `RS-004-012` and `RS-004-021` remain reserved for their separate H.06 and E.15 crosswalk rows; they are not claimed as covered by this D-family work. The D.01–D.20 cases are TEST-MAPPED only until the exact current PR head passes all required CI and the resulting production-domain outputs are reviewed. Scenario counts and passing CI alone do not promote the family to VERIFIED.
 The issue's separate acceptance/delivery checklist is not another business-scenario family. Track those items as PR-level acceptance evidence (exact test/CI SHA, documentation synchronization, no exchange operations), not as synthetic domain cases. When a checkbox is split, append a letter suffix to its reserved case ID and add the new mapping here; do not silently change the parent ID.
@@ -2299,7 +2299,7 @@ Every relevant family must consider these dimensions. Do not blindly multiply ev
 | --- | --- |
 | Quantity / money | Zero, negative, malformed, exact boundary, just below, just above, very small, precision overflow |
 | Inventory | No recovery, partial recovery, multiple BUY tranches, no legacy, exhausted legacy, smaller Spot, off-Spot, reserved inventory |
-| Fees | None, base, quote, supported third asset, unsupported third asset, multiple records, mixed assets |
+| Fees | None, base, quote, unverified third-asset valuation (fail-closed), multiple records, mixed assets; successful third-asset valuation remains BLOCKED |
 | Fill identity | New, identical duplicate, conflicting duplicate, wrong market, wrong order, wrong Position, wrong strategy |
 | Delivery order | REST first, stream first, duplicate REST, duplicate stream, late event, reordered terminal facts |
 | Order outcome | Accepted, rejected, timeout before acceptance, unknown after acceptance, active lookup, terminal lookup, not found, lookup failure |
