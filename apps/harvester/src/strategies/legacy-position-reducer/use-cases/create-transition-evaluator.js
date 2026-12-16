@@ -513,10 +513,11 @@ async function evaluateLegacyPositionReducerTransition(options) {
 
 /**
  * Compose the pure Legacy Position Reducer BUY/SELL policies with the durable order
- * submitter. The SELL policy's planned minimum price is the trigger: below it,
- * the evaluator continues the next BUY tranche; at/above it, the evaluator
- * submits one owned mixed SELL. Existing orders, STOP, pause and incomplete
- * reconciliation always take precedence over new actions.
+ * submitter. The SELL policy's planned minimum price is a LIMIT floor: the evaluator
+ * submits one owned mixed SELL at that floor even when the current market is
+ * below it, and may use a higher market price without weakening profitability.
+ * Existing orders, STOP, pause and incomplete reconciliation always take
+ * precedence over new actions.
  *
  * The snapshot provider owns recovery-cycle identity, actual BUY VWAP,
  * Position/legacy accounting, available Spot allocation and pending BUY

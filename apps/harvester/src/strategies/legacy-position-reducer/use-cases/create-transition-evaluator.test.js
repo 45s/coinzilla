@@ -52,7 +52,6 @@ const snapshot = Object.freeze({
     verifiedUnreservedLegacyQuantity: "0",
     recoveryCostBasis: "10",
     legacyAverageCost: "0",
-    thirdAssetFeeQuoteValue: "0",
   }),
   cumulativeNetSellProceeds: "0",
   pendingBuyCommitment: "0",
