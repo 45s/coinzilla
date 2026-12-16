@@ -102,7 +102,7 @@ test("RS-003-003: exhausted legacy inventory produces a recovery-only SELL plan"
   await assertRegisteredScenario({ id: "RS-003-003" })
 })
 
-test("the shared RS registry includes the first eight RS-003 planning, custody, reservation and Fill-allocation scenarios", () => {
+test("the shared RS registry includes all twelve RS-003 planning, custody, reservation and Fill-allocation scenarios", () => {
   const actualIds = legacyPositionReducerScenarioRegistry
     .filter((scenario) => scenario.family === "RS-003")
     .map((scenario) => scenario.id)
@@ -119,6 +119,7 @@ test("the shared RS registry includes the first eight RS-003 planning, custody, 
     "RS-003-009",
     "RS-003-010",
     "RS-003-011",
+    "RS-003-012",
   ], "The RS registry must expose each mapped RS-003 planning, custody, reservation and Fill allocation scenario exactly once.")
 })
 
