@@ -1,13 +1,12 @@
 import assert from "node:assert/strict"
+import { once } from "node:events"
 import test from "node:test"
 import { createYoutubeManagerServer } from "./create-youtube-manager-server.js"
 
 async function withServer(run) {
   const service = createYoutubeManagerServer()
-  await new Promise((resolve, reject) => {
-    service.server.once("error", reject)
-    service.server.listen(0, "127.0.0.1", resolve)
-  })
+  service.server.listen(0, "127.0.0.1")
+  await once(service.server, "listening")
   try {
     await run(service.server.address().port)
   } finally {
