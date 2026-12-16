@@ -710,3 +710,8 @@
     padding: 0 7px;
   }
 }
+
+
+/* Coinzilla brand mascot */
+.brand-mascot { display:block; width:38px; height:38px; flex:0 0 auto; object-fit:contain; filter:drop-shadow(0 2px 3px #10213e22); }
+@media (max-width:760px) { .brand-mascot { width:34px; height:34px; } }
