@@ -9,6 +9,8 @@ import { legacyPositionReducerScenarioRegistry } from "../../../test/scenarios/l
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
 import { createScenarioGraphExecutionPayload } from "../../../test/scenarios/shared/create-scenario-graph-execution-payload.js"
 
+const MAX_STORED_SCENARIO_RUNS = 100
+
 function assertLegacyPositionReducerRuntimeScenarioResult({ result }) {
   assert.equal(result.status, "Completed", JSON.stringify(result))
   assert.equal(result.output.source, "production-harvester-runtime")
@@ -320,10 +322,11 @@ async function executeLegacyPositionReducerDsrScenario({ host, registration, sce
   const detailData = JSON.parse(detail.body).data
   assert.equal(detailData.status, "Completed")
   assert.equal(detailData.output.passed, true)
+  return accepted.runId
 }
 
 async function executeLegacyPositionReducerDsrInventory({ host, registration, scenarios }) {
-  let completedRunCount = 0
+  const completedRunIds = []
   for (const scenario of scenarios) {
     const definition = registration.scenarios.find((candidate) => candidate.id === scenario.id)
     const executionCases = createLegacyPositionReducerDsrExecutionCases({
@@ -331,19 +334,19 @@ async function executeLegacyPositionReducerDsrInventory({ host, registration, sc
       definition,
     })
     for (const executionCase of executionCases) {
-      await executeLegacyPositionReducerDsrScenario({
+      const runId = await executeLegacyPositionReducerDsrScenario({
         host,
         registration,
         scenario,
         executionCase,
       })
-      completedRunCount += 1
+      completedRunIds.push(runId)
     }
   }
-  return completedRunCount
+  return completedRunIds
 }
 
-async function assertLegacyPositionReducerDsrHistory({ host, expectedRunCount }) {
+async function assertLegacyPositionReducerDsrHistory({ host, completedRunIds }) {
   const response = await requestDsrApi({
     host,
     method: "GET",
@@ -351,9 +354,17 @@ async function assertLegacyPositionReducerDsrHistory({ host, expectedRunCount })
   })
   assert.equal(response.status, 200, response.body)
   const history = JSON.parse(response.body).data
-  assert.equal(history.length, expectedRunCount)
+  const expectedRetainedRunIds = completedRunIds.slice(-MAX_STORED_SCENARIO_RUNS)
+  assert.equal(history.length, expectedRetainedRunIds.length,
+    "The public DSR API must retain the newest 100 completed runs under its bounded history policy.")
+  assert.deepEqual(
+    history.map((run) => run.runId).sort(),
+    expectedRetainedRunIds.sort(),
+    "The public DSR history must retain the exact newest run identities.",
+  )
   assert.ok(history.every((run) =>
-    run.status === "Completed" && run.output?.passed === true))
+    run.status === "Completed" && run.output?.passed === true),
+  "Every retained public DSR history record must be a successful completed run.")
 }
 
 function assertEveryLegacyPositionReducerScenarioIsExecutable({ scenarios }) {
@@ -397,14 +408,14 @@ test("every executable Legacy Position Reducer scenario is exposed and runnable 
     const executableScenarios = apiRegistration.scenarios.filter((scenario) =>
       scenario.executable === true)
     assert.ok(executableScenarios.length > 0)
-    const completedRunCount = await executeLegacyPositionReducerDsrInventory({
+    const completedRunIds = await executeLegacyPositionReducerDsrInventory({
       host,
       registration,
       scenarios: executableScenarios,
     })
     await assertLegacyPositionReducerDsrHistory({
       host,
-      expectedRunCount: completedRunCount,
+      completedRunIds,
     })
     assertEveryLegacyPositionReducerScenarioIsExecutable({
       scenarios: apiRegistration.scenarios,

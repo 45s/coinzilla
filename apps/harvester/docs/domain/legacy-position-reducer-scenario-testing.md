@@ -101,6 +101,31 @@ The suite is successful when the matrix is complete and every supported, unblock
 
 A PARTIAL row stays PARTIAL even if every currently written test passes. A BLOCKED or UNSUPPORTED row is an honest outcome, not a test failure to work around.
 
+## LPR test-layer placement — mandatory
+
+Keep the three test layers separate; do not turn every assertion into a business scenario.
+
+1. **Unit tests:** every production module/function under `src/strategies/legacy-position-reducer` has its focused `.test.js` beside the source module. Cover exported behavior and meaningful validation/error branches. These tests do not count as scenario evidence.
+2. **Business scenarios (HSR):** canonical scenario definitions, scenario-only fixtures/oracles, and their `execution.test.js` files live only under `apps/harvester/test/scenarios/legacy-position-reducer/<business-case>/<case>/`. Each case contains `scenario.js` and `execution.test.js`; the execution test must invoke that exact canonical definition through HSR. HSR must execute the real production domain/application path (including `startHarvester()` where the business behavior crosses runtime composition). Do not keep a parallel scenario catalogue or expected-value copy in another test directory.
+3. **Application integration tests:** focused tests of cross-module wiring, persistence adapters, event adapters, or runtime composition that are not independently meaningful business scenarios belong under `apps/harvester/test/application/legacy-position-reducer/`. Use production composition and deterministic offline ports. If the test represents an LPR business sequence or must contribute to #1780 scenario evidence, it is not an ordinary integration test: define it in `test/scenarios` and execute it through HSR instead.
+
+Never place LPR scenario definitions in `test/application`, bootstrap tests, or runner infrastructure. Never move ordinary unit tests into the scenario inventory to inflate scenario counts. No LIVE/TESTNET broker mutations or credentials are permitted in any default test layer.
+
+### Production-config SELL scenarios — P0
+
+The runtime HSR suite includes two scenarios that import the actual operator-maintained `legacyPositionReducerPairs` instead of copying fee, investment, tranche, legacy-basis, or sell-slice settings into a synthetic configuration:
+
+| Market | Investment | BUY quantity | Legacy invested / quantity | SELL slice | Maker / taker | Precision |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| ARBUSDT | 100 | 100 | 231 / 400 | 1 | 0.1% / 0.1% | price 4, quantity 1 |
+| LINEAUSDT | 100 | 7,000 | 400 / 25,000 | 10 | 0.1% / 0.1% | price 6, quantity 0 |
+
+The canonical cases are `RS-RUNTIME-ARB-PRODUCTION-CONFIG-SELL-001` and `RS-RUNTIME-LINEA-PRODUCTION-CONFIG-SELL-001`. Their scenario inputs derive strategy-policy values directly from `apps/harvester/legacy-position-reducer.js`; price and quantity precision are read directly from `token-specification.json`. Tick/step/minimum TradingRules are deterministic offline fixture inputs, not a claim that the fixture is a live exchange-info snapshot.
+
+Both cases bind to the shared production-Harvester execution contract and call `startHarvester()`. The initial BUY is submitted from the production market-data path; its canonical Fill, including the configured 0.1% base-asset commission, is delivered through the production user-data event handler; the event queue drains and account custody is refreshed; then the production LPR runtime must submit the profitable resting SELL before another market tick. HSR independently asserts exact BUY/SELL order types, prices and quantities, net base inventory after commission, one SELL submission, durable intent/outcome identity, registered Position/cycle ownership, no STOP, and no duplicate/repricing after a later market tick. No real exchange broker or account is contacted.
+
+These two cases remain PARTIAL while the wider family and durable production-state acceptance requirements remain incomplete. A passing case or CI run does not mark the whole RS-005/RS-RUNTIME family VERIFIED.
+
 ## 3. Repository map: current files and planned files
 
 ### 3.1 Existing production source tree
@@ -2257,6 +2282,11 @@ The mapping is intentionally many-to-many where one behavior needs both a domain
 | K.07 | `RS-010-006` |
 | K.08 | `RS-010-007` |
 
+### RS-004 profitability and SELL-policy scenario mapping — 2026-12-15
+
+Canonical HSR definitions and paired `execution.test.js` files now exist for `RS-004-001` through `RS-004-011` and `RS-004-013` through `RS-004-020`. The new cases independently assert recovery threshold equality/below/above, legacy break-even/below/above, combined-cycle non-subsidy, fail-closed rejection of an unverified third-asset quote amount, quote/base fee reserves, maker/taker fee reserve, `LIMIT_MAKER` versus `LIMIT`, tick/step rounding, fail-closed fee/filter metadata, absence of SELL intent on blocked gates, and the complete exact SELL plan. The pure SELL planner's third-asset quote arithmetic is not an approved runtime valuation source; successful third-asset valuation remains BLOCKED.
+
+`RS-004-012` and `RS-004-021` remain reserved for their separate H.06 and E.15 crosswalk rows; they are not claimed as covered by this D-family work. The D.01–D.20 cases are TEST-MAPPED only until the exact current PR head passes all required CI and the resulting production-domain outputs are reviewed. Scenario counts and passing CI alone do not promote the family to VERIFIED.
 The issue's separate acceptance/delivery checklist is not another business-scenario family. Track those items as PR-level acceptance evidence (exact test/CI SHA, documentation synchronization, no exchange operations), not as synthetic domain cases. When a checkbox is split, append a letter suffix to its reserved case ID and add the new mapping here; do not silently change the parent ID.
 
 A matrix checkbox is not complete merely because its family is implemented. Keep every missing/blocked/unsupported case visible in the registry and #1780, and only promote it after all required subcases and evidence are complete.
@@ -2269,7 +2299,7 @@ Every relevant family must consider these dimensions. Do not blindly multiply ev
 | --- | --- |
 | Quantity / money | Zero, negative, malformed, exact boundary, just below, just above, very small, precision overflow |
 | Inventory | No recovery, partial recovery, multiple BUY tranches, no legacy, exhausted legacy, smaller Spot, off-Spot, reserved inventory |
-| Fees | None, base, quote, supported third asset, unsupported third asset, multiple records, mixed assets |
+| Fees | None, base, quote, unverified third-asset valuation (fail-closed), multiple records, mixed assets; successful third-asset valuation remains BLOCKED |
 | Fill identity | New, identical duplicate, conflicting duplicate, wrong market, wrong order, wrong Position, wrong strategy |
 | Delivery order | REST first, stream first, duplicate REST, duplicate stream, late event, reordered terminal facts |
 | Order outcome | Accepted, rejected, timeout before acceptance, unknown after acceptance, active lookup, terminal lookup, not found, lookup failure |
@@ -2979,4 +3009,66 @@ The consolidated PR #2149 fills those mappings:
 - RS-009 maps sticky STOP investment-only admission while reconciliation and eligible SELL remain available.
 - All 15 RS-RUNTIME scenarios and all 9 runtime graph scenarios now declare their applicable domain rule, decision, state, transition and invariant mappings.
 
-This is coverage traceability, not a blanket VERIFIED claim. The 82 scenario definitions and their 82 execution tests must still prove each mapped contract with independent expected values and production composition where required. Scenarios marked PARTIAL/BLOCKED/UNSUPPORTED retain those statuses until the exact evidence in #1780 is satisfied. In particular, do not infer that a rule is tested merely because it appears in a `covers` array.
+This is coverage traceability, not a blanket VERIFIED claim. The 102 scenario definitions and their 102 execution tests must still prove each mapped contract with independent expected values and production composition where required. Scenarios marked PARTIAL/BLOCKED/UNSUPPORTED retain those statuses until the exact evidence in #1780 is satisfied. In particular, do not infer that a rule is tested merely because it appears in a `covers` array.
+
+### Windows Scenario Runner bounded history acceptance — 2026-12-15
+
+The Windows local API and public Linux DSR acceptances execute every executable LPR scenario and assert each returned run completes with its scenario assertions. The Scenario Runner intentionally retains at most 100 terminal run records; when the 101st executable case completes, the oldest terminal record is pruned. Both acceptances therefore compare authoritative history with the newest 100 completed run identities while still requiring every one of the 101 executable scenario submissions to complete successfully. Each run is checked by its returned run detail at execution time, so bounded retention is not mistaken for a missing scenario execution. The public DSR acceptance collects each completed run ID, fetches that run's detail immediately, and then verifies that the final history collection contains the exact newest 100 identities.
+
+### LPR function coverage hardening — 2026-12-15
+
+Exact PR #2167 coverage run 49648386126 on head 492a0f2a552a6275a88b45c506fbf2dc7dbe4a45 measured **100% function coverage in all 49 production LPR modules**, with each module's unit tests colocated beside its source. The 229-module Harvester critical-coverage gate passed (overall 92.12% lines, 85.92% branches and 96.85% functions). The LPR function result is observed production-source coverage, not a coverage waiver or test-only implementation. The added cases exercise cycle-state projections and lookups, durable reservation preview and ownership resolution, historical Fill fingerprint normalization, serialized queue recovery, BUY execution state access, terminal BUY status/STOP branches, durable reconciliation append failure, terminal-order ownership rejection, SELL preview failure, post-cancellation refresh failure and both reservation APIs. Existing line and branch floors remain independently enforced.
+
+The LPR unit suite is kept beside source modules; added test cases are split by observable behavior so no single test function exceeds the Harvester function-size standard. The measured-baseline coverage contract is preserved and is not weakened to obtain a green result.
+
+The added unit cases retain the repository's small-function standard and use production-facing inputs; no coverage waiver or test-only implementation was introduced.
+
+The latest strict changed-file lint findings were resolved in the same PR branch; no lint suppression or rule relaxation was added.
+
+### Exact-head verification closeout — 2026-12-15
+
+On exact PR #2167 head `492a0f2a552a6275a88b45c506fbf2dc7dbe4a45`, all six required GitHub workflows passed. The Harvester unit suite reported 5,032 passing tests and zero failures. The HSR canonical registry contains 102 definitions with 102 paired execution tests; 101 execute and one remains explicitly blocked. The production ARBUSDT/LINEAUSDT BUY-fill-to-resting-SELL regression, configured Harvester regression set, and Windows Scenario Runner acceptance passed. Issue #1780 remains OPEN because its full A–K evidence matrix is not yet VERIFIED; do not infer issue completion from the green PR workflows or 100% LPR function coverage.
+
+## 2026-12-16 — nested HSR scenario discovery and strict lint repair
+
+The newly added RS-007/RS-008 per-business-case scenario definitions must resolve their shared factory imports from the owning `legacy-position-reducer` scenario root. Nested case folders therefore use the two-level relative path to `scenarios/`; a three-level path escapes the strategy directory and prevents the entire discovered registry from loading. Unused legacy replay/test-title constants were removed from the RS-006 definitions, and compact object literals in the duplicate-replay definition were expanded to the repository's strict formatting contract. This is test-harness/documentation-only; no production trading policy, accounting, configuration, or exchange behavior changes.
+
+The 2026-12-16 import repair also covers every nested RS-007 unknown-SELL reconciliation case and the remaining RS-008 shared-market volatility cases. Recursive registry discovery is now expected to resolve every nested scenario factory from the strategy-owned `scenarios/` directory; no case may escape into the strategy-neutral scenario root.
+
+The same 2026-12-16 strict-quality repair decomposes the LPR shared-account, shared-market-volatility, unknown-SELL reconciliation, and runtime scenario executors/factories into bounded helpers. This preserves the existing canonical scenario inputs, production dependencies, independent expected outputs, and trace contents; it changes no production module or trading behavior.
+
+Strict changed-file formatting was also corrected in the RS-008 cross-market quote reservation and shared-market volatility configuration scenario definitions. Their scenario inputs, subcase mappings, and expected business outcomes are unchanged.
+
+The executor decomposition was subsequently formatted to preserve the repository's one-property-per-line object literal rule at helper call sites. These edits are source formatting only; scenario dispatch, assertions and trace data are unchanged.
+
+### 2026-12-16 — branch synchronization and exact-head verification reset
+
+PR #2167 was synchronized with the latest `develop` history by a merge commit whose second parent is the current base. This supersedes the stale base/HEAD and CI evidence recorded earlier in the PR description. The current branch is under renewed verification; no prior CI result is carried forward to the synchronized head.
+
+### 2026-12-16 — exact-head strict ESLint follow-up
+
+The first synchronized exact-head quality run exposed four remaining test-only quality defects: an oversized shared-Portfolio scenario helper, an overly complex UNKNOWN SELL projection helper, and two oversized scenario-record builders. These have been decomposed into small projection/metadata helpers without changing the business fixtures, expected values, scenario IDs, production dependencies, or trading behavior. The run also exposed compact helper-call object literals; those are formatted to the repository's strict object-property rule. The resulting commit requires a fresh exact-head CI run; no earlier result is reused.
+
+The strict quality refactor is committed at `b296d2544e3bbd5cc6f8f786f3a2783314190f2b`. This note is the verification trigger/record for that source state; final results must be read from the new exact head, not from the preceding failed run.
+
+The next exact-head strict-ESLint run narrowed the remaining failures to two helper calls in scenario-record factories; both are now expanded to one property per line. No business behavior changed.
+
+Strict changed-file ESLint follow-up is committed at `7a5a5355b536afb23c2ba2cda04af1f0af80f174`; the exact-head checks are being rerun after the final two factory formatting corrections.
+
+The strict ESLint annotations at the scenario-record call sites are now corrected by expanding the complete object argument, not only the helper name. The next check run verifies this exact correction.
+
+Strict ESLint follow-up for the two remaining complete object-argument line-break violations is committed at `586fa19303134566426c32fdcd40e76dfe0d7448`.
+
+The exact-head strict-ESLint run identified a syntax regression introduced during the runtime scenario helper extraction: a duplicated `async` modifier on the new retry helper. The modifier is corrected; no behavior change is intended. The next run must verify parsing and scenario execution before further edits.
+
+The duplicate async modifier correction is committed at `a95d6272d2ecd5aad0d8d7122b3fa6d409b0a257`; rerun all required checks against the latest branch head.
+
+The exact-head strict-quality report also identified 12 remaining object-property-newline errors in the extracted runtime scenario helper calls and four prefer-destructuring warnings in the new executors. All call objects now follow the repository line-break rule and the warnings have been corrected without changing scenario semantics.
+
+The object-property and prefer-destructuring corrections are committed at `c77b81d9cb06f6c354a1ef9ca363a667e88a44f6`; all strict-quality and targeted tests must be evaluated against the current PR head.
+
+### 2026-12-16 — registry validation corrections
+
+The exact-head Harvester unit run found one registry-contract failure: several new RS-006/RS-008 scenario subcase IDs referenced earlier matrix rows instead of using the required parent-scenario-plus-letter identity; the original matrix row is now preserved separately as `matrixRowId`. The shared-market volatility scenario no longer classifies the ownership invariant as a rule, and two implementation references now point to the existing production Harvester trading-engine composition. These are registry/documentation identity corrections; the expected business assertions are unchanged.
+
+Registry-contract corrections are committed at `237afcf0952420eb9b7cd11d88d07c0776d38910`. This exact head supersedes the failed registry-validation run; rerun the full required workflow set before claiming completion.

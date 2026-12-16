@@ -1,5 +1,8 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
-import { DSR_INPUT_SCHEMA, testFile } from "../../scenarios/mixed-sell-fill-accounting-factory.js"
+import { DSR_INPUT_SCHEMA } from "../../scenarios/mixed-sell-fill-accounting-factory.js"
+
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-fill-accounting/rs-006-015-conflicting-canonical-sell-fill-facts-from-indep/execution.test.js"
+
 
 const definition = {
     id: "RS-006-015",
@@ -45,7 +48,7 @@ const definition = {
       status: "TEST-MAPPED",
       test: {
         file: testFile,
-        title: "RS-006-015-A: conflicting canonical SELL Fill replay is rejected without changing staged history",
+        title: "RS-006-015 executes canonical mixed-SELL fill accounting through HSR",
       },
       evidence: null,
     }],
@@ -55,7 +58,7 @@ const definition = {
     ],
     test: {
       file: testFile,
-      title: "RS-006-015-A: conflicting canonical SELL Fill replay is rejected without changing staged history",
+      title: "RS-006-015 executes canonical mixed-SELL fill accounting through HSR",
     },
     status: "PARTIAL",
     evidence: null,

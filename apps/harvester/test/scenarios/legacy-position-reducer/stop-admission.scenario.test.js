@@ -62,6 +62,7 @@ export async function runStopAdmissionScenario() {
       quantity: sellResult.orderIntent.quantity,
       quoteFeeRate: sellResult.orderIntent.quoteFeeRate,
       baseFeeRate: sellResult.orderIntent.baseFeeRate,
+      feeAsset: sellResult.orderIntent.feeAsset,
       reservedRole: sellResult.orderIntent.reservedRole,
       recoveryBaseDebitQuantity: sellResult.orderIntent.plan.recoveryBaseDebitQuantity,
       legacyBaseDebitQuantity: sellResult.orderIntent.plan.legacyBaseDebitQuantity,

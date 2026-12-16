@@ -823,18 +823,60 @@ function createScenarioBrokerInstance({
   }
 }
 
+function sumCommissionAmountForAsset({ fill, assetId }) {
+  if (typeof assetId !== "string" || !assetId) {
+    return "0"
+  }
+  let total = "0"
+  for (const commission of fill.commissions ?? []) {
+    if (commission.amount.asset.id === assetId) {
+      total = addDecimal({
+        left: total,
+        right: commission.amount.amount,
+      })
+    }
+  }
+  return total
+}
+
 function createScenarioBalanceUpdater({ account }) {
   return (fill) => {
     const isBuy = fill.side === "BUY"
+    const baseCommission = sumCommissionAmountForAsset({
+      fill,
+      assetId: fill.quantity?.asset?.id,
+    })
+    const quoteCommission = sumCommissionAmountForAsset({
+      fill,
+      assetId: fill.quoteQuantity?.asset?.id,
+    })
+    const baseQuantity = isBuy
+      ? subtractDecimal({
+        left: fill.quantity.amount,
+        right: baseCommission,
+      })
+      : addDecimal({
+        left: fill.quantity.amount,
+        right: baseCommission,
+      })
+    const quoteQuantity = isBuy
+      ? addDecimal({
+        left: fill.quoteQuantity.amount,
+        right: quoteCommission,
+      })
+      : subtractDecimal({
+        left: fill.quoteQuantity.amount,
+        right: quoteCommission,
+      })
     const baseOperation = isBuy ? addDecimal : subtractDecimal
     const quoteOperation = isBuy ? subtractDecimal : addDecimal
     account.baseFree = baseOperation({
       left: account.baseFree,
-      right: fill.quantity.amount,
+      right: baseQuantity,
     })
     account.quoteFree = quoteOperation({
       left: account.quoteFree,
-      right: fill.quoteQuantity.amount,
+      right: quoteQuantity,
     })
   }
 }

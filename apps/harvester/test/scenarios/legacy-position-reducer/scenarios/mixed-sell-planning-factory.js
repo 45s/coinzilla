@@ -544,8 +544,8 @@ const concurrentReservationScenarioRecord = {
     description: "tiny exact decimal quantities represented in exponent notation retain exact quantity-step alignment and profitability price rounding",
     status: "TEST-MAPPED",
     test: {
-      file: testFile,
-      title: "RS-003-009-A: tiny exponent-notation quantities preserve exact TradingRules quantity and price increments",
+      file: "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-planning/rs-003-012-exact-exponent-notation-quantity-and-price-increments/execution.test.js",
+      title: "RS-003-012 executes the exponent-notation TradingRules boundary through HSR",
     },
     evidence: null,
   }, {

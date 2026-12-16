@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { existsSync } from "node:fs"
 import { readFile, readdir } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { dirname, join, relative } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import test from "node:test"
 
@@ -48,6 +48,15 @@ async function assertScenarioExecutionContract({ scenarioPath, executionPath, st
     Object.values(scenarioModule).find((value) => value && typeof value === "object" &&
       typeof value.id === "string")
   assert.ok(scenario, `Canonical scenario export is missing: ${scenarioPath}`)
+  if (["RS-006", "RS-007", "RS-008"].includes(scenario.family)) {
+    const repositoryRoot = join(scenarioRoot, "../../../../")
+    const expectedTestPath = relative(repositoryRoot, executionPath).replaceAll("\\", "/")
+    assert.equal(
+      scenario.test?.file,
+      expectedTestPath,
+      `${scenario.id} must map to its own sibling HSR execution.test.js, not a legacy flat test file.`,
+    )
+  }
   if (scenario.executable === true) {
     assert.match(
       executionSource,
@@ -77,7 +86,7 @@ test("every canonical business scenario has a sibling HSR execution or explicit 
     {
       name: "Legacy Position Reducer",
       directory: join(scenarioRoot, "legacy-position-reducer"),
-      expectedCount: 82,
+      expectedCount: 127,
     },
     {
       name: "Conservative",
@@ -108,8 +117,43 @@ test("every canonical business scenario has a sibling HSR execution or explicit 
     }
   }
 
-  assert.equal(legacyPositionReducerScenarioRegistry.length, 82)
+  assert.equal(legacyPositionReducerScenarioRegistry.length, 127)
   assert.equal(conservativeScenarioRegistry.length, 23)
+})
+
+test("every TEST-MAPPED LPR subcase points to a named sibling HSR execution test", async () => {
+  const repositoryRoot = join(scenarioRoot, "../../../../")
+  const missing = []
+  for (const scenario of legacyPositionReducerScenarioRegistry) {
+    for (const subcase of scenario.subcases ?? []) {
+      if (subcase.status !== "TEST-MAPPED" && subcase.status !== "VERIFIED") {
+        continue
+      }
+      const testFile = subcase.test?.file
+      const testTitle = subcase.test?.title
+      if (!testFile || !testTitle) {
+        missing.push(`${scenario.id}/${subcase.id}: missing test file/title mapping`)
+        continue
+      }
+      const testPath = join(repositoryRoot, testFile)
+      if (!existsSync(testPath)) {
+        missing.push(`${scenario.id}/${subcase.id}: test file does not exist: ${testFile}`)
+        continue
+      }
+      const source = await readFile(testPath, "utf8")
+      if (!testFile.endsWith("/execution.test.js") || !source.includes("executeWithHsr")) {
+        missing.push(`${scenario.id}/${subcase.id}: mapped test is not a per-case HSR execution: ${testFile}`)
+      }
+      if (!source.includes(testTitle)) {
+        missing.push(`${scenario.id}/${subcase.id}: HSR test title is not present: ${testTitle}`)
+      }
+    }
+  }
+  assert.deepEqual(
+    missing,
+    [],
+    "A TEST-MAPPED/VERIFIED subcase must have its own named, executable HSR evidence; a legacy flat unit/integration test is not scenario coverage.",
+  )
 })
 
 test("strategy registries recursively discover per-case definitions without manual test-list edits", async () => {

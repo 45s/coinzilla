@@ -2,6 +2,7 @@ import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import * as shared from "../../test/bootstrap/start-harvester-test-support.js"
 import { Commission } from "@coinzilla/entities"
+import { compareDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createOrderOwnership } from "../domain/orders/order-ownership.js"
 import { createLegacyPosition, createLegacyPositionAccounting } from "../strategies/legacy-position-reducer/domain/legacy-position.js"
@@ -3618,7 +3619,7 @@ test("production LPR runtime dispatch does not create a SELL intent below LINEA 
 })
 
 
-test("production LPR quantity eligibility blocks an unrepresentable mixed LINEA SELL without an intent", async () => {
+test("production LPR quantity eligibility submits a mixed LINEA SELL under Binance quote-fee policy", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   try {
     const fixture = await createRsExecutionFillFixture({ store })
@@ -3627,15 +3628,32 @@ test("production LPR quantity eligibility blocks an unrepresentable mixed LINEA 
       price: "0.0025",
     })
     assert.equal(evaluated.result.ok, true)
-    assert.equal(evaluated.submittedActions.length, 0,
-      "A mixed SELL whose recovery plus authorized legacy quantity cannot be represented after base-fee gross-up must fail closed.")
-    assert.equal(evaluated.result.data.decision.outcome, "BLOCK")
-    assert.equal(evaluated.result.data.decision.reasonCode, "UNEXPECTED_OR_UNMODELED_CONDITION")
+    assert.equal(evaluated.result.data.submitted, true,
+      "Binance quote-asset SELL fees must not cause an unnecessary base-quantity gross-up rejection.")
+    assert.equal(evaluated.submittedActions.length, 1,
+      "A representable mixed recovery/legacy SELL must reach the production submission boundary exactly once.")
+    const [action] = evaluated.submittedActions
+    assert.equal(action.side, "SELL")
+    assert.equal(action.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
+    assert.equal(action.positionId, fixture.ownership.positionId)
+    assert.equal(action.cycleId, fixture.ownership.cycleId)
+    assert.ok(compareDecimal({
+      left: action.price,
+      right: "0.0025",
+    }) >= 0, "The resting SELL must not be priced below the current market.")
+    assert.ok(compareDecimal({
+      left: action.quantity,
+      right: "0",
+    }) > 0, "The mixed SELL must contain a positive exchange-valid quantity.")
+
     const readback = await store.readAll()
     assert.equal(readback.ok, true)
     assert.equal(readback.data.records.filter(({ factType, data }) =>
-      factType === "ORDER_SUBMISSION_INTENT" && data.side === "SELL" && data.symbol === "LINEAUSDT").length, 0,
-    "An unrepresentable mixed SELL must not create a broker submission intent.")
+      factType === "ORDER_SUBMISSION_INTENT" && data.side === "SELL" && data.symbol === "LINEAUSDT").length, 1,
+    "The mixed SELL must have exactly one durable owned intent.")
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_OUTCOME" && data.side === "SELL" && data.outcome === "ACKNOWLEDGED").length, 1,
+    "The mixed SELL must have exactly one durable broker acknowledgement.")
   } finally {
     await rm(directory, {
       recursive: true,
