@@ -406,8 +406,9 @@ export function createLegacyPositionReducerTransitionEvaluator({
       throw new TypeError(`${name} must be a function`)
     }
   }
+  const traceLogger = process.env.DEBUG_LPR_SELL_ORDER === "enabled" ? logger : undefined
   return (input = {}) => evaluateLegacyPositionReducerTransition({
-    logger,
+    logger: traceLogger,
     input,
     getSnapshot,
     submitOrder,
