@@ -750,6 +750,8 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
   let shutdownPromise
   let releaseShutdownProcessHold
   let shutdownFailureObserved = false
+  let shutdownInitialExitCode
+  let shutdownStarted = false
   const shutdownState = new Map()
   const retainProcessForShutdownRetry = () => {
     if (releaseShutdownProcessHold) {
@@ -763,6 +765,10 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
   return (reason) => {
     if (shutdownPromise) {
       return shutdownPromise
+    }
+    if (!shutdownStarted) {
+      shutdownStarted = true
+      shutdownInitialExitCode = process.exitCode
     }
     shutdownPromise = runRuntimeShutdown({
       ...dependencies,
@@ -779,7 +785,7 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
         releaseShutdownProcessHold?.()
         releaseShutdownProcessHold = undefined
         if (shutdownFailureObserved && process.exitCode === 1) {
-          process.exitCode = 0
+          process.exitCode = shutdownInitialExitCode
         }
         shutdownFailureObserved = false
       })
