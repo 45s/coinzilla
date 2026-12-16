@@ -1,5 +1,4 @@
 import assert from "node:assert/strict"
-import { once } from "node:events"
 import test from "node:test"
 import { createYoutubeManagerServer } from "./create-youtube-manager-server.js"
 
@@ -12,8 +11,7 @@ async function withServer(run) {
   try {
     await run(service.server.address().port)
   } finally {
-    service.server.close()
-    await once(service.server, "close")
+    await new Promise((resolve) => service.server.close(resolve))
   }
 }
 
@@ -26,6 +24,14 @@ test("reports liveness and readiness without exposing configuration", async () =
       assert.equal(response.headers.get("cache-control"), "no-store")
       assert.equal(response.headers.get("access-control-allow-origin"), null)
     }
+  })
+})
+
+test("supports HEAD health checks without a response body", async () => {
+  await withServer(async (port) => {
+    const response = await fetch(`http://127.0.0.1:${port}/health/live`, { method: "HEAD" })
+    assert.equal(response.status, 200)
+    assert.equal(await response.text(), "")
   })
 })
 
