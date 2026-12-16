@@ -1038,6 +1038,71 @@ test("rechecks a pending order behind the cursor and links its later offline fil
 })
 
 
+test("rewinds the order anchor to the oldest still-pending order below the saved checkpoint", async () => {
+  const repositories = createRepositories()
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const orders = [
+    createOrder({
+      orderId: "8",
+      executed: "0",
+    }),
+    createOrder({
+      orderId: "10",
+    }),
+  ]
+  const fills = []
+  const broker = createPagedBroker({
+    orders,
+    fills,
+    calls,
+  })
+  const input = {
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    limit: 1,
+    requestDelayMs: 0,
+    now: () => 300,
+  }
+
+  const initial = await synchronizeAccountHistory(input)
+  fills.push(createFill({
+    tradeId: "1",
+    orderId: "8",
+    clientOrderId: null,
+  }))
+  const repaired = await synchronizeAccountHistory(input)
+
+  assert.equal(initial.ok, true, "The initial scan must persist both historical orders and their order checkpoint.")
+  assert.equal(repositories.cursors.get("BTCUSDT").lastOrderId, "10",
+    "The initial scan must advance beyond the older still-open order.")
+  assert.equal(repaired.ok, true, "A later fill on an older pending order must be recoverable without resetting the whole market cursor.")
+  assert.deepEqual(
+    calls.orders.slice(3).map(({ orderId }) => orderId),
+    [8, 9, 11],
+    "The next scan must rewind to the oldest pending order, then continue through the saved checkpoint.",
+  )
+  assert.deepEqual(
+    calls.fills.slice(2).map(({ orderId }) => orderId),
+    ["8", "10"],
+    "Every order replayed from the pending-order anchor must receive its own fill-history query.",
+  )
+  assert.equal(repaired.data.fillsPersisted, 1,
+    "The newly visible execution on the older pending order must be imported.")
+  assert.equal(repositories.fills[0].fill.tradeId, "1",
+    "The older pending order's execution must remain linked to its exact broker order.")
+  assert.equal(repositories.fills[0].fill.clientOrderId, "harvester-8",
+    "The recovered execution must retain the stored order's client-order correlation.")
+})
+
+
 test("links later fills to a stored order after its order cursor has advanced", async () => {
   const repositories = createRepositories()
   const calls = {
