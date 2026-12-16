@@ -125,3 +125,21 @@ test("requires a submission to use the account assigned to its draft", async () 
     await database.close()
   }
 })
+
+test("does not mark an account connected without an encrypted refresh credential", async () => {
+  const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
+  try {
+    const insertAccount = database.prepare(
+      "INSERT INTO youtube_accounts (id, owner_id, google_subject, status, scopes_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    assert.throws(() => insertAccount.run(
+      "a1", "owner-1", "google-1", "connected", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z",
+    ), /CHECK constraint failed/,
+    "An account without an encrypted refresh credential must not be represented as connected.")
+    assert.doesNotThrow(() => insertAccount.run(
+      "a2", "owner-1", "google-2", "reauthorization_required", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z",
+    ), "An account awaiting reauthorization may exist without a stored refresh credential.")
+  } finally {
+    await database.close()
+  }
+})
