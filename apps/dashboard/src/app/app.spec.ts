@@ -427,4 +427,47 @@ describe('AppComponent', () => {
     vi.unstubAllGlobals();
   });
 
+  it('returns an open dependent workspace to Overview on outage and restores navigation on recovery', async () => {
+    vi.stubGlobal('WebSocket', BotsTestWebSocket as unknown as typeof WebSocket);
+    const state = signal<'checking' | 'available' | 'unavailable'>('available');
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state } },
+        provideHttpClient(), provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .expectOne('http://127.0.0.1:4201/api/v1/trading/operator/status')
+      .flush({ ok: true, data: createBotsSnapshot().data.status.data });
+
+    const bots = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
+      .find((button) => button.textContent?.includes('Bots')) as HTMLButtonElement;
+    bots.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activePage(), 'a reachable Harvester must permit opening Bots').toBe('bots');
+
+    state.set('unavailable');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activePage(), 'an outage must evict the user from a dependent workspace').toBe('overview');
+    expect(
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
+        .map((button) => button.textContent?.trim()),
+      'offline primary navigation must hide all Harvester-dependent workspaces',
+    ).toEqual(['◫Overview', '⑂GitHub']);
+
+    state.set('available');
+    fixture.detectChanges();
+    expect(
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
+        .some((button) => button.textContent?.includes('Bots')),
+      'a successful recovery must restore the Bots navigation entry',
+    ).toBe(true);
+    fixture.destroy();
+    vi.unstubAllGlobals();
+  });
+
 });
