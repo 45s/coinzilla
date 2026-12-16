@@ -42,6 +42,7 @@ No local environment file is required or read by this application.
 
 ```sh
 pnpm --filter @coinzilla/youtube-manager test
+pnpm --filter @coinzilla/youtube-manager test:coverage
 ```
 
 ## Next server increments
