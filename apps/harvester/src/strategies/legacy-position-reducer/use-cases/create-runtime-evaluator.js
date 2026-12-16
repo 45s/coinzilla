@@ -197,7 +197,9 @@ function createRuntimeTransitionEvaluator({
         hasBlockingOpenOrdersForSymbol,
       })
       const diagnostic = createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot })
-      traceLprOrder({ logger, event: { ...diagnostic,
+      traceLprOrder({
+        logger,
+        event: { ...diagnostic,
          message: "LPR_ORDER_TRACE runtime.snapshot" } })
       logger?.debug?.(diagnostic)
       return snapshot
@@ -220,7 +222,9 @@ async function evaluateLegacyPositionReducerRuntimeInput({
   const { symbol } = input
   const marketPrice = input.state?.prices?.get(symbol)
   if (!marketPrice || isMarketPriceFresh(marketPrice) !== true) {
-    traceLprOrder({ logger, event: { message: "LPR_ORDER_TRACE runtime.skipped",
+    traceLprOrder({
+      logger,
+      event: { message: "LPR_ORDER_TRACE runtime.skipped",
        symbol,
        reason: "MARKET_PRICE_NOT_FRESH",
        marketPrice: marketPrice?.price ?? null } })
@@ -233,7 +237,9 @@ async function evaluateLegacyPositionReducerRuntimeInput({
   }
   const pairConfig = legacyPositionReducerPairs?.[symbol]
   if (!pairConfig) {
-    traceLprOrder({ logger, event: { message: "LPR_ORDER_TRACE runtime.skipped",
+    traceLprOrder({
+      logger,
+      event: { message: "LPR_ORDER_TRACE runtime.skipped",
        symbol,
        reason: "RECOVERY_SELLER_PAIR_NOT_CONFIGURED" } })
     return toResult({
@@ -245,14 +251,18 @@ async function evaluateLegacyPositionReducerRuntimeInput({
   }
   const marketMetadata = await getLegacyPositionReducerMarketMetadata({ symbol })
   if (!marketMetadata) {
-    traceLprOrder({ logger, event: { message: "LPR_ORDER_TRACE runtime.failed",
+    traceLprOrder({
+      logger,
+      event: { message: "LPR_ORDER_TRACE runtime.failed",
        symbol,
        reason: "MARKET_METADATA_UNAVAILABLE" } })
     return toResult({
       error: new TypeError(`Legacy Position Reducer market metadata is unavailable for ${symbol}`),
     })
   }
-  traceLprOrder({ logger, event: { message: "LPR_ORDER_TRACE runtime.transition.invoke",
+  traceLprOrder({
+    logger,
+    event: { message: "LPR_ORDER_TRACE runtime.transition.invoke",
      symbol,
      marketPrice: marketPrice.price,
      marketId: marketMetadata.market?.id } })
@@ -263,7 +273,9 @@ async function evaluateLegacyPositionReducerRuntimeInput({
     marketMetadata,
     pairConfig,
   })
-  traceLprOrder({ logger, event: { message: "LPR_ORDER_TRACE runtime.transition.result",
+  traceLprOrder({
+    logger,
+    event: { message: "LPR_ORDER_TRACE runtime.transition.result",
      symbol,
      result } })
   if (result?.ok === true || result?.ok === false) {
