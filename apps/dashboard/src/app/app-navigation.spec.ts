@@ -39,7 +39,10 @@ describe('workspace navigation shell', () => {
   it('keeps horizontal navigation strips from becoming nested vertical scroll containers', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(), provideHttpClientTesting(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
