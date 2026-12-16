@@ -219,7 +219,7 @@ it("reports partial completion when some markets succeed and others fail", async
   assert.deepEqual(result.marketsFailed, ["BTCUSDT"], "The synchronization result must identify failed markets.")
 })
 
-it("preserves diagnostics and nested provider causes from the canonical errors-array result envelope", async () => {
+it("reports failure when no market history was imported", async () => {
   const providerError = Object.assign(new Error("duplicate history record"), {
     name: "MongoServerError",
     code: 11000,
