@@ -1046,8 +1046,8 @@ function assertPendingOrderAnchorRewind({ calls, repaired, repositories }) {
   )
   assert.deepEqual(
     calls.fills.slice(2).map(({ orderId }) => orderId),
-    ["8", "10"],
-    "Every order replayed from the pending-order anchor must receive its own fill-history query.",
+    ["8", "8", "10"],
+    "The full first page for order 8 must be followed by its terminal empty page before order 10 is queried.",
   )
   assert.equal(repaired.data.fillsPersisted, 1,
     "The newly visible execution on the older pending order must be imported.")
