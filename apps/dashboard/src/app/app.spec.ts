@@ -295,7 +295,7 @@ describe('AppComponent', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const labels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.replace(/\\s+/g, ' ').trim());
-    expect(labels).toEqual(['◫Overview', 'Bots', 'Markets', 'Orders', 'History', 'Ledger', '⑂GitHub', 'Scenario Runner']);
+    expect(labels).toEqual(['◫Overview', '◉Bots', '◈Markets', '⇄Orders', '◷History', '▤Ledger', '⑂GitHub', '▶Scenario Runner']);
     expect(labels.some((label) => label?.includes('Brokers'))).toBe(false);
 
     const botsButton = Array.from(root.querySelectorAll('button.nav-item'))
