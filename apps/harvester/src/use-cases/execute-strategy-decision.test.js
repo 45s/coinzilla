@@ -953,79 +953,93 @@ function createOwnershipRecordingExecutor({ observed, setBrokerOrder } = {}) {
   })
 }
 
+function createLprSellBrokerTraceExecutor({ warnings } = {}) {
+  return makeExecuteStrategyDecision({
+    logger: {
+      warn: (event) => warnings.push(event),
+    },
+    broker: {
+      providerInstanceId: "binanceTestnet",
+      providerType: "binance",
+      accountId: "binance-primary",
+      placeOrder: async ({ order }) => ({
+        ok: true,
+        data: makeAcknowledgement({
+          clientOrderId: order.clientOrderId,
+          side: "SELL",
+        }),
+      }),
+    },
+    canSubmit: () => true,
+    onPendingOrder: async () => {},
+    onAcknowledgedOrder: async () => {},
+    onSubmissionFailure: async () => assert.fail("unexpected SELL submission failure"),
+    onDurableSubmissionIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onDurableSubmissionOutcome: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+  })
+}
+
+function createLprSellTraceDecision({ ownership }) {
+  return {
+    actions: [{
+      ...decision.actions[0],
+      side: "SELL",
+      ...ownership,
+    }],
+  }
+}
+
+function assertLprSellBrokerTrace({ warnings, ownership }) {
+  const messages = warnings.map((event) => event.message)
+  for (const stage of [
+    "pre_submission.gates",
+    "pending_order.registration.request",
+    "pending_order.registration.result",
+    "durable_intent.request",
+    "durable_intent.response",
+    "place_order.request",
+    "place_order.response",
+    "acknowledgement.received",
+    "durable_outcome.request",
+    "durable_outcome.response",
+  ]) {
+    assert.ok(messages.includes(`LPR_ORDER_TRACE broker.${stage}`),
+      `LPR SELL broker lifecycle must emit ${stage}.`)
+  }
+  const request = warnings.find((event) =>
+    event.message === "LPR_ORDER_TRACE broker.place_order.request")
+  assert.equal(request.order.side, "SELL")
+  assert.equal(request.ownership.positionId, ownership.positionId)
+  assert.equal(Object.hasOwn(request.order, "ownership"), false)
+}
+
 test("logs the complete LPR SELL broker request and acknowledgement lifecycle", async () => {
   const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
   const warnings = []
+  const ownership = {
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    positionId: "rs-position-broker-trace",
+    purpose: "RECOVERY_SELL",
+    cycleId: "rs-cycle-broker-trace",
+  }
   process.env.DEBUG_LPR_SELL_ORDER = "enabled"
   try {
-    const ownership = {
-      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-      positionId: "rs-position-broker-trace",
-      purpose: "RECOVERY_SELL",
-      cycleId: "rs-cycle-broker-trace",
-    }
-    const execute = makeExecuteStrategyDecision({
-      logger: {
-        warn: (event) => warnings.push(event),
-      },
-      broker: {
-        providerInstanceId: "binanceTestnet",
-        providerType: "binance",
-        accountId: "binance-primary",
-        placeOrder: async ({ order }) => ({
-          ok: true,
-          data: makeAcknowledgement({
-            clientOrderId: order.clientOrderId,
-            side: "SELL",
-          }),
-        }),
-      },
-      canSubmit: () => true,
-      onPendingOrder: async () => {},
-      onAcknowledgedOrder: async () => {},
-      onSubmissionFailure: async () => assert.fail("unexpected SELL submission failure"),
-      onDurableSubmissionIntent: async () => ({
-        ok: true,
-        data: { durable: true },
-      }),
-      onDurableSubmissionOutcome: async () => ({
-        ok: true,
-        data: { durable: true },
-      }),
-    })
+    const execute = createLprSellBrokerTraceExecutor({ warnings })
     const result = await execute({
-      decision: {
-        actions: [{
-          ...decision.actions[0],
-          side: "SELL",
-          ...ownership,
-        }],
-      },
+      decision: createLprSellTraceDecision({ ownership }),
       marketMetadata,
     })
-
     assert.equal(result.ok, true)
-    const messages = warnings.map((event) => event.message)
-    for (const stage of [
-      "pre_submission.gates",
-      "pending_order.registration.request",
-      "pending_order.registration.result",
-      "durable_intent.request",
-      "durable_intent.response",
-      "place_order.request",
-      "place_order.response",
-      "acknowledgement.received",
-      "durable_outcome.request",
-      "durable_outcome.response",
-    ]) {
-      assert.ok(messages.includes(`LPR_ORDER_TRACE broker.${stage}`),
-        `LPR SELL broker lifecycle must emit ${stage}.`)
-    }
-    const request = warnings.find((event) =>
-      event.message === "LPR_ORDER_TRACE broker.place_order.request")
-    assert.equal(request.order.side, "SELL")
-    assert.equal(request.ownership.positionId, ownership.positionId)
-    assert.equal(Object.hasOwn(request.order, "ownership"), false)
+    assertLprSellBrokerTrace({
+      warnings,
+      ownership,
+    })
   } finally {
     if (previousFlag === undefined) {
       delete process.env.DEBUG_LPR_SELL_ORDER

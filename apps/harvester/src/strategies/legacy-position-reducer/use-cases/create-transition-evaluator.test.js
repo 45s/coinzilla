@@ -468,7 +468,20 @@ test("does not emit LPR warning traces when tracing is disabled", async () => {
 })
 
 
-test("reports invalid transition inputs and snapshots without submitting orders", async () => {
+async function assertTransitionRejected({ input, state = snapshot }) {
+  let submitted = false
+  const evaluate = createEvaluator({
+    state,
+    onSubmit: () => {
+      submitted = true
+    },
+  })
+  const result = await evaluate(input)
+  assert.equal(result.ok, false)
+  assert.equal(submitted, false)
+}
+
+test("rejects invalid transition input facts before submitting orders", async () => {
   const invalidInputs = [
     {
       symbol: "",
@@ -484,7 +497,10 @@ test("reports invalid transition inputs and snapshots without submitting orders"
     },
     {
       symbol: marketPrice.symbol,
-      marketPrice: { ...marketPrice, price: "0" },
+      marketPrice: {
+        ...marketPrice,
+        price: "0",
+      },
       marketMetadata,
       pairConfig: { minProfit: "0" },
     },
@@ -502,17 +518,17 @@ test("reports invalid transition inputs and snapshots without submitting orders"
     },
   ]
   for (const input of invalidInputs) {
-    let submitted = false
-    const evaluate = createEvaluator({
-      onSubmit: () => {
-        submitted = true
-      },
-    })
-    const result = await evaluate(input)
-    assert.equal(result.ok, false)
-    assert.equal(submitted, false)
+    await assertTransitionRejected({ input })
   }
+})
 
+test("rejects malformed runtime snapshots before submitting orders", async () => {
+  const input = {
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  }
   const invalidSnapshots = [
     null,
     {
@@ -525,14 +541,10 @@ test("reports invalid transition inputs and snapshots without submitting orders"
     },
   ]
   for (const state of invalidSnapshots) {
-    const evaluate = createEvaluator({ state })
-    const result = await evaluate({
-      symbol: marketPrice.symbol,
-      marketPrice,
-      marketMetadata,
-      pairConfig: { minProfit: "0" },
+    await assertTransitionRejected({
+      input,
+      state,
     })
-    assert.equal(result.ok, false)
   }
 })
 
