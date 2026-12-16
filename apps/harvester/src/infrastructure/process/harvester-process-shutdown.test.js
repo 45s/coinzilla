@@ -1099,6 +1099,7 @@ test("keeps the process alive after incomplete shutdown and releases the hold on
     },
     runtime: {
       stop: async () => {
+        calls.push("runtime-stop")
         attempts += 1
         if (attempts === 1) {
           return { ok: false, errors: [new Error("strategy safety is unresolved")] }
@@ -1128,6 +1129,7 @@ test("keeps the process alive after incomplete shutdown and releases the hold on
     await handler("SIGTERM")
     assert.equal(process.exitCode, 1, "An unproven runtime stop must remain an unsuccessful shutdown.")
     assert.ok(calls.includes("process-hold-start:60000"), "The process must retain a referenced event-loop handle after incomplete shutdown.")
+    assert.ok(calls.indexOf("process-hold-start:60000") < calls.indexOf("runtime-stop"), "The process hold must be established before asynchronous runtime shutdown begins.")
     assert.equal(calls.includes("process-hold-release"), false, "The process hold must not be released while shutdown is incomplete.")
     assert.equal(calls.includes("process-lock-release"), false, "The process lock must remain held while strategy safety is unresolved.")
 
