@@ -2,15 +2,15 @@
 
 **Owner:** YouTube Manager application  
 **Tracking:** [Issue #2179](https://github.com/45s/coinzilla/issues/2179)  
-**Initial server foundation:** [PR #2180](https://github.com/45s/coinzilla/pull/2180)
+**Initial server foundation (implementation on open PR; not merged):** [PR #2180](https://github.com/45s/coinzilla/pull/2180)
 
 ## Current state
 
-- [x] Independent workspace application under `apps/youtube-manager`.
-- [x] Loopback-only default HTTP listener and explicit host/port configuration.
-- [x] Liveness/readiness endpoints, JSON error responses, safe response headers and graceful shutdown.
-- [x] Source identity banner and side-effect-free `--version`.
-- [x] Unit tests, package coverage command and explicit CI matrix registration.
+- [~] Independent workspace application under `apps/youtube-manager`.
+- [~] Loopback-only default HTTP listener and explicit host/port configuration.
+- [~] Liveness/readiness endpoints, JSON error responses, safe response headers and graceful shutdown.
+- [~] Source identity banner and side-effect-free `--version`.
+- [~] Unit tests, package coverage command and explicit CI matrix registration.
 - [ ] No authentication, OAuth, persistence, encrypted token storage or YouTube API operations are implemented yet.
 
 ## Implementation sequence
