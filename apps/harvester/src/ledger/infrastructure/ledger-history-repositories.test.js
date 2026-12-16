@@ -636,7 +636,10 @@ it("merges concurrent cursor creation without moving order or trade checkpoints 
       error.code = "DB_RECORD_CONFLICT"
       throw error
     }
-    return create({ collection, record })
+    return create({
+      collection,
+      record,
+    })
   }
   const repositories = createLedgerHistoryRepositories({ database })
   await repositories.cursorRepository.saveOrderCursor({
@@ -676,7 +679,10 @@ it("preserves a concurrent order checkpoint when completing reconciliation", asy
       error.code = "DB_RECORD_CONFLICT"
       throw error
     }
-    return create({ collection, record })
+    return create({
+      collection,
+      record,
+    })
   }
   const repositories = createLedgerHistoryRepositories({ database })
   await repositories.cursorRepository.markHistoryReconciled({
