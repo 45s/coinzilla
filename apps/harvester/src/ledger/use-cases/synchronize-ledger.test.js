@@ -259,9 +259,18 @@ it("preserves diagnostics and nested provider causes from the canonical errors-a
   assert.deepEqual(failureLog.marketsFailed, ["DOGEUSDT"],
     "A failed sync log must identify the market that did not import.")
   assert.deepEqual(failureLog.causeChain, [
-    { name: "AccountHistorySynchronizationError", code: "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED" },
-    { name: "AggregateError", code: null },
-    { name: "MongoServerError", code: 11000 },
+    {
+      name: "AccountHistorySynchronizationError",
+      code: "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED",
+    },
+    {
+      name: "AggregateError",
+      code: null,
+    },
+    {
+      name: "MongoServerError",
+      code: 11000,
+    },
   ], "A failed sync log must retain the native MongoDB cause instead of dropping the errors-array envelope.")
 })
 
