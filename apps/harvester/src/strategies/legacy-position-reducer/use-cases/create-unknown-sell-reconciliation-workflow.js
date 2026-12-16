@@ -163,6 +163,11 @@ async function requestLegacyPositionReducerUnknownSellReconciliation({
       stage: "RS_SELL_UNKNOWN_RECONCILIATION",
       retryable: true,
     })
+    await dependencies.pause({
+      symbol,
+      reason: "RS_SELL_UNKNOWN_RECONCILIATION_FAILED",
+      error: failure.errors?.[0] ?? new Error("UNKNOWN SELL reconciliation failed without an error detail."),
+    })
     return {
       result: withFailure(failure, {
         category: "ORDER_TRANSITION",
