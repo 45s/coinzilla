@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import test from "node:test"
 import { createYoutubeManagerDatabase } from "./create-youtube-manager-database.js"
+import { YOUTUBE_MANAGER_MIGRATIONS } from "./youtube-manager-migrations.js"
 
 test("creates the versioned YouTube Manager relational schema", async () => {
   const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
@@ -139,6 +141,23 @@ test("does not mark an account connected without an encrypted refresh credential
     assert.doesNotThrow(() => insertAccount.run(
       "a2", "owner-1", "google-2", "reauthorization_required", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z",
     ), "An account awaiting reauthorization may exist without a stored refresh credential.")
+  } finally {
+    await database.close()
+  }
+})
+
+test("includes the complete schema definition in the immutable migration checksum", async () => {
+  const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
+  try {
+    const migrationSource = YOUTUBE_MANAGER_MIGRATIONS[0].up.toString()
+    assert.match(migrationSource, /CREATE TABLE youtube_accounts/,
+      "The migration callback source must contain its schema SQL so the migration checksum protects the actual DDL.")
+    const stored = database.prepare(
+      "SELECT checksum FROM schema_migrations WHERE version = 1",
+    ).get()
+    const expected = createHash("sha256").update(migrationSource).digest("hex")
+    assert.equal(stored.checksum, expected,
+      "The persisted migration checksum must identify the exact callback source applied to the database.")
   } finally {
     await database.close()
   }
