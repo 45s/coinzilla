@@ -99,9 +99,12 @@ export function requireNumericCursor({ value, field, symbol }) {
 
 export function validatePage({ result, symbol, limit, historyType }) {
   if (result?.ok !== true || !Array.isArray(result.data)) {
-    const details = result?.errors?.map((error) => error?.message ?? String(error)).join("; ")
+    const providerErrors = Array.isArray(result?.errors) ? result.errors : []
+    const details = providerErrors.map((error) => error?.message ?? String(error)).join("; ")
+    const [providerError] = providerErrors
     throw new Error(
       `Unable to fetch Binance ${historyType} history for ${symbol}${details ? `: ${details}` : ""}`,
+      { cause: providerError },
     )
   }
   if (result.data.length > limit) {

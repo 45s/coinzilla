@@ -198,7 +198,7 @@ it("reports partial completion when some markets succeed and others fail", async
   const dependencies = createDependencies({
     synchronizeAccountHistoryUseCase: async () => ({
       ok: false,
-      error: {
+      errors: [{
         code: "HARVESTER_ACCOUNT_HISTORY_SYNCHRONIZATION_FAILED",
         message: "One market history page failed.",
         historyDiagnostics: {
@@ -208,7 +208,7 @@ it("reports partial completion when some markets succeed and others fail", async
           fillsObserved: 4,
           fillsPersisted: 2,
         },
-      },
+      }],
     }),
   })
   const result = await dependencies.service.synchronize(createSyncInput({
@@ -220,29 +220,58 @@ it("reports partial completion when some markets succeed and others fail", async
 })
 
 it("reports failure when no market history was imported", async () => {
+  const providerError = Object.assign(new Error("duplicate history record"), {
+    name: "MongoServerError",
+    code: 11000,
+  })
+  const aggregateCause = new AggregateError([providerError], "One or more configured-market history scans failed")
+  const synchronizationError = Object.assign(
+    new Error("Account history synchronization failed for 1 of 1 configured markets", {
+      cause: aggregateCause,
+    }),
+    {
+      name: "AccountHistorySynchronizationError",
+      code: "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED",
+      historyDiagnostics: {
+        marketsAttempted: ["DOGEUSDT"],
+        marketsQueried: [],
+        marketsFailed: ["DOGEUSDT"],
+      },
+    },
+  )
   const dependencies = createDependencies({
     synchronizeAccountHistoryUseCase: async () => ({
       ok: false,
-      error: {
-        code: "BROKER_HISTORY_UNAVAILABLE",
-        message: "Broker history is unavailable.",
-        historyDiagnostics: {
-          marketsAttempted: ["DOGEUSDT"],
-          marketsQueried: [],
-          marketsFailed: ["DOGEUSDT"],
-        },
-      },
+      errors: [synchronizationError],
     }),
   })
   const result = await dependencies.service.synchronize(createSyncInput())
 
   assert.equal(result.status, "failed", "A synchronization with no successfully queried markets must be reported as failed.")
+  assert.equal(result.errorCode, "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED",
+    "The durable status must retain the canonical result-envelope error code.")
+  assert.deepEqual(result.marketsFailed, ["DOGEUSDT"],
+    "The durable status must preserve failed-market diagnostics from errors[0].")
   const failureLog = dependencies.logEntries.find((entry) =>
     entry.message === "Ledger history synchronization failed")
-  assert.equal(failureLog.errorCode, "BROKER_HISTORY_UNAVAILABLE",
+  assert.equal(failureLog.errorCode, "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED",
     "A failed broker-history result must retain its stable error code in Harvester logs.")
   assert.deepEqual(failureLog.marketsFailed, ["DOGEUSDT"],
     "A failed sync log must identify the market that did not import.")
+  assert.deepEqual(failureLog.causeChain, [
+    {
+      name: "AccountHistorySynchronizationError",
+      code: "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED",
+    },
+    {
+      name: "AggregateError",
+      code: null,
+    },
+    {
+      name: "MongoServerError",
+      code: 11000,
+    },
+  ], "A failed sync log must retain the native MongoDB cause instead of dropping the errors-array envelope.")
 })
 
 it("prevents concurrent synchronizations for the same provider account", async () => {

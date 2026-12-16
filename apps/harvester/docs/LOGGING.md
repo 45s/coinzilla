@@ -73,10 +73,11 @@ fields or affected orders are not collapsed into one repeated-entry summary;
 exact repeats for the same field/order remain compacted with their repeat count.
 Ledger-specific console summaries are owned by `src/ledger/infrastructure/logging/`
 and compose the domain-neutral shared formatter. The Harvester composition root injects the Ledger adapter. The shared infrastructure
-formatter remains domain-neutral. Ledger accounting summaries show the offending
-trade and exact inventory facts; synchronization summaries show failed markets
-and safe provider cause codes. Full execution identities and nested diagnostic
-context remain in the DEBUG/TRACE session files.
+formatter remains domain-neutral. Ledger accounting summaries show the canonical persisted execution ID,
+execution timestamp, broker trade ID, side, exact inventory debit and remaining
+inventory, plus the stable accounting invariant code. Synchronization summaries
+show failed markets and safe provider cause codes. Full nested diagnostic
+context remains in the DEBUG/TRACE session files.
 
 The recovery SELL cancellation summary is rendered as `04:30:15 🟡 CG recovery SELL cancellation requested:
 DOGEUSDT, reason BUY_FILLED_RECALCULATE_RECOVERY_SELL`, with the redundant

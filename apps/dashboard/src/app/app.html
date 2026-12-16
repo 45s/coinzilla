@@ -11,7 +11,7 @@
       </a>
 
       <nav class="primary-nav" aria-label="Main navigation">
-        @for (item of navigationItems; track item.section) {
+        @for (item of navigationItems(); track item.section) {
           <button
             type="button"
             class="nav-item"
