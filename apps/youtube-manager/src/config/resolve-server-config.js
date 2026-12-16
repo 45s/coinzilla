@@ -25,8 +25,8 @@ function resolvePort(env) {
 
 function resolveDatabaseFilename(env) {
   const filename = env.YOUTUBE_MANAGER_DATABASE_PATH ?? DEFAULT_DATABASE_FILENAME
-  if (typeof filename !== "string" || filename.trim() === "" || filename !== filename.trim()) {
-    throw new TypeError("YOUTUBE_MANAGER_DATABASE_PATH must be a non-empty path.")
+  if (typeof filename !== "string" || filename.trim() === "" || filename !== filename.trim() || filename === ":memory:") {
+    throw new TypeError("YOUTUBE_MANAGER_DATABASE_PATH must be a persistent file path; in-memory storage is not allowed.")
   }
   return filename
 }
