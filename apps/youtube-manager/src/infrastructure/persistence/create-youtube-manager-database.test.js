@@ -88,3 +88,19 @@ test("applies migrations idempotently and persists the schema across connections
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+test("fails startup when SQLite cannot open the configured database path", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises")
+  const { join } = await import("node:path")
+  const { tmpdir } = await import("node:os")
+  const directory = await mkdtemp(join(tmpdir(), "youtube-manager-invalid-db-"))
+  try {
+    await assert.rejects(
+      createYoutubeManagerDatabase({ filename: directory }),
+      /unable to open database file|cannot open/i,
+      "The service must fail startup rather than silently fall back to in-memory storage when its persistent database cannot open.",
+    )
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
