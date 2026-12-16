@@ -10,7 +10,7 @@ export const RUNTIME_FIXTURE = Object.freeze({
       "initialBuyPrice", "quoteBalanceFree", "baseBalanceFree", "priceIncrement", "quantityIncrement",
       "minQuantity", "minNotional", "investment", "orderQuantity", "sellQuantity",
       "keepQuantity", "minProfit", "priceStepPercent", "makerPercent", "takerPercent",
-      "thirdAssetFeeQuoteValue", "pricePrecision", "quantityPrecision",
+      "pricePrecision", "quantityPrecision",
       "legacyInvested", "legacyQuantity", "enableVolatilityProtection", "externalOrdersPolicy",
       "conservativeBuyEnabled", "conservativeInvestment", "conservativeOrderQuantity",
       "conservativeMinProfit", "rejectSide", "rejectStrategyId",
@@ -168,7 +168,6 @@ properties: Object.freeze({
     makerPercent: 0,
     takerPercent: 0,
     buyCommissionPercent: 0,
-    thirdAssetFeeQuoteValue: "0",
     pricePrecision: 3,
     quantityPrecision: 2,
     legacyInvested: 100,
@@ -256,7 +255,7 @@ function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quan
     buyCommissionPercent: pair.makerPercent === 0
       ? pair.makerPercent
       : Math.max(pair.makerPercent, pair.takerPercent),
-    thirdAssetFeeQuoteValue: "0",
+    thirdAssetFeeQuoteValue: pair.thirdAssetFeeQuoteValue,
     pricePrecision: marketSpecification.pricePrecision,
     quantityPrecision: marketSpecification.quantityPrecision,
     legacyInvested: pair.legacyPosition.invested,
