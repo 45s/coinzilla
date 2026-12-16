@@ -358,10 +358,25 @@ async function persistDurableSubmissionIntent({ context,
     purpose,
     ownership } = candidate
   try {
+    traceLprOrder({
+      context,
+      stage: "durable_intent.request",
+      order: pendingOrder,
+      purpose,
+      ownership,
+    })
     const result = await context.onDurableSubmissionIntent({
       order: pendingOrder,
       purpose,
       ...getOwnershipMetadata({ ownership }),
+    })
+    traceLprOrder({
+      context,
+      stage: "durable_intent.response",
+      order: pendingOrder,
+      purpose,
+      ownership,
+      result,
     })
     if (result?.ok !== true || result.data?.durable !== true) {
       return toResult({
@@ -386,7 +401,7 @@ async function deferAfterDurableSubmissionIntent({
     purpose,
     ownership } = candidate
   traceLprOrder({ context,
-    stage: "durable_intent.persist",
+    stage: "durable_outcome.persist",
     order: pendingOrder,
     purpose,
     ownership })
@@ -398,7 +413,7 @@ async function deferAfterDurableSubmissionIntent({
     ownership,
   })
   traceLprOrder({ context,
-    stage: "durable_intent.result",
+    stage: "durable_outcome.result",
     order: pendingOrder,
     purpose,
     ownership,
