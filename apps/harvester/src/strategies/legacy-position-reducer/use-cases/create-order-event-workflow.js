@@ -44,11 +44,52 @@ function createLprOrderEventTrace({ logger, order, symbol } = {}) {
  * @param {boolean} [options.recoveryMode] - Whether the event is being reconciled during recovery.
  * @returns {Promise<object|null>} A transition result for an LPR-owned order, or null for another strategy.
  */
+async function handleUnreconciledSellEvent({ state, pause, order, symbol, trace }) {
+  const result = await handleUnreconciledLegacyPositionReducerSell({
+    state,
+    pause,
+    order,
+    symbol,
+  })
+  trace({
+    stage: result ? "unreconciled_sell_handled" : "unreconciled_sell_not_handled",
+    result: result ?? undefined,
+  })
+  return result
+}
+
+async function handleBuyStatusEvent({ dependencies, order, symbol, recoveryMode, trace }) {
+  const result = await handleLegacyPositionReducerBuyOrderStatus({
+    dependencies,
+    order,
+    symbol,
+    recoveryMode,
+  })
+  trace({
+    stage: result ? "buy_status_handled" : "buy_status_not_handled",
+    result: result ?? undefined,
+  })
+  return result
+}
+
+async function handleDeferredSellRecalculationEvent({ dependencies, order, symbol, trace }) {
+  const result = await completeDeferredLegacyPositionReducerSellRecalculation({
+    dependencies,
+    order,
+    symbol,
+  })
+  trace({
+    stage: result ? "deferred_sell_recalculation_handled" : "deferred_sell_recalculation_not_handled",
+    result: result ?? undefined,
+  })
+  return result
+}
+
 export async function handleLegacyPositionReducerOrderStatus({ dependencies, order, symbol, recoveryMode } = {}) {
   const { state, pause, logger } = dependencies
   const trace = createLprOrderEventTrace({ logger, order, symbol })
   trace({ stage: "received", recoveryMode: recoveryMode === true })
-  const legacyPositionReducerDependencies = {
+  const eventDependencies = {
     ...dependencies,
     getLegacyPositionReducerSellPlan:
       dependencies.getLegacyPositionReducerSellPlan ?? dependencies.getStrategySellPlan,
@@ -62,42 +103,30 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies, ord
     trace({ stage: "ignored_non_lpr_order" })
     return null
   }
-
-  const unreconciledSellResult = await handleUnreconciledLegacyPositionReducerSell({
+  const eventContext = { order, symbol, trace }
+  const unreconciledSell = await handleUnreconciledSellEvent({
     state,
     pause,
-    order,
-    symbol,
+    ...eventContext,
   })
-  if (unreconciledSellResult) {
-    trace({ stage: "unreconciled_sell_handled", result: unreconciledSellResult })
-    return unreconciledSellResult
+  if (unreconciledSell) {
+    return unreconciledSell
   }
-  trace({ stage: "unreconciled_sell_not_handled" })
-
-  const buyStatusResult = await handleLegacyPositionReducerBuyOrderStatus({
-    dependencies: legacyPositionReducerDependencies,
-    order,
-    symbol,
+  const buyStatus = await handleBuyStatusEvent({
+    dependencies: eventDependencies,
     recoveryMode,
+    ...eventContext,
   })
-  if (buyStatusResult) {
-    trace({ stage: "buy_status_handled", result: buyStatusResult })
-    return buyStatusResult
+  if (buyStatus) {
+    return buyStatus
   }
-  trace({ stage: "buy_status_not_handled" })
-
-  const deferredSellRecalculation = await completeDeferredLegacyPositionReducerSellRecalculation({
-    dependencies: legacyPositionReducerDependencies,
-    order,
-    symbol,
+  const deferredRecalculation = await handleDeferredSellRecalculationEvent({
+    dependencies: eventDependencies,
+    ...eventContext,
   })
-  if (deferredSellRecalculation) {
-    trace({ stage: "deferred_sell_recalculation_handled", result: deferredSellRecalculation })
-    return deferredSellRecalculation
+  if (deferredRecalculation) {
+    return deferredRecalculation
   }
-  trace({ stage: "deferred_sell_recalculation_not_handled" })
-
   const terminalOrder = isTerminalLegacyPositionReducerOrderStatus(order.status)
   trace({ stage: "completed_without_special_handler", terminalOrder })
   return toResult({
@@ -109,4 +138,3 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies, ord
     },
   })
 }
-

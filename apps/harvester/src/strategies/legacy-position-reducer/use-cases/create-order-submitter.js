@@ -60,41 +60,61 @@ function createUnresolvedSubmissionCallback({ onUnresolvedSubmission } = {}) {
   }
 }
 
+function assertDurableSubmissionIntent({ input, result }) {
+  if (result?.ok === true && result.data?.durable === true) {
+    return
+  }
+  throw result?.errors?.[0] ??
+    new LegacyPositionReducerTransitionError({
+      message: "Legacy Position Reducer SELL intent was not durably acknowledged before cycle reservation",
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_INTENT_NOT_DURABLE,
+      symbol: input.symbol ?? input.order?.market?.symbol,
+      stage: "RS_SELL_SUBMISSION_INTENT",
+      operation: "onDurableSubmissionIntent",
+      context: { clientOrderId: input.order?.clientOrderId },
+    })
+}
+
+async function persistDurableSubmissionIntent({ input, onDurableSubmissionIntent, logger }) {
+  traceLprOrder({
+    logger,
+    stage: "intent.request",
+    symbol: input.symbol,
+    order: input.order,
+  })
+  const result = await onDurableSubmissionIntent(input)
+  traceLprOrder({
+    logger,
+    stage: "intent.result",
+    symbol: input.symbol,
+    order: input.order,
+    durable: result?.data?.durable === true,
+    ok: result?.ok === true,
+  })
+  assertDurableSubmissionIntent({ input, result })
+  return result
+}
+
 function createDurableSubmissionIntentCallbacks({ onDurableSubmissionIntent, logger } = {}) {
   const precommittedByClientOrderId = new Map()
   return Object.freeze({
     persistBeforeSellReservation: async (input = {}) => {
-      traceLprOrder({ logger,
-         stage: "intent.request",
-         ...input })
-      const result = await onDurableSubmissionIntent(input)
-      traceLprOrder({ logger,
-         stage: "intent.result",
-         ...input,
-         durable: result?.data?.durable === true,
-         ok: result?.ok === true })
-      if (result?.ok !== true || result.data?.durable !== true) {
-        throw result?.errors?.[0] ??
-          new LegacyPositionReducerTransitionError({
-            message: "Legacy Position Reducer SELL intent was not durably acknowledged before cycle reservation",
-            code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_INTENT_NOT_DURABLE,
-            symbol: input.symbol ?? input.order?.market?.symbol,
-            stage: "RS_SELL_SUBMISSION_INTENT",
-            operation: "onDurableSubmissionIntent",
-            context: { clientOrderId: input.order?.clientOrderId },
-          })
-      }
+      const result = await persistDurableSubmissionIntent({
+        input,
+        onDurableSubmissionIntent,
+        logger,
+      })
       precommittedByClientOrderId.set(input.order.clientOrderId, result)
       return result
     },
     onDurableSubmissionIntent: async (input = {}) => {
       const clientOrderId = input.order?.clientOrderId
-      if (precommittedByClientOrderId.has(clientOrderId)) {
-        const result = precommittedByClientOrderId.get(clientOrderId)
-        precommittedByClientOrderId.delete(clientOrderId)
-        return result
+      if (!precommittedByClientOrderId.has(clientOrderId)) {
+        return onDurableSubmissionIntent(input)
       }
-      return onDurableSubmissionIntent(input)
+      const result = precommittedByClientOrderId.get(clientOrderId)
+      precommittedByClientOrderId.delete(clientOrderId)
+      return result
     },
   })
 }
@@ -336,65 +356,96 @@ function createDefinedLegacyPositionReducerErrorContext({ clientOrderId, positio
   ].filter(([, value]) => value !== undefined))
 }
 
+function createSubmissionAction({ action, marketMetadata, onSellReserved }) {
+  if (action?.side === "SELL" && typeof onSellReserved !== "function") {
+    throw new LegacyPositionReducerTransitionError({
+      message: "Legacy Position Reducer SELL requires a durable single-cycle reservation callback",
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_RESERVATION_ALLOCATOR_UNAVAILABLE,
+      symbol: marketMetadata?.symbol,
+      stage: "RS_SELL_CYCLE_RESERVATION",
+      operation: "onSellReserved",
+      context: createDefinedLegacyPositionReducerErrorContext({
+        clientOrderId: action?.clientOrderId,
+        positionId: action?.positionId,
+        cycleId: action?.cycleId,
+      }),
+    })
+  }
+  return validateLegacyPositionReducerAction({ action })
+}
+
+async function executeSubmissionAction({ execute, action, marketMetadata }) {
+  return execute({
+    decision: { actions: [action] },
+    marketMetadata,
+  })
+}
+
+function createSubmissionHandlerResult({ result, lifecycleDecision }) {
+  if (!result.ok) {
+    return result
+  }
+  return toResult({
+    data: {
+      submitted: true,
+      decision: lifecycleDecision,
+      submittedOrders: result.data.submittedOrders,
+    },
+  })
+}
+
 function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved, logger } = {}) {
   return async ({ lifecycleDecision, action, marketMetadata } = {}) => {
-    traceLprOrder({ logger,
-       stage: "decision.received",
-       symbol: marketMetadata?.market?.symbol,
-       lifecycleDecision,
-       action })
-    try {
-      if (lifecycleDecision?.outcome !== "SUBMIT") {
-        return toResult({
-          data: {
-            submitted: false,
-            decision: lifecycleDecision,
-          },
-        })
-      }
-      if (action?.side === "SELL" && typeof onSellReserved !== "function") {
-        throw new LegacyPositionReducerTransitionError({
-          message: "Legacy Position Reducer SELL requires a durable single-cycle reservation callback",
-          code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_RESERVATION_ALLOCATOR_UNAVAILABLE,
-          symbol: marketMetadata?.symbol,
-          stage: "RS_SELL_CYCLE_RESERVATION",
-          operation: "onSellReserved",
-          context: createDefinedLegacyPositionReducerErrorContext({
-            clientOrderId: action?.clientOrderId,
-            positionId: action?.positionId,
-            cycleId: action?.cycleId,
-          }),
-        })
-      }
-      const ownedAction = validateLegacyPositionReducerAction({ action })
-      traceLprOrder({ logger,
-         stage: "decision.authorized_for_execution",
-         symbol: marketMetadata?.market?.symbol,
-         action: ownedAction })
-      const result = await execute({
-        decision: {
-          actions: [ownedAction],
-        },
-        marketMetadata,
-      })
-      traceLprOrder({ logger,
-         stage: "decision.execution_result",
-         symbol: marketMetadata?.market?.symbol,
-         action: ownedAction,
-         ok: result?.ok === true,
-         submittedOrders: result?.data?.submittedOrders?.length ?? 0,
-         deferred: result?.data?.deferred === true })
-      if (!result.ok) {
-        return result
-      }
+    traceLprOrder({
+      logger,
+      stage: "decision.received",
+      symbol: marketMetadata?.market?.symbol,
+      lifecycleDecision,
+      action,
+    })
+    if (lifecycleDecision?.outcome !== "SUBMIT") {
       return toResult({
         data: {
-          submitted: true,
+          submitted: false,
           decision: lifecycleDecision,
-          submittedOrders: result.data.submittedOrders,
         },
       })
+    }
+    try {
+      const ownedAction = createSubmissionAction({
+        action,
+        marketMetadata,
+        onSellReserved,
+      })
+      traceLprOrder({
+        logger,
+        stage: "decision.authorized_for_execution",
+        symbol: marketMetadata?.market?.symbol,
+        action: ownedAction,
+      })
+      const result = await executeSubmissionAction({
+        execute,
+        action: ownedAction,
+        marketMetadata,
+      })
+      traceLprOrder({
+        logger,
+        stage: "decision.execution_result",
+        symbol: marketMetadata?.market?.symbol,
+        action: ownedAction,
+        ok: result?.ok === true,
+        submittedOrders: result?.data?.submittedOrders?.length ?? 0,
+        deferred: result?.data?.deferred === true,
+      })
+      return createSubmissionHandlerResult({ result, lifecycleDecision })
     } catch (error) {
+      traceLprOrder({
+        logger,
+        stage: "decision.execution_error",
+        symbol: marketMetadata?.market?.symbol,
+        action,
+        error: { name: error?.name, code: error?.code },
+      })
       return toResult({ error })
     }
   }

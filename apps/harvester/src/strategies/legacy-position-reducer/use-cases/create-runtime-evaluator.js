@@ -199,8 +199,11 @@ function createRuntimeTransitionEvaluator({
       const diagnostic = createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot })
       traceLprOrder({
         logger,
-        event: { ...diagnostic,
-         message: "LPR_ORDER_TRACE runtime.snapshot" } })
+        event: {
+          ...diagnostic,
+          message: "LPR_ORDER_TRACE runtime.snapshot",
+        },
+      })
       logger?.debug?.(diagnostic)
       return snapshot
     },
