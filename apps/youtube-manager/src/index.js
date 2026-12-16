@@ -1,3 +1,4 @@
+import { once } from "node:events"
 import { fileURLToPath } from "node:url"
 import { captureBuildMetadata } from "@coinzilla/utils"
 import packageMetadata from "../package.json" with { type: "json" }
@@ -50,10 +51,8 @@ async function startServer() {
   printProcessIdentity()
   const config = resolveServerConfig({ env: process.env })
   const { server } = createYoutubeManagerServer()
-  await new Promise((resolve, reject) => {
-    server.once("error", reject)
-    server.listen(config.port, config.host, resolve)
-  })
+  server.listen(config.port, config.host)
+  await once(server, "listening")
   const address = server.address()
   process.stdout.write(`youtube-manager listening host=${config.host} port=${address.port}\n`)
   registerShutdown({ server })
