@@ -114,7 +114,7 @@ function resolveSynchronizationError({ result } = {}) {
   return undefined
 }
 
-function resolveSynchronizationErrorCode({ result } = {}) {
+function resolveSynchronizationResultErrorCode({ result } = {}) {
   return resolveSynchronizationErrors({ result })
     .find((error) => typeof error?.code === "string")?.code ?? null
 }
@@ -457,7 +457,7 @@ async function runAccountHistorySynchronization({
     status,
     diagnostics,
     counters,
-    errorCode: result?.ok === true ? null : resolveSynchronizationErrorCode({ result }),
+    errorCode: result?.ok === true ? null : resolveSynchronizationResultErrorCode({ result }),
     lastSuccessfulSyncAt,
   })
 }async function runAndPersistSynchronization({
