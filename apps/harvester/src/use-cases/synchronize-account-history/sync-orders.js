@@ -87,7 +87,7 @@ async function persistCanonicalOrder({ order, repositories, providerIdentity, en
   }
   state.ordersPersisted += 1
   state.lastPersistedOrderId = order.brokerOrderId
-  state.lastPersistedOrderMarket = symbol
+  state.lastPersistedOrderMarket = order.market.symbol
 }
 
 async function resolveStoredOrderAnchor({ repositories, providerIdentity, environment, symbol, cursor }) {
