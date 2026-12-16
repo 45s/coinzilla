@@ -3034,59 +3034,42 @@ On exact PR #2167 head `492a0f2a552a6275a88b45c506fbf2dc7dbe4a45`, all six requi
 
 The newly added RS-007/RS-008 per-business-case scenario definitions must resolve their shared factory imports from the owning `legacy-position-reducer` scenario root. Nested case folders therefore use the two-level relative path to `scenarios/`; a three-level path escapes the strategy directory and prevents the entire discovered registry from loading. Unused legacy replay/test-title constants were removed from the RS-006 definitions, and compact object literals in the duplicate-replay definition were expanded to the repository's strict formatting contract. This is test-harness/documentation-only; no production trading policy, accounting, configuration, or exchange behavior changes.
 
-
 The 2026-12-16 import repair also covers every nested RS-007 unknown-SELL reconciliation case and the remaining RS-008 shared-market volatility cases. Recursive registry discovery is now expected to resolve every nested scenario factory from the strategy-owned `scenarios/` directory; no case may escape into the strategy-neutral scenario root.
-
 
 The same 2026-12-16 strict-quality repair decomposes the LPR shared-account, shared-market-volatility, unknown-SELL reconciliation, and runtime scenario executors/factories into bounded helpers. This preserves the existing canonical scenario inputs, production dependencies, independent expected outputs, and trace contents; it changes no production module or trading behavior.
 
-
 Strict changed-file formatting was also corrected in the RS-008 cross-market quote reservation and shared-market volatility configuration scenario definitions. Their scenario inputs, subcase mappings, and expected business outcomes are unchanged.
 
-
 The executor decomposition was subsequently formatted to preserve the repository's one-property-per-line object literal rule at helper call sites. These edits are source formatting only; scenario dispatch, assertions and trace data are unchanged.
-
 
 ### 2026-12-16 — branch synchronization and exact-head verification reset
 
 PR #2167 was synchronized with the latest `develop` history by a merge commit whose second parent is the current base. This supersedes the stale base/HEAD and CI evidence recorded earlier in the PR description. The current branch is under renewed verification; no prior CI result is carried forward to the synchronized head.
 
-
 ### 2026-12-16 — exact-head strict ESLint follow-up
 
 The first synchronized exact-head quality run exposed four remaining test-only quality defects: an oversized shared-Portfolio scenario helper, an overly complex UNKNOWN SELL projection helper, and two oversized scenario-record builders. These have been decomposed into small projection/metadata helpers without changing the business fixtures, expected values, scenario IDs, production dependencies, or trading behavior. The run also exposed compact helper-call object literals; those are formatted to the repository's strict object-property rule. The resulting commit requires a fresh exact-head CI run; no earlier result is reused.
 
-
 The strict quality refactor is committed at `b296d2544e3bbd5cc6f8f786f3a2783314190f2b`. This note is the verification trigger/record for that source state; final results must be read from the new exact head, not from the preceding failed run.
-
 
 The next exact-head strict-ESLint run narrowed the remaining failures to two helper calls in scenario-record factories; both are now expanded to one property per line. No business behavior changed.
 
-
 Strict changed-file ESLint follow-up is committed at `7a5a5355b536afb23c2ba2cda04af1f0af80f174`; the exact-head checks are being rerun after the final two factory formatting corrections.
-
 
 The strict ESLint annotations at the scenario-record call sites are now corrected by expanding the complete object argument, not only the helper name. The next check run verifies this exact correction.
 
-
 Strict ESLint follow-up for the two remaining complete object-argument line-break violations is committed at `586fa19303134566426c32fdcd40e76dfe0d7448`.
-
 
 The exact-head strict-ESLint run identified a syntax regression introduced during the runtime scenario helper extraction: a duplicated `async` modifier on the new retry helper. The modifier is corrected; no behavior change is intended. The next run must verify parsing and scenario execution before further edits.
 
-
 The duplicate async modifier correction is committed at `a95d6272d2ecd5aad0d8d7122b3fa6d409b0a257`; rerun all required checks against the latest branch head.
-
 
 The exact-head strict-quality report also identified 12 remaining object-property-newline errors in the extracted runtime scenario helper calls and four prefer-destructuring warnings in the new executors. All call objects now follow the repository line-break rule and the warnings have been corrected without changing scenario semantics.
 
-
 The object-property and prefer-destructuring corrections are committed at `c77b81d9cb06f6c354a1ef9ca363a667e88a44f6`; all strict-quality and targeted tests must be evaluated against the current PR head.
-
 
 ### 2026-12-16 — registry validation corrections
 
 The exact-head Harvester unit run found one registry-contract failure: several new RS-006/RS-008 scenario subcase IDs referenced earlier matrix rows instead of using the required parent-scenario-plus-letter identity; the original matrix row is now preserved separately as `matrixRowId`. The shared-market volatility scenario no longer classifies the ownership invariant as a rule, and two implementation references now point to the existing production Harvester trading-engine composition. These are registry/documentation identity corrections; the expected business assertions are unchanged.
-
 
 Registry-contract corrections are committed at `237afcf0952420eb9b7cd11d88d07c0776d38910`. This exact head supersedes the failed registry-validation run; rerun the full required workflow set before claiming completion.
