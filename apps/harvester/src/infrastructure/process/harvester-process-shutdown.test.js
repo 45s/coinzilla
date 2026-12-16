@@ -474,7 +474,7 @@ test("retains the real process lock when durable PROCESS_STOPPED acknowledgement
     shutdownModuleUrl: new URL("./harvester-process-shutdown.js", import.meta.url).href,
     stopModuleUrl: new URL("../../bootstrap/create-harvester-stop.js", import.meta.url).href,
   })
-  const { child, closed, waitForOutput, getOutput } = startShutdownChild({
+  const { child, closed, waitForOutput } = startShutdownChild({
     directory,
     source,
   })
