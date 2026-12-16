@@ -15,7 +15,7 @@ test("creates the versioned YouTube Manager relational schema", async () => {
     }
     const migrations = database.prepare(
       "SELECT version, name FROM schema_migrations ORDER BY version",
-    ).all()
+    ).all().map((row) => ({ ...row }))
     assert.deepEqual(migrations, [{
       version: 1,
       name: "youtube-manager-initial-schema",
@@ -81,7 +81,9 @@ test("applies migrations idempotently and persists the schema across connections
     await first.close()
     const second = await createYoutubeManagerDatabase({ filename })
     try {
-      const account = second.prepare("SELECT owner_id, google_subject FROM youtube_accounts WHERE id = ?").get("a1")
+      const account = {
+        ...second.prepare("SELECT owner_id, google_subject FROM youtube_accounts WHERE id = ?").get("a1"),
+      }
       assert.deepEqual(account, {
         owner_id: "owner-1",
         google_subject: "google-1",
