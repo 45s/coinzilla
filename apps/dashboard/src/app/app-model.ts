@@ -71,9 +71,7 @@ export function getDashboardSectionNavigationItems(
   section: DashboardSection,
   harvesterAvailable = true,
 ): readonly DashboardSectionNavigationItem[] {
-  if (section === 'brokers' && !harvesterAvailable) {
-    return [{ label: 'Markets', page: 'markets', enabled: true }];
-  }
+  if (section === 'brokers' && !harvesterAvailable) return [];
   if (section === 'brokers') {
     return [
       { label: 'Markets', page: 'markets', enabled: true },
