@@ -3076,3 +3076,6 @@ The exact-head strict-ESLint run identified a syntax regression introduced durin
 
 
 The duplicate async modifier correction is committed at `a95d6272d2ecd5aad0d8d7122b3fa6d409b0a257`; rerun all required checks against the latest branch head.
+
+
+The exact-head strict-quality report also identified 12 remaining object-property-newline errors in the extracted runtime scenario helper calls and four prefer-destructuring warnings in the new executors. All call objects now follow the repository line-break rule and the warnings have been corrected without changing scenario semantics.

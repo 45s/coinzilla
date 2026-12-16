@@ -145,7 +145,7 @@ function createUnknownSellFixture({ input }) {
 }
 
 function projectReconciliationRequest({ reconciliationCalls }) {
-  const request = reconciliationCalls[0]
+  const [request] = reconciliationCalls
   if (!request) {
     return null
   }

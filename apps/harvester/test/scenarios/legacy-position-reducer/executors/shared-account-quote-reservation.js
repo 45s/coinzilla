@@ -211,7 +211,7 @@ async function evaluateCgSellWithRsBaseReservation() {
   const rsOrder = orderRegistry.getOrder({
     clientOrderId: "rs-shared-base-reservation",
   })
-  const market = rsOrder.market
+  const { market } = rsOrder
   const { portfolio, recoveryLedger } = createOperatorPauseRecoveryPosition({
     market,
   })
@@ -273,7 +273,7 @@ async function evaluateCrossMarketCommitment({ input }) {
 }
 
 async function runSharedQuoteReservation({ definition }) {
-  const input = definition.given.input
+  const { input } = definition.given
   const stepType = definition.when[0].type
   if (stepType === "apply-shared-cg-lpr-portfolio-fills") {
     return applySharedCgLprPortfolioFills()

@@ -326,7 +326,7 @@ function evaluateRecoverySellVolatilityException() {
 }
 
 async function resolveScenarioOutcome({ definition }) {
-  const input = definition.given.input
+  const { input } = definition.given
   const stepType = definition.when[0].type
   if (stepType === "resolve-shared-market-volatility-config") {
     return resolveConfigurationConflict({ definition })

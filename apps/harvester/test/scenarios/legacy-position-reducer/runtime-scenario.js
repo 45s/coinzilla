@@ -2242,19 +2242,40 @@ function createRetryAttemptAssertions({ output, expected }) {
 function createRuntimeScenarioAssertions({ output, expected }) {
   let assertions
   if (expected.submissionReservationFailure === true) {
-    assertions = createSubmissionReservationFailureAssertions({ output, expected })
+    assertions = createSubmissionReservationFailureAssertions({
+      output,
+      expected,
+    })
   } else if (expected.submissionOutcomeUnknown === true) {
-    assertions = createBrokerPlacementExceptionAssertions({ output, expected })
+    assertions = createBrokerPlacementExceptionAssertions({
+      output,
+      expected,
+    })
   } else if (expected.submissionOutcomePersistenceFailed === true) {
-    assertions = createSubmissionOutcomePersistenceFailureAssertions({ output, expected })
+    assertions = createSubmissionOutcomePersistenceFailureAssertions({
+      output,
+      expected,
+    })
   } else if (expected.submissionIntentPersistenceFailed === true) {
-    assertions = createSubmissionIntentPersistenceFailureAssertions({ output, expected })
+    assertions = createSubmissionIntentPersistenceFailureAssertions({
+      output,
+      expected,
+    })
   } else if (expected.submissionRejected === true) {
-    assertions = createRejectedSellAssertions({ output, expected })
+    assertions = createRejectedSellAssertions({
+      output,
+      expected,
+    })
   } else if (expected.terminalOrderStatus) {
-    assertions = createPartialSellAssertions({ output, expected })
+    assertions = createPartialSellAssertions({
+      output,
+      expected,
+    })
   } else {
-    assertions = createSubmittedSellAssertions({ output, expected })
+    assertions = createSubmittedSellAssertions({
+      output,
+      expected,
+    })
   }
   return [
     ...assertions,
@@ -2388,7 +2409,11 @@ function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertion
       source: "deterministic-simulation-fixture",
     },
     createRuntimeScenarioFillTraceStep({ runtime }),
-    createRuntimeScenarioEvaluationTrace({ runtime, effectiveInput, output }),
+    createRuntimeScenarioEvaluationTrace({
+      runtime,
+      effectiveInput,
+      output,
+    }),
     {
       id: "broker-1",
       kind: "simulated-broker",
@@ -2550,10 +2575,17 @@ async function executeRuntimeScenarioStopPersistenceFailure({
 
 async function executeRuntimeScenarioTerminalSell({ runtime, scenarioId, effectiveInput, execution }) {
   if (scenarioId === "RS-007-001") {
-    return executeRuntimeScenarioRetryAttempt({ runtime, effectiveInput, execution })
+    return executeRuntimeScenarioRetryAttempt({
+      runtime,
+      effectiveInput,
+      execution,
+    })
   }
   if (scenarioId === "RS-RUNTIME-SELL-PARTIAL-CANCEL-001") {
-    return reconcileRuntimeScenarioPartialSell({ runtime, execution })
+    return reconcileRuntimeScenarioPartialSell({
+      runtime,
+      execution,
+    })
   }
   if (scenarioId === "RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001") {
     return reconcileRuntimeScenarioFilledSell({
