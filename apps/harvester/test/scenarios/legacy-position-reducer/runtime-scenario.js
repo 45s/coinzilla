@@ -718,7 +718,8 @@ function createRuntimeScenarioSubmitter({
     canSubmit: () => true,
     createClientOrderId: createRuntimeScenarioClientOrderIdGenerator({ scenarioId }),
     onSellReserved: async ({ order, ownership, durableIntent }) => {
-      if (scenarioId === "RS-RUNTIME-SELL-RESERVATION-FAILURE-001") {
+      if (scenarioId === "RS-RUNTIME-SELL-RESERVATION-FAILURE-001" ||
+          scenarioId === "RS-007-004") {
         return toResult({
           error: new Error("Simulated sole-SELL reservation callback failure"),
         })
@@ -790,9 +791,11 @@ async function createRuntimeScenarioState({
   const operationalStateStore = createRuntimeScenarioStore({
     failStopPersistence: scenarioId === "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001" ||
       scenarioId === "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
-    failSubmissionIntentPersistence: scenarioId === "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001",
+    failSubmissionIntentPersistence: scenarioId === "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001" ||
+      scenarioId === "RS-007-002",
     failSubmissionOutcomePersistence: scenarioId === "RS-RUNTIME-SELL-OUTCOME-PERSISTENCE-FAILURE-001" ||
-      scenarioId === "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
+      scenarioId === "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001" ||
+      scenarioId === "RS-007-003",
     failTerminalReconciliationPersistence:
       scenarioId === "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001",
   })
@@ -2417,11 +2420,14 @@ function isRuntimeScenarioExpectedSubmissionFailure({ scenarioId }) {
   return [
     "RS-RUNTIME-SELL-REJECTION-001",
     "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001",
+    "RS-007-002",
     "RS-RUNTIME-SELL-OUTCOME-PERSISTENCE-FAILURE-001",
+    "RS-007-003",
     "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
     "RS-RUNTIME-SELL-BROKER-EXCEPTION-001",
     "RS-007-001",
     "RS-RUNTIME-SELL-RESERVATION-FAILURE-001",
+    "RS-007-004",
   ].includes(scenarioId)
 }
 
