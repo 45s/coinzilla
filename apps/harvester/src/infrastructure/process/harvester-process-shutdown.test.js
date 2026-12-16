@@ -365,7 +365,9 @@ function createDurabilityFailureChildSource({
     const handler = createRuntimeShutdownHandler({
       runtime: { stop },
       logger: { error: () => {} },
-      eventPublisher: { publish: () => ({ ok: true }) },
+      eventPublisher: {
+      publish: () => ({ ok: true }),
+    },
       eventBus: { flush: async () => ({ ok: true }) },
       journalService: { close: async () => ({ ok: true }) },
       processLock: lock,
@@ -1030,7 +1032,11 @@ test("accepts an explicit idempotent already-released process-lock result", asyn
 function createRuntimeShutdownLogDependencies(events) {
   return {
     runtime: {
-      stop: async () => ({ ok: true, status: "STOPPED", data: { durableProcessStopAcknowledged: true } }),
+      stop: async () => ({
+        ok: true,
+        status: "STOPPED",
+        data: { durableProcessStopAcknowledged: true },
+      }),
     },
     logger: {
       system: ({ message }) => events.push(`system:${message}`),
@@ -1046,7 +1052,10 @@ function createRuntimeShutdownLogDependencies(events) {
     processLock: {
       release: async () => {
         events.push("process-lock-release")
-        return { ok: true, released: true }
+        return {
+          ok: true,
+          released: true,
+        }
       },
     },
     closeObservability: async () => [],
