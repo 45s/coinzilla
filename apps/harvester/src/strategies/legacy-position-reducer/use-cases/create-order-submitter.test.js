@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import test from "node:test"
+import test, { after, before } from "node:test"
 import {
   Asset,
   CanonicalOrder,
@@ -12,6 +12,19 @@ import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "./create-accounting-workflow.js"
 import { createLegacyPositionReducerOrderSubmitter } from "./create-order-submitter.js"
+
+const previousLprOrderTraceFlag = process.env.DEBUG_LPR_SELL_ORDER
+before(() => {
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+})
+after(() => {
+  if (previousLprOrderTraceFlag === undefined) {
+    delete process.env.DEBUG_LPR_SELL_ORDER
+  } else {
+    process.env.DEBUG_LPR_SELL_ORDER = previousLprOrderTraceFlag
+  }
+})
+
 import { createLegacyPositionReducerStopWorkflow } from "./create-stop-workflow.js"
 
 const baseAsset = new Asset({
@@ -187,20 +200,6 @@ function createSubmitter({
     submit,
     workflow,
     durableFacts,
-  }
-}
-
-async function withLprOrderTrace(callback) {
-  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
-  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
-  try {
-    await callback()
-  } finally {
-    if (previousFlag === undefined) {
-      delete process.env.DEBUG_LPR_SELL_ORDER
-    } else {
-      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
-    }
   }
 }
 
@@ -572,7 +571,7 @@ test("latches durable STOP without registering an order when SELL intent persist
   })
 })
 
-test("latches STOP when durable intent commits but sole-SELL reservation fails", async () => withLprOrderTrace(async () => {
+test("latches STOP when durable intent commits but sole-SELL reservation fails", async () => {
   const sharedState = createSharedState()
   const unresolved = []
   const warnings = []
@@ -626,7 +625,7 @@ test("latches STOP when durable intent commits but sole-SELL reservation fails",
     assert.ok(messages.includes(`LPR_ORDER_TRACE ${stage}`),
       `Enabled LPR tracing must expose the ${stage} failure/STOP boundary.`)
   }
-}))
+})
 
 test("latches STOP when the reserved sole SELL is deferred before broker submission", async () => {
   const sharedState = createSharedState()

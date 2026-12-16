@@ -45,53 +45,75 @@ function validateLegacyPositionReducerAction({ action } = {}) {
   })
 }
 
-function createUnresolvedSubmissionCallback({ onUnresolvedSubmission, logger } = {}) {
-  return async (input = {}) => {
+function traceUnresolvedSubmissionRequest({ logger, input }) {
+  traceLprOrder({
+    logger,
+    stage: "unresolved_stop.request",
+    symbol: input.symbol ?? input.order?.market?.symbol,
+    order: input.order,
+    outcome: input.outcome ?? "UNKNOWN",
+    reason: input.reason ?? null,
+  })
+}
+
+async function persistUnresolvedSubmission({ onUnresolvedSubmission, input, logger }) {
+  try {
+    return await onUnresolvedSubmission(input)
+  } catch (error) {
     traceLprOrder({
       logger,
-      stage: "unresolved_stop.request",
+      stage: "unresolved_stop.error",
       symbol: input.symbol ?? input.order?.market?.symbol,
       order: input.order,
-      outcome: input.outcome ?? "UNKNOWN",
-      reason: input.reason ?? null,
+      error: {
+        name: error?.name,
+        code: error?.code,
+      },
     })
-    let result
-    try {
-      result = await onUnresolvedSubmission(input)
-    } catch (error) {
-      traceLprOrder({
-        logger,
-        stage: "unresolved_stop.error",
-        symbol: input.symbol ?? input.order?.market?.symbol,
-        order: input.order,
-        error: {
-          name: error?.name,
-          code: error?.code,
-        },
-      })
-      throw error
-    }
-    traceLprOrder({
-      logger,
-      stage: "unresolved_stop.result",
-      symbol: input.symbol ?? input.order?.market?.symbol,
-      order: input.order,
-      ok: result?.ok === true,
-      durable: result?.data?.durable === true,
-      errorCodes: result?.errors?.map((error) => error?.code ?? error?.name) ?? [],
-    })
-    if (result?.ok !== true || result.data?.durable !== true) {
-      throw result?.errors?.[0] ??
-        new LegacyPositionReducerTransitionError({
-          message: "Legacy Position Reducer unresolved submission STOP was not durably acknowledged",
-          code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_STOP_ACK_NOT_DURABLE,
-          symbol: input.symbol ?? input.order?.market?.symbol,
-          stage: "RS_SELL_SUBMISSION_UNRESOLVED_STOP",
-          operation: "onUnresolvedSubmission",
-          context: { clientOrderId: input.order?.clientOrderId },
-        })
-    }
+    throw error
   }
+}
+
+function assertDurableUnresolvedSubmission({ result, input }) {
+  if (result?.ok === true && result.data?.durable === true) {
+    return
+  }
+  throw result?.errors?.[0] ??
+    new LegacyPositionReducerTransitionError({
+      message: "Legacy Position Reducer unresolved submission STOP was not durably acknowledged",
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SELL_SUBMISSION_STOP_ACK_NOT_DURABLE,
+      symbol: input.symbol ?? input.order?.market?.symbol,
+      stage: "RS_SELL_SUBMISSION_UNRESOLVED_STOP",
+      operation: "onUnresolvedSubmission",
+      context: { clientOrderId: input.order?.clientOrderId },
+    })
+}
+
+async function handleUnresolvedSubmission({ onUnresolvedSubmission, logger, input }) {
+  traceUnresolvedSubmissionRequest({ logger, input })
+  const result = await persistUnresolvedSubmission({
+    onUnresolvedSubmission,
+    input,
+    logger,
+  })
+  traceLprOrder({
+    logger,
+    stage: "unresolved_stop.result",
+    symbol: input.symbol ?? input.order?.market?.symbol,
+    order: input.order,
+    ok: result?.ok === true,
+    durable: result?.data?.durable === true,
+    errorCodes: result?.errors?.map((error) => error?.code ?? error?.name) ?? [],
+  })
+  assertDurableUnresolvedSubmission({ result, input })
+}
+
+function createUnresolvedSubmissionCallback({ onUnresolvedSubmission, logger } = {}) {
+  return (input = {}) => handleUnresolvedSubmission({
+    onUnresolvedSubmission,
+    logger,
+    input,
+  })
 }
 
 function assertDurableSubmissionIntent({ input, result }) {
