@@ -3067,3 +3067,6 @@ Strict changed-file ESLint follow-up is committed at `7a5a5355b536afb23c2ba2cda0
 
 
 The strict ESLint annotations at the scenario-record call sites are now corrected by expanding the complete object argument, not only the helper name. The next check run verifies this exact correction.
+
+
+Strict ESLint follow-up for the two remaining complete object-argument line-break violations is committed at `586fa19303134566426c32fdcd40e76dfe0d7448`.
