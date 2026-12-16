@@ -231,8 +231,10 @@ function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quan
   if (!marketSpecification || marketSpecification.quoteAsset !== "USDT") {
     throw new Error(`Missing authoritative token precision specification for ${symbol}`)
   }
+  const scenarioInput = { ...RUNTIME_FIXTURE.input }
+  delete scenarioInput.thirdAssetFeeQuoteValue
   return Object.freeze({
-    ...RUNTIME_FIXTURE.input,
+    ...scenarioInput,
     marketPrice,
     symbol,
     baseAssetCode,
@@ -256,7 +258,9 @@ function createProductionPairInput({ symbol, baseAssetCode, priceIncrement, quan
     buyCommissionPercent: pair.makerPercent === 0
       ? pair.makerPercent
       : Math.max(pair.makerPercent, pair.takerPercent),
-    thirdAssetFeeQuoteValue: pair.thirdAssetFeeQuoteValue,
+    ...(pair.thirdAssetFeeQuoteValue === undefined
+      ? {}
+      : { thirdAssetFeeQuoteValue: pair.thirdAssetFeeQuoteValue }),
     pricePrecision: marketSpecification.pricePrecision,
     quantityPrecision: marketSpecification.quantityPrecision,
     legacyInvested: pair.legacyPosition.invested,
