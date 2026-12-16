@@ -257,6 +257,7 @@ function validateSubmitterOptions({
 
 function createLegacyPositionReducerExecutor({
   broker,
+  logger,
   legacyPositionReducerAccountingWorkflow,
   onDurableSubmissionIntent,
   onDurableSubmissionOutcome,
@@ -275,6 +276,7 @@ function createLegacyPositionReducerExecutor({
   })
   return makeExecuteStrategyDecision({
     broker,
+    logger,
     ...executionCallbacks,
     onPendingOrder: createPendingOrderCallback({
       executionCallbacks,
@@ -362,6 +364,7 @@ function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved 
  */
 export function createLegacyPositionReducerOrderSubmitter({
   broker,
+  logger,
   legacyPositionReducerAccountingWorkflow,
   onDurableSubmissionIntent,
   onDurableSubmissionOutcome,
@@ -382,6 +385,7 @@ export function createLegacyPositionReducerOrderSubmitter({
   })
   const execute = createLegacyPositionReducerExecutor({
     broker,
+    logger,
     legacyPositionReducerAccountingWorkflow,
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
