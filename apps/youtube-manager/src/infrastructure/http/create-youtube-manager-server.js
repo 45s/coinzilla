@@ -38,7 +38,10 @@ function handleHealthRequest({ request, response, pathname, isReady }) {
   })
 }
 
-function handleNotFound({ request, response }) {
+function handleNotFound({
+    request,
+    response,
+  }) {
   sendJson({
     request,
     response,
