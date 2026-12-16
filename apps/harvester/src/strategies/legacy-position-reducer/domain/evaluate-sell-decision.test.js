@@ -213,29 +213,6 @@ test("supports an explicitly configured base-asset SELL commission reserve", () 
     "The selected commission asset policy must remain visible on the intent.")
 })
 
-test("supports a third-asset SELL commission when its quote valuation is explicit", () => {
-  const result = evaluateLegacyPositionReducerSellDecision({
-    ...validInput,
-    pairConfig: {
-      ...validInput.pairConfig,
-      sellFeeAsset: "THIRD",
-    },
-    planInput: {
-      ...validInput.planInput,
-      thirdAssetFeeQuoteValue: "0.05",
-    },
-  })
-
-  assert.equal(result.decision.outcome, "SUBMIT",
-    "A positively valued third-asset SELL commission must be included in the profitable plan.")
-  assert.equal(result.orderIntent.quoteFeeRate, "0",
-    "Third-asset commission must not be double-counted as a quote percentage.")
-  assert.equal(result.orderIntent.baseFeeRate, "0",
-    "Third-asset commission must not be double-counted as a base quantity debit.")
-  assert.equal(result.orderIntent.feeAsset, "THIRD",
-    "The explicit third-asset fee policy must be preserved in the order intent.")
-})
-
 test("honors an explicit quote-asset SELL commission policy for non-Binance venues", () => {
   const bitunixMarket = new Market({
     venue: "bitunix",
@@ -288,7 +265,7 @@ test("requires an explicit SELL commission asset policy for non-Binance venues",
     "The blocker must tell operators which explicit policy is required.")
 })
 
-test("requires a positive quote valuation when SELL commissions are paid in a third asset", () => {
+test("fails closed when a third-asset SELL commission has no quote valuation", () => {
   const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     pairConfig: {
@@ -301,6 +278,8 @@ test("requires a positive quote valuation when SELL commissions are paid in a th
     "Third-asset commission without a quote valuation must fail closed.")
   assert.equal(result.orderIntent, undefined,
     "An unvalued third-asset fee must never produce a SELL intent.")
+  assert.match(result.decision.explanation, /authoritative third-asset commission valuation source/i,
+    "Third-asset fees must remain blocked until an authoritative quote valuation source is approved.")
 })
 
 test("latches global STOP instead of submitting a SELL that violates MIN_NOTIONAL", () => {
