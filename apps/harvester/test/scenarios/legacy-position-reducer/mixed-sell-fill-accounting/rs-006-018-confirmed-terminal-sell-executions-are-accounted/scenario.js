@@ -1,5 +1,8 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
-import { DSR_INPUT_SCHEMA, testFile } from "../../scenarios/mixed-sell-fill-accounting-factory.js"
+import { DSR_INPUT_SCHEMA } from "../../scenarios/mixed-sell-fill-accounting-factory.js"
+
+const testFile = "apps/harvester/test/scenarios/legacy-position-reducer/mixed-sell-fill-accounting/rs-006-018-confirmed-terminal-sell-executions-are-accounted/execution.test.js"
+const testTitle = "RS-006-018 executes canonical mixed-SELL fill accounting through HSR"
 
 const definition = {
     id: "RS-006-018",
@@ -45,7 +48,7 @@ const definition = {
       status: "TEST-MAPPED",
       test: {
         file: testFile,
-        title: "RS-006-018-A: confirmed mixed SELL fills are committed even when realized profitability misses minProfit",
+        title: "RS-006-018 executes canonical mixed-SELL fill accounting through HSR",
       },
       evidence: null,
     }],
@@ -55,7 +58,7 @@ const definition = {
     ],
     test: {
       file: testFile,
-      title: "RS-006-018-A: confirmed mixed SELL fills are committed even when realized profitability misses minProfit",
+      title: "RS-006-018 executes canonical mixed-SELL fill accounting through HSR",
     },
     status: "TEST-MAPPED",
     evidence: null,
