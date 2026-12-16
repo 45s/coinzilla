@@ -100,3 +100,13 @@ describe('Dashboard theme policy', () => {
     }), 'storage exceptions must not prevent the Light default').toBe('light');
   });
 });
+
+
+describe('Harvester offline navigation regression', () => {
+  it('hides every Brokers destination when Harvester is unavailable', () => {
+    expect(
+      getDashboardSectionNavigationItems('brokers', false),
+      'all current Brokers destinations depend on the Harvester API and must be hidden offline',
+    ).toEqual([]);
+  });
+});
