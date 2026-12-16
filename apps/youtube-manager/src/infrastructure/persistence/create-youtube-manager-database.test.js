@@ -112,7 +112,10 @@ test("fails startup when SQLite cannot open the configured database path", async
       "The service must fail startup rather than silently fall back to in-memory storage when its persistent database cannot open.",
     )
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   }
 })
 
