@@ -183,18 +183,14 @@ describe('AppComponent', () => {
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    const brokersButton = Array.from(root.querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('Brokers')) as HTMLButtonElement;
-    brokersButton.click();
-    fixture.detectChanges();
-    const ordersButton = Array.from(root.querySelectorAll('button.section-nav-item'))
+    const ordersButton = Array.from(root.querySelectorAll('button.nav-item'))
       .find((button) => button.textContent?.includes('Orders')) as HTMLButtonElement;
     ordersButton.click();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Connecting to Harvester');
     expect(fixture.nativeElement.textContent).toContain('Orders');
 
-    const historyButton = Array.from(root.querySelectorAll('button.section-nav-item'))
+    const historyButton = Array.from(root.querySelectorAll('button.nav-item'))
       .find((button) => button.textContent?.includes('History')) as HTMLButtonElement;
     historyButton.click();
     fixture.detectChanges();
@@ -229,11 +225,7 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const brokersButton = Array.from(root.querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('Brokers')) as HTMLButtonElement;
-    brokersButton.click();
-    fixture.detectChanges();
-    const ordersTab = Array.from(root.querySelectorAll('button.section-nav-item'))
+    const ordersTab = Array.from(root.querySelectorAll('button.nav-item'))
       .find((button) => button.textContent?.includes('Orders')) as HTMLButtonElement;
     ordersTab.click();
     fixture.detectChanges();
@@ -290,7 +282,7 @@ describe('AppComponent', () => {
     fixture.destroy();
   });
 
-  it('shows section-specific tabs and keeps future destinations visibly unavailable', async () => {
+  it('exposes Markets, Orders, History and Ledger as primary destinations', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
@@ -302,45 +294,19 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const brokersButton = Array.from(root.querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('Brokers')) as HTMLButtonElement;
-    brokersButton.click();
-    fixture.detectChanges();
-
-    let tabs = Array.from(root.querySelectorAll('.section-nav-item'));
-    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['Markets', 'Orders', 'History', 'Ledger']);
-
-    const ordersTab = tabs.find((tab) => tab.textContent?.trim() === 'Orders') as HTMLButtonElement;
-    ordersTab.click();
-    fixture.detectChanges();
-    expect(ordersTab.classList.contains('active')).toBe(true);
-    let secondaryTabs = Array.from(root.querySelectorAll('.context-subnav-item'));
-    expect(secondaryTabs.map((tab) => tab.textContent?.trim())).toEqual(['Orders', 'Open Orders', 'Exchanges']);
-    expect(secondaryTabs[0]?.getAttribute('aria-current')).toBe('page');
-
-    const historyTab = tabs.find((tab) => tab.textContent?.trim() === 'History') as HTMLButtonElement;
-    historyTab.click();
-    fixture.detectChanges();
-    expect(historyTab.classList.contains('active')).toBe(true);
-    secondaryTabs = Array.from(root.querySelectorAll('.context-subnav-item'));
-    expect(secondaryTabs.map((tab) => tab.textContent?.trim())).toEqual(['Fills', 'Commissions']);
-    expect(secondaryTabs[0]?.classList.contains('active')).toBe(true);
-    secondaryTabs[1]?.dispatchEvent(new Event('click'));
-    fixture.detectChanges();
-    expect(historyTab.classList.contains('active')).toBe(true);
-    expect(root.querySelectorAll('.context-subnav-item')[1]?.getAttribute('aria-current')).toBe('page');
+    const labels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.replace(/\\s+/g, ' ').trim());
+    expect(labels).toEqual(['◫Overview', 'Bots', 'Markets', 'Orders', 'History', 'Ledger', '⑂GitHub', 'Scenario Runner']);
+    expect(labels.some((label) => label?.includes('Brokers'))).toBe(false);
 
     const botsButton = Array.from(root.querySelectorAll('button.nav-item'))
       .find((button) => button.textContent?.includes('Bots')) as HTMLButtonElement;
     botsButton.click();
     fixture.detectChanges();
-    tabs = Array.from(root.querySelectorAll('.section-nav-item'));
-    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
+    const botTabs = Array.from(root.querySelectorAll('.section-nav-item'));
+    expect(botTabs.map((tab) => tab.textContent?.trim())).toEqual([
       'Operators', 'Orders', 'Positions SOON', 'Portfolio',
     ]);
-    expect(tabs[2]?.getAttribute('aria-disabled')).toBe('true');
-    expect(root.querySelectorAll('.context-subnav-item')).toHaveLength(0);
-
+    expect(botTabs[2]?.getAttribute('aria-disabled')).toBe('true');
     fixture.destroy();
   });
 
@@ -421,8 +387,6 @@ describe('AppComponent', () => {
     expect(fixture.componentInstance.activePage(), 'the Market Screener must be gated because its snapshot is served by Harvester').toBe('overview');
     fixture.componentInstance.selectSection('bots');
     expect(fixture.componentInstance.activePage(), 'direct selection of the Bots section must be rejected while Harvester is offline').toBe('overview');
-    fixture.componentInstance.selectSection('brokers');
-    expect(fixture.componentInstance.activePage(), 'the Brokers section must be rejected because every current destination depends on Harvester').toBe('overview');
     fixture.destroy();
     vi.unstubAllGlobals();
   });
