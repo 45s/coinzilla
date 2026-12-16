@@ -411,22 +411,18 @@ describe('AppComponent', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     const labels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.trim());
-    expect(labels, 'offline navigation must retain Overview, Brokers, and GitHub entry points').toEqual([
-      '◫Overview', '⇄Brokers', '⑂GitHub',
+    expect(labels, 'offline navigation must retain only independent Overview and GitHub entry points').toEqual([
+      '◫Overview', '⑂GitHub',
     ]);
-    const brokers = Array.from(root.querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('Brokers')) as HTMLButtonElement;
-    brokers.click();
-    fixture.detectChanges();
-    expect(
-      Array.from(root.querySelectorAll('.section-nav-item')).map((item) => item.textContent?.trim()),
-      'offline Brokers navigation must retain only public Markets',
-    ).toEqual(['Markets']);
 
     fixture.componentInstance.selectSubPage('orders');
-    expect(fixture.componentInstance.activePage(), 'direct selection of persisted Orders must be rejected while Harvester is offline').toBe('markets');
+    expect(fixture.componentInstance.activePage(), 'direct selection of persisted Orders must be rejected while Harvester is offline').toBe('overview');
+    fixture.componentInstance.selectSubPage('markets');
+    expect(fixture.componentInstance.activePage(), 'the Market Screener must be gated because its snapshot is served by Harvester').toBe('overview');
     fixture.componentInstance.selectSection('bots');
-    expect(fixture.componentInstance.activePage(), 'direct selection of the Bots section must be rejected while Harvester is offline').toBe('markets');
+    expect(fixture.componentInstance.activePage(), 'direct selection of the Bots section must be rejected while Harvester is offline').toBe('overview');
+    fixture.componentInstance.selectSection('brokers');
+    expect(fixture.componentInstance.activePage(), 'the Brokers section must be rejected because every current destination depends on Harvester').toBe('overview');
     fixture.destroy();
     vi.unstubAllGlobals();
   });
