@@ -1,9 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppComponent } from './app';
+import { HarvesterAvailabilityService } from './harvester-availability.service';
 import { readSavedDashboardTheme } from './app-model';
 
 class BotsTestWebSocket extends EventTarget {
@@ -94,7 +96,10 @@ describe('AppComponent', () => {
     vi.stubGlobal('WebSocket', BotsTestWebSocket as unknown as typeof WebSocket);
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(), provideHttpClientTesting(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -124,7 +129,10 @@ describe('AppComponent', () => {
     vi.stubGlobal('WebSocket', BotsTestWebSocket as unknown as typeof WebSocket);
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(), provideHttpClientTesting(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -165,7 +173,10 @@ describe('AppComponent', () => {
   it('navigates to real-record Orders, Fills and Commissions pages', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -209,7 +220,10 @@ describe('AppComponent', () => {
     vi.stubGlobal('WebSocket', TestWebSocket as unknown as typeof WebSocket);
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -240,7 +254,10 @@ describe('AppComponent', () => {
   it('navigates to the read-only GitHub PRs page and loads public GitHub data', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(), provideHttpClientTesting(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -276,7 +293,10 @@ describe('AppComponent', () => {
   it('shows section-specific tabs and keeps future destinations visibly unavailable', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -328,7 +348,10 @@ describe('AppComponent', () => {
     window.localStorage.removeItem('coinzilla.dashboard.theme');
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideHttpClient()],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(),
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -370,4 +393,38 @@ describe('AppComponent', () => {
     }), 'Unavailable browser storage must safely fall back to Light.').toBe('light');
     window.localStorage.removeItem('coinzilla.dashboard.theme');
   });
+  it('hides Harvester-dependent navigation and blocks direct page selection while unavailable', async () => {
+    vi.stubGlobal('WebSocket', BotsTestWebSocket as unknown as typeof WebSocket);
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'unavailable'>('unavailable') } },
+        provideHttpClient(), provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .expectOne('http://127.0.0.1:4201/api/v1/trading/operator/status')
+      .error(new ProgressEvent('error'));
+
+    const root = fixture.nativeElement as HTMLElement;
+    const labels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.trim());
+    expect(labels, 'offline navigation must retain only independent Overview and GitHub entry points').toEqual([
+      '◫Overview', '⑂GitHub',
+    ]);
+
+    fixture.componentInstance.selectSubPage('orders');
+    expect(fixture.componentInstance.activePage(), 'direct selection of persisted Orders must be rejected while Harvester is offline').toBe('overview');
+    fixture.componentInstance.selectSubPage('markets');
+    expect(fixture.componentInstance.activePage(), 'the Market Screener must be gated because its snapshot is served by Harvester').toBe('overview');
+    fixture.componentInstance.selectSection('bots');
+    expect(fixture.componentInstance.activePage(), 'direct selection of the Bots section must be rejected while Harvester is offline').toBe('overview');
+    fixture.componentInstance.selectSection('brokers');
+    expect(fixture.componentInstance.activePage(), 'the Brokers section must be rejected because every current destination depends on Harvester').toBe('overview');
+    fixture.destroy();
+    vi.unstubAllGlobals();
+  });
+
 });
