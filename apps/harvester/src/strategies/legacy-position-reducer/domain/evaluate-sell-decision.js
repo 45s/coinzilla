@@ -99,9 +99,14 @@ function resolveSellFeePolicy({ pairConfig, marketMetadata }) {
   })
   const feeAsset = pairConfig.sellFeeAsset ??
     (marketMetadata.market.venue === "binance" ? "QUOTE" : undefined)
-  if (!["QUOTE", "BASE", "THIRD"].includes(feeAsset)) {
+  if (feeAsset === "THIRD") {
     throw new Error(
-      `Unsupported Legacy Position Reducer SELL commission asset policy for venue ${marketMetadata.market.venue}; configure sellFeeAsset as QUOTE, BASE or THIRD`,
+      "Third-asset SELL commission valuation has no approved authoritative quote source; no SELL may be submitted",
+    )
+  }
+  if (!["QUOTE", "BASE"].includes(feeAsset)) {
+    throw new Error(
+      `Unsupported Legacy Position Reducer SELL commission asset policy for venue ${marketMetadata.market.venue}; configure sellFeeAsset as QUOTE or BASE`,
     )
   }
   return Object.freeze({
@@ -212,15 +217,6 @@ function validateSellPolicyContext({ pairConfig, marketMetadata, cycleState }) {
 }
 
 function createSellPlan({ planInput, filters, feePolicy, minProfit }) {
-  if (feePolicy.feeAsset === "THIRD" &&
-      compareDecimal({
-        left: planInput?.thirdAssetFeeQuoteValue,
-        right: "0",
-      }) <= 0) {
-    throw new RangeError(
-      "Third-asset SELL commission policy requires a positive quote-valued fee reserve",
-    )
-  }
   const plan = calculateLegacyPositionReducerSellPlan({
     ...planInput,
     minProfit,
@@ -363,7 +359,7 @@ function createSellOrderIntent({ plan, feePolicy }) {
  * This pure policy never submits, retries, adjusts or splits an exchange order.
  *
  * @param {object} input
- * @param {object} input.pairConfig Existing per-pair makerPercent/takerPercent and optional sellFeeAsset (QUOTE, BASE, THIRD).
+ * @param {object} input.pairConfig Existing per-pair makerPercent/takerPercent and optional sellFeeAsset (QUOTE or BASE). Third-asset commission valuation is blocked until an authoritative quote source is approved.
  * Binance Spot defaults to QUOTE for SELL commissions; other venues require an explicit policy.
  * @param {object} input.marketMetadata Canonical Market, TradingRules and supported order types.
  * @param {object} input.cycleState Current LPR cycle state.
