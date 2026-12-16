@@ -3045,3 +3045,8 @@ Strict changed-file formatting was also corrected in the RS-008 cross-market quo
 
 
 The executor decomposition was subsequently formatted to preserve the repository's one-property-per-line object literal rule at helper call sites. These edits are source formatting only; scenario dispatch, assertions and trace data are unchanged.
+
+
+### 2026-12-16 — branch synchronization and exact-head verification reset
+
+PR #2167 was synchronized with the latest `develop` history by a merge commit whose second parent is the current base. This supersedes the stale base/HEAD and CI evidence recorded earlier in the PR description. The current branch is under renewed verification; no prior CI result is carried forward to the synchronized head.
