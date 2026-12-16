@@ -2369,8 +2369,21 @@ function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertion
   if (output.submissionRejected) {
     steps.push(createRuntimeScenarioStopTraceStep({ output }))
   }
-  if (output.terminalSell) {
+  if (output.terminalSell?.orderStatus) {
     steps.push(createRuntimeScenarioTerminalTraceStep({ output }))
+  }
+  if (output.terminalSell?.retryAttemptBlocked !== undefined) {
+    steps.push({
+      id: "retry-1",
+      kind: "safety-stop",
+      label: "Repeat the production evaluation while the original SELL outcome is unresolved",
+      outputs: {
+        retryAttemptBlocked: output.terminalSell.retryAttemptBlocked,
+        followUpBrokerSubmissionCallCount: output.terminalSell.followUpBrokerSubmissionCallCount,
+        originalReservationIdentityPreserved: output.terminalSell.originalReservationIdentityPreserved,
+      },
+      source: "createLegacyPositionReducerRuntimeDispatch",
+    })
   }
   if (output.stopAdmissionChecks) {
     steps.push({
