@@ -2,8 +2,7 @@ import { defineScenario } from "../../../shared/define-scenario.js"
 import {
   BASE_SELL_DECISION_INPUT,
   SELL_DECISION_INPUT_SCHEMA,
-  EXPECTED_SUBMIT_DECISION,
-  EXPECTED_THIRD_FEE_ORDER_INTENT,
+  EXPECTED_UNVERIFIED_THIRD_FEE_STOP,
 } from "../sell-decision-fixtures.js"
 
 const sellDecisionInput = Object.freeze({
@@ -29,7 +28,7 @@ export const scenario = defineScenario({
   executionStatus: "EXECUTABLE",
   readinessReasons: Object.freeze([]),
   family: "RS-004",
-  name: "third-asset commission is valued in quote units before the SELL target is grossed up",
+  name: "third-asset SELL fee with a positive but unverified quote amount fails closed",
   priority: "P0",
   authority: [
     "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
@@ -43,22 +42,12 @@ export const scenario = defineScenario({
   ],
   covers: {
     rules: [
-      "RS_SELL_REQUIRED_TRADING_RULES_METADATA_REQUIRED",
-      "RS_SELL_SUPPORTED_EXCHANGE_FILTERS_MUST_PASS",
-      "RS_MIXED_ALLOCATION_CONSERVATION",
-      "RS_PROFIT_RECOVERY_MINIMUM",
-      "RS_PROFIT_LEGACY_NON_NEGATIVE",
-      "RS_PROFIT_COMBINED_MINIMUM",
-      "RS_NO_CROSS_SUBSIDY",
+      "RS_THIRD_ASSET_SELL_VALUATION_REQUIRES_APPROVED_SOURCE",
     ],
-    decisions: ["RS_SELL_PLAN", "RS_SELL_ELIGIBILITY", "RS_STOP_GATE"],
+    decisions: ["RS_SELL_ELIGIBILITY", "RS_STOP_GATE"],
     states: [],
     transitions: [],
-    invariants: [
-      "RS_FINANCIAL_CONSERVATION",
-      "RS_NO_CROSS_SUBSIDY",
-      "RS_STABLE_OWNERSHIP",
-    ],
+    invariants: [],
   },
   given: {
     sellDecisionInput,
@@ -66,13 +55,10 @@ export const scenario = defineScenario({
   when: [{
     type: "evaluate-production-sell-decision",
   }],
-  then: Object.freeze({
-  stopState: "CLEAR",
-  decision: EXPECTED_SUBMIT_DECISION,
-  orderIntent: EXPECTED_THIRD_FEE_ORDER_INTENT,
-}),
+  then: EXPECTED_UNVERIFIED_THIRD_FEE_STOP,
   mustNot: [
     "submit a SELL when fee policy, profitability, cycle or exchange filters are invalid",
+    "submit a SELL from a positive third-asset quote amount without an approved authoritative source, rate and timestamp",
     "replace independently calculated allocation proceeds with gross order value",
     "reduce or increase the order to hide a price or quantity filter violation",
     "derive expected plan values by calling the production SELL decision or plan function",
@@ -80,11 +66,11 @@ export const scenario = defineScenario({
   subcases: [
     {
       id: "RS-004-013-A",
-      description: "third-asset commission is valued in quote units before the SELL target is grossed up",
+      description: "third-asset SELL fee with a positive but unverified quote amount fails closed",
       status: "TEST-MAPPED",
       test: {
         file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/fee-asset-net-proceeds/execution.test.js",
-        title: "RS-004-013: third-asset commission is valued in quote units before the SELL target is grossed up",
+        title: "RS-004-013: third-asset SELL fee with a positive but unverified quote amount fails closed",
       },
       evidence: null,
     }
@@ -95,7 +81,7 @@ export const scenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/fee-asset-net-proceeds/execution.test.js",
-    title: "RS-004-013: third-asset commission is valued in quote units before the SELL target is grossed up",
+    title: "RS-004-013: third-asset SELL fee with a positive but unverified quote amount fails closed",
   },
   status: "TEST-MAPPED",
   evidence: null,
