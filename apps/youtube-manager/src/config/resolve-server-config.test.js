@@ -2,16 +2,16 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { resolveServerConfig } from "./resolve-server-config.js"
 
-test("uses a loopback-only development default", () => {
+test("uses loopback and persistent SQLite defaults", () => {
   assert.deepEqual(resolveServerConfig({ env: {} }), {
     host: "127.0.0.1",
     port: 4300,
     databaseFilename: "./data/youtube-manager.sqlite",
     databaseTimeout: 5_000,
-  })
+  }, "The service must default to a loopback listener and a durable local SQLite file.")
 })
 
-test("accepts an explicitly configured deployment host and port", () => {
+test("accepts explicitly configured listener and database settings", () => {
   assert.deepEqual(resolveServerConfig({
     env: {
       YOUTUBE_MANAGER_HOST: "0.0.0.0",
@@ -24,17 +24,19 @@ test("accepts an explicitly configured deployment host and port", () => {
     port: 4312,
     databaseFilename: "/var/lib/youtube-manager/manager.sqlite",
     databaseTimeout: 12_000,
-  })
+  }, "The validated configuration must preserve explicit deployment listener and SQLite values.")
 })
 
 test("rejects a non-object environment", () => {
-  assert.throws(() => resolveServerConfig({ env: null }), /env must be an object/)
+  assert.throws(() => resolveServerConfig({ env: null }), /env must be an object/,
+    "A malformed environment input must fail before server or database side effects.")
 })
 
 test("rejects an empty host", () => {
   assert.throws(
     () => resolveServerConfig({ env: { YOUTUBE_MANAGER_HOST: "" } }),
     /YOUTUBE_MANAGER_HOST/,
+    "An explicitly empty listener host must not silently select the loopback default.",
   )
 })
 
@@ -43,6 +45,7 @@ test("rejects malformed and out-of-range ports", () => {
     assert.throws(
       () => resolveServerConfig({ env: { YOUTUBE_MANAGER_PORT: port } }),
       /YOUTUBE_MANAGER_PORT/,
+      "Malformed or out-of-range listener ports must be rejected.",
     )
   }
 })
