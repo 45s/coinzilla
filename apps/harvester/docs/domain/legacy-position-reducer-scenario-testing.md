@@ -3058,3 +3058,6 @@ The first synchronized exact-head quality run exposed four remaining test-only q
 
 
 The strict quality refactor is committed at `b296d2544e3bbd5cc6f8f786f3a2783314190f2b`. This note is the verification trigger/record for that source state; final results must be read from the new exact head, not from the preceding failed run.
+
+
+The next exact-head strict-ESLint run narrowed the remaining failures to two helper calls in scenario-record factories; both are now expanded to one property per line. No business behavior changed.

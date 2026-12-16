@@ -55,7 +55,11 @@ function createUnknownSellOutcomeConfigFields() {
   ]
 }
 
-function createUnknownSellOutcomeSubcase({ id, name, test }) {
+function createUnknownSellOutcomeSubcase({
+      id,
+      name,
+      test,
+    }) {
   return [{
     id: `${id}-A`,
     description: name,

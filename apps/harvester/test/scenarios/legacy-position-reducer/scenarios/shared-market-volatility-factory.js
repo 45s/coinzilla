@@ -41,7 +41,11 @@ function createSharedMarketVolatilityAuthority({ subcaseId }) {
   ]
 }
 
-function createSharedMarketVolatilitySubcase({ subcaseId, name, test }) {
+function createSharedMarketVolatilitySubcase({
+      subcaseId,
+      name,
+      test,
+    }) {
   return [{
     id: subcaseId,
     description: name,
