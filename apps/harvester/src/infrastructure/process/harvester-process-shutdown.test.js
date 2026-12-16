@@ -1133,6 +1133,7 @@ test("keeps the process alive after incomplete shutdown and releases the hold on
 
     await handler("SIGTERM")
     assert.equal(attempts, 2, "A later signal must retry the failed runtime stop.")
+    assert.equal(process.exitCode, 0, "A successful retry must clear the exit code set by the earlier incomplete attempt.")
     assert.ok(calls.includes("process-lock-release"), "The process lock may be released after all cleanup succeeds.")
     assert.equal(calls.at(-1), "process-hold-release", "The process hold must be released only after process-lock release succeeds.")
   } finally {
