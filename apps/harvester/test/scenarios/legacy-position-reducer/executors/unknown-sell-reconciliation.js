@@ -33,7 +33,9 @@ function createUnknownSellFixture({ input }) {
         clientOrderId === input.clientOrderId ? ownership : undefined,
       getActiveOrders: ({ marketId }) => marketId === input.marketId ? [unknownSell] : [],
     },
-    reconciledTerminalOrderClientIds: new Set(),
+    reconciledTerminalOrderClientIds: new Set(input.terminalReconciled === true
+      ? [input.clientOrderId]
+      : []),
     deferredEvaluations: new Set(),
   }
   const dependencies = {
@@ -41,21 +43,55 @@ function createUnknownSellFixture({ input }) {
     pause: async (pause) => {
       pauseCalls.push(pause)
     },
-    cancelAndReconcileRecoverySells: async (request) => {
-      reconciliationCalls.push(request)
-      if (input.lookupOutcome === "FAILED") {
-        return {
-          ok: false,
-          errors: [new Error(input.reconciliationError)],
+    ...(input.lookupOutcome === "UNAVAILABLE" ? {} : {
+      cancelAndReconcileRecoverySells: async (request) => {
+        reconciliationCalls.push(request)
+        if (input.lookupOutcome === "FAILED") {
+          return {
+            ok: false,
+            errors: [new Error(input.reconciliationError)],
+          }
         }
-      }
-      return {
-        ok: true,
-        data: {
-          reconciledOrders: [],
-        },
-      }
-    },
+        if (input.lookupOutcome === "DEFERRED") {
+          return {
+            ok: true,
+            data: { deferred: true },
+          }
+        }
+        if (input.lookupOutcome === "ACTIVE" ||
+            input.lookupOutcome === "PARTIALLY_FILLED" ||
+            input.lookupOutcome === "TERMINAL") {
+          return {
+            ok: true,
+            data: {
+              reconciledOrders: [{
+                ...unknownSell,
+                clientOrderId: input.lookupOutcome === "WRONG_ID"
+                  ? "different-client-order-id"
+                  : input.clientOrderId,
+                status: input.resolvedStatus,
+              }],
+            },
+          }
+        }
+        if (input.lookupOutcome === "WRONG_ID") {
+          return {
+            ok: true,
+            data: {
+              reconciledOrders: [{
+                ...unknownSell,
+                clientOrderId: "different-client-order-id",
+                status: "OPEN",
+              }],
+            },
+          }
+        }
+        return {
+          ok: true,
+          data: { reconciledOrders: [] },
+        }
+      },
+    }),
   }
   return {
     buyOrder,
@@ -70,9 +106,11 @@ function createUnknownSellReconciliationActual({ result, fixture }) {
   const reconciliationRequest = fixture.reconciliationCalls[0]
   return {
     ok: result.result?.ok ?? true,
+    activeSellCount: result.activeSells?.length ?? 0,
     activeSellClientOrderId: result.activeSells?.[0]?.clientOrderId ?? null,
     activeSellStatus: result.activeSells?.[0]?.status ?? null,
     deferred: result.result?.data?.recoveryReplacementDeferred === true,
+    deferredSymbolRecorded: fixture.state.deferredEvaluations.has(input.symbol),
     pauseCount: fixture.pauseCalls.length,
     pauseReason: fixture.pauseCalls[0]?.reason ?? null,
     failureStage: result.result?.failure?.stage ?? null,
