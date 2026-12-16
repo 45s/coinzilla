@@ -7,6 +7,13 @@ import {
   LegacyPositionReducerTransitionError,
 } from "../domain/transition-error.js"
 
+import { failureResult, withFailure } from "../../../use-cases/recovery-failure.js"
+import {
+  deferLegacyPositionReducerBuyReconciliation,
+  isTerminalLegacyPositionReducerOrderStatus,
+  validateSingleActiveLegacyPositionReducerSell,
+} from "./create-unknown-sell-reconciliation-workflow.js"
+
 function traceLprOrder({ dependencies, stage, ...details } = {}) {
   if (process.env.DEBUG_LPR_SELL_ORDER === "enabled") {
     dependencies.logger?.warn?.({
@@ -15,12 +22,6 @@ function traceLprOrder({ dependencies, stage, ...details } = {}) {
     })
   }
 }
-import { failureResult, withFailure } from "../../../use-cases/recovery-failure.js"
-import {
-  deferLegacyPositionReducerBuyReconciliation,
-  isTerminalLegacyPositionReducerOrderStatus,
-  validateSingleActiveLegacyPositionReducerSell,
-} from "./create-unknown-sell-reconciliation-workflow.js"
 
 /**
  * Legacy Position Reducer BUY-fill to SELL-repricing workflow.
