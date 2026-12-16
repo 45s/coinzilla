@@ -4,15 +4,54 @@ import {
   RUNTIME_SCENARIO_READINESS_REASONS,
 } from "./runtime-factory.js"
 
-export function makeUnknownSellOutcomeScenario({
+function createUnknownSellOutcomeCoverage() {
+  return {
+    rules: [
+      "RS_UNKNOWN_OUTCOME_NO_RETRY",
+      "RS_STOP_BLOCKS_NEW_BUY_SPENDING",
+      "RS_ACCOUNT_BASE_RESERVATION",
+      "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
+    ],
+    decisions: [
+      "RS_ORDER_LIFECYCLE",
+      "RS_STOP_GATE",
+      "RS_SELL_ELIGIBILITY",
+    ],
+    states: ["ACCUMULATING", "SELL_SUBMITTED", "UNRESOLVED"],
+    transitions: [
+      "RS_ACCUMULATING_TO_SELL_SUBMITTED",
+      "RS_SELL_SUBMITTED_TO_UNRESOLVED",
+    ],
+    invariants: [
+      "RS_STABLE_OWNERSHIP",
+      "RS_ONE_SELL_PER_CYCLE",
+      "RS_RESERVATION_CONSERVATION",
+      "RS_STOP_INVESTMENT_ONLY",
+    ],
+  }
+}
+
+function createUnknownSellOutcomeImplementation() {
+  return [
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
+    "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
+  ]
+}
+
+function createUnknownSellOutcomeRecord({
   id,
   name,
   testFile,
   testTitle,
   expected,
-  mustNot = [],
+  mustNot,
 }) {
-  return defineScenario({
+  const test = {
+    file: testFile,
+    title: testTitle,
+  }
+  return {
     id,
     family: "RS-007",
     name,
@@ -28,26 +67,7 @@ export function makeUnknownSellOutcomeScenario({
       "RS_PAIR.legacyPosition.invested",
       "RS_PAIR.legacyPosition.quantity",
     ],
-    covers: {
-      rules: [
-        "RS_UNKNOWN_OUTCOME_NO_RETRY",
-        "RS_STOP_BLOCKS_NEW_BUY_SPENDING",
-        "RS_ACCOUNT_BASE_RESERVATION",
-        "RS_SELL_ONE_LIFECYCLE_PER_CYCLE",
-      ],
-      decisions: ["RS_ORDER_LIFECYCLE", "RS_STOP_GATE", "RS_SELL_ELIGIBILITY"],
-      states: ["ACCUMULATING", "SELL_SUBMITTED", "UNRESOLVED"],
-      transitions: [
-        "RS_ACCUMULATING_TO_SELL_SUBMITTED",
-        "RS_SELL_SUBMITTED_TO_UNRESOLVED",
-      ],
-      invariants: [
-        "RS_STABLE_OWNERSHIP",
-        "RS_ONE_SELL_PER_CYCLE",
-        "RS_RESERVATION_CONSERVATION",
-        "RS_STOP_INVESTMENT_ONLY",
-      ],
-    },
+    covers: createUnknownSellOutcomeCoverage(),
     given: {
       fixture: "validated deterministic LPR runtime configuration with a run-local broker and operational-state store",
       input: RUNTIME_FIXTURE.input,
@@ -66,21 +86,11 @@ export function makeUnknownSellOutcomeScenario({
       id: `${id}-A`,
       description: name,
       status: "TEST-MAPPED",
-      test: {
-        file: testFile,
-        title: testTitle,
-      },
+      test,
       evidence: null,
     }],
-    implementation: [
-      "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
-      "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
-      "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
-    ],
-    test: {
-      file: testFile,
-      title: testTitle,
-    },
+    implementation: createUnknownSellOutcomeImplementation(),
+    test,
     status: "TEST-MAPPED",
     evidence: null,
     executionStatus: "EXECUTABLE",
@@ -88,6 +98,26 @@ export function makeUnknownSellOutcomeScenario({
     readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
     inputSchema: RUNTIME_FIXTURE.inputSchema,
     input: RUNTIME_FIXTURE.input,
-    execution: { executorId: "recovery-seller.production-runtime" },
-  })
+    execution: {
+      executorId: "recovery-seller.production-runtime",
+    },
+  }
+}
+
+export function makeUnknownSellOutcomeScenario({
+  id,
+  name,
+  testFile,
+  testTitle,
+  expected,
+  mustNot = [],
+}) {
+  return defineScenario(createUnknownSellOutcomeRecord({
+    id,
+    name,
+    testFile,
+    testTitle,
+    expected,
+    mustNot,
+  }))
 }

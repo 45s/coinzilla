@@ -3036,3 +3036,6 @@ The newly added RS-007/RS-008 per-business-case scenario definitions must resolv
 
 
 The 2026-12-16 import repair also covers every nested RS-007 unknown-SELL reconciliation case and the remaining RS-008 shared-market volatility cases. Recursive registry discovery is now expected to resolve every nested scenario factory from the strategy-owned `scenarios/` directory; no case may escape into the strategy-neutral scenario root.
+
+
+The same 2026-12-16 strict-quality repair decomposes the LPR shared-account, shared-market-volatility, unknown-SELL reconciliation, and runtime scenario executors/factories into bounded helpers. This preserves the existing canonical scenario inputs, production dependencies, independent expected outputs, and trace contents; it changes no production module or trading behavior.

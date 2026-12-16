@@ -2192,69 +2192,50 @@ function createSubmissionReservationFailureAssertions({ output, expected }) {
   ]
 }
 
+function createRetryAttemptAssertions({ output, expected }) {
+  if (expected.retryAttemptBlocked !== true) {
+    return []
+  }
+  return [
+    createAssertion({
+      name: "a repeated runtime evaluation is blocked while the original SELL outcome is unresolved",
+      actual: output.terminalSell?.retryAttemptBlocked,
+      expected: true,
+    }),
+    createAssertion({
+      name: "the repeated evaluation does not make a second broker placement call",
+      actual: output.terminalSell?.followUpBrokerSubmissionCallCount,
+      expected: expected.followUpBrokerSubmissionCallCount,
+    }),
+    createAssertion({
+      name: "the original SELL reservation identity remains unchanged after the blocked retry",
+      actual: output.terminalSell?.originalReservationIdentityPreserved,
+      expected: true,
+    }),
+  ]
+}
+
 function createRuntimeScenarioAssertions({ output, expected }) {
   let assertions
   if (expected.submissionReservationFailure === true) {
-    assertions = createSubmissionReservationFailureAssertions({
-      output,
-      expected,
-    })
+    assertions = createSubmissionReservationFailureAssertions({ output, expected })
   } else if (expected.submissionOutcomeUnknown === true) {
-    assertions = createBrokerPlacementExceptionAssertions({
-      output,
-      expected,
-    })
+    assertions = createBrokerPlacementExceptionAssertions({ output, expected })
   } else if (expected.submissionOutcomePersistenceFailed === true) {
-    assertions = createSubmissionOutcomePersistenceFailureAssertions({
-      output,
-      expected,
-    })
+    assertions = createSubmissionOutcomePersistenceFailureAssertions({ output, expected })
   } else if (expected.submissionIntentPersistenceFailed === true) {
-    assertions = createSubmissionIntentPersistenceFailureAssertions({
-      output,
-      expected,
-    })
+    assertions = createSubmissionIntentPersistenceFailureAssertions({ output, expected })
   } else if (expected.submissionRejected === true) {
-    assertions = createRejectedSellAssertions({
-      output,
-      expected,
-    })
+    assertions = createRejectedSellAssertions({ output, expected })
   } else if (expected.terminalOrderStatus) {
-    assertions = createPartialSellAssertions({
-      output,
-      expected,
-    })
+    assertions = createPartialSellAssertions({ output, expected })
   } else {
-    assertions = createSubmittedSellAssertions({
-      output,
-      expected,
-    })
-  }
-  if (expected.retryAttemptBlocked === true) {
-    assertions.push(
-      createAssertion({
-        name: "a repeated runtime evaluation is blocked while the original SELL outcome is unresolved",
-        actual: output.terminalSell?.retryAttemptBlocked,
-        expected: true,
-      }),
-      createAssertion({
-        name: "the repeated evaluation does not make a second broker placement call",
-        actual: output.terminalSell?.followUpBrokerSubmissionCallCount,
-        expected: expected.followUpBrokerSubmissionCallCount,
-      }),
-      createAssertion({
-        name: "the original SELL reservation identity remains unchanged after the blocked retry",
-        actual: output.terminalSell?.originalReservationIdentityPreserved,
-        expected: true,
-      }),
-    )
+    assertions = createSubmittedSellAssertions({ output, expected })
   }
   return [
     ...assertions,
-    ...createStopAdmissionAssertions({
-      output,
-      expected,
-    }),
+    ...createRetryAttemptAssertions({ output, expected }),
+    ...createStopAdmissionAssertions({ output, expected }),
   ]
 }
 
@@ -2339,6 +2320,30 @@ function createRuntimeScenarioTerminalTraceStep({ output }) {
   }
 }
 
+function createRuntimeScenarioRetryTraceStep({ output }) {
+  return {
+    id: "retry-1",
+    kind: "safety-stop",
+    label: "Repeat the production evaluation while the original SELL outcome is unresolved",
+    outputs: {
+      retryAttemptBlocked: output.terminalSell.retryAttemptBlocked,
+      followUpBrokerSubmissionCallCount: output.terminalSell.followUpBrokerSubmissionCallCount,
+      originalReservationIdentityPreserved: output.terminalSell.originalReservationIdentityPreserved,
+    },
+    source: "createLegacyPositionReducerRuntimeDispatch",
+  }
+}
+
+function createRuntimeScenarioStopAdmissionTraceStep({ output }) {
+  return {
+    id: "stop-admission-1",
+    kind: "safety-stop",
+    label: "Verify STOP remains active while an eligible first recovery SELL is submitted",
+    outputs: output.stopAdmissionChecks,
+    source: "createLegacyPositionReducerRuntimeEvaluator",
+  }
+}
+
 function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertions }) {
   const steps = [
     {
@@ -2349,11 +2354,7 @@ function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertion
       source: "deterministic-simulation-fixture",
     },
     createRuntimeScenarioFillTraceStep({ runtime }),
-    createRuntimeScenarioEvaluationTrace({
-      runtime,
-      effectiveInput,
-      output,
-    }),
+    createRuntimeScenarioEvaluationTrace({ runtime, effectiveInput, output }),
     {
       id: "broker-1",
       kind: "simulated-broker",
@@ -2373,26 +2374,10 @@ function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertion
     steps.push(createRuntimeScenarioTerminalTraceStep({ output }))
   }
   if (output.terminalSell?.retryAttemptBlocked !== undefined) {
-    steps.push({
-      id: "retry-1",
-      kind: "safety-stop",
-      label: "Repeat the production evaluation while the original SELL outcome is unresolved",
-      outputs: {
-        retryAttemptBlocked: output.terminalSell.retryAttemptBlocked,
-        followUpBrokerSubmissionCallCount: output.terminalSell.followUpBrokerSubmissionCallCount,
-        originalReservationIdentityPreserved: output.terminalSell.originalReservationIdentityPreserved,
-      },
-      source: "createLegacyPositionReducerRuntimeDispatch",
-    })
+    steps.push(createRuntimeScenarioRetryTraceStep({ output }))
   }
   if (output.stopAdmissionChecks) {
-    steps.push({
-      id: "stop-admission-1",
-      kind: "safety-stop",
-      label: "Verify STOP remains active while an eligible first recovery SELL is submitted",
-      outputs: output.stopAdmissionChecks,
-      source: "createLegacyPositionReducerRuntimeEvaluator",
-    })
+    steps.push(createRuntimeScenarioStopAdmissionTraceStep({ output }))
   }
   steps.push({
     id: "assertions-1",
@@ -2480,46 +2465,25 @@ async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveI
   }
 }
 
-async function executeRuntimeScenarioTerminalSell({ runtime, scenarioId, effectiveInput, execution }) {
-  if (scenarioId === "RS-007-001") {
-    const cycleId = execution.submittedAction?.cycleId
-    const reservationBeforeRetry = runtime.seed.workflow.getReservedSellCycle({ cycleId })
-    const followUp = await executeRuntimeScenarioDispatch({
-      runtime,
-      effectiveInput,
-      expectBlocked: true,
-    })
-    const reservationAfterRetry = runtime.seed.workflow.getReservedSellCycle({ cycleId })
-    return {
-      retryAttemptBlocked: !followUp.submittedAction &&
-        (followUp.data.submittedOrders?.length ?? 0) === 0,
-      followUpBrokerSubmissionCallCount: runtime.getSubmissionCallCount(),
-      originalReservationIdentityPreserved: Boolean(reservationBeforeRetry?.clientOrderId) &&
-        reservationBeforeRetry.clientOrderId === reservationAfterRetry?.clientOrderId,
-    }
+async async function executeRuntimeScenarioRetryAttempt({ runtime, effectiveInput, execution }) {
+  const cycleId = execution.submittedAction?.cycleId
+  const reservationBeforeRetry = runtime.seed.workflow.getReservedSellCycle({ cycleId })
+  const followUp = await executeRuntimeScenarioDispatch({
+    runtime,
+    effectiveInput,
+    expectBlocked: true,
+  })
+  const reservationAfterRetry = runtime.seed.workflow.getReservedSellCycle({ cycleId })
+  return {
+    retryAttemptBlocked: !followUp.submittedAction &&
+      (followUp.data.submittedOrders?.length ?? 0) === 0,
+    followUpBrokerSubmissionCallCount: runtime.getSubmissionCallCount(),
+    originalReservationIdentityPreserved: Boolean(reservationBeforeRetry?.clientOrderId) &&
+      reservationBeforeRetry.clientOrderId === reservationAfterRetry?.clientOrderId,
   }
-  if (scenarioId === "RS-RUNTIME-SELL-PARTIAL-CANCEL-001") {
-    return reconcileRuntimeScenarioPartialSell({
-      runtime,
-      execution,
-    })
-  }
-  if (scenarioId === "RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001") {
-    return reconcileRuntimeScenarioFilledSell({
-      runtime,
-      execution,
-    })
-  }
-  if (scenarioId === "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001") {
-    return reconcileRuntimeScenarioFilledSell({
-      runtime,
-      execution,
-      terminalReconciliationPersistenceFailure: true,
-    })
-  }
-  if (scenarioId !== "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001") {
-    return null
-  }
+}
+
+async function executeRuntimeScenarioStopPersistenceFailure({ runtime, effectiveInput, execution }) {
   const terminalSell = await reconcileRuntimeScenarioFilledSell({
     runtime,
     execution,
@@ -2540,6 +2504,33 @@ async function executeRuntimeScenarioTerminalSell({ runtime, scenarioId, effecti
     postFailureSubmittedOrderCount: followUp.data.submittedOrders?.length ?? 0,
     postFailureActionSubmitted: Boolean(followUp.submittedAction),
   }
+}
+
+async function executeRuntimeScenarioTerminalSell({ runtime, scenarioId, effectiveInput, execution }) {
+  if (scenarioId === "RS-007-001") {
+    return executeRuntimeScenarioRetryAttempt({ runtime, effectiveInput, execution })
+  }
+  if (scenarioId === "RS-RUNTIME-SELL-PARTIAL-CANCEL-001") {
+    return reconcileRuntimeScenarioPartialSell({ runtime, execution })
+  }
+  if (scenarioId === "RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001") {
+    return reconcileRuntimeScenarioFilledSell({ runtime, execution })
+  }
+  if (scenarioId === "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001") {
+    return reconcileRuntimeScenarioFilledSell({
+      runtime,
+      execution,
+      terminalReconciliationPersistenceFailure: true,
+    })
+  }
+  if (scenarioId !== "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001") {
+    return null
+  }
+  return executeRuntimeScenarioStopPersistenceFailure({
+    runtime,
+    effectiveInput,
+    execution,
+  })
 }
 
 async function executeRuntimeScenario({ scenarioId, effectiveInput, signal }) {

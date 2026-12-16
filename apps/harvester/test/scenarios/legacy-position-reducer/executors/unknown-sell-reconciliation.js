@@ -1,25 +1,121 @@
 import { isDeepStrictEqual } from "node:util"
 import { validateSingleActiveLegacyPositionReducerSell } from "../../../../src/strategies/legacy-position-reducer/use-cases/create-unknown-sell-reconciliation-workflow.js"
 
-function createUnknownSellFixture({ input }) {
+function createUnknownSellOrders({ input }) {
   const market = {
     id: input.marketId,
     symbol: input.symbol,
   }
-  const unknownSell = {
-    clientOrderId: input.clientOrderId,
-    brokerOrderId: `broker-${input.clientOrderId}`,
-    market,
-    side: "SELL",
-    status: "UNKNOWN",
+  return {
+    unknownSell: {
+      clientOrderId: input.clientOrderId,
+      brokerOrderId: `broker-${input.clientOrderId}`,
+      market,
+      side: "SELL",
+      status: "UNKNOWN",
+    },
+    buyOrder: {
+      clientOrderId: "lpr-buy-1",
+      brokerOrderId: "broker-lpr-buy-1",
+      market,
+      side: "BUY",
+      status: "PARTIALLY_FILLED",
+    },
   }
-  const buyOrder = {
-    clientOrderId: "lpr-buy-1",
-    brokerOrderId: "broker-lpr-buy-1",
-    market,
-    side: "BUY",
-    status: "PARTIALLY_FILLED",
+}
+
+function createUnknownSellState({ input, unknownSell, ownership }) {
+  return {
+    registry: {
+      getOwnership: ({ clientOrderId }) => {
+        if (clientOrderId === input.clientOrderId || clientOrderId === "lpr-buy-1") {
+          return ownership
+        }
+        return undefined
+      },
+      getActiveOrders: ({ marketId }) => {
+        if (marketId === input.marketId) {
+          return [unknownSell]
+        }
+        return []
+      },
+    },
+    reconciledTerminalOrderClientIds: new Set(input.terminalReconciled === true
+      ? [input.clientOrderId]
+      : []),
+    deferredEvaluations: new Set(),
   }
+}
+
+function createCanonicalReconciliationPort({ input, unknownSell, reconciliationCalls }) {
+  return async (request) => {
+    reconciliationCalls.push(request)
+    if (input.lookupOutcome === "FAILED") {
+      return {
+        ok: false,
+        errors: [new Error(input.reconciliationError)],
+      }
+    }
+    if (input.lookupOutcome === "DEFERRED") {
+      return {
+        ok: true,
+        data: {
+          deferred: true,
+        },
+      }
+    }
+    if (["ACTIVE", "PARTIALLY_FILLED", "TERMINAL"].includes(input.lookupOutcome)) {
+      return {
+        ok: true,
+        data: {
+          reconciledOrders: [{
+            ...unknownSell,
+            clientOrderId: input.clientOrderId,
+            status: input.resolvedStatus,
+          }],
+        },
+      }
+    }
+    if (input.lookupOutcome === "WRONG_ID") {
+      return {
+        ok: true,
+        data: {
+          reconciledOrders: [{
+            ...unknownSell,
+            clientOrderId: "different-client-order-id",
+            status: "OPEN",
+          }],
+        },
+      }
+    }
+    return {
+      ok: true,
+      data: {
+        reconciledOrders: [],
+      },
+    }
+  }
+}
+
+function createUnknownSellDependencies({ input, state, unknownSell, pauseCalls, reconciliationCalls }) {
+  const dependencies = {
+    state,
+    pause: async (pause) => {
+      pauseCalls.push(pause)
+    },
+  }
+  if (input.lookupOutcome !== "UNAVAILABLE") {
+    dependencies.cancelAndReconcileRecoverySells = createCanonicalReconciliationPort({
+      input,
+      unknownSell,
+      reconciliationCalls,
+    })
+  }
+  return dependencies
+}
+
+function createUnknownSellFixture({ input }) {
+  const { unknownSell, buyOrder } = createUnknownSellOrders({ input })
   const ownership = {
     strategyId: "legacy-position-reducer",
     positionId: input.positionId,
@@ -27,72 +123,18 @@ function createUnknownSellFixture({ input }) {
   }
   const pauseCalls = []
   const reconciliationCalls = []
-  const state = {
-    registry: {
-      getOwnership: ({ clientOrderId }) =>
-        clientOrderId === input.clientOrderId || clientOrderId === "lpr-buy-1"
-          ? ownership
-          : undefined,
-      getActiveOrders: ({ marketId }) => marketId === input.marketId ? [unknownSell] : [],
-    },
-    reconciledTerminalOrderClientIds: new Set(input.terminalReconciled === true
-      ? [input.clientOrderId]
-      : []),
-    deferredEvaluations: new Set(),
-  }
-  const dependencies = {
+  const state = createUnknownSellState({
+    input,
+    unknownSell,
+    ownership,
+  })
+  const dependencies = createUnknownSellDependencies({
+    input,
     state,
-    pause: async (pause) => {
-      pauseCalls.push(pause)
-    },
-    ...(input.lookupOutcome === "UNAVAILABLE" ? {} : {
-      cancelAndReconcileRecoverySells: async (request) => {
-        reconciliationCalls.push(request)
-        if (input.lookupOutcome === "FAILED") {
-          return {
-            ok: false,
-            errors: [new Error(input.reconciliationError)],
-          }
-        }
-        if (input.lookupOutcome === "DEFERRED") {
-          return {
-            ok: true,
-            data: { deferred: true },
-          }
-        }
-        if (input.lookupOutcome === "ACTIVE" ||
-            input.lookupOutcome === "PARTIALLY_FILLED" ||
-            input.lookupOutcome === "TERMINAL") {
-          return {
-            ok: true,
-            data: {
-              reconciledOrders: [{
-                ...unknownSell,
-                clientOrderId: input.clientOrderId,
-                status: input.resolvedStatus,
-              }],
-            },
-          }
-        }
-        if (input.lookupOutcome === "WRONG_ID") {
-          return {
-            ok: true,
-            data: {
-              reconciledOrders: [{
-                ...unknownSell,
-                clientOrderId: "different-client-order-id",
-                status: "OPEN",
-              }],
-            },
-          }
-        }
-        return {
-          ok: true,
-          data: { reconciledOrders: [] },
-        }
-      },
-    }),
-  }
+    unknownSell,
+    pauseCalls,
+    reconciliationCalls,
+  })
   return {
     buyOrder,
     dependencies,
@@ -102,8 +144,22 @@ function createUnknownSellFixture({ input }) {
   }
 }
 
+function projectReconciliationRequest({ reconciliationCalls }) {
+  const request = reconciliationCalls[0]
+  if (!request) {
+    return null
+  }
+  return {
+    symbol: request.symbol,
+    marketId: request.marketId,
+    strategyId: request.strategyId,
+    positionId: request.positionId,
+    cycleId: request.cycleId,
+    reconcileOnly: request.reconcileOnly,
+  }
+}
+
 function createUnknownSellReconciliationActual({ result, fixture, input }) {
-  const reconciliationRequest = fixture.reconciliationCalls[0]
   return {
     ok: result.result?.ok ?? true,
     activeSellCount: result.activeSells?.length ?? 0,
@@ -116,15 +172,44 @@ function createUnknownSellReconciliationActual({ result, fixture, input }) {
     failureStage: result.result?.failure?.stage ?? null,
     failureRetryable: result.result?.failure?.retryable ?? null,
     reconciliationCallCount: fixture.reconciliationCalls.length,
-    reconciliationRequest: reconciliationRequest ? {
-      symbol: reconciliationRequest.symbol,
-      marketId: reconciliationRequest.marketId,
-      strategyId: reconciliationRequest.strategyId,
-      positionId: reconciliationRequest.positionId,
-      cycleId: reconciliationRequest.cycleId,
-      reconcileOnly: reconciliationRequest.reconcileOnly,
-    } : null,
+    reconciliationRequest: projectReconciliationRequest({
+      reconciliationCalls: fixture.reconciliationCalls,
+    }),
   }
+}
+
+function createUnknownSellAssertions({ actual, expected }) {
+  return Object.entries(expected).map(([key, value]) => Object.freeze({
+    name: `production UNKNOWN SELL reconciliation ${key} matches the independent scenario oracle`,
+    passed: isDeepStrictEqual(actual[key], value),
+    actual: actual[key],
+    expected: value,
+  }))
+}
+
+function createUnknownSellTrace({ definition, fixture, actual, assertions }) {
+  return Object.freeze([
+    Object.freeze({
+      id: "input-1",
+      kind: "input",
+      label: "Identity-scoped UNKNOWN SELL and reconciliation outcome",
+      inputs: definition.given.input,
+    }),
+    Object.freeze({
+      id: "reconciliation-1",
+      kind: "production-application-workflow",
+      label: "Resolve the UNKNOWN SELL through identity-scoped canonical reconciliation",
+      source: "validateSingleActiveLegacyPositionReducerSell",
+      inputs: fixture.reconciliationCalls[0] ?? null,
+      outputs: actual,
+    }),
+    Object.freeze({
+      id: "assertions-1",
+      kind: "assertion",
+      label: "Compare production reconciliation and pause behavior with the independent oracle",
+      outputs: assertions,
+    }),
+  ])
 }
 
 export async function executeUnknownSellReconciliationScenario({
@@ -136,13 +221,14 @@ export async function executeUnknownSellReconciliationScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
+  const scenarioInput = definition.given.input
   const fixture = createUnknownSellFixture({
-    input: definition.given.input,
+    input: scenarioInput,
   })
   const result = await validateSingleActiveLegacyPositionReducerSell({
     dependencies: fixture.dependencies,
     order: fixture.buyOrder,
-    symbol: definition.given.input.symbol,
+    symbol: scenarioInput.symbol,
   })
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
@@ -150,47 +236,29 @@ export async function executeUnknownSellReconciliationScenario({
   const actual = createUnknownSellReconciliationActual({
     result,
     fixture,
-    input: definition.given.input,
+    input: scenarioInput,
   })
   const expected = definition.then
-  const assertions = Object.entries(expected).map(([key, value]) => Object.freeze({
-    name: `production UNKNOWN SELL reconciliation ${key} matches the independent scenario oracle`,
-    passed: isDeepStrictEqual(actual[key], value),
-    actual: actual[key],
-    expected: value,
-  }))
+  const assertions = createUnknownSellAssertions({
+    actual,
+    expected,
+  })
   return Object.freeze({
     runId,
     strategyId: "legacy-position-reducer",
     scenarioId: definition.id,
     scenarioName: definition.name,
-    input: input ?? definition.given.input,
+    input: input ?? scenarioInput,
     output: actual,
     expected,
     assertions: Object.freeze(assertions),
     passed: assertions.every(({ passed }) => passed),
-    trace: Object.freeze([
-      Object.freeze({
-        id: "input-1",
-        kind: "input",
-        label: "Identity-scoped UNKNOWN SELL and reconciliation outcome",
-        inputs: definition.given.input,
-      }),
-      Object.freeze({
-        id: "reconciliation-1",
-        kind: "production-application-workflow",
-        label: "Resolve the UNKNOWN SELL through identity-scoped canonical reconciliation",
-        source: "validateSingleActiveLegacyPositionReducerSell",
-        inputs: fixture.reconciliationCalls[0] ?? null,
-        outputs: actual,
-      }),
-      Object.freeze({
-        id: "assertions-1",
-        kind: "assertion",
-        label: "Compare production reconciliation and pause behavior with the independent oracle",
-        outputs: assertions,
-      }),
-    ]),
+    trace: createUnknownSellTrace({
+      definition,
+      fixture,
+      actual,
+      assertions,
+    }),
     diagnostics: Object.freeze([]),
     source: "production-application-workflow",
   })
