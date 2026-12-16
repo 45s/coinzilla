@@ -14,6 +14,7 @@ export const RS_CONFIG_FIELD_IDS = Object.freeze([
   "RS_PAIR.priceStepPercent",
   "RS_PAIR.makerPercent",
   "RS_PAIR.takerPercent",
+  "RS_PAIR.thirdAssetFeeQuoteValue",
   "RS_MARKET.pricePrecision",
   "RS_MARKET.quantityPrecision",
 ])
