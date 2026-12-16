@@ -1,0 +1,90 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { createYoutubeManagerDatabase } from "./create-youtube-manager-database.js"
+
+test("creates the versioned YouTube Manager schema and reopens it without data loss", async () => {
+  const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
+  try {
+    const tables = database.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+    ).all().map(({ name }) => name)
+    for (const table of ["schema_migrations", "youtube_accounts", "oauth_transactions", "comment_drafts", "comment_submissions"]) {
+      assert.ok(tables.includes(table), `The initial migration must create the ${table} table.`)
+    }
+    const migrations = database.prepare(
+      "SELECT version, name FROM schema_migrations ORDER BY version",
+    ).all()
+    assert.deepEqual(migrations, [{ version: 1, name: "youtube-manager-initial-schema" }],
+      "A fresh database must record exactly the initial application schema migration.")
+  } finally {
+    await database.close()
+  }
+})
+
+test("stores refresh credentials only as a complete encrypted envelope", async () => {
+  const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
+  try {
+    const columns = database.prepare("PRAGMA table_info(youtube_accounts)").all()
+    const names = columns.map(({ name }) => name)
+    assert.ok(names.includes("refresh_token_ciphertext"), "Account persistence must provide a ciphertext column for encrypted refresh tokens.")
+    assert.ok(names.includes("refresh_token_nonce"), "Authenticated encryption must persist the nonce separately.")
+    assert.ok(names.includes("refresh_token_tag"), "Authenticated encryption must persist the authentication tag separately.")
+    assert.ok(names.includes("encryption_key_version"), "Encrypted credentials must identify the key version needed for rotation.")
+    assert.equal(names.includes("refresh_token"), false, "The schema must never provide a plaintext refresh-token column.")
+    assert.throws(() => database.prepare(
+      "INSERT INTO youtube_accounts (id, owner_id, google_subject, status, scopes_json, refresh_token_ciphertext, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("a1", "u1", "g1", "connected", "[]", "plaintext-is-not-an-envelope", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"),
+    /CHECK constraint failed/,
+    "A partial encrypted-token envelope must be rejected by SQLite.")
+  } finally {
+    await database.close()
+  }
+})
+
+test("enforces owner-scoped Google identity and account ownership foreign keys", async () => {
+  const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
+  try {
+    const insertAccount = database.prepare(
+      "INSERT INTO youtube_accounts (id, owner_id, google_subject, status, scopes_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    insertAccount.run("a1", "owner-1", "google-1", "connected", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
+    assert.throws(() => insertAccount.run(
+      "a2", "owner-1", "google-1", "connected", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z",
+    ), /UNIQUE constraint failed/,
+    "One Coinzilla owner must not link the same Google identity twice.")
+    assert.throws(() => database.prepare(
+      "INSERT INTO comment_drafts (id, owner_id, account_id, video_id, body, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("d1", "owner-2", "a1", "video-1", "hello", "draft", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"),
+    /FOREIGN KEY constraint failed/,
+    "A draft must not reference another owner's connected account.")
+  } finally {
+    await database.close()
+  }
+})
+
+test("applies migrations idempotently and persists the schema across connections", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises")
+  const { join } = await import("node:path")
+  const { tmpdir } = await import("node:os")
+  const directory = await mkdtemp(join(tmpdir(), "youtube-manager-db-"))
+  const filename = join(directory, "manager.sqlite")
+  try {
+    const first = await createYoutubeManagerDatabase({ filename })
+    first.prepare(
+      "INSERT INTO youtube_accounts (id, owner_id, google_subject, status, scopes_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    ).run("a1", "owner-1", "google-1", "connected", "[]", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")
+    await first.close()
+    const second = await createYoutubeManagerDatabase({ filename })
+    try {
+      const account = second.prepare("SELECT owner_id, google_subject FROM youtube_accounts WHERE id = ?").get("a1")
+      assert.deepEqual(account, { owner_id: "owner-1", google_subject: "google-1" },
+        "A file-backed SQLite database must retain account metadata after process-style reconnection.")
+      assert.equal(second.prepare("SELECT COUNT(*) AS count FROM schema_migrations").get().count, 1,
+        "Restarting the service must not duplicate an already-applied schema migration.")
+    } finally {
+      await second.close()
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
