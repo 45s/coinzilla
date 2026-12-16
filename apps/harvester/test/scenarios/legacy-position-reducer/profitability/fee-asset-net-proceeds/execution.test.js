@@ -4,7 +4,7 @@ import test from "node:test"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
 
-test("RS-004-013: third-asset commission is valued in quote units before the SELL target is grossed up", async () => {
+test("RS-004-013: third-asset SELL fee with a positive but unverified quote amount fails closed", async () => {
   const result = await executeWithHsr({
     strategyId: "legacy-position-reducer",
     scenario,
