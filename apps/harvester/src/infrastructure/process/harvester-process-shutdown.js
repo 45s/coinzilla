@@ -749,6 +749,7 @@ async function runRuntimeShutdown(dependencies = {}) {
 export function createRuntimeShutdownHandler(dependencies = {}) {
   let shutdownPromise
   let releaseShutdownProcessHold
+  let shutdownFailureObserved = false
   const shutdownState = new Map()
   const retainProcessForShutdownRetry = () => {
     if (releaseShutdownProcessHold) {
@@ -770,14 +771,20 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
     })
       .then(({ runtimeStopped, shutdownComplete }) => {
         if (!runtimeStopped || !shutdownComplete) {
+          shutdownFailureObserved = true
           retainProcessForShutdownRetry()
           shutdownPromise = undefined
           return
         }
         releaseShutdownProcessHold?.()
         releaseShutdownProcessHold = undefined
+        if (shutdownFailureObserved && process.exitCode === 1) {
+          process.exitCode = 0
+        }
+        shutdownFailureObserved = false
       })
       .catch((error) => {
+        shutdownFailureObserved = true
         process.exitCode = 1
         try {
           dependencies.logger?.error?.({
