@@ -312,14 +312,26 @@ async function persistDurableSubmissionOutcome({ context, order, outcome, purpos
     return toResult({ data: { skipped: true } })
   }
   try {
-    traceLprOrder({ context, stage: "durable_outcome.request", order, purpose, ownership, outcome })
+    traceLprOrder({ context,
+       stage: "durable_outcome.request",
+       order,
+       purpose,
+       ownership,
+       outcome })
     const result = await context.onDurableSubmissionOutcome({
       order,
       outcome,
       purpose,
       ...getOwnershipMetadata({ ownership }),
     })
-    traceLprOrder({ context, stage: "durable_outcome.response", order, purpose, ownership, outcome, ok: result?.ok === true, durable: result?.data?.durable === true })
+    traceLprOrder({ context,
+       stage: "durable_outcome.response",
+       order,
+       purpose,
+       ownership,
+       outcome,
+       ok: result?.ok === true,
+       durable: result?.data?.durable === true })
     if (result?.ok !== true || result.data?.durable !== true) {
       return toResult({
         errors: result?.errors?.length
@@ -336,13 +348,23 @@ async function persistDurableSubmissionOutcome({ context, order, outcome, purpos
 async function persistDurableSubmissionIntent({ context, candidate } = {}) {
   const { pendingOrder, purpose, ownership } = candidate
   try {
-    traceLprOrder({ context, stage: "durable_intent.request", order: pendingOrder, purpose, ownership })
+    traceLprOrder({ context,
+       stage: "durable_intent.request",
+       order: pendingOrder,
+       purpose,
+       ownership })
     const result = await context.onDurableSubmissionIntent({
       order: pendingOrder,
       purpose,
       ...getOwnershipMetadata({ ownership }),
     })
-    traceLprOrder({ context, stage: "durable_intent.response", order: pendingOrder, purpose, ownership, durable: result?.data?.durable === true, ok: result?.ok === true })
+    traceLprOrder({ context,
+       stage: "durable_intent.response",
+       order: pendingOrder,
+       purpose,
+       ownership,
+       durable: result?.data?.durable === true,
+       ok: result?.ok === true })
     if (result?.ok !== true || result.data?.durable !== true) {
       return toResult({
         errors: result?.errors?.length
@@ -547,14 +569,23 @@ async function preparePendingSubmission({ context, candidate } = {}) {
     }),
   })
   if (initialDeferral) {
-    traceLprOrder({ context, stage: "submission.deferred_before_registration", order: candidate.pendingOrder, ownership: candidate.ownership, reason: initialDeferral.reason, details: initialDeferral.details })
+    traceLprOrder({ context,
+       stage: "submission.deferred_before_registration",
+       order: candidate.pendingOrder,
+       ownership: candidate.ownership,
+       reason: initialDeferral.reason,
+       details: initialDeferral.details })
     return deferUnregisteredSubmission({
       context,
       candidate,
       deferral: initialDeferral,
     })
   }
-  traceLprOrder({ context, stage: "pending_order.registration.request", order: candidate.pendingOrder, purpose: candidate.purpose, ownership: candidate.ownership })
+  traceLprOrder({ context,
+     stage: "pending_order.registration.request",
+     order: candidate.pendingOrder,
+     purpose: candidate.purpose,
+     ownership: candidate.ownership })
   const registration = await context.onPendingOrder({
     order: candidate.pendingOrder,
     purpose: candidate.purpose,
@@ -564,7 +595,11 @@ async function preparePendingSubmission({ context, candidate } = {}) {
     }),
   })
   const registeredOwnership = registration?.ownership
-  traceLprOrder({ context, stage: "pending_order.registration.result", order: candidate.pendingOrder, ownership: registeredOwnership ?? candidate.ownership, registered: registration !== undefined })
+  traceLprOrder({ context,
+     stage: "pending_order.registration.result",
+     order: candidate.pendingOrder,
+     ownership: registeredOwnership ?? candidate.ownership,
+     registered: registration !== undefined })
   const submissionCandidate = createSubmissionCandidateWithRegisteredOwnership({
     candidate,
     registeredOwnership,
@@ -586,7 +621,11 @@ async function preparePendingSubmission({ context, candidate } = {}) {
     candidate: submissionCandidate,
   })
   if (postRegistrationResult) {
-    traceLprOrder({ context, stage: "submission.deferred_after_registration", order: submissionCandidate.pendingOrder, ownership: submissionCandidate.ownership, deferred: true })
+    traceLprOrder({ context,
+       stage: "submission.deferred_after_registration",
+       order: submissionCandidate.pendingOrder,
+       ownership: submissionCandidate.ownership,
+       deferred: true })
     return postRegistrationResult
   }
   return persistPreparedSubmission({
@@ -762,14 +801,25 @@ async function submitBrokerOrder({ context, candidate } = {}) {
     })
   }
   if (finalDeferral) {
-    traceLprOrder({ context, stage: "submission.deferred_before_broker", order: pendingOrder, purpose, ownership, reason: finalDeferral.reason, details: finalDeferral.details })
+    traceLprOrder({ context,
+       stage: "submission.deferred_before_broker",
+       order: pendingOrder,
+       purpose,
+       ownership,
+       reason: finalDeferral.reason,
+       details: finalDeferral.details })
     return deferAfterDurableSubmissionIntent({
       context,
       candidate,
       deferral: finalDeferral,
     })
   }
-  traceLprOrder({ context, stage: "place_order.request", order: pendingOrder, orderIntent, purpose, ownership })
+  traceLprOrder({ context,
+     stage: "place_order.request",
+     order: pendingOrder,
+     orderIntent,
+     purpose,
+     ownership })
   let brokerResult
   try {
     brokerResult = await context.broker.placeOrder({ order: orderIntent })
@@ -788,7 +838,14 @@ async function submitBrokerOrder({ context, candidate } = {}) {
       },
     })
   } catch (error) {
-    traceLprOrder({ context, stage: "place_order.exception", order: pendingOrder, purpose, ownership, error: { name: error?.name, message: error?.message, code: error?.code } })
+    traceLprOrder({ context,
+       stage: "place_order.exception",
+       order: pendingOrder,
+       purpose,
+       ownership,
+       error: { name: error?.name,
+         message: error?.message,
+         code: error?.code } })
     return handleBrokerPlacementException({
       context,
       candidate,
@@ -803,7 +860,11 @@ async function submitBrokerOrder({ context, candidate } = {}) {
     })
   }
   const acknowledgedOrder = brokerResult.data
-  traceLprOrder({ context, stage: "acknowledgement.received", order: acknowledgedOrder, purpose, ownership })
+  traceLprOrder({ context,
+     stage: "acknowledgement.received",
+     order: acknowledgedOrder,
+     purpose,
+     ownership })
   if (acknowledgedOrder.clientOrderId !== pendingOrder.clientOrderId) {
     return handleMismatchedAcknowledgement({
       context,
