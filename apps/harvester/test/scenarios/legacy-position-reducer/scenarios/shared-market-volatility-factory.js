@@ -42,10 +42,10 @@ function createSharedMarketVolatilityAuthority({ matrixRowId, subcaseId }) {
 }
 
 function createSharedMarketVolatilitySubcase({
-      subcaseId,
-      name,
-      test,
-    }) {
+  subcaseId,
+  name,
+  test,
+}) {
   return [{
     id: subcaseId,
     description: name,
@@ -124,6 +124,7 @@ function createSharedMarketVolatilityRecord({
 export function makeSharedMarketVolatilityScenario({
   id,
   subcaseId,
+  matrixRowId,
   name,
   testFile,
   testTitle,
