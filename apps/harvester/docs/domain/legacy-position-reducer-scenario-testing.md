@@ -3061,3 +3061,6 @@ The strict quality refactor is committed at `b296d2544e3bbd5cc6f8f786f3a27833141
 
 
 The next exact-head strict-ESLint run narrowed the remaining failures to two helper calls in scenario-record factories; both are now expanded to one property per line. No business behavior changed.
+
+
+Strict changed-file ESLint follow-up is committed at `7a5a5355b536afb23c2ba2cda04af1f0af80f174`; the exact-head checks are being rerun after the final two factory formatting corrections.
