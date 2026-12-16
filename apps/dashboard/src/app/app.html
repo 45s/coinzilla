@@ -78,7 +78,7 @@
     </header>
 
     @if (sectionNavigationItems().length > 0) {
-      <nav class="section-nav" [attr.aria-label]="activeSection() === 'brokers' ? 'Brokers navigation' : 'Bots navigation'">
+      <nav class="section-nav" [attr.aria-label]="'Bots navigation'">
         @for (item of sectionNavigationItems(); track item.label) {
           @if (item.enabled && item.page) {
             <button
@@ -99,7 +99,7 @@
     @if (secondaryNavigationItems().length > 0) {
       <nav
         class="context-subnav"
-        [attr.aria-label]="activePage() === 'fills' || activePage() === 'commissions' ? 'Broker history navigation' : 'Broker order navigation'"
+        [attr.aria-label]="activePage() === 'fills' || activePage() === 'commissions' ? 'History navigation' : 'Orders navigation'"
       >
         @for (item of secondaryNavigationItems(); track item.page) {
           <button
