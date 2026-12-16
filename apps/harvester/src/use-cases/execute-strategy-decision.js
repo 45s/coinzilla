@@ -317,55 +317,89 @@ async function createPendingOrderCandidates({ context, decision, marketMetadata 
   }))
 }
 
+function traceDurableSubmissionOutcome({
+  context,
+  stage,
+  order,
+  purpose,
+  ownership,
+  outcome,
+  result,
+  error,
+} = {}) {
+  traceLprOrder({
+    context,
+    stage,
+    order,
+    purpose,
+    ownership,
+    outcome,
+    ...(result === undefined ? {} : {
+      ok: result?.ok === true,
+      durable: result?.data?.durable === true,
+    }),
+    ...(error === undefined ? {} : {
+      error: {
+        name: error?.name,
+        code: error?.code,
+      },
+    }),
+  })
+}
+
+function resolveDurableSubmissionOutcomeResult({ result }) {
+  if (result?.ok === true && result.data?.durable === true) {
+    return result
+  }
+  return toResult({
+    errors: result?.errors?.length
+      ? result.errors
+      : [new Error("Durable order-submission outcome was not acknowledged")],
+  })
+}
+
 async function persistDurableSubmissionOutcome({ context, order, outcome, purpose, ownership } = {}) {
   if (!context.onDurableSubmissionOutcome) {
     return toResult({ data: { skipped: true } })
   }
   try {
-    traceLprOrder({ context,
-       stage: "durable_outcome.request",
-       order,
-       purpose,
-       ownership,
-       outcome })
+    traceDurableSubmissionOutcome({
+      context,
+      stage: "durable_outcome.request",
+      order,
+      purpose,
+      ownership,
+      outcome,
+    })
     const result = await context.onDurableSubmissionOutcome({
       order,
       outcome,
       purpose,
       ...getOwnershipMetadata({ ownership }),
     })
-    traceLprOrder({ context,
-       stage: "durable_outcome.response",
-       order,
-       purpose,
-       ownership,
-       outcome,
-       ok: result?.ok === true,
-       durable: result?.data?.durable === true })
-    if (result?.ok !== true || result.data?.durable !== true) {
-      return toResult({
-        errors: result?.errors?.length
-          ? result.errors
-          : [new Error("Durable order-submission outcome was not acknowledged")],
-      })
-    }
-    return result
+    traceDurableSubmissionOutcome({
+      context,
+      stage: "durable_outcome.response",
+      order,
+      purpose,
+      ownership,
+      outcome,
+      result,
+    })
+    return resolveDurableSubmissionOutcomeResult({ result })
   } catch (error) {
-    traceLprOrder({
+    traceDurableSubmissionOutcome({
       context,
       stage: "durable_outcome.error",
       order,
       purpose,
       ownership,
-      error: {
-        name: error?.name,
-        code: error?.code,
-      },
+      outcome,
+      error,
     })
     return toResult({ error })
   }
 }
-
 async function persistDurableSubmissionIntent({ context, candidate } = {}) {
   const { pendingOrder, purpose, ownership } = candidate
   try {
