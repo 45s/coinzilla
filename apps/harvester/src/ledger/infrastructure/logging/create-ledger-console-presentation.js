@@ -14,6 +14,12 @@ function summarizeLedgerAccountingFailure({ data, message } = {}) {
   if (typeof data.errorCode === "string") {
     details.code = data.errorCode.slice(0, 64)
   }
+  if (typeof data.execution?.id === "string") {
+    details.executionId = data.execution.id.slice(0, 64)
+  }
+  if (Number.isSafeInteger(data.execution?.executedAt) && data.execution.executedAt >= 0) {
+    details.executedAt = data.execution.executedAt
+  }
   if (typeof data.execution?.tradeId === "string") {
     details.trade = data.execution.tradeId.slice(0, 32)
   }
