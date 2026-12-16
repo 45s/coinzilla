@@ -112,8 +112,10 @@ function createEvaluator({
   sellDecision = createSellDecision(),
   buyDecision = createBuyDecision(),
   onSubmit = () => undefined,
+  logger,
 } = {}) {
   return createLegacyPositionReducerTransitionEvaluator({
+    logger,
     getSnapshot: async () => state,
     evaluateSellDecision: () => sellDecision,
     evaluateBuyDecision: () => buyDecision,
@@ -404,4 +406,48 @@ test("does not evaluate a first recovery SELL while STOP persistence is unverifi
     "The SELL policy must not run before the STOP fact is durably acknowledged.")
   assert.equal(submitted, false,
     "No order may be submitted while STOP persistence is unverified.")
+})
+
+
+test("emits transition input, snapshot, decision and submission warning traces only when enabled", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  const logger = {
+    warn: (event) => warnings.push(event),
+  }
+  try {
+    delete process.env.DEBUG_LPR_SELL_ORDER
+    const disabledEvaluate = createEvaluator({ logger })
+    await disabledEvaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+    assert.equal(warnings.length, 0,
+      "LPR diagnostic warnings must remain silent unless the explicit environment flag is enabled.")
+
+    process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+    const enabledEvaluate = createEvaluator({ logger })
+    await enabledEvaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE transition.start"),
+      "Enabled tracing must record the transition input boundary.")
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE snapshot.output"),
+      "Enabled tracing must record the authoritative snapshot and eligibility gates.")
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE sell_decision.output"),
+      "Enabled tracing must record the SELL policy output.")
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE submission.result"),
+      "Enabled tracing must record the submitter result.")
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
 })
