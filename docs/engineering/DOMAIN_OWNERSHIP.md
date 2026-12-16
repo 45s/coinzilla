@@ -5,7 +5,8 @@ Coinzilla is a monorepo with independently maintained application and package do
 | Domain | Owned path | Responsibility |
 | --- | --- | --- |
 | Harvester | `apps/harvester/` | Portfolio/position workflows, strategies, use cases and application composition |
-| Dashboard | `apps/dashboard/` | Angular web client, presentation state, typed API clients and dashboard documentation; no trading or persistence authority |\n| YouTube Manager | `apps/youtube-manager/` | Isolated Google OAuth and YouTube API integration, account-linking domain, integration persistence and service operations; no trading or Harvester ownership |
+| Dashboard | `apps/dashboard/` | Angular web client, presentation state, typed API clients and dashboard documentation; no trading or persistence authority |
+| YouTube Manager | `apps/youtube-manager/` | Isolated Google OAuth and YouTube API integration, account-linking domain, integration persistence and service operations; no trading or Harvester ownership |
 | Entities | `packages/entities/` | Exchange-neutral domain entities, identity, exact value contracts, lifecycle/value semantics |
 | Brokers | `packages/brokers/` | Broker contracts/adapters, exchange API integration, normalization, market/account/order I/O |
 | Indicators | `packages/indicators/` | Exchange-neutral technical-indicator calculations over normalized caller-supplied market data |
