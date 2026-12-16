@@ -96,7 +96,10 @@ function assertDurableUnresolvedSubmission({
 }
 
 async function handleUnresolvedSubmission({ onUnresolvedSubmission, logger, input }) {
-  traceUnresolvedSubmissionRequest({ logger, input })
+  traceUnresolvedSubmissionRequest({
+    logger,
+    input,
+  })
   const result = await persistUnresolvedSubmission({
     onUnresolvedSubmission,
     input,
@@ -111,7 +114,10 @@ async function handleUnresolvedSubmission({ onUnresolvedSubmission, logger, inpu
     durable: result?.data?.durable === true,
     errorCodes: result?.errors?.map((error) => error?.code ?? error?.name) ?? [],
   })
-  assertDurableUnresolvedSubmission({ result, input })
+  assertDurableUnresolvedSubmission({
+    result,
+    input,
+  })
 }
 
 function createUnresolvedSubmissionCallback({ onUnresolvedSubmission, logger } = {}) {

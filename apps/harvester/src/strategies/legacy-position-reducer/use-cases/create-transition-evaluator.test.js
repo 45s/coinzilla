@@ -470,11 +470,36 @@ test("does not emit LPR warning traces when tracing is disabled", async () => {
 
 test("reports invalid transition inputs and snapshots without submitting orders", async () => {
   const invalidInputs = [
-    { symbol: "", marketPrice, marketMetadata, pairConfig: { minProfit: "0" } },
-    { symbol: marketPrice.symbol, marketPrice: null, marketMetadata, pairConfig: { minProfit: "0" } },
-    { symbol: marketPrice.symbol, marketPrice: { ...marketPrice, price: "0" }, marketMetadata, pairConfig: { minProfit: "0" } },
-    { symbol: marketPrice.symbol, marketPrice, marketMetadata: {}, pairConfig: { minProfit: "0" } },
-    { symbol: marketPrice.symbol, marketPrice, marketMetadata, pairConfig: [] },
+    {
+      symbol: "",
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    },
+    {
+      symbol: marketPrice.symbol,
+      marketPrice: null,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    },
+    {
+      symbol: marketPrice.symbol,
+      marketPrice: { ...marketPrice, price: "0" },
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    },
+    {
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata: {},
+      pairConfig: { minProfit: "0" },
+    },
+    {
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: [],
+    },
   ]
   for (const input of invalidInputs) {
     let submitted = false
@@ -490,8 +515,14 @@ test("reports invalid transition inputs and snapshots without submitting orders"
 
   const invalidSnapshots = [
     null,
-    { ...snapshot, activeOrders: undefined },
-    { ...snapshot, strategyStopped: undefined },
+    {
+      ...snapshot,
+      activeOrders: undefined,
+    },
+    {
+      ...snapshot,
+      strategyStopped: undefined,
+    },
   ]
   for (const state of invalidSnapshots) {
     const evaluate = createEvaluator({ state })
@@ -536,7 +567,10 @@ test("fails closed when recovery inventory or normalized SELL price filters are 
 
 test("does not submit when authorization denies or returns an invalid result", async () => {
   for (const authorization of [
-    { ok: true, data: { allowed: false } },
+    {
+      ok: true,
+      data: { allowed: false },
+    },
     { unexpected: true },
   ]) {
     let submitCalls = 0
@@ -547,7 +581,10 @@ test("does not submit when authorization denies or returns an invalid result", a
       evaluateBuyDecision: () => createBuyDecision({ outcome: "WAIT" }),
       submitOrder: async () => {
         submitCalls += 1
-        return { ok: true, data: { submitted: true } }
+        return {
+          ok: true,
+          data: { submitted: true },
+        }
       },
     })
     const result = await evaluate({
@@ -571,7 +608,10 @@ test("reports incomplete policy actions and failed snapshot reads without placin
     getSnapshot: async () => snapshot,
     evaluateSellDecision: () => ({
       decision: { outcome: "SUBMIT" },
-      orderIntent: { side: "BUY", plan: {} },
+      orderIntent: {
+        side: "BUY",
+        plan: {},
+      },
     }),
     submitOrder: async () => {
       throw new Error("incomplete SELL intent must not be submitted")
