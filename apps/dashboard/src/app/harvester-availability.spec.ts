@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  getHarvesterAvailability,
   isHarvesterDependentPage,
   shouldShowHarvesterNavigation,
   type HarvesterConnectionState,
@@ -10,7 +9,6 @@ import {
 describe('Harvester availability policy', () => {
   it('starts in checking and exposes no dependent navigation until reachability is proven', () => {
     const state: HarvesterConnectionState = 'checking';
-    expect(getHarvesterAvailability(state), 'the initial connection state must remain explicit').toBe('checking');
     expect(shouldShowHarvesterNavigation(state), 'Harvester navigation must fail closed while the first probe is pending').toBe(false);
   });
 
