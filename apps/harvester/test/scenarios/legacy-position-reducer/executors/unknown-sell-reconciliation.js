@@ -30,7 +30,9 @@ function createUnknownSellFixture({ input }) {
   const state = {
     registry: {
       getOwnership: ({ clientOrderId }) =>
-        clientOrderId === input.clientOrderId ? ownership : undefined,
+        clientOrderId === input.clientOrderId || clientOrderId === "lpr-buy-1"
+          ? ownership
+          : undefined,
       getActiveOrders: ({ marketId }) => marketId === input.marketId ? [unknownSell] : [],
     },
     reconciledTerminalOrderClientIds: new Set(input.terminalReconciled === true
