@@ -11,12 +11,6 @@ export type HarvesterDependentPage =
   | 'commissions'
   | 'ledger';
 
-export function getHarvesterAvailability(
-  state: HarvesterConnectionState,
-): HarvesterConnectionState {
-  return state;
-}
-
 export function shouldShowHarvesterNavigation(state: HarvesterConnectionState): boolean {
   return state === 'available';
 }
