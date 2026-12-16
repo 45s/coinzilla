@@ -753,7 +753,7 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
   let shutdownInitialExitCode
   let shutdownStarted = false
   const shutdownState = new Map()
-  const retainProcessForShutdownRetry = () => {
+  const ensureShutdownProcessHold = () => {
     if (releaseShutdownProcessHold) {
       return
     }
@@ -770,6 +770,7 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
       shutdownStarted = true
       shutdownInitialExitCode = process.exitCode
     }
+    ensureShutdownProcessHold()
     shutdownPromise = runRuntimeShutdown({
       ...dependencies,
       shutdownState,
@@ -778,7 +779,7 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
       .then(({ runtimeStopped, shutdownComplete }) => {
         if (!runtimeStopped || !shutdownComplete) {
           shutdownFailureObserved = true
-          retainProcessForShutdownRetry()
+          ensureShutdownProcessHold()
           shutdownPromise = undefined
           return
         }
@@ -800,7 +801,7 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
         } catch {
           // The process must retain its runtime resources when shutdown is unproven.
         }
-        retainProcessForShutdownRetry()
+        ensureShutdownProcessHold()
         shutdownPromise = undefined
       })
     return shutdownPromise
