@@ -318,10 +318,6 @@
     padding: 0 14px;
   }
 
-  .breadcrumb {
-    font-size: 10px;
-  }
-
   .demo-pill {
     display: none;
   }
@@ -610,12 +606,6 @@
   font-size: 15px;
 }
 
-.breadcrumb {
-  flex: 0 0 auto;
-  margin-left: auto;
-  white-space: nowrap;
-}
-
 .topbar-actions {
   flex: 0 0 auto;
 }
@@ -637,11 +627,6 @@
 
   .brand {
     order: 1;
-  }
-
-  .breadcrumb {
-    order: 2;
-    margin-left: auto;
   }
 
   .topbar-actions {
@@ -677,13 +662,6 @@
   .topbar-actions .demo-pill,
   .avatar {
     display: none;
-  }
-
-  .breadcrumb {
-    order: 3;
-    flex-basis: 100%;
-    margin: 0;
-    padding: 3px 0;
   }
 
   .primary-nav {
