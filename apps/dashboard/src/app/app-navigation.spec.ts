@@ -7,79 +7,51 @@ import { describe, expect, it } from 'vitest';
 import { AppComponent } from './app';
 import { HarvesterAvailabilityService } from './harvester-availability.service';
 
+const providers = [
+  { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+  provideHttpClient(), provideHttpClientTesting(),
+];
+
 describe('workspace navigation shell', () => {
   it('exposes Markets, Orders, History and Ledger as first-level navigation without Brokers', async () => {
-    await TestBed.configureTestingModule({
-      imports: [AppComponent],
-      providers: [
-        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
-        provideHttpClient(), provideHttpClientTesting(),
-      ],
-    }).compileComponents();
-
+    await TestBed.configureTestingModule({ imports: [AppComponent], providers }).compileComponents();
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const primaryLabels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.trim());
-    expect(primaryLabels, 'Markets, Orders, History and Ledger must be directly accessible in the primary navigation.').toContain('Markets');
-    expect(primaryLabels, 'Orders must be promoted out of the removed Brokers section.').toContain('Orders');
-    expect(primaryLabels, 'History must be promoted out of the removed Brokers section.').toContain('History');
-    expect(primaryLabels, 'Ledger must be promoted out of the removed Brokers section.').toContain('Ledger');
-    expect(primaryLabels, 'The Brokers wrapper must no longer appear in the primary navigation.').not.toContain('Brokers');
+    for (const label of ['Markets', 'Orders', 'History', 'Ledger']) expect(primaryLabels).toContain(label);
+    expect(primaryLabels).not.toContain('Brokers');
+
     const marketsButton = Array.from(root.querySelectorAll('button.nav-item'))
       .find((button) => button.textContent?.includes('Markets')) as HTMLButtonElement;
     marketsButton.click();
     fixture.detectChanges();
-
-    const header = root.querySelector('.workspace-header');
-    const sectionNavigation = root.querySelector('.section-nav');
-    expect(header, 'The first-level navigation must remain inside the sticky workspace header.').not.toBeNull();
-    expect(sectionNavigation, 'Promoted pages must not render the removed Brokers section navigation.').toBeNull();
-    expect(
-      getComputedStyle(header as HTMLElement).position,
-      'The complete workspace header must remain sticky while the page content scrolls.',
-    ).toBe('sticky');
-
+    expect(root.querySelector('.workspace-header')).not.toBeNull();
+    expect(root.querySelector('.section-nav')).toBeNull();
+    expect(root.querySelector('.context-subnav')).toBeNull();
+    expect(getComputedStyle(root.querySelector('.workspace-header') as HTMLElement).position).toBe('sticky');
     fixture.destroy();
   });
-  it('keeps horizontal navigation strips from becoming nested vertical scroll containers', async () => {
-    await TestBed.configureTestingModule({
-      imports: [AppComponent],
-      providers: [
-        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
-        provideHttpClient(), provideHttpClientTesting(),
-      ],
-    }).compileComponents();
 
+  it('keeps Orders and History context tabs horizontal and accessible from primary navigation', async () => {
+    await TestBed.configureTestingModule({ imports: [AppComponent], providers }).compileComponents();
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const brokersButton = Array.from(root.querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('Brokers')) as HTMLButtonElement;
-    brokersButton.click();
+
+    const ordersButton = Array.from(root.querySelectorAll('button.nav-item'))
+      .find((button) => button.textContent?.includes('Orders')) as HTMLButtonElement;
+    ordersButton.click();
     fixture.detectChanges();
-    const historyButton = Array.from(root.querySelectorAll('button.section-nav-item'))
-      .find((button) => button.textContent?.trim() === 'History') as HTMLButtonElement;
+    expect(Array.from(root.querySelectorAll('.context-subnav-item')).map((button) => button.textContent?.trim()))
+      .toEqual(['Orders', 'Open Orders', 'Exchanges']);
+
+    const historyButton = Array.from(root.querySelectorAll('button.nav-item'))
+      .find((button) => button.textContent?.includes('History')) as HTMLButtonElement;
     historyButton.click();
     fixture.detectChanges();
-
-    const navigationStrips = [
-      root.querySelector('.primary-nav'),
-      root.querySelector('.section-nav'),
-      root.querySelector('.context-subnav'),
-    ].filter((element): element is HTMLElement => element !== null);
-
-    expect(navigationStrips).toHaveLength(3);
-    for (const strip of navigationStrips) {
-      expect(
-        getComputedStyle(strip).overflowY,
-        'Horizontal navigation must never create its own vertical scroll area.',
-      ).toBe('hidden');
-    }
-
-    const workspaceHeader = root.querySelector('.workspace-header') as HTMLElement;
-    expect(getComputedStyle(workspaceHeader).zIndex).toBe('20');
-    expect(getComputedStyle(workspaceHeader).pointerEvents).toBe('auto');
+    expect(Array.from(root.querySelectorAll('.context-subnav-item')).map((button) => button.textContent?.trim()))
+      .toEqual(['Fills', 'Commissions']);
 
     const commissionsButton = Array.from(root.querySelectorAll('button.context-subnav-item'))
       .find((button) => button.textContent?.trim() === 'Commissions') as HTMLButtonElement;
@@ -87,7 +59,30 @@ describe('workspace navigation shell', () => {
     fixture.detectChanges();
     expect(root.querySelector('.context-subnav-item.active')?.textContent?.trim()).toBe('Commissions');
 
+    const strips = [root.querySelector('.primary-nav'), root.querySelector('.section-nav'), root.querySelector('.context-subnav')]
+      .filter((element): element is HTMLElement => element !== null);
+    expect(strips).toHaveLength(2);
+    for (const strip of strips) expect(getComputedStyle(strip).overflowY).toBe('hidden');
+    const header = root.querySelector('.workspace-header') as HTMLElement;
+    expect(getComputedStyle(header).zIndex).toBe('20');
+    expect(getComputedStyle(header).pointerEvents).toBe('auto');
     fixture.destroy();
   });
 
+  it('hides all Harvester-dependent first-level destinations while the API is unavailable', async () => {
+    const unavailable = signal<'unavailable'>('unavailable');
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: unavailable } },
+        provideHttpClient(), provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    const labels = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
+      .map((button) => button.textContent?.trim());
+    expect(labels).toEqual(['◫Overview', '⑂GitHub']);
+    fixture.destroy();
+  });
 });
