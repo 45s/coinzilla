@@ -525,6 +525,8 @@ it("persists per-market progress and preserves the last successful synchronizati
   assert.equal(progress.status.lastPersistedOrderMarket, "DOGEUSDT")
   assert.equal(progress.status.lastPersistedTradeId, "trade-17")
   assert.equal(progress.status.lastExecutedAt, 1_800_000_000_000)
+  assert.equal(completed.lastPersistedOrderId, "order-12")
+  assert.equal(completed.lastPersistedOrderMarket, "DOGEUSDT")
   assert.equal(completed.lastSuccessfulSyncAt, completed.completedAt,
     "A successful run must advance the durable last-success timestamp.")
 })
