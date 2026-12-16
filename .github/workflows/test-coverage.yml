@@ -33,6 +33,7 @@ jobs:
           - package: "@coinzilla/journal"
           - package: "@coinzilla/notifiers"
           - package: "@coinzilla/utils"
+          - package: "@coinzilla/youtube-manager"
     runs-on: ubuntu-latest
     timeout-minutes: 20
 

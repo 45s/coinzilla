@@ -1,0 +1,19 @@
+{
+  "name": "@coinzilla/youtube-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Isolated YouTube Manager API service",
+  "engines": {
+    "node": ">=24"
+  },
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=src/config/resolve-server-config.js --test-coverage-include=src/infrastructure/http/create-youtube-manager-server.js --test-coverage-lines=90 --test-coverage-branches=85"
+  },
+  "dependencies": {
+    "@coinzilla/utils": "workspace:*"
+  }
+}

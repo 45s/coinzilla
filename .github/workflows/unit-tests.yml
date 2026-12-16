@@ -38,6 +38,7 @@ jobs:
           - "@coinzilla/event-bus"
           - "@coinzilla/journal"
           - "@coinzilla/notifiers"
+          - "@coinzilla/youtube-manager"
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
