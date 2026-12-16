@@ -77,7 +77,7 @@ test("every canonical business scenario has a sibling HSR execution or explicit 
     {
       name: "Legacy Position Reducer",
       directory: join(scenarioRoot, "legacy-position-reducer"),
-      expectedCount: 104,
+      expectedCount: 107,
     },
     {
       name: "Conservative",
@@ -108,7 +108,7 @@ test("every canonical business scenario has a sibling HSR execution or explicit 
     }
   }
 
-  assert.equal(legacyPositionReducerScenarioRegistry.length, 104)
+  assert.equal(legacyPositionReducerScenarioRegistry.length, 107)
   assert.equal(conservativeScenarioRegistry.length, 23)
 })
 
