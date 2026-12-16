@@ -17,10 +17,13 @@ const logSystem = ({ logger, message } = {}) => {
 }
 
 function createShutdownProcessHold({
-  setIntervalFn = setInterval,
+  setIntervalFn = ({ callback, intervalMs }) => setInterval(callback, intervalMs),
   clearIntervalFn = clearInterval,
 } = {}) {
-  const handle = setIntervalFn(() => {}, DEFAULT_SHUTDOWN_PROCESS_HOLD_INTERVAL_MS)
+  const handle = setIntervalFn({
+    callback: () => {},
+    intervalMs: DEFAULT_SHUTDOWN_PROCESS_HOLD_INTERVAL_MS,
+  })
   let released = false
   return () => {
     if (released) {
