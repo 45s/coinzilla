@@ -114,7 +114,7 @@ describe('AppComponent', () => {
 
     expect(renderedRoot.querySelector('.sidebar'), 'the dashboard must not reserve a fixed left sidebar for primary navigation').toBeNull();
     expect(renderedRoot.querySelector('.topbar .primary-nav'), 'primary workspace navigation must live in the horizontal top bar').not.toBeNull();
-    expect(renderedRoot.querySelector('.topbar .breadcrumb'), 'horizontal navigation must preserve the workspace breadcrumb').not.toBeNull();
+    expect(renderedRoot.querySelector('.topbar .breadcrumb'), 'the shared header must not show a redundant Workspace/page breadcrumb.').toBeNull();
     expect(renderedText, 'The dashboard shell must retain its product identity.').toContain('coinzilla');
     expect(renderedText, 'The primary navigation must retain Overview.').toContain('Overview');
     expect(renderedText, 'The dashboard shell must identify the Overview as a live Harvester view.').toContain('LIVE SYSTEM VIEW');
@@ -263,7 +263,7 @@ describe('AppComponent', () => {
 
     const request = TestBed.inject(HttpTestingController)
       .expectOne('https://api.github.com/repos/45s/coinzilla/pulls?state=open&per_page=100&page=1');
-    expect(root.querySelector('.topbar .breadcrumb')?.textContent).toContain('GitHub');
+    expect(root.querySelector('.topbar .breadcrumb'), 'the GitHub page must also omit the global Workspace/page breadcrumb.').toBeNull();
     expect(root.textContent).toContain('PUBLIC READ ONLY');
     expect(
       root.querySelector('.page-content')?.classList.contains('page-content-wide'),
