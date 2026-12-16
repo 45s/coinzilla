@@ -155,5 +155,5 @@ test("pauses and returns before later handlers for an unreconciled terminal LPR 
 
   assert.equal(result.ok, false)
   assert.equal(pauseInput.reason, "RS_TERMINAL_SELL_RECONCILIATION_MISSING")
-  assert.equal(result.stage, "RS_TERMINAL_SELL_RECONCILIATION")
+  assert.equal(result.failure.stage, "RS_TERMINAL_SELL_RECONCILIATION")
 })

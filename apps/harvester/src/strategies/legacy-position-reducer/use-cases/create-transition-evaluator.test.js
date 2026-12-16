@@ -575,6 +575,34 @@ test("fails closed when recovery inventory or normalized SELL price filters are 
     pairConfig: { minProfit: "0" },
   })
   assert.equal(invalidFilterResult.ok, false)
+
+  const missingRulesResult = await createEvaluator()({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata: {
+      ...marketMetadata,
+      tradingRules: undefined,
+    },
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(missingRulesResult.ok, false)
+
+  const zeroTickResult = await createEvaluator()({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata: {
+      ...marketMetadata,
+      tradingRules: {
+        constraints: [{
+          type: "PRICE_INCREMENT",
+          status: "SUPPORTED",
+          value: { amount: "0" },
+        }],
+      },
+    },
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(zeroTickResult.ok, false)
 })
 
 test("does not submit when authorization denies or returns an invalid result", async () => {

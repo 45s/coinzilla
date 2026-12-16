@@ -493,7 +493,7 @@ async function evaluateLegacyPositionReducerTransition(options) {
       input,
       getSnapshot: options.getSnapshot,
     })
-    return evaluateTransitionSnapshot({
+    return await evaluateTransitionSnapshot({
       ...options,
       ...transitionSnapshot,
     })
