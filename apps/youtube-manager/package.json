@@ -11,7 +11,7 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "test": "node --test",
-    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=src/config/resolve-server-config.js --test-coverage-include=src/infrastructure/http/create-youtube-manager-server.js --test-coverage-lines=90 --test-coverage-branches=85"
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=src/config/resolve-server-config.js --test-coverage-include=src/infrastructure/http/create-youtube-manager-server.js --test-coverage-include=src/infrastructure/persistence/youtube-manager-migrations.js --test-coverage-lines=90 --test-coverage-branches=85"
   },
   "dependencies": {
     "@coinzilla/db": "workspace:*",
