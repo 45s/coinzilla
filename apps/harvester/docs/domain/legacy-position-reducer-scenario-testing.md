@@ -3079,3 +3079,6 @@ The duplicate async modifier correction is committed at `a95d6272d2ecd5aad0d8d71
 
 
 The exact-head strict-quality report also identified 12 remaining object-property-newline errors in the extracted runtime scenario helper calls and four prefer-destructuring warnings in the new executors. All call objects now follow the repository line-break rule and the warnings have been corrected without changing scenario semantics.
+
+
+The object-property and prefer-destructuring corrections are committed at `c77b81d9cb06f6c354a1ef9ca363a667e88a44f6`; all strict-quality and targeted tests must be evaluated against the current PR head.
