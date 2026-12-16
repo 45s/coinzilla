@@ -74,6 +74,9 @@ function createFailureSnapshot({ error, symbol, state, fallbackStage }) {
     ...(typeof state.lastPersistedOrderId === "string" ? {
       lastPersistedOrderId: state.lastPersistedOrderId,
     } : {}),
+    ...(typeof state.lastPersistedOrderMarket === "string" ? {
+      lastPersistedOrderMarket: state.lastPersistedOrderMarket,
+    } : {}),
     ...(typeof state.lastPersistedTradeId === "string" ? {
       lastPersistedTradeId: state.lastPersistedTradeId,
     } : {}),
@@ -92,7 +95,6 @@ function resetCurrentMarketContext(state) {
   state.currentClientOrderId = null
   state.currentTradeId = null
   state.currentConflictDetails = null
-  state.lastPersistedOrderId = null
   state.lastPersistedTradeId = null
 }
 
@@ -177,6 +179,7 @@ function createInitialState({ onProgress } = {}) {
     currentTradeId: null,
     currentConflictDetails: null,
     lastPersistedOrderId: null,
+    lastPersistedOrderMarket: null,
     lastPersistedTradeId: null,
     failures: [],
     errors: [],
