@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">Coinzilla mascot logo</title>
+<desc id="desc">A bold friendly orange Godzilla head and claw gripping a golden coin, designed as a compact brand mark.</desc>
+<defs>
+  <linearGradient id="coin" x1="170" y1="115" x2="375" y2="390" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#FFE58A"/><stop offset="1" stop-color="#F5A623"/>
+  </linearGradient>
+  <linearGradient id="zilla" x1="80" y1="100" x2="340" y2="400" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#FF9A36"/><stop offset="1" stop-color="#F15A24"/>
+  </linearGradient>
+</defs>
+<!-- Coin: simple, high-contrast silhouette -->
+<circle cx="342" cy="286" r="139" fill="#142D4E"/>
+<circle cx="342" cy="278" r="126" fill="url(#coin)" stroke="#142D4E" stroke-width="15"/>
+<circle cx="342" cy="278" r="105" fill="none" stroke="#D98218" stroke-width="5"/>
+<path d="M342 211v134m-31-103c9-13 22-19 38-19 20 0 34 10 34 26 0 17-14 24-38 30-25 6-40 14-40 32 0 18 16 31 40 31 16 0 31-6 42-19" fill="none" stroke="#C87813" stroke-width="12" stroke-linecap="round"/>
+<!-- Godzilla head, with three unmistakable dorsal points -->
+<path d="M73 319 91 276 73 238 120 242 130 183 170 215 197 153 226 206c37-16 78-10 107 14 23 19 34 45 29 68-5 22-25 37-56 43-23 4-51 2-77-1-27-3-44 6-56 26l-21 34-79-71Z" fill="url(#zilla)" stroke="#142D4E" stroke-width="16" stroke-linejoin="round"/>
+<!-- Snout and cheek -->
+<path d="M205 239c30-26 75-31 105-12 15 10 23 23 19 35-4 13-19 19-42 18l-65-4c-17-1-28-9-27-19 1-7 4-12 10-18Z" fill="#FFB45C"/>
+<!-- Eye and smile: friendly, not fierce -->
+<ellipse cx="225" cy="239" rx="12" ry="15" fill="#FFF4D8" stroke="#142D4E" stroke-width="6"/>
+<ellipse cx="229" cy="241" rx="5" ry="8" fill="#142D4E"/>
+<circle cx="231" cy="236" r="2.8" fill="#FFF"/>
+<path d="M259 281c17 8 34 8 50 0" fill="none" stroke="#142D4E" stroke-width="7" stroke-linecap="round"/>
+<circle cx="311" cy="263" r="4" fill="#142D4E"/>
+<!-- Arm wraps under the coin; simple three-prong grip -->
+<path d="M128 337c37-25 76-23 106 2 22 18 36 43 42 73l-40 23c-8-27-22-44-43-49-17-4-34 2-52 17l-31-39Z" fill="#F47A2C" stroke="#142D4E" stroke-width="15" stroke-linejoin="round"/>
+<path d="M244 397c18-20 43-22 57-7 11 12 8 28-5 38-13 9-29 5-43-9l-14-14Z" fill="#FF9A36" stroke="#142D4E" stroke-width="11" stroke-linejoin="round"/>
+<path d="M269 426c17-15 39-14 49-1 8 11 5 24-7 31-12 7-25 3-37-9l-12-12Z" fill="#FF9A36" stroke="#142D4E" stroke-width="10" stroke-linejoin="round"/>
+<path d="M295 451c14-11 31-9 38 2 6 9 2 19-8 24-10 5-20 0-28-8l-10-11Z" fill="#FF9A36" stroke="#142D4E" stroke-width="9" stroke-linejoin="round"/>
+<!-- Three small cream claw tips -->
+<path d="m314 412 15-5-3 14-13 4Zm19 33 14-4-3 13-12 4Zm15 27 12-3-3 11-11 3Z" fill="#FFF0CE" stroke="#142D4E" stroke-width="4" stroke-linejoin="round"/>
+</svg>
