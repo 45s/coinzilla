@@ -196,7 +196,10 @@ function createRuntimeTransitionEvaluator({
         isStopping,
         hasBlockingOpenOrdersForSymbol,
       })
-      const diagnostic = createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot })
+      const diagnostic = createLegacyPositionReducerRuntimeSnapshotDiagnostic({
+        input,
+        snapshot,
+      })
       traceLprOrder({
         logger,
         event: {

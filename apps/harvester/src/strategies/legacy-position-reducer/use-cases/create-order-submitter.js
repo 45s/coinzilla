@@ -8,8 +8,10 @@ import { makeExecuteStrategyDecision } from "../../../use-cases/execute-strategy
 
 function traceLprOrder({ logger, stage, ...details } = {}) {
   if (process.env.DEBUG_LPR_SELL_ORDER === "enabled") {
-    logger?.warn?.({ message: `LPR_ORDER_TRACE reservation.${stage}`,
-       ...details })
+    logger?.warn?.({
+      message: `LPR_ORDER_TRACE reservation.${stage}`,
+      ...details,
+    })
   }
 }
 
@@ -155,20 +157,29 @@ async function reserveLegacyPositionReducerPendingOrder({
     ...input,
     purpose: input.purpose ?? input.ownership?.purpose ?? null,
   })
-  traceLprOrder({ logger,
-     stage: "cycle_reservation.request",
-     ...input })
+  traceLprOrder({
+    logger,
+    stage: "cycle_reservation.request",
+    symbol: input.symbol,
+    order: input.order,
+    ownership: input.ownership,
+    sellPlan: input.sellPlan,
+  })
   const reserved = await onSellReserved({
     order: input.order,
     ownership: input.ownership,
     sellPlan: input.sellPlan,
     durableIntent: true,
   })
-  traceLprOrder({ logger,
-     stage: "cycle_reservation.result",
-     ...input,
-     durable: reserved?.data?.durable === true,
-     ok: reserved?.ok === true })
+  traceLprOrder({
+    logger,
+    stage: "cycle_reservation.result",
+    symbol: input.symbol,
+    order: input.order,
+    ownership: input.ownership,
+    durable: reserved?.data?.durable === true,
+    ok: reserved?.ok === true,
+  })
   assertDurableLegacyPositionReducerSellReservation({
     reserved,
     input,
@@ -394,61 +405,105 @@ function createSubmissionHandlerResult({ result, lifecycleDecision }) {
   })
 }
 
-function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved, logger } = {}) {
-  return async ({ lifecycleDecision, action, marketMetadata } = {}) => {
-    traceLprOrder({
-      logger,
-      stage: "decision.received",
-      symbol: marketMetadata?.market?.symbol,
-      lifecycleDecision,
-      action,
+function traceSubmissionExecutionResult({ logger, marketMetadata, action, result }) {
+  traceLprOrder({
+    logger,
+    stage: "decision.execution_result",
+    symbol: marketMetadata?.market?.symbol,
+    action,
+    ok: result?.ok === true,
+    submittedOrders: result?.data?.submittedOrders?.length ?? 0,
+    deferred: result?.data?.deferred === true,
+  })
+}
+
+function traceSubmissionExecutionError({ logger, marketMetadata, action, error }) {
+  traceLprOrder({
+    logger,
+    stage: "decision.execution_error",
+    symbol: marketMetadata?.market?.symbol,
+    action,
+    error: { name: error?.name, code: error?.code },
+  })
+}
+
+async function executeLegacyPositionReducerSubmission({
+  execute,
+  onSellReserved,
+  logger,
+  action,
+  marketMetadata,
+  lifecycleDecision,
+}) {
+  const ownedAction = createSubmissionAction({
+    action,
+    marketMetadata,
+    onSellReserved,
+  })
+  traceLprOrder({
+    logger,
+    stage: "decision.authorized_for_execution",
+    symbol: marketMetadata?.market?.symbol,
+    action: ownedAction,
+  })
+  const result = await executeSubmissionAction({
+    execute,
+    action: ownedAction,
+    marketMetadata,
+  })
+  traceSubmissionExecutionResult({
+    logger,
+    marketMetadata,
+    action: ownedAction,
+    result,
+  })
+  return createSubmissionHandlerResult({ result, lifecycleDecision })
+}
+
+async function handleLegacyPositionReducerSubmission({
+  execute,
+  onSellReserved,
+  logger,
+  input,
+}) {
+  const { lifecycleDecision, action, marketMetadata } = input
+  traceLprOrder({
+    logger,
+    stage: "decision.received",
+    symbol: marketMetadata?.market?.symbol,
+    lifecycleDecision,
+    action,
+  })
+  if (lifecycleDecision?.outcome !== "SUBMIT") {
+    return toResult({
+      data: {
+        submitted: false,
+        decision: lifecycleDecision,
+      },
     })
-    if (lifecycleDecision?.outcome !== "SUBMIT") {
-      return toResult({
-        data: {
-          submitted: false,
-          decision: lifecycleDecision,
-        },
-      })
-    }
-    try {
-      const ownedAction = createSubmissionAction({
-        action,
-        marketMetadata,
-        onSellReserved,
-      })
-      traceLprOrder({
-        logger,
-        stage: "decision.authorized_for_execution",
-        symbol: marketMetadata?.market?.symbol,
-        action: ownedAction,
-      })
-      const result = await executeSubmissionAction({
-        execute,
-        action: ownedAction,
-        marketMetadata,
-      })
-      traceLprOrder({
-        logger,
-        stage: "decision.execution_result",
-        symbol: marketMetadata?.market?.symbol,
-        action: ownedAction,
-        ok: result?.ok === true,
-        submittedOrders: result?.data?.submittedOrders?.length ?? 0,
-        deferred: result?.data?.deferred === true,
-      })
-      return createSubmissionHandlerResult({ result, lifecycleDecision })
-    } catch (error) {
-      traceLprOrder({
-        logger,
-        stage: "decision.execution_error",
-        symbol: marketMetadata?.market?.symbol,
-        action,
-        error: { name: error?.name, code: error?.code },
-      })
-      return toResult({ error })
-    }
   }
+  try {
+    return await executeLegacyPositionReducerSubmission({
+      execute,
+      onSellReserved,
+      logger,
+      action,
+      marketMetadata,
+      lifecycleDecision,
+    })
+  } catch (error) {
+    traceSubmissionExecutionError({ logger, marketMetadata, action, error })
+    return toResult({ error })
+  }
+}
+
+function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved, logger } = {}) {
+  return async (input = {}) => handleLegacyPositionReducerSubmission({
+    execute,
+    onSellReserved,
+    logger,
+    input,
+  })
 }
 
 /**

@@ -330,7 +330,11 @@ async function evaluateLegacyPositionReducerBuyTransition({
     recoveryPosition: snapshot.recoveryPosition,
     marketPrice: input.marketPrice,
   })
-  const buyDecision = evaluateBuy({ evaluateBuyDecision, snapshot, input })
+  const buyDecision = evaluateBuy({
+    evaluateBuyDecision,
+    snapshot,
+    input,
+  })
   logger?.warn?.({
     message: "LPR_ORDER_TRACE buy_decision.output",
     symbol: input.symbol,
