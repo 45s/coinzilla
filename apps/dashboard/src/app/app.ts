@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 
 import {
   DASHBOARD_NAVIGATION_ITEMS,
+  getDashboardActiveLabel,
   getDashboardHistoryResource,
   getDashboardSecondaryNavigationItems,
   getDashboardSectionNavigationItems,
@@ -71,6 +72,10 @@ export class AppComponent {
   readonly theme = signal<DashboardTheme>('light');
   readonly activePage = signal<DashboardPage>('overview');
   readonly activeSection = signal<DashboardSection>('overview');
+  readonly activeLabel = computed(() => getDashboardActiveLabel({
+    section: this.activeSection(),
+    page: this.activePage(),
+  }));
   readonly historyResource = computed(() => getDashboardHistoryResource(this.activePage()));
 
   constructor() {
