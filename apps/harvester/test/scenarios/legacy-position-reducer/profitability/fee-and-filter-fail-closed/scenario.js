@@ -103,7 +103,7 @@ export const scenario = defineScenario({
   executionStatus: "EXECUTABLE",
   readinessReasons: Object.freeze([]),
   family: "RS-004",
-  name: "unknown fee assets, unvalued third-asset fees and unsupported exchange rules fail closed",
+  name: "unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
   priority: "P0",
   authority: [
     "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
@@ -117,6 +117,7 @@ export const scenario = defineScenario({
   ],
   covers: {
     rules: [
+      "RS_THIRD_ASSET_SELL_VALUATION_REQUIRES_APPROVED_SOURCE",
       "RS_SELL_REQUIRED_TRADING_RULES_METADATA_REQUIRED",
       "RS_SELL_SUPPORTED_EXCHANGE_FILTERS_MUST_PASS",
       "RS_MIXED_ALLOCATION_CONSERVATION",
@@ -142,8 +143,8 @@ export const scenario = defineScenario({
   }],
   then: Object.freeze({
     cases: Object.freeze([
-    createExpectedSellDecisionStopResult("Legacy Position Reducer fee policy validation failed: Unsupported Legacy Position Reducer SELL commission asset policy for venue kraken; configure sellFeeAsset as QUOTE, BASE or THIRD"),
-    createExpectedSellDecisionStopResult("Legacy Position Reducer SELL planning failed: Third-asset SELL commission policy requires a positive quote-valued fee reserve"),
+    createExpectedSellDecisionStopResult("Legacy Position Reducer fee policy validation failed: Unsupported Legacy Position Reducer SELL commission asset policy for venue kraken; configure sellFeeAsset as QUOTE or BASE"),
+    createExpectedSellDecisionStopResult("Legacy Position Reducer fee policy validation failed: Third-asset SELL commission valuation has no approved authoritative quote source; no SELL may be submitted"),
     createExpectedSellDecisionStopResult("Legacy Position Reducer exchange-filter validation failed: Required Legacy Position Reducer exchange filter is unavailable: PRICE_INCREMENT"),
     createExpectedSellDecisionStopResult("Exchange does not support required Legacy Position Reducer LIMIT SELL orders"),
     createExpectedSellDecisionStopResult("Legacy Position Reducer fee policy validation failed: makerPercent must be from 0 inclusive to 100 exclusive"),
@@ -158,51 +159,51 @@ export const scenario = defineScenario({
   subcases: [
     {
       id: "RS-004-018-A",
-      description: "unknown fee assets, unvalued third-asset fees and unsupported exchange rules fail closed",
+      description: "unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
       status: "TEST-MAPPED",
       test: {
         file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/fee-and-filter-fail-closed/execution.test.js",
-        title: "RS-004-018: unknown fee assets, unvalued third-asset fees and unsupported exchange rules fail closed",
+        title: "RS-004-018: unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
       },
       evidence: null,
     },
     {
       id: "RS-004-018-B",
-      description: "unknown fee assets, unvalued third-asset fees and unsupported exchange rules fail closed",
+      description: "unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
       status: "TEST-MAPPED",
       test: {
         file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/fee-and-filter-fail-closed/execution.test.js",
-        title: "RS-004-018: unknown fee assets, unvalued third-asset fees and unsupported exchange rules fail closed",
+        title: "RS-004-018: unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
       },
       evidence: null,
     },
     {
       id: "RS-004-018-C",
-      description: "unknown fee assets, unvalued third-asset fees and unsupported exchange rules fail closed",
+      description: "unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
       status: "TEST-MAPPED",
       test: {
         file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/fee-and-filter-fail-closed/execution.test.js",
-        title: "RS-004-018: unknown fee assets, unvalued third-asset fees and unsupported exchange rules fail closed",
+        title: "RS-004-018: unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
       },
       evidence: null,
     },
     {
       id: "RS-004-018-D",
-      description: "unknown fee assets, unvalued third-asset fees and unsupported exchange rules fail closed",
+      description: "unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
       status: "TEST-MAPPED",
       test: {
         file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/fee-and-filter-fail-closed/execution.test.js",
-        title: "RS-004-018: unknown fee assets, unvalued third-asset fees and unsupported exchange rules fail closed",
+        title: "RS-004-018: unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
       },
       evidence: null,
     },
     {
       id: "RS-004-018-E",
-      description: "unknown fee assets, unvalued third-asset fees and unsupported exchange rules fail closed",
+      description: "unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
       status: "TEST-MAPPED",
       test: {
         file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/fee-and-filter-fail-closed/execution.test.js",
-        title: "RS-004-018: unknown fee assets, unvalued third-asset fees and unsupported exchange rules fail closed",
+        title: "RS-004-018: unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
       },
       evidence: null,
     }
@@ -213,7 +214,7 @@ export const scenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/fee-and-filter-fail-closed/execution.test.js",
-    title: "RS-004-018: unknown fee assets, unvalued third-asset fees and unsupported exchange rules fail closed",
+    title: "RS-004-018: unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
   },
   status: "TEST-MAPPED",
   evidence: null,
