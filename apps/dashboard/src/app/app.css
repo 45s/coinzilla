@@ -206,22 +206,6 @@
   backdrop-filter: blur(16px);
 }
 
-.breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #8390a3;
-  font-size: 11px;
-}
-
-.breadcrumb strong {
-  color: #e2e8f1;
-  font-weight: 600;
-}
-
-.breadcrumb-separator {
-  color: #465266;
-}
 
 .topbar-actions {
   display: flex;
