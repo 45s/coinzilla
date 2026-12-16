@@ -69,7 +69,7 @@ function handleRequest({ request, response }) {
     return
   }
   const { url } = request
-  const pathname = new URL(url ?? "/", "http://localhost").pathname
+  const { pathname } = new URL(url ?? "/", "http://localhost")
   if (HEALTH_PATHS.has(pathname)) {
     handleHealthRequest({
       request,
