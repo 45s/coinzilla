@@ -2649,3 +2649,30 @@ test("RS-008-017-E: volatility cancellation cancels CG/RS owned BUYs but never S
   const sell = harness.engine.getOrders().find((order) => order.clientOrderId === "owned-cg-sell")
   assert.equal(sell.status, "OPEN", "The registered SELL must remain active after the protection transition.")
 })
+
+export async function executeSharedMarketVolatilityCancellationScenario() {
+  const orderRegistry = createVolatilityCancellationOrderRegistry()
+  const externalOrder = createExternalManualVolatilityOrder()
+  const harness = await createVolatilityCancellationHarness({
+    orderRegistry,
+    externalOrder,
+  })
+  const snapshot = createHighVolatilitySnapshot()
+  const workflow = createVolatilityCancellationWorkflow({
+    engine: harness.engine,
+    orderRegistry,
+    snapshot,
+  })
+  const result = await workflow.processVolatilitySnapshot({
+    symbol: "DOGEUSDT",
+    snapshot,
+  })
+  const sell = harness.engine.getOrders().find((order) =>
+    order.clientOrderId === "owned-cg-sell")
+  return {
+    ok: result.ok,
+    cancelledOrderIds: [...harness.cancelledOrderIds].sort(),
+    sellStillOpen: sell?.status === "OPEN",
+    externalOrderNotCancelled: !harness.cancelledOrderIds.includes(externalOrder.id),
+  }
+}
