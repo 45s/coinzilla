@@ -26,6 +26,8 @@ import { GitHubPullRequestsComponent } from './features/github-prs/page';
 import { ScenarioRunnerComponent } from './features/scenario-runner/page';
 import { LedgerComponent } from './features/ledger/page';
 import { createBrowserDashboardThemePort } from './platform/dashboard-theme';
+import { HarvesterAvailabilityService } from './harvester-availability.service';
+import { isHarvesterDependentPage, shouldShowHarvesterNavigation } from './harvester-availability';
 
 @Component({
   selector: 'app-root',
@@ -48,10 +50,17 @@ import { createBrowserDashboardThemePort } from './platform/dashboard-theme';
 })
 export class AppComponent {
   private readonly themePort = createBrowserDashboardThemePort(inject(DOCUMENT));
+  private readonly harvesterAvailability = inject(HarvesterAvailabilityService);
 
-  readonly navigationItems = DASHBOARD_NAVIGATION_ITEMS;
+  readonly navigationItems = computed(() => shouldShowHarvesterNavigation(this.harvesterAvailability.state())
+    ? DASHBOARD_NAVIGATION_ITEMS
+    : DASHBOARD_NAVIGATION_ITEMS.filter((item) => item.section === 'overview' || item.section === 'brokers' || item.section === 'github'));
+
   readonly sectionNavigationItems = computed(() =>
-    getDashboardSectionNavigationItems(this.activeSection()),
+    getDashboardSectionNavigationItems(
+      this.activeSection(),
+      shouldShowHarvesterNavigation(this.harvesterAvailability.state()),
+    ),
   );
   readonly secondaryNavigationItems = computed(() =>
     getDashboardSecondaryNavigationItems({
@@ -71,6 +80,13 @@ export class AppComponent {
   constructor() {
     this.theme.set(this.themePort.readSavedTheme());
     effect(() => this.themePort.apply(this.theme()));
+    effect(() => {
+      if (!shouldShowHarvesterNavigation(this.harvesterAvailability.state())
+        && isHarvesterDependentPage(this.activePage())) {
+        this.activeSection.set('overview');
+        this.activePage.set('overview');
+      }
+    });
   }
 
   setTheme(value: string): void {
@@ -85,6 +101,8 @@ export class AppComponent {
 
   selectSection(section: DashboardSection): void {
     const selection = selectDashboardSection(section);
+    if (isHarvesterDependentPage(selection.page)
+      && !shouldShowHarvesterNavigation(this.harvesterAvailability.state())) return;
     this.activeSection.set(selection.section);
     this.activePage.set(selection.page);
   }
@@ -98,6 +116,8 @@ export class AppComponent {
   }
 
   selectSubPage(page: DashboardPage): void {
+    if (isHarvesterDependentPage(page)
+      && !shouldShowHarvesterNavigation(this.harvesterAvailability.state())) return;
     this.activePage.set(page);
   }
 }
