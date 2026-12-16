@@ -568,10 +568,6 @@ tbody tr:hover { background: color-mix(in srgb, var(--accent-blue) 5%, var(--sur
   font-weight: 700;
 }
 
-/*
- * Keep these selectors more specific than the shared html[data-theme] td rule.
- * Otherwise the global neutral table-cell color masks all position metric colors.
- */
 .binance-positions td.metric-quantity,
 .ledger-table td.metric-quantity {
   color: var(--metric-quantity);
