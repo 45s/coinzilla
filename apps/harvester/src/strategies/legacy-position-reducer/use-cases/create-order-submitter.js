@@ -8,7 +8,8 @@ import { makeExecuteStrategyDecision } from "../../../use-cases/execute-strategy
 
 function traceLprOrder({ logger, stage, ...details } = {}) {
   if (process.env.DEBUG_LPR_SELL_ORDER === "enabled") {
-    logger?.warn?.({ message: `LPR_ORDER_TRACE reservation.${stage}`, ...details })
+    logger?.warn?.({ message: `LPR_ORDER_TRACE reservation.${stage}`,
+       ...details })
   }
 }
 
@@ -63,9 +64,15 @@ function createDurableSubmissionIntentCallbacks({ onDurableSubmissionIntent, log
   const precommittedByClientOrderId = new Map()
   return Object.freeze({
     persistBeforeSellReservation: async (input = {}) => {
-      traceLprOrder({ logger, stage: "intent.request", ...input })
+      traceLprOrder({ logger,
+         stage: "intent.request",
+         ...input })
       const result = await onDurableSubmissionIntent(input)
-      traceLprOrder({ logger, stage: "intent.result", ...input, durable: result?.data?.durable === true, ok: result?.ok === true })
+      traceLprOrder({ logger,
+         stage: "intent.result",
+         ...input,
+         durable: result?.data?.durable === true,
+         ok: result?.ok === true })
       if (result?.ok !== true || result.data?.durable !== true) {
         throw result?.errors?.[0] ??
           new LegacyPositionReducerTransitionError({
@@ -128,14 +135,20 @@ async function reserveLegacyPositionReducerPendingOrder({
     ...input,
     purpose: input.purpose ?? input.ownership?.purpose ?? null,
   })
-  traceLprOrder({ logger, stage: "cycle_reservation.request", ...input })
+  traceLprOrder({ logger,
+     stage: "cycle_reservation.request",
+     ...input })
   const reserved = await onSellReserved({
     order: input.order,
     ownership: input.ownership,
     sellPlan: input.sellPlan,
     durableIntent: true,
   })
-  traceLprOrder({ logger, stage: "cycle_reservation.result", ...input, durable: reserved?.data?.durable === true, ok: reserved?.ok === true })
+  traceLprOrder({ logger,
+     stage: "cycle_reservation.result",
+     ...input,
+     durable: reserved?.data?.durable === true,
+     ok: reserved?.ok === true })
   assertDurableLegacyPositionReducerSellReservation({
     reserved,
     input,
@@ -325,7 +338,11 @@ function createDefinedLegacyPositionReducerErrorContext({ clientOrderId, positio
 
 function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved, logger } = {}) {
   return async ({ lifecycleDecision, action, marketMetadata } = {}) => {
-    traceLprOrder({ logger, stage: "decision.received", symbol: marketMetadata?.market?.symbol, lifecycleDecision, action })
+    traceLprOrder({ logger,
+       stage: "decision.received",
+       symbol: marketMetadata?.market?.symbol,
+       lifecycleDecision,
+       action })
     try {
       if (lifecycleDecision?.outcome !== "SUBMIT") {
         return toResult({
@@ -350,14 +367,23 @@ function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved,
         })
       }
       const ownedAction = validateLegacyPositionReducerAction({ action })
-      traceLprOrder({ logger, stage: "decision.authorized_for_execution", symbol: marketMetadata?.market?.symbol, action: ownedAction })
+      traceLprOrder({ logger,
+         stage: "decision.authorized_for_execution",
+         symbol: marketMetadata?.market?.symbol,
+         action: ownedAction })
       const result = await execute({
         decision: {
           actions: [ownedAction],
         },
         marketMetadata,
       })
-      traceLprOrder({ logger, stage: "decision.execution_result", symbol: marketMetadata?.market?.symbol, action: ownedAction, ok: result?.ok === true, submittedOrders: result?.data?.submittedOrders?.length ?? 0, deferred: result?.data?.deferred === true })
+      traceLprOrder({ logger,
+         stage: "decision.execution_result",
+         symbol: marketMetadata?.market?.symbol,
+         action: ownedAction,
+         ok: result?.ok === true,
+         submittedOrders: result?.data?.submittedOrders?.length ?? 0,
+         deferred: result?.data?.deferred === true })
       if (!result.ok) {
         return result
       }
