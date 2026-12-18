@@ -138,12 +138,13 @@ function summarizeShutdownError(error, depth = 0) {
   }
 }
 
-function logShutdownDebug({ logger, diagnosticEvent, phase, status, startedAt, timeoutMs, pendingOperation, error, reason } = {}) {
+function logShutdownDebug({ logger, shutdownCorrelationId, diagnosticEvent, phase, status, startedAt, timeoutMs, pendingOperation, error, reason } = {}) {
   try {
     logger?.debug?.({
       message: "Harvester process shutdown diagnostic",
       diagnosticArea: "HARVESTER_PROCESS_SHUTDOWN",
       diagnosticEvent,
+      shutdownCorrelationId: shutdownCorrelationId ?? null,
       shutdownPhase: phase,
       phaseStatus: status,
       ...(startedAt === undefined ? {} : { durationMs: Math.max(0, Date.now() - startedAt) }),
