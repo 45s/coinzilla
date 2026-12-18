@@ -55,6 +55,8 @@ export const scenario = defineScenario({
     initialSubmissionRejected: true,
     initialRejectionHandled: true,
     initialRejectionReasonCode: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+    initialErrorMessage: "Filter failure: PERCENT_PRICE_BY_SIDE",
+    initialSubmittedActionSide: "SELL",
     initialRejectionOutcomePersisted: true,
     reservationReleasedAfterRejection: true,
     retryUsedNewClientOrderId: true,
