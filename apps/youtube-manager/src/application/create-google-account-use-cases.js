@@ -21,11 +21,11 @@ export function createGoogleAccountUseCases({
   }
 
   return Object.freeze({
-    async beginAuthorization({ ownerId }) {
-      if (typeof ownerId !== "string" || ownerId.trim() === "") {
+    async beginAuthorization({ ownerId, dashboardOrigin }) {
+      if (typeof ownerId !== "string" || ownerId.trim() === "" || typeof dashboardOrigin !== "string" || dashboardOrigin.trim() === "") {
         throw new YouTubeManagerOAuthError("UNAUTHENTICATED", "Authentication is required.")
       }
-      const transaction = await oauthTransactions.create({ ownerId, redirectUri })
+      const transaction = await oauthTransactions.create({ ownerId, redirectUri, dashboardOrigin })
       return Object.freeze({
         authorizationUrl: googleOAuth.createAuthorizationUrl(transaction),
       })
@@ -56,7 +56,7 @@ export function createGoogleAccountUseCases({
         scopes: tokens.scope,
         refreshToken: tokens.refreshToken,
       })
-      return Object.freeze({ accountId })
+      return Object.freeze({ accountId, dashboardOrigin: transaction.dashboardOrigin })
     },
 
     listAccounts({ ownerId }) {
