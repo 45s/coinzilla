@@ -6,7 +6,14 @@ const MAX_SHUTDOWN_DIAGNOSTIC_BLOCKERS = 10
 const MAX_SHUTDOWN_DIAGNOSTIC_ORDERS = 10
 const MAX_SHUTDOWN_DIAGNOSTIC_TEXT_LENGTH = 240
 
-function summarizeDiagnosticText(value, maxLength = MAX_SHUTDOWN_DIAGNOSTIC_TEXT_LENGTH) {
+function summarizeDiagnosticText(value) {
+  if (value === undefined || value === null) {
+    return undefined
+  }
+  return String(value).slice(0, MAX_SHUTDOWN_DIAGNOSTIC_TEXT_LENGTH)
+}
+
+function summarizeDiagnosticTextWithLimit({ value, maxLength } = {}) {
   if (value === undefined || value === null) {
     return undefined
   }
@@ -19,7 +26,7 @@ function summarizeDiagnosticBlocker(blocker) {
   }
   return {
     ...(blocker.code === undefined ? {} : {
-      code: summarizeDiagnosticText(blocker.code, 100),
+      code: summarizeDiagnosticTextWithLimit({ value: blocker.code, maxLength: 100 }),
     }),
     ...(blocker.message === undefined ? {} : {
       message: summarizeDiagnosticText(blocker.message),
@@ -33,15 +40,15 @@ function summarizeDiagnosticOrder(order) {
   }
   return {
     ...(order.clientOrderId === undefined ? {} : {
-      clientOrderId: summarizeDiagnosticText(order.clientOrderId, 100),
+      clientOrderId: summarizeDiagnosticTextWithLimit({ value: order.clientOrderId, maxLength: 100 }),
     }),
     ...(order.brokerOrderId === undefined ? {} : {
-      brokerOrderId: summarizeDiagnosticText(order.brokerOrderId, 100),
+      brokerOrderId: summarizeDiagnosticTextWithLimit({ value: order.brokerOrderId, maxLength: 100 }),
     }),
-    ...(order.side === undefined ? {} : { side: summarizeDiagnosticText(order.side, 20) }),
-    ...(order.status === undefined ? {} : { status: summarizeDiagnosticText(order.status, 40) }),
+    ...(order.side === undefined ? {} : { side: summarizeDiagnosticTextWithLimit({ value: order.side, maxLength: 20 }) }),
+    ...(order.status === undefined ? {} : { status: summarizeDiagnosticTextWithLimit({ value: order.status, maxLength: 40 }) }),
     ...(order.remainingQuantity === undefined ? {} : {
-      remainingQuantity: summarizeDiagnosticText(order.remainingQuantity, 80),
+      remainingQuantity: summarizeDiagnosticTextWithLimit({ value: order.remainingQuantity, maxLength: 80 }),
     }),
   }
 }
@@ -52,18 +59,18 @@ function summarizeDiagnosticMarket(market) {
   }
   const blockers = Array.isArray(market.blockers) ? market.blockers : []
   const pendingOrders = Array.isArray(market.pendingOrders) ? market.pendingOrders : []
-  const nestedError = market.nestedError
+  const { nestedError } = market
   return {
-    ...(market.symbol === undefined ? {} : { symbol: summarizeDiagnosticText(market.symbol, 40) }),
-    ...(market.status === undefined ? {} : { status: summarizeDiagnosticText(market.status, 40) }),
+    ...(market.symbol === undefined ? {} : { symbol: summarizeDiagnosticTextWithLimit({ value: market.symbol, maxLength: 40 }) }),
+    ...(market.status === undefined ? {} : { status: summarizeDiagnosticTextWithLimit({ value: market.status, maxLength: 40 }) }),
     ...(market.lastSuccessfulStep === undefined ? {} : {
-      lastSuccessfulStep: summarizeDiagnosticText(market.lastSuccessfulStep, 100),
+      lastSuccessfulStep: summarizeDiagnosticTextWithLimit({ value: market.lastSuccessfulStep, maxLength: 100 }),
     }),
     ...(market.currentOperation === undefined ? {} : {
-      currentOperation: summarizeDiagnosticText(market.currentOperation, 100),
+      currentOperation: summarizeDiagnosticTextWithLimit({ value: market.currentOperation, maxLength: 100 }),
     }),
     ...(market.operationStatus === undefined ? {} : {
-      operationStatus: summarizeDiagnosticText(market.operationStatus, 40),
+      operationStatus: summarizeDiagnosticTextWithLimit({ value: market.operationStatus, maxLength: 40 }),
     }),
     blockerCount: blockers.length,
     blockers: blockers.slice(0, MAX_SHUTDOWN_DIAGNOSTIC_BLOCKERS)
@@ -73,20 +80,8 @@ function summarizeDiagnosticMarket(market) {
     pendingOrders: pendingOrders.slice(0, MAX_SHUTDOWN_DIAGNOSTIC_ORDERS)
       .map(summarizeDiagnosticOrder),
     pendingOrdersTruncated: pendingOrders.length > MAX_SHUTDOWN_DIAGNOSTIC_ORDERS,
-    ...(nestedError && typeof nestedError === "object" ? {
-      nestedError: {
-        ...(nestedError.name === undefined ? {} : {
-          name: summarizeDiagnosticText(nestedError.name, 80),
-        }),
-        ...(nestedError.code === undefined ? {} : {
-          code: summarizeDiagnosticText(nestedError.code, 100),
-        }),
-        ...(nestedError.message === undefined ? {} : {
-          message: summarizeDiagnosticText(nestedError.message),
-        }),
-      },
-    } : nestedError === undefined ? {} : {
-      nestedError: summarizeDiagnosticText(nestedError),
+    ...(nestedError === undefined ? {} : {
+      nestedError: summarizeDiagnosticNestedError(nestedError),
     }),
   }
 }
@@ -98,12 +93,15 @@ function summarizeStrategySafetySnapshot(snapshot) {
   if (!snapshot || typeof snapshot !== "object") {
     return summarizeDiagnosticText(snapshot)
   }
-  const markets = Array.isArray(snapshot)
-    ? snapshot
-    : Array.isArray(snapshot.markets) ? snapshot.markets : undefined
+  let markets
+  if (Array.isArray(snapshot)) {
+    markets = snapshot
+  } else if (Array.isArray(snapshot.markets)) {
+    markets = snapshot.markets
+  }
   return {
     ...(!Array.isArray(snapshot) && snapshot.status !== undefined
-      ? { status: summarizeDiagnosticText(snapshot.status, 40) }
+      ? { status: summarizeDiagnosticTextWithLimit({ value: snapshot.status, maxLength: 40 }) }
       : {}),
     ...(!Array.isArray(snapshot) && Number.isFinite(snapshot.revision)
       ? { revision: snapshot.revision }
@@ -125,8 +123,8 @@ function summarizeDiagnosticNestedError(error) {
     return summarizeDiagnosticText(error)
   }
   return {
-    ...(error.name === undefined ? {} : { name: summarizeDiagnosticText(error.name, 80) }),
-    ...(error.code === undefined ? {} : { code: summarizeDiagnosticText(error.code, 100) }),
+    ...(error.name === undefined ? {} : { name: summarizeDiagnosticTextWithLimit({ value: error.name, maxLength: 80 }) }),
+    ...(error.code === undefined ? {} : { code: summarizeDiagnosticTextWithLimit({ value: error.code, maxLength: 100 }) }),
     ...(error.message === undefined ? {} : {
       message: summarizeDiagnosticText(error.message),
     }),
@@ -157,9 +155,9 @@ function createStrategyShutdownDiagnosticRecord({
       }),
       ...(timeoutMs === undefined ? {} : { timeoutMs }),
       ...(error ? {
-        failureCode: summarizeDiagnosticText(error.code, 100) ?? null,
-        failureName: summarizeDiagnosticText(error.name ?? "Error", 80),
-        failureStatus: summarizeDiagnosticText(error.status, 40) ?? null,
+        failureCode: summarizeDiagnosticTextWithLimit({ value: error.code, maxLength: 100 }) ?? null,
+        failureName: summarizeDiagnosticTextWithLimit({ value: error.name ?? "Error", maxLength: 80 }),
+        failureStatus: summarizeDiagnosticTextWithLimit({ value: error.status, maxLength: 40 }) ?? null,
         pendingOperation: error.pendingOperation === true,
         ...(Number.isFinite(error.elapsedMs)
           ? { operationElapsedMs: error.elapsedMs }
@@ -736,7 +734,10 @@ async function waitForParticipantWithDeadline(options = {}) {
     now,
   } = options
   const startedAt = now()
-  logParticipantWaitStarted({ ...options, startedAt })
+  logParticipantWaitStarted({
+    ...options,
+    startedAt,
+  })
   let signals
   try {
     if (signal?.aborted) {
