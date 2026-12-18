@@ -102,9 +102,16 @@ function resolveRoute(pathname) {
   }
 }
 
+function requestedSymbol(request) {
+  if (typeof request.url !== "string") {
+    return undefined
+  }
+  return new URL(request.url, "http://127.0.0.1").searchParams.get("symbol") ?? undefined
+}
+
 async function dispatchOperation({ request, response, operation, input, tradingConsole }) {
   if (operation === "workspace" && request.method === "GET") {
-    const result = await tradingConsole.getWorkspace()
+    const result = await tradingConsole.getWorkspace({ symbol: requestedSymbol(request) })
     send({
       response,
       status: result?.ok === true ? 200 : 503,
@@ -113,7 +120,7 @@ async function dispatchOperation({ request, response, operation, input, tradingC
     return
   }
   if (operation === "reconcile" && request.method === "POST") {
-    const result = await tradingConsole.reconcile()
+    const result = await tradingConsole.reconcile({ symbol: input?.symbol })
     send({
       response,
       status: result?.ok === true ? 200 : 409,
