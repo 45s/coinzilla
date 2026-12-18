@@ -15,7 +15,13 @@ function createBrokerReadMethods({ calls, setReconciled }) {
     getFuturesPositions: read("positions"),
     getFuturesPendingOrders: read("orders"),
     getFuturesPendingTpSlOrders: read("tpSlOrders"),
-    getExchangeMarkets: read("markets"),
+    getExchangeMarkets() {
+      calls.push("markets")
+      return {
+        ok: true,
+        data: [{ symbol: "XAGUSDT" }],
+      }
+    },
     getSymbolFilters: read("symbolFilters"),
     getPrices: read("prices"),
     getFuturesTradingSettings(input) {
