@@ -308,7 +308,7 @@ describe('AppComponent', () => {
       githubButton?.querySelector('svg.nav-icon-github'),
       'The GitHub destination must render a recognizable GitHub mark instead of a Unicode branch glyph.',
     ).not.toBeNull();
-    expect(labels).toEqual(['◫Overview', '◉Bots', '◈Markets', '⇄Orders', '◷History', '▤Ledger', 'GitHub', '▶Scenario Runner', 'YTYouTube Manager']);
+    expect(labels).toEqual(['◫Overview', '◉Bots', '◈Markets', '⇧Trading', '⇄Orders', '◷History', '▤Ledger', 'GitHub', '▶Scenario Runner', 'YTYouTube Manager']);
     expect(labels.some((label) => label?.includes('Brokers'))).toBe(false);
 
     const botsButton = Array.from(root.querySelectorAll('button.nav-item'))
