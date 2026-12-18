@@ -195,13 +195,19 @@ test("rejects invalid adapter configuration before constructing the broker", () 
   assert.throws(() => createBinanceBrokerAdapter(), /config must be an object/)
   assert.throws(
     () => createBinanceBrokerAdapter({
-      config: { ...config, apiSecret: "" },
+      config: {
+        ...config,
+        apiSecret: "",
+      },
     }),
     /apiSecret/,
   )
   assert.throws(
     () => createBinanceBrokerAdapter({
-      config: { ...config, tradingMode: "sandbox" },
+      config: {
+        ...config,
+        tradingMode: "sandbox",
+      },
     }),
     /tradingMode/,
   )
