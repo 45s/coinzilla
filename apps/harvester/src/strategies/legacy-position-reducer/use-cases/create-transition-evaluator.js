@@ -635,7 +635,10 @@ function traceTransitionError({ logger, input, error }) {
 async function evaluateLegacyPositionReducerTransition(options) {
   const { logger, input } = options
   try {
-    traceTransitionStart({ logger, input })
+    traceTransitionStart({
+      logger,
+      input,
+    })
     validateTransitionInput(input)
     const transitionSnapshot = await getAndTraceTransitionSnapshot({
       logger,
@@ -647,7 +650,11 @@ async function evaluateLegacyPositionReducerTransition(options) {
       ...transitionSnapshot,
     })
   } catch (error) {
-    traceTransitionError({ logger, input, error })
+    traceTransitionError({
+      logger,
+      input,
+      error,
+    })
     return toResult({ error })
   }
 }
