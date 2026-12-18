@@ -14,10 +14,15 @@ function createBrokerReadMethods({ calls, setReconciled }) {
     getBalances: read("balances"),
     getFuturesPositions: read("positions"),
     getFuturesPendingOrders({ limit = 10, skip = 0 } = {}) {
-      calls.push(["orders", { limit, skip }])
+      calls.push(["orders", limit, skip])
       return {
         ok: true,
-        data: { orders: [], total: 0, skip, limit },
+        data: {
+          orders: [],
+          total: 0,
+          skip,
+          limit,
+        },
       }
     },
     getFuturesPendingTpSlOrders: read("tpSlOrders"),
@@ -535,64 +540,65 @@ test("serializes concurrent order submissions so only one request can be in flig
 
 
 
-test("supports every currently tradable Futures market and scopes reads to the selected symbol", async () => {
-  const fixture = createBroker()
-  const marketReads = []
+function configureMultiMarketBroker({ fixture, marketReads }) {
   fixture.broker.getExchangeMarkets = async () => ({
     ok: true,
     data: [{ symbol: "XAGUSDT" }, { symbol: "BTCUSDT" }],
   })
   fixture.broker.getSymbolFilters = async ({ symbol }) => {
     marketReads.push(["filters", symbol])
-    return { ok: true, data: { symbol } }
+    return {
+      ok: true,
+      data: { symbol },
+    }
   }
   fixture.broker.getPrices = async ({ symbol }) => {
     marketReads.push(["prices", symbol])
-    return { ok: true, data: { symbol, price: "100" } }
+    return {
+      ok: true,
+      data: {
+        symbol,
+        price: "100",
+      },
+    }
   }
   fixture.broker.getFuturesPositions = async () => {
     marketReads.push(["positions"])
-    return { ok: true, data: [] }
+    return {
+      ok: true,
+      data: [],
+    }
   }
-  fixture.broker.getFuturesPendingOrders = async ({ limit, skip }) => {
-    marketReads.push(["orders", skip])
-    return { ok: true, data: { orders: [], total: 0, skip, limit } }
+  fixture.broker.getFuturesPendingOrders = async (query) => {
+    marketReads.push(["orders", query.skip])
+    return {
+      ok: true,
+      data: {
+        orders: [],
+        total: 0,
+        skip: query.skip,
+        limit: query.limit,
+      },
+    }
   }
-  fixture.broker.getFuturesPendingTpSlOrders = async ({ skip }) => {
-    marketReads.push(["tpSlOrders", skip])
-    return { ok: true, data: [] }
+  fixture.broker.getFuturesPendingTpSlOrders = async (query) => {
+    marketReads.push(["tpSlOrders", query.skip])
+    return {
+      ok: true,
+      data: [],
+    }
   }
-  fixture.broker.getFuturesTradingSettings = async ({ symbols }) => {
-    marketReads.push(["settings", symbols])
-    return { ok: true, data: [] }
+  fixture.broker.getFuturesTradingSettings = async (query) => {
+    marketReads.push(["settings", query.symbols])
+    return {
+      ok: true,
+      data: [],
+    }
   }
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
-    allowLiveOrderMutations: true,
-  })
+}
 
-  assert.equal(await console.start(), true, "The console must initialize from the exchange market catalog.")
-  const workspace = await console.getWorkspace({ symbol: "BTCUSDT" })
-  assert.equal(workspace.data.symbol, "BTCUSDT", "The workspace must honor the operator-selected Futures market.")
-  assert.deepEqual(
-    workspace.data.markets.data.map((market) => market.symbol),
-    ["XAGUSDT", "BTCUSDT"],
-    "The workspace must publish every currently tradable Futures market returned by the broker.",
-  )
-  assert.equal(
-    marketReads.some(([operation, symbol]) => operation === "filters" && symbol === "BTCUSDT"),
-    true,
-    "Symbol filters must be fetched for the selected market, not a hardcoded contract.",
-  )
-  assert.equal(
-    marketReads.some(([operation, symbol]) => operation === "prices" && symbol === "BTCUSDT"),
-    true,
-    "Ticker data must be fetched for the selected market.",
-  )
-
-  assert.equal((await console.reconcile({ symbol: "BTCUSDT" })).ok, true,
-    "Operator reconciliation must use the selected Futures market.")
-  const order = {
+function createMarketOrder() {
+  return {
     symbol: "BTCUSDT",
     side: "BUY",
     orderType: "MARKET",
@@ -601,36 +607,92 @@ test("supports every currently tradable Futures market and scopes reads to the s
     clientId: "manual-btc-1",
     reduceOnly: false,
   }
-  assert.equal((await console.placeOrder(order)).ok, true,
-    "An exchange-listed market other than the former XAGUSDT default must be orderable.")
+}
+
+test("supports exchange-discovered Futures markets for workspace and order entry", async () => {
+  const fixture = createBroker()
+  const marketReads = []
+  configureMultiMarketBroker({
+    fixture,
+    marketReads,
+  })
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
+
   assert.equal(
+    await console.start(),
+    true,
+    "The console must initialize from the exchange market catalog.",
+  )
+  const workspace = await console.getWorkspace({ symbol: "BTCUSDT" })
+  assert.equal(
+    workspace.data.symbol,
+    "BTCUSDT",
+    "The workspace must honor the operator-selected Futures market.",
+  )
+  assert.deepEqual(
+    workspace.data.markets.data.map((market) => market.symbol),
+    ["XAGUSDT", "BTCUSDT"],
+    "The workspace must publish every currently tradable Futures market returned by the broker.",
+  )
+  assert.ok(
+    marketReads.some(([operation, symbol]) => operation === "filters" && symbol === "BTCUSDT"),
+    "Symbol filters must be fetched for the selected market.",
+  )
+  assert.ok(
+    marketReads.some(([operation, symbol]) => operation === "prices" && symbol === "BTCUSDT"),
+    "Ticker data must be fetched for the selected market.",
+  )
+  assert.equal(
+    (await console.reconcile({ symbol: "BTCUSDT" })).ok,
+    true,
+    "The selected market must remain selected during account reconciliation.",
+  )
+  assert.equal(
+    (await console.placeOrder(createMarketOrder())).ok,
+    true,
+    "An exchange-listed market other than the former default must be orderable.",
+  )
+  assert.ok(
     fixture.calls.some((call) => Array.isArray(call)
       && call[0] === "createFuturesOrder"
       && call[1].symbol === "BTCUSDT"),
-    true,
-    "The selected market symbol must reach the broker order operation unchanged.",
+    "The selected symbol must reach the broker order operation unchanged.",
   )
   await console.close()
 })
-
 
 test("reconciliation exhausts bounded account-wide pending order and TP/SL pages", async () => {
   const fixture = createBroker()
   const orderSkips = []
   const tpSlSkips = []
-  fixture.broker.getFuturesPendingOrders = async ({ limit, skip }) => {
-    orderSkips.push(skip)
-    const orders = skip === 0
-      ? Array.from({ length: limit }, (_, index) => ({ orderId: String(index) }))
+  fixture.broker.getFuturesPendingOrders = async (query) => {
+    orderSkips.push(query.skip)
+    const orders = query.skip === 0
+      ? [...Array(query.limit).keys()].map((index) => ({
+        orderId: String(index),
+      }))
       : [{ orderId: "100" }]
-    return { ok: true, data: { orders, total: 101, skip, limit } }
-  }
-  fixture.broker.getFuturesPendingTpSlOrders = async ({ skip }) => {
-    tpSlSkips.push(skip)
     return {
       ok: true,
-      data: skip === 0
-        ? Array.from({ length: 100 }, (_, index) => ({ id: String(index) }))
+      data: {
+        orders,
+        total: 101,
+        skip: query.skip,
+        limit: query.limit,
+      },
+    }
+  }
+  fixture.broker.getFuturesPendingTpSlOrders = async (query) => {
+    tpSlSkips.push(query.skip)
+    return {
+      ok: true,
+      data: query.skip === 0
+        ? [...Array(100).keys()].map((index) => ({
+          id: String(index),
+        }))
         : [{ id: "100" }],
     }
   }
