@@ -1631,6 +1631,14 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     stopFactAppended: output.stopFactAppended,
     buyAdmissionBlocked: output.terminalSell?.buyAdmissionBlocked ?? output.buyAdmissionBlocked,
     sellAdmissionBlocked: output.terminalSell?.sellAdmissionBlocked ?? output.sellAdmissionBlocked,
+    initialSubmissionRejected: output.submissionRecovery?.initialSubmissionRejected,
+    initialRejectionHandled: output.submissionRecovery?.initialRejectionHandled,
+    initialRejectionReasonCode: output.submissionRecovery?.initialRejectionReasonCode,
+    reservationReleasedAfterRejection: output.submissionRecovery?.reservationReleasedAfterRejection,
+    retryUsedNewClientOrderId: output.submissionRecovery?.retryUsedNewClientOrderId,
+    retrySubmitted: output.submissionRecovery?.retrySubmitted,
+    retrySellPrice: output.submittedOrders.find(({ side }) => side === "SELL")?.price,
+    retrySellQuantity: output.submittedOrders.find(({ side }) => side === "SELL")?.quantity,
   }
 }
 
@@ -1710,6 +1718,77 @@ function createRuntimeScenarioBusinessState({ scenario, output, assertions }) {
     businessState[key] = businessFacts[key]
   }
   return Object.freeze(businessState)
+}
+
+function createDefiniteFilterRejectionRecoveryAssertions({ output, expected }) {
+  const recovery = output.submissionRecovery ?? {}
+  return [
+    createAssertion({
+      name: "the first SELL submission is a definite exchange-filter rejection",
+      actual: recovery.initialSubmissionRejected,
+      expected: expected.initialSubmissionRejected,
+    }),
+    createAssertion({
+      name: "the definite rejection is handled without entering unresolved STOP",
+      actual: recovery.initialRejectionHandled,
+      expected: expected.initialRejectionHandled,
+    }),
+    createAssertion({
+      name: "the normalized rejection reason is preserved",
+      actual: recovery.initialRejectionReasonCode,
+      expected: expected.initialRejectionReasonCode,
+    }),
+    createAssertion({
+      name: "the exact unacknowledged SELL reservation is released",
+      actual: recovery.reservationReleasedAfterRejection,
+      expected: expected.reservationReleasedAfterRejection,
+    }),
+    createAssertion({
+      name: "the later evaluation uses a fresh client order identity",
+      actual: recovery.retryUsedNewClientOrderId,
+      expected: expected.retryUsedNewClientOrderId,
+    }),
+    createAssertion({
+      name: "the later eligible evaluation submits the SELL",
+      actual: recovery.retrySubmitted,
+      expected: expected.retrySubmitted,
+    }),
+    createAssertion({
+      name: "the retried SELL preserves the independently calculated profitable price",
+      actual: output.submittedOrders.find(({ side }) => side === "SELL")?.price,
+      expected: expected.retrySellPrice,
+    }),
+    createAssertion({
+      name: "the retried SELL preserves the exact planned quantity",
+      actual: output.submittedOrders.find(({ side }) => side === "SELL")?.quantity,
+      expected: expected.retrySellQuantity,
+    }),
+    createAssertion({
+      name: "the retry creates exactly one acknowledged SELL",
+      actual: output.submittedOrders.filter(({ side }) => side === "SELL").length,
+      expected: expected.submittedOrderCount,
+    }),
+    createAssertion({
+      name: "the broker sees one rejected attempt and one fresh accepted attempt",
+      actual: output.brokerSubmissionCallCount,
+      expected: expected.brokerSubmissionCallCount,
+    }),
+    createAssertion({
+      name: "a definite pre-acceptance filter rejection does not latch account STOP",
+      actual: output.stopFactAppended,
+      expected: expected.stopFactAppended,
+    }),
+    createAssertion({
+      name: "BUY admission remains available because no STOP was required",
+      actual: output.buyAdmissionBlocked,
+      expected: expected.buyAdmissionBlocked,
+    }),
+    createAssertion({
+      name: "SELL admission remains available after the fresh SELL acknowledgement",
+      actual: output.sellAdmissionBlocked,
+      expected: expected.sellAdmissionBlocked,
+    }),
+  ]
 }
 
 function createRejectedSellAssertions({
@@ -2292,6 +2371,11 @@ function createRuntimeScenarioAssertions({ output, expected }) {
     })
   } else if (expected.submissionIntentPersistenceFailed === true) {
     assertions = createSubmissionIntentPersistenceFailureAssertions({
+      output,
+      expected,
+    })
+  } else if (expected.initialRejectionHandled === true) {
+    assertions = createDefiniteFilterRejectionRecoveryAssertions({
       output,
       expected,
     })
