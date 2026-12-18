@@ -197,6 +197,26 @@ describe("Trading Console application controller", () => {
     expect(fixture.api.getWorkspace).toHaveBeenCalledTimes(2)
   })
 
+
+  it("blocks order review when any account-wide snapshot is incomplete", async () => {
+    const fixture = createFixture({
+      workspace: {
+        ...workspace,
+        data: {
+          ...workspace.data,
+          errors: [{ name: "orders", message: "pending-order page unavailable" }],
+        },
+      },
+    })
+    await fixture.controller.refresh()
+    fixture.controller.setQuantity("1")
+    fixture.controller.reviewOrder()
+
+    expect(fixture.controller.canReviewOrder()).toBe(false)
+    expect(fixture.getState().confirm).toBe(false)
+    expect(fixture.api.placeOrder).not.toHaveBeenCalled()
+  })
+
   it("redacts credential-shaped errors from visible state and diagnostics", async () => {
     const fixture = createFixture({
       getWorkspace: vi.fn(async () => {
