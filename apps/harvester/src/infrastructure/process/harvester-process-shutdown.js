@@ -681,7 +681,7 @@ async function runProcessLockReleaseStep({
   clearTimeoutFn,
 }) {
   writeShutdownFallbackDiagnostic({ diagnosticEvent: "STEP_STARTED", phase: "PROCESS_LOCK_RELEASE", status: "STARTED" })
-  const result = await runRequiredShutdownStep({
+  const completed = await runRequiredShutdownStep({
     shutdownState,
     key: "process-lock-release",
     phase: "PROCESS_LOCK_RELEASE",
