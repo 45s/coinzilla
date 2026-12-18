@@ -5,7 +5,7 @@
  * @param {Map<string, import("node:child_process").ChildProcess>} options.children
  * @param {NodeJS.Process} [options.processRef]
  * @returns {{
- *   stopChildren: (exitCode?: number) => void,
+ *   stopChildren: (options?: { exitCode?: number, terminateChildren?: boolean }) => void,
  *   handleSignal: (signal: NodeJS.Signals) => void,
  *   handleChildExit: (options: { code: number|null, signal: NodeJS.Signals|null, stopOnSuccessfulExit?: boolean }) => void
  * }}
@@ -16,7 +16,7 @@ export function createAppProcessSupervisor({
 } = {}) {
   let stopping = false
 
-  function stopChildren(exitCode = 0, { terminateChildren = true } = {}) {
+  function stopChildren({ exitCode = 0, terminateChildren = true } = {}) {
     if (stopping) {
       if (processRef.exitCode === 130 && exitCode !== 0) {
         processRef.exitCode = exitCode
@@ -37,7 +37,8 @@ export function createAppProcessSupervisor({
   }
 
   function handleSignal(signal) {
-    stopChildren(signal === "SIGINT" ? 130 : 143, {
+    stopChildren({
+      exitCode: signal === "SIGINT" ? 130 : 143,
       terminateChildren: signal !== "SIGINT",
     })
   }
@@ -51,7 +52,7 @@ export function createAppProcessSupervisor({
       return
     }
     if (exitCode !== 0 || stopOnSuccessfulExit) {
-      stopChildren(exitCode)
+      stopChildren({ exitCode })
     }
   }
 
