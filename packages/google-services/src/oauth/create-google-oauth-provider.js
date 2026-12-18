@@ -30,6 +30,14 @@ function validateScopes({ scopes }) {
   return Object.freeze([...scopes])
 }
 
+function validateAuthorizationCode({ code }) {
+  const authorizationCode = requireString({ value: code, name: "Authorization code" })
+  if (authorizationCode.length > 4_096) {
+    throw new TypeError("The authorization code must not exceed 4096 characters.")
+  }
+  return authorizationCode
+}
+
 function validatePkceVerifier({ codeVerifier }) {
   const verifier = requireString({ value: codeVerifier, name: "PKCE verifier" })
   if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) {
@@ -185,7 +193,7 @@ export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri,
     async exchangeAuthorizationCode({ code, codeVerifier }) {
       return requestToken({
         parameters: {
-          code: requireString({ value: code, name: "Authorization code" }).slice(0, 4_096),
+          code: validateAuthorizationCode({ code }),
           code_verifier: validatePkceVerifier({ codeVerifier }),
           client_id: clientId,
           client_secret: clientSecret,
