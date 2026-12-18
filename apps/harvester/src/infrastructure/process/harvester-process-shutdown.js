@@ -1020,6 +1020,59 @@ function logProcessShutdownDiagnostic(dependencies, options) {
   })
 }
 
+function startRuntimeShutdownAttempt({ dependencies, shutdownState, processHold, state, reason } = {}) {
+  state.shutdownPromise = runRuntimeShutdown({
+    ...dependencies,
+    shutdownState,
+    reason,
+  })
+    .then(({ runtimeStopped, shutdownComplete }) => {
+      logProcessShutdownDiagnostic(dependencies, {
+        diagnosticEvent: "SHUTDOWN_ATTEMPT_SETTLED",
+        phase: "PROCESS_SHUTDOWN",
+        status: runtimeStopped && shutdownComplete ? "COMPLETED" : "FAILED",
+      })
+      if (!runtimeStopped || !shutdownComplete) {
+        state.shutdownFailureObserved = true
+        logProcessShutdownDiagnostic(dependencies, {
+          diagnosticEvent: "SHUTDOWN_RETRY_REQUIRED",
+          phase: "PROCESS_SHUTDOWN",
+          status: "PENDING",
+          pendingOperation: true,
+        })
+        processHold.ensureActive()
+        state.shutdownPromise = undefined
+        return
+      }
+      processHold.releaseAfterSuccessfulShutdown()
+      if (state.shutdownFailureObserved && process.exitCode === 1) {
+        process.exitCode = state.shutdownInitialExitCode
+      }
+      state.shutdownFailureObserved = false
+    })
+    .catch((error) => {
+      state.shutdownFailureObserved = true
+      logProcessShutdownDiagnostic(dependencies, {
+        diagnosticEvent: "SHUTDOWN_ATTEMPT_REJECTED",
+        phase: "PROCESS_SHUTDOWN",
+        status: "FAILED",
+        error,
+      })
+      process.exitCode = 1
+      try {
+        dependencies.logger?.error?.({
+          message: "Unexpected process shutdown failure; shutdown completion remains unconfirmed.",
+          error,
+        })
+      } catch {
+        // The process must retain its runtime resources when shutdown is unproven.
+      }
+      processHold.ensureActive()
+      state.shutdownPromise = undefined
+    })
+  return state.shutdownPromise
+}
+
 /**
  * Create an idempotent signal-shutdown handler for a started Harvester runtime.
  *
@@ -1027,75 +1080,45 @@ function logProcessShutdownDiagnostic(dependencies, options) {
  * @returns {(reason: string) => Promise<void>} Shared shutdown operation.
  */
 export function createRuntimeShutdownHandler(dependencies = {}) {
-  let shutdownPromise
-  let shutdownFailureObserved = false
-  let shutdownInitialExitCode
-  let shutdownStarted = false
+  const state = {
+    shutdownPromise: undefined,
+    shutdownFailureObserved: false,
+    shutdownInitialExitCode: undefined,
+    shutdownStarted: false,
+  }
   const shutdownState = new Map()
   const processHold = createShutdownProcessHoldController({ dependencies })
   return (reason) => {
-    logProcessShutdownDiagnostic(dependencies, { diagnosticEvent: "SIGNAL_RECEIVED",
+    logProcessShutdownDiagnostic(dependencies, {
+      diagnosticEvent: "SIGNAL_RECEIVED",
       phase: "PROCESS_SIGNAL",
       status: "STARTED",
-        reason })
-    if (shutdownPromise) {
-      logProcessShutdownDiagnostic(dependencies, { diagnosticEvent: "DUPLICATE_SIGNAL_JOINED",
-        phase: "PROCESS_SIGNAL",
-        status: "PENDING" })
-      return shutdownPromise
-    }
-    if (!shutdownStarted) {
-      shutdownStarted = true
-      shutdownInitialExitCode = process.exitCode
-    }
-    logProcessShutdownDiagnostic(dependencies, { diagnosticEvent: "SHUTDOWN_ATTEMPT_STARTED",
-      phase: "PROCESS_SHUTDOWN",
-      status: "STARTED" })
-    processHold.ensureActive()
-    shutdownPromise = runRuntimeShutdown({
-      ...dependencies,
-      shutdownState,
       reason,
     })
-      .then(({ runtimeStopped,
-        shutdownComplete }) => {
-        logProcessShutdownDiagnostic(dependencies, { diagnosticEvent: "SHUTDOWN_ATTEMPT_SETTLED",
-          phase: "PROCESS_SHUTDOWN",
-          status: runtimeStopped && shutdownComplete ? "COMPLETED" : "FAILED" })
-        if (!runtimeStopped || !shutdownComplete) {
-          shutdownFailureObserved = true
-          logProcessShutdownDiagnostic(dependencies, { diagnosticEvent: "SHUTDOWN_RETRY_REQUIRED",
-            phase: "PROCESS_SHUTDOWN",
-            status: "PENDING",
-            pendingOperation: true })
-          processHold.ensureActive()
-          shutdownPromise = undefined
-          return
-        }
-        processHold.releaseAfterSuccessfulShutdown()
-        if (shutdownFailureObserved && process.exitCode === 1) {
-          process.exitCode = shutdownInitialExitCode
-        }
-        shutdownFailureObserved = false
+    if (state.shutdownPromise) {
+      logProcessShutdownDiagnostic(dependencies, {
+        diagnosticEvent: "DUPLICATE_SIGNAL_JOINED",
+        phase: "PROCESS_SIGNAL",
+        status: "PENDING",
       })
-      .catch((error) => {
-        shutdownFailureObserved = true
-        logProcessShutdownDiagnostic(dependencies, { diagnosticEvent: "SHUTDOWN_ATTEMPT_REJECTED",
-          phase: "PROCESS_SHUTDOWN",
-          status: "FAILED",
-            error })
-        process.exitCode = 1
-        try {
-          dependencies.logger?.error?.({
-            message: "Unexpected process shutdown failure; shutdown completion remains unconfirmed.",
-            error,
-          })
-        } catch {
-          // The process must retain its runtime resources when shutdown is unproven.
-        }
-        processHold.ensureActive()
-        shutdownPromise = undefined
-      })
-    return shutdownPromise
+      return state.shutdownPromise
+    }
+    if (!state.shutdownStarted) {
+      state.shutdownStarted = true
+      state.shutdownInitialExitCode = process.exitCode
+    }
+    logProcessShutdownDiagnostic(dependencies, {
+      diagnosticEvent: "SHUTDOWN_ATTEMPT_STARTED",
+      phase: "PROCESS_SHUTDOWN",
+      status: "STARTED",
+    })
+    processHold.ensureActive()
+    return startRuntimeShutdownAttempt({
+      dependencies,
+      shutdownState,
+      processHold,
+      state,
+      reason,
+    })
   }
 }
