@@ -377,3 +377,41 @@ test("supports account-wide open-order reads without symbol options", async () =
   assert.equal(await broker.getOpenOrders(), result, "An omitted options object must still perform an account-wide open-order read.")
   assert.deepEqual(calls, [["getOpenOrders", {}]], "The underlying broker must receive an empty options object rather than an undefined argument.")
 })
+
+
+test("normalizes a thrown definite Binance price-band rejection without converting unknown outcomes", async () => {
+  const { client } = createClient()
+  const broker = createBinanceBrokerAdapter({ config, brokerFactory: () => client })
+  const filterRejection = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    { code: -1013 },
+  )
+  client.createOrder = async () => {
+    throw filterRejection
+  }
+
+  const rejected = await broker.placeOrder({
+    order: { symbol: "ARBUSDT", type: "LIMIT" },
+  })
+
+  assert.equal(rejected.ok, false,
+    "A thrown Binance -1013 filter rejection must be converted into a definite failed broker result.")
+  assert.equal(rejected.errors[0].code, "DEFINITE_EXCHANGE_FILTER_REJECTED",
+    "A thrown PERCENT_PRICE_BY_SIDE rejection must use the same classification as a returned filter error.")
+  assert.equal(rejected.errors[0].cause, filterRejection,
+    "The normalized rejection must preserve the original Binance exception as its cause.")
+
+  const unknownFilterError = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    { code: -1013, outcomeUnknown: true },
+  )
+  client.createOrder = async () => {
+    throw unknownFilterError
+  }
+
+  await assert.rejects(
+    () => broker.placeOrder({ order: { symbol: "ARBUSDT", type: "LIMIT" } }),
+    (error) => error === unknownFilterError,
+    "An explicitly unknown Binance submission outcome must remain unknown and must not be normalized as a definite rejection.",
+  )
+})
