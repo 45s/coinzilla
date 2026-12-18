@@ -7,7 +7,7 @@ function createFakes(overrides = {}) {
   const calls = { exchanges: [], identities: [], upserts: [], revoked: [], reauthorization: [], replacements: [] }
   const oauthTransactions = {
     async create(input) {
-      const transaction = { state: "state-value-012345678901234567890123", codeChallenge: "pkce-challenge" }
+      const transaction = { state: "state-value-012345678901234567890123", codeChallenge: "pkce-challenge", redirectUri: input.redirectUri, dashboardOrigin: input.dashboardOrigin }
       stateTransactions.set(transaction.state, { ownerId: input.ownerId, redirectUri: input.redirectUri, dashboardOrigin: input.dashboardOrigin, codeVerifier: "pkce-verifier" })
       return transaction
     },
