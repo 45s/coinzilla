@@ -792,7 +792,9 @@ async function handleBrokerPlacementException({ context, candidate, error } = {}
 }
 
 function findDefiniteFilterRejection({ errors, outcome } = {}) {
-  if (outcome !== "REJECTED") return undefined
+  if (outcome !== "REJECTED") {
+    return undefined
+  }
   return errors.find((error) =>
     error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
     error?.outcomeUnknown !== true)
