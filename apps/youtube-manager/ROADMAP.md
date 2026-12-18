@@ -13,12 +13,15 @@
 - [x] Unit tests, package coverage command and explicit CI matrix registration; SQLite schema and persistence tests are included.
 - [x] Persistent SQLite connection, checksummed application migrations, owner-scoped account/OAuth/draft/submission schema and database-backed readiness.
 - [x] Single-user local Dashboard pairing, stable installation owner, persistent opaque sessions, expiry/revocation, strict loopback origin/host policy, Fetch Metadata, credentialed allowlisted CORS and CSRF-protected logout.
-- [x] Versioned deployment-managed AES-256-GCM credential encryption, owner-bound refresh-token storage/rotation and encrypted PKCE state.\n- [x] Google OAuth authorization-code/PKCE, one-time state, offline refresh, identity verification through Google userinfo, multi-account listing, reconnect and revoke/disconnect API.\n- [ ] Comment draft APIs, explicit per-comment submission and durable outcome history.\n- [ ] Angular Dashboard YouTube Manager page and typed integration.
+- [x] Versioned deployment-managed AES-256-GCM credential encryption, owner-bound refresh-token storage/rotation and encrypted PKCE state.
+- [x] Google OAuth authorization-code/PKCE, one-time state, offline refresh, identity verification through Google userinfo, multi-account listing, reconnect and revoke/disconnect API.
+- [x] Owner-scoped draft APIs, explicit per-comment submission, durable idempotency/history and fail-closed unknown outcomes.
+- [x] YouTube Data API v3 single-comment insertion and Angular Dashboard YouTube Manager page with typed API integration.
 
 ## Implementation sequence
 
 1. **Server foundation — complete:** establish the independently runnable service, operational lifecycle, configuration, health contract and persistent schema. Keep Harvester and trading untouched.
-2. **Local identity and trust boundary — first slice delivered:** a one-time deployment-managed pairing secret establishes one stable installation owner; server-side sessions are hashed, expiring and revocable. Exact loopback origins, Host checks, Fetch Metadata and double-submit CSRF protect the local browser boundary. Remote/multi-user identity is not invented; account routes remain gated until this trust boundary receives a full security review.
+2. **Local identity and trust boundary — first slice delivered:** a one-time deployment-managed pairing secret establishes one stable installation owner; server-side sessions are hashed, expiring and revocable. Exact loopback origins, Host checks, Fetch Metadata and double-submit CSRF protect the local browser boundary. Remote/multi-user identity is not invented; all current data routes require this paired local session and owner scope.
 3. **Persistence and cryptography — core delivered:** AES-256-GCM envelopes, versioned deployment-managed keys, owner/account-bound associated data, refresh-token rotation, deletion and encrypted PKCE state. Finish backup/restore and operational key-rotation runbooks.
 4. **Google OAuth lifecycle — core delivered:** one-time state/PKCE, exact callback binding, offline access, multiple-account linking, verified userinfo identity, refresh, reconnect, revoke and invalid-grant handling. Finish external integration verification and production consent configuration.
 5. **YouTube API adapter — core delivered:** strict HTTPS video URL parsing, single top-level comment insertion, quota/error mapping, durable idempotency and unknown-outcome handling. Complete live Google integration verification.
