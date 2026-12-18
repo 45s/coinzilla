@@ -107,7 +107,7 @@ test("returns a controlled bad-request response for an invalid request target", 
       const socket = connect(port, "127.0.0.1")
       const chunks = []
       socket.on("connect", () => {
-        socket.write("GET //[ HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n")
+        socket.write("GET //[ HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
       })
       socket.on("data", (chunk) => chunks.push(chunk))
       socket.on("error", responsePromise.reject)
