@@ -167,3 +167,94 @@ test("exposes durable reservation lookups and remaining allocation through the p
     "The market projection must aggregate only the remaining owned legacy allocation.",
   )
 })
+
+
+function createRejectedSellReleaseFixture({
+  orderBrokerOrderId,
+  reservationBrokerOrderId,
+  cycleBrokerOrderId,
+  orderStatus = "PENDING",
+} = {}) {
+  const order = {
+    clientOrderId: "rs-sell-definite-rejection",
+    brokerOrderId: orderBrokerOrderId,
+    market: { id: "market:ZROUSDT" },
+    side: "SELL",
+    status: orderStatus,
+    executedQuantity: { amount: "0" },
+  }
+  const ownership = {
+    strategyId: "legacy-position-reducer",
+    positionId: "position-rejection",
+    cycleId: "cycle-rejection",
+  }
+  const reservation = {
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: reservationBrokerOrderId,
+    marketId: order.market.id,
+    positionId: ownership.positionId,
+    cycleId: ownership.cycleId,
+    sellPlan: {
+      quantity: "5",
+      recoverySellQuantity: "4",
+      legacySellQuantity: "1",
+      minProfit: "0.2",
+    },
+  }
+  const cycleState = {
+    status: "SELL_SUBMITTED",
+    cycleId: ownership.cycleId,
+    positionId: ownership.positionId,
+    sellOrderIdentity: {
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: cycleBrokerOrderId,
+    },
+  }
+  const state = {
+    legacyPositionReducerSellReservations: new Map([[ownership.cycleId, reservation]]),
+    legacyPositionReducerCycleStates: new Map([[order.market.id, cycleState]]),
+    orderRegistry: {
+      getOwnership: () => ownership,
+    },
+  }
+  return {
+    order,
+    ownership,
+    state,
+    operations: createLegacyPositionReducerSellReservationOperations({ state }),
+  }
+}
+
+test("does not release a rejected SELL reservation when acknowledgement identity exists or order is not pending", () => {
+  const invalidStates = [
+    {
+      orderBrokerOrderId: "broker-acknowledged-order",
+      label: "broker order ID on the registered order",
+    },
+    {
+      cycleBrokerOrderId: "broker-acknowledged-cycle",
+      label: "broker order ID on the cycle identity",
+    },
+    {
+      orderStatus: "OPEN",
+      label: "non-pending registered order status",
+    },
+  ]
+
+  for (const invalidState of invalidStates) {
+    const fixture = createRejectedSellReleaseFixture(invalidState)
+    assert.throws(
+      () => fixture.operations.releaseRejectedSellCycle({
+        order: fixture.order,
+        ownership: fixture.ownership,
+      }),
+      /cannot release an acknowledged or non-pending SELL order/i,
+      `A definite rejection must not release a reservation with ${invalidState.label}.`,
+    )
+    assert.equal(fixture.state.legacyPositionReducerSellReservations.size, 1,
+      `The exact SELL reservation must remain held when ${invalidState.label}.`)
+    assert.equal(fixture.state.legacyPositionReducerCycleStates.get(fixture.order.market.id).status,
+      "SELL_SUBMITTED",
+      `The cycle must remain submitted when ${invalidState.label}.`)
+  }
+})

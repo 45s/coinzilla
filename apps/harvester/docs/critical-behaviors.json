@@ -347,6 +347,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
           "name": "does not report a definite LPR SELL rejection as handled when exact cleanup is not acknowledged",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/sell-cycle-reservations.test.js",
+          "name": "does not release a rejected SELL reservation when acknowledgement identity exists or order is not pending",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -355,7 +360,8 @@
         "Refresh exchange filters only after a definite, known-outcome exchange-filter rejection; scope refresh to the rejected symbol and pause that market if refresh fails. Startup filters are reused without TTL polling.",
         "A broker-confirmed definite pre-acceptance SELL filter rejection is distinct from UNKNOWN: after durable REJECTED outcome and atomic exact-order/reservation cleanup, release only the matching unacknowledged LPR cycle reservation and return the cycle to ACCUMULATING; any later eligible evaluation must use a fresh clientOrderId.",
         "Release an LPR SELL reservation only after a single normalized, known-outcome exchange-filter rejection; multi-error, post-only, unknown and unclassified responses retain the original identity/reservation and follow STOP/reconciliation.",
-        "A definite LPR SELL filter rejection is handled only after the callback confirms both exact pending-order removal and exact reservation release; missing cleanup acknowledgement latches STOP and propagates failure."
+        "A definite LPR SELL filter rejection is handled only after the callback confirms both exact pending-order removal and exact reservation release; missing cleanup acknowledgement latches STOP and propagates failure.",
+        "Definite LPR SELL rejection cleanup requires a PENDING order with no brokerOrderId on the order, reservation, or cycle identity; acknowledgement evidence retains the reservation and follows STOP/reconciliation."
       ]
     },
     {
