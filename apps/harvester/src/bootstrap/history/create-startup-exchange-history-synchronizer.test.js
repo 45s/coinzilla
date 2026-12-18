@@ -81,7 +81,7 @@ test("skips history synchronization when recovery is disabled", async () => {
   assert.equal(calls, 0, "Disabled recovery must not invoke exchange history synchronization")
   assert.equal(
     fixture.logs.info[0].reason,
-    "RECOVERY_COMPONENT_DISABLED",
+    "PROCESS_RECOVERY_COMPONENT_DISABLED",
     "The disabled-recovery path must log its stable skip reason",
   )
 })
