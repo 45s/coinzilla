@@ -10,6 +10,7 @@ import { createGoogleOAuthProvider } from "./infrastructure/google/create-google
 import { createGoogleAccountUseCases } from "./application/create-google-account-use-cases.js"
 import { createOAuthTransactionRepository } from "./infrastructure/persistence/create-oauth-transaction-repository.js"
 import { createYoutubeAccountRepository } from "./infrastructure/persistence/create-youtube-account-repository.js"
+import { createAccountCredentialRepository } from "./infrastructure/persistence/create-account-credential-repository.js"
 import { createCommentDraftRepository } from "./infrastructure/persistence/create-comment-draft-repository.js"
 import { createCommentSubmissionRepository } from "./infrastructure/persistence/create-comment-submission-repository.js"
 import { createCommentSubmissionUseCases } from "./application/create-comment-submission-use-cases.js"
@@ -105,9 +106,33 @@ async function startServer() {
   const accountRepository = credentialCipher
     ? createYoutubeAccountRepository({ database, cipher: credentialCipher })
     : null
-  const googleAccountUseCases = config.googleOAuth && credentialCipher && accountRepository
+  const accountCredentialRepository = credentialCipher
+    ? createAccountCredentialRepository({ database, cipher: credentialCipher })
+    : null
+  const oauthTransactionRepository = credentialCipher
+    ? createOAuthTransactionRepository({ database, cipher: credentialCipher })
+    : null
+  if (credentialCipher && accountCredentialRepository && oauthTransactionRepository) {
+    await accountCredentialRepository.rotateRefreshTokens()
+    await oauthTransactionRepository.rotatePendingVerifiers()
+    await oauthTransactionRepository.deleteExpired()
+  } else {
+    database.prepare("DELETE FROM oauth_transactions WHERE expires_at <= ? OR consumed_at IS NOT NULL")
+      .run(new Date().toISOString())
+    const storedCredentials = database.prepare(
+      "SELECT COUNT(*) AS count FROM youtube_accounts WHERE refresh_token_ciphertext IS NOT NULL",
+    ).get().count
+    const activeOAuthTransactions = database.prepare(
+      "SELECT COUNT(*) AS count FROM oauth_transactions WHERE consumed_at IS NULL AND expires_at > ?",
+    ).get(new Date().toISOString()).count
+    if (storedCredentials > 0 || activeOAuthTransactions > 0) {
+      await database.close()
+      throw new Error("A deployment-managed credential key ring is required to read stored Google credentials.")
+    }
+  }
+  const googleAccountUseCases = config.googleOAuth && credentialCipher && accountRepository && oauthTransactionRepository
     ? createGoogleAccountUseCases({
-      oauthTransactions: createOAuthTransactionRepository({ database, cipher: credentialCipher }),
+      oauthTransactions: oauthTransactionRepository,
       googleOAuth: createGoogleOAuthProvider(config.googleOAuth),
       accounts: accountRepository,
       redirectUri: config.googleOAuth.redirectUri,
