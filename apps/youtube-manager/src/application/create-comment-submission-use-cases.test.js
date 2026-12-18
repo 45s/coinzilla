@@ -50,7 +50,9 @@ function createGoogleAccountsFake({ calls, overrides }) {
   return {
     async getAccessToken(input) {
       calls.token.push(input)
-      if (overrides.tokenError) throw overrides.tokenError
+      if (overrides.tokenError) {
+        throw overrides.tokenError
+      }
       return {
         accessToken: "ephemeral-access-token",
         expiresIn: 3600,
@@ -66,7 +68,9 @@ function createYoutubeApiFake({ calls, overrides }) {
   return {
     async insertTopLevelComment(input) {
       calls.submit.push(input)
-      if (overrides.apiError) throw overrides.apiError
+      if (overrides.apiError) {
+        throw overrides.apiError
+      }
       return {
         threadId: "thread-id",
         commentId: "comment-id",
@@ -78,9 +82,18 @@ function createYoutubeApiFake({ calls, overrides }) {
 function createFakes(overrides = {}) {
   const calls = createCallLedger()
   const dependencies = {
-    submissions: createSubmissionFake({ calls, overrides }),
-    googleAccounts: createGoogleAccountsFake({ calls, overrides }),
-    youtubeApi: createYoutubeApiFake({ calls, overrides }),
+    submissions: createSubmissionFake({
+      calls,
+      overrides,
+    }),
+    googleAccounts: createGoogleAccountsFake({
+      calls,
+      overrides,
+    }),
+    youtubeApi: createYoutubeApiFake({
+      calls,
+      overrides,
+    }),
   }
   return {
     calls,
