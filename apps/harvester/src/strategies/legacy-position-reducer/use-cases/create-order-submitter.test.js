@@ -1193,7 +1193,7 @@ test("does not report a definite LPR SELL rejection as handled when exact cleanu
   assert.equal(unresolved.length, 1, "The unconfirmed cleanup must be recorded as one unresolved submission.")
   assert.equal(unresolved[0].reason, "SUBMISSION_FAILURE_CLEANUP_FAILED", "The STOP diagnostic must identify the failed cleanup acknowledgement.")
   assert.equal(warnings.length, 0, "A failed cleanup must never be reported as a handled rejection warning.")
-  assert.ok(activeOrder)
+  assert.ok(activeOrder, "The original pending SELL must remain registered when cleanup is not acknowledged.")
   assert.equal(activeOrder.status, "PENDING", "The original pending order identity must remain intact when cleanup is unconfirmed.")
   assert.ok(workflow.getReservedSellCycleForMarket({ marketId: market.id }), "The original reservation must remain held when its release is not confirmed.")
 })
@@ -1236,7 +1236,8 @@ test("retains the LPR SELL reservation and latches STOP when definite-rejection 
   assert.equal(
     workflow.getReservedSellCycleForMarket({ marketId: market.id }).clientOrderId,
     "mismatched-client-order-id",
-  , "The mismatched reservation must not be removed.")
+    "The mismatched reservation must not be removed.",
+  )
   assert.equal(workflow.getCycleStateForMarket({ marketId: market.id }).status, "SELL_SUBMITTED", "The cycle must remain submitted when exact reservation cleanup fails.")
 })
 
