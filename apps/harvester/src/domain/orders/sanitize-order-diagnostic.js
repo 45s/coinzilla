@@ -183,20 +183,20 @@ function createCanonicalOrderDiagnostic({ order } = {}) {
 }
 
 function pickFields({ value, fields }) {
-  if (value instanceof CanonicalOrder) {
-    value = createCanonicalOrderDiagnostic({ order: value })
-  }
-  if (!isRecord(value)) {
+  const source = value instanceof CanonicalOrder
+    ? createCanonicalOrderDiagnostic({ order: value })
+    : value
+  if (!isRecord(source)) {
     return undefined
   }
   const result = {}
   for (const field of fields) {
-    if (!Object.hasOwn(value, field)) {
+    if (!Object.hasOwn(source, field)) {
       continue
     }
     const safe = safeScalar({
       key: field,
-      value: value[field],
+      value: source[field],
     })
     if (safe !== undefined) {
       result[field] = safe
@@ -307,8 +307,15 @@ function sanitizeSpecialEntry({ key, value }) {
 function sanitizeEntry({ key, value }) {
   if (key === "marketPrice") {
     return isRecord(value)
-      ? sanitizeObjectEntry({ key, value, fields: OBJECT_FIELDS.marketPrice })
-      : sanitizeScalarEntry({ key, value })
+      ? sanitizeObjectEntry({
+          key,
+          value,
+          fields: OBJECT_FIELDS.marketPrice,
+        })
+      : sanitizeScalarEntry({
+          key,
+          value,
+        })
   }
   if (SCALAR_FIELDS.has(key)) {
     return sanitizeScalarEntry({
