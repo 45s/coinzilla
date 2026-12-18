@@ -849,6 +849,7 @@ test("traces transition validation errors without changing the returned failure"
     const evaluate = createLegacyPositionReducerTransitionEvaluator({
       getSnapshot: async () => snapshot,
       logger: { warn: (event) => warnings.push(event) },
+      debugLprSellOrder: true,
     })
     const result = await evaluate({
       marketPrice,
