@@ -30,13 +30,13 @@ export function parseYoutubeVideoId(input) {
   }
   let candidate
   if (url.hostname.toLowerCase() === "youtu.be" || url.hostname.toLowerCase() === "www.youtu.be") {
-    candidate = url.pathname.split("/").filter(Boolean)[0]
+    [candidate] = url.pathname.split("/").filter(Boolean)
   } else if (url.pathname === "/watch") {
     candidate = url.searchParams.get("v")
   } else {
     const segments = url.pathname.split("/").filter(Boolean)
     if (segments.length === 2 && ["shorts", "live", "embed", "v"].includes(segments[0])) {
-      candidate = segments[1]
+      [, candidate] = segments
     }
   }
   if (typeof candidate !== "string" || !VIDEO_ID_PATTERN.test(candidate)) {
