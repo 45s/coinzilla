@@ -116,20 +116,20 @@ test("registers GC-aggressive as disabled and rejects early runtime enablement",
 
 test("accepts disabled process-restart recovery and rejects enabling the unfinished feature", () => {
   const config = createAppConfig()
-  config.strategies.CG_coinGrabber.settings.recovery = { enabled: false }
+  config.strategies.CG_coinGrabber.settings.processRecovery = { enabled: false }
   assert.equal(validateAppConfig(config), config)
 
-  config.strategies.CG_coinGrabber.settings.recovery.enabled = true
+  config.strategies.CG_coinGrabber.settings.processRecovery.enabled = true
   assert.throws(
     () => validateAppConfig(config),
     (error) => error instanceof ConfigValidationError &&
-      error.path === "strategies.CG_coinGrabber.settings.recovery.enabled",
+      error.path === "strategies.CG_coinGrabber.settings.processRecovery.enabled",
     "Process-restart recovery must remain disabled until its complete readiness and crash/restart gates are accepted.",
   )
 })
 
 test("composes raw CG strategy settings and resolves precision from the shared token registry", async () => {
-  assert.equal(appConfig.strategies.CG_coinGrabber.settings.recovery.enabled, false)
+  assert.equal(appConfig.strategies.CG_coinGrabber.settings.processRecovery.enabled, false)
   for (const pair of Object.values(appConfig.strategies.CG_coinGrabber.pairs)) {
     assert.equal(Object.hasOwn(pair, "pricePrecision"), false, "Operator strategy config must not duplicate exchange-derived price precision.")
     assert.equal(Object.hasOwn(pair, "quantityPrecision"), false, "Operator strategy config must not duplicate exchange-derived quantity precision.")
