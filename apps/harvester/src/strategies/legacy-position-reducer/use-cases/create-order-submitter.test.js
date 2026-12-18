@@ -1057,6 +1057,7 @@ function createDefiniteRejectedSellState({
     durableOutcomes: [],
     durableOutcomeCalls: [],
     filterRefreshCalls: [],
+    brokerErrors: [],
     stopLatched: false,
   }
   const rejection = Object.assign(
@@ -1066,10 +1067,11 @@ function createDefiniteRejectedSellState({
   const broker = {
     ...createBroker(),
     placeOrder: async ({ order }) => {
-      const ownership = workflow.getOrderRegistry().getOwnership({
-        clientOrderId: order.clientOrderId,
-      })
-      if (corruptReservation) {
+      try {
+        const ownership = workflow.getOrderRegistry().getOwnership({
+          clientOrderId: order.clientOrderId,
+        })
+        if (corruptReservation) {
         const reservation = sharedState.legacyPositionReducerSellReservations.get(ownership.cycleId)
         sharedState.legacyPositionReducerSellReservations.set(ownership.cycleId, {
           ...reservation,
@@ -1083,10 +1085,18 @@ function createDefiniteRejectedSellState({
           positionId: ownership.positionId,
         })
       }
-      rejection.context = { clientOrderId: order.clientOrderId }
-      return {
-        ok: false,
-        errors: [rejection],
+        rejection.context = { clientOrderId: order.clientOrderId }
+        return {
+          ok: false,
+          errors: [rejection],
+        }
+      } catch (error) {
+        telemetry.brokerErrors.push({
+          name: error?.name,
+          message: error?.message,
+          stack: error?.stack,
+        })
+        throw error
       }
     },
   }
@@ -1277,7 +1287,7 @@ test("retains the LPR SELL reservation and latches STOP when definite-rejection 
   const { durableOutcomes, unresolved, stopLatched } = fixture.telemetry
 
   assert.equal(result.ok, false, "A cycle-state mismatch must prevent definite rejection recovery.")
-  assert.deepEqual(durableOutcomes, ["REJECTED"], `The exchange rejection must remain durably recorded. Calls: ${JSON.stringify(fixture.telemetry.durableOutcomeCalls)}`)
+  assert.deepEqual(durableOutcomes, ["REJECTED"], `The exchange rejection must remain durably recorded. Calls: ${JSON.stringify(fixture.telemetry.durableOutcomeCalls)}; broker errors: ${JSON.stringify(fixture.telemetry.brokerErrors)}`)
   assert.equal(stopLatched, true, "A cycle-state mismatch must latch durable STOP.")
   assert.equal(unresolved.length, 1, "The mismatched cycle must be retained for reconciliation.")
   assert.equal(unresolved[0].reason, "SUBMISSION_FAILURE_CLEANUP_FAILED", "The unresolved reason must identify failed cycle cleanup.")
