@@ -221,7 +221,7 @@ function sanitizeEntry({ key, value }) {
   }
   if (key === "errorCodes") {
     const safe = sanitizeErrorCodes({ value })
-    return safe ? [key, safe] : undefined
+    return safe ? [[key, safe]] : []
   }
   if (key === "activeOrders") {
     const safe = sanitizeActiveOrders({ orders: value })
