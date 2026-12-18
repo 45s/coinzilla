@@ -428,7 +428,7 @@ async function assertDurableJournalShutdownOutput({ exit, output, lockPath, dire
     journalFileLine.slice("JOURNAL_FILE=".length),
     "utf8",
   )
-  assert.match(journalContents, /shutdown\\.accepted/, "The accepted pre-shutdown EventBus event must be present in the closed Journal file.")
+  assert.match(journalContents, /shutdown\.accepted/, "The accepted pre-shutdown EventBus event must be present in the closed Journal file.")
   assert.match(journalContents, /accepted-before-process-exit/, "The durable Journal record must preserve the accepted write identity.")
   assert.ok(
     outputLines.includes("COUNTS=1,1,1"),
