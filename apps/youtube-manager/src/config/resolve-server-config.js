@@ -62,7 +62,8 @@ function resolveDashboardOrigins(env) {
   if (!origins || origins.length === 0 || origins.some((origin) => {
     try {
       const url = new URL(origin)
-      return url.protocol !== "http:"
+      return origin !== url.origin
+        || url.protocol !== "http:"
         || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
         || url.username !== ""
         || url.password !== ""
