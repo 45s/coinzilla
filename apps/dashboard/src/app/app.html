@@ -15,6 +15,7 @@
           <button
             type="button"
             class="nav-item"
+            [attr.aria-label]="item.label"
             [class.active]="activeSection() === item.section"
             [attr.aria-current]="activeSection() === item.section ? 'page' : null"
             (click)="selectSection(item.section)"
