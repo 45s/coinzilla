@@ -21,8 +21,8 @@
 2. **Local identity and trust boundary — first slice delivered:** a one-time deployment-managed pairing secret establishes one stable installation owner; server-side sessions are hashed, expiring and revocable. Exact loopback origins, Host checks, Fetch Metadata and double-submit CSRF protect the local browser boundary. Remote/multi-user identity is not invented; account routes remain gated until this trust boundary receives a full security review.
 3. **Persistence and cryptography — core delivered:** AES-256-GCM envelopes, versioned deployment-managed keys, owner/account-bound associated data, refresh-token rotation, deletion and encrypted PKCE state. Finish backup/restore and operational key-rotation runbooks.
 4. **Google OAuth lifecycle — core delivered:** one-time state/PKCE, exact callback binding, offline access, multiple-account linking, verified userinfo identity, refresh, reconnect, revoke and invalid-grant handling. Finish external integration verification and production consent configuration.
-5. **YouTube API adapter:** implement video URL parsing, comment-thread insertion, quota/error mapping and duplicate-submission safeguards.
-6. **Dashboard integration:** add the YouTube Manager page, account selection, individually assigned drafts, explicit per-comment confirmation and outcome history.
+5. **YouTube API adapter — core delivered:** strict HTTPS video URL parsing, single top-level comment insertion, quota/error mapping, durable idempotency and unknown-outcome handling. Complete live Google integration verification.
+6. **Dashboard integration — core delivered:** account selection, individually assigned drafts, explicit per-comment confirmation, reauthorization/disconnect states and outcome history. Complete browser-to-service end-to-end verification.
 7. **Production hardening:** verify deployment TLS/ingress, monitoring and redaction, retention/deletion, Google consent-screen verification and YouTube policy requirements.
 
 ## Completion rules
