@@ -45,7 +45,12 @@ function readPngChunk({ png, offset }) {
     `PNG ${type} chunk must have a valid CRC so browsers can decode the mascot reliably.`,
   );
 
-  return { type, data, length, nextOffset };
+  return {
+    type,
+    data,
+    length,
+    nextOffset,
+  };
 }
 
 function readPngChunks({ png }) {
@@ -55,7 +60,10 @@ function readPngChunks({ png }) {
   let ended = false;
 
   while (offset < png.length) {
-    const chunk = readPngChunk({ png, offset });
+    const chunk = readPngChunk({
+      png,
+      offset,
+    });
     chunks.push(chunk);
 
     if (chunk.type === "IDAT") {
@@ -74,7 +82,10 @@ function readPngChunks({ png }) {
   assert.ok(ended, "The mascot PNG must contain a complete IEND chunk.");
   assert.equal(offset, png.length, "The mascot PNG must not contain truncated or trailing bytes.");
 
-  return { chunks, imageData };
+  return {
+    chunks,
+    imageData,
+  };
 }
 
 function readPngHeader({ chunks, imageData }) {
@@ -104,7 +115,11 @@ function readPngHeader({ chunks, imageData }) {
     "The mascot PNG palette must retain fully transparent background pixels.",
   );
 
-  return { width, height, paletteEntries: palette.length / 3 };
+  return {
+    width,
+    height,
+    paletteEntries: palette.length / 3,
+  };
 }
 
 function paethPredictor({ left, up, upperLeft }) {
@@ -138,7 +153,11 @@ function filterPredictor({ filter, left, up, upperLeft }) {
   }
 
   if (filter === 4) {
-    return paethPredictor({ left, up, upperLeft });
+    return paethPredictor({
+      left,
+      up,
+      upperLeft,
+    });
   }
 
   return 0;
@@ -151,7 +170,12 @@ function unfilterIndexedRow({ filter, filteredRow, previousRow, paletteEntries, 
     const left = column > 0 ? currentRow.at(column - 1) : 0;
     const up = previousRow.at(column);
     const upperLeft = column > 0 ? previousRow.at(column - 1) : 0;
-    const predictor = filterPredictor({ filter, left, up, upperLeft });
+    const predictor = filterPredictor({
+      filter,
+      left,
+      up,
+      upperLeft,
+    });
     currentRow[column] = (filteredRow.at(column) + predictor) & 0xff;
 
     assert.ok(
@@ -192,8 +216,13 @@ function decodePng({ mascot }) {
     "The local mascot asset must start with the complete PNG signature.",
   );
 
-  const { chunks, imageData } = readPngChunks({ png: mascot });
-  const { width, height, paletteEntries } = readPngHeader({ chunks, imageData });
+  const { chunks, imageData } = readPngChunks({
+    png: mascot,
+  });
+  const { width, height, paletteEntries } = readPngHeader({
+    chunks,
+    imageData,
+  });
   const decodedPixels = inflateSync(Buffer.concat(imageData));
   const expectedScanlineBytes = height * (1 + width);
 
@@ -203,9 +232,17 @@ function decodePng({ mascot }) {
     "The complete PNG image-data stream must decompress to every indexed-color scanline.",
   );
 
-  validateIndexedScanlines({ decodedPixels, width, height, paletteEntries });
+  validateIndexedScanlines({
+    decodedPixels,
+    width,
+    height,
+    paletteEntries,
+  });
 
-  return { width, height };
+  return {
+    width,
+    height,
+  };
 }
 
 describe("Dashboard header branding assets", () => {
