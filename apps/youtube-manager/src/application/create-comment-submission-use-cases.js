@@ -6,6 +6,36 @@ export class CommentSubmissionUseCaseError extends Error {
   }
 }
 
+async function submitWithAccessToken({ submissions, youtubeApi, input, started, accessToken }) {
+  const { ownerId } = input
+  try {
+    const result = await youtubeApi.insertTopLevelComment({
+      accessToken,
+      videoId: started.videoId,
+      commentText: started.commentText,
+    })
+    return submissions.complete({
+      ownerId,
+      submissionId: started.submission.id,
+      status: "succeeded",
+      youtubeCommentId: result.commentId,
+    })
+  } catch (error) {
+    if (error?.code === "reauthorization_required") {
+      await input.googleAccounts.markAccountReauthorizationRequired({
+        ownerId,
+        accountId: started.submission.accountId,
+      })
+    }
+    return submissions.complete({
+      ownerId,
+      submissionId: started.submission.id,
+      status: error?.outcome === "failed" ? "failed" : "unknown",
+      errorCode: typeof error?.code === "string" ? error.code : "youtube_outcome_unknown",
+    })
+  }
+}
+
 async function confirmAndSubmit({ submissions, googleAccounts, youtubeApi, input }) {
   const { ownerId, draftId, submissionKey, confirmed } = input
   if (confirmed !== true) {
@@ -25,7 +55,14 @@ submissionKey })
       ownerId,
       accountId: started.submission.accountId,
     })
-    accessToken = token.accessToken
+    const { accessToken } = token
+    return submitWithAccessToken({
+      submissions,
+      youtubeApi,
+      input: { ...input, googleAccounts },
+      started,
+      accessToken,
+    })
   } catch (error) {
     return submissions.complete({
       ownerId,

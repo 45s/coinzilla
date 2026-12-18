@@ -153,12 +153,18 @@ async function getValues({ fetchImpl, input }) {
       query: {},
     },
   })
-  return normalizeRead({ payload, range })
+  return normalizeRead({
+    payload,
+    range,
+  })
 }
 
 async function updateValues({ fetchImpl, input }) {
   const { accessToken, spreadsheetId, range, values, valueInputOption = "USER_ENTERED" } = input
-  requireString({ value: valueInputOption, name: "Google Sheets value input option" })
+  requireString({
+    value: valueInputOption,
+    name: "Google Sheets value input option",
+  })
   const payload = await requestGoogleSheets({
     fetchImpl,
     input: {
@@ -168,10 +174,14 @@ async function updateValues({ fetchImpl, input }) {
       method: "PUT",
       action: "update",
       values,
-      query: { valueInputOption },
+      query: {
+        valueInputOption,
+      },
     },
   })
-  return normalizeMutation({ payload })
+  return normalizeMutation({
+    payload,
+  })
 }
 
 async function appendValues({ fetchImpl, input }) {
@@ -184,7 +194,10 @@ async function appendValues({ fetchImpl, input }) {
     insertDataOption = "INSERT_ROWS",
   } = input
   requireString({ value: valueInputOption, name: "Google Sheets value input option" })
-  requireString({ value: insertDataOption, name: "Google Sheets insert data option" })
+  requireString({
+    value: insertDataOption,
+    name: "Google Sheets insert data option",
+  })
   const payload = await requestGoogleSheets({
     fetchImpl,
     input: {
@@ -200,7 +213,9 @@ async function appendValues({ fetchImpl, input }) {
       },
     },
   })
-  return normalizeAppend({ payload })
+  return normalizeAppend({
+    payload,
+  })
 }
 
 /**
@@ -214,8 +229,17 @@ export function createGoogleSheetsClient({ fetchImpl = fetch } = {}) {
     throw new TypeError("fetchImpl must be a function.")
   }
   return Object.freeze({
-    getValues: (input) => getValues({ fetchImpl, input }),
-    updateValues: (input) => updateValues({ fetchImpl, input }),
-    appendValues: (input) => appendValues({ fetchImpl, input }),
+    getValues: (input) => getValues({
+      fetchImpl,
+      input,
+    }),
+    updateValues: (input) => updateValues({
+      fetchImpl,
+      input,
+    }),
+    appendValues: (input) => appendValues({
+      fetchImpl,
+      input,
+    }),
   })
 }
