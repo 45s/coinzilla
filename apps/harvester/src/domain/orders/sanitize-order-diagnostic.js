@@ -229,7 +229,7 @@ function sanitizeEntry({ key, value }) {
   }
   if (key === "planInputSummary") {
     const safe = pickFields({ value, fields: OBJECT_FIELDS.planInput })
-    return safe ? [key, safe] : undefined
+    return safe ? [[key, safe]] : []
   }
   return []
 }
