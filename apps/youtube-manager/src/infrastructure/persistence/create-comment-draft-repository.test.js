@@ -139,6 +139,6 @@ test("cancels drafts only for their owner and refuses edits after cancellation",
       accountId,
       videoUrl: VIDEO_URL,
       body: "changed",
-    }), /cannot be edited/)
+    }), /no longer be edited/)
   })
 })
