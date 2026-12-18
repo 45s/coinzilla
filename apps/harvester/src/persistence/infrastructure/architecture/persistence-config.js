@@ -54,7 +54,10 @@ function resolveComponentEnabled({ components, componentName, profile } = {}) {
   if (components === null || typeof components !== "object" || Array.isArray(components)) {
     throw new PersistenceConfigurationError(
       "Persistence components must be an object.",
-      { code: "HARVESTER_PERSISTENCE_COMPONENTS_INVALID", profile },
+      {
+        code: "HARVESTER_PERSISTENCE_COMPONENTS_INVALID",
+        profile,
+      },
     )
   }
   const component = components[componentName]
@@ -64,7 +67,10 @@ function resolveComponentEnabled({ components, componentName, profile } = {}) {
   if (component === null || typeof component !== "object" || Array.isArray(component)) {
     throw new PersistenceConfigurationError(
       `components.${componentName} must be an object.`,
-      { code: "HARVESTER_PERSISTENCE_COMPONENT_INVALID", profile },
+      {
+        code: "HARVESTER_PERSISTENCE_COMPONENT_INVALID",
+        profile,
+      },
     )
   }
   if (component.enabled === undefined) {
@@ -73,7 +79,10 @@ function resolveComponentEnabled({ components, componentName, profile } = {}) {
   if (typeof component.enabled !== "boolean") {
     throw new PersistenceConfigurationError(
       `components.${componentName}.enabled must be a boolean.`,
-      { code: "HARVESTER_PERSISTENCE_COMPONENT_BOOLEAN_INVALID", profile },
+      {
+        code: "HARVESTER_PERSISTENCE_COMPONENT_BOOLEAN_INVALID",
+        profile,
+      },
     )
   }
   return component.enabled
