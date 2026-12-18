@@ -521,3 +521,82 @@ test("serializes concurrent order submissions so only one request can be in flig
   await console.close()
 })
 
+
+
+test("supports every currently tradable Futures market and scopes reads to the selected symbol", async () => {
+  const fixture = createBroker()
+  const marketReads = []
+  fixture.broker.getExchangeMarkets = async () => ({
+    ok: true,
+    data: [{ symbol: "XAGUSDT" }, { symbol: "BTCUSDT" }],
+  })
+  fixture.broker.getSymbolFilters = async ({ symbol }) => {
+    marketReads.push(["filters", symbol])
+    return { ok: true, data: { symbol } }
+  }
+  fixture.broker.getPrices = async ({ symbol }) => {
+    marketReads.push(["prices", symbol])
+    return { ok: true, data: { symbol, price: "100" } }
+  })
+  fixture.broker.getFuturesPositions = async ({ symbol }) => {
+    marketReads.push(["positions", symbol])
+    return { ok: true, data: [] }
+  }
+  fixture.broker.getFuturesPendingOrders = async ({ symbol }) => {
+    marketReads.push(["orders", symbol])
+    return { ok: true, data: [] }
+  }
+  fixture.broker.getFuturesPendingTpSlOrders = async ({ symbol }) => {
+    marketReads.push(["tpSlOrders", symbol])
+    return { ok: true, data: [] }
+  }
+  fixture.broker.getFuturesTradingSettings = async ({ symbols }) => {
+    marketReads.push(["settings", symbols])
+    return { ok: true, data: [] }
+  }
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
+
+  assert.equal(await console.start(), true, "The console must initialize from the exchange market catalog.")
+  const workspace = await console.getWorkspace({ symbol: "BTCUSDT" })
+  assert.equal(workspace.data.symbol, "BTCUSDT", "The workspace must honor the operator-selected Futures market.")
+  assert.deepEqual(
+    workspace.data.markets.data.map((market) => market.symbol),
+    ["XAGUSDT", "BTCUSDT"],
+    "The workspace must publish every currently tradable Futures market returned by the broker.",
+  )
+  assert.equal(
+    marketReads.some(([operation, symbol]) => operation === "filters" && symbol === "BTCUSDT"),
+    true,
+    "Symbol filters must be fetched for the selected market, not a hardcoded contract.",
+  )
+  assert.equal(
+    marketReads.some(([operation, symbol]) => operation === "prices" && symbol === "BTCUSDT"),
+    true,
+    "Ticker data must be fetched for the selected market.",
+  )
+
+  assert.equal((await console.reconcile({ symbol: "BTCUSDT" })).ok, true,
+    "Operator reconciliation must use the selected Futures market.")
+  const order = {
+    symbol: "BTCUSDT",
+    side: "BUY",
+    orderType: "MARKET",
+    tradeSide: "OPEN",
+    qty: "1",
+    clientId: "manual-btc-1",
+    reduceOnly: false,
+  }
+  assert.equal((await console.placeOrder(order)).ok, true,
+    "An exchange-listed market other than the former XAGUSDT default must be orderable.")
+  assert.equal(
+    fixture.calls.some((call) => Array.isArray(call)
+      && call[0] === "createFuturesOrder"
+      && call[1].symbol === "BTCUSDT"),
+    true,
+    "The selected market symbol must reach the broker order operation unchanged.",
+  )
+  await console.close()
+})
