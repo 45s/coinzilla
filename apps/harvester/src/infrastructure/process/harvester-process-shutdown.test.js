@@ -1178,6 +1178,7 @@ test("does not report process shutdown complete before shared cleanup and proces
 
 test("retries process-hold release when clearing the timer fails after the process lock is released", async () => {
   const calls = []
+  const errors = []
   const previousExitCode = process.exitCode
   let clearAttempts = 0
   process.exitCode = 0
@@ -1207,7 +1208,10 @@ test("retries process-hold release when clearing the timer fails after the proce
     },
     closeObservability: async () => [],
     closeLogger: async () => ({ ok: true }),
-    logger: { system: () => {}, error: () => {} },
+    logger: {
+      system: () => {},
+      error: (record) => errors.push(record),
+    },
     logTelegramNotificationSummary: () => {},
   })
 
@@ -1219,6 +1223,8 @@ test("retries process-hold release when clearing the timer fails after the proce
       "The first shutdown attempt must try to clear its referenced process hold.")
     assert.deepEqual(calls, ["process-lock-release"],
       "The process lock must be released before the process hold is cleared.")
+    assert.equal(errors[0]?.message, "Unexpected process shutdown failure; shutdown completion remains unconfirmed.",
+      "A failed hold release after lock release must not falsely claim that the process lock remains held.")
 
     await handler("SIGTERM")
     assert.equal(clearAttempts, 2,

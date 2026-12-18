@@ -798,7 +798,7 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
         process.exitCode = 1
         try {
           dependencies.logger?.error?.({
-            message: "Unexpected process shutdown failure; process lock remains held.",
+            message: "Unexpected process shutdown failure; shutdown completion remains unconfirmed.",
             error,
           })
         } catch {

@@ -258,8 +258,6 @@ or repeated connection-status heartbeat. Those belong at DEBUG or INFO
 according to whether they represent an operator-relevant trading event.
 SYSTEM entries remain cyan, but infrastructure/application records have no decorative ownership marker. Strategy markers are reserved for records with a canonical strategy owner.
 
-The outer process shutdown handler logs `Harvester runtime stopped; process cleanup pending.` only after the runtime returns an explicit `STOPPED` result. This is a runtime-only milestone: EventBus/Telegram delivery, Journal and observability closure, logger closure, and process-lock release still follow. The process is not safe to exit until those steps succeed and the process-lifetime hold is released. `RUNTIME_STOP_COMPLETED` must therefore not be interpreted as completion of the outer process shutdown.
-
 ## Shutdown phase terminal records
 
 Shutdown work phases use one compact, 24-hour local-time terminal line:
