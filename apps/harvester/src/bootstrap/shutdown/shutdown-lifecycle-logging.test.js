@@ -61,11 +61,14 @@ function createShutdownLoggingFixture({
 }
 
 test("logs correlated start and terminal outcome for every lifecycle step", async () => {
-  const { records, stop } = createShutdownLoggingFixture({
+  const { records: allRecords, stop } = createShutdownLoggingFixture({
     runtimeSessionId: "shutdown-log-test-session",
   })
   const result = await stop()
+  const records = allRecords.filter(({ diagnosticEvent }) => diagnosticEvent === undefined)
+  const debugRecords = allRecords.filter(({ diagnosticEvent }) => diagnosticEvent === "SHUTDOWN_STEP_TRANSITION")
 
+  assert.ok(debugRecords.length > 0, "Every lifecycle step must emit a DEBUG diagnostic.")
   assert.equal(result.status, "STOPPED", "The logging contract must not change the shutdown outcome.")
   const stepNames = [
     "BEGIN_SHUTDOWN",
@@ -119,13 +122,14 @@ test("logs correlated start and terminal outcome for every lifecycle step", asyn
 
 test("logs the owning lifecycle step as failed and preserves the original error", async () => {
   const failure = new Error("synthetic market-intake failure")
-  const { records, state, stop } = createShutdownLoggingFixture({
+  const { records: allRecords, state, stop } = createShutdownLoggingFixture({
     runtimeSessionId: "shutdown-log-failure-session",
     stopMarketIntake: async () => [failure],
   })
 
   await assert.rejects(stop(), (error) => error instanceof AggregateError)
 
+  const records = allRecords.filter(({ diagnosticEvent }) => diagnosticEvent === undefined)
   const failedStep = records.find((record) =>
     record.shutdownStep === "STOP_MARKET_INTAKE" && record.stepStatus === "FAILED")
   assert.ok(failedStep, "A failed market-intake shutdown step must emit one FAILED lifecycle record.")
