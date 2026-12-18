@@ -1058,6 +1058,7 @@ function createRuntimeScenarioDispatchOutcome({ dispatchResult, submittedAction 
     dispatchResult.data?.rejected === true
   return {
     data: dispatchResult?.data ?? {},
+    errors: dispatchResult?.errors ?? [],
     submittedAction,
     submissionRejected: dispatchResult?.ok !== true || rejectionHandled,
     rejectionHandled,
@@ -1739,6 +1740,9 @@ function createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }) {
     initialSubmissionRejected: recovery?.initialSubmissionRejected,
     initialRejectionHandled: recovery?.initialRejectionHandled,
     initialRejectionReasonCode: recovery?.initialRejectionReasonCode,
+    initialErrorCode: recovery?.initialErrorCode,
+    initialErrorMessage: recovery?.initialErrorMessage,
+    initialSubmittedActionSide: recovery?.initialSubmittedActionSide,
     initialRejectionOutcomePersisted: output.simulationFacts.some((fact) =>
       fact.factType === "ORDER_SUBMISSION_OUTCOME" && fact.data?.outcome === "REJECTED"),
     initialSellPrice: recovery?.initialSellPrice,
@@ -1883,6 +1887,16 @@ function createDefiniteFilterRejectionInitialAssertions({ recovery, expected }) 
       name: "the normalized rejection reason is preserved",
       actual: recovery.initialRejectionReasonCode,
       expected: expected.initialRejectionReasonCode,
+    }),
+    createAssertion({
+      name: "the initial attempted action is the expected LPR SELL",
+      actual: recovery.initialSubmittedActionSide,
+      expected: expected.initialSubmittedActionSide,
+    }),
+    createAssertion({
+      name: "the initial Binance filter rejection is preserved in diagnostics",
+      actual: recovery.initialErrorMessage,
+      expected: expected.initialErrorMessage,
     }),
     createAssertion({
       name: "the definite REJECTED submission outcome is durably recorded",
@@ -2838,7 +2852,10 @@ async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
     submissionRecovery: {
       initialSubmissionRejected: initial.submissionRejected,
       initialRejectionHandled: initial.rejectionHandled,
-      initialRejectionReasonCode: initial.data.reasonCode ?? null,
+      initialRejectionReasonCode: initial.data.reasonCode ?? initial.errors[0]?.code ?? null,
+      initialErrorCode: initial.data.reasonCode ?? initial.errors[0]?.code ?? null,
+      initialErrorMessage: initial.data.errorMessage ?? initial.errors[0]?.message ?? null,
+      initialSubmittedActionSide: initial.submittedAction?.side ?? null,
       initialSellPrice,
       initialSellQuantity,
       reservationReleasedAfterRejection: initialReservation === undefined,
