@@ -1,4 +1,5 @@
 import { toResult } from "@coinzilla/utils"
+import { sanitizeOrderDiagnosticRecord } from "../../../domain/orders/sanitize-order-diagnostic.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
@@ -7,12 +8,10 @@ import {
 import { makeExecuteStrategyDecision } from "../../../use-cases/execute-strategy-decision.js"
 
 function traceLprOrder({ logger, stage, ...details } = {}) {
-  if (process.env.DEBUG_LPR_SELL_ORDER === "enabled") {
-    logger?.warn?.({
-      message: `LPR_ORDER_TRACE reservation.${stage}`,
-      ...details,
-    })
-  }
+  logger?.warn?.(sanitizeOrderDiagnosticRecord({
+    message: `LPR_ORDER_TRACE reservation.${stage}`,
+    ...details,
+  }))
 }
 
 function validateLegacyPositionReducerAction({ action } = {}) {
@@ -451,6 +450,7 @@ function validateSubmitterOptions({
 function createLegacyPositionReducerExecutor({
   broker,
   logger,
+  debugLprSellOrder = false,
   legacyPositionReducerAccountingWorkflow,
   onDurableSubmissionIntent,
   onDurableSubmissionOutcome,
@@ -682,9 +682,10 @@ export function createLegacyPositionReducerOrderSubmitter({
     onSellReserved,
     createClientOrderId,
   })
+  const traceLogger = debugLprSellOrder === true ? logger : undefined
   const execute = createLegacyPositionReducerExecutor({
     broker,
-    logger,
+    logger: traceLogger,
     legacyPositionReducerAccountingWorkflow,
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
@@ -697,6 +698,6 @@ export function createLegacyPositionReducerOrderSubmitter({
   return createLegacyPositionReducerSubmissionHandler({
     execute,
     onSellReserved,
-    logger,
+    logger: traceLogger,
   })
 }
