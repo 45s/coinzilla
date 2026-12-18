@@ -122,6 +122,17 @@ function updateStageDiagnostics({
     return
   }
   const previous = stageDiagnostics.get(symbol) ?? {}
+  const operationKey = `${symbol}:${stage}`
+  const startedAt = status === "STARTED"
+    ? Date.now()
+    : stageDiagnostics.startedAt?.get(operationKey)
+  if (status === "STARTED") {
+    stageDiagnostics.startedAt?.set(operationKey, startedAt)
+  }
+  const durationMs = startedAt === undefined ? undefined : Math.max(0, Date.now() - startedAt)
+  if (status !== "STARTED") {
+    stageDiagnostics.startedAt?.delete(operationKey)
+  }
   const errorDetails = error
     ? Object.freeze({
       name: error.name ?? "Error",
@@ -139,6 +150,25 @@ function updateStageDiagnostics({
       ? errorDetails
       : null,
   }))
+  try {
+    stageDiagnostics.logger?.debug?.({
+      message: "Conservative shutdown stage diagnostic",
+      diagnosticArea: "CONSERVATIVE_SHUTDOWN",
+      diagnosticEvent: "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION",
+      shutdownCorrelationId: stageDiagnostics.shutdownCorrelationId ?? null,
+      symbol,
+      shutdownStage: stage,
+      stageStatus: status,
+      ...(durationMs === undefined ? {} : { durationMs }),
+      ...(error ? {
+        failureCode: error.code ?? null,
+        failureName: error.name ?? "Error",
+        pendingOperation: error.pendingOperation === true,
+      } : {}),
+    })
+  } catch {
+    // A diagnostic failure must not affect Conservative shutdown safety.
+  }
 }
 
 function resolveStageResult({ stage, result, symbol, stageDiagnostics } = {}) {
@@ -1572,11 +1602,15 @@ export function createConservativeShutdownParticipant({
   drainUserDataEvents = async () => {},
   getShutdownBlockers = () => [],
   logger,
+  shutdownCorrelationId,
 } = {}) {
   if (!engine) {
     throw new TypeError("Conservative shutdown participant requires its trading engine")
   }
   const stageDiagnostics = new Map()
+  stageDiagnostics.logger = logger
+  stageDiagnostics.shutdownCorrelationId = shutdownCorrelationId ?? null
+  stageDiagnostics.startedAt = new Map()
   const recoverySellCoverageProvenSymbols = new Set()
   const recoverySellCoverageEvidenceSignatures = new Map()
   return Object.freeze({
