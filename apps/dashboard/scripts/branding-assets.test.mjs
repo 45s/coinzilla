@@ -50,4 +50,16 @@ describe("Dashboard header branding assets", () => {
       "The GitHub mark must have at least an 18px height for clear recognition.",
     );
   });
+  it("preserves an accessible name when responsive navigation hides visible labels", async () => {
+    const template = await readFile(new URL("../src/app/app.html", import.meta.url), "utf8");
+    const navigationButton = template.match(/<button[^>]*class="nav-item"[^>]*>/)?.[0];
+
+    assert.ok(navigationButton, "Dashboard navigation must render a button element.");
+    assert.match(
+      navigationButton,
+      /\[attr\.aria-label\]="item\.label"/,
+      "Icon-only responsive navigation buttons must retain their visible label as an accessible name.",
+    );
+  });
+
 });
