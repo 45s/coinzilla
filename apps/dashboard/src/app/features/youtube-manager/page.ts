@@ -284,6 +284,10 @@ export class YouTubeManagerComponent {
         confirmed: true,
         submissionKey: randomUUID(),
       });
+      this.submissions.update((current) => [
+        ...current.filter((submission) => submission.id !== response.submission.id),
+        response.submission,
+      ]);
       if (response.submission.status === 'unknown') {
         this.noticeMessage.set('The YouTube request outcome is unknown. Do not submit this draft again; inspect its history first.');
       } else if (response.submission.status === 'succeeded') {
