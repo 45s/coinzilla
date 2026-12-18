@@ -1739,6 +1739,8 @@ function createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }) {
     initialSubmissionRejected: recovery?.initialSubmissionRejected,
     initialRejectionHandled: recovery?.initialRejectionHandled,
     initialRejectionReasonCode: recovery?.initialRejectionReasonCode,
+    initialSellPrice: recovery?.initialSellPrice,
+    initialSellQuantity: recovery?.initialSellQuantity,
     reservationReleasedAfterRejection: recovery?.reservationReleasedAfterRejection,
     retryUsedNewClientOrderId: recovery?.retryUsedNewClientOrderId,
     retrySubmitted: recovery?.retrySubmitted,
@@ -2830,6 +2832,8 @@ async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
       initialSubmissionRejected: initial.submissionRejected,
       initialRejectionHandled: initial.rejectionHandled,
       initialRejectionReasonCode: initial.data.reasonCode ?? null,
+      initialSellPrice,
+      initialSellQuantity,
       reservationReleasedAfterRejection: initialReservation === undefined,
       retryUsedNewClientOrderId: clientOrderIds.length === 2 &&
         clientOrderIds[0] === initialClientOrderId &&
