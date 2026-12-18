@@ -11,24 +11,31 @@ export class GoogleSheetsApiError extends Error {
   }
 }
 
-function requireString(value, name) {
+function requireString({ value, name }) {
   if (typeof value !== "string" || value.trim() === "") {
     throw new TypeError(`${name} is required.`)
   }
   return value
 }
 
-function isCellValue(value) {
-  return value === null || typeof value === "string" || typeof value === "boolean"
-    || (typeof value === "number" && Number.isFinite(value))
-}
-
-function validateValues(values) {
-  if (!Array.isArray(values) || values.length === 0
-    || values.some((row) => !Array.isArray(row) || row.length === 0
-      || row.some((value) => !isCellValue(value)))) {
+function validateValues({ values }) {
+  const validCell = (value) => value === null || typeof value === "string"
+    || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))
+  const validRow = (row) => Array.isArray(row) && row.length > 0 && row.every(validCell)
+  if (!Array.isArray(values) || values.length === 0 || !values.every(validRow)) {
     throw new TypeError("Google Sheets values must be a non-empty two-dimensional matrix of scalar cell values.")
   }
+}
+
+function createValuesUrl({ spreadsheetId, range, action, query }) {
+  const encodedId = encodeURIComponent(spreadsheetId)
+  const encodedRange = encodeURIComponent(range)
+  const suffix = action === "append" ? ":append" : ""
+  const url = new URL(`${SHEETS_ENDPOINT}/${encodedId}/values/${encodedRange}${suffix}`)
+  for (const [name, value] of Object.entries(query)) {
+    url.searchParams.set(name, value)
+  }
+  return url
 }
 
 function validateResponse({ payload, response, isMutation }) {
@@ -49,13 +56,78 @@ function validateResponse({ payload, response, isMutation }) {
   return payload
 }
 
-function createValuesUrl({ spreadsheetId, range, action, query }) {
-  const encodedId = encodeURIComponent(spreadsheetId)
-  const encodedRange = encodeURIComponent(range)
-  const suffix = action === "append" ? ":append" : ""
-  const url = new URL(`${SHEETS_ENDPOINT}/${encodedId}/values/${encodedRange}${suffix}`)
-  for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value)
-  return url
+async function requestGoogleSheets({ fetchImpl, input }) {
+  const { accessToken, spreadsheetId, range, method, action, values, query } = input
+  requireString({ value: accessToken, name: "Google access token" })
+  requireString({ value: spreadsheetId, name: "Google spreadsheet ID" })
+  requireString({ value: range, name: "Google Sheets A1 range" })
+  const isMutation = method !== "GET"
+  if (isMutation) {
+    validateValues({ values })
+  }
+  let response
+  try {
+    const request = new Request(createValuesUrl({ spreadsheetId, range, action, query }), {
+      method,
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        ...(isMutation ? { "content-type": "application/json" } : {}),
+      },
+      ...(isMutation ? { body: JSON.stringify({ values }) } : {}),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+    response = await fetchImpl(request)
+  } catch {
+    throw new GoogleSheetsApiError({
+      code: "google_sheets_network_outcome_unknown",
+      outcome: isMutation ? "unknown" : "failed",
+    })
+  }
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    throw new GoogleSheetsApiError({
+      code: "google_sheets_response_invalid",
+      status: response.status,
+      outcome: isMutation ? "unknown" : "failed",
+    })
+  }
+  return validateResponse({ payload, response, isMutation })
+}
+
+function normalizeRead({ payload, range }) {
+  return Object.freeze({
+    range: typeof payload.range === "string" ? payload.range : range,
+    majorDimension: typeof payload.majorDimension === "string" ? payload.majorDimension : "ROWS",
+    values: Array.isArray(payload.values) ? payload.values : [],
+  })
+}
+
+function normalizeMutation({ payload }) {
+  if (typeof payload.updatedRange !== "string") {
+    throw new GoogleSheetsApiError({ code: "google_sheets_response_invalid", outcome: "unknown" })
+  }
+  return Object.freeze({
+    updatedRange: payload.updatedRange,
+    updatedRows: Number.isSafeInteger(payload.updatedRows) ? payload.updatedRows : 0,
+    updatedColumns: Number.isSafeInteger(payload.updatedColumns) ? payload.updatedColumns : 0,
+    updatedCells: Number.isSafeInteger(payload.updatedCells) ? payload.updatedCells : 0,
+  })
+}
+
+function normalizeAppend({ payload }) {
+  const updates = payload.updates
+  if (!updates || typeof updates.updatedRange !== "string") {
+    throw new GoogleSheetsApiError({ code: "google_sheets_response_invalid", outcome: "unknown" })
+  }
+  return Object.freeze({
+    tableRange: typeof payload.tableRange === "string" ? payload.tableRange : null,
+    updatedRange: updates.updatedRange,
+    updatedRows: Number.isSafeInteger(updates.updatedRows) ? updates.updatedRows : 0,
+    updatedColumns: Number.isSafeInteger(updates.updatedColumns) ? updates.updatedColumns : 0,
+    updatedCells: Number.isSafeInteger(updates.updatedCells) ? updates.updatedCells : 0,
+  })
 }
 
 /**
@@ -65,63 +137,21 @@ function createValuesUrl({ spreadsheetId, range, action, query }) {
  * @param {{fetchImpl?: typeof fetch}} [options]
  */
 export function createGoogleSheetsClient({ fetchImpl = fetch } = {}) {
-  if (typeof fetchImpl !== "function") throw new TypeError("fetchImpl must be a function.")
-
-  async function request({ accessToken, spreadsheetId, range, method, action, values, query }) {
-    requireString(accessToken, "Google access token")
-    requireString(spreadsheetId, "Google spreadsheet ID")
-    requireString(range, "Google Sheets A1 range")
-    const isMutation = method !== "GET"
-    if (isMutation) validateValues(values)
-    let response
-    try {
-      response = await fetchImpl(createValuesUrl({ spreadsheetId, range, action, query }), {
-        method,
-        headers: {
-          authorization: `Bearer ${accessToken}`,
-          ...(isMutation ? { "content-type": "application/json" } : {}),
-        },
-        ...(isMutation ? { body: JSON.stringify({ values }) } : {}),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      })
-    } catch {
-      throw new GoogleSheetsApiError({
-        code: "google_sheets_network_outcome_unknown",
-        outcome: isMutation ? "unknown" : "failed",
-      })
-    }
-    let payload
-    try {
-      payload = await response.json()
-    } catch {
-      throw new GoogleSheetsApiError({
-        code: "google_sheets_response_invalid",
-        status: response.status,
-        outcome: isMutation ? "unknown" : "failed",
-      })
-    }
-    return validateResponse({ payload, response, isMutation })
+  if (typeof fetchImpl !== "function") {
+    throw new TypeError("fetchImpl must be a function.")
   }
+  const request = (input) => requestGoogleSheets({ fetchImpl, input })
 
   return Object.freeze({
     async getValues({ accessToken, spreadsheetId, range }) {
       const payload = await request({
-        accessToken,
-        spreadsheetId,
-        range,
-        method: "GET",
-        action: "get",
-        query: {},
+        accessToken, spreadsheetId, range, method: "GET", action: "get", query: {},
       })
-      return Object.freeze({
-        range: typeof payload.range === "string" ? payload.range : range,
-        majorDimension: typeof payload.majorDimension === "string" ? payload.majorDimension : "ROWS",
-        values: Array.isArray(payload.values) ? payload.values : [],
-      })
+      return normalizeRead({ payload, range })
     },
 
     async updateValues({ accessToken, spreadsheetId, range, values, valueInputOption = "USER_ENTERED" }) {
-      requireString(valueInputOption, "Google Sheets value input option")
+      requireString({ value: valueInputOption, name: "Google Sheets value input option" })
       const payload = await request({
         accessToken,
         spreadsheetId,
@@ -131,15 +161,7 @@ export function createGoogleSheetsClient({ fetchImpl = fetch } = {}) {
         values,
         query: { valueInputOption },
       })
-      if (typeof payload.updatedRange !== "string") {
-        throw new GoogleSheetsApiError({ code: "google_sheets_response_invalid", outcome: "unknown" })
-      }
-      return Object.freeze({
-        updatedRange: payload.updatedRange,
-        updatedRows: Number.isSafeInteger(payload.updatedRows) ? payload.updatedRows : 0,
-        updatedColumns: Number.isSafeInteger(payload.updatedColumns) ? payload.updatedColumns : 0,
-        updatedCells: Number.isSafeInteger(payload.updatedCells) ? payload.updatedCells : 0,
-      })
+      return normalizeMutation({ payload })
     },
 
     async appendValues({
@@ -150,8 +172,8 @@ export function createGoogleSheetsClient({ fetchImpl = fetch } = {}) {
       valueInputOption = "USER_ENTERED",
       insertDataOption = "INSERT_ROWS",
     }) {
-      requireString(valueInputOption, "Google Sheets value input option")
-      requireString(insertDataOption, "Google Sheets insert data option")
+      requireString({ value: valueInputOption, name: "Google Sheets value input option" })
+      requireString({ value: insertDataOption, name: "Google Sheets insert data option" })
       const payload = await request({
         accessToken,
         spreadsheetId,
@@ -161,17 +183,7 @@ export function createGoogleSheetsClient({ fetchImpl = fetch } = {}) {
         values,
         query: { valueInputOption, insertDataOption },
       })
-      const updates = payload.updates
-      if (!updates || typeof updates.updatedRange !== "string") {
-        throw new GoogleSheetsApiError({ code: "google_sheets_response_invalid", outcome: "unknown" })
-      }
-      return Object.freeze({
-        tableRange: typeof payload.tableRange === "string" ? payload.tableRange : null,
-        updatedRange: updates.updatedRange,
-        updatedRows: Number.isSafeInteger(updates.updatedRows) ? updates.updatedRows : 0,
-        updatedColumns: Number.isSafeInteger(updates.updatedColumns) ? updates.updatedColumns : 0,
-        updatedCells: Number.isSafeInteger(updates.updatedCells) ? updates.updatedCells : 0,
-      })
+      return normalizeAppend({ payload })
     },
   })
 }
