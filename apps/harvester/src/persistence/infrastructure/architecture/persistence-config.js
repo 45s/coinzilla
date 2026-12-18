@@ -58,11 +58,19 @@ function resolveComponentEnabled({ components, componentName, fallback, profile 
     )
   }
   const component = components[componentName]
-  if (component === undefined || component.enabled === undefined) {
+  if (component === undefined) {
     return fallback
   }
-  if (component === null || typeof component !== "object" || Array.isArray(component) ||
-      typeof component.enabled !== "boolean") {
+  if (component === null || typeof component !== "object" || Array.isArray(component)) {
+    throw new PersistenceConfigurationError(
+      `components.${componentName} must be an object.`,
+      { code: "HARVESTER_PERSISTENCE_COMPONENT_INVALID", profile },
+    )
+  }
+  if (component.enabled === undefined) {
+    return fallback
+  }
+  if (typeof component.enabled !== "boolean") {
     throw new PersistenceConfigurationError(
       `components.${componentName}.enabled must be a boolean.`,
       { code: "HARVESTER_PERSISTENCE_COMPONENT_BOOLEAN_INVALID", profile },
