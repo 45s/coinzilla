@@ -172,7 +172,9 @@ function logShutdownDebug({ logger,
       shutdownCorrelationId: shutdownCorrelationId ?? null,
       shutdownPhase: phase,
       phaseStatus: status,
-      ...(startedAt === undefined ? {} : { durationMs: Math.max(0, Date.now() - startedAt) }),
+      ...(startedAt === undefined ? {} : {
+      durationMs: Math.max(0, Date.now() - startedAt),
+    }),
       ...(timeoutMs === undefined ? {} : { timeoutMs }),
       ...(pendingOperation === undefined ? {} : { pendingOperation }),
       ...(reason === undefined ? {} : { shutdownReason: reason }),
@@ -183,7 +185,18 @@ function logShutdownDebug({ logger,
   }
 }
 
-function emitShutdownStepDiagnostic({ logger, fallbackDiagnostics, shutdownCorrelationId, diagnosticEvent, phase, status, startedAt, timeoutMs, pendingOperation, error } = {}) {
+function emitShutdownStepDiagnostic({
+  logger,
+  fallbackDiagnostics,
+  shutdownCorrelationId,
+  diagnosticEvent,
+  phase,
+  status,
+  startedAt,
+  timeoutMs,
+  pendingOperation,
+  error,
+} = {}) {
   if (typeof logger?.debug === "function") {
     logShutdownDebug({
       logger,
@@ -210,7 +223,15 @@ function emitShutdownStepDiagnostic({ logger, fallbackDiagnostics, shutdownCorre
   })
 }
 
-function logPendingShutdownStepSettlement({ trackedPromise, phase, timeoutMs, startedAt, logger, fallbackDiagnostics, shutdownCorrelationId } = {}) {
+function logPendingShutdownStepSettlement({
+  trackedPromise,
+  phase,
+  timeoutMs,
+  startedAt,
+  logger,
+  fallbackDiagnostics,
+  shutdownCorrelationId,
+} = {}) {
   trackedPromise.then((settlement) => emitShutdownStepDiagnostic({
     logger,
     fallbackDiagnostics,
@@ -952,6 +973,7 @@ async function runRuntimeShutdown(dependencies = {}) {
     runtimeStopTimeoutMs,
     setTimeoutFn,
     clearTimeoutFn,
+    fallbackDiagnostics: dependencies.fallbackDiagnostics,
   })
   if (!stopResult.ok) {
     return {
@@ -1022,7 +1044,7 @@ function createShutdownProcessHoldController({ dependencies } = {}) {
     releaseAfterSuccessfulShutdown })
 }
 
-function logProcessShutdownDiagnostic(dependencies, options) {
+function logProcessShutdownDiagnostic({ dependencies, ...options } = {}) {
   logShutdownDebug({
     logger: dependencies.logger,
     shutdownCorrelationId: dependencies.runtimeSessionId,
@@ -1037,7 +1059,8 @@ function startRuntimeShutdownAttempt({ dependencies, shutdownState, processHold,
     reason,
   })
     .then(({ runtimeStopped, shutdownComplete }) => {
-      logProcessShutdownDiagnostic(dependencies, {
+      logProcessShutdownDiagnostic({
+        dependencies,
         diagnosticEvent: "SHUTDOWN_ATTEMPT_SETTLED",
         phase: "PROCESS_SHUTDOWN",
         status: runtimeStopped && shutdownComplete ? "COMPLETED" : "FAILED",
