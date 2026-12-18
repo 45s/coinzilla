@@ -99,5 +99,5 @@ test("redacts provider failures and rejects malformed OAuth configuration and re
       && !error.message.includes("sensitive provider detail")
   ), "Provider error descriptions must not leak into application-facing errors.")
   const malformed = createProvider(async () => new Response(JSON.stringify({ email: "missing-subject@example.com" }), { status: 200 }))
-  await assert.rejects(malformed.fetchIdentity({ accessToken: "access-token" }), /subject/, "Identity responses without a stable subject must be rejected.")
+  await assert.rejects(malformed.fetchIdentity({ accessToken: "access-token" }), (error) => error instanceof GoogleOAuthError && error.code === "google_identity_missing_subject", "Identity responses without a stable subject must be rejected.")
 })
