@@ -43,7 +43,7 @@ export interface TradingConsoleSelection {
 }
 
 export interface TradingConsoleCapability {
-  readonly symbol: string
+  readonly symbol?: string
   readonly tradeSide: string
   readonly reduceOnly: boolean
 }
@@ -54,8 +54,8 @@ export interface TradingConsoleCapabilities {
 }
 
 export interface TradingConsoleApi {
-  getWorkspace(selection: TradingConsoleSelection): Promise<TradingConsoleEnvelope<TradingConsoleWorkspace>>
-  reconcile(selection: TradingConsoleSelection): Promise<TradingConsoleEnvelope<unknown>>
+  getWorkspace(selection: TradingConsoleSelection, symbol?: string): Promise<TradingConsoleEnvelope<TradingConsoleWorkspace>>
+  reconcile(selection: TradingConsoleSelection, symbol?: string): Promise<TradingConsoleEnvelope<unknown>>
   placeOrder(
     selection: TradingConsoleSelection,
     payload: TradingConsoleOrderPayload,
@@ -72,6 +72,7 @@ export interface TradingConsoleRuntime {
 export interface TradingConsoleState {
   readonly broker: TradingBroker
   readonly marketType: TradingMarketType
+  readonly symbol: string
   readonly workspace: TradingConsoleWorkspace | null
   readonly loading: boolean
   readonly submitting: boolean
@@ -99,6 +100,8 @@ export interface TradingConsoleController {
   canReviewOrder(): boolean
   selectBroker(value: TradingBroker): void
   selectMarketType(value: TradingMarketType): void
+  selectSymbol(value: string): void
+  availableSymbols(): readonly string[]
   setSide(value: TradingOrderSide): void
   setOrderType(value: TradingOrderType): void
   setQuantity(value: string): void
@@ -131,6 +134,7 @@ export function createInitialTradingConsoleState(
   return {
     broker: selection.broker,
     marketType: selection.marketType,
+    symbol: "",
     workspace: null,
     loading: false,
     submitting: false,
@@ -182,6 +186,7 @@ function canReviewOrder(
     && workspace.userDataReady
     && workspace.allowLiveOrderMutations
     && workspace.orderMutationState === "READY"
+    && state.symbol.trim().length > 0
     && state.qty.trim().length > 0
     && (state.orderType !== "LIMIT" || state.price.trim().length > 0)
 }
@@ -288,12 +293,15 @@ function createWorkspaceRefresh({
       const result = await record(
         "GET workspace",
         selection,
-        () => api.getWorkspace(selection),
+        () => api.getWorkspace(selection, state.symbol || undefined),
       )
       if (!result.ok || !result.data) {
         throw new Error(responseError(result, "Workspace unavailable"))
       }
-      stateManager.update({ workspace: result.data })
+      stateManager.update({
+        workspace: result.data,
+        symbol: state.symbol || result.data.symbol || "",
+      })
     } catch (error) {
       stateManager.update({ error: errorMessage(error) })
     } finally {
@@ -333,7 +341,7 @@ function createPrivateSessionReconciler({
       const result = await record(
         "POST reconcile private account",
         selection,
-        () => api.reconcile(selection),
+        () => api.reconcile(selection, state.symbol),
       )
       if (!result.ok) {
         throw new Error(responseError(result, "Private account reconciliation failed"))
@@ -353,7 +361,7 @@ function createOrderPayload(
   capability: TradingConsoleCapability,
 ): TradingConsoleOrderPayload {
   return {
-    symbol: capability.symbol,
+    symbol: state.symbol,
     side: state.side,
     orderType: state.orderType,
     tradeSide: capability.tradeSide,
@@ -438,6 +446,7 @@ function createSelectionActions({
 }): {
   selectBroker(value: TradingBroker): void
   selectMarketType(value: TradingMarketType): void
+  selectSymbol(value: string): void
 } {
   function refreshIfSupported(): void {
     if (isSupportedSelection(stateManager.getState(), capabilities)) {
@@ -448,11 +457,15 @@ function createSelectionActions({
   }
   return {
     selectBroker(value) {
-      stateManager.update({ broker: value, workspace: null, confirm: false })
+      stateManager.update({ broker: value, symbol: "", workspace: null, confirm: false })
       refreshIfSupported()
     },
     selectMarketType(value) {
-      stateManager.update({ marketType: value, workspace: null, confirm: false })
+      stateManager.update({ marketType: value, symbol: "", workspace: null, confirm: false })
+      refreshIfSupported()
+    },
+    selectSymbol(value) {
+      stateManager.update({ symbol: value, workspace: null, confirm: false })
       refreshIfSupported()
     },
   }
@@ -506,6 +519,19 @@ export function createTradingConsoleController(
       options.capabilities,
     ),
     ...selection,
+    availableSymbols: () => {
+      const markets = stateManager.getState().workspace?.data.markets
+      if (typeof markets !== "object" || markets === null || !("data" in markets)
+        || !Array.isArray(markets.data)) {
+        return []
+      }
+      return markets.data.flatMap((market) =>
+        typeof market === "object" && market !== null && "symbol" in market
+          && typeof market.symbol === "string"
+          ? [market.symbol]
+          : [],
+      )
+    },
     setSide: (value: TradingOrderSide) => stateManager.update({ side: value }),
     setOrderType: (value: TradingOrderType) => stateManager.update({ orderType: value }),
     setQuantity: (value: string) => stateManager.update({ qty: value }),
