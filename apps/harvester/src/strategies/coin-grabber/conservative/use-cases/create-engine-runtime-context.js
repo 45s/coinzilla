@@ -15,6 +15,10 @@ import { validateCancellationEligibility } from "../../../../domain/orders/valid
 import { createSubmissionGate } from "../../../../shared/application/create-submission-gate.js"
 import { createConservativeSubmissionPolicy } from "./create-submission-policy.js"
 import { makeExecuteStrategyDecision } from "../../../../use-cases/execute-strategy-decision.js"
+import {
+  classifySubmissionFailure,
+  refreshFiltersAfterDefiniteBrokerRejection,
+} from "../../../../use-cases/submission-failure-handling.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-order-submission-lifecycle.js"
 
 function createSerializedTransitionQueue() {
@@ -220,6 +224,31 @@ function createLegacyPositionReducerSubmissionGate({
   })
 }
 
+export function createLegacyPositionReducerOrderValidationFailureHandler({
+  context,
+  latchStrategySubmissionFailure,
+} = {}) {
+  return async ({ order, error } = {}) => {
+    const { definiteFilterRejection } = classifySubmissionFailure({
+      order,
+      error,
+    })
+    if (definiteFilterRejection) {
+      return refreshFiltersAfterDefiniteBrokerRejection({
+        order,
+        pairs: context.pairs,
+        getCurrentMarketMetadata: context.getCurrentMarketMetadata,
+        refreshMarketMetadata: context.refreshMarketMetadata,
+        pause: context.pause,
+      })
+    }
+    return latchStrategySubmissionFailure({
+      order,
+      error,
+    })
+  }
+}
+
 function createLegacyPositionReducerSubmission({ context, dependencies, latchSubmissionFailure, isPostOnlyOrderCrossing } = {}) {
   if (Object.keys(dependencies.legacyPositionReducerPairs ?? {}).length === 0) {
     return
@@ -244,7 +273,10 @@ function createLegacyPositionReducerSubmission({ context, dependencies, latchSub
     onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
     onDurableSubmissionOutcome: dependencies.onOperationalStateSubmissionOutcome,
     onUnresolvedSubmission: latchStrategySubmissionFailure,
-    onOrderValidationFailure: latchStrategySubmissionFailure,
+    onOrderValidationFailure: createLegacyPositionReducerOrderValidationFailureHandler({
+      context,
+      latchStrategySubmissionFailure,
+    }),
     canSubmit: createLegacyPositionReducerSubmissionGate({
       context,
       dependencies,
