@@ -48,9 +48,11 @@ function createPhaseFailure() {
   }
 }
 
-function assertPhaseLogRecords({ records, phaseFailure } = {}) {
+function assertPhaseLogRecords({ records,
+  phaseFailure } = {}) {
   assert.deepEqual(
-    records.filter(({ level }) => level !== "debug").map(({ level, phaseStatus }) => [level, phaseStatus]),
+    records.filter(({ level }) => level !== "debug").map(({ level,
+      phaseStatus }) => [level, phaseStatus]),
     [
       ["system", "STARTED"],
       ["system", "COMPLETED"],
@@ -68,13 +70,16 @@ function assertPhaseLogRecords({ records, phaseFailure } = {}) {
   assert.equal(operationalRecords[0].startedAt, 15, "A phase STARTED record must retain its start timestamp.")
   assert.equal(operationalRecords[0].timeoutMs, 50, "A bounded phase STARTED record must expose its deadline.")
   assert.equal(operationalRecords[0].pendingOperationId, "JOURNAL_FLUSH", "A phase STARTED record must identify its operation.")
-  assert.equal(operationalRecords[0].pendingOperation, true, "A phase STARTED record must expose the running operation.")
+  assert.equal(operationalRecords[0].pendingOperation,
+    true, "A phase STARTED record must expose the running operation.")
   assert.equal(operationalRecords[0].pendingOperationStatus, "RUNNING", "A phase STARTED record must expose its running status.")
   assert.equal(operationalRecords[1].endedAt, 25, "A phase terminal record must retain its end timestamp.")
-  assert.equal(operationalRecords[1].pendingOperation, false, "A completed operation must no longer be marked pending.")
+  assert.equal(operationalRecords[1].pendingOperation,
+    false, "A completed operation must no longer be marked pending.")
   assert.equal(operationalRecords[1].pendingOperationStatus, "SETTLED", "A completed operation must report its settled status.")
   assert.equal(operationalRecords[2].pendingOperationStatus, "PENDING", "A pending retry must expose PENDING status.")
-  assert.equal(operationalRecords[3].pendingOperation, false, "A late-settled operation must no longer be marked pending.")
+  assert.equal(operationalRecords[3].pendingOperation,
+    false, "A late-settled operation must no longer be marked pending.")
   assert.equal(operationalRecords[3].pendingOperationStatus, "SETTLED", "A late-settled operation must expose SETTLED status.")
   assert.equal(operationalRecords[4].failureCode, "JOURNAL_NOT_DURABLE", "A failed phase must expose its stable error code.")
   assert.equal(operationalRecords[4].error, phaseFailure.error, "A failed phase must retain its original error.")
@@ -137,8 +142,10 @@ test("logs lifecycle failures at ERROR with original cause", () => {
 
   assert.equal(records.length, 1, "A failed lifecycle step must emit one owning-boundary error record.")
   assert.equal(records[0].failureCode, "JOURNAL_NOT_DURABLE", "The log must preserve the stable failure code.")
-  assert.equal(records[0].error, failure, "The log must retain the original failure object.")
-  assert.equal(records[0].cause, cause, "The log must retain the original cause relationship.")
+  assert.equal(records[0].error,
+    failure, "The log must retain the original failure object.")
+  assert.equal(records[0].cause,
+    cause, "The log must retain the original cause relationship.")
   assert.equal(records[0].durationMs, 20, "The failed transition must report its measured duration.")
   assert.equal(records[0].startedAt, 20, "A lifecycle failure record must retain its start timestamp.")
   assert.equal(records[0].endedAt, 40, "A lifecycle failure record must retain its end timestamp.")
