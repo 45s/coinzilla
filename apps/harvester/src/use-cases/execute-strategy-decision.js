@@ -741,28 +741,51 @@ async function preparePendingSubmission({ context, candidate } = {}) {
   })
 }
 
-function classifyBrokerSubmissionFailure({ pendingOrder, brokerResult } = {}) {
-  const errors = brokerResult?.errors ?? (
-    brokerResult?.error
-      ? [brokerResult.error]
-      : [new TypeError("Broker did not return an acknowledged canonical order")]
-  )
-  const [submissionError] = errors
-  const hasSingleDefinitiveError = errors.length === 1 && submissionError?.outcomeUnknown !== true
-  const definitePostOnlyRejection = hasSingleDefinitiveError &&
-    pendingOrder.type === "LIMIT_MAKER" &&
-    submissionError?.code === "POST_ONLY_WOULD_TAKE"
-  const definiteFilterRejection = hasSingleDefinitiveError &&
-    submissionError?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED"
-  let outcome = brokerResult?.error ? "UNKNOWN" : "REJECTED_OR_UNKNOWN"
-  if (definitePostOnlyRejection || definiteFilterRejection) {
-    outcome = "REJECTED"
-  } else if (brokerResult?.ok) {
-    outcome = "UNKNOWN"
+function getBrokerSubmissionErrors({ brokerResult } = {}) {
+  return brokerResult?.errors ?? [
+    brokerResult?.error ?? new TypeError(
+      "Broker did not return an acknowledged canonical order",
+    ),
+  ]
+}
+
+function isSingleDefinitiveBrokerError({ errors } = {}) {
+  return errors.length === 1 && errors[0]?.outcomeUnknown !== true
+}
+
+function isDefiniteBrokerRejection({ pendingOrder, errors } = {}) {
+  if (!isSingleDefinitiveBrokerError({ errors })) {
+    return false
   }
+  const [error] = errors
+  return (
+    error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" ||
+    (
+      pendingOrder.type === "LIMIT_MAKER" &&
+      error?.code === "POST_ONLY_WOULD_TAKE"
+    )
+  )
+}
+
+function classifyBrokerSubmissionOutcome({ brokerResult, errors, pendingOrder } = {}) {
+  if (isDefiniteBrokerRejection({ pendingOrder, errors })) {
+    return "REJECTED"
+  }
+  if (brokerResult?.thrown === true || brokerResult?.ok === true) {
+    return "UNKNOWN"
+  }
+  return "REJECTED_OR_UNKNOWN"
+}
+
+function classifyBrokerSubmissionFailure({ pendingOrder, brokerResult } = {}) {
+  const errors = getBrokerSubmissionErrors({ brokerResult })
   return {
     errors,
-    outcome,
+    outcome: classifyBrokerSubmissionOutcome({
+      brokerResult,
+      errors,
+      pendingOrder,
+    }),
   }
 }
 
@@ -770,7 +793,11 @@ async function handleBrokerPlacementException({ context, candidate, error } = {}
   return handleBrokerFailureResult({
     context,
     candidate,
-    brokerResult: toResult({ error }),
+    brokerResult: {
+      ok: false,
+      thrown: true,
+      errors: [error],
+    },
   })
 }
 
