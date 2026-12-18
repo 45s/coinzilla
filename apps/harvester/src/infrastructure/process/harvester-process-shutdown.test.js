@@ -383,8 +383,8 @@ function createDurabilityFailureChildSource({
       runtime: { stop },
       logger: { error: () => {} },
       eventPublisher: {
-      publish: () => ({ ok: true }),
-    },
+        publish: () => ({ ok: true }),
+      },
       eventBus: { flush: async () => ({ ok: true }) },
       journalService: { close: async () => ({ ok: true }) },
       processLock: lock,
@@ -1044,8 +1044,6 @@ test("accepts an explicit idempotent already-released process-lock result", asyn
   }
 })
 
-
-
 function createRuntimeShutdownLogDependencies(events) {
   return {
     runtime: {
@@ -1177,7 +1175,6 @@ test("does not report process shutdown complete before shared cleanup and proces
     process.exitCode = previousExitCode
   }
 })
-
 
 test("retries process-hold release when clearing the timer fails after the process lock is released", async () => {
   const calls = []
