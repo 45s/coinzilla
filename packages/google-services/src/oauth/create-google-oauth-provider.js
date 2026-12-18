@@ -22,12 +22,28 @@ function requireString({ value, name }) {
 
 function validateScopes({ scopes }) {
   const invalid = !Array.isArray(scopes) || scopes.length === 0
-    || scopes.some((scope) => typeof scope !== "string" || scope.trim() === "")
+    || scopes.some((scope) => typeof scope !== "string" || scope.trim() !== scope || /\\s/.test(scope))
     || new Set(scopes).size !== scopes.length
   if (invalid) {
     throw new TypeError("Google OAuth scopes must be a non-empty array of unique strings.")
   }
   return Object.freeze([...scopes])
+}
+
+function validatePkceVerifier({ codeVerifier }) {
+  const verifier = requireString({ value: codeVerifier, name: "PKCE verifier" })
+  if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) {
+    throw new TypeError("The PKCE verifier must contain 43–128 unreserved characters.")
+  }
+  return verifier
+}
+
+function validatePkceChallenge({ codeChallenge }) {
+  const challenge = requireString({ value: codeChallenge, name: "OAuth PKCE challenge" })
+  if (!/^[A-Za-z0-9_-]{43}$/.test(challenge)) {
+    throw new TypeError("The S256 PKCE challenge must contain 43 base64url characters.")
+  }
+  return challenge
 }
 
 function parseJsonResponse({ response, payload, errorCode }) {
@@ -145,8 +161,11 @@ export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri,
 
   return Object.freeze({
     createAuthorizationUrl({ state, codeChallenge }) {
-      requireString({ value: state, name: "OAuth state" })
-      requireString({ value: codeChallenge, name: "OAuth PKCE challenge" })
+      const validState = requireString({ value: state, name: "OAuth state" })
+      if (validState.length < 16 || validState.length > 256) {
+        throw new TypeError("OAuth state must contain 16–256 characters.")
+      }
+      const validChallenge = validatePkceChallenge({ codeChallenge })
       const url = new URL(AUTHORIZATION_ENDPOINT)
       url.search = new URLSearchParams({
         client_id: clientId,
@@ -156,8 +175,8 @@ export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri,
         access_type: "offline",
         include_granted_scopes: "true",
         prompt: "consent",
-        state,
-        code_challenge: codeChallenge,
+        state: validState,
+        code_challenge: validChallenge,
         code_challenge_method: "S256",
       }).toString()
       return url.toString()
@@ -166,8 +185,8 @@ export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri,
     async exchangeAuthorizationCode({ code, codeVerifier }) {
       return requestToken({
         parameters: {
-          code: requireString({ value: code, name: "Authorization code" }),
-          code_verifier: requireString({ value: codeVerifier, name: "PKCE verifier" }),
+          code: requireString({ value: code, name: "Authorization code" }).slice(0, 4_096),
+          code_verifier: validatePkceVerifier({ codeVerifier }),
           client_id: clientId,
           client_secret: clientSecret,
           redirect_uri: redirectUri,
