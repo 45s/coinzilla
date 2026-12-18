@@ -106,23 +106,23 @@ export function createLegacyPositionReducerSubmissionFailureCallback({
       order,
     })
     if (outcome === "REJECTED" && isDefiniteLprSellFilterRejection({ order, errors })) {
-        if (typeof rejectPendingSellSubmission !== "function") {
-          throw new TypeError("Legacy Position Reducer definite SELL rejection requires the serialized reservation-release operation")
-        }
-        return Promise.resolve(rejectPendingSellSubmission({
-          order,
-          ownership,
-        })).then((result) => {
-          if (result?.ok !== true) {
-            throw result?.errors?.[0] ??
-              new Error("Legacy Position Reducer definite SELL rejection could not release its exact reservation")
-          }
-          return Object.freeze({
-            ...result.data,
-            ownership,
-          })
-        })
+      if (typeof rejectPendingSellSubmission !== "function") {
+        throw new TypeError("Legacy Position Reducer definite SELL rejection requires the serialized reservation-release operation")
       }
+      return Promise.resolve(rejectPendingSellSubmission({
+        order,
+        ownership,
+      })).then((result) => {
+        if (result?.ok !== true) {
+          throw result?.errors?.[0] ??
+            new Error("Legacy Position Reducer definite SELL rejection could not release its exact reservation")
+        }
+        return Object.freeze({
+          ...result.data,
+          ownership,
+        })
+      })
+    }
     if (outcome === "REJECTED" && order.side !== "SELL") {
       const result = state.orderRegistry.removePending({ clientOrderId: order.clientOrderId })
       if (!result.removed) {

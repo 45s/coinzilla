@@ -1186,6 +1186,8 @@ test("retains the LPR SELL reservation and latches STOP for a definite non-filte
   assert.equal(unresolved.length, 1)
   assert.equal(warnings.length, 0)
   assert.equal(filterRefreshCalls.length, 0)
+  assert.ok(activeOrder,
+    "A definite non-filter rejection must retain the original LPR SELL order for reconciliation.")
   assert.equal(activeOrder.status, "UNKNOWN")
   assert.ok(workflow.getReservedSellCycleForMarket({ marketId: market.id }))
   assert.equal(workflow.getCycleStateForMarket({ marketId: market.id }).status, "SELL_SUBMITTED")
