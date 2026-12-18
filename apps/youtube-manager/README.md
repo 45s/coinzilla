@@ -47,11 +47,12 @@ Refresh tokens and OAuth PKCE verifiers are encrypted with AES-256-GCM authentic
 
 - `POST /api/v1/pairing` accepts exactly one `pairingCode` property from an exact configured loopback Dashboard origin. The code is consumed once; changing the deployment-managed pairing secret reopens pairing.
 - The first successful pairing creates a stable local installation owner. Session IDs and CSRF tokens are generated from 256 bits of randomness; only SHA-256 hashes are stored in SQLite.
-- The session cookie is `HttpOnly`, `Secure`, `SameSite=Strict`, scoped to `/api/v1`, and expires after 12 hours. A separate `Secure`, `SameSite=Strict` CSRF cookie is readable by the Dashboard and must be echoed in `X-CSRF-Token` for logout.
+- The session cookie is `HttpOnly`, `Secure`, `SameSite=Strict`, scoped to `/api/v1`, and expires after 12 hours. A separate `Secure`, `SameSite=Strict` CSRF cookie is readable by the Dashboard at `/` and must be echoed in `X-CSRF-Token` for every mutation.
 - `GET /api/v1/session` returns authentication state only. `DELETE /api/v1/session` revokes the server-side session and clears both cookies after origin, Fetch Metadata and double-submit CSRF validation.
 - Credentialed CORS is limited to the exact configured loopback Dashboard origins. Host, origin and Fetch Metadata checks fail closed. Networked deployments are intentionally unsupported by this local-only pairing boundary.
 
-## Google OAuth and account API\n\n- `POST /api/v1/oauth/authorize` requires a paired session and CSRF token. It creates a 10-minute one-time OAuth state, encrypts the PKCE verifier, and returns a Google authorization URL using offline access and the minimum supported YouTube comment scope (`youtube.force-ssl`) plus OpenID identity scopes.\n- `GET /api/v1/oauth/callback` consumes state exactly once, validates the registered redirect URI, exchanges the authorization code with PKCE, and obtains the Google identity from the OpenID userinfo endpoint. The callback redirects only to the exact Dashboard origin captured when authorization began.\n- `GET /api/v1/accounts` returns owner-scoped safe metadata only. `DELETE /api/v1/accounts/:id` requires CSRF validation, revokes the Google refresh credential first, then clears the encrypted envelope and marks the account revoked.\n- Access tokens are short-lived and remain in process memory. Refresh tokens are encrypted at rest; Google may omit a replacement refresh token, in which case an existing credential is retained and a new account without one remains in `reauthorization_required`. `invalid_grant` clears the unusable credential and requires reauthorization.\n- Google OAuth is disabled unless both client credentials and a valid deployment-managed encryption key ring are configured.\n\n## Current delivery boundaries
+## Google OAuth and account API\n\n- `POST /api/v1/oauth/authorize` requires a paired session and CSRF token. It creates a 10-minute one-time OAuth state, encrypts the PKCE verifier, and returns a Google authorization URL using offline access and the minimum supported YouTube comment scope (`youtube.force-ssl`) plus OpenID identity scopes.\n- `GET /api/v1/oauth/callback` consumes state exactly once, validates the registered redirect URI, exchanges the authorization code with PKCE, and obtains the Google identity from the OpenID userinfo endpoint. The callback redirects only to the exact Dashboard origin captured when authorization began.\n- `GET /api/v1/accounts` returns owner-scoped safe metadata only. `DELETE /api/v1/accounts/:id` requires CSRF validation, revokes the Google refresh credential first, then clears the encrypted envelope and marks the account revoked.\n- Access tokens are short-lived and remain in process memory. Refresh tokens are encrypted at rest; Google may omit a replacement refresh token, in which case an existing credential is retained and a new account without one remains in `reauthorization_required`. `invalid_grant` clears the unusable credential and requires reauthorization.\n- Google OAuth is disabled unless both client credentials and a valid deployment-managed encryption key ring are configured.
+\n## Current delivery boundaries
 
 Implemented:
 - Owner-scoped account, draft and submission APIs. Drafts are assigned to one connected account and must be explicitly prepared before submission.
@@ -63,18 +64,16 @@ Implemented:
 - Independent workspace service, startup identity and graceful shutdown.
 - Validated HTTP and SQLite configuration.
 - Persistent SQLite startup, application-owned migrations and readiness gating.
-- Single-installation identity, one-time pairing secret, persistent hashed sessions, expiry, revocation, strict local origin/host checks, Fetch Metadata and CSRF-protected logout.\n- AES-256-GCM credential envelopes, versioned deployment-managed key configuration and owner-bound refresh-token storage/rotation.\n- Google OAuth authorization-code/PKCE, state consumption, offline refresh, identity lookup, multi-account metadata and explicit revoke/disconnect APIs.
+- Single-installation identity, one-time pairing secret, persistent hashed sessions, expiry, revocation, strict local origin/host checks, Fetch Metadata and CSRF-protected logout.
+- AES-256-GCM credential envelopes, versioned deployment-managed key configuration, owner-bound refresh-token storage and startup key rotation.
+- Google OAuth authorization-code/PKCE, one-time state, offline refresh, identity lookup, multi-account metadata and explicit revoke/disconnect APIs.
 - Owner-scoped account, OAuth transaction, draft and submission schema with relational constraints.
-- Deterministic offline tests for schema, persistence, constraints, invalid database startup and health readiness.
+- Deterministic offline tests for schema, persistence, constraints, invalid database startup, cryptography, OAuth, draft/submission lifecycle and HTTP boundaries.
 
 Not yet implemented:
 
-- Multi-user/remote Coinzilla identity and networked deployment authentication (not invented by this local-only implementation).
+- Multi-user/remote Coinzilla identity and networked deployment authentication (intentionally outside this local-only release).
 - End-to-end deployment verification, Google consent-screen setup, backup/restore validation, retention policy and final security review.
-- Account or comment CRUD/API routes.
-- YouTube Data API operations.
-
-These are intentionally withheld: exposing account records before establishing authenticated owner identity would create an unsafe unauthenticated API.
 
 ## Run
 
