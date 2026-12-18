@@ -600,7 +600,7 @@ nodeTest("latches durable LPR STOP when the market pause fails after filter refr
 })
 
 
-nodeTest("keeps definite LPR BUY filter rejection on the fail-closed STOP path", async () => {
+nodeTest("does not apply LPR SELL filter refresh to a definite BUY rejection", async () => {
   const fixture = createLegacyPositionReducerSubmissionContextFixture()
   const refreshCalls = []
   const latches = []
@@ -616,7 +616,7 @@ nodeTest("keeps definite LPR BUY filter rejection on the fail-closed STOP path",
     },
   })
 
-  await handleValidationFailure({
+  const result = await handleValidationFailure({
     order: {
       side: "BUY",
       market: {
@@ -630,6 +630,8 @@ nodeTest("keeps definite LPR BUY filter rejection on the fail-closed STOP path",
     ),
   })
 
+  assert.equal(result, undefined)
   assert.equal(refreshCalls.length, 0)
-  assert.equal(latches.length, 1)
+  assert.equal(latches.length, 0,
+    "The durable submission-failure callback owns STOP for BUY; this SELL-only refresh handler must not latch a duplicate fact.")
 })
