@@ -20,20 +20,16 @@ function normalizePostOnlyError({
   return normalizedError
 }
 
-function normalizeExchangeFilterError({
-      error,
-      order,
-    }) {
-  const isFilterRejection = error?.outcomeUnknown !== true &&
-    error?.code === -1013 &&
-    typeof error.message === "string" &&
-    error.message.startsWith("Filter failure:")
-  if (!isFilterRejection) {
-    return undefined
+function isDefiniteExchangeFilterError({ error } = {}) {
+  if (error?.outcomeUnknown === true || error?.code !== -1013) {
+    return false
   }
-  const normalizedError = new Error(error.message, { cause: error })
-  normalizedError.code = "DEFINITE_EXCHANGE_FILTER_REJECTED"
-  const context = {
+  return typeof error.message === "string" &&
+    error.message.startsWith("Filter failure:")
+}
+
+function createExchangeFilterRejectionContext({ order } = {}) {
+  return {
     ...(typeof order?.clientOrderId === "string"
       ? { clientOrderId: order.clientOrderId }
       : {}),
@@ -41,6 +37,15 @@ function normalizeExchangeFilterError({
       ? { symbol: order.market?.symbol ?? order.symbol }
       : {}),
   }
+}
+
+function normalizeExchangeFilterError({ error, order } = {}) {
+  if (!isDefiniteExchangeFilterError({ error })) {
+    return undefined
+  }
+  const normalizedError = new Error(error.message, { cause: error })
+  normalizedError.code = "DEFINITE_EXCHANGE_FILTER_REJECTED"
+  const context = createExchangeFilterRejectionContext({ order })
   if (Object.keys(context).length > 0) {
     normalizedError.context = Object.freeze(context)
   }

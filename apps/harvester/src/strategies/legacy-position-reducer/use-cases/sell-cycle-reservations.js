@@ -397,61 +397,85 @@ function createLegacyPositionReducerSellPlanPreviewInput({ state, snapshot } = {
   })
 }
 
-function releaseRejectedLegacyPositionReducerSellCycle({ state, order, ownership } = {}) {
-  const registeredOwnership = resolveLegacyPositionReducerSellReservationOwnership({
-    state,
-    order,
+function assertRejectedSellOwnershipMatchesRegisteredOrder({ registeredOwnership, normalizedOwnership, order }) {
+  if (registeredOwnership.positionId === normalizedOwnership.positionId &&
+      registeredOwnership.cycleId === normalizedOwnership.cycleId &&
+      registeredOwnership.purpose === normalizedOwnership.purpose) {
+    return
+  }
+  throw new LegacyPositionReducerAccountingError({
+    message: "Legacy Position Reducer definite SELL rejection ownership does not match the registered pending order",
+    code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
+    context: {
+      clientOrderId: order.clientOrderId,
+      cycleId: normalizedOwnership.cycleId,
+    },
   })
+}
+
+function assertRejectedSellWasNeverAcknowledged({ order, reservation, cycleState }) {
+  if (order?.side === "SELL" && order.status === "PENDING" &&
+      order.brokerOrderId == null && reservation?.brokerOrderId == null &&
+      cycleState?.sellOrderIdentity?.brokerOrderId == null) {
+    return
+  }
+  throw new LegacyPositionReducerAccountingError({
+    message: "Legacy Position Reducer definite SELL rejection cannot release an acknowledged or non-pending SELL order",
+    code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
+    context: {
+      clientOrderId: order?.clientOrderId,
+      brokerOrderId: order?.brokerOrderId ?? reservation?.brokerOrderId ?? cycleState?.sellOrderIdentity?.brokerOrderId,
+    },
+  })
+}
+
+function assertRejectedSellCycleMatchesOrder({ cycleState, normalizedOwnership, order }) {
+  if (cycleState?.status === "SELL_SUBMITTED" &&
+      cycleState.cycleId === normalizedOwnership.cycleId &&
+      cycleState.positionId === normalizedOwnership.positionId &&
+      cycleState.sellOrderIdentity?.clientOrderId === order.clientOrderId) {
+    return
+  }
+  throw new LegacyPositionReducerAccountingError({
+    message: "Legacy Position Reducer definite SELL rejection cannot release a mismatched cycle state",
+    code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
+    context: {
+      clientOrderId: order.clientOrderId,
+      cycleId: normalizedOwnership.cycleId,
+      marketId: order.market.id,
+    },
+  })
+}
+
+function releaseRejectedLegacyPositionReducerSellCycle({ state, order, ownership } = {}) {
+  const registeredOwnership = resolveLegacyPositionReducerSellReservationOwnership({ state, order })
   const normalizedOwnership = validateLegacyPositionReducerSubmissionOwnership({
     order,
     purpose: "RECOVERY_SELL",
     ownership,
   })
-  if (registeredOwnership.positionId !== normalizedOwnership.positionId ||
-      registeredOwnership.cycleId !== normalizedOwnership.cycleId ||
-      registeredOwnership.purpose !== normalizedOwnership.purpose) {
-    throw new LegacyPositionReducerAccountingError({
-      message: "Legacy Position Reducer definite SELL rejection ownership does not match the registered pending order",
-      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
-      context: {
-        clientOrderId: order.clientOrderId,
-        cycleId: normalizedOwnership.cycleId,
-      },
-    })
-  }
+  assertRejectedSellOwnershipMatchesRegisteredOrder({
+    registeredOwnership,
+    normalizedOwnership,
+    order,
+  })
   const reservation = state.legacyPositionReducerSellReservations.get(normalizedOwnership.cycleId)
   const cycleState = state.legacyPositionReducerCycleStates.get(order.market.id)
-  if (order?.side !== "SELL" || order.status !== "PENDING" ||
-      order.brokerOrderId != null || reservation?.brokerOrderId != null ||
-      cycleState?.sellOrderIdentity?.brokerOrderId != null) {
-    throw new LegacyPositionReducerAccountingError({
-      message: "Legacy Position Reducer definite SELL rejection cannot release an acknowledged or non-pending SELL order",
-      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
-      context: {
-        clientOrderId: order?.clientOrderId,
-        brokerOrderId: order?.brokerOrderId ?? reservation?.brokerOrderId ?? cycleState?.sellOrderIdentity?.brokerOrderId,
-      },
-    })
-  }
+  assertRejectedSellWasNeverAcknowledged({
+    order,
+    reservation,
+    cycleState,
+  })
   assertLegacyPositionReducerSellReservationMatchesOrder({
     reservation,
     ownership: normalizedOwnership,
     order,
   })
-  if (cycleState?.status !== "SELL_SUBMITTED" ||
-      cycleState.cycleId !== normalizedOwnership.cycleId ||
-      cycleState.positionId !== normalizedOwnership.positionId ||
-      cycleState.sellOrderIdentity?.clientOrderId !== order.clientOrderId) {
-    throw new LegacyPositionReducerAccountingError({
-      message: "Legacy Position Reducer definite SELL rejection cannot release a mismatched cycle state",
-      code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
-      context: {
-        clientOrderId: order.clientOrderId,
-        cycleId: normalizedOwnership.cycleId,
-        marketId: order.market.id,
-      },
-    })
-  }
+  assertRejectedSellCycleMatchesOrder({
+    cycleState,
+    normalizedOwnership,
+    order,
+  })
   state.legacyPositionReducerSellReservations.delete(normalizedOwnership.cycleId)
   state.legacyPositionReducerCycleStates.set(order.market.id, createLegacyPositionReducerTransitionCycleState({
     marketId: order.market.id,
