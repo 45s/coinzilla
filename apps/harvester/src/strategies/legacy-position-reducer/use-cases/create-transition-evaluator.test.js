@@ -112,10 +112,12 @@ function createEvaluator({
   buyDecision = createBuyDecision(),
   onSubmit = () => undefined,
   logger,
+  debugLprSellOrder = process.env.DEBUG_LPR_SELL_ORDER === "enabled",
 } = {}) {
   return createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => state,
     logger,
+    debugLprSellOrder,
     evaluateSellDecision: () => sellDecision,
     evaluateBuyDecision: () => buyDecision,
     submitOrder: async (input) => {
