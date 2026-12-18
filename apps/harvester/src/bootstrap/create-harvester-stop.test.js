@@ -7,7 +7,13 @@ const test = (...args) => {
   return nodeTest(`[create-harvester-stop.test.js] ${name}`, ...testArgs)
  }
 
-function createStopDependencies({ calls, stopRuntime, operatorStop, recordProcessStoppedOperation, processStopDurabilityTimeoutMs, setTimeoutFn, clearTimeoutFn } = {}) {
+function createStopDependencies({ calls,
+  stopRuntime,
+  operatorStop,
+  recordProcessStoppedOperation,
+  processStopDurabilityTimeoutMs,
+  setTimeoutFn,
+  clearTimeoutFn } = {}) {
   return {
     userDataState: {
       shutdownRequested: false,
@@ -142,7 +148,9 @@ test("keeps operator control and process-stop facts alive when runtime safety ca
 })
 
 
-async function settleProcessStopAttempt({ resolveProcessStop, firstStop, retryStop } = {}) {
+async function settleProcessStopAttempt({ resolveProcessStop,
+  firstStop,
+  retryStop } = {}) {
   resolveProcessStop?.({
     ok: true,
     data: {
@@ -170,7 +178,9 @@ test("bounds pending durable PROCESS_STOPPED and prevents overlapping retries", 
   const dependencies = createStopDependencies({
     calls,
     processStopDurabilityTimeoutMs: 25,
-    setTimeoutFn: ({ callback, timeoutMs, phase }) => {
+    setTimeoutFn: ({ callback,
+      timeoutMs,
+      phase }) => {
       if (phase === "PROCESS_STOP_DURABILITY") {
         processStopDeadline = callback
         processStopTimeoutMs = timeoutMs
