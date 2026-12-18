@@ -52,6 +52,39 @@ function resolvePairingCode(env) {
   return pairingCode
 }
 
+function resolveCredentialKeyRing(env) {
+  const rawKeys = env.YOUTUBE_MANAGER_CREDENTIAL_KEYS
+  const activeKeyVersion = env.YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION
+  if (rawKeys === undefined && activeKeyVersion === undefined) return null
+  if (typeof rawKeys !== "string" || typeof activeKeyVersion !== "string" || activeKeyVersion.trim() === "") {
+    throw new TypeError("Credential key ring and active key version must be configured together.")
+  }
+  let keys
+  try {
+    keys = JSON.parse(rawKeys)
+  } catch {
+    throw new TypeError("YOUTUBE_MANAGER_CREDENTIAL_KEYS must be a JSON object of base64url keys.")
+  }
+  if (!keys || typeof keys !== "object" || Array.isArray(keys) || Object.keys(keys).length === 0) {
+    throw new TypeError("YOUTUBE_MANAGER_CREDENTIAL_KEYS must be a non-empty JSON object.")
+  }
+  for (const [version, value] of Object.entries(keys)) {
+    if (!/^[A-Za-z0-9._-]{1,64}$/.test(version)
+      || typeof value !== "string"
+      || !/^[A-Za-z0-9_-]{43}$/.test(value)
+      || Buffer.from(value, "base64url").length !== 32) {
+      throw new TypeError("Every credential key must have a valid version and a 32-byte base64url value.")
+    }
+  }
+  if (!Object.hasOwn(keys, activeKeyVersion)) {
+    throw new TypeError("YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION must name a configured key.")
+  }
+  return Object.freeze({
+    keys: Object.freeze({ ...keys }),
+    activeKeyVersion,
+  })
+}
+
 function resolveDashboardOrigins(env) {
   const rawOrigins = env.YOUTUBE_MANAGER_DASHBOARD_ORIGINS
   const origins = rawOrigins === undefined
@@ -83,7 +116,7 @@ function resolveDashboardOrigins(env) {
  * Resolve the YouTube Manager listener and persistence configuration.
  *
  * @param {{ env?: Record<string, unknown> }} [options]
- * @returns {{ host: string, port: number, databaseFilename: string, databaseTimeout: number, pairingCode: string | null, dashboardOrigins: string[] }}
+ * @returns {{ host: string, port: number, databaseFilename: string, databaseTimeout: number, pairingCode: string | null, dashboardOrigins: string[], credentialKeyRing: { keys: Record<string, string>, activeKeyVersion: string } | null }}
  */
 export function resolveServerConfig({ env = {} } = {}) {
   if (env === null || typeof env !== "object" || Array.isArray(env)) {
@@ -96,5 +129,6 @@ export function resolveServerConfig({ env = {} } = {}) {
     databaseTimeout: resolveDatabaseTimeout(env),
     pairingCode: resolvePairingCode(env),
     dashboardOrigins: resolveDashboardOrigins(env),
+    credentialKeyRing: resolveCredentialKeyRing(env),
   })
 }
