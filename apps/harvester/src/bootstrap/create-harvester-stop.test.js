@@ -271,3 +271,18 @@ test("labels runtime-stop completion separately from full process shutdown", asy
     "The runtime must publish its own completion boundary distinctly from process shutdown.",
   )
 })
+
+
+test("keeps shutdown successful when phase diagnostic transports throw", async () => {
+  const calls = []
+  const dependencies = createStopDependencies({ calls })
+  dependencies.logger.debug = () => { throw new Error("debug transport failed") }
+  dependencies.logger.system = () => { throw new Error("system transport failed") }
+
+  const result = await createHarvesterStop(dependencies)()
+
+  assert.equal(result.ok, true)
+  assert.equal(result.status, "STOPPED")
+  assert.equal(result.data.durableProcessStopAcknowledged, true)
+  assert.ok(calls.includes("process-stop-record"), "A failed diagnostic write must not prevent the durable process-stop fact.")
+})
