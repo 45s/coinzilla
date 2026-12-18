@@ -200,6 +200,34 @@ test("uses a structured operation error when a failed read omits provider error 
   await console.close()
 })
 
+test("does not dispatch a live order when the independent mutation opt-in is disabled", async () => {
+  const fixture = createBroker()
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: false,
+  })
+  await console.start()
+  await console.reconcile()
+
+  const result = await console.placeOrder({
+    symbol: "XAGUSDT",
+    side: "BUY",
+    orderType: "MARKET",
+    tradeSide: "OPEN",
+    qty: "1",
+    clientId: "manual-disabled",
+    reduceOnly: false,
+  })
+
+  assert.equal(result.mutationOutcome, "NOT_SENT")
+  assert.equal(result.errors[0].code, "BITUNIX_FUTURES_LIVE_ORDER_MUTATIONS_DISABLED")
+  assert.equal(
+    fixture.calls.some((call) => Array.isArray(call) && call[0] === "createFuturesOrder"),
+    false,
+  )
+  await console.close()
+})
+
 test("blocks another order attempt until fresh REST reconciliation", async () => {
   const fixture = createBroker()
   const console = createBitunixFuturesTradingConsole({
