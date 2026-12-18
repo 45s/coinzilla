@@ -722,9 +722,12 @@ async function runProcessLockReleaseStep({
   setTimeoutFn,
   clearTimeoutFn,
 }) {
-  writeShutdownFallbackDiagnostic({ diagnosticEvent: "STEP_STARTED",
+  writeShutdownFallbackDiagnostic({
+    diagnosticEvent: "STEP_STARTED",
     phase: "PROCESS_LOCK_RELEASE",
-    status: "STARTED", shutdownCorrelationId })
+    status: "STARTED",
+    shutdownCorrelationId,
+  })
   const completed = await runRequiredShutdownStep({
     shutdownState,
     shutdownCorrelationId,
@@ -737,9 +740,30 @@ async function runProcessLockReleaseStep({
     setTimeoutFn,
     clearTimeoutFn,
     onFailure: (error) => {
-      process.stderr.write(`Harvester shutdown incomplete; process lock release failed: ${error.message}\n`)
+      writeShutdownFallbackDiagnostic({
+        diagnosticEvent: "STEP_FAILED",
+        phase: "PROCESS_LOCK_RELEASE",
+        status: "FAILED",
+        error,
+        shutdownCorrelationId,
+      })
+      try {
+        const failureCode = typeof error.code === "string" ? error.code : error.name
+        process.stderr.write(`Harvester shutdown incomplete; process lock release failed (${failureCode}).\\n`)
+      } catch {
+        // Stderr is best-effort after the application logger closes.
+      }
     },
   })
+  if (completed) {
+    writeShutdownFallbackDiagnostic({
+      diagnosticEvent: "STEP_COMPLETED",
+      phase: "PROCESS_LOCK_RELEASE",
+      status: "COMPLETED",
+      shutdownCorrelationId,
+    })
+  }
+  return completed
 }
 
 async function runPostStopResourcesCleanup(dependencies) {
@@ -759,6 +783,7 @@ async function runPostStopResourcesCleanup(dependencies) {
   }
   const observabilityComplete = await runObservabilityCleanupSteps({
     shutdownState: dependencies.shutdownState,
+    shutdownCorrelationId: dependencies.runtimeSessionId,
     journalService: dependencies.journalService,
     eventBus: dependencies.eventBus,
     processLock: dependencies.processLock,
@@ -788,6 +813,7 @@ async function runPostStopCleanup(dependencies) {
     shutdownState: dependencies.shutdownState,
     eventPublisher: dependencies.eventPublisher,
     reason: dependencies.reason,
+    runtimeSessionId: dependencies.runtimeSessionId,
     journalService: dependencies.journalService,
     eventBus: dependencies.eventBus,
     logger: dependencies.logger,
@@ -810,6 +836,7 @@ async function runRuntimeShutdown(dependencies = {}) {
   const {
     runtime,
     reason,
+    runtimeSessionId,
     eventPublisher,
     eventBus,
     telegramNotifications,
@@ -843,6 +870,7 @@ async function runRuntimeShutdown(dependencies = {}) {
   }
   const shutdownComplete = await runPostStopCleanup({
     shutdownState,
+    runtimeSessionId,
     eventPublisher,
     reason,
     eventBus,
