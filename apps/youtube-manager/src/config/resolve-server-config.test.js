@@ -11,6 +11,7 @@ test("uses loopback and persistent SQLite defaults", () => {
     pairingCode: null,
     dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
     credentialKeyRing: null,
+    googleOAuth: null,
   }, "The service must default to a loopback listener and a durable local SQLite file.")
 })
 
@@ -30,6 +31,7 @@ test("accepts explicitly configured listener and database settings", () => {
     pairingCode: null,
     dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
     credentialKeyRing: null,
+    googleOAuth: null,
   }, "The validated configuration must preserve explicit deployment listener and SQLite values.")
 })
 
@@ -136,5 +138,47 @@ test("rejects incomplete, malformed and unknown active credential key rings", ()
     },
   ]) {
     assert.throws(() => resolveServerConfig({ env }), /credential key|Credential key|YOUTUBE_MANAGER_CREDENTIAL_KEYS|YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION/i)
+  }
+})
+
+test("enables Google OAuth only with encryption keys and a fixed local callback URI", () => {
+  const key = Buffer.alloc(32, 4).toString("base64url")
+  const config = resolveServerConfig({
+    env: {
+      YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ v1: key }),
+      YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v1",
+      YOUTUBE_MANAGER_GOOGLE_CLIENT_ID: "google-client-id",
+      YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET: "google-client-secret",
+    },
+  })
+  assert.deepEqual(config.googleOAuth, {
+    clientId: "google-client-id",
+    clientSecret: "google-client-secret",
+    redirectUri: "http://localhost:4300/api/v1/oauth/callback",
+  })
+})
+
+test("rejects Google OAuth without key management or with a nonlocal callback", () => {
+  assert.throws(() => resolveServerConfig({
+    env: {
+      YOUTUBE_MANAGER_GOOGLE_CLIENT_ID: "client",
+      YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET: "secret",
+    },
+  }), /encryption key ring/)
+  const key = Buffer.alloc(32, 4).toString("base64url")
+  const shared = {
+    YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ v1: key }),
+    YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v1",
+    YOUTUBE_MANAGER_GOOGLE_CLIENT_ID: "client",
+    YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET: "secret",
+  }
+  for (const redirectUri of [
+    "https://oauth.example.com/api/v1/oauth/callback",
+    "http://localhost:4301/api/v1/oauth/callback",
+    "http://localhost:4300/other",
+  ]) {
+    assert.throws(() => resolveServerConfig({
+      env: { ...shared, YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI: redirectUri },
+    }), /REDIRECT_URI/)
   }
 })
