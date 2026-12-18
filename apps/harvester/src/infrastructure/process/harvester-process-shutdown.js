@@ -667,7 +667,7 @@ function writeShutdownFallbackDiagnostic({ diagnosticEvent, phase, status, error
       shutdownPhase: phase,
       phaseStatus: status,
       ...(error ? { error: summarizeShutdownError(error) } : {}),
-    })}\\n`)
+    })}\n`)
   } catch {
     // The final process-lock boundary has no open application logger; diagnostics remain best-effort.
   }
