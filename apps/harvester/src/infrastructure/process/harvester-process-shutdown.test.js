@@ -1202,3 +1202,71 @@ test("joins duplicate shutdown signals to the same in-flight safety and cleanup 
     process.exitCode = previousExitCode
   }
 })
+
+
+function createPendingLoggerCloseFixture({ fallbackRecords } = {}) {
+  let resolveClose
+  let timeoutCalls = 0
+  const pendingClose = new Promise((resolve) => {
+    resolveClose = resolve
+  })
+  const handler = createRuntimeShutdownHandler({
+    runtime: {
+      stop: async () => ({
+        ok: true,
+        status: "STOPPED",
+        data: { durableProcessStopAcknowledged: true },
+      }),
+    },
+    eventPublisher: { publish: () => ({ ok: true }) },
+    eventBus: { flush: async () => ({ ok: true }) },
+    closeObservability: async () => [],
+    closeLogger: () => pendingClose,
+    processLock: {
+      release: async () => ({ ok: true,
+        released: true }),
+    },
+    cleanupTimeoutMs: 1,
+    setTimeoutFn: (callback) => {
+      timeoutCalls += 1
+      if (timeoutCalls === 5) {
+        queueMicrotask(callback)
+      }
+      return timeoutCalls
+    },
+    clearTimeoutFn: () => {},
+    fallbackDiagnostics: (record) => fallbackRecords.push(record),
+    logTelegramNotificationSummary: () => {},
+  })
+  return {
+    handler,
+    resolveClose,
+  }
+}
+
+test("records late logger-close settlement after the application logger is closed", async () => {
+  const previousExitCode = process.exitCode
+  const fallbackRecords = []
+  process.exitCode = 0
+  const { handler, resolveClose } = createPendingLoggerCloseFixture({
+    fallbackRecords,
+  })
+
+  try {
+    await handler("SIGTERM")
+    assert.equal(process.exitCode, 1, "A logger-close timeout must keep shutdown incomplete.")
+    resolveClose({ ok: true })
+    await Promise.resolve()
+    await Promise.resolve()
+
+    assert.ok(
+      fallbackRecords.some(({ diagnosticEvent, phase, status }) =>
+        diagnosticEvent === "STEP_PENDING_OPERATION_SETTLED" &&
+        phase === "LOGGER_CLOSE" &&
+        status === "COMPLETED"),
+      "A late logger-close settlement must be recorded through the fallback transport.",
+    )
+  } finally {
+    process.exitCode = previousExitCode
+  }
+})
