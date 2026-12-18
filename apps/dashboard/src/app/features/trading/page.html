@@ -36,6 +36,12 @@
   }
   @if (error()) { <div class="error" role="alert">{{error()}}</div> }
   @if (supportedSelection()) {
+    @if (workspace()?.orderMutationState !== 'READY') {
+      <div class="warning" role="status">
+        <strong>ORDER ENTRY LOCKED</strong>
+        <span>Review the current exchange snapshots, then reconcile before submitting an order. Unknown order outcomes remain blocked until their canonical exchange status is terminal.</span>
+      </div>
+    }
     <section class="status">
       <div><small>ENVIRONMENT</small><strong>{{workspace()?.environment ?? 'Unknown'}}</strong></div>
       <div><small>PRIVATE USER DATA</small><strong [class.ready]="workspace()?.userDataReady">{{workspace()?.userDataReady ? 'RECONCILED' : 'NOT READY'}}</strong></div>
@@ -79,7 +85,7 @@
             </div>
           </div>
         }
-        <p class="hint">Requires the backend live-mutation setting and a reconciled private user-data session. Reconcile uncertain outcomes before resubmitting.</p>
+        <p class="hint">Requires the backend live-mutation setting and a reconciled private user-data session. After every Harvester start, review balances, positions, pending orders and TP/SL snapshots, then explicitly reconcile before the first order. Unknown order outcomes remain blocked until canonical exchange status is terminal.</p>
       </section>
       <section class="panel data-panel">
         <div class="panel-title"><div><small>EXCHANGE SNAPSHOTS</small><h2>Actual broker responses</h2></div></div>
