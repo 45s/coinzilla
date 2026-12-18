@@ -53,7 +53,7 @@ function validateComponentConfig(config) {
     path,
   })
   for (const [componentName, componentConfig] of Object.entries(config.components)) {
-    if (!["tradingHistoryApi", "recovery"].includes(componentName)) {
+    if (!["tradingHistoryApi", "recoveryOperationStore", "tradingHistorySQLite", "ledgerMongoDB"].includes(componentName)) {
       fail({
         path: `${path}.${componentName}`,
         expectation: "a supported component",
