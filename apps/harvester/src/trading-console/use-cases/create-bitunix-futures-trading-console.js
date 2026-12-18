@@ -157,25 +157,26 @@ async function resolveUnresolvedOrder({ broker, state }) {
   }
 }
 
+function reconciliationFailure(code, message) {
+  return {
+    ok: false,
+    error: { code, message },
+  }
+}
+
 function createReconciliation({ broker, state, ensurePrivateSession }) {
   async function reconcilePrivateSession() {
     if (state.orderMutationState === "SUBMITTING") {
-      return {
-        ok: false,
-        error: {
-          code: "BITUNIX_FUTURES_ORDER_SUBMISSION_IN_PROGRESS",
-          message: "Wait for the in-flight order submission to finish before reconciling the private session.",
-        },
-      }
+      return reconciliationFailure(
+        "BITUNIX_FUTURES_ORDER_SUBMISSION_IN_PROGRESS",
+        "Wait for the in-flight order submission to finish before reconciling the private session.",
+      )
     }
     if (!state.connected) {
-      return {
-        ok: false,
-        error: {
-          code: "BITUNIX_FUTURES_NOT_CONNECTED",
-          message: "Bitunix Futures broker is not connected.",
-        },
-      }
+      return reconciliationFailure(
+        "BITUNIX_FUTURES_NOT_CONNECTED",
+        "Bitunix Futures broker is not connected.",
+      )
     }
     try {
       await ensurePrivateSession()
