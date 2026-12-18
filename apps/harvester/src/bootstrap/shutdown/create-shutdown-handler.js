@@ -11,6 +11,8 @@ export function createShutdownHandler(options = {}) {
   const strategyShutdownCoordinator = options.strategyShutdownCoordinator ??
     createStrategyShutdownCoordinator({
       participants: options.strategyShutdownParticipants ?? [],
+      logger: options.logger,
+      shutdownCorrelationId: runtimeSessionId ?? null,
     })
   return createStopHandler({
     options,
