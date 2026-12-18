@@ -2872,16 +2872,16 @@ function createRuntimeScenarioDefiniteRejectionInitialFacts({
 function createRuntimeScenarioDefiniteRejectionRetryFacts({
   initial,
   retry,
-  initialClientOrderId,
+  initialClientOrderIds,
   clientOrderIds,
   retryMarketPrice,
 }) {
   const initialSellPrice = initial.submittedAction?.price
   const initialSellQuantity = initial.submittedAction?.quantity
   return {
-    retryUsedNewClientOrderId: clientOrderIds.length === 2 &&
-      clientOrderIds[0] === initialClientOrderId &&
-      clientOrderIds[1] !== initialClientOrderId,
+    retryUsedNewClientOrderId: initialClientOrderIds.length > 0 &&
+      clientOrderIds.length === initialClientOrderIds.length + 1 &&
+      clientOrderIds.at(-1) !== initialClientOrderIds.at(-1),
     retrySubmitted: retry.data.submitted === true &&
       retry.submittedAction?.side === "SELL",
     retryMarketPrice,
@@ -2907,7 +2907,7 @@ async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
   })
   const { cycleId } = initial.submittedAction ?? {}
   const initialReservation = runtime.seed.workflow.getReservedSellCycle({ cycleId })
-  const [initialClientOrderId] = runtime.getSubmittedClientOrderIds()
+  const initialClientOrderIds = runtime.getSubmittedClientOrderIds()
   const retryMarketPrice = initial.submittedAction?.price
   const retry = await executeRuntimeScenarioDispatch({
     runtime,
@@ -2927,7 +2927,7 @@ async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
       ...createRuntimeScenarioDefiniteRejectionRetryFacts({
         initial,
         retry,
-        initialClientOrderId,
+        initialClientOrderIds,
         clientOrderIds,
         retryMarketPrice,
       }),
