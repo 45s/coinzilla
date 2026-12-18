@@ -169,6 +169,7 @@ function logShutdownDebug({ logger, shutdownCorrelationId, diagnosticEvent, phas
 
 async function runShutdownStep({
   state,
+  shutdownCorrelationId,
   key,
   phase,
   operation,
@@ -181,6 +182,7 @@ async function runShutdownStep({
 }) {
   const startedAt = Date.now()
   logShutdownDebug({ logger,
+    shutdownCorrelationId,
     diagnosticEvent: "STEP_STARTED", phase,
     status: "STARTED", startedAt, timeoutMs })
   const existing = state.get(key)
@@ -215,6 +217,7 @@ async function runShutdownStep({
       error: outcome.error })
     trackedPromise.then((settlement) => logShutdownDebug({
       logger,
+      shutdownCorrelationId,
       diagnosticEvent: "STEP_PENDING_OPERATION_SETTLED",
       phase,
       status: settlement.status === "completed" ? "COMPLETED" : "FAILED",
@@ -397,6 +400,7 @@ function getFirstCleanupError({ errors, fallbackMessage }) {
 
 async function runRuntimeStopStep({
   shutdownState,
+  shutdownCorrelationId,
   runtime,
   logger,
   runtimeStopTimeoutMs,
@@ -405,6 +409,7 @@ async function runRuntimeStopStep({
 }) {
   const result = await runShutdownStep({
     state: shutdownState,
+    shutdownCorrelationId,
     key: "runtime-stop",
     phase: "RUNTIME_STOP",
     operation: () => stopRuntimeForShutdown({
@@ -548,6 +553,7 @@ function publishStoppedLifecycleEvent({
 
 async function runRequiredShutdownStep({
   shutdownState,
+  shutdownCorrelationId,
   key,
   phase,
   operation,
@@ -560,6 +566,7 @@ async function runRequiredShutdownStep({
 }) {
   const result = await runShutdownStep({
     state: shutdownState,
+    shutdownCorrelationId,
     key,
     phase,
     operation,
@@ -591,6 +598,7 @@ async function runRequiredShutdownStep({
 
 async function runDeliveryCleanupSteps({
   shutdownState,
+  shutdownCorrelationId,
   eventBus,
   telegramNotifications,
   logger,
@@ -601,6 +609,7 @@ async function runDeliveryCleanupSteps({
 }) {
   const common = {
     shutdownState,
+    shutdownCorrelationId,
     logger,
     setTimeoutFn,
     clearTimeoutFn,
@@ -632,6 +641,7 @@ async function runDeliveryCleanupSteps({
 
 async function runObservabilityCleanupSteps({
   shutdownState,
+  shutdownCorrelationId,
   journalService,
   eventBus,
   processLock,
@@ -701,6 +711,7 @@ function writeShutdownFallbackDiagnostic({ diagnosticEvent, phase, status, error
 
 async function runProcessLockReleaseStep({
   shutdownState,
+  shutdownCorrelationId,
   processLock,
   cleanupTimeoutMs,
   setTimeoutFn,
@@ -712,6 +723,7 @@ async function runProcessLockReleaseStep({
     status: "STARTED", shutdownCorrelationId })
   const completed = await runRequiredShutdownStep({
     shutdownState,
+    shutdownCorrelationId,
     key: "process-lock-release",
     phase: "PROCESS_LOCK_RELEASE",
     operation: () => releaseProcessLock({ processLock }),
@@ -729,6 +741,7 @@ async function runProcessLockReleaseStep({
 async function runPostStopResourcesCleanup(dependencies) {
   const deliveryComplete = await runDeliveryCleanupSteps({
     shutdownState: dependencies.shutdownState,
+    shutdownCorrelationId: dependencies.runtimeSessionId,
     eventBus: dependencies.eventBus,
     telegramNotifications: dependencies.telegramNotifications,
     logger: dependencies.logger,
@@ -758,6 +771,7 @@ async function runPostStopResourcesCleanup(dependencies) {
   }
   return runProcessLockReleaseStep({
     shutdownState: dependencies.shutdownState,
+    shutdownCorrelationId: dependencies.runtimeSessionId,
     processLock: dependencies.processLock,
     cleanupTimeoutMs: dependencies.cleanupTimeoutMs,
     setTimeoutFn: dependencies.setTimeoutFn,
@@ -810,6 +824,7 @@ async function runRuntimeShutdown(dependencies = {}) {
   } = dependencies
   const stopResult = await runRuntimeStopStep({
     shutdownState,
+    shutdownCorrelationId: dependencies.runtimeSessionId,
     runtime,
     logger,
     runtimeStopTimeoutMs,
