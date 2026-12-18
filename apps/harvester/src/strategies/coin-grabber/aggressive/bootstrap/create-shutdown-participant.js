@@ -1,7 +1,8 @@
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
-function createMarketSafetySnapshot({ symbol, result } = {}) {
+function createMarketSafetySnapshot({ symbol,
+  result } = {}) {
   const safe = result?.ok === true && result.data?.safeToShutdown === true
   const blockers = (result?.errors ?? []).map((error) => Object.freeze({
     code: error.code ?? null,
@@ -20,7 +21,8 @@ function createMarketSafetySnapshot({ symbol, result } = {}) {
   })
 }
 
-function createSafetySnapshot({ symbols, results } = {}) {
+function createSafetySnapshot({ symbols,
+  results } = {}) {
   const markets = symbols.map((symbol) => createMarketSafetySnapshot({
     symbol,
     result: results.get(symbol),
@@ -32,7 +34,11 @@ function createSafetySnapshot({ symbols, results } = {}) {
   })
 }
 
-function logAggressiveShutdownDiagnostic({ logger, shutdownCorrelationId, symbol, status, error } = {}) {
+function logAggressiveShutdownDiagnostic({ logger,
+  shutdownCorrelationId,
+  symbol,
+  status,
+  error } = {}) {
   try {
     logger?.debug?.({
       message: "Aggressive strategy shutdown market diagnostic",
@@ -63,7 +69,9 @@ async function runAggressiveShutdownMarkets({
     if (signal?.aborted) {
       throw signal.reason ?? new Error("GC shutdown safety was aborted")
     }
-    logAggressiveShutdownDiagnostic({ logger, shutdownCorrelationId, symbol,
+    logAggressiveShutdownDiagnostic({ logger,
+      shutdownCorrelationId,
+      symbol,
       status: "STARTED" })
     try {
       const result = await engine.stopAggressiveMarket({
