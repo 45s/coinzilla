@@ -37,7 +37,7 @@ for (const name of selected) {
   children.set(name, child)
   child.on('error', (error) => {
     process.stderr.write(`Unable to start ${name}: ${error.message}\n`)
-    supervisor.stopChildren(1)
+    supervisor.stopChildren({ exitCode: 1 })
   })
   child.on('exit', (code, signal) => {
     children.delete(name)
