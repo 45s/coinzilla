@@ -24,8 +24,29 @@ function shouldOverrideShutdownExitCode({ code, exitCode, shutdownSignal } = {})
   return childReportedFailure || childTerminatedUnexpectedly
 }
 
-function createStopChildrenHandler({ children, processRef, state } = {}) {
+function emitSupervisorDiagnostic({ onDiagnostic, diagnosticEvent, fields = {} } = {}) {
+  try {
+    onDiagnostic?.({
+      diagnosticArea: "ROOT_APP_PROCESS_SUPERVISOR",
+      diagnosticEvent,
+      ...fields,
+    })
+  } catch {
+    // Diagnostics must never interrupt child supervision or shutdown.
+  }
+}
+
+function createStopChildrenHandler({ children, processRef, state, onDiagnostic } = {}) {
   return ({ exitCode = 0, terminateChildren = true, signal } = {}) => {
+    emitSupervisorDiagnostic({
+      onDiagnostic,
+      diagnosticEvent: state.stopping ? "SUPERVISOR_STOP_ALREADY_ACTIVE" : "SUPERVISOR_STOP_REQUESTED",
+      fields: {
+        exitCode,
+        terminateChildren,
+        signal: signal ?? null,
+      },
+    })
     if (state.stopping) {
       if (exitCode !== 0 && exitCode !== 130 && exitCode !== 143) {
         processRef.exitCode = exitCode
@@ -35,13 +56,34 @@ function createStopChildrenHandler({ children, processRef, state } = {}) {
     state.stopping = true
     state.shutdownSignal = signal
     if (terminateChildren) {
-      for (const child of children.values()) {
-        if (child.exitCode === null && !child.killed) {
-          child.kill("SIGTERM")
+      for (const [childName, child] of children.entries()) {
+        if (child.exitCode !== null || child.killed) {
+          continue
         }
+        let sent = false
+        let failure
+        try {
+          sent = child.kill("SIGTERM")
+        } catch (error) {
+          failure = error
+          processRef.exitCode = 1
+        }
+        emitSupervisorDiagnostic({
+          onDiagnostic,
+          diagnosticEvent: failure ? "CHILD_TERMINATION_FAILED" : "CHILD_TERMINATION_REQUESTED",
+          fields: {
+            childName,
+            signal: "SIGTERM",
+            sent,
+            ...(failure ? {
+              failureName: failure.name ?? "Error",
+              failureMessage: failure.message ?? String(failure),
+            } : {}),
+          },
+        })
       }
     }
-    processRef.exitCode = exitCode
+    processRef.exitCode = processRef.exitCode === 1 ? 1 : exitCode
   }
 }
 
@@ -60,6 +102,7 @@ function createStopChildrenHandler({ children, processRef, state } = {}) {
 export function createAppProcessSupervisor({
   children,
   processRef = process,
+  onDiagnostic,
 } = {}) {
   const state = {
     stopping: false,
@@ -69,9 +112,18 @@ export function createAppProcessSupervisor({
     children,
     processRef,
     state,
+    onDiagnostic,
   })
 
   function handleSignal(signal) {
+    emitSupervisorDiagnostic({
+      onDiagnostic,
+      diagnosticEvent: "LAUNCHER_SIGNAL_RECEIVED",
+      fields: {
+        signal,
+        activeChildren: [...children.keys()],
+      },
+    })
     stopChildren({
       exitCode: signal === "SIGINT" ? 130 : 143,
       terminateChildren: signal !== "SIGINT",
@@ -84,6 +136,16 @@ export function createAppProcessSupervisor({
       code,
       signal,
     })
+    emitSupervisorDiagnostic({
+      onDiagnostic,
+      diagnosticEvent: "CHILD_EXIT_OBSERVED",
+      fields: {
+        code,
+        signal,
+        resolvedExitCode: exitCode,
+        stopping: state.stopping,
+      },
+    })
     if (state.stopping) {
       if (shouldOverrideShutdownExitCode({
         code,
@@ -91,6 +153,27 @@ export function createAppProcessSupervisor({
         shutdownSignal: state.shutdownSignal,
       })) {
         processRef.exitCode = exitCode
+        emitSupervisorDiagnostic({
+          onDiagnostic,
+          diagnosticEvent: "CHILD_EXIT_OVERRIDES_SHUTDOWN_STATUS",
+          fields: {
+            code,
+            signal,
+            resolvedExitCode: exitCode,
+            shutdownSignal: state.shutdownSignal,
+          },
+        })
+      } else {
+        emitSupervisorDiagnostic({
+          onDiagnostic,
+          diagnosticEvent: "CHILD_EXIT_DURING_SHUTDOWN",
+          fields: {
+            code,
+            signal,
+            resolvedExitCode: exitCode,
+            shutdownSignal: state.shutdownSignal,
+          },
+        })
       }
       return
     }
