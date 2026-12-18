@@ -5,6 +5,11 @@ import packageMetadata from "../package.json" with { type: "json" }
 import { resolveServerConfig } from "./config/resolve-server-config.js"
 import { createYoutubeManagerDatabase } from "./infrastructure/persistence/create-youtube-manager-database.js"
 import { createLocalSessionRepository } from "./infrastructure/persistence/create-local-session-repository.js"
+import { createCredentialCipher } from "./infrastructure/crypto/create-credential-cipher.js"
+import { createGoogleOAuthProvider } from "./infrastructure/google/create-google-oauth-provider.js"
+import { createGoogleAccountUseCases } from "./application/create-google-account-use-cases.js"
+import { createOAuthTransactionRepository } from "./infrastructure/persistence/create-oauth-transaction-repository.js"
+import { createYoutubeAccountRepository } from "./infrastructure/persistence/create-youtube-account-repository.js"
 import { createYoutubeManagerServer } from "./infrastructure/http/create-youtube-manager-server.js"
 
 const APPLICATION_ROOT = fileURLToPath(new URL("../", import.meta.url))
@@ -90,11 +95,37 @@ async function startServer() {
     await database.close()
     throw error
   }
+  const googleAccountUseCases = config.googleOAuth
+    ? createGoogleAccountUseCases({
+      oauthTransactions: createOAuthTransactionRepository({
+        database,
+        cipher: createCredentialCipher(config.credentialKeyRing),
+      }),
+      googleOAuth: createGoogleOAuthProvider(config.googleOAuth),
+      accounts: createYoutubeAccountRepository({
+        database,
+        cipher: createCredentialCipher(config.credentialKeyRing),
+      }),
+      redirectUri: config.googleOAuth.redirectUri,
+    })
+    : null
   const { server } = createYoutubeManagerServer({
     isReady: () => database.state === "connected",
     pairSession: (input) => sessions.pair(input),
     resolveSession: (request) => sessions.resolve(readCookie(request, "youtube_manager_session")),
     revokeSession: (request) => sessions.revoke(readCookie(request, "youtube_manager_session")),
+    beginOAuthAuthorization: googleAccountUseCases
+      ? (input) => googleAccountUseCases.beginAuthorization(input)
+      : undefined,
+    completeOAuthAuthorization: googleAccountUseCases
+      ? (input) => googleAccountUseCases.completeAuthorization(input)
+      : undefined,
+    listAccounts: googleAccountUseCases
+      ? (input) => googleAccountUseCases.listAccounts(input)
+      : undefined,
+    disconnectAccount: googleAccountUseCases
+      ? (input) => googleAccountUseCases.disconnectAccount(input)
+      : undefined,
     allowedDashboardOrigins: config.dashboardOrigins,
   })
   try {
