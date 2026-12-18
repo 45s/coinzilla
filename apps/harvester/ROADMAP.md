@@ -623,5 +623,4 @@ The first exact-head CI run exposed fixture compositions that omitted the now-re
 
 The production strategy contains 49 JavaScript modules, each with a colocated unit test. Application integration coverage is kept under `apps/harvester/test/application/legacy-position-reducer/`; strategy-specific business scenarios and their HSR executions remain under `apps/harvester/test/scenarios/legacy-position-reducer/`. The DSR runner remains strategy-neutral. Scenario mappings and successful execution are evidence of TEST-MAPPED coverage only; #1780 remains authoritative for PARTIAL/BLOCKED/UNSUPPORTED acceptance and no scenario family is promoted to VERIFIED by inventory count alone.
 
-
  The first complete targeted-test run then narrowed the remaining LPR submitter failures to warning identity serialization (the action-side client ID is not always a primitive string) and a known-rejection outcome path under corrupted cycle state; the warning now prefers the canonical pending-order client ID and the test captures the durable-outcome call stack for the latter.
