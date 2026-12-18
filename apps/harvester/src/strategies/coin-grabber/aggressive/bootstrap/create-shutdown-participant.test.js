@@ -36,9 +36,11 @@ test("registers GC shutdown independently and stops each configured market", asy
   participant.beginShutdown()
   const result = await participant.waitUntilSafe()
 
-  assert.equal(result.ok, true,
+  assert.equal(result.ok,
+    true,
     "The GC shutdown participant must complete when every market proves safe.")
-  assert.equal(participant.isSafeToShutdown(), true,
+  assert.equal(participant.isSafeToShutdown(),
+    true,
     "GC shutdown safety requires every configured market to be proven.")
   assert.deepEqual(engine.calls.slice(1).map((call) => call.symbol), ["DOGEUSDT", "ADAUSDT"],
     "Every configured GC market must be stopped independently.")
@@ -70,7 +72,8 @@ test("blocks process shutdown while GC inventory remains despite valid per-lot S
   await participant.waitUntilSafe()
   const snapshot = participant.getSafetySnapshot()
 
-  assert.equal(participant.isSafeToShutdown(), false,
+  assert.equal(participant.isSafeToShutdown(),
+    false,
     "In-memory GC inventory cannot survive process shutdown without durable replay.")
   assert.equal(snapshot.status, "BLOCKED",
     "The participant must block shutdown even when a per-lot SELL remains active.")
@@ -94,9 +97,11 @@ test("keeps shutdown blocked when a GC market cannot prove originating-lot SELL 
   const result = await participant.waitUntilSafe()
   const snapshot = participant.getSafetySnapshot()
 
-  assert.equal(result.ok, true,
+  assert.equal(result.ok,
+    true,
     "A blocked market must return an evaluated safety result for the coordinator to inspect.")
-  assert.equal(participant.isSafeToShutdown(), false,
+  assert.equal(participant.isSafeToShutdown(),
+    false,
     "The process must not shut down while GC SELL coverage remains unproven.")
   assert.equal(snapshot.status, "BLOCKED",
     "The participant snapshot must expose the unresolved GC shutdown state.")
@@ -119,13 +124,15 @@ test("records correlated DEBUG outcomes for each aggressive shutdown market", as
   participant.beginShutdown()
   await participant.waitUntilSafe()
 
-  assert.deepEqual(records.map(({ symbol, status }) => [symbol, status]), [
+  assert.deepEqual(records.map(({ symbol,
+    status }) => [symbol, status]), [
     ["DOGEUSDT", "STARTED"],
     ["DOGEUSDT", "SAFE"],
     ["ADAUSDT", "STARTED"],
     ["ADAUSDT", "SAFE"],
   ])
-  assert.ok(records.every(({ shutdownCorrelationId, strategyId }) =>
+  assert.ok(records.every(({ shutdownCorrelationId,
+    strategyId }) =>
     shutdownCorrelationId === "aggressive-shutdown-debug-session" &&
     strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE))
 })
