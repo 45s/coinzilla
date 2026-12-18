@@ -700,7 +700,12 @@ export function createLegacyPositionReducerTransitionEvaluator({
     }
   }
   const traceLogger = debugLprSellOrder === true && logger
-    ? { warn: (record) => emitSafeOrderDiagnostic({ logger, record }) }
+    ? {
+        warn: (record) => emitSafeOrderDiagnostic({
+          logger,
+          record,
+        }),
+      }
     : undefined
   return (input = {}) => evaluateLegacyPositionReducerTransition({
     logger: traceLogger,
