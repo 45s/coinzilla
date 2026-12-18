@@ -1109,7 +1109,7 @@ function traceStrategyDecisionExecutionError({
       marketMetadata,
       error,
     }) {
-  if (context.dependencies?.debugLprSellOrder !== true) {
+  if (context.debugLprSellOrder !== true) {
     return
   }
   const lprAction = findLegacyPositionReducerSellAction({ decision })
