@@ -137,11 +137,12 @@ function resolveOperatingProfile(statuses) {
 export function createHarvesterPersistenceComposition({
   env = process.env,
   operationalStateRequired = false,
+  components = {},
 } = {}) {
   if (typeof operationalStateRequired !== "boolean") {
     throw new TypeError("Operational State Store requirement must be a boolean")
   }
-  const resolved = resolveHarvesterPersistenceConfig({ env })
+  const resolved = resolveHarvesterPersistenceConfig({ env, components })
   const profiles = validateHarvesterPersistenceConfig({
     config: {
       ...resolved,
