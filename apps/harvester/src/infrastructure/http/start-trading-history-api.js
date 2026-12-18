@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url"
 import { defaultLogger, SystemCustomError } from "@coinzilla/utils"
 import { createTradingHistoryQueryRepository } from "../../persistence/infrastructure/trading-history-query-repository.js"
 import { createBitunixFuturesMarketDataClient } from "./bitunix-futures-market-data.js"
-import { createBitunixFuturesTradingConsole } from "../../trading-console/use-cases/create-bitunix-futures-trading-console.js"
+import { createBitunixFuturesTradingConsoleAdapter } from "../../trading-console/infrastructure/create-bitunix-futures-trading-console-adapter.js"
 import { createTradingHistoryQueries } from "../../use-cases/trading-history/queries.js"
 import { startTradingHistoryApiServer } from "./trading-history-api.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
@@ -480,7 +480,7 @@ function createTradingHistoryApiContext({
 }
 
 async function createStartedBitunixConsole({ env, logger }) {
-  const tradingConsole = createBitunixFuturesTradingConsole({
+  const tradingConsole = createBitunixFuturesTradingConsoleAdapter({
     env,
     logger,
   })
