@@ -8,7 +8,7 @@ function createFakes(overrides = {}) {
   const oauthTransactions = {
     async create(input) {
       const transaction = { state: "state-value-012345678901234567890123", codeChallenge: "pkce-challenge" }
-      stateTransactions.set(transaction.state, { ownerId: input.ownerId, redirectUri: input.redirectUri, codeVerifier: "pkce-verifier" })
+      stateTransactions.set(transaction.state, { ownerId: input.ownerId, redirectUri: input.redirectUri, dashboardOrigin: input.dashboardOrigin, codeVerifier: "pkce-verifier" })
       return transaction
     },
     async consume({ state }) {
@@ -61,10 +61,10 @@ function createFakes(overrides = {}) {
 
 test("starts OAuth for the authenticated local owner with a one-time state and PKCE challenge", async () => {
   const { useCases } = createFakes()
-  const result = await useCases.beginAuthorization({ ownerId: "local-owner" })
+  const result = await useCases.beginAuthorization({ ownerId: "local-owner", dashboardOrigin: "http://127.0.0.1:4200" })
   assert.match(result.authorizationUrl, /^https:\/\/accounts\.google\.com\/authorize\?state=/)
   await assert.rejects(
-    useCases.beginAuthorization({ ownerId: "" }),
+    useCases.beginAuthorization({ ownerId: "", dashboardOrigin: "http://127.0.0.1:4200" }),
     (error) => error instanceof YouTubeManagerOAuthError && error.code === "UNAUTHENTICATED",
   )
 })
@@ -73,7 +73,7 @@ test("completes the state-bound OAuth callback and persists only the account ide
   const { calls, useCases } = createFakes()
   const state = "state-value-012345678901234567890123"
   const result = await useCases.completeAuthorization({ state, code: "google-code" })
-  assert.deepEqual(result, { accountId: "account-id" })
+  assert.deepEqual(result, { accountId: "account-id", dashboardOrigin: "http://127.0.0.1:4200" })
   assert.deepEqual(calls.exchanges, [{ code: "google-code", codeVerifier: "pkce-verifier" }])
   assert.deepEqual(calls.identities, [{ accessToken: "access-token" }])
   assert.equal(calls.upserts[0].ownerId, "local-owner")
@@ -100,6 +100,7 @@ test("consumes state on denial and rejects redirect mismatch or missing authoriz
         return {
           ownerId: "owner",
           redirectUri: "http://attacker.example/callback",
+          dashboardOrigin: "http://127.0.0.1:4200",
           codeVerifier: "verifier",
         }
       },
