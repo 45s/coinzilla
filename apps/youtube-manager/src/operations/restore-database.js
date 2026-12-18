@@ -6,6 +6,7 @@ import { createCredentialCipher } from "../infrastructure/crypto/create-credenti
 import { createAccountCredentialRepository } from "../infrastructure/persistence/create-account-credential-repository.js"
 import { createYoutubeManagerDatabase } from "../infrastructure/persistence/create-youtube-manager-database.js"
 import { createOAuthTransactionRepository } from "../infrastructure/persistence/create-oauth-transaction-repository.js"
+import { createCommentSubmissionRepository } from "../infrastructure/persistence/create-comment-submission-repository.js"
 import { restoreEncryptedDatabaseBackup } from "./create-youtube-manager-backup-service.js"
 
 async function main() {
@@ -37,6 +38,7 @@ async function main() {
     })
     const credentials = createAccountCredentialRepository({ database, cipher })
     const oauthTransactions = createOAuthTransactionRepository({ database, cipher })
+    createCommentSubmissionRepository({ database }).markInterruptedPendingUnknown()
     await credentials.rotateRefreshTokens()
     await oauthTransactions.rotatePendingVerifiers()
     await oauthTransactions.deleteExpired()
