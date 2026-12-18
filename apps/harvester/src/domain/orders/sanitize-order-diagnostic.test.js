@@ -86,4 +86,13 @@ test("bounds diagnostic arrays and rejects free-form reason text", () => {
     "Error-code arrays must be bounded to ten entries.")
   assert.equal(sanitized.activeOrders[0].rawPayload, undefined,
     "Nested broker payloads must be excluded from active-order diagnostics.")
+
+  const unsafe = sanitizeOrderDiagnosticRecord({
+    message: "provider returned private account details",
+    price: "not-a-decimal",
+  })
+  assert.equal(unsafe.message, undefined,
+    "Only stable LPR trace message identifiers may be emitted.")
+  assert.equal(unsafe.price, undefined,
+    "Malformed decimal values must not be emitted as financial facts.")
 })
