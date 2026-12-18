@@ -21,6 +21,27 @@ function shouldOverrideShutdownExitCode({ code, exitCode, shutdownSignal } = {})
   return childReportedFailure || childTerminatedUnexpectedly
 }
 
+function createStopChildrenHandler({ children, processRef, state } = {}) {
+  return ({ exitCode = 0, terminateChildren = true, signal } = {}) => {
+    if (state.stopping) {
+      if (exitCode !== 0 && exitCode !== 130 && exitCode !== 143) {
+        processRef.exitCode = exitCode
+      }
+      return
+    }
+    state.stopping = true
+    state.shutdownSignal = signal
+    if (terminateChildren) {
+      for (const child of children.values()) {
+        if (child.exitCode === null && !child.killed) {
+          child.kill("SIGTERM")
+        }
+      }
+    }
+    processRef.exitCode = exitCode
+  }
+}
+
 /**
  * Coordinate shutdown signals and failure cleanup for the root app launcher.
  *
@@ -37,29 +58,15 @@ export function createAppProcessSupervisor({
   children,
   processRef = process,
 } = {}) {
-  let stopping = false
-  let shutdownSignal
-
-  function stopChildren({ exitCode = 0, terminateChildren = true, signal } = {}) {
-    if (stopping) {
-      if (exitCode !== 0 && exitCode !== 130 && exitCode !== 143) {
-        processRef.exitCode = exitCode
-      }
-      return
-    }
-    stopping = true
-    shutdownSignal = signal
-
-    if (terminateChildren) {
-      for (const child of children.values()) {
-        if (child.exitCode === null && !child.killed) {
-          child.kill("SIGTERM")
-        }
-      }
-    }
-
-    processRef.exitCode = exitCode
+  const state = {
+    stopping: false,
+    shutdownSignal: undefined,
   }
+  const stopChildren = createStopChildrenHandler({
+    children,
+    processRef,
+    state,
+  })
 
   function handleSignal(signal) {
     stopChildren({
@@ -74,8 +81,8 @@ export function createAppProcessSupervisor({
       code,
       signal,
     })
-    if (stopping) {
-      if (shouldOverrideShutdownExitCode({ code, exitCode, shutdownSignal })) {
+    if (state.stopping) {
+      if (shouldOverrideShutdownExitCode({ code, exitCode, shutdownSignal: state.shutdownSignal })) {
         processRef.exitCode = exitCode
       }
       return
