@@ -111,45 +111,44 @@ function createStageBlocker({ stage, error } = {}) {
   return `${stage}:${reason}${details.length > 0 ? `:${details.join(":")}` : ""}`
 }
 
-function updateStageDiagnostics({
-  stageDiagnostics,
-  symbol = "*",
-  stage,
-  status,
-  error,
-} = {}) {
-  if (!(stageDiagnostics instanceof Map)) {
-    return
-  }
-  const previous = stageDiagnostics.get(symbol) ?? {}
+function getStageOperationTiming({ stageDiagnostics, symbol, stage, status } = {}) {
   const operationKey = `${symbol}:${stage}`
-  const startedAt = status === "STARTED"
-    ? Date.now()
-    : stageDiagnostics.startedAt?.get(operationKey)
   if (status === "STARTED") {
+    const startedAt = Date.now()
     stageDiagnostics.startedAt?.set(operationKey, startedAt)
+    return { durationMs: undefined }
   }
-  const durationMs = startedAt === undefined ? undefined : Math.max(0, Date.now() - startedAt)
-  if (status !== "STARTED") {
-    stageDiagnostics.startedAt?.delete(operationKey)
+  const startedAt = stageDiagnostics.startedAt?.get(operationKey)
+  stageDiagnostics.startedAt?.delete(operationKey)
+  return {
+    durationMs: startedAt === undefined ? undefined : Math.max(0, Date.now() - startedAt),
   }
-  const errorDetails = error
-    ? Object.freeze({
-      name: error.name ?? "Error",
-      code: error.code ?? null,
-      message: error.message ?? String(error),
-    })
-    : null
-  stageDiagnostics.set(symbol, Object.freeze({
+}
+
+function createStageErrorDetails(error) {
+  if (!error) {
+    return null
+  }
+  return Object.freeze({
+    name: error.name ?? "Error",
+    code: error.code ?? null,
+    message: error.message ?? String(error),
+  })
+}
+
+function updateStageState({ previous, stage, status, errorDetails } = {}) {
+  const failed = ["FAILED", "BLOCKED", "ABORTED", "TIMED_OUT"].includes(status)
+  return Object.freeze({
     lastSuccessfulStep: status === "COMPLETED"
       ? stage
       : previous.lastSuccessfulStep ?? null,
     currentOperation: status === "COMPLETED" ? null : stage,
     operationStatus: status,
-    lastError: ["FAILED", "BLOCKED", "ABORTED", "TIMED_OUT"].includes(status)
-      ? errorDetails
-      : null,
-  }))
+    lastError: failed ? errorDetails : null,
+  })
+}
+
+function emitConservativeStageDiagnostic({ stageDiagnostics, symbol, stage, status, timing, error } = {}) {
   try {
     stageDiagnostics.logger?.debug?.({
       message: "Conservative shutdown stage diagnostic",
@@ -159,7 +158,7 @@ function updateStageDiagnostics({
       symbol,
       shutdownStage: stage,
       stageStatus: status,
-      ...(durationMs === undefined ? {} : { durationMs }),
+      ...(timing.durationMs === undefined ? {} : { durationMs: timing.durationMs }),
       ...(error ? {
         failureCode: error.code ?? null,
         failureName: error.name ?? "Error",
@@ -169,6 +168,29 @@ function updateStageDiagnostics({
   } catch {
     // A diagnostic failure must not affect Conservative shutdown safety.
   }
+}
+
+function updateStageDiagnostics({ stageDiagnostics, symbol = "*", stage, status, error } = {}) {
+  if (!(stageDiagnostics instanceof Map)) {
+    return
+  }
+  const previous = stageDiagnostics.get(symbol) ?? {}
+  const timing = getStageOperationTiming({ stageDiagnostics, symbol, stage, status })
+  const errorDetails = createStageErrorDetails(error)
+  stageDiagnostics.set(symbol, updateStageState({
+    previous,
+    stage,
+    status,
+    errorDetails,
+  }))
+  emitConservativeStageDiagnostic({
+    stageDiagnostics,
+    symbol,
+    stage,
+    status,
+    timing,
+    error,
+  })
 }
 
 function resolveStageResult({ stage, result, symbol, stageDiagnostics } = {}) {
