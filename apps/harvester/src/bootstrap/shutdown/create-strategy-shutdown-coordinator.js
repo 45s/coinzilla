@@ -1,7 +1,7 @@
 export const DEFAULT_STRATEGY_SHUTDOWN_TIMEOUT_MS = 120_000
 const MAX_STRATEGY_SHUTDOWN_SAFETY_PROOF_ATTEMPTS = 2
 
-function logStrategyShutdownDiagnostic({ logger,
+function createStrategyShutdownDiagnosticRecord({
   shutdownCorrelationId,
   diagnosticEvent,
   participant,
@@ -10,8 +10,7 @@ function logStrategyShutdownDiagnostic({ logger,
   timeoutMs,
   error,
   safetySnapshot, now = Date.now } = {}) {
-  try {
-    logger?.debug?.({
+  return {
       message: "Harvester strategy shutdown participant diagnostic",
       diagnosticArea: "HARVESTER_STRATEGY_SHUTDOWN",
       diagnosticEvent,
@@ -33,7 +32,11 @@ function logStrategyShutdownDiagnostic({ logger,
           : {}),
       } : {}),
       ...(safetySnapshot === undefined ? {} : { safetySnapshot }),
-    })
+  }
+
+function logStrategyShutdownDiagnostic(options = {}) {
+  try {
+    options.logger?.debug?.(createStrategyShutdownDiagnosticRecord(options))
   } catch {
     // Participant diagnostics must never affect safety proof or shutdown.
   }
