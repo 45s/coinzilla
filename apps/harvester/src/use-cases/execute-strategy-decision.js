@@ -765,30 +765,11 @@ function classifyBrokerSubmissionFailure({ pendingOrder, brokerResult } = {}) {
 }
 
 async function handleBrokerPlacementException({ context, candidate, error } = {}) {
-  const { pendingOrder, purpose, ownership } = candidate
-  const durableOutcome = await persistDurableSubmissionOutcome({
+  return handleBrokerFailureResult({
     context,
-    order: pendingOrder,
-    outcome: "UNKNOWN",
-    purpose,
-    ownership,
+    candidate,
+    brokerResult: toResult({ error }),
   })
-  if (!durableOutcome.ok) {
-    await context.onSubmissionFailure({
-      order: pendingOrder,
-      errors: durableOutcome.errors,
-      outcome: "UNKNOWN",
-      ...getOwnershipMetadata({ ownership }),
-    })
-    return durableOutcome
-  }
-  await context.onSubmissionFailure({
-    order: pendingOrder,
-    error,
-    outcome: "UNKNOWN",
-    ...getOwnershipMetadata({ ownership }),
-  })
-  return toResult({ error })
 }
 
 function findDefiniteFilterRejection({ errors, outcome } = {}) {
