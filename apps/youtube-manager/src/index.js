@@ -161,7 +161,12 @@ async function startServer() {
       onError: (error) => console.error("YouTube Manager scheduled backup failed.", error?.code ?? error?.name ?? "UNKNOWN"),
     })
     : null
-  backupService?.start()
+  if (backupService) {
+    backupService.start()
+    void backupService.backupNow().catch((error) => {
+      console.error("YouTube Manager initial database backup failed.", error?.code ?? error?.name ?? "UNKNOWN")
+    })
+  }
   const draftRepository = createCommentDraftRepository({ database })
   const submissionRepository = createCommentSubmissionRepository({ database })
   submissionRepository.markInterruptedPendingUnknown()
