@@ -62,7 +62,7 @@ export class YouTubeManagerComponent {
     selectedAccountId: this.selectedAccountId(),
     videoUrl: this.videoUrl(),
     body: this.commentBody(),
-    saving: this.saving(),
+  }) && !this.saving();
   }));
 
   constructor() {
@@ -282,7 +282,6 @@ export class YouTubeManagerComponent {
         draft,
         accounts: this.accounts(),
         submissions: this.submissions(),
-        saving: this.saving(),
         confirmed: true,
         submissionKey: randomUUID(),
       });
@@ -329,8 +328,7 @@ export class YouTubeManagerComponent {
       draft,
       accounts: this.accounts(),
       submissions: this.submissions(),
-      saving: this.saving(),
-    });
+    }) && !this.saving();
   }
 
   canEditDraft(draft: CommentDraft): boolean {
