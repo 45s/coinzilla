@@ -971,7 +971,7 @@ async function handleRequest({
     handleMethodNotAllowed({ request, response, allow: "GET, HEAD, POST, OPTIONS" })
     return
   }
-  const draftActionMatch = pathname.match(/^\\/api\\/v1\\/drafts\\/([A-Za-z0-9-]{1,128})\\/(ready|cancel|submit)$/)
+  const draftActionMatch = pathname.match(/^\/api\/v1\/drafts\/([A-Za-z0-9-]{1,128})\/(ready|cancel|submit)$/)
   if (draftActionMatch) {
     const [, draftId, actionName] = draftActionMatch
     if (actionName === "submit" && request.method === "POST") {
