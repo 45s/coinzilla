@@ -18,11 +18,14 @@ test("creates an offline authorization URL using caller-owned scopes, state and 
   const provider = createProvider(async () => {
     throw new Error("Authorization URL creation must not perform network I/O.")
   })
-  const url = new URL(provider.createAuthorizationUrl({ state: "opaque-state-0123456789012345",
-codeChallenge: "A".repeat(43) }))
+  const url = new URL(provider.createAuthorizationUrl({
+    state: "opaque-state-0123456789012345",
+    codeChallenge: "A".repeat(43),
+    clientId: "attacker-client",
+    redirectUri: "https://attacker.example/callback",
+  }))
   assert.equal(url.origin, "https://accounts.google.com", "Authorization must use Google's official OAuth endpoint.")
   assert.equal(url.searchParams.get("client_id"), "client-id", "The configured client ID must be sent.")
-  assert.equal(url.searchParams.get("redirect_uri"), "http://localhost:4300/oauth/callback", "Callers must not override the configured redirect URI.")
   assert.equal(url.searchParams.get("redirect_uri"), "http://localhost:4300/oauth/callback", "The exact redirect URI must be retained.")
   assert.equal(url.searchParams.get("access_type"), "offline", "The authorization flow must request offline access.")
   assert.equal(url.searchParams.get("state"), "opaque-state-0123456789012345", "The caller's one-time state must be returned unchanged.")
@@ -48,8 +51,12 @@ test("exchanges authorization codes with PKCE and normalizes token responses", a
       token_type: "Bearer",
     }), { status: 200 })
   })
-  const tokens = await provider.exchangeAuthorizationCode({ code: "authorization-code",
-codeVerifier: "a".repeat(43) })
+  const tokens = await provider.exchangeAuthorizationCode({
+    code: "authorization-code",
+    codeVerifier: "a".repeat(43),
+    clientSecret: "attacker-secret",
+    fetchImpl: async () => { throw new Error("The caller must not replace the configured transport.") },
+  })
   const body = new URLSearchParams(await request.clone().text())
   assert.equal(request.url, "https://oauth2.googleapis.com/token", "Authorization codes must be exchanged at Google's token endpoint.")
   assert.equal(body.get("code_verifier"), "a".repeat(43), "The original PKCE verifier must accompany the code.")
