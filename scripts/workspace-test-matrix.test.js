@@ -13,6 +13,8 @@ const packageNames = [
   "@coinzilla/journal",
   "@coinzilla/notifiers",
   "@coinzilla/utils",
+  "@coinzilla/youtube-manager",
+  "@coinzilla/google-services",
 ]
 
 function createPackages() {

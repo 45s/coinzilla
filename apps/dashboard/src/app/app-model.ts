@@ -11,10 +11,11 @@ export type DashboardPage =
   | 'open-orders'
   | 'github-prs'
   | 'scenario-runner'
+  | 'youtube-manager'
   | TradingHistoryResource;
 
 export type DashboardSection =
-  | 'overview' | 'bots' | 'markets' | 'orders' | 'history' | 'ledger' | 'github' | 'scenario-runner';
+  | 'overview' | 'bots' | 'markets' | 'orders' | 'history' | 'ledger' | 'github' | 'scenario-runner' | 'youtube-manager';
 export type DashboardTheme = 'light' | 'dark';
 
 export interface DashboardThemeStorageReader { getItem(key: string): string | null; }
@@ -34,6 +35,7 @@ export const DASHBOARD_NAVIGATION_ITEMS = [
   { label: 'Ledger', icon: '▤', section: 'ledger', page: 'ledger' },
   { label: 'GitHub', icon: 'github', section: 'github', page: 'github-prs' },
   { label: 'Scenario Runner', icon: '▶', section: 'scenario-runner', page: 'scenario-runner' },
+  { label: 'YouTube Manager', icon: 'YT', section: 'youtube-manager', page: 'youtube-manager' },
 ] as const satisfies readonly {
   readonly label: string; readonly icon: string; readonly section: DashboardSection; readonly page: DashboardPage;
 }[];
@@ -93,7 +95,8 @@ export function getDashboardActiveLabel(input: { readonly section: DashboardSect
   return botTab?.label ?? 'Overview';
 }
 
-export function getDashboardHistoryResource(page: DashboardPage): TradingHistoryResource {
+export function getDashboardHistoryResource(page: DashboardPage): TradingHistoryResource | null {
+  if (page === 'youtube-manager') return null
   return page === 'overview' || page === 'operator' || page === 'bots' || page === 'markets'
     || page === 'exchanges' || page === 'open-orders' || page === 'github-prs'
     || page === 'scenario-runner' || page === 'ledger' ? 'orders' : page;
@@ -102,7 +105,7 @@ export function getDashboardHistoryResource(page: DashboardPage): TradingHistory
 export function selectDashboardSection(section: DashboardSection): { readonly section: DashboardSection; readonly page: DashboardPage } {
   const pageBySection: Record<DashboardSection, DashboardPage> = {
     overview: 'overview', bots: 'bots', markets: 'markets', orders: 'orders', history: 'fills',
-    ledger: 'ledger', github: 'github-prs', 'scenario-runner': 'scenario-runner',
+    ledger: 'ledger', github: 'github-prs', 'scenario-runner': 'scenario-runner', 'youtube-manager': 'youtube-manager',
   };
   return { section, page: pageBySection[section] };
 }

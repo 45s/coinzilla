@@ -25,6 +25,7 @@ import { BotsComponent } from './features/bots/page';
 import { GitHubPullRequestsComponent } from './features/github-prs/page';
 import { ScenarioRunnerComponent } from './features/scenario-runner/page';
 import { LedgerComponent } from './features/ledger/page';
+import { YouTubeManagerComponent } from './features/youtube-manager/page';
 import { createBrowserDashboardThemePort } from './platform/dashboard-theme';
 import { HarvesterAvailabilityService } from './harvester-availability.service';
 import { isHarvesterDependentPage, shouldShowHarvesterNavigation } from './harvester-availability';
@@ -43,6 +44,7 @@ import { isHarvesterDependentPage, shouldShowHarvesterNavigation } from './harve
     GitHubPullRequestsComponent,
     ScenarioRunnerComponent,
     LedgerComponent,
+    YouTubeManagerComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -54,7 +56,7 @@ export class AppComponent {
 
   readonly navigationItems = computed(() => shouldShowHarvesterNavigation(this.harvesterAvailability.state())
     ? DASHBOARD_NAVIGATION_ITEMS
-    : DASHBOARD_NAVIGATION_ITEMS.filter((item) => item.section === 'overview' || item.section === 'github'));
+    : DASHBOARD_NAVIGATION_ITEMS.filter((item) => item.section === 'overview' || item.section === 'github' || item.section === 'youtube-manager'));
 
   readonly sectionNavigationItems = computed(() =>
     getDashboardSectionNavigationItems(
