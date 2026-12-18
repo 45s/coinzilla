@@ -34,11 +34,13 @@ function createSafetySnapshot({ symbols,
   })
 }
 
-function logAggressiveShutdownDiagnostic({ logger,
+function logAggressiveShutdownDiagnostic({
+  logger,
   shutdownCorrelationId,
   symbol,
   status,
-  error } = {}) {
+  error,
+} = {}) {
   try {
     logger?.debug?.({
       message: "Aggressive strategy shutdown market diagnostic",
@@ -48,8 +50,10 @@ function logAggressiveShutdownDiagnostic({ logger,
       strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
       symbol,
       status,
-      ...(error ? { failureCode: error.code ?? null,
-        failureName: error.name ?? "Error" } : {}),
+      ...(error ? {
+        failureCode: error.code ?? null,
+        failureName: error.name ?? "Error",
+      } : {}),
     })
   } catch {
     // Diagnostics must not change strategy shutdown behavior.
@@ -69,10 +73,12 @@ async function runAggressiveShutdownMarkets({
     if (signal?.aborted) {
       throw signal.reason ?? new Error("GC shutdown safety was aborted")
     }
-    logAggressiveShutdownDiagnostic({ logger,
+    logAggressiveShutdownDiagnostic({
+      logger,
       shutdownCorrelationId,
       symbol,
-      status: "STARTED" })
+      status: "STARTED",
+    })
     try {
       const result = await engine.stopAggressiveMarket({
         symbol,
@@ -80,8 +86,24 @@ async function runAggressiveShutdownMarkets({
         drainUserDataEvents,
       })
       results.set(symbol, result)
+      logAggressiveShutdownDiagnostic({
+        logger,
+        shutdownCorrelationId,
+        symbol,
+        status: result?.ok === true && result.data?.safeToShutdown === true
+          ? "SAFE"
+          : "BLOCKED",
+        error: result?.errors?.[0],
+      })
     } catch (error) {
       results.set(symbol, toResult({ error }))
+      logAggressiveShutdownDiagnostic({
+        logger,
+        shutdownCorrelationId,
+        symbol,
+        status: "FAILED",
+        error,
+      })
     }
   }
   return toResult({
