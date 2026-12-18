@@ -11,6 +11,16 @@ function resolveChildExitCode({ code, signal } = {}) {
   return signal ? 1 : 0
 }
 
+function shouldOverrideShutdownExitCode({ code, exitCode, shutdownSignal } = {}) {
+  const expectedSignalExitCode = shutdownSignal === "SIGINT"
+    ? 130
+    : shutdownSignal === "SIGTERM" ? 143 : null
+  const childReportedFailure = code !== null && code !== undefined && code !== 0
+  const childTerminatedUnexpectedly = shutdownSignal &&
+    exitCode !== 0 && exitCode !== expectedSignalExitCode
+  return childReportedFailure || childTerminatedUnexpectedly
+}
+
 /**
  * Coordinate shutdown signals and failure cleanup for the root app launcher.
  *
@@ -65,13 +75,7 @@ export function createAppProcessSupervisor({
       signal,
     })
     if (stopping) {
-      const expectedSignalExitCode = shutdownSignal === "SIGINT"
-        ? 130
-        : shutdownSignal === "SIGTERM" ? 143 : null
-      const childReportedFailure = code !== null && code !== undefined && code !== 0
-      const childTerminatedUnexpectedly = shutdownSignal &&
-        exitCode !== 0 && exitCode !== expectedSignalExitCode
-      if (childReportedFailure || childTerminatedUnexpectedly) {
+      if (shouldOverrideShutdownExitCode({ code, exitCode, shutdownSignal })) {
         processRef.exitCode = exitCode
       }
       return
