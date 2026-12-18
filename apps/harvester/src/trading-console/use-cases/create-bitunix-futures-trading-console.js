@@ -279,7 +279,7 @@ function createReconciliation({ broker, state, ensurePrivateSession }) {
   }
 
   return {
-    reconcile: ({ symbol } = {}) => reconcilePrivateSession({ symbol }),
+    reconcile: ({ symbol } = {}) => reconcileBrokerResources({ broker, symbol }),
     reconcilePrivateSession,
   }
 }
