@@ -367,13 +367,35 @@ async function runBuyBudgetIsolationScenario({ input }) {
   }
 }
 
+function createUnknownBuySubmitterCallbacks({ stopResult, durableFacts, unresolved }) {
+  return {
+    onDurableSubmissionIntent: async (fact) => {
+      durableFacts.push(fact)
+      return { ok: true, data: { durable: true } }
+    },
+    onDurableSubmissionOutcome: async (fact) => {
+      durableFacts.push(fact)
+      return { ok: true, data: { durable: true } }
+    },
+    onUnresolvedSubmission: async ({ order, outcome }) => {
+      unresolved.push({ order, outcome })
+      return stopResult.data.latch({
+        explanation: `RS BUY submission is unresolved: ${outcome}`,
+        orderIdentity: { clientOrderId: order.clientOrderId },
+      })
+    },
+    onOrderValidationFailure: async ({ order, error }) => stopResult.data.latch({
+      explanation: `RS BUY order validation failed: ${error?.message ?? "unknown validation failure"}`,
+      orderIdentity: { clientOrderId: order.clientOrderId },
+    }),
+  }
+}
+
 async function createUnknownBuySubmitterContext() {
   const sharedState = createSubmitterSharedState()
   const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
   const operationalStateStore = createOperationalStateStore()
-  const stopResult = await createLegacyPositionReducerStopWorkflow({
-    operationalStateStore,
-  })
+  const stopResult = await createLegacyPositionReducerStopWorkflow({ operationalStateStore })
   const durableFacts = []
   const unresolved = []
   let brokerCallCount = 0
@@ -389,37 +411,10 @@ async function createUnknownBuySubmitterContext() {
       },
     },
     legacyPositionReducerAccountingWorkflow: workflow,
-    onDurableSubmissionIntent: async (fact) => {
-      durableFacts.push(fact)
-      return {
-        ok: true,
-        data: { durable: true },
-      }
-    },
-    onDurableSubmissionOutcome: async (fact) => {
-      durableFacts.push(fact)
-      return {
-        ok: true,
-        data: { durable: true },
-      }
-    },
-    onUnresolvedSubmission: async ({ order, outcome }) => {
-      unresolved.push({
-        order,
-        outcome,
-      })
-      return stopResult.data.latch({
-        explanation: `RS BUY submission is unresolved: ${outcome}`,
-        orderIdentity: {
-          clientOrderId: order.clientOrderId,
-        },
-      })
-    },
-    onOrderValidationFailure: async ({ order, error }) => stopResult.data.latch({
-      explanation: `RS BUY order validation failed: ${error?.message ?? "unknown validation failure"}`,
-      orderIdentity: {
-        clientOrderId: order.clientOrderId,
-      },
+    ...createUnknownBuySubmitterCallbacks({
+      stopResult,
+      durableFacts,
+      unresolved,
     }),
   })
   return {
@@ -431,7 +426,6 @@ async function createUnknownBuySubmitterContext() {
     getBrokerCallCount: () => brokerCallCount,
   }
 }
-
 async function runUnknownBuySubmissionScenario() {
   const runtime = await createUnknownBuySubmitterContext()
   const result = await runtime.submit({
