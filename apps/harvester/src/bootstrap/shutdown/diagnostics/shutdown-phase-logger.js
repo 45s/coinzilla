@@ -11,11 +11,15 @@ function logDebug({ logger, ...data }) {
 }
 
 function logSystem({ logger, ...data }) {
-  if (typeof logger?.system === "function") {
-    logger.system(data)
-    return
+  try {
+    if (typeof logger?.system === "function") {
+      logger.system(data)
+      return
+    }
+    logger?.info?.(data)
+  } catch {
+    // Logging is observational and must not alter the shutdown result.
   }
-  logger?.info?.(data)
 }
 function logPhaseTransition({ logger, status, record }) {
   logDebug({
@@ -31,11 +35,15 @@ function logPhaseTransition({ logger, status, record }) {
     })
     return
   }
-  if (status === "PENDING" || status === "PENDING_OPERATION_SETTLED") {
-    logger?.warn?.(record)
-    return
+  try {
+    if (status === "PENDING" || status === "PENDING_OPERATION_SETTLED") {
+      logger?.warn?.(record)
+      return
+    }
+    logger?.error?.(record)
+  } catch {
+    // A failed diagnostic transport must not mask the original phase outcome.
   }
-  logger?.error?.(record)
 }
 
 function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelationId } = {}) {
@@ -153,11 +161,15 @@ export function logShutdownStep(options = {}) {
     })
     return
   }
-  logger?.error?.({
-    ...record,
-    error,
-    ...(error?.cause ? { cause: error.cause } : {}),
-  })
+  try {
+    logger?.error?.({
+      ...record,
+      error,
+      ...(error?.cause ? { cause: error.cause } : {}),
+    })
+  } catch {
+    // Preserve the lifecycle failure when its diagnostic transport is unavailable.
+  }
 }
 
 export { createPhaseLogger }
