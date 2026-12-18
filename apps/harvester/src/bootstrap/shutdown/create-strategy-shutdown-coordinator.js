@@ -18,15 +18,19 @@ function logStrategyShutdownDiagnostic({ logger,
       shutdownCorrelationId,
       strategyId: participant?.strategyId ?? error?.strategyId ?? "UNKNOWN_STRATEGY",
       status,
-      ...(startedAt === undefined ? {} : { startedAt,
-        elapsedMs: Math.max(0, now() - startedAt) }),
+      ...(startedAt === undefined ? {} : {
+        startedAt,
+        elapsedMs: Math.max(0, now() - startedAt),
+      }),
       ...(timeoutMs === undefined ? {} : { timeoutMs }),
       ...(error ? {
         failureCode: error.code ?? null,
         failureName: error.name ?? "Error",
         failureStatus: error.status ?? null,
         pendingOperation: error.pendingOperation === true,
-        ...(Number.isFinite(error.elapsedMs) ? { operationElapsedMs: error.elapsedMs } : {}),
+        ...(Number.isFinite(error.elapsedMs)
+          ? { operationElapsedMs: error.elapsedMs }
+          : {}),
       } : {}),
       ...(safetySnapshot === undefined ? {} : { safetySnapshot }),
     })
@@ -593,7 +597,14 @@ async function waitForParticipantWithDeadline(options = {}) {
     shutdownCorrelationId,
   } = options
   const startedAt = now()
-  logParticipantWaitStarted({ participant, startedAt, timeoutMs, now, logger, shutdownCorrelationId })
+  logParticipantWaitStarted({
+    participant,
+    startedAt,
+    timeoutMs,
+    now,
+    logger,
+    shutdownCorrelationId,
+  })
   let signals
   try {
     if (signal?.aborted) {
