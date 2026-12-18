@@ -254,6 +254,16 @@ describe("Dashboard header branding assets", () => {
     assert.equal(height, 128, "The optimized header mascot must be exported at 128px high.");
   });
 
+  it("loads the mascot from a base-relative URL with intrinsic dimensions", async () => {
+    const template = await readFile(new URL("../src/app/app.html", import.meta.url), "utf8");
+    const brandImage = template.match(/<img[^>]*class="brand-mascot"[^>]*>/)?.[0];
+
+    assert.ok(brandImage, "Dashboard header must render the mascot image.");
+    assert.match(brandImage, /src="coinzilla-mark\.png"/);
+    assert.match(brandImage, /width="38"/);
+    assert.match(brandImage, /height="38"/);
+  });
+
   it("keeps the GitHub mark visible and legible in responsive navigation", async () => {
     const styles = await readFile(new URL("../src/app/app.css", import.meta.url), "utf8");
 
