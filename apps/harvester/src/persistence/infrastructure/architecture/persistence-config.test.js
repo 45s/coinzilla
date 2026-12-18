@@ -79,7 +79,10 @@ it("uses component switches as hard enablement gates with environment force-off 
     tradingHistorySQLite: { enabled: false },
     ledgerMongoDB: { enabled: false },
   }
-  const configured = resolveHarvesterPersistenceConfig({ env: {}, components })
+  const configured = resolveHarvesterPersistenceConfig({
+    env: {},
+    components,
+  })
   assert.equal(configured.tradingHistory.enabled, false, "The named SQLite component must disable only trading-history persistence.")
   assert.equal(configured.ledger.enabled, false, "The named MongoDB component must disable Ledger independently.")
 
@@ -128,7 +131,10 @@ it("rejects malformed named component switches before resolving persistence prof
     "A string-valued SQLite component switch must fail instead of being treated as a truthy enablement.",
   )
   assert.throws(
-    () => resolveHarvesterPersistenceConfig({ env: {}, components: null }),
+    () => resolveHarvesterPersistenceConfig({
+      env: {},
+      components: null,
+    }),
     (error) => error.code === "HARVESTER_PERSISTENCE_COMPONENTS_INVALID",
     "Persistence profile resolution must reject a malformed component configuration object.",
   )
