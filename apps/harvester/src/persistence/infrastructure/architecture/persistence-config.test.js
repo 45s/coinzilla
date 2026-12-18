@@ -93,3 +93,19 @@ it("uses named component switches as defaults while preserving explicit environm
   assert.equal(overridden.tradingHistory.enabled, true, "An explicit environment override must take precedence over the static SQLite component default.")
   assert.equal(overridden.ledger.enabled, true, "An explicit environment override must take precedence over the static Ledger component default.")
 })
+
+it("rejects malformed named component switches before resolving persistence profiles", () => {
+  assert.throws(
+    () => resolveHarvesterPersistenceConfig({
+      env: {},
+      components: { tradingHistorySQLite: { enabled: "false" } },
+    }),
+    (error) => error.code === "HARVESTER_PERSISTENCE_COMPONENT_BOOLEAN_INVALID",
+    "A string-valued SQLite component switch must fail instead of being treated as a truthy enablement.",
+  )
+  assert.throws(
+    () => resolveHarvesterPersistenceConfig({ env: {}, components: null }),
+    (error) => error.code === "HARVESTER_PERSISTENCE_COMPONENTS_INVALID",
+    "Persistence profile resolution must reject a malformed component configuration object.",
+  )
+})
