@@ -93,7 +93,7 @@ export function createStartupExchangeHistorySynchronizer({ synchronizeAccountHis
       startup.logger.info?.({
         message: "Startup exchange history synchronization skipped because the process-recovery component is disabled",
         component: "synchronize-account-history",
-        reason: "RECOVERY_COMPONENT_DISABLED",
+        reason: "PROCESS_RECOVERY_COMPONENT_DISABLED",
       })
       return
     }
