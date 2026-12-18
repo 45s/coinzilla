@@ -71,6 +71,7 @@ async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } =
       telegramNotifications: resources.telegramNotifications,
       journalService: resources.journalService,
       processLock: resources.processLock,
+      runtimeSessionId: options.processIdentity.runtimeSessionId,
       logger: options.logger,
       closeLogger: options.closeLogger,
       setIntervalFn: options.setIntervalFn,
