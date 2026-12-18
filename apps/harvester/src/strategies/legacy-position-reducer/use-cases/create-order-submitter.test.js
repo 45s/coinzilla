@@ -423,7 +423,7 @@ test("blocks LPR SELL when no durable single-cycle reservation callback is suppl
       outcome: "SUBMIT",
       reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
     },
-    action: createAction({ side: "SELL" }),
+    action: createAction({ side }),
     marketMetadata,
   })
 
@@ -1099,10 +1099,12 @@ function createDefiniteRejectedSellSubmitter({ workflow, telemetry, broker }) {
     },
     onSellReserved: (input) => workflow.reserveSellCycle(input),
     onOrderValidationFailure: async ({ order, error }) => {
-      telemetry.filterRefreshCalls.push({
-        symbol: order.market.symbol,
-        reasonCode: error.code,
-      })
+      if (order.side === "SELL") {
+        telemetry.filterRefreshCalls.push({
+          symbol: order.market.symbol,
+          reasonCode: error.code,
+        })
+      }
       return {
         ok: true,
         data: { refreshed: true },
@@ -1123,7 +1125,7 @@ function createDefiniteRejectedSellSubmitterFixture(options = {}) {
   }
 }
 
-function submitDefiniteRejectedSell({ submit }) {
+function submitDefiniteRejectedSell({ submit, side = "SELL" }) {
   return submit({
     lifecycleDecision: {
       outcome: "SUBMIT",
@@ -1192,4 +1194,23 @@ test("retains the LPR SELL reservation and latches STOP when definite-rejection 
   assert.equal(workflow.getActiveOrders().length, 1)
   assert.ok(workflow.getReservedSellCycleForMarket({ marketId: market.id }))
   assert.equal(workflow.getCycleStateForMarket({ marketId: market.id }).status, "ACCUMULATING")
+})
+
+
+test("keeps a definite LPR BUY filter rejection on STOP instead of SELL-cycle recovery", async () => {
+  const fixture = createDefiniteRejectedSellSubmitterFixture()
+  const result = await submitDefiniteRejectedSell({
+    submit: fixture.submit,
+    side: "BUY",
+  })
+  const { workflow } = fixture
+  const { durableOutcomes, unresolved, warnings, filterRefreshCalls, stopLatched } = fixture.telemetry
+
+  assert.equal(result.ok, false)
+  assert.deepEqual(durableOutcomes, ["REJECTED"])
+  assert.equal(stopLatched, true)
+  assert.equal(unresolved.length, 1)
+  assert.equal(warnings.length, 0)
+  assert.equal(filterRefreshCalls.length, 0)
+  assert.equal(workflow.getActiveOrders().length, 0)
 })
