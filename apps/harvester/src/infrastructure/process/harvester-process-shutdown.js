@@ -207,24 +207,16 @@ function emitShutdownStepDiagnostic({ logger, fallbackDiagnostics, shutdownCorre
   })
 }
 
-async function awaitTrackedShutdownStep({
+function resolveTrackedShutdownStepOutcome({
+  outcome,
   trackedPromise,
   phase,
   timeoutMs,
-  setTimeoutFn,
-  clearTimeoutFn,
   startedAt,
   logger,
   fallbackDiagnostics,
   shutdownCorrelationId,
 } = {}) {
-  const outcome = await waitForShutdownStep({
-    promise: trackedPromise,
-    phase,
-    timeoutMs,
-    setTimeoutFn,
-    clearTimeoutFn,
-  })
   if (outcome.status === "timed_out") {
     emitShutdownStepDiagnostic({
       logger,
@@ -277,6 +269,20 @@ async function awaitTrackedShutdownStep({
     timeoutMs,
   })
   return { ok: true, value: outcome.value }
+}
+
+async function awaitTrackedShutdownStep(options = {}) {
+  const outcome = await waitForShutdownStep({
+    promise: options.trackedPromise,
+    phase: options.phase,
+    timeoutMs: options.timeoutMs,
+    setTimeoutFn: options.setTimeoutFn,
+    clearTimeoutFn: options.clearTimeoutFn,
+  })
+  return resolveTrackedShutdownStepOutcome({
+    ...options,
+    outcome,
+  })
 }
 
 async function runShutdownStep({
