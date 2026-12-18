@@ -68,7 +68,7 @@ test("exchanges authorization codes with PKCE and normalizes token responses", a
 codeVerifier: "a".repeat(43) }), /Authorization code/, "An empty authorization code must be rejected.")
   assert.throws(() => provider.exchangeAuthorizationCode({ code: "code",
 codeVerifier: "" }), /PKCE verifier/, "An empty PKCE verifier must be rejected.")
-  await assert.rejects(provider.exchangeAuthorizationCode({ code: "code",
+  assert.throws(() => provider.exchangeAuthorizationCode({ code: "code",
 codeVerifier: "short" }), /43–128/, "Short PKCE verifiers must be rejected.")
   assert.throws(() => provider.exchangeAuthorizationCode({ code: "x".repeat(4_097),
 codeVerifier: "a".repeat(43) }), /4096/, "Oversized authorization codes must be rejected.")
