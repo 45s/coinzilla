@@ -88,7 +88,8 @@
         "src/strategies/legacy-position-reducer/use-cases/sell-cycle-reservations.js",
         "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
         "src/use-cases/execute-strategy-decision.js",
-        "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.js"
+        "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.js",
+        "src/use-cases/submission-failure-handling.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -321,13 +322,34 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
           "name": "keeps a definite LPR BUY filter rejection on STOP instead of SELL-cycle recovery",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/execute-strategy-decision.test.js",
+          "name": "does not classify a multi-error broker response as a definite rejection",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/execute-strategy-decision.test.js",
+          "name": "does not classify an explicitly unknown post-only outcome as a definite rejection",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
+          "name": "retains the LPR SELL reservation and latches STOP for a definite non-filter rejection",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/submission-failure-handling.test.js",
+          "name": "does not classify an unknown post-only rejection as definite",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
       "invariants": [
         "Persist submission intent before broker I/O; a transport-ambiguous submission becomes UNKNOWN and must be reconciled by canonical identity before retry.",
         "Refresh exchange filters only after a definite, known-outcome exchange-filter rejection; scope refresh to the rejected symbol and pause that market if refresh fails. Startup filters are reused without TTL polling.",
-        "A broker-confirmed definite pre-acceptance SELL filter rejection is distinct from UNKNOWN: after durable REJECTED outcome and atomic exact-order/reservation cleanup, release only the matching unacknowledged LPR cycle reservation and return the cycle to ACCUMULATING; any later eligible evaluation must use a fresh clientOrderId."
+        "A broker-confirmed definite pre-acceptance SELL filter rejection is distinct from UNKNOWN: after durable REJECTED outcome and atomic exact-order/reservation cleanup, release only the matching unacknowledged LPR cycle reservation and return the cycle to ACCUMULATING; any later eligible evaluation must use a fresh clientOrderId.",
+        "Release an LPR SELL reservation only after a single normalized, known-outcome exchange-filter rejection; multi-error, post-only, unknown and unclassified responses retain the original identity/reservation and follow STOP/reconciliation."
       ]
     },
     {
@@ -1754,9 +1776,11 @@
     },
     {
       "id": "RECOVERY_SELL_MARKET_METADATA_FRESHNESS",
-      "title": "Startup exchange-filter snapshot and definite-rejection refresh for Conservative trading",
+      "title": "Startup exchange-filter snapshot and definite-rejection refresh for recovery trading",
       "sourceModules": [
-        "src/shared/bootstrap/create-harvester-trading-engine.js"
+        "src/shared/bootstrap/create-harvester-trading-engine.js",
+        "src/use-cases/submission-failure-handling.js",
+        "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1839,6 +1863,11 @@
           "path": "src/shared/bootstrap/create-latest-transition-evaluator.test.js",
           "name": "does not refresh startup filters by elapsed time before recovery SELL and dust evaluation",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/submission-failure-handling.test.js",
+          "name": "fails closed when the affected market pause is not acknowledged after filter refresh failure",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1848,7 +1877,8 @@
         "A successful refresh must identify the active market and updates only that symbol's cached snapshot for the next eligible strategy evaluation.",
         "A failed or mismatched rejection-triggered refresh preserves the typed error and cause, pauses the affected market, and blocks further submission.",
         "An already acknowledged recovery SELL remains OPEN with the exact clientOrderId and brokerOrderId during normal evaluation; filter age alone never cancels or replaces it.",
-        "Post-only rejections, transport failures, ambiguous or UNKNOWN submission outcomes, and unrelated broker errors never trigger filter refresh; rejected orders are never blindly resubmitted."
+        "Post-only rejections, transport failures, ambiguous or UNKNOWN submission outcomes, and unrelated broker errors never trigger filter refresh; rejected orders are never blindly resubmitted.",
+        "A failed rejection-triggered market pause must be positively acknowledged; a false or thrown pause result escalates to durable LPR STOP."
       ]
     },
     {
@@ -9191,6 +9221,15 @@
     },
     {
       "path": "src/domain/orders/sanitize-order-diagnostic.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/submission-failure-handling.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
