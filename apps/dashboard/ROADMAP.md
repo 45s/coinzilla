@@ -6,7 +6,7 @@
 
 ## Active priorities
 
-- **Header branding and GitHub navigation icon (follow-up in progress):** [#2191](https://github.com/45s/coinzilla/issues/2191) / [PR #2194](https://github.com/45s/coinzilla/pull/2194) repairs the invalid mascot PNG and keeps the 18px Octocat mark visible on mobile as well as desktop. Follow-up to merged [PR #2192](https://github.com/45s/coinzilla/pull/2192); close only after the asset-byte and responsive-icon regressions pass.
+- **Header branding and GitHub navigation icon (follow-up in progress):** [#2191](https://github.com/45s/coinzilla/issues/2191) / [PR #2194](https://github.com/45s/coinzilla/pull/2194) repairs the invalid mascot PNG, makes its URL base-relative for reliable local/subpath previews, and keeps the 18px Octocat mark visible on mobile as well as desktop. The PR description includes an inline mascot preview.
 
 - **Automatic Ledger history sync and live progress:** [#2163](https://github.com/45s/coinzilla/issues/2163) / [PR #2164](https://github.com/45s/coinzilla/pull/2164) extends the existing Ledger page to show Harvester's automatic startup synchronization, current market, last persisted execution checkpoint and last successful sync. Follow-up in progress: [#2168](https://github.com/45s/coinzilla/issues/2168) / [PR #2169](https://github.com/45s/coinzilla/pull/2169) adds order-anchored reconciliation and retains the last persisted ORDER_ID with its market in completed sync status. The existing manual Sync history action uses the same backend service; Dashboard remains read-only.
 
