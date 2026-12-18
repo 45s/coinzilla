@@ -11,6 +11,9 @@ test("uses loopback and persistent SQLite defaults", () => {
     pairingCode: null,
     dashboardOrigins: ["http://127.0.0.1:4200"],
     credentialKeyRing: null,
+    backupDirectory: "./backups",
+    backupRetention: 7,
+    backupIntervalMs: 86_400_000,
     googleOAuth: null,
   }, "The service must default to a loopback listener and a durable local SQLite file.")
 })
@@ -180,5 +183,28 @@ test("rejects Google OAuth without key management or with a nonlocal callback", 
     assert.throws(() => resolveServerConfig({
       env: { ...shared, YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI: redirectUri },
     }), /REDIRECT_URI/)
+  }
+})
+
+test("validates encrypted backup directory, retention and scheduling configuration", () => {
+  const config = resolveServerConfig({
+    env: {
+      YOUTUBE_MANAGER_BACKUP_DIRECTORY: "/var/lib/youtube-manager/backups",
+      YOUTUBE_MANAGER_BACKUP_RETENTION: "14",
+      YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS: "12",
+    },
+  })
+  assert.equal(config.backupDirectory, "/var/lib/youtube-manager/backups")
+  assert.equal(config.backupRetention, 14)
+  assert.equal(config.backupIntervalMs, 43_200_000)
+
+  for (const env of [
+    { YOUTUBE_MANAGER_BACKUP_DIRECTORY: " " },
+    { YOUTUBE_MANAGER_BACKUP_RETENTION: "0" },
+    { YOUTUBE_MANAGER_BACKUP_RETENTION: "91" },
+    { YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS: "0" },
+    { YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS: "169" },
+  ]) {
+    assert.throws(() => resolveServerConfig({ env }), /YOUTUBE_MANAGER_BACKUP/)
   }
 })
