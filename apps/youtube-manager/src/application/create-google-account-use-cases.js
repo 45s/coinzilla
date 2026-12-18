@@ -52,6 +52,13 @@ export function createGoogleAccountUseCases({
         codeVerifier: transaction.codeVerifier,
       })
       if (!Array.isArray(tokens.scope) || !tokens.scope.includes(REQUIRED_YOUTUBE_SCOPE)) {
+        if (tokens.refreshToken) {
+          try {
+            await googleOAuth.revokeToken({ token: tokens.refreshToken })
+          } catch {
+            // The credential is never persisted when the required scope is absent.
+          }
+        }
         throw new YouTubeManagerOAuthError("YOUTUBE_SCOPE_NOT_GRANTED", "The required YouTube comment permission was not granted.")
       }
       const identity = await googleOAuth.fetchIdentity({ accessToken: tokens.accessToken })
