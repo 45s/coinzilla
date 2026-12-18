@@ -108,4 +108,12 @@ it("rejects malformed named component switches before resolving persistence prof
     (error) => error.code === "HARVESTER_PERSISTENCE_COMPONENTS_INVALID",
     "Persistence profile resolution must reject a malformed component configuration object.",
   )
+  assert.throws(
+    () => resolveHarvesterPersistenceConfig({
+      env: {},
+      components: { tradingHistorySQLite: null },
+    }),
+    (error) => error.code === "HARVESTER_PERSISTENCE_COMPONENT_INVALID",
+    "A null SQLite component must fail rather than silently use the default.",
+  )
 })
