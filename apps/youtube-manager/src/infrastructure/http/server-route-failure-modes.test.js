@@ -213,3 +213,99 @@ test("rejects malformed draft JSON and unknown route methods before calling use 
     },
   })
 })
+
+
+async function failOperation() {
+  throw new Error("private operation detail")
+}
+
+test("maps Google and repository failures to safe HTTP responses", async () => {
+  await withServer({
+    serverOptions: {
+      beginOAuthAuthorization: failOperation,
+      completeOAuthAuthorization: failOperation,
+      listAccounts: failOperation,
+      disconnectAccount: failOperation,
+      createDraft: failOperation,
+      listDrafts: failOperation,
+      updateDraft: failOperation,
+      markDraftReady: failOperation,
+      cancelDraft: failOperation,
+      submitComment: failOperation,
+      listSubmissionHistory: failOperation,
+    },
+    run: async (port) => {
+      const draftBody = JSON.stringify({
+        accountId: "account-1",
+        videoUrl: "https://youtu.be/abcdefghijk",
+        body: "one confirmed comment",
+      })
+      const requests = [
+        { path: "/api/v1/oauth/authorize", method: "POST", body: "{}", expected: 503 },
+        { path: "/api/v1/accounts", method: "GET", expected: 503 },
+        { path: "/api/v1/accounts/account-1", method: "DELETE", expected: 503 },
+        { path: "/api/v1/drafts", method: "GET", expected: 503 },
+        { path: "/api/v1/drafts", method: "POST", body: draftBody, expected: 503 },
+        { path: "/api/v1/drafts/draft-1", method: "PATCH", body: draftBody, expected: 503 },
+        { path: "/api/v1/drafts/draft-1/ready", method: "POST", body: "{}", expected: 503 },
+        { path: "/api/v1/drafts/draft-1/cancel", method: "POST", body: "{}", expected: 503 },
+        {
+          path: "/api/v1/drafts/draft-1/submit",
+          method: "POST",
+          body: JSON.stringify({ confirmed: true, submissionKey: "confirmation-key-0001" }),
+          expected: 503,
+        },
+        { path: "/api/v1/submissions", method: "GET", expected: 503 },
+      ]
+      for (const item of requests) {
+        const response = await fetch(`http://127.0.0.1:${port}${item.path}`, {
+          method: item.method,
+          headers: item.method === "GET" ? { origin } : mutationHeaders(),
+          ...(item.body === undefined ? {} : { body: item.body }),
+        })
+        assert.equal(response.status, item.expected, `${item.method} ${item.path} must fail safely.`)
+        assert.equal((await response.text()).includes("private operation detail"), false)
+      }
+
+      const callback = await fetch(
+        `http://127.0.0.1:${port}/api/v1/oauth/callback?state=state&code=code`,
+        { redirect: "manual" },
+      )
+      assert.equal(callback.status, 303)
+      assert.equal(callback.headers.get("location"), `${origin}/?youtubeManager=authorization_failed`)
+
+      const logout = await fetch(`http://127.0.0.1:${port}/api/v1/session`, {
+        method: "DELETE",
+        headers: { ...mutationHeaders(), "x-csrf-token": "wrong-token" },
+      })
+      assert.equal(logout.status, 403)
+    },
+  })
+})
+
+test("rejects unsupported API content types and oversized JSON bodies", async () => {
+  await withServer({
+    serverOptions: {
+      createDraft: async () => ({ id: "must-not-run" }),
+    },
+    run: async (port) => {
+      const unsupported = await fetch(`http://127.0.0.1:${port}/api/v1/drafts`, {
+        method: "POST",
+        headers: { ...mutationHeaders(), "content-type": "text/plain" },
+        body: "{}",
+      })
+      assert.equal(unsupported.status, 415)
+
+      const oversized = await fetch(`http://127.0.0.1:${port}/api/v1/drafts`, {
+        method: "POST",
+        headers: mutationHeaders(),
+        body: JSON.stringify({
+          accountId: "account-1",
+          videoUrl: "https://youtu.be/abcdefghijk",
+          body: "x".repeat(16_400),
+        }),
+      })
+      assert.equal(oversized.status, 413)
+    },
+  })
+})

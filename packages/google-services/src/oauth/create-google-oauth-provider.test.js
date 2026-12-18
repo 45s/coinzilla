@@ -64,13 +64,13 @@ test("exchanges authorization codes with PKCE and normalizes token responses", a
   assert.equal(tokens.accessToken, "access-token", "The provider must normalize the access token.")
   assert.equal(tokens.refreshToken, "refresh-token", "The provider must return the refresh token to its trusted caller.")
   assert.equal(tokens.expiresIn, 3600, "The provider must preserve the token lifetime.")
-  await assert.rejects(() => provider.exchangeAuthorizationCode({ code: "",
+  assert.throws(() => provider.exchangeAuthorizationCode({ code: "",
 codeVerifier: "a".repeat(43) }), /Authorization code/, "An empty authorization code must be rejected.")
-  await assert.rejects(() => provider.exchangeAuthorizationCode({ code: "code",
+  assert.throws(() => provider.exchangeAuthorizationCode({ code: "code",
 codeVerifier: "" }), /PKCE verifier/, "An empty PKCE verifier must be rejected.")
   await assert.rejects(provider.exchangeAuthorizationCode({ code: "code",
 codeVerifier: "short" }), /43–128/, "Short PKCE verifiers must be rejected.")
-  await assert.rejects(() => provider.exchangeAuthorizationCode({ code: "x".repeat(4_097),
+  assert.throws(() => provider.exchangeAuthorizationCode({ code: "x".repeat(4_097),
 codeVerifier: "a".repeat(43) }), /4096/, "Oversized authorization codes must be rejected.")
 })
 
@@ -98,7 +98,7 @@ test("refreshes access tokens when Google omits a replacement refresh token", as
   assert.equal(tokens.expiresIn, null, "An omitted token lifetime must be represented as null.")
   assert.deepEqual(tokens.scope, scopes, "An omitted refresh scope must retain the original requested scope set.")
   assert.equal(tokens.tokenType, null, "An omitted token type must be represented as null.")
-  await assert.rejects(() => provider.refreshAccessToken({ refreshToken: "" }), /Refresh token/, "An empty refresh token must be rejected.")
+  assert.throws(() => provider.refreshAccessToken({ refreshToken: "" }), /Refresh token/, "An empty refresh token must be rejected.")
 })
 
 test("loads OpenID identity and revokes credentials without placing tokens in URLs", async () => {
