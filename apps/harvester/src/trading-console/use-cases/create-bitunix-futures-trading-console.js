@@ -1,6 +1,7 @@
 import { BitunixFuturesBroker, BitunixFuturesConfig } from "@coinzilla/brokers"
 
 const SYMBOL = "XAGUSDT"
+const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED"])
 const REQUIRED_RECONCILIATION_READS = Object.freeze([
   ["balances", (broker) => broker.getBalances({ marginCoin: "USDT" })],
   ["positions", (broker) => broker.getFuturesPositions({ symbol: SYMBOL })],
@@ -103,7 +104,8 @@ function createState() {
     userDataStatus: null,
     startupError: null,
     observationCount: 0,
-    orderMutationState: "READY",
+    orderMutationState: "RECONCILIATION_REQUIRED",
+    unresolvedOrderClientId: undefined,
     startupPromise: undefined,
   }
 }
@@ -186,6 +188,36 @@ function createReconciliation({ broker, state, ensurePrivateSession }) {
     try {
       await ensurePrivateSession()
       await reconcile()
+      let resolvedOrder
+      if (state.unresolvedOrderClientId) {
+        const clientOrderId = state.unresolvedOrderClientId
+        const orderResult = await broker.getCanonicalOrder({
+          symbol: SYMBOL,
+          clientOrderId,
+        })
+        if (orderResult?.ok !== true) {
+          const error = {
+            code: "BITUNIX_FUTURES_ORDER_OUTCOME_UNRESOLVED",
+            message: safeMessage(
+              orderResult?.errors?.[0]?.message
+                ?? "The previous order outcome could not be verified by client ID.",
+            ),
+          }
+          state.startupError = error
+          return { ok: false, error }
+        }
+        const orderStatus = orderResult.data?.status
+        if (!TERMINAL_ORDER_STATUSES.has(orderStatus)) {
+          const error = {
+            code: "BITUNIX_FUTURES_ORDER_STILL_ACTIVE",
+            message: `The previous order remains ${orderStatus ?? "UNKNOWN"}; keep the order gate closed until its exchange status is terminal.`,
+          }
+          state.startupError = error
+          return { ok: false, error }
+        }
+        resolvedOrder = { clientOrderId, status: orderStatus }
+        state.unresolvedOrderClientId = undefined
+      }
       state.startupError = null
       state.orderMutationState = "READY"
       return {
@@ -193,6 +225,7 @@ function createReconciliation({ broker, state, ensurePrivateSession }) {
         data: {
           reconciled: true,
           userDataReady: broker.isUserDataReady === true,
+          ...(resolvedOrder === undefined ? {} : { resolvedOrder }),
           observedAt: new Date().toISOString(),
         },
       }
@@ -305,7 +338,7 @@ function createWorkspaceReader({
         name,
         () => read(broker),
       ]),
-      ["tradingSettings", () => broker.getFuturesTradingSettings({ symbol: SYMBOL })],
+      ["tradingSettings", () => broker.getFuturesTradingSettings({ symbols: [SYMBOL] })],
     ]
     const data = {}
     const errors = []
@@ -427,18 +460,28 @@ function createOrderSubmitter({
       })
     }
     if (state.orderMutationState !== "READY") {
+      const submitting = state.orderMutationState === "SUBMITTING"
       return notSent({
-        code: "BITUNIX_FUTURES_ORDER_RECONCILIATION_REQUIRED",
-        message: "A previous order attempt must be reconciled before another order can be submitted.",
+        code: submitting
+          ? "BITUNIX_FUTURES_ORDER_SUBMISSION_IN_PROGRESS"
+          : "BITUNIX_FUTURES_ORDER_RECONCILIATION_REQUIRED",
+        message: submitting
+          ? "An order submission is already in progress."
+          : "A previous order attempt must be reconciled before another order can be submitted.",
       })
     }
     state.orderMutationState = "SUBMITTING"
+    state.unresolvedOrderClientId = input.clientId
     try {
       const result = await broker.createFuturesOrder(normalizeOrder(input))
-      state.orderMutationState = result?.mutationOutcome === "NOT_SENT"
-        && result?.orderOutcome === "NOT_SENT"
-        ? "READY"
-        : "RECONCILIATION_REQUIRED"
+      const definitelyNotAccepted = result?.mutationOutcome === "REJECTED"
+        || (result?.mutationOutcome === "NOT_SENT" && result?.orderOutcome === "NOT_SENT")
+      if (definitelyNotAccepted) {
+        state.unresolvedOrderClientId = undefined
+        state.orderMutationState = "READY"
+      } else {
+        state.orderMutationState = "RECONCILIATION_REQUIRED"
+      }
       return result
     } catch (error) {
       state.orderMutationState = "RECONCILIATION_REQUIRED"
