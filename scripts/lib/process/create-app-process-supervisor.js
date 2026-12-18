@@ -85,7 +85,11 @@ export function createAppProcessSupervisor({
       signal,
     })
     if (state.stopping) {
-      if (shouldOverrideShutdownExitCode({ code, exitCode, shutdownSignal: state.shutdownSignal })) {
+      if (shouldOverrideShutdownExitCode({
+        code,
+        exitCode,
+        shutdownSignal: state.shutdownSignal,
+      })) {
         processRef.exitCode = exitCode
       }
       return
