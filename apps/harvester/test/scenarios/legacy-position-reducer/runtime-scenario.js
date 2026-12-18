@@ -967,6 +967,7 @@ async function createRuntimeScenarioContext({ scenarioId, effectiveInput }) {
 async function executeRuntimeScenarioDispatch({
   runtime,
   effectiveInput,
+  marketPrice = effectiveInput.marketPrice,
   expectRejection = false,
   expectBlocked = false,
 }) {
@@ -976,7 +977,7 @@ async function executeRuntimeScenarioDispatch({
     state: {
       prices: new Map([[runtime.market.symbol, {
         symbol: runtime.market.symbol,
-        price: effectiveInput.marketPrice,
+        price: marketPrice,
       }]]),
       paused: new Set(),
       durablePausedMarkets: new Set(),
@@ -1656,6 +1657,7 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     retrySubmitted: output.submissionRecovery?.retrySubmitted,
     retrySellPrice: output.submittedOrders.find(({ side }) => side === "SELL")?.price,
     retrySellQuantity: output.submittedOrders.find(({ side }) => side === "SELL")?.quantity,
+    retryMarketPrice: output.submissionRecovery?.retryMarketPrice,
     filterRefreshCount: output.filterRefreshCalls.length,
     filterRefreshSymbols: output.filterRefreshCalls.map(({ symbol }) => symbol),
   }
@@ -1781,6 +1783,11 @@ function createDefiniteFilterRejectionRecoveryAssertions({ output, expected }) {
       name: "the retried SELL preserves the exact planned quantity",
       actual: output.submittedOrders.find(({ side }) => side === "SELL")?.quantity,
       expected: expected.retrySellQuantity,
+    }),
+    createAssertion({
+      name: "the retry occurs on the later market evaluation that brings the profitable limit into the dynamic band",
+      actual: recovery.retryMarketPrice,
+      expected: expected.retryMarketPrice,
     }),
     createAssertion({
       name: "the definite rejection refreshes the rejected symbol's filters exactly once",
@@ -2654,9 +2661,11 @@ async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveI
     const cycleId = initial.submittedAction?.cycleId
     const initialReservation = runtime.seed.workflow.getReservedSellCycle({ cycleId })
     const initialClientOrderId = runtime.getSubmittedClientOrderIds()[0]
+    const retryMarketPrice = "2.039"
     const retry = await executeRuntimeScenarioDispatch({
       runtime,
       effectiveInput,
+      marketPrice: retryMarketPrice,
       expectBlocked: true,
     })
     const clientOrderIds = runtime.getSubmittedClientOrderIds()
@@ -2673,6 +2682,7 @@ async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveI
           clientOrderIds[1] !== initialClientOrderId,
         retrySubmitted: retry.data.submitted === true &&
           retry.submittedAction?.side === "SELL",
+        retryMarketPrice,
       },
     }
   }
