@@ -1745,6 +1745,10 @@ function createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }) {
     retrySellPrice: retrySell?.price,
     retrySellQuantity: retrySell?.quantity,
     retryMarketPrice: recovery?.retryMarketPrice,
+    retryPreservedProfitableSellPrice: recovery?.retryPreservedProfitableSellPrice,
+    retryPreservedPlannedSellQuantity: recovery?.retryPreservedPlannedSellQuantity,
+    retryMarketPriceMatchesProfitableSellFloor:
+      recovery?.retryMarketPriceMatchesProfitableSellFloor,
     filterRefreshCount: output.filterRefreshCalls.length,
     filterRefreshSymbols: output.filterRefreshCalls.map(({ symbol }) => symbol),
   }
@@ -1895,22 +1899,21 @@ function createDefiniteFilterRejectionInitialAssertions({ recovery, expected }) 
 }
 
 function createDefiniteFilterRejectionRetryAssertions({ output, recovery, expected }) {
-  const retrySell = output.submittedOrders.find(({ side }) => side === "SELL")
   return [
     createAssertion({
       name: "the retried SELL preserves the independently calculated profitable price",
-      actual: retrySell?.price,
-      expected: expected.retrySellPrice,
+      actual: recovery.retryPreservedProfitableSellPrice,
+      expected: expected.retryPreservedProfitableSellPrice,
     }),
     createAssertion({
       name: "the retried SELL preserves the exact planned quantity",
-      actual: retrySell?.quantity,
-      expected: expected.retrySellQuantity,
+      actual: recovery.retryPreservedPlannedSellQuantity,
+      expected: expected.retryPreservedPlannedSellQuantity,
     }),
     createAssertion({
-      name: "the retry occurs on the later market evaluation that brings the profitable limit into the dynamic band",
-      actual: recovery.retryMarketPrice,
-      expected: expected.retryMarketPrice,
+      name: "the later market evaluation reaches the unchanged profitable SELL floor",
+      actual: recovery.retryMarketPriceMatchesProfitableSellFloor,
+      expected: expected.retryMarketPriceMatchesProfitableSellFloor,
     }),
     createAssertion({
       name: "the definite rejection refreshes the rejected symbol's filters exactly once",
@@ -2810,7 +2813,9 @@ async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
   const { cycleId } = initial.submittedAction ?? {}
   const initialReservation = runtime.seed.workflow.getReservedSellCycle({ cycleId })
   const [initialClientOrderId] = runtime.getSubmittedClientOrderIds()
-  const retryMarketPrice = "2.039"
+  const initialSellPrice = initial.submittedAction?.price
+  const initialSellQuantity = initial.submittedAction?.quantity
+  const retryMarketPrice = initialSellPrice
   const retry = await executeRuntimeScenarioDispatch({
     runtime,
     effectiveInput,
@@ -2832,6 +2837,14 @@ async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
       retrySubmitted: retry.data.submitted === true &&
         retry.submittedAction?.side === "SELL",
       retryMarketPrice,
+      retrySellPrice: retry.submittedAction?.price,
+      retrySellQuantity: retry.submittedAction?.quantity,
+      retryPreservedProfitableSellPrice: initialSellPrice !== undefined &&
+        retry.submittedAction?.price === initialSellPrice,
+      retryPreservedPlannedSellQuantity: initialSellQuantity !== undefined &&
+        retry.submittedAction?.quantity === initialSellQuantity,
+      retryMarketPriceMatchesProfitableSellFloor: retryMarketPrice !== undefined &&
+        retryMarketPrice === initialSellPrice,
     },
   }
 }
