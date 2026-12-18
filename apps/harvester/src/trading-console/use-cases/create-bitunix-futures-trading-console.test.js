@@ -131,6 +131,32 @@ test("disabled console and missing credentials stay unavailable", async () => {
   assert.equal(constructed, false)
 })
 
+test("keeps invalid optional console configuration and broker construction from blocking Harvester", () => {
+  let constructed = false
+  const invalidConfiguration = createBitunixFuturesTradingConsole({
+    env: {
+      ...credentials,
+      BITUNIX_FUTURES_RATE_LIMIT_SCOPE: " ",
+    },
+    brokerFactory: () => {
+      constructed = true
+      return createBroker().broker
+    },
+  })
+  assert.equal(invalidConfiguration.available, false)
+  assert.equal(constructed, false)
+  assert.match(invalidConfiguration.getStatus().reason, /rateLimitScope/)
+
+  const constructionFailure = createBitunixFuturesTradingConsole({
+    env: credentials,
+    brokerFactory: () => {
+      throw new Error("broker construction failed")
+    },
+  })
+  assert.equal(constructionFailure.available, false)
+  assert.match(constructionFailure.getStatus().reason, /broker construction failed/)
+})
+
 test("starts private session, reconciles account resources, and exposes reads", async () => {
   const fixture = createBroker()
   let config
