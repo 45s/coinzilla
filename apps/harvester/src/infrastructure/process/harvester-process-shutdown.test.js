@@ -827,7 +827,7 @@ function createPendingEventBusFlush() {
   }
 }
 
-test("bounds a hung EventBus flush and retains the process lock without overlapping retries", async () => {
+async function verifyHungEventBusFlushRetainsLock() {
   const calls = []
   const previousExitCode = process.exitCode
   process.exitCode = 0
@@ -884,6 +884,10 @@ test("bounds a hung EventBus flush and retains the process lock without overlapp
   } finally {
     process.exitCode = previousExitCode
   }
+}
+
+test("bounds a hung EventBus flush and retains the process lock without overlapping retries", async () => {
+  await verifyHungEventBusFlushRetainsLock()
 })
 
 test("retains the process lock when observability cleanup exceeds its deadline", async () => {
