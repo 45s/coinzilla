@@ -48,7 +48,7 @@ pnpm install
 | `pnpm run client:prod` | Dashboard production build |
 | `pnpm run app:prod` | Harvester production runtime + Dashboard build |
 
-The production Dashboard build output must be served by your production web server. The `app:prod` command runs the Harvester runtime alongside the Dashboard build; it does not start a Dashboard production web server. On interactive Ctrl+C, the root launcher leaves foreground child processes to handle the interrupt and waits for their graceful shutdown; it does not send a second termination signal. If a child reports an incomplete shutdown, its non-zero exit status is preserved.
+The production Dashboard build output must be served by your production web server. The `app:prod` command runs the Harvester runtime alongside the Dashboard build; it does not start a Dashboard production web server. On interactive Ctrl+C, the root launcher leaves foreground child processes to handle the interrupt and waits for their graceful shutdown; it does not send a second termination signal. If a child reports an incomplete shutdown, its non-zero exit status is preserved. The launcher emits structured DEBUG records for signal receipt, child termination requests, child exit results and shutdown-status overrides.
 
 Run the unit tests:
 
