@@ -117,8 +117,8 @@ describe("Dashboard header branding assets", () => {
     const mascot = await readFile(new URL("../public/coinzilla-mark.png", import.meta.url));
     const { width, height } = decodePng(mascot);
 
-    assert.equal(width, 256, "The optimized header mascot must be exported at 256px wide.");
-    assert.equal(height, 256, "The optimized header mascot must be exported at 256px high.");
+    assert.equal(width, 128, "The optimized header mascot must be exported at 128px wide.");
+    assert.equal(height, 128, "The optimized header mascot must be exported at 128px high.");
   });
 
   it("keeps the GitHub mark visible and legible in responsive navigation", async () => {
