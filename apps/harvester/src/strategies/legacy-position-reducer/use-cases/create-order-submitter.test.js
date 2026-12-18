@@ -1023,7 +1023,7 @@ test("emits visible warning traces across durable LPR SELL reservation and broke
 })
 
 
-function createDefiniteRejectedSellState({ corruptReservation = false } = {}) {
+function createDefiniteRejectedSellState({ corruptReservation = false, corruptCycleState = false } = {}) {
   const sharedState = createSharedState()
   const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
   const telemetry = {
@@ -1040,14 +1040,21 @@ function createDefiniteRejectedSellState({ corruptReservation = false } = {}) {
   const broker = {
     ...createBroker(),
     placeOrder: async ({ order }) => {
+      const ownership = workflow.getOrderRegistry().getOwnership({
+        clientOrderId: order.clientOrderId,
+      })
       if (corruptReservation) {
-        const { cycleId } = workflow.getOrderRegistry().getOwnership({
-          clientOrderId: order.clientOrderId,
-        })
-        const reservation = sharedState.legacyPositionReducerSellReservations.get(cycleId)
-        sharedState.legacyPositionReducerSellReservations.set(cycleId, {
+        const reservation = sharedState.legacyPositionReducerSellReservations.get(ownership.cycleId)
+        sharedState.legacyPositionReducerSellReservations.set(ownership.cycleId, {
           ...reservation,
           clientOrderId: "mismatched-client-order-id",
+        })
+      }
+      if (corruptCycleState) {
+        sharedState.legacyPositionReducerCycleStates.set(order.market.id, {
+          status: "ACCUMULATING",
+          cycleId: "mismatched-cycle-id",
+          positionId: ownership.positionId,
         })
       }
       return {
@@ -1168,4 +1175,21 @@ test("retains the LPR SELL reservation and latches STOP when definite-rejection 
     "mismatched-client-order-id",
   )
   assert.equal(workflow.getCycleStateForMarket({ marketId: market.id }).status, "SELL_SUBMITTED")
+})
+
+
+test("retains the LPR SELL reservation and latches STOP when definite-rejection cycle state does not match", async () => {
+  const fixture = createDefiniteRejectedSellSubmitterFixture({ corruptCycleState: true })
+  const result = await submitDefiniteRejectedSell(fixture)
+  const { workflow } = fixture
+  const { durableOutcomes, unresolved, stopLatched } = fixture.telemetry
+
+  assert.equal(result.ok, false)
+  assert.deepEqual(durableOutcomes, ["REJECTED"])
+  assert.equal(stopLatched, true)
+  assert.equal(unresolved.length, 1)
+  assert.equal(unresolved[0].reason, "SUBMISSION_FAILURE_CLEANUP_FAILED")
+  assert.equal(workflow.getActiveOrders().length, 1)
+  assert.ok(workflow.getReservedSellCycleForMarket({ marketId: market.id }))
+  assert.equal(workflow.getCycleStateForMarket({ marketId: market.id }).status, "ACCUMULATING")
 })
