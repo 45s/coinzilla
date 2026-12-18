@@ -7,7 +7,7 @@ test("suppresses opt-in trace records when disabled but preserves operational wa
   const logger = {
     warn: (record) => warnings.push(record),
   }
-  const traceLogger = createLprOrderTraceLogger({ logger, enabled: false })
+  const traceLogger = createLprOrderTraceLogger({\n    logger,\n    enabled: false,\n  })
 
   traceLogger.warn({
     message: "LPR_ORDER_TRACE order_event.received",
