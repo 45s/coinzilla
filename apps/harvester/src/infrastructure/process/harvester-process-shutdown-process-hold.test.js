@@ -169,7 +169,10 @@ test("retries process-hold release when clearing the timer fails after the proce
     processLock: {
       release: async () => {
         calls.push("process-lock-release")
-        return { ok: true, released: true }
+        return {
+          ok: true,
+          released: true,
+        }
       },
     },
     closeObservability: async () => [],
@@ -238,7 +241,10 @@ test("restores a pre-existing nonzero process exit code after an incomplete shut
       flush: async () => ({ ok: true }),
     },
     processLock: {
-      release: async () => ({ ok: true, released: true }),
+      release: async () => ({
+        ok: true,
+        released: true,
+      }),
     },
     closeObservability: async () => [],
     closeLogger: async () => ({ ok: true }),
