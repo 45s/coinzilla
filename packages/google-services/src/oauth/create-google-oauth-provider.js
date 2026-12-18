@@ -246,9 +246,9 @@ export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri,
   }
   const config = { clientId, clientSecret, redirectUri, requestedScopes, fetchImpl }
   return Object.freeze({
-    createAuthorizationUrl: (input) => buildAuthorizationUrl({ ...config, ...input }),
-    exchangeAuthorizationCode: (input) => exchangeAuthorizationCode({ ...config, ...input }),
-    refreshAccessToken: (input) => refreshAccessToken({ ...config, ...input }),
+    createAuthorizationUrl: (input) => buildAuthorizationUrl({ ...input, ...config }),
+    exchangeAuthorizationCode: (input) => exchangeAuthorizationCode({ ...input, ...config }),
+    refreshAccessToken: (input) => refreshAccessToken({ ...input, ...config }),
     fetchIdentity: (input) => fetchIdentity({ ...input, fetchImpl }),
     revokeToken: (input) => revokeToken({ ...input, fetchImpl }),
   })

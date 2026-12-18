@@ -22,6 +22,7 @@ test("creates an offline authorization URL using caller-owned scopes, state and 
 codeChallenge: "A".repeat(43) }))
   assert.equal(url.origin, "https://accounts.google.com", "Authorization must use Google's official OAuth endpoint.")
   assert.equal(url.searchParams.get("client_id"), "client-id", "The configured client ID must be sent.")
+  assert.equal(url.searchParams.get("redirect_uri"), "http://localhost:4300/oauth/callback", "Callers must not override the configured redirect URI.")
   assert.equal(url.searchParams.get("redirect_uri"), "http://localhost:4300/oauth/callback", "The exact redirect URI must be retained.")
   assert.equal(url.searchParams.get("access_type"), "offline", "The authorization flow must request offline access.")
   assert.equal(url.searchParams.get("state"), "opaque-state-0123456789012345", "The caller's one-time state must be returned unchanged.")
