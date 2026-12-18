@@ -494,18 +494,45 @@ async function awaitParticipantSafetyProof(options = {}) {
   return result
 }
 
-async function waitForParticipantWithDeadline(options = {}) {
-  const {
+function createParticipantWaitSignals({ participant, signal, timeoutMs, setTimeoutFn, now, startedAt, activeParticipantWaits } = {}) {
+  const participantController = new AbortController()
+  const timeoutState = { error: null }
+  const abortState = { reason: null }
+  const timeout = createParticipantTimeoutPromise({
     participant,
-    signal,
+    participantController,
     timeoutMs,
     setTimeoutFn,
-    clearTimeoutFn,
-    activeParticipantWaits,
     now,
-    logger,
-    shutdownCorrelationId,
-  } = options
+    startedAt,
+    timeoutState,
+    activeParticipantWaits,
+  })
+  const abort = createParticipantAbortPromise({
+    signal,
+    participantController,
+    abortState,
+  })
+  return {
+    participantController,
+    timeoutState,
+    abortState,
+    timeout,
+    abort,
+  }
+}
+
+async function waitForParticipantWithDeadline({
+  participant,
+  signal,
+  timeoutMs,
+  setTimeoutFn,
+  clearTimeoutFn,
+  activeParticipantWaits,
+  now,
+  logger,
+  shutdownCorrelationId,
+} = {}) {
   const startedAt = now()
   logStrategyShutdownDiagnostic({
     logger,
@@ -517,8 +544,7 @@ async function waitForParticipantWithDeadline(options = {}) {
     timeoutMs,
     now,
   })
-  let timeout
-  let abort
+  let signals
   try {
     if (signal?.aborted) {
       throw signal.reason ?? new Error("Strategy shutdown safety was aborted")
@@ -527,34 +553,25 @@ async function waitForParticipantWithDeadline(options = {}) {
     if (pending) {
       throw createPendingParticipantWaitError({ participant, pending, now })
     }
-    const participantController = new AbortController()
-    const timeoutState = { error: null }
-    const abortState = { reason: null }
-    timeout = createParticipantTimeoutPromise({
+    signals = createParticipantWaitSignals({
       participant,
-      participantController,
+      signal,
       timeoutMs,
       setTimeoutFn,
       now,
       startedAt,
-      timeoutState,
       activeParticipantWaits,
-    })
-    abort = createParticipantAbortPromise({
-      signal,
-      participantController,
-      abortState,
     })
     return await awaitParticipantSafetyProof({
       participant,
-      participantController,
+      participantController: signals.participantController,
       activeParticipantWaits,
       timeoutMs,
       now,
-      timeoutPromise: timeout.promise,
-      abortPromise: abort.promise,
-      timeoutState,
-      abortState,
+      timeoutPromise: signals.timeout.promise,
+      abortPromise: signals.abort.promise,
+      timeoutState: signals.timeoutState,
+      abortState: signals.abortState,
       startedAt,
       logger,
       shutdownCorrelationId,
@@ -572,10 +589,10 @@ async function waitForParticipantWithDeadline(options = {}) {
     })
     throw error
   } finally {
-    if (timeout?.timeoutHandle !== undefined) {
-      clearTimeoutFn(timeout.timeoutHandle)
+    if (signals?.timeout.timeoutHandle !== undefined) {
+      clearTimeoutFn(signals.timeout.timeoutHandle)
     }
-    abort?.removeAbortListener()
+    signals?.abort.removeAbortListener()
   }
 }
 
