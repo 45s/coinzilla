@@ -40,7 +40,10 @@ async function main() {
     await oauthTransactions.rotatePendingVerifiers()
     await oauthTransactions.deleteExpired()
   } catch (error) {
-    await database?.close()
+    if (database) {
+      await database.close()
+      database = null
+    }
     await rm(destinationFilename, { force: true })
     throw error
   } finally {
