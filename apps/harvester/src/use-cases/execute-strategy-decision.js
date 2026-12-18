@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { CanonicalOrder } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
-import { sanitizeOrderDiagnosticRecord } from "../domain/orders/sanitize-order-diagnostic.js"
+import { emitSafeOrderDiagnostic } from "../application/logging/emit-safe-order-diagnostic.js"
 import { createPendingCanonicalOrder } from "../domain/orders/create-pending-canonical-order.js"
 import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/orders/provider-provenance.js"
 import { validateOrderAgainstTradingRules } from "../domain/orders/validate-order-against-trading-rules.js"
@@ -9,10 +9,13 @@ import { validateOrderAgainstTradingRules } from "../domain/orders/validate-orde
 function traceLprOrder({ context, stage, ...details } = {}) {
   if (context.debugLprSellOrder === true &&
       details.ownership?.strategyId === "legacy-position-reducer") {
-    context.logger?.warn?.(sanitizeOrderDiagnosticRecord({
-      message: `LPR_ORDER_TRACE broker.${stage}`,
-      ...details,
-    }))
+    emitSafeOrderDiagnostic({
+      logger: context.logger,
+      record: {
+        ...details,
+        message: `LPR_ORDER_TRACE broker.${stage}`,
+      },
+    })
   }
 }
 
@@ -1116,15 +1119,18 @@ function traceStrategyDecisionExecutionError({
   if (!lprAction) {
     return
   }
-  context.logger?.warn?.(sanitizeOrderDiagnosticRecord({
-    message: "LPR_ORDER_TRACE broker.decision_execution.error",
-    symbol: marketMetadata?.market?.symbol,
-    action: lprAction,
-    error: {
-      name: error?.name,
-      code: error?.code,
+  emitSafeOrderDiagnostic({
+    logger: context.logger,
+    record: {
+      message: "LPR_ORDER_TRACE broker.decision_execution.error",
+      symbol: marketMetadata?.market?.symbol,
+      action: lprAction,
+      error: {
+        name: error?.name,
+        code: error?.code,
+      },
     },
-  }))
+  })
 }
 
 async function executeStrategyDecision({ context, decision, marketMetadata } = {}) {
