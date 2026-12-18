@@ -302,6 +302,11 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.test.js",
           "name": "latches durable LPR STOP when the market pause fails after filter refresh failure",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
+          "name": "retains the LPR SELL reservation and latches STOP when definite-rejection cleanup cannot match its exact identity",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
