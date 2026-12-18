@@ -12,7 +12,7 @@ test("RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001 executes its canonical produ
   assert.equal(
     result.output?.passed,
     true,
-    `The production LPR runtime must recover only from the definite rejection and satisfy the canonical scenario: ${JSON.stringify(result.output?.assertions)}`,
+    `The production LPR runtime must recover only from the definite rejection and satisfy the canonical scenario: ${JSON.stringify({ assertions: result.output?.assertions, submissionRecovery: result.output?.output?.submissionRecovery })}`,
   )
   assert.deepEqual(
     result.output.expected,

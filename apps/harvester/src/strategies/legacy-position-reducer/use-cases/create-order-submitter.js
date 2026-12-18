@@ -572,7 +572,10 @@ function createDefiniteRejectedSellResult({
   logger,
 }) {
   const [error] = result.errors ?? []
-  if (!isDefiniteRejectedSellResult({ result, action })) {
+  if (!isDefiniteRejectedSellResult({
+    result,
+    action,
+  })) {
     return undefined
   }
   const clientOrderId = action.clientOrderId ?? error.context?.clientOrderId
@@ -593,6 +596,7 @@ function createDefiniteRejectedSellResult({
       submitted: false,
       rejected: true,
       reasonCode: error.code,
+      errorMessage: error.message,
       decision: lifecycleDecision,
       submittedOrders: [],
     },

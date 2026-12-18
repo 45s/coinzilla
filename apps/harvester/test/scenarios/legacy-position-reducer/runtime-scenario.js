@@ -1737,10 +1737,7 @@ function createRuntimeScenarioSubmissionOutcomeBusinessFacts({
   }
 }
 
-function createRuntimeScenarioDefiniteRejectionInitialBusinessFacts({
-  recovery,
-  simulationFacts,
-}) {
+function createRuntimeScenarioDefiniteRejectionInitialBusinessFacts({ recovery }) {
   return {
     initialSubmissionRejected: recovery?.initialSubmissionRejected,
     initialRejectionHandled: recovery?.initialRejectionHandled,
@@ -1748,8 +1745,7 @@ function createRuntimeScenarioDefiniteRejectionInitialBusinessFacts({
     initialErrorCode: recovery?.initialErrorCode,
     initialErrorMessage: recovery?.initialErrorMessage,
     initialSubmittedActionSide: recovery?.initialSubmittedActionSide,
-    initialRejectionOutcomePersisted: simulationFacts.some((fact) =>
-      fact.factType === "ORDER_SUBMISSION_OUTCOME" && fact.data?.outcome === "REJECTED"),
+    initialRejectionOutcomePersisted: recovery?.initialRejectionOutcomePersisted,
     initialSellPrice: recovery?.initialSellPrice,
     initialSellQuantity: recovery?.initialSellQuantity,
     reservationReleasedAfterRejection: recovery?.reservationReleasedAfterRejection,
@@ -1779,7 +1775,6 @@ function createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }) {
   return {
     ...createRuntimeScenarioDefiniteRejectionInitialBusinessFacts({
       recovery,
-      simulationFacts: output.simulationFacts,
     }),
     ...createRuntimeScenarioDefiniteRejectionRetryBusinessFacts({
       recovery,
@@ -2855,7 +2850,15 @@ function isRuntimeScenarioExpectedSubmissionFailure({ scenarioId }) {
 function createRuntimeScenarioDefiniteRejectionInitialFacts({
   initial,
   initialReservation,
+  initialClientOrderId,
+  initialSimulationFacts,
 }) {
+  const initialRejectionOutcomeFacts = initialSimulationFacts
+    .filter((fact) => fact.factType === "ORDER_SUBMISSION_OUTCOME")
+    .map((fact) => ({
+      clientOrderId: fact.data?.clientOrderId,
+      outcome: fact.data?.outcome,
+    }))
   return {
     initialSubmissionRejected: initial.submissionRejected,
     initialRejectionHandled: initial.rejectionHandled,
@@ -2863,6 +2866,9 @@ function createRuntimeScenarioDefiniteRejectionInitialFacts({
     initialErrorCode: initial.data.reasonCode ?? initial.errors[0]?.code ?? null,
     initialErrorMessage: initial.data.errorMessage ?? initial.errors[0]?.message ?? null,
     initialSubmittedActionSide: initial.submittedAction?.side ?? null,
+    initialRejectionOutcomePersisted: initialRejectionOutcomeFacts.some((fact) =>
+      fact.clientOrderId === initialClientOrderId && fact.outcome === "REJECTED"),
+    initialRejectionOutcomeFacts,
     initialSellPrice: initial.submittedAction?.price,
     initialSellQuantity: initial.submittedAction?.quantity,
     reservationReleasedAfterRejection: initialReservation === undefined,
@@ -2908,6 +2914,8 @@ async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
   const { cycleId } = initial.submittedAction ?? {}
   const initialReservation = runtime.seed.workflow.getReservedSellCycle({ cycleId })
   const initialClientOrderIds = runtime.getSubmittedClientOrderIds()
+  const initialClientOrderId = initialClientOrderIds.at(-1)
+  const initialSimulationFacts = runtime.operationalStateStore.getRecords()
   const retryMarketPrice = initial.submittedAction?.price
   const retry = await executeRuntimeScenarioDispatch({
     runtime,
@@ -2923,6 +2931,8 @@ async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
       ...createRuntimeScenarioDefiniteRejectionInitialFacts({
         initial,
         initialReservation,
+        initialClientOrderId,
+        initialSimulationFacts,
       }),
       ...createRuntimeScenarioDefiniteRejectionRetryFacts({
         initial,
