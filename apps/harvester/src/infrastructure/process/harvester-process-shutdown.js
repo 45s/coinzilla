@@ -121,6 +121,30 @@ function getOrStartShutdownStepPromise({
   return trackedPromise
 }
 
+function logShutdownDebug({ logger, diagnosticEvent, phase, status, startedAt, timeoutMs, pendingOperation, error } = {}) {
+  try {
+    logger?.debug?.({
+      message: "Harvester process shutdown diagnostic",
+      diagnosticArea: "HARVESTER_PROCESS_SHUTDOWN",
+      diagnosticEvent,
+      shutdownPhase: phase,
+      phaseStatus: status,
+      ...(startedAt === undefined ? {} : { durationMs: Math.max(0, Date.now() - startedAt) }),
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+      ...(pendingOperation === undefined ? {} : { pendingOperation }),
+      ...(error ? {
+        failureCode: error.code ?? null,
+        failureName: error.name ?? "Error",
+        failureMessage: error.message ?? String(error),
+        ...(error.cause ? { cause: error.cause } : {}),
+        ...(error.shutdownDiagnostics ? { shutdownDiagnostics: error.shutdownDiagnostics } : {}),
+      } : {}),
+    })
+  } catch {
+    // A diagnostic failure must never change process cleanup or lock safety.
+  }
+}
+
 async function runShutdownStep({
   state,
   key,
@@ -131,9 +155,13 @@ async function runShutdownStep({
   createFailure,
   setTimeoutFn,
   clearTimeoutFn,
+  logger,
 }) {
+  const startedAt = Date.now()
+  logShutdownDebug({ logger, diagnosticEvent: "STEP_STARTED", phase, status: "STARTED", startedAt, timeoutMs })
   const existing = state.get(key)
   if (existing?.status === "completed") {
+    logShutdownDebug({ logger, diagnosticEvent: "STEP_ALREADY_COMPLETED", phase, status: "COMPLETED", startedAt, timeoutMs })
     return {
       ok: true,
       value: existing.value,
@@ -154,11 +182,27 @@ async function runShutdownStep({
     clearTimeoutFn,
   })
   if (outcome.status !== "completed") {
+    logShutdownDebug({ logger, diagnosticEvent: "STEP_TIMED_OUT", phase, status: "TIMED_OUT", startedAt, timeoutMs, pendingOperation: true, error: outcome.error })
+    trackedPromise.then((settlement) => logShutdownDebug({
+      logger,
+      diagnosticEvent: "STEP_PENDING_OPERATION_SETTLED",
+      phase,
+      status: settlement.status === "completed" ? "COMPLETED" : "FAILED",
+      startedAt,
+      timeoutMs,
+      pendingOperation: false,
+      error: settlement.error,
+    }))
     return {
       ok: false,
       error: outcome.error,
     }
   }
+  if (outcome.status === "failed") {
+    logShutdownDebug({ logger, diagnosticEvent: "STEP_FAILED", phase, status: "FAILED", startedAt, timeoutMs, error: outcome.error })
+    return { ok: false, error: outcome.error }
+  }
+  logShutdownDebug({ logger, diagnosticEvent: "STEP_COMPLETED", phase, status: "COMPLETED", startedAt, timeoutMs })
   return {
     ok: true,
     value: outcome.value,
@@ -340,6 +384,7 @@ async function runRuntimeStopStep({
       new Error("Harvester runtime stop did not confirm shutdown"),
     setTimeoutFn,
     clearTimeoutFn,
+    logger,
   })
   if (!result.ok) {
     logShutdownFailure({
@@ -492,6 +537,7 @@ async function runRequiredShutdownStep({
     }),
     setTimeoutFn,
     clearTimeoutFn,
+    logger,
   })
   if (!result.ok) {
     process.exitCode = 1
