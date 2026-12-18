@@ -82,3 +82,4 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 900px) { .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .strategy-details { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 650px) { .page-heading, .confirmation-panel, .global-controls { align-items: stretch; flex-direction: column; } .market-row { align-items: stretch; flex-direction: column; } .market-actions { justify-content: space-between; } .connection-strip { flex-wrap: wrap; } .connection-address { margin-left: auto; } .observed-at { width: 100%; margin-left: 18px; } .global-actions { justify-content: flex-start; } .strategy-details { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 420px) { .summary-grid, .strategy-details { grid-template-columns: 1fr; } .market-actions { align-items: flex-start; flex-direction: column; } }
+

@@ -64,14 +64,25 @@
 }
 
 .primary-nav {
-  display: grid;
-  gap: 5px;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.primary-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .nav-item {
   display: flex;
-  width: 100%;
-  min-height: 43px;
+  width: auto;
+  flex: 0 0 auto;
+  min-height: 38px;
   align-items: center;
   gap: 12px;
   padding: 0 11px;
@@ -84,6 +95,7 @@
   font-weight: 600;
   text-align: left;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -181,7 +193,7 @@
 
 .main-panel {
   min-height: 100vh;
-  margin-left: 248px;
+  margin-left: 0;
 }
 
 .workspace-header {
@@ -299,7 +311,11 @@
   }
 
   .main-panel {
-    margin-left: 72px;
+    margin-left: 0;
+  }
+
+  .primary-nav .nav-item > span:not(.nav-icon) {
+    display: inline;
   }
 
   .topbar {
@@ -315,7 +331,20 @@
 @media (max-width: 560px) {
   .topbar {
     min-height: 58px;
+    gap: 10px;
     padding: 0 14px;
+  }
+
+  .primary-nav {
+    justify-content: flex-start;
+    gap: 4px;
+  }
+
+  .primary-nav .nav-item {
+    min-height: 34px;
+    gap: 6px;
+    padding: 0 7px;
+    font-size: 10px;
   }
 
   .demo-pill {
@@ -608,6 +637,7 @@
 
 .topbar-actions {
   flex: 0 0 auto;
+  margin-left: auto;
 }
 
 .section-nav,
@@ -708,5 +738,23 @@
 
   .nav-item {
     padding: 0 7px;
+  }
+}
+
+
+/* Keep the approved header logo compact in the horizontal navigation. */
+.brand-mascot {
+  display: block;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  object-fit: contain;
+}
+
+@media (max-width: 760px) {
+  .brand-mascot {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
   }
 }
