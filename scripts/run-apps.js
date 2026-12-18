@@ -56,6 +56,7 @@ for (const name of selected) {
     const [code, signal] = exitArguments
     children.delete(name)
     supervisor.handleChildExit({
+      childName: name,
       code,
       signal,
       stopOnSuccessfulExit: selected.length > 1 && name !== 'client:prod',
