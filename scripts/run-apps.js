@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { createAppProcessSupervisor } from './lib/process/create-app-process-supervisor.js'
 
 const commands = {
   server: ['--filter', '@coinzilla/harvester', 'dev'],
@@ -25,22 +26,21 @@ if (!selected.every((name) => Object.hasOwn(commands, name))) {
 
 const packageManager = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
 const children = new Map()
-let stopping = false
-
-function stopChildren(exitCode = 0) {
-  if (stopping) {
-    return
-  }
-  stopping = true
-
-  for (const child of children.values()) {
-    if (child.exitCode === null && !child.killed) {
-      child.kill('SIGTERM')
+const supervisor = createAppProcessSupervisor({
+  children,
+  onDiagnostic: (record) => {
+    try {
+      const diagnostic = {
+        timestamp: new Date().toISOString(),
+        level: 'debug',
+        ...record,
+      }
+      process.stderr.write(`${JSON.stringify(diagnostic)}\n`)
+    } catch {
+      // Root launcher diagnostics must not affect child supervision.
     }
-  }
-
-  process.exitCode = exitCode
-}
+  },
+})
 
 for (const name of selected) {
   const child = spawn(packageManager, commands[name], {
@@ -50,21 +50,25 @@ for (const name of selected) {
 
   children.set(name, child)
   child.on('error', (error) => {
-    process.stderr.write(`Unable to start ${name}: ${error.message}\n`)
-    stopChildren(1)
+    supervisor.stopChildren({ exitCode: 1 })
+    try {
+      process.stderr.write(`Unable to start ${name}: ${error.message}\n`)
+    } catch {
+      // A failed error-reporting stream must not prevent sibling cleanup.
+    }
   })
   child.on('exit', (...exitArguments) => {
     const [code, signal] = exitArguments
     children.delete(name)
-    if (!stopping) {
-      const exitCode = code ?? (signal ? 1 : 0)
-      if (exitCode !== 0 || (selected.length > 1 && name !== 'client:prod')) {
-        stopChildren(exitCode)
-      }
-    }
+    supervisor.handleChildExit({
+      childName: name,
+      code,
+      signal,
+      stopOnSuccessfulExit: selected.length > 1 && name !== 'client:prod',
+    })
   })
 }
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => stopChildren(signal === 'SIGINT' ? 130 : 143))
+  process.on(signal, () => supervisor.handleSignal(signal))
 }
