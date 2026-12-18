@@ -170,7 +170,12 @@ test("emits a correlated DEBUG diagnostic for each phase transition without repl
     shutdownRequestedAt: 10,
     shutdownCorrelationId: "debug-shutdown-session",
   })
-  logPhase({ phase: "STRATEGY_SHUTDOWN_SAFETY", status: "TIMED_OUT", startedAt: 12, timeoutMs: 5000, pendingOperation: true, pendingOperationStatus: "PENDING" })
+  logPhase({ phase: "STRATEGY_SHUTDOWN_SAFETY",
+    status: "TIMED_OUT",
+    startedAt: 12,
+    timeoutMs: 5000,
+    pendingOperation: true,
+    pendingOperationStatus: "PENDING" })
   const debug = records.find(({ level }) => level === "debug")
   assert.equal(debug.diagnosticArea, "HARVESTER_SHUTDOWN")
   assert.equal(debug.diagnosticEvent, "SHUTDOWN_PHASE_TRANSITION")
