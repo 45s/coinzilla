@@ -19,10 +19,50 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
+  temporary-eslint-autofix:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out pull request branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 12.11.2
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24.x
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Apply ESLint autofixes to changed JavaScript
+        env:
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        shell: bash
+        run: |
+          git fetch origin "$PR_BASE_REF"
+          base_sha="$(git merge-base "origin/$PR_BASE_REF" HEAD)"
+          mapfile -d '' files < <(git diff --name-only -z "$base_sha" HEAD -- '*.js' '*.mjs' '*.cjs')
+          if ((${#files[@]} == 0)); then exit 0; fi
+          pnpm exec eslint --fix "${files[@]}" || true
+          if git diff --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "${files[@]}"
+          git commit -m "style: apply ESLint autofixes to PR JavaScript"
+          git push origin "HEAD:$PR_HEAD_REF"
+
   test:
+    needs: temporary-eslint-autofix
+    if: always() && (needs.temporary-eslint-autofix.result == 'success' || needs.temporary-eslint-autofix.result == 'skipped')
     name: "Unit tests (${{ matrix.package }})"
     strategy:
       fail-fast: false
@@ -47,6 +87,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
           fetch-depth: 0
 
       - name: Set up pnpm
