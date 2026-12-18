@@ -1,0 +1,84 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { createCredentialCipher } from "../crypto/create-credential-cipher.js"
+import { createYoutubeManagerDatabase } from "./create-youtube-manager-database.js"
+import { createOAuthTransactionRepository } from "./create-oauth-transaction-repository.js"
+
+function createCipher() {
+  return createCredentialCipher({
+    keys: { v1: Buffer.alloc(32, 3) },
+    activeKeyVersion: "v1",
+  })
+}
+
+async function withRepository(run) {
+  const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
+  const repository = createOAuthTransactionRepository({ database, cipher: createCipher() })
+  try {
+    await run({ database, repository })
+  } finally {
+    await database.close()
+  }
+}
+
+test("stores only hashed OAuth state and encrypted PKCE verifier, then consumes exactly once", async () => {
+  await withRepository(async ({ database, repository }) => {
+    const created = await repository.create({
+      ownerId: "local-owner",
+      redirectUri: "http://localhost:4300/api/v1/oauth/callback",
+    })
+    assert.equal(created.state.length, 43)
+    assert.equal(created.codeChallenge.length, 43)
+    const row = database.prepare(
+      "SELECT state_hash, pkce_verifier_ciphertext, pkce_verifier_nonce, pkce_verifier_tag FROM oauth_transactions",
+    ).get()
+    assert.notEqual(row.state_hash, created.state)
+    assert.notEqual(row.pkce_verifier_ciphertext, created.codeChallenge)
+
+    const consumed = await repository.consume({ state: created.state })
+    assert.equal(consumed.ownerId, "local-owner")
+    assert.equal(consumed.redirectUri, "http://localhost:4300/api/v1/oauth/callback")
+    assert.equal(consumed.codeVerifier.length, 43)
+    assert.equal(await repository.consume({ state: created.state }), null)
+  })
+})
+
+test("rejects unknown, malformed and expired OAuth state", async () => {
+  await withRepository(async ({ database, repository }) => {
+    assert.equal(await repository.consume({ state: "short" }), null)
+    assert.equal(await repository.consume({ state: "x".repeat(43) }), null)
+    const created = await repository.create({
+      ownerId: "local-owner",
+      redirectUri: "http://localhost:4300/api/v1/oauth/callback",
+    })
+    database.prepare("UPDATE oauth_transactions SET expires_at = ? WHERE state_hash = ?")
+      .run("2000-01-01T00:00:00.000Z", (await import("node:crypto")).createHash("sha256").update(created.state).digest("base64url"))
+    assert.equal(await repository.consume({ state: created.state }), null)
+    assert.equal(await repository.deleteExpired(), 1)
+  })
+})
+
+test("rejects incomplete ownership context and keeps verifier encryption owner-bound", async () => {
+  await withRepository(async ({ database, repository }) => {
+    await assert.rejects(
+      repository.create({ ownerId: "", redirectUri: "http://localhost/callback" }),
+      /ownership and redirect URI/,
+    )
+    const created = await repository.create({
+      ownerId: "owner-a",
+      redirectUri: "http://localhost:4300/api/v1/oauth/callback",
+    })
+    const row = database.prepare("SELECT * FROM oauth_transactions").get()
+    const cipher = createCipher()
+    assert.throws(() => cipher.decrypt({
+      envelope: {
+        ciphertext: row.pkce_verifier_ciphertext,
+        nonce: row.pkce_verifier_nonce,
+        tag: row.pkce_verifier_tag,
+        keyVersion: row.encryption_key_version,
+      },
+      associatedData: "youtube-manager:oauth:wrong-state:owner-b:pkce-verifier",
+    }))
+    assert.ok(created.state)
+  })
+})
