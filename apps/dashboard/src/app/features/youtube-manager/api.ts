@@ -13,7 +13,11 @@ export const YOUTUBE_MANAGER_API_BASE_URL = new InjectionToken<string>(
       const document = inject(DOCUMENT);
       const hostname = document.location?.hostname;
       const localHost = hostname === 'localhost' ? 'localhost' : '127.0.0.1';
-      return `http://${localHost}:4300/api/v1`;
+      const configuredPort = document.querySelector('meta[name="youtube-manager-api-port"]')?.getAttribute('content');
+      const port = configuredPort && /^\\d{1,5}$/.test(configuredPort) && Number(configuredPort) > 0 && Number(configuredPort) <= 65_535
+        ? configuredPort
+        : '4300';
+      return `http://${localHost}:${port}/api/v1`;
     },
   },
 );
