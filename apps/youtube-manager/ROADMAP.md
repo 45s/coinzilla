@@ -12,12 +12,13 @@
 - [x] Source identity banner and side-effect-free `--version`.
 - [x] Unit tests, package coverage command and explicit CI matrix registration; SQLite schema and persistence tests are included.
 - [x] Persistent SQLite connection, checksummed application migrations, owner-scoped account/OAuth/draft/submission schema and database-backed readiness.
-- [ ] Authentication, OAuth execution, token encryption/key management, account/comment API routes and YouTube API operations are not implemented.
+- [x] Single-user local Dashboard pairing, stable installation owner, persistent opaque sessions, expiry/revocation, strict loopback origin/host policy, Fetch Metadata, credentialed allowlisted CORS and CSRF-protected logout.
+- [ ] Google OAuth execution, token encryption/key management, account/comment API routes and YouTube API operations are not implemented.
 
 ## Implementation sequence
 
 1. **Server foundation — complete:** establish the independently runnable service, operational lifecycle, configuration, health contract and persistent schema. Keep Harvester and trading untouched.
-2. **Identity and trust boundary (required before data routes):** decide how the existing single-user/local Dashboard authenticates to this service; define session ownership, CSRF protection, origin policy, local versus networked deployment and tenant identity before adding account endpoints.
+2. **Local identity and trust boundary — first slice delivered:** a one-time deployment-managed pairing secret establishes one stable installation owner; server-side sessions are hashed, expiring and revocable. Exact loopback origins, Host checks, Fetch Metadata and double-submit CSRF protect the local browser boundary. Remote/multi-user identity is not invented; account routes remain gated until this trust boundary receives a full security review.
 3. **Persistence and cryptography (schema foundation delivered):** implement authenticated encryption with deployment-managed keys, key rotation, safe credential writes/deletion, backup/restore and retention controls.
 4. **Google OAuth lifecycle:** implement authorization state, callback validation, offline access, multiple-account linking, identity verification, refresh/reconnect/revoke and failure handling.
 5. **YouTube API adapter:** implement video URL parsing, comment-thread insertion, quota/error mapping and duplicate-submission safeguards.
