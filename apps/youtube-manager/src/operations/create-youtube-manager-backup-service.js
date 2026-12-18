@@ -183,14 +183,5 @@ export function createYoutubeManagerBackupService({
       timer = null
       if (activeBackup) await activeBackup
     },
-
-    restore({ backupFilename, destinationFilename, restoreSqliteDatabase }) {
-      return restoreEncryptedDatabaseBackup({
-        backupFilename,
-        destinationFilename,
-        cipher,
-        restoreSqliteDatabase,
-      })
-    },
   })
 }
