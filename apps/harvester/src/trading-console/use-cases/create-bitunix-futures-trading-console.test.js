@@ -540,10 +540,20 @@ test("serializes concurrent order submissions so only one request can be in flig
 
 
 
+function createMarketEntity(symbol) {
+  const market = {}
+  Object.defineProperty(market, "symbol", {
+    get() {
+      return symbol
+    },
+  })
+  return market
+}
+
 function configureMultiMarketBroker({ fixture, marketReads }) {
   fixture.broker.getExchangeMarkets = async () => ({
     ok: true,
-    data: [{ symbol: "XAGUSDT" }, { symbol: "BTCUSDT" }],
+    data: [createMarketEntity("XAGUSDT"), createMarketEntity("BTCUSDT")],
   })
   fixture.broker.getSymbolFilters = async ({ symbol }) => {
     marketReads.push(["filters", symbol])
@@ -636,6 +646,11 @@ test("supports exchange-discovered Futures markets for workspace and order entry
     workspace.data.markets.data.map((market) => market.symbol),
     ["XAGUSDT", "BTCUSDT"],
     "The workspace must publish every currently tradable Futures market returned by the broker.",
+  )
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(workspace.data.markets.data)),
+    [{ symbol: "XAGUSDT" }, { symbol: "BTCUSDT" }],
+    "The market catalog must serialize to plain symbol DTOs for the Dashboard.",
   )
   assert.ok(
     marketReads.some(([operation, symbol]) => operation === "filters" && symbol === "BTCUSDT"),
