@@ -43,8 +43,21 @@ export function createAppProcessSupervisor({
     })
   }
 
+  function resolveChildExitCode({ code, signal } = {}) {
+    if (code !== null && code !== undefined) {
+      return code
+    }
+    if (signal === "SIGINT") {
+      return 130
+    }
+    if (signal === "SIGTERM") {
+      return 143
+    }
+    return signal ? 1 : 0
+  }
+
   function handleChildExit({ code, signal, stopOnSuccessfulExit = false } = {}) {
-    const exitCode = code ?? (signal === "SIGINT" ? 130 : signal === "SIGTERM" ? 143 : signal ? 1 : 0)
+    const exitCode = resolveChildExitCode({ code, signal })
     if (stopping) {
       if (processRef.exitCode === 130 && exitCode !== 0) {
         processRef.exitCode = exitCode
