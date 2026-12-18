@@ -282,7 +282,10 @@ function resolveTrackedShutdownStepOutcome(options = {}) {
       error: outcome.error,
     })
     logPendingShutdownStepSettlement(options)
-    return { ok: false, error: outcome.error }
+    return {
+      ok: false,
+      error: outcome.error,
+    }
   }
   const failed = outcome.status === "failed"
   emitShutdownStepDiagnostic({
@@ -358,7 +361,10 @@ async function runShutdownStep({
       startedAt,
       timeoutMs,
     })
-    return { ok: true, value: existing.value }
+    return {
+      ok: true,
+      value: existing.value,
+    }
   }
   const trackedPromise = getOrStartShutdownStepPromise({
     state,
