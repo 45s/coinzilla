@@ -374,6 +374,17 @@ test("rejects unsupported API content types and oversized JSON bodies", async ()
       })
       assert.equal(unsupported.status, 415)
 
+      const maximumUnicodeBody = await fetch(`http://127.0.0.1:${port}/api/v1/drafts`, {
+        method: "POST",
+        headers: mutationHeaders(),
+        body: JSON.stringify({
+          accountId: "account-1",
+          videoUrl: "https://youtu.be/abcdefghijk",
+          body: "😀".repeat(5_000),
+        }),
+      })
+      assert.equal(maximumUnicodeBody.status, 201)
+
       const oversized = await fetch(`http://127.0.0.1:${port}/api/v1/drafts`, {
         method: "POST",
         headers: mutationHeaders(),
