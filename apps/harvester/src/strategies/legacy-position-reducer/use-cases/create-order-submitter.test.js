@@ -1029,6 +1029,7 @@ test("releases the exact LPR SELL reservation after a definite Binance filter re
   const unresolved = []
   const warnings = []
   const durableOutcomes = []
+  const filterRefreshCalls = []
   const rejection = Object.assign(
     new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
     { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
@@ -1065,6 +1066,16 @@ test("releases the exact LPR SELL reservation after a definite Binance filter re
       }
     },
     onSellReserved: (input) => workflow.reserveSellCycle(input),
+    onOrderValidationFailure: async ({ order, error }) => {
+      filterRefreshCalls.push({
+        symbol: order.market.symbol,
+        reasonCode: error.code,
+      })
+      return {
+        ok: true,
+        data: { refreshed: true },
+      }
+    },
     canSubmit: () => true,
     logger: {
       warn: (record) => warnings.push(record),
@@ -1091,6 +1102,10 @@ test("releases the exact LPR SELL reservation after a definite Binance filter re
   assert.equal(warnings.length, 1,
     "The handled exchange rejection must produce one visible operational warning.")
   assert.equal(warnings[0].reasonCode, "DEFINITE_EXCHANGE_FILTER_REJECTED")
+  assert.deepEqual(filterRefreshCalls, [{
+    symbol: marketMetadata.market.symbol,
+    reasonCode: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+  }], "A definite broker filter rejection must refresh only the affected symbol.")
   assert.equal(warnings[0].price, "1.999",
     "The rejected profitable limit must remain unchanged; it must not be repriced to bypass the filter.")
   assert.equal(unresolved.length, 0,
