@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import {
   chmod,
   mkdir,
+  mkdtemp,
   readFile,
   readdir,
   rename,
@@ -9,6 +10,7 @@ import {
   writeFile,
 } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
+import { tmpdir } from "node:os"
 
 const BACKUP_FORMAT = "coinzilla-youtube-manager-encrypted-backup"
 const BACKUP_PREFIX = "youtube-manager-"
@@ -79,10 +81,9 @@ export async function restoreEncryptedDatabaseBackup({
   if (snapshot.length < 16 || snapshot.subarray(0, 15).toString("ascii") !== "SQLite format 3" || snapshot[15] !== 0) {
     throw new TypeError("The decrypted backup is not a SQLite database.")
   }
-  const restoreDirectory = join(dirname(destinationPath), `.youtube-manager-restore-${randomUUID()}`)
+  const restoreDirectory = await mkdtemp(join(tmpdir(), "youtube-manager-restore-"))
   const temporarySnapshotPath = join(restoreDirectory, "restore.sqlite")
   try {
-    await mkdir(restoreDirectory, { recursive: true, mode: 0o700 })
     await chmod(restoreDirectory, 0o700)
     await writeFile(temporarySnapshotPath, snapshot, { flag: "wx", mode: 0o600 })
     await restoreSqliteDatabase({
@@ -116,7 +117,8 @@ export function createYoutubeManagerBackupService({
     backupSequence += 1
     const sequence = String(backupSequence).padStart(6, "0")
     const filename = `${BACKUP_PREFIX}${timestamp}-${sequence}-${randomUUID()}.sqlite.enc`
-    const snapshotPath = join(directory, `.${filename}.snapshot`)
+    const snapshotDirectory = await mkdtemp(join(tmpdir(), "youtube-manager-backup-"))
+    const snapshotPath = join(snapshotDirectory, "snapshot.sqlite")
     const temporaryEnvelopePath = join(directory, `.${filename}.tmp`)
     const destinationPath = join(directory, filename)
 
@@ -147,7 +149,7 @@ export function createYoutubeManagerBackupService({
         keyVersion: envelope.keyVersion,
       })
     } finally {
-      await rm(snapshotPath, { force: true })
+      await rm(snapshotDirectory, { recursive: true, force: true })
       await rm(temporaryEnvelopePath, { force: true })
     }
   }
