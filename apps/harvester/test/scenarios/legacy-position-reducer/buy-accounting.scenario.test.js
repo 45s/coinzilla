@@ -415,6 +415,12 @@ async function createUnknownBuySubmitterContext() {
         },
       })
     },
+    onOrderValidationFailure: async ({ order, error }) => stopResult.data.latch({
+      explanation: `RS BUY order validation failed: ${error?.message ?? "unknown validation failure"}`,
+      orderIdentity: {
+        clientOrderId: order.clientOrderId,
+      },
+    }),
   })
   return {
     workflow,
