@@ -201,14 +201,14 @@ function createLegacyPositionReducerStartupConfig({
     ...appConfig,
     // Keep the application recovery master switch ON so LPR remains enabled.
     // This fixture option controls only CG process/session recovery.
-    components: { recovery: { enabled: true } },
+    components: { processRecovery: { enabled: true } },
     strategies: {
       ...appConfig.strategies,
       CG_coinGrabber: {
         ...appConfig.strategies.CG_coinGrabber,
         settings: {
           ...appConfig.strategies.CG_coinGrabber.settings,
-          recovery: { enabled: processRecoveryEnabled },
+          processRecovery: { enabled: processRecoveryEnabled },
         },
       },
       "legacy-position-reducer": {
@@ -432,7 +432,7 @@ test("keeps LPR startup routes and its durable store when process-restart recove
   const config = {
     ...createLegacyPositionReducerStartupConfig(),
     components: {
-      recovery: {
+      processRecovery: {
         enabled: false,
       },
     },
@@ -2834,7 +2834,7 @@ test("skips startup account-history synchronization when the master recovery com
   const fixture = createHistoryCursorFailureFixture({ calls })
   const configuredApp = {
     ...appConfig,
-    components: { recovery: { enabled: false } },
+    components: { processRecovery: { enabled: false } },
   }
   const runtime = await startHarvesterForTest({
     loadConfig: async () => configuredApp,
