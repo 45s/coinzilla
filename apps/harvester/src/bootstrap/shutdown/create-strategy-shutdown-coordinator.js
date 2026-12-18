@@ -435,6 +435,92 @@ async function waitForParticipantSafetyProof({
   }
 }
 
+function logParticipantWaitFailure({ participant, error, startedAt, timeoutMs, now, logger, shutdownCorrelationId, activeParticipantWaits } = {}) {
+  const timedOut = error?.status === "TIMED_OUT" ||
+    error?.code === "STRATEGY_SHUTDOWN_PARTICIPANT_TIMED_OUT"
+  logStrategyShutdownDiagnostic({
+    logger,
+    shutdownCorrelationId,
+    diagnosticEvent: timedOut ? "PARTICIPANT_WAIT_TIMED_OUT" : "PARTICIPANT_WAIT_FAILED",
+    participant,
+    status: error?.status ?? "FAILED",
+    startedAt,
+    timeoutMs,
+    now,
+    error,
+    safetySnapshot: getParticipantSnapshot(participant),
+  })
+  const pending = activeParticipantWaits.get(participant.strategyId)
+  if (!pending?.operationPromise) {
+    return
+  }
+  pending.operationPromise.then((outcome) => logStrategyShutdownDiagnostic({
+    logger,
+    shutdownCorrelationId,
+    diagnosticEvent: "PARTICIPANT_PENDING_OPERATION_SETTLED",
+    participant,
+    status: outcome.status === "fulfilled" ? "SETTLED" : "REJECTED",
+    startedAt: pending.startedAt,
+    timeoutMs: pending.timeoutMs,
+    now,
+    error: outcome.status === "rejected" ? outcome.reason : undefined,
+    safetySnapshot: getParticipantSnapshot(participant),
+  }))
+}
+
+async function awaitParticipantSafetyProof({
+  participant,
+  participantController,
+  activeParticipantWaits,
+  timeoutMs,
+  now,
+  timeoutPromise,
+  abortPromise,
+  timeoutState,
+  abortState,
+  startedAt,
+  logger,
+  shutdownCorrelationId,
+} = {}) {
+  try {
+    const result = await waitForParticipantSafetyProof({
+      participant,
+      participantController,
+      activeParticipantWaits,
+      timeoutMs,
+      now,
+      timeoutPromise,
+      abortPromise,
+      timeoutState,
+      abortState,
+    })
+    logStrategyShutdownDiagnostic({
+      logger,
+      shutdownCorrelationId,
+      diagnosticEvent: "PARTICIPANT_WAIT_COMPLETED",
+      participant,
+      status: "SAFE",
+      startedAt,
+      timeoutMs,
+      now,
+      safetySnapshot: getParticipantSnapshot(participant),
+    })
+    return result
+  } catch (error) {
+    logParticipantWaitFailure({
+      participant,
+      error,
+      startedAt,
+      timeoutMs,
+      now,
+      logger,
+      shutdownCorrelationId,
+      activeParticipantWaits,
+    })
+    throw error
+  }
+}
+
 async function waitForParticipantWithDeadline({
   participant,
   signal,
@@ -447,14 +533,16 @@ async function waitForParticipantWithDeadline({
   shutdownCorrelationId,
 } = {}) {
   const startedAt = now()
-  logStrategyShutdownDiagnostic({ logger,
+  logStrategyShutdownDiagnostic({
+    logger,
     shutdownCorrelationId,
     diagnosticEvent: "PARTICIPANT_WAIT_STARTED",
-      participant,
+    participant,
     status: "STARTED",
-      startedAt,
-      timeoutMs,
-      now })
+    startedAt,
+    timeoutMs,
+    now,
+  })
   if (signal?.aborted) {
     throw signal.reason ?? new Error("Strategy shutdown safety was aborted")
   }
@@ -485,7 +573,7 @@ async function waitForParticipantWithDeadline({
     abortState,
   })
   try {
-    const result = await waitForParticipantSafetyProof({
+    return await awaitParticipantSafetyProof({
       participant,
       participantController,
       activeParticipantWaits,
@@ -495,45 +583,10 @@ async function waitForParticipantWithDeadline({
       abortPromise: abort.promise,
       timeoutState,
       abortState,
+      startedAt,
+      logger,
+      shutdownCorrelationId,
     })
-    logStrategyShutdownDiagnostic({ logger,
-      shutdownCorrelationId,
-      diagnosticEvent: "PARTICIPANT_WAIT_COMPLETED",
-        participant,
-      status: "SAFE",
-        startedAt,
-        timeoutMs,
-        now,
-      safetySnapshot: getParticipantSnapshot(participant) })
-    return result
-  } catch (error) {
-    const timedOut = error?.status === "TIMED_OUT" || error?.code === "STRATEGY_SHUTDOWN_PARTICIPANT_TIMED_OUT"
-    logStrategyShutdownDiagnostic({ logger,
-      shutdownCorrelationId,
-      diagnosticEvent: timedOut ? "PARTICIPANT_WAIT_TIMED_OUT" : "PARTICIPANT_WAIT_FAILED",
-        participant,
-      status: error?.status ?? "FAILED",
-        startedAt,
-        timeoutMs,
-        now,
-        error,
-      safetySnapshot: getParticipantSnapshot(participant) })
-    const pending = activeParticipantWaits.get(participant.strategyId)
-    if (pending?.operationPromise) {
-      pending.operationPromise.then((outcome) => logStrategyShutdownDiagnostic({
-        logger,
-        shutdownCorrelationId,
-        diagnosticEvent: "PARTICIPANT_PENDING_OPERATION_SETTLED",
-        participant,
-        status: outcome.status === "fulfilled" ? "SETTLED" : "REJECTED",
-        startedAt: pending.startedAt,
-        timeoutMs: pending.timeoutMs,
-        now,
-        error: outcome.status === "rejected" ? outcome.reason : undefined,
-        safetySnapshot: getParticipantSnapshot(participant),
-      }))
-    }
-    throw error
   } finally {
     if (timeout.timeoutHandle !== undefined) {
       clearTimeoutFn(timeout.timeoutHandle)
@@ -541,6 +594,7 @@ async function waitForParticipantWithDeadline({
     abort.removeAbortListener()
   }
 }
+
 function getPendingParticipantOperations({ activeParticipantWaits,
   now } = {}) {
   return Object.freeze(
