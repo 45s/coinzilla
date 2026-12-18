@@ -241,26 +241,72 @@ test("maps Google and repository failures to safe HTTP responses", async () => {
         body: "one confirmed comment",
       })
       const requests = [
-        { path: "/api/v1/oauth/authorize", method: "POST", body: "{}", expected: 503 },
-        { path: "/api/v1/accounts", method: "GET", expected: 503 },
-        { path: "/api/v1/accounts/account-1", method: "DELETE", expected: 503 },
-        { path: "/api/v1/drafts", method: "GET", expected: 503 },
-        { path: "/api/v1/drafts", method: "POST", body: draftBody, expected: 503 },
-        { path: "/api/v1/drafts/draft-1", method: "PATCH", body: draftBody, expected: 503 },
-        { path: "/api/v1/drafts/draft-1/ready", method: "POST", body: "{}", expected: 503 },
-        { path: "/api/v1/drafts/draft-1/cancel", method: "POST", body: "{}", expected: 503 },
+        {
+          path: "/api/v1/oauth/authorize",
+          method: "POST",
+          body: "{}",
+          expected: 503,
+        },
+        {
+          path: "/api/v1/accounts",
+          method: "GET",
+          expected: 503,
+        },
+        {
+          path: "/api/v1/accounts/account-1",
+          method: "DELETE",
+          expected: 503,
+        },
+        {
+          path: "/api/v1/drafts",
+          method: "GET",
+          expected: 503,
+        },
+        {
+          path: "/api/v1/drafts",
+          method: "POST",
+          body: draftBody,
+          expected: 503,
+        },
+        {
+          path: "/api/v1/drafts/draft-1",
+          method: "PATCH",
+          body: draftBody,
+          expected: 503,
+        },
+        {
+          path: "/api/v1/drafts/draft-1/ready",
+          method: "POST",
+          body: "{}",
+          expected: 503,
+        },
+        {
+          path: "/api/v1/drafts/draft-1/cancel",
+          method: "POST",
+          body: "{}",
+          expected: 503,
+        },
         {
           path: "/api/v1/drafts/draft-1/submit",
           method: "POST",
-          body: JSON.stringify({ confirmed: true, submissionKey: "confirmation-key-0001" }),
+          body: JSON.stringify({
+            confirmed: true,
+            submissionKey: "confirmation-key-0001",
+          }),
           expected: 503,
         },
-        { path: "/api/v1/submissions", method: "GET", expected: 503 },
+        {
+          path: "/api/v1/submissions",
+          method: "GET",
+          expected: 503,
+        },
       ]
       for (const item of requests) {
         const response = await fetch(`http://127.0.0.1:${port}${item.path}`, {
           method: item.method,
-          headers: item.method === "GET" ? { origin } : mutationHeaders(),
+          headers: item.method === "GET"
+            ? { origin }
+            : mutationHeaders(),
           ...(item.body === undefined ? {} : { body: item.body }),
         })
         assert.equal(response.status, item.expected, `${item.method} ${item.path} must fail safely.`)
@@ -276,7 +322,10 @@ test("maps Google and repository failures to safe HTTP responses", async () => {
 
       const logout = await fetch(`http://127.0.0.1:${port}/api/v1/session`, {
         method: "DELETE",
-        headers: { ...mutationHeaders(), "x-csrf-token": "wrong-token" },
+        headers: {
+          ...mutationHeaders(),
+          "x-csrf-token": "wrong-token",
+        },
       })
       assert.equal(logout.status, 403)
     },
@@ -291,7 +340,10 @@ test("rejects unsupported API content types and oversized JSON bodies", async ()
     run: async (port) => {
       const unsupported = await fetch(`http://127.0.0.1:${port}/api/v1/drafts`, {
         method: "POST",
-        headers: { ...mutationHeaders(), "content-type": "text/plain" },
+        headers: {
+          ...mutationHeaders(),
+          "content-type": "text/plain",
+        },
         body: "{}",
       })
       assert.equal(unsupported.status, 415)
