@@ -5,11 +5,12 @@ import { handleTradingConsoleRequest } from "./trading-console-api.js"
 
 const route = "/api/v1/trading/console/bitunix/futures"
 
-function createRequest({ method = "GET", body, origin = "http://127.0.0.1:4200" } = {}) {
+function createRequest({ method = "GET", body, origin = "http://127.0.0.1:4200", url } = {}) {
   const request = Readable.from(
     body === undefined ? [] : [Buffer.from(JSON.stringify(body))],
   )
   request.method = method
+  request.url = url
   request.headers = { origin }
   return request
 }
@@ -30,23 +31,15 @@ function createResponse() {
   }
 }
 
-function createConsole({ placeOrder = async () => ({
-  ok: true,
-  data: { orderId: "test-1" },
-}) } = {}) {
+function createConsole({
+  placeOrder = async () => ({ ok: true, data: { orderId: "test-1" } }),
+  getWorkspace = async () => ({ ok: true, data: { provider: "bitunix", marketType: "futures" } }),
+  reconcile = async () => ({ ok: true, data: { reconciled: true } }),
+} = {}) {
   return {
     available: true,
-    getWorkspace: async () => ({
-      ok: true,
-      data: {
-        provider: "bitunix",
-        marketType: "futures",
-      },
-    }),
-    reconcile: async () => ({
-      ok: true,
-      data: { reconciled: true },
-    }),
+    getWorkspace,
+    reconcile,
     placeOrder,
   }
 }
@@ -225,4 +218,44 @@ test("unsupported HTTP methods do not dispatch broker operations", async () => {
   })
   assert.equal(response.status, 405)
   assert.equal(orders, 0)
+})
+
+
+test("workspace forwards the requested exchange market to Harvester", async () => {
+  let requested
+  const response = createResponse()
+  await handleTradingConsoleRequest({
+    request: createRequest({ url: `${route}/workspace?symbol=BTCUSDT` }),
+    response,
+    pathname: `${route}/workspace`,
+    tradingConsoles: createConsoleRegistry({
+      getWorkspace: async (input) => {
+        requested = input
+        return { ok: true, data: { symbol: "BTCUSDT" } }
+      },
+    }),
+  })
+  assert.deepEqual(requested, { symbol: "BTCUSDT" },
+    "Workspace selection must reach the provider console without being replaced by a default symbol.")
+})
+
+test("reconcile forwards the selected exchange market to Harvester", async () => {
+  let requested
+  const response = createResponse()
+  await handleTradingConsoleRequest({
+    request: createRequest({
+      method: "POST",
+      body: { symbol: "BTCUSDT" },
+    }),
+    response,
+    pathname: `${route}/reconcile`,
+    tradingConsoles: createConsoleRegistry({
+      reconcile: async (input) => {
+        requested = input
+        return { ok: true, data: { reconciled: true } }
+      },
+    }),
+  })
+  assert.deepEqual(requested, { symbol: "BTCUSDT" },
+    "The selected market must be reconciled before the order gate can open.")
 })
