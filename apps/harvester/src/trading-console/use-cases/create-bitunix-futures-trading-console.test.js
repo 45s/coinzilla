@@ -99,75 +99,13 @@ function createBroker() {
   }
 }
 
-const credentials = {
-  BITUNIX_FUTURES_TRADING_CONSOLE_ENABLED: "true",
-  BITUNIX_FUTURES_API_KEY: "key",
-  BITUNIX_FUTURES_API_SECRET: "secret",
-}
-
-test("disabled console and missing credentials stay unavailable", async () => {
-  let constructed = false
-  const disabled = createBitunixFuturesTradingConsole({
-    env: {},
-    brokerFactory: () => {
-      constructed = true
-    },
-  })
-  assert.equal(disabled.available, false)
-  assert.equal(constructed, false)
-  assert.equal(disabled.getStatus().available, false)
-  assert.equal((await disabled.getWorkspace()).ok, false)
-  assert.equal((await disabled.reconcile()).ok, false)
-  assert.equal((await disabled.placeOrder({})).mutationOutcome, "NOT_SENT")
-  await disabled.close()
-
-  const missingCredentials = createBitunixFuturesTradingConsole({
-    env: { BITUNIX_FUTURES_TRADING_CONSOLE_ENABLED: "true" },
-    brokerFactory: () => {
-      constructed = true
-    },
-  })
-  assert.equal(missingCredentials.available, false)
-  assert.equal(constructed, false)
-})
-
-test("keeps invalid optional console configuration and broker construction from blocking Harvester", () => {
-  let constructed = false
-  const invalidConfiguration = createBitunixFuturesTradingConsole({
-    env: null,
-    brokerFactory: () => {
-      constructed = true
-      return createBroker().broker
-    },
-  })
-  assert.equal(invalidConfiguration.available, false)
-  assert.equal(constructed, false)
-  assert.match(invalidConfiguration.getStatus().reason, /configuration is invalid/)
-
-  const constructionFailure = createBitunixFuturesTradingConsole({
-    env: credentials,
-    brokerFactory: () => {
-      throw new Error("broker construction failed")
-    },
-  })
-  assert.equal(constructionFailure.available, false)
-  assert.match(constructionFailure.getStatus().reason, /broker construction failed/)
-})
-
 test("starts private session, reconciles account resources, and exposes reads", async () => {
   const fixture = createBroker()
-  let config
   const console = createBitunixFuturesTradingConsole({
-    env: credentials,
-    brokerFactory: ({ config: received }) => {
-      config = received
-      return fixture.broker
-    },
+    broker: fixture.broker,
   })
 
   assert.equal(await console.start(), true)
-  assert.equal(config.tradingMode, "live")
-  assert.equal(config.allowLiveOrderMutations, false)
   assert.equal(fixture.broker.isUserDataReady, true)
 
   const workspace = await console.getWorkspace()
@@ -191,10 +129,7 @@ test("does not acknowledge private user data when REST reconciliation fails", as
     ok: false,
     errors: [new Error("reconciliation failed")],
   })
-  const console = createBitunixFuturesTradingConsole({
-    env: credentials,
-    brokerFactory: () => fixture.broker,
-  })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker })
 
   assert.equal(await console.start(), false)
   assert.equal(fixture.broker.isUserDataReady, false)
@@ -204,13 +139,7 @@ test("does not acknowledge private user data when REST reconciliation fails", as
 
 test("requires explicit operator reconciliation after every process start before allowing a live order", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({
-    env: {
-      ...credentials,
-      BITUNIX_FUTURES_ALLOW_LIVE_ORDER_MUTATIONS: "true",
-    },
-    brokerFactory: () => fixture.broker,
-  })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
   await console.start()
 
   const order = {
@@ -241,10 +170,7 @@ test("requires explicit operator reconciliation after every process start before
 test("uses a structured operation error when a failed read omits provider error detail", async () => {
   const fixture = createBroker()
   fixture.broker.getFuturesPositions = async () => ({ ok: false })
-  const console = createBitunixFuturesTradingConsole({
-    env: credentials,
-    brokerFactory: () => fixture.broker,
-  })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker })
 
   assert.equal(await console.start(), false)
   assert.equal(
@@ -257,13 +183,7 @@ test("uses a structured operation error when a failed read omits provider error 
 
 test("blocks another order attempt until fresh REST reconciliation", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({
-    env: {
-      ...credentials,
-      BITUNIX_FUTURES_ALLOW_LIVE_ORDER_MUTATIONS: "true",
-    },
-    brokerFactory: () => fixture.broker,
-  })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
   await console.start()
   await console.reconcile()
 
@@ -316,13 +236,7 @@ test("keeps an uncertain order blocked until its canonical exchange status is te
       ok: false,
       errors: [new Error("order detail temporarily unavailable")],
     }
-  const console = createBitunixFuturesTradingConsole({
-    env: {
-      ...credentials,
-      BITUNIX_FUTURES_ALLOW_LIVE_ORDER_MUTATIONS: "true",
-    },
-    brokerFactory: () => fixture.broker,
-  })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
   await console.start()
   await console.reconcile()
 
@@ -365,10 +279,7 @@ test("workspace retains partial failures and redacts credential-shaped text", as
       message: "apiSecret=do-not-expose",
     }],
   })
-  const console = createBitunixFuturesTradingConsole({
-    env: credentials,
-    brokerFactory: () => fixture.broker,
-  })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker })
   await console.start()
 
   const workspace = await console.getWorkspace()
@@ -386,13 +297,7 @@ test("a thrown order dispatch is latched as reconciliation-required", async () =
   fixture.broker.createFuturesOrder = async () => {
     throw new Error("socket closed after dispatch")
   }
-  const console = createBitunixFuturesTradingConsole({
-    env: {
-      ...credentials,
-      BITUNIX_FUTURES_ALLOW_LIVE_ORDER_MUTATIONS: "true",
-    },
-    brokerFactory: () => fixture.broker,
-  })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
   await console.start()
   await console.reconcile()
 
@@ -418,13 +323,7 @@ test("releases the order gate for explicit NOT_SENT and REJECTED broker outcomes
     orderOutcome: "NOT_SENT",
   }
   fixture.broker.createFuturesOrder = async () => outcome
-  const console = createBitunixFuturesTradingConsole({
-    env: {
-      ...credentials,
-      BITUNIX_FUTURES_ALLOW_LIVE_ORDER_MUTATIONS: "true",
-    },
-    brokerFactory: () => fixture.broker,
-  })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
   await console.start()
   await console.reconcile()
 
@@ -455,10 +354,7 @@ test("releases the order gate for explicit NOT_SENT and REJECTED broker outcomes
 
 test("provider adapter rejects unsupported symbols and malformed exact decimals", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({
-    env: credentials,
-    brokerFactory: () => fixture.broker,
-  })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker })
   const result = await console.placeOrder({
     symbol: "BTCUSDT",
     side: "BUY",
@@ -479,13 +375,7 @@ test("provider adapter rejects unsupported symbols and malformed exact decimals"
 
 test("rejects reduce-only requests before the provider broker is called", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({
-    env: {
-      ...credentials,
-      BITUNIX_FUTURES_ALLOW_LIVE_ORDER_MUTATIONS: "true",
-    },
-    brokerFactory: () => fixture.broker,
-  })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
   await console.start()
   const result = await console.placeOrder({
     symbol: "XAGUSDT",
@@ -527,13 +417,7 @@ test("serializes concurrent order submissions so only one request can be in flig
       data: { orderId: "concurrent-order" },
     }
   }
-  const console = createBitunixFuturesTradingConsole({
-    env: {
-      ...credentials,
-      BITUNIX_FUTURES_ALLOW_LIVE_ORDER_MUTATIONS: "true",
-    },
-    brokerFactory: () => fixture.broker,
-  })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
   await console.start()
   await console.reconcile()
   const order = {
@@ -566,17 +450,3 @@ test("serializes concurrent order submissions so only one request can be in flig
   await console.close()
 })
 
-test("passes the independent live-order opt-in to broker configuration", () => {
-  let config
-  createBitunixFuturesTradingConsole({
-    env: {
-      ...credentials,
-      BITUNIX_FUTURES_ALLOW_LIVE_ORDER_MUTATIONS: "true",
-    },
-    brokerFactory: ({ config: received }) => {
-      config = received
-      return createBroker().broker
-    },
-  })
-  assert.equal(config.allowLiveOrderMutations, true)
-})
