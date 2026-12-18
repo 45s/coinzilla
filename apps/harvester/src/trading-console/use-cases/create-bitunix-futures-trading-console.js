@@ -158,10 +158,6 @@ async function resolveUnresolvedOrder({ broker, state }) {
 }
 
 function createReconciliation({ broker, state, ensurePrivateSession }) {
-  async function reconcile() {
-    return reconcileBrokerResources({ broker })
-  }
-
   async function reconcilePrivateSession() {
     if (state.orderMutationState === "SUBMITTING") {
       return {
@@ -183,7 +179,7 @@ function createReconciliation({ broker, state, ensurePrivateSession }) {
     }
     try {
       await ensurePrivateSession()
-      await reconcile()
+      await reconcileBrokerResources({ broker })
       const orderResolution = await resolveUnresolvedOrder({
         broker,
         state,
@@ -218,7 +214,7 @@ function createReconciliation({ broker, state, ensurePrivateSession }) {
   }
 
   return {
-    reconcile,
+    reconcile: () => reconcileBrokerResources({ broker }),
     reconcilePrivateSession,
   }
 }
