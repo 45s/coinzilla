@@ -213,17 +213,17 @@ async function startServer() {
   }
   const address = server.address()
   process.stdout.write(`youtube-manager listening host=${config.host} port=${address.port}\n`)
+  registerShutdown({
+    server,
+    database,
+    backupService,
+  })
   if (backupService) {
     backupService.start()
     void backupService.backupNow().catch((error) => {
       console.error("YouTube Manager initial database backup failed.", error?.code ?? error?.name ?? "UNKNOWN")
     })
   }
-  registerShutdown({
-    server,
-    database,
-    backupService,
-  })
 }
 
 if (process.argv.includes("--version")) {
