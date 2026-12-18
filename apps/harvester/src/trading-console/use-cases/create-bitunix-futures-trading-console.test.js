@@ -74,10 +74,20 @@ function createBroker() {
       },
     }),
     async getCanonicalOrder({ symbol, clientOrderId }) {
-      calls.push(["getCanonicalOrder", { symbol, clientOrderId }])
+      calls.push([
+        "getCanonicalOrder",
+        {
+          symbol,
+          clientOrderId,
+        },
+      ])
       return {
         ok: true,
-        data: { symbol, clientOrderId, status: "FILLED" },
+        data: {
+          symbol,
+          clientOrderId,
+          status: "FILLED",
+        },
       }
     },
     async createFuturesOrder(input) {
@@ -129,7 +139,10 @@ test("does not acknowledge private user data when REST reconciliation fails", as
     ok: false,
     errors: [new Error("reconciliation failed")],
   })
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
 
   assert.equal(await console.start(), false)
   assert.equal(fixture.broker.isUserDataReady, false)
@@ -139,7 +152,10 @@ test("does not acknowledge private user data when REST reconciliation fails", as
 
 test("requires explicit operator reconciliation after every process start before allowing a live order", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
   await console.start()
 
   const order = {
@@ -170,7 +186,10 @@ test("requires explicit operator reconciliation after every process start before
 test("uses a structured operation error when a failed read omits provider error detail", async () => {
   const fixture = createBroker()
   fixture.broker.getFuturesPositions = async () => ({ ok: false })
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
 
   assert.equal(await console.start(), false)
   assert.equal(
@@ -183,7 +202,10 @@ test("uses a structured operation error when a failed read omits provider error 
 
 test("blocks another order attempt until fresh REST reconciliation", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
   await console.start()
   await console.reconcile()
 
@@ -236,7 +258,10 @@ test("keeps an uncertain order blocked until its canonical exchange status is te
       ok: false,
       errors: [new Error("order detail temporarily unavailable")],
     }
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
   await console.start()
   await console.reconcile()
 
@@ -279,7 +304,10 @@ test("workspace retains partial failures and redacts credential-shaped text", as
       message: "apiSecret=do-not-expose",
     }],
   })
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
   await console.start()
 
   const workspace = await console.getWorkspace()
@@ -297,7 +325,10 @@ test("a thrown order dispatch is latched as reconciliation-required", async () =
   fixture.broker.createFuturesOrder = async () => {
     throw new Error("socket closed after dispatch")
   }
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
   await console.start()
   await console.reconcile()
 
@@ -323,7 +354,10 @@ test("releases the order gate for explicit NOT_SENT and REJECTED broker outcomes
     orderOutcome: "NOT_SENT",
   }
   fixture.broker.createFuturesOrder = async () => outcome
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
   await console.start()
   await console.reconcile()
 
@@ -354,7 +388,10 @@ test("releases the order gate for explicit NOT_SENT and REJECTED broker outcomes
 
 test("provider adapter rejects unsupported symbols and malformed exact decimals", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
   const result = await console.placeOrder({
     symbol: "BTCUSDT",
     side: "BUY",
@@ -375,7 +412,10 @@ test("provider adapter rejects unsupported symbols and malformed exact decimals"
 
 test("rejects reduce-only requests before the provider broker is called", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
   await console.start()
   const result = await console.placeOrder({
     symbol: "XAGUSDT",
@@ -417,7 +457,10 @@ test("serializes concurrent order submissions so only one request can be in flig
       data: { orderId: "concurrent-order" },
     }
   }
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
   await console.start()
   await console.reconcile()
   const order = {
