@@ -295,7 +295,9 @@ export class YouTubeManagerComponent {
 
   canSubmitDraft(draft: CommentDraft): boolean {
     const latest = this.latestSubmission(draft.id);
+    const assignedAccount = this.accounts().find((account) => account.id === draft.accountId);
     return draft.status === 'ready'
+      && assignedAccount?.status === 'connected'
       && (!latest || latest.status === 'failed')
       && !this.saving();
   }
