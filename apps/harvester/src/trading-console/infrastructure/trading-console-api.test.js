@@ -32,9 +32,25 @@ function createResponse() {
 }
 
 function createConsole({
-  placeOrder = async () => ({ ok: true, data: { orderId: "test-1" } }),
-  getWorkspace = async () => ({ ok: true, data: { provider: "bitunix", marketType: "futures" } }),
-  reconcile = async () => ({ ok: true, data: { reconciled: true } }),
+  placeOrder = async () => ({
+    ok: true,
+    data: {
+      orderId: "test-1",
+    },
+  }),
+  getWorkspace = async () => ({
+    ok: true,
+    data: {
+      provider: "bitunix",
+      marketType: "futures",
+    },
+  }),
+  reconcile = async () => ({
+    ok: true,
+    data: {
+      reconciled: true,
+    },
+  }),
 } = {}) {
   return {
     available: true,
@@ -231,7 +247,12 @@ test("workspace forwards the requested exchange market to Harvester", async () =
     tradingConsoles: createConsoleRegistry({
       getWorkspace: async (input) => {
         requested = input
-        return { ok: true, data: { symbol: "BTCUSDT" } }
+        return {
+          ok: true,
+          data: {
+            symbol: "BTCUSDT",
+          },
+        }
       },
     }),
   })
@@ -252,7 +273,12 @@ test("reconcile forwards the selected exchange market to Harvester", async () =>
     tradingConsoles: createConsoleRegistry({
       reconcile: async (input) => {
         requested = input
-        return { ok: true, data: { reconciled: true } }
+        return {
+          ok: true,
+          data: {
+            reconciled: true,
+          },
+        }
       },
     }),
   })
