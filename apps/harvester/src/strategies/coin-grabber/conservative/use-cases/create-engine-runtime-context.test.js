@@ -537,8 +537,8 @@ nodeTest("pauses only the rejected LPR market when the definite filter refresh f
   const result = await handleValidationFailure({
     order: {
       market: {
-      symbol: "ADAUSDT",
-    },
+        symbol: "ADAUSDT",
+      },
       side: "SELL",
       type: "LIMIT_MAKER",
     },
@@ -580,8 +580,8 @@ nodeTest("latches durable LPR STOP when the market pause fails after filter refr
   const result = await handleValidationFailure({
     order: {
       market: {
-      symbol: "ADAUSDT",
-    },
+        symbol: "ADAUSDT",
+      },
       side: "SELL",
       type: "LIMIT_MAKER",
     },
