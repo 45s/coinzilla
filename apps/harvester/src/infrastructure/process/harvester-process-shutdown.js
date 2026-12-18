@@ -128,7 +128,7 @@ function getOrStartShutdownStepPromise({
   return trackedPromise
 }
 
-function summarizeShutdownError(error, depth = 0) {
+function summarizeShutdownError({ error, depth = 0 } = {}) {
   if (!error || depth > 3) {
     return undefined
   }
@@ -150,7 +150,7 @@ function summarizeShutdownError(error, depth = 0) {
           : 0,
       },
     } : {}),
-    ...(error.cause ? { cause: summarizeShutdownError(error.cause, depth + 1) } : {}),
+    ...(error.cause ? { cause: summarizeShutdownError({ error: error.cause, depth: depth + 1 }) } : {}),
   }
 }
 
@@ -176,7 +176,7 @@ function logShutdownDebug({ logger,
       ...(timeoutMs === undefined ? {} : { timeoutMs }),
       ...(pendingOperation === undefined ? {} : { pendingOperation }),
       ...(reason === undefined ? {} : { shutdownReason: reason }),
-      ...(error ? { error: summarizeShutdownError(error) } : {}),
+      ...(error ? { error: summarizeShutdownError({ error }) } : {}),
     })
   } catch {
     // A diagnostic failure must never change process cleanup or lock safety.
@@ -228,7 +228,6 @@ function logPendingShutdownStepSettlement({ trackedPromise, phase, timeoutMs, st
 function resolveTrackedShutdownStepOutcome(options = {}) {
   const {
     outcome,
-    trackedPromise,
     phase,
     timeoutMs,
     startedAt,
@@ -508,6 +507,7 @@ async function runRuntimeStopStep({
   runtimeStopTimeoutMs,
   setTimeoutFn,
   clearTimeoutFn,
+  fallbackDiagnostics,
 }) {
   const result = await runShutdownStep({
     state: shutdownState,
