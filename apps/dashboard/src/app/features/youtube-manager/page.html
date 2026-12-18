@@ -1,0 +1,239 @@
+<section class="youtube-manager-page">
+  <header class="page-heading">
+    <div>
+      <div class="eyebrow">YOUTUBE / ACCOUNT WORKSPACE</div>
+      <h1>YouTube Manager</h1>
+      <p>Connect accounts, assign individual comment drafts, and confirm every public submission separately.</p>
+    </div>
+    @if (pairingState() === 'authenticated') {
+      <div class="page-actions">
+        <span class="status-tag connected">LOCAL SESSION ACTIVE</span>
+        <button type="button" class="quiet-button" [disabled]="loading() || saving()" (click)="refreshData()">Refresh</button>
+        <button type="button" class="quiet-button" [disabled]="saving()" (click)="logout()">Disconnect Dashboard</button>
+      </div>
+    }
+  </header>
+
+  @if (errorMessage(); as error) {
+    <div class="request-error" role="alert">{{ error }}</div>
+  }
+  @if (noticeMessage(); as notice) {
+    <div class="request-notice" role="status">{{ notice }}</div>
+  }
+
+  @if (pairingState() === 'checking') {
+    <section class="state-panel" role="status">
+      <span class="loading-mark"></span>
+      <strong>Checking the local YouTube Manager session…</strong>
+    </section>
+  } @else if (pairingState() === 'unavailable') {
+    <section class="state-panel error-state">
+      <strong>Local YouTube Manager unavailable</strong>
+      <p>Start the isolated YouTube Manager service, then retry. This workspace does not use Harvester or trading APIs.</p>
+      <button type="button" class="quiet-button" (click)="initialize()">Retry connection</button>
+    </section>
+  } @else if (pairingState() === 'unpaired') {
+    <section class="panel pairing-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Pair this local Dashboard</h2>
+          <p>Enter the one-time pairing code provisioned by the local YouTube Manager service operator.</p>
+        </div>
+        <span class="status-tag">NOT PAIRED</span>
+      </div>
+      <div class="pairing-form">
+        <label for="youtube-pairing-code">One-time pairing code</label>
+        <input
+          id="youtube-pairing-code"
+          name="pairingCode"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          [(ngModel)]="pairingCode"
+          placeholder="Paste the deployment-provisioned code"
+          [disabled]="saving()"
+        />
+        <button type="button" class="primary-button" [disabled]="saving() || pairingCode().trim().length < 32" (click)="pair()">
+          {{ saving() ? 'Pairing…' : 'Pair Dashboard' }}
+        </button>
+      </div>
+      <p class="security-note">The code is used once and is not saved in browser storage. Google OAuth tokens stay on the local server and are never sent to this Dashboard.</p>
+    </section>
+  } @else {
+    <section class="panel accounts-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Connected YouTube accounts</h2>
+          <p>Each draft is assigned to one selected account. Account rotation and bulk posting are not supported.</p>
+        </div>
+        <button type="button" class="primary-button" [disabled]="saving()" (click)="connectGoogle()">
+          {{ saving() ? 'Opening Google…' : 'Connect Google account' }}
+        </button>
+      </div>
+      @if (loading() && accounts().length === 0) {
+        <div class="empty-state">Loading connected accounts…</div>
+      } @else if (accounts().length === 0) {
+        <div class="empty-state">No YouTube accounts are connected. Connect a Google account to create an assigned draft.</div>
+      } @else {
+        <div class="account-grid">
+          @for (account of accounts(); track account.id) {
+            <article class="account-card">
+              <div class="account-main">
+                <strong>{{ accountLabel(account) }}</strong>
+                <span>{{ account.displayName ?? 'YouTube account' }}</span>
+                <small>{{ account.status.replace('_', ' ') }}</small>
+              </div>
+              <div class="account-actions">
+                @if (account.status === 'connected') {
+                  <span class="status-tag connected">CONNECTED</span>
+                  <button type="button" class="quiet-button danger-button" [disabled]="saving()" (click)="disconnectAccount(account)">Disconnect</button>
+                } @else if (account.status === 'reauthorization_required') {
+                  <span class="status-tag warning">REAUTHORIZE</span>
+                  <button type="button" class="quiet-button" [disabled]="saving()" (click)="connectGoogle()">Reconnect</button>
+                } @else {
+                  <span class="status-tag">{{ account.status.toUpperCase() }}</span>
+                  <button type="button" class="quiet-button" [disabled]="saving()" (click)="connectGoogle()">Reconnect</button>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="panel draft-composer">
+      <div class="panel-heading">
+        <div>
+          <h2>Create an individual comment draft</h2>
+          <p>Write the comment yourself, paste the target video URL, and explicitly assign one connected account.</p>
+        </div>
+      </div>
+      <div class="draft-form">
+        <label for="youtube-account">Assigned account</label>
+        <select id="youtube-account" name="accountId" [ngModel]="selectedAccountId()" (ngModelChange)="selectedAccountId.set($event)" [disabled]="saving()">
+          <option value="">Select a connected account</option>
+          @for (account of connectedAccounts(); track account.id) {
+            <option [value]="account.id">{{ accountLabel(account) }}</option>
+          }
+        </select>
+
+        <label for="youtube-video-url">YouTube video URL</label>
+        <input id="youtube-video-url" name="videoUrl" type="url" [(ngModel)]="videoUrl" placeholder="https://www.youtube.com/watch?v=…" [disabled]="saving()" />
+
+        <div class="field-heading">
+          <label for="youtube-comment-body">Comment text</label>
+          <span>{{ commentBody().trim().length }} / 10,000</span>
+        </div>
+        <textarea id="youtube-comment-body" name="commentBody" rows="4" maxlength="10000" [(ngModel)]="commentBody" placeholder="Write one comment…" [disabled]="saving()"></textarea>
+
+        <div class="form-actions">
+          <span class="security-note">Saving a draft does not post anything to YouTube.</span>
+          <button type="button" class="primary-button" [disabled]="!canCreateDraft()" (click)="createDraft()">
+            {{ saving() ? 'Saving…' : 'Save assigned draft' }}
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel drafts-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Comment drafts</h2>
+          <p>Each row is an independent draft with its own account assignment and submission history.</p>
+        </div>
+        <span class="record-count">{{ drafts().length }} drafts</span>
+      </div>
+      @if (loading() && drafts().length === 0) {
+        <div class="empty-state">Loading comment drafts…</div>
+      } @else if (drafts().length === 0) {
+        <div class="empty-state">No drafts yet. Create one above to begin.</div>
+      } @else {
+        <div class="draft-list">
+          @for (draft of drafts(); track draft.id) {
+            <article class="draft-card">
+              @if (editingDraftId() === draft.id) {
+                <div class="draft-edit-form">
+                  <label [for]="'edit-account-' + draft.id">Assigned account</label>
+                  <select [id]="'edit-account-' + draft.id" [ngModel]="editAccountId()" (ngModelChange)="editAccountId.set($event)">
+                    @for (account of connectedAccounts(); track account.id) {
+                      <option [value]="account.id">{{ accountLabel(account) }}</option>
+                    }
+                  </select>
+                  <label [for]="'edit-video-' + draft.id">Video URL</label>
+                  <input [id]="'edit-video-' + draft.id" type="url" [ngModel]="editVideoUrl()" (ngModelChange)="editVideoUrl.set($event)" />
+                  <label [for]="'edit-body-' + draft.id">Comment text</label>
+                  <textarea [id]="'edit-body-' + draft.id" rows="3" maxlength="10000" [ngModel]="editBody()" (ngModelChange)="editBody.set($event)"></textarea>
+                  <div class="form-actions">
+                    <button type="button" class="quiet-button" (click)="stopEditing()">Cancel edit</button>
+                    <button type="button" class="primary-button" [disabled]="saving()" (click)="saveEdit(draft)">Save changes</button>
+                  </div>
+                </div>
+              } @else {
+                <div class="draft-card-heading">
+                  <div>
+                    <strong>Video {{ draft.videoId }}</strong>
+                    <span>{{ accounts().find(account => account.id === draft.accountId)?.email ?? accounts().find(account => account.id === draft.accountId)?.displayName ?? 'Assigned account' }}</span>
+                  </div>
+                  <span class="status-tag" [class.connected]="draft.status === 'ready'" [class.warning]="draft.status === 'draft'">{{ draft.status.toUpperCase() }}</span>
+                </div>
+                <p class="draft-body">{{ draft.body }}</p>
+                <div class="draft-meta">
+                  <span>Updated {{ draft.updatedAt | date:'medium' }}</span>
+                  @if (latestSubmission(draft.id); as latest) {
+                    <span class="submission-state" [class.warning]="latest.status === 'unknown'" [class.connected]="latest.status === 'succeeded'">
+                      Latest attempt #{{ latest.attemptNumber }} · {{ latest.status.toUpperCase() }}
+                      @if (latest.errorCode) { · {{ latest.errorCode }} }
+                    </span>
+                  }
+                </div>
+                <div class="draft-actions">
+                  @if (canEditDraft(draft)) {
+                    <button type="button" class="quiet-button" [disabled]="saving()" (click)="prepareEdit(draft)">Edit</button>
+                  }
+                  @if (draft.status === 'draft') {
+                    <button type="button" class="quiet-button" [disabled]="saving()" (click)="markReady(draft)">Prepare</button>
+                  }
+                  @if (canSubmitDraft(draft)) {
+                    <button type="button" class="primary-button confirm-button" [disabled]="saving()" (click)="submitComment(draft)">Confirm &amp; submit this comment</button>
+                  } @else if (latestSubmission(draft.id)?.status === 'unknown' || latestSubmission(draft.id)?.status === 'pending' || latestSubmission(draft.id)?.status === 'succeeded') {
+                    <span class="locked-note">Submission locked · inspect history; do not retry automatically.</span>
+                  }
+                  @if (canCancelDraft(draft)) {
+                    <button type="button" class="quiet-button danger-button" [disabled]="saving()" (click)="cancelDraft(draft)">Cancel draft</button>
+                  }
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="panel history-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Submission history</h2>
+          <p>Durable outcomes from individual user-confirmed requests. Unknown outcomes are never treated as success.</p>
+        </div>
+        <span class="record-count">{{ submissions().length }} attempts</span>
+      </div>
+      @if (submissions().length === 0) {
+        <div class="empty-state">No comment submissions have been attempted.</div>
+      } @else {
+        <div class="history-list">
+          @for (submission of submissions(); track submission.id) {
+            <article class="history-row">
+              <div>
+                <strong>Attempt #{{ submission.attemptNumber }}</strong>
+                <span>Draft {{ submission.draftId }} · {{ submission.createdAt | date:'medium' }}</span>
+                @if (submission.youtubeCommentId) { <small>YouTube comment ID: {{ submission.youtubeCommentId }}</small> }
+                @if (submission.errorCode) { <small>{{ submission.errorCode }}</small> }
+              </div>
+              <span class="status-tag" [class.connected]="submission.status === 'succeeded'" [class.warning]="submission.status === 'unknown'" [class.failed]="submission.status === 'failed'">{{ submission.status.toUpperCase() }}</span>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+</section>
