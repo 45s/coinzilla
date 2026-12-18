@@ -15,10 +15,10 @@ describe("YouTube Manager framework boundary", () => {
       readFeatureFile("./application/youtube-manager-use-cases.ts"),
     ])
     const core = `${domain}\n${application}`
-    expect(core).not.toMatch(/@angular\\//)
+    expect(core).not.toMatch(/@angular\//)
     expect(core).not.toMatch(/rxjs/)
-    expect(core).not.toMatch(/\\b(document|window|localStorage|sessionStorage|HTMLElement|Element)\\b/)
-    expect(core).not.toMatch(/ChangeDetectionStrategy|Component\\(/)
+    expect(core).not.toMatch(/\b(document|window|localStorage|sessionStorage|HTMLElement|Element)\b/)
+    expect(core).not.toMatch(/ChangeDetectionStrategy|Component\(/)
   })
 
   it("keeps browser HTTP and cookie handling in the Angular infrastructure adapter", async () => {
