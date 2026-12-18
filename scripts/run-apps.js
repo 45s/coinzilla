@@ -45,8 +45,12 @@ for (const name of selected) {
 
   children.set(name, child)
   child.on('error', (error) => {
-    process.stderr.write(`Unable to start ${name}: ${error.message}\n`)
     supervisor.stopChildren({ exitCode: 1 })
+    try {
+      process.stderr.write(`Unable to start ${name}: ${error.message}\n`)
+    } catch {
+      // A failed error-reporting stream must not prevent sibling cleanup.
+    }
   })
   child.on('exit', (...exitArguments) => {
     const [code, signal] = exitArguments
