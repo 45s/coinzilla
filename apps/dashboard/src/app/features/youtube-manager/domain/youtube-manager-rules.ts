@@ -93,14 +93,6 @@ export function validateDraftInput(input: DraftInput, accounts: readonly YouTube
   return normalized
 }
 
-export function validateGoogleAuthorizationUrl(value: string): string {
-  const url = new URL(value)
-  if (url.origin !== "https://accounts.google.com" || url.pathname !== "/o/oauth2/v2/auth") {
-    throw new Error("The local service returned an invalid Google authorization URL.")
-  }
-  return url.toString()
-}
-
 export function validatePairingCode(value: string): string {
   const code = value.trim()
   if (code.length < 32 || code.length > 512) {

@@ -1,9 +1,9 @@
-import { DOCUMENT, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import { createYouTubeManagerUseCases } from './application/youtube-manager-use-cases';
 import { YouTubeManagerApi } from './api';
+import { YouTubeManagerBrowserPlatform } from './platform/youtube-manager-browser-platform';
 import type { CommentDraft, CommentSubmission, YouTubeAccount } from './contracts';
 import {
   accountLabel,
@@ -16,11 +16,20 @@ import {
 
 type PairingState = 'checking' | 'unpaired' | 'authenticated' | 'unavailable';
 
+function getErrorStatus(error: unknown): number | null {
+  if (typeof error !== 'object' || error === null) return null;
+  const status = (error as { readonly status?: unknown }).status;
+  return typeof status === 'number' ? status : null;
+}
+
 function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
-    const message = error.error?.error?.message;
+  if (typeof error === 'object' && error !== null) {
+    const payload = (error as {
+      readonly error?: { readonly error?: { readonly message?: unknown } };
+    }).error;
+    const message = payload?.error?.message;
     if (typeof message === 'string' && message.trim() !== '') return message;
-    if (error.status === 0) return 'YouTube Manager is unavailable. Check that its local service is running.';
+    if (getErrorStatus(error) === 0) return 'YouTube Manager is unavailable. Check that its local service is running.';
   }
   return fallback;
 }
@@ -36,7 +45,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
 export class YouTubeManagerComponent {
   private readonly api = inject(YouTubeManagerApi);
   private readonly useCases = createYouTubeManagerUseCases(this.api);
-  private readonly document = inject(DOCUMENT);
+  private readonly platform = inject(YouTubeManagerBrowserPlatform);
 
   readonly pairingState = signal<PairingState>('checking');
   readonly pairingCode = signal('');
@@ -79,7 +88,7 @@ export class YouTubeManagerComponent {
       this.pairingState.set('authenticated');
       await this.refreshData();
     } catch (error) {
-      if (error instanceof HttpErrorResponse && error.status === 401) {
+      if (getErrorStatus(error) === 401) {
         this.pairingState.set('unpaired');
         return;
       }
@@ -156,7 +165,7 @@ export class YouTubeManagerComponent {
     this.errorMessage.set(null);
     try {
       const authorizationUrl = await this.useCases.beginGoogleAuthorization();
-      this.document.defaultView?.location.assign(authorizationUrl);
+      this.platform.navigate(authorizationUrl);
     } catch (error) {
       this.errorMessage.set(getErrorMessage(error, 'Google authorization could not be started.'));
       this.saving.set(false);
@@ -164,7 +173,7 @@ export class YouTubeManagerComponent {
   }
 
   async disconnectAccount(account: YouTubeAccount): Promise<void> {
-    const confirmed = this.document.defaultView?.confirm(
+    const confirmed = this.platform.confirm(
       `Disconnect ${account.email ?? account.displayName ?? 'this YouTube account'}? Its stored refresh credential will be revoked and deleted.`,
     );
     if (!confirmed) return;
@@ -268,9 +277,8 @@ export class YouTubeManagerComponent {
       `Submit this one comment to video ${draft.videoId} using ${account?.email ?? account?.displayName ?? 'the assigned account'}?\n\n${draft.body}\n\nThis action posts a real public YouTube comment and cannot be automatically undone.`,
     );
     if (!confirmed) return;
-    const crypto = this.document.defaultView?.crypto;
-    const randomUUID = crypto?.randomUUID?.bind(crypto);
-    if (!randomUUID) {
+    const submissionKey = this.platform.createSubmissionKey();
+    if (!submissionKey) {
       this.errorMessage.set('A secure browser random-number generator is required to confirm a submission.');
       return;
     }
@@ -282,7 +290,7 @@ export class YouTubeManagerComponent {
         accounts: this.accounts(),
         submissions: this.submissions(),
         confirmed: true,
-        submissionKey: randomUUID(),
+        submissionKey,
       });
       this.submissions.update((current) => [
         ...current.filter((submission) => submission.id !== response.submission.id),
@@ -356,17 +364,10 @@ export class YouTubeManagerComponent {
   }
 
   private readOAuthCallbackResult(): void {
-    const view = this.document.defaultView;
-    if (!view) return;
-    const query = new URLSearchParams(view.location.search);
-    const result = query.get('youtubeManager');
+    const result = this.platform.readOAuthCallbackResult();
     if (result === 'connected') this.noticeMessage.set('Google account connected. Refreshing account state…');
     if (result === 'authorization_failed') this.errorMessage.set('Google authorization was not completed. You can try connecting the account again.');
     if (result === 'unavailable') this.errorMessage.set('Google OAuth is not configured on the local YouTube Manager service.');
-    if (result) {
-      query.delete('youtubeManager');
-      const nextSearch = query.toString();
-      view.history.replaceState(null, '', view.location.pathname + (nextSearch ? `?${nextSearch}` : '') + view.location.hash);
-    }
+
   }
 }

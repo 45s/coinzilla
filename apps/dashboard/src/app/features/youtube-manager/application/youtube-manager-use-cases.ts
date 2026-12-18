@@ -4,10 +4,17 @@ import {
   canEditDraft,
   canSubmitDraft,
   validateDraftInput,
-  validateGoogleAuthorizationUrl,
   validatePairingCode,
   type DraftInput,
 } from "../domain/youtube-manager-rules"
+
+function validateGoogleAuthorizationUrl(value: string): string {
+  const expectedPrefix = "https://accounts.google.com/o/oauth2/v2/auth"
+  if (!/^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth(?:\?|$)/.test(value)) {
+    throw new Error("The local service returned an invalid Google authorization URL.")
+  }
+  return value
+}
 
 export interface YouTubeManagerApiPort {
   getSession(): Promise<{ readonly authenticated: boolean }>
