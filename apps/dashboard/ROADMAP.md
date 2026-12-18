@@ -6,7 +6,7 @@
 
 ## Active priorities
 
-- **Broker-neutral manual trading console:** [#2201](https://github.com/45s/coinzilla/issues/2201) adds the Dashboard Trading workspace, provider-keyed HTTP contract and Harvester console registry. The initial Bitunix Futures XAGUSDT adapter supports diagnostics and explicitly confirmed OPEN orders; Binance and Spot remain non-dispatching. Bitunix is LIVE-only, disabled by default, and requires a separate server-side live-order opt-in.
+- **Broker-neutral manual trading console:** [#2201](https://github.com/45s/coinzilla/issues/2201) adds the Dashboard Trading workspace, provider-keyed HTTP contract and Harvester console registry. The Bitunix Futures adapter discovers every currently OPEN, API-enabled contract from the exchange catalog and lets the operator select the market for diagnostics and explicitly confirmed OPEN orders; no trading symbol is hardcoded. Binance and Spot remain non-dispatching. Bitunix is LIVE-only, disabled by default, and requires a separate server-side live-order opt-in.
 
 - **Independent YouTube Manager workspace:** [#2179](https://github.com/45s/coinzilla/issues/2179) / [PR #2180](https://github.com/45s/coinzilla/pull/2180) adds a local-only, paired client for multi-account Google OAuth, assigned comment drafts, explicit per-comment YouTube submission and durable outcome history. It remains available when Harvester is offline and does not import Harvester/Broker/trading code. Framework-independent domain rules and use cases are kept outside Angular; Angular is only the presentation and HTTP/browser adapter. See the [YouTube Manager specification](../youtube-manager/SPEC.md), [architecture](../youtube-manager/ARCHITECTURE.md) and [traceability matrix](../youtube-manager/TRACEABILITY.md).
 
