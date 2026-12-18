@@ -49,7 +49,7 @@ function createStopChildrenHandler({ children, processRef, state } = {}) {
  * @param {Map<string, import("node:child_process").ChildProcess>} options.children
  * @param {NodeJS.Process} [options.processRef]
  * @returns {{
- *   stopChildren: (options?: { exitCode?: number, terminateChildren?: boolean }) => void,
+ *   stopChildren: (options?: { exitCode?: number, terminateChildren?: boolean, signal?: NodeJS.Signals }) => void,
  *   handleSignal: (signal: NodeJS.Signals) => void,
  *   handleChildExit: (options: { code: number|null, signal: NodeJS.Signals|null, stopOnSuccessfulExit?: boolean }) => void
  * }}
