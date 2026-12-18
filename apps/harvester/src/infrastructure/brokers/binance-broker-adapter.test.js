@@ -432,6 +432,7 @@ test("normalizes a thrown definite Binance price-band rejection without converti
     order: {
       symbol: "ARBUSDT",
       type: "LIMIT",
+      clientOrderId: "lpr-thrown-rejection-001",
     },
   })
 
@@ -441,6 +442,10 @@ test("normalizes a thrown definite Binance price-band rejection without converti
     "A thrown PERCENT_PRICE_BY_SIDE rejection must use the same classification as a returned filter error.")
   assert.equal(rejected.errors[0].cause, filterRejection,
     "The normalized rejection must preserve the original Binance exception as its cause.")
+  assert.deepEqual(rejected.errors[0].context, {
+    clientOrderId: "lpr-thrown-rejection-001",
+    symbol: "ARBUSDT",
+  }, "The thrown-error normalization path must retain the exact rejected order identity and symbol.")
 
   const unknownFilterError = Object.assign(
     new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
