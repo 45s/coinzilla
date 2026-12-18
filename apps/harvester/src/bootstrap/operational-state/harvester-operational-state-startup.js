@@ -481,7 +481,7 @@ export async function resolveStartupOptionsForProcessRecovery({ resolved,
   operationalStateStore,
   logger } = {}) {
   const recoveryEnabled = resolved.appConfig.components?.processRecovery?.enabled !== false &&
-    resolved.appConfig.strategies?.CG_coinGrabber?.settings?.recovery?.enabled === true
+    resolved.appConfig.strategies?.CG_coinGrabber?.settings?.processRecovery?.enabled === true
   const operationalState = await verifyOperationalStateStore({
     operationalStateStore,
     recoveryEnabled,
