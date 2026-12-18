@@ -8,11 +8,13 @@ const DECIMAL_FIELDS = new Set([
   "recoveryQuantity", "configuredLegacyQuantity", "legacyRemainingQuantity",
   "verifiedUnreservedLegacyQuantity", "recoveryCostBasis", "legacyAverageCost",
   "thirdAssetFeeQuoteValue", "cumulativeNetSellProceeds", "pendingBuyCommitment",
+  "minProfit", "gridStep", "priceStep", "minQty", "minNotional", "tickSize", "stepSize",
+  "plannedPrice", "commission", "commissionQuoteValue", "feeQuantity", "feeQuoteValue",
 ])
 
 const ENUM_FIELDS = new Set([
   "reason", "reasonCode", "code", "name", "outcome", "status", "side", "purpose",
-  "type", "stage",
+  "type", "stage", "decision", "kind",
 ])
 
 const SCALAR_FIELDS = new Set([
@@ -29,7 +31,13 @@ const SCALAR_FIELDS = new Set([
   "marketMetadataAvailable", "authorized", "allowed", "reservationStatus",
   "currentStatus", "newStatus", "priceSource", "submissionStatus", "targetPrice",
   "currentPrice", "minPrice", "expectedQuote", "expectedProfit", "profit",
-  "profitPercent", "spent", "quoteNetCashFlow", "averageBuyPrice", "asset",
+  "profitPercent", "spent", "quoteNetCashFlow", "averageBuyPrice", "asset", "decision",
+  "registered", "activeSellCount", "failed", "allowTerminalPartialFill",
+  "accountSnapshotRefreshed", "hasAccountRefresh", "hasSellPlanner", "sellEligibility",
+  "acknowledgedClientOrderId", "hasBlockingActiveOrders",
+  "partiallyFilledRecoveryBuyCount", "cycleAccumulating", "strategyRunning",
+  "sellAdmissionOpen", "marketUnpaused", "recoveryInventoryPresent",
+  "submittedOrderCount", "retryable", "terminal", "partial", "unknownOutcome", "definitive",
 ])
 
 const OBJECT_FIELDS = {
@@ -47,7 +55,7 @@ const OBJECT_FIELDS = {
   ],
   action: [
     "strategyId", "positionId", "cycleId", "symbol", "side", "purpose", "type",
-    "price", "quantity", "clientOrderId", "outcome", "reason", "code",
+    "price", "plannedPrice", "quantity", "clientOrderId", "outcome", "reason", "code",
   ],
   ownedAction: [
     "strategyId", "positionId", "cycleId", "symbol", "side", "purpose", "type",
@@ -64,7 +72,7 @@ const OBJECT_FIELDS = {
   sellPlan: [
     "symbol", "side", "price", "quantity", "targetPrice", "minPrice",
     "expectedQuote", "expectedProfit", "profit", "profitPercent", "reason",
-    "code", "outcome", "priceSource",
+    "code", "outcome", "priceSource", "minProfit", "plannedPrice",
   ],
   planInput: [
     "quantity", "spent", "quoteNetCashFlow", "averageBuyPrice", "currentPrice",
