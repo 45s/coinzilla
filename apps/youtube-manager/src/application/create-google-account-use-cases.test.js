@@ -174,3 +174,26 @@ test("revokes Google credentials before marking an account disconnected", async 
     (error) => error.code === "GOOGLE_REVOCATION_FAILED",
   )
 })
+
+test("does not link a Google account unless the YouTube comment scope was granted", async () => {
+  const { calls, useCases } = createFakes({
+    googleOAuth: {
+      async exchangeAuthorizationCode() {
+        return {
+          accessToken: "access-token",
+          refreshToken: "refresh-token",
+          expiresIn: 3600,
+          scope: ["openid", "email"],
+        }
+      },
+    },
+  })
+  await assert.rejects(
+    useCases.completeAuthorization({
+      state: "state-value-012345678901234567890123",
+      code: "google-code",
+    }),
+    (error) => error.code === "YOUTUBE_SCOPE_NOT_GRANTED",
+  )
+  assert.deepEqual(calls.upserts, [])
+})
