@@ -18,7 +18,13 @@ function createBrokerReadMethods({ calls, setReconciled }) {
     getExchangeMarkets: read("markets"),
     getSymbolFilters: read("symbolFilters"),
     getPrices: read("prices"),
-    getFuturesTradingSettings: read("settings"),
+    getFuturesTradingSettings(input) {
+      calls.push(["settings", input])
+      return {
+        ok: true,
+        data: [],
+      }
+    },
     async acknowledgeUserDataReconciliation({ reconciliationCompleted }) {
       calls.push("acknowledge")
       setReconciled(reconciliationCompleted)
@@ -138,6 +144,10 @@ test("starts private session, reconciles account resources, and exposes reads", 
   assert.equal(workspace.ok, true)
   assert.equal(workspace.data.userDataReady, true)
   assert.equal(workspace.data.symbol, "XAGUSDT")
+  assert.deepEqual(
+    fixture.calls.find((call) => Array.isArray(call) && call[0] === "settings"),
+    ["settings", { symbols: ["XAGUSDT"] }],
+  )
   assert.equal(fixture.calls.includes("acknowledge"), true)
 
   await console.close()
