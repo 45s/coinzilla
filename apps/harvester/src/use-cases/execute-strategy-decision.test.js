@@ -916,12 +916,15 @@ test("does not classify a multi-error broker response as a definite rejection", 
       providerInstanceId: "binanceTestnet",
       providerType: "binance",
       accountId: "binance-primary",
-      placeOrder: async () => ({ ok: false, errors: [definiteFilterRejection, uncertainError] }),
+      placeOrder: async () => ({ ok: false,
+      errors: [definiteFilterRejection, uncertainError] }),
     },
-    onDurableSubmissionIntent: async () => ({ ok: true, data: { durable: true } }),
+    onDurableSubmissionIntent: async () => ({ ok: true,
+    data: { durable: true } }),
     onDurableSubmissionOutcome: async ({ outcome }) => {
       durableOutcomes.push(outcome)
-      return { ok: true, data: { durable: true } }
+      return { ok: true,
+      data: { durable: true } }
     },
     onPendingOrder: async () => {},
     onAcknowledgedOrder: async () => {},
@@ -943,19 +946,23 @@ test("does not classify an explicitly unknown post-only outcome as a definite re
   const failureOutcomes = []
   const unknownPostOnlyError = Object.assign(
     new Error("Post-only order would immediately take liquidity"),
-    { code: "POST_ONLY_WOULD_TAKE", outcomeUnknown: true },
+    { code: "POST_ONLY_WOULD_TAKE",
+    outcomeUnknown: true },
   )
   const execute = makeExecuteStrategyDecision({
     broker: {
       providerInstanceId: "binanceTestnet",
       providerType: "binance",
       accountId: "binance-primary",
-      placeOrder: async () => ({ ok: false, errors: [unknownPostOnlyError] }),
+      placeOrder: async () => ({ ok: false,
+      errors: [unknownPostOnlyError] }),
     },
-    onDurableSubmissionIntent: async () => ({ ok: true, data: { durable: true } }),
+    onDurableSubmissionIntent: async () => ({ ok: true,
+    data: { durable: true } }),
     onDurableSubmissionOutcome: async ({ outcome }) => {
       durableOutcomes.push(outcome)
-      return { ok: true, data: { durable: true } }
+      return { ok: true,
+      data: { durable: true } }
     },
     onPendingOrder: async () => {},
     onAcknowledgedOrder: async () => {},

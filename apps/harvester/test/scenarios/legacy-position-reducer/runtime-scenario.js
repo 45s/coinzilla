@@ -2904,7 +2904,8 @@ function createRuntimeScenarioDefiniteRejectionRetryFacts({
       retry.submittedAction?.quantity === initialSellQuantity,
     retryMarketPriceBelowProfitableSellFloor: retryMarketPrice !== undefined &&
       initialSellPrice !== undefined &&
-      compareDecimal({ left: retryMarketPrice, right: initialSellPrice }) < 0,
+      compareDecimal({ left: retryMarketPrice,
+      right: initialSellPrice }) < 0,
   }
 }
 

@@ -126,7 +126,8 @@ test("refreshes only the rejected market through the injected production cache",
     },
     pause: async (input) => {
       pauses.push(input)
-      return { ok: true, data: { status: "COMPLETE" } }
+      return { ok: true,
+      data: { status: "COMPLETE" } }
     },
   })
   assert.deepEqual(calls, [{
@@ -166,7 +167,8 @@ test("a failed rejection-triggered refresh pauses the affected market", async ()
     }),
     pause: async (input) => {
       pauses.push(input)
-      return { ok: true, data: { status: "COMPLETE" } }
+      return { ok: true,
+      data: { status: "COMPLETE" } }
     },
   })
   assert.equal(pauses.length, 1, "A failed rejection-triggered refresh must pause exactly the affected market once.")
@@ -180,14 +182,16 @@ test("pauses the rejected market when the exchange-filter refresh throws", async
   const pauses = []
   const result = await refreshFiltersAfterDefiniteBrokerRejection({
     order: { market: { symbol: "ADAUSDT" } },
-    pairs: { ADAUSDT: { baseAsset: "ADA", quoteAsset: "USDT" } },
+    pairs: { ADAUSDT: { baseAsset: "ADA",
+    quoteAsset: "USDT" } },
     getCurrentMarketMetadata: () => ({ market: { symbol: "ADAUSDT" } }),
     refreshMarketMetadata: async () => {
       throw refreshError
     },
     pause: async (input) => {
       pauses.push(input)
-      return { ok: true, data: { status: "COMPLETE" } }
+      return { ok: true,
+      data: { status: "COMPLETE" } }
     },
   })
 
@@ -208,12 +212,14 @@ test("fails closed when market pause is not acknowledged after a thrown filter r
   await assert.rejects(
     refreshFiltersAfterDefiniteBrokerRejection({
       order: { market: { symbol: "ADAUSDT" } },
-      pairs: { ADAUSDT: { baseAsset: "ADA", quoteAsset: "USDT" } },
+      pairs: { ADAUSDT: { baseAsset: "ADA",
+      quoteAsset: "USDT" } },
       getCurrentMarketMetadata: () => ({ market: { symbol: "ADAUSDT" } }),
       refreshMarketMetadata: async () => {
         throw refreshError
       },
-      pause: async () => ({ ok: false, errors: [pauseError] }),
+      pause: async () => ({ ok: false,
+      errors: [pauseError] }),
     }),
     (error) => error === pauseError,
     "A thrown refresh followed by an unacknowledged pause must propagate the pause error for durable STOP.",

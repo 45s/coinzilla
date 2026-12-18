@@ -574,7 +574,9 @@ nodeTest("latches durable LPR STOP when the market pause fails after filter refr
     context: fixture.context,
     latchStrategySubmissionFailure: async (input) => {
       latches.push(input)
-      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
+      return { ok: true,
+      data: { durable: true,
+      blockerId: "lpr-stop-blocker-1" } }
     },
   })
 
@@ -627,7 +629,9 @@ nodeTest("latches durable LPR STOP and returns failure when the market pause thr
     context: fixture.context,
     latchStrategySubmissionFailure: async (input) => {
       latches.push(input)
-      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
+      return { ok: true,
+      data: { durable: true,
+      blockerId: "lpr-stop-blocker-1" } }
     },
   })
 
