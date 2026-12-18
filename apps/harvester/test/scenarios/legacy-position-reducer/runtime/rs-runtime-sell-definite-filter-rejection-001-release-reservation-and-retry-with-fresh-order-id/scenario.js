@@ -62,6 +62,8 @@ export const scenario = defineScenario({
     retrySellQuantity: "55",
     submittedOrderCount: 1,
     brokerSubmissionCallCount: 2,
+    filterRefreshCount: 1,
+    filterRefreshSymbols: ["ARBUSDT"],
     stopFactAppended: false,
     buyAdmissionBlocked: false,
     sellAdmissionBlocked: false,
