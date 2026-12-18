@@ -593,7 +593,10 @@ function logDefiniteRejectedSell({ error, action, marketMetadata, logger }) {
   logger?.warn?.({
     message: "Legacy Position Reducer SELL was definitely rejected by an exchange filter; its exact pending order and cycle reservation were released. A later eligible market evaluation may submit a fresh SELL.",
     symbol: marketMetadata?.market?.symbol ?? marketMetadata?.symbol,
-    clientOrderId: resolveRejectedClientOrderId({ error, action }),
+    clientOrderId: resolveRejectedClientOrderId({
+      error,
+      action,
+    }),
     side: action.side,
     price: action.price,
     quantity: action.quantity,
