@@ -51,16 +51,20 @@ Refresh tokens and OAuth PKCE verifiers are encrypted with AES-256-GCM authentic
 - `GET /api/v1/session` returns authentication state only. `DELETE /api/v1/session` revokes the server-side session and clears both cookies after origin, Fetch Metadata and double-submit CSRF validation.
 - Credentialed CORS is limited to the exact configured loopback Dashboard origins. Host, origin and Fetch Metadata checks fail closed. Networked deployments are intentionally unsupported by this local-only pairing boundary.
 
-## Google OAuth and account API\n\n- `POST /api/v1/oauth/authorize` requires a paired session and CSRF token. It creates a 10-minute one-time OAuth state, encrypts the PKCE verifier, and returns a Google authorization URL using offline access and the minimum supported YouTube comment scope (`youtube.force-ssl`) plus OpenID identity scopes.\n- `GET /api/v1/oauth/callback` consumes state exactly once, validates the registered redirect URI, exchanges the authorization code with PKCE, and obtains the Google identity from the OpenID userinfo endpoint. The callback redirects only to the exact Dashboard origin captured when authorization began.\n- `GET /api/v1/accounts` returns owner-scoped safe metadata only. `DELETE /api/v1/accounts/:id` requires CSRF validation, revokes the Google refresh credential first, then clears the encrypted envelope and marks the account revoked.\n- Access tokens are short-lived and remain in process memory. Refresh tokens are encrypted at rest; Google may omit a replacement refresh token, in which case an existing credential is retained and a new account without one remains in `reauthorization_required`. `invalid_grant` clears the unusable credential and requires reauthorization.\n- Google OAuth is disabled unless both client credentials and a valid deployment-managed encryption key ring are configured.
-\n## Current delivery boundaries
+## Google OAuth and account API
+
+- `POST /api/v1/oauth/authorize` requires a paired session and CSRF token. It creates a 10-minute one-time OAuth state, encrypts the PKCE verifier, and returns a Google authorization URL using offline access and the minimum supported YouTube comment scope (`youtube.force-ssl`) plus OpenID identity scopes.
+- `GET /api/v1/oauth/callback` consumes state exactly once, validates the registered redirect URI, exchanges the authorization code with PKCE, and obtains the Google identity from the OpenID userinfo endpoint. The callback redirects only to the exact Dashboard origin captured when authorization began.
+- `GET /api/v1/accounts` returns owner-scoped safe metadata only. `DELETE /api/v1/accounts/:id` requires CSRF validation, revokes the Google refresh credential first, then clears the encrypted envelope and marks the account revoked.
+- Access tokens are short-lived and remain in process memory. Refresh tokens are encrypted at rest; Google may omit a replacement refresh token, in which case an existing credential is retained and a new account without one remains in `reauthorization_required`. `invalid_grant` clears the unusable credential and requires reauthorization.
+- `GET /api/v1/drafts` and `POST /api/v1/drafts` list and create owner-scoped drafts. `PATCH /api/v1/drafts/:id` edits an unsubmitted draft; `POST /api/v1/drafts/:id/ready` prepares it; `POST /api/v1/drafts/:id/cancel` cancels it. Every mutation requires the paired session and CSRF token.
+- `POST /api/v1/drafts/:id/submit` accepts exactly one `confirmed: true` action and a unique idempotency key. It submits only the draft's assigned account/video/body; the caller cannot override the account or comment text at submission time.
+- `GET /api/v1/submissions` returns durable attempt history. `pending`, `succeeded` and `unknown` attempts lock the draft against another submission. A definite `failed` attempt may be followed only by a new explicit confirmation. Interrupted pending rows become `unknown` at startup.
+- Google OAuth is disabled unless both client credentials and a valid deployment-managed encryption key ring are configured.
+
+## Current delivery boundaries
 
 Implemented:
-- Owner-scoped account, draft and submission APIs. Drafts are assigned to one connected account and must be explicitly prepared before submission.
-- Each submission requires `confirmed: true`, a unique idempotency key and CSRF-protected user session. Duplicate keys never repeat the external mutation; pending/unknown/succeeded attempts cannot be retried. A definite failed outcome permits a new explicit attempt.
-- Durable submission statuses distinguish `pending`, `succeeded`, `failed` and `unknown`. Startup converts interrupted pending work to `unknown`; network/server ambiguity is never reported as success.
-- YouTube Data API v3 top-level comment insertion uses one request for one confirmed draft. There is no bulk endpoint or unattended posting path.
-- Dashboard YouTube Manager workspace provides pairing, account connection/reconnection/disconnection, assigned draft creation/editing/preparation, per-comment browser confirmation and outcome history.
-
 - Independent workspace service, startup identity and graceful shutdown.
 - Validated HTTP and SQLite configuration.
 - Persistent SQLite startup, application-owned migrations and readiness gating.
