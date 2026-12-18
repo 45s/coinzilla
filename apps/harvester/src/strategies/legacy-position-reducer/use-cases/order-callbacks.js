@@ -105,7 +105,10 @@ export function createLegacyPositionReducerSubmissionFailureCallback({
       registry: state.orderRegistry,
       order,
     })
-    if (outcome === "REJECTED" && isDefiniteLprSellFilterRejection({ order, errors })) {
+    if (outcome === "REJECTED" && isDefiniteLprSellFilterRejection({
+      order,
+      errors,
+    })) {
       if (typeof rejectPendingSellSubmission !== "function") {
         throw new TypeError("Legacy Position Reducer definite SELL rejection requires the serialized reservation-release operation")
       }

@@ -861,11 +861,8 @@ test("latches a durable STOP when the sole-SELL reservation acknowledgement is n
     "The unresolved STOP must identify the failed cycle-reservation boundary.")
 })
 
-test("latches a registered SELL when the post-registration submission gate defers it", async () => {
-  const sharedState = createSharedState()
-  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
+function createRegisteredSellDeferralSubmitter({ workflow, deferredError, unresolved }) {
   const callbacks = workflow.getExecutionCallbacks()
-  const deferredError = new Error("submission deferral callback failed")
   const workflowWithCallbacks = {
     ...workflow,
     getExecutionCallbacks: () => ({
@@ -875,9 +872,8 @@ test("latches a registered SELL when the post-registration submission gate defer
       },
     }),
   }
-  const unresolved = []
   let gateCalls = 0
-  const submit = createLegacyPositionReducerOrderSubmitter({
+  return createLegacyPositionReducerOrderSubmitter({
     broker: createBroker(),
     legacyPositionReducerAccountingWorkflow: workflowWithCallbacks,
     onDurableSubmissionIntent: async () => ({
@@ -911,6 +907,18 @@ test("latches a registered SELL when the post-registration submission gate defer
       ok: true,
       data: { durable: true },
     }),
+  })
+}
+
+test("latches a registered SELL when the post-registration submission gate defers it", async () => {
+  const sharedState = createSharedState()
+  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
+  const deferredError = new Error("submission deferral callback failed")
+  const unresolved = []
+  const submit = createRegisteredSellDeferralSubmitter({
+    workflow,
+    deferredError,
+    unresolved,
   })
 
   const result = await submit({
