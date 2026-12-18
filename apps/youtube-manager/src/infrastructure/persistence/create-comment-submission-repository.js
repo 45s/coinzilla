@@ -139,7 +139,7 @@ function validateCompletion({ status, youtubeCommentId, errorCode }) {
   }
 }
 
-function completeSubmission({ database, ownerId, submissionId, status, youtubeCommentId, errorCode }) {
+function completeSubmission({ database, ownerId, submissionId, status, youtubeCommentId = null, errorCode = null }) {
   validateOwner({ ownerId })
   validateCompletion({ status, youtubeCommentId, errorCode })
   const timestamp = new Date().toISOString()
