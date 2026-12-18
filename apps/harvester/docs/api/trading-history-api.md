@@ -43,6 +43,20 @@ Identical API failures are rate-limited to one error per 60 seconds per method, 
 
 The Ledger page refreshes its read-only snapshot periodically (currently every five seconds). This can repeat a failed GET while no trading occurs; it is a read-side polling behavior, not evidence of new broker activity. The API failure diagnostic must retain the actual method, route, Ledger operation, provider collection and safe cause classification so repeated polling can be distinguished from persistence or accounting changes.
 
+## Bitunix Futures manual trading console
+
+The local Dashboard Trading page uses the broker-neutral Harvester routes under `/api/v1/trading/console/:broker/:marketType`. Harvester creates a dedicated diagnostic `BitunixFuturesBroker` instance from `BITUNIX_FUTURES_API_KEY` and `BITUNIX_FUTURES_API_SECRET` only when `BITUNIX_FUTURES_TRADING_CONSOLE_ENABLED=true`; it is deliberately separate from strategy/provider registration and cannot enable Conservative trading or Bitunix production routing. The browser never signs or sends exchange requests. These routes require a local Dashboard `Origin`, and the API must remain bound to `127.0.0.1` (the API is intentionally unauthenticated for single-user local development; do not expose it to a LAN or public interface).
+
+| Method | Resource | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/trading/console/:broker/:marketType/workspace` | Read the selected broker console workspace. |
+| POST | `/api/v1/trading/console/:broker/:marketType/reconcile` | Reconcile the selected broker's private account session. |
+| POST | `/api/v1/trading/console/:broker/:marketType/orders` | Submit one explicitly confirmed order through the selected broker adapter. |
+
+Only `bitunix:futures` is registered in this delivery. Its capability is limited to XAGUSDT OPEN orders; Binance and Spot selections fail closed without dispatching exchange requests. Bitunix Futures is LIVE-only and has no TESTNET. The order route requires the configured account to be LIVE, the private user-data session to be reconciled, the literal confirmation `PLACE LIVE ORDER`, and the symbol/trade side to be `XAGUSDT`/`OPEN`. The broker's own `allowLiveOrderMutations` gate remains authoritative and defaults to disabled. To enable the connection, an operator must explicitly set `BITUNIX_FUTURES_TRADING_CONSOLE_ENABLED=true`. To enable order submission, an operator must separately set `BITUNIX_FUTURES_ALLOW_LIVE_ORDER_MUTATIONS=true` in the Harvester process environment and restart it; the UI cannot change this setting. Credentials and the opt-in remain server-side only. The console authenticates a private WebSocket session and reconciles REST balances, positions, pending orders and TP/SL orders before acknowledging user-data readiness. Native private events remain diagnostic, non-authoritative and non-replayable. The first console milestone supports opening LONG/SHORT positions using MARKET or LIMIT orders; closing positions, leverage/margin changes, Binance and Spot are out of scope. Each order uses a unique client ID and is dispatched once; concurrent order submissions are rejected while one dispatch is in flight. An uncertain result is surfaced as UNKNOWN and is never automatically retried; reconcile it through the exchange/account snapshots before any new submission. No engineering agent, automated test or CI job may submit a LIVE mutation.
+
+The Dashboard debug console records operation inputs, responses, structured errors and elapsed time for troubleshooting. Never add API credentials, signatures, secrets or raw configuration to API responses, logs, fixtures or clipboard diagnostics.
+
 ## Ledger execution history
 
 Ledger uses an optional MongoDB database that is separate from the environment-specific SQLite relational trading-history database. Configure `HARVESTER_LEDGER_MONGODB_URI` (and optionally `HARVESTER_LEDGER_MONGODB_DATABASE`, default `coinzilla_ledger`) in Harvester's local environment. The URI may contain credentials and must never be committed or exposed in logs. If MongoDB is not configured or cannot be prepared, Harvester trading continues and Ledger resources return HTTP 503 with a stable unavailable code; they never return a fabricated empty history.
@@ -353,3 +367,17 @@ Movement fields are pass-through only:
 - No candle history is fetched, and no percentages are calculated or inferred from open/last prices.
 
 The Dashboard's Market Screener uses this Harvester endpoint; it never calls Bitunix from the browser. Favourites are stored in separate source-specific browser cookies and are not persisted by Harvester. This public market-data capability is independent of Bitunix execution-provider admission tracked by [#1185](https://github.com/45s/coinzilla/issues/1185); it does not register a broker, enable order placement, or change trading behavior.
+
+## Broker-neutral trading console
+
+The local listener exposes a separate operator-facing trading-console contract:
+
+| Method | Resource | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/trading/console/:broker/:marketType/workspace` | Read the selected broker's trading workspace |
+| POST | `/api/v1/trading/console/:broker/:marketType/reconcile` | Reconcile the selected broker's private account session |
+| POST | `/api/v1/trading/console/:broker/:marketType/orders` | Submit one explicitly confirmed order through the selected broker adapter |
+
+The HTTP adapter is broker-neutral: it enforces the loopback Dashboard origin, bounded JSON input, explicit order confirmation, safe error serialization and unknown-outcome reporting. It does not encode exchange symbols, market rules, provider error codes or exchange transport. Provider-specific order validation and exchange communication belong to the configured broker adapter and the existing `@coinzilla/brokers` implementation.
+
+This delivery configures the Bitunix Futures adapter only. It delegates exchange reads and order submission to `BitunixFuturesBroker`; the existing Binance implementation and Binance broker behavior are unchanged. The console remains isolated from strategy/provider admission. Bitunix Futures is LIVE-only, connection is disabled by default, and live order mutations require the separate explicit server-side opt-in. No automated test or CI job submits a LIVE order.
