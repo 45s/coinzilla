@@ -18,7 +18,6 @@ function mapSubmission(row) {
   if (!row) return null
   return Object.freeze({
     id: row.id,
-    ownerId: row.ownerId,
     draftId: row.draftId,
     accountId: row.accountId,
     submissionKey: row.submissionKey,
