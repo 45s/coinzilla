@@ -213,3 +213,18 @@ test("a successful build child still stops a composite app when required", () =>
     "A successful required child exit must retain the successful composite exit status.",
   )
 })
+
+
+test("unexpected child signal termination overrides Ctrl+C when it differs from the requested signal", () => {
+  const child = createChildProcessStub()
+  const children = new Map([["server", child]])
+  const processRef = { exitCode: undefined }
+  const supervisor = createAppProcessSupervisor({ children, processRef })
+
+  supervisor.handleSignal("SIGINT")
+  children.delete("server")
+  supervisor.handleChildExit({ code: null, signal: "SIGTERM" })
+
+  assert.equal(processRef.exitCode, 143,
+    "A child killed by an unexpected SIGTERM must not be reported as a successful Ctrl+C shutdown.")
+})
