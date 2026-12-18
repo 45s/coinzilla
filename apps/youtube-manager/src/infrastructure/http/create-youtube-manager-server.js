@@ -4,6 +4,9 @@ import { createServer } from "node:http"
 const HEALTH_PATHS = new Set(["/health/live", "/health/ready"])
 const SESSION_PATH = "/api/v1/session"
 const PAIRING_PATH = "/api/v1/pairing"
+const ACCOUNTS_PATH = "/api/v1/accounts"
+const OAUTH_START_PATH = "/api/v1/oauth/authorize"
+const OAUTH_CALLBACK_PATH = "/api/v1/oauth/callback"
 const SESSION_COOKIE = "youtube_manager_session"
 const CSRF_COOKIE = "youtube_manager_csrf"
 const HEALTH_ALLOWED_METHODS = "GET, HEAD"
@@ -30,6 +33,14 @@ function sendJson({ request, response, statusCode, body, headers = {} }) {
 
 function sendError({ request, response, statusCode, code, message, headers }) {
   sendJson({ request, response, statusCode, headers, body: { error: { code, message } } })
+}
+
+function sendRedirect(response, location) {
+  response.setHeader("cache-control", "no-store")
+  response.setHeader("referrer-policy", "no-referrer")
+  response.setHeader("location", location)
+  response.writeHead(303)
+  response.end()
 }
 
 function corsHeaders(origin, allowedOrigins) {
@@ -88,10 +99,6 @@ function constantTimeHashMatches(value, expectedHash) {
   return actual.length === expected.length && timingSafeEqual(actual, expected)
 }
 
-function parseSessionCookie(request) {
-  return readCookie(request, SESSION_COOKIE)
-}
-
 async function resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins }) {
   const origin = request.headers.origin
   if (origin !== undefined && !allowedOrigins.includes(origin)) {
@@ -132,18 +139,6 @@ async function resolveAuthenticatedSession({ request, response, resolveSession, 
   return session
 }
 
-async function handleSessionRequest({ request, response, resolveSession, allowedOrigins }) {
-  const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
-  if (!session) return
-  sendJson({
-    request,
-    response,
-    statusCode: 200,
-    headers: corsHeaders(request.headers.origin, allowedOrigins),
-    body: { authenticated: true },
-  })
-}
-
 function isAllowedOrigin(origin, allowedOrigins) {
   if (typeof origin !== "string" || !allowedOrigins.includes(origin)) return false
   try {
@@ -161,21 +156,15 @@ function isAllowedOrigin(origin, allowedOrigins) {
   }
 }
 
-function hasValidLocalRequestContext({ request, server, allowedOrigins }) {
-  const origin = request.headers.origin
+function hasValidLocalHost({ request, server }) {
   const host = request.headers.host
-  const fetchSite = request.headers["sec-fetch-site"]
-  if (!isAllowedOrigin(origin, allowedOrigins)) return false
-  if (fetchSite !== "same-site" && fetchSite !== "same-origin") return false
   if (typeof host !== "string") return false
   try {
-    const originUrl = new URL(origin)
     const hostUrl = new URL(`http://${host}`)
     const address = server.address()
     return address !== null
       && typeof address === "object"
       && LOOPBACK_HOSTS.has(hostUrl.hostname)
-      && hostUrl.hostname === originUrl.hostname
       && Number(hostUrl.port) === address.port
       && hostUrl.username === ""
       && hostUrl.password === ""
@@ -183,6 +172,28 @@ function hasValidLocalRequestContext({ request, server, allowedOrigins }) {
   } catch {
     return false
   }
+}
+
+function hasValidLocalRequestContext({ request, server, allowedOrigins }) {
+  const origin = request.headers.origin
+  const fetchSite = request.headers["sec-fetch-site"]
+  if (!isAllowedOrigin(origin, allowedOrigins)) return false
+  if (fetchSite !== "same-site" && fetchSite !== "same-origin") return false
+  if (!hasValidLocalHost({ request, server })) return false
+  try {
+    return new URL(origin).hostname === new URL(`http://${request.headers.host}`).hostname
+  } catch {
+    return false
+  }
+}
+
+function hasValidCsrfToken({ request, session }) {
+  const csrfCookie = readCookie(request, CSRF_COOKIE)
+  const csrfHeader = request.headers["x-csrf-token"]
+  return request.headers.origin !== undefined
+    && typeof csrfHeader === "string"
+    && csrfCookie === csrfHeader
+    && constantTimeHashMatches(csrfHeader, session.csrfHash)
 }
 
 function sendPreflight({ request, response, server, allowedOrigins }) {
@@ -257,6 +268,7 @@ async function handlePairingRequest({ request, response, server, pairSession, al
       statusCode: 415,
       code: "UNSUPPORTED_MEDIA_TYPE",
       message: "A JSON request body is required.",
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
     })
     return
   }
@@ -270,6 +282,7 @@ async function handlePairingRequest({ request, response, server, pairSession, al
       statusCode: error.code === "BODY_TOO_LARGE" ? 413 : 400,
       code: error.code === "BODY_TOO_LARGE" ? "BODY_TOO_LARGE" : "INVALID_REQUEST",
       message: error.code === "BODY_TOO_LARGE" ? "The request body is too large." : "The pairing request is invalid.",
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
     })
     return
   }
@@ -365,19 +378,32 @@ async function handlePairingRequest({ request, response, server, pairSession, al
   })
 }
 
-async function handleLogoutRequest({ request, response, resolveSession, revokeSession, allowedOrigins }) {
+async function handleSessionRequest({ request, response, resolveSession, allowedOrigins }) {
   const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
   if (!session) return
-  const csrfCookie = readCookie(request, CSRF_COOKIE)
-  const csrfHeader = request.headers["x-csrf-token"]
-  if (
-    request.headers.origin === undefined
-    || !allowedOrigins.includes(request.headers.origin)
-    || (request.headers["sec-fetch-site"] !== "same-site" && request.headers["sec-fetch-site"] !== "same-origin")
-    || typeof csrfHeader !== "string"
-    || csrfCookie !== csrfHeader
-    || !constantTimeHashMatches(csrfHeader, session.csrfHash)
-  ) {
+  sendJson({
+    request,
+    response,
+    statusCode: 200,
+    headers: corsHeaders(request.headers.origin, allowedOrigins),
+    body: { authenticated: true },
+  })
+}
+
+async function handleLogoutRequest({ request, response, server, resolveSession, revokeSession, allowedOrigins }) {
+  if (!hasValidLocalRequestContext({ request, server, allowedOrigins })) {
+    sendError({
+      request,
+      response,
+      statusCode: 403,
+      code: "ORIGIN_REJECTED",
+      message: "The request origin is not allowed.",
+    })
+    return
+  }
+  const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
+  if (!session) return
+  if (!hasValidCsrfToken({ request, session })) {
     sendError({
       request,
       response,
@@ -416,6 +442,200 @@ async function handleLogoutRequest({ request, response, resolveSession, revokeSe
   })
 }
 
+async function handleOAuthStart({ request, response, server, resolveSession, beginOAuthAuthorization, allowedOrigins }) {
+  if (!hasValidLocalRequestContext({ request, server, allowedOrigins })) {
+    sendError({
+      request,
+      response,
+      statusCode: 403,
+      code: "ORIGIN_REJECTED",
+      message: "The request origin is not allowed.",
+    })
+    return
+  }
+  const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
+  if (!session) return
+  if (!hasValidCsrfToken({ request, session })) {
+    sendError({
+      request,
+      response,
+      statusCode: 403,
+      code: "CSRF_REJECTED",
+      message: "The request could not be verified.",
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+    })
+    return
+  }
+  if (typeof beginOAuthAuthorization !== "function") {
+    sendError({
+      request,
+      response,
+      statusCode: 503,
+      code: "OAUTH_UNAVAILABLE",
+      message: "Google authorization is not configured.",
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+    })
+    return
+  }
+  try {
+    const result = await beginOAuthAuthorization({ ownerId: session.ownerId })
+    sendJson({
+      request,
+      response,
+      statusCode: 200,
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      body: result,
+    })
+  } catch {
+    sendError({
+      request,
+      response,
+      statusCode: 503,
+      code: "OAUTH_UNAVAILABLE",
+      message: "Google authorization is temporarily unavailable.",
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+    })
+  }
+}
+
+async function handleOAuthCallback({ request, response, server, completeOAuthAuthorization, allowedOrigins }) {
+  if (!hasValidLocalHost({ request, server })) {
+    sendError({
+      request,
+      response,
+      statusCode: 400,
+      code: "INVALID_CALLBACK_HOST",
+      message: "The authorization callback host is invalid.",
+    })
+    return
+  }
+  if (typeof completeOAuthAuthorization !== "function") {
+    sendRedirect(response, `${allowedOrigins[0]}/?youtubeManager=unavailable`)
+    return
+  }
+  const url = new URL(request.url ?? "/", "http://localhost")
+  try {
+    await completeOAuthAuthorization({
+      state: url.searchParams.get("state"),
+      code: url.searchParams.get("code"),
+      error: url.searchParams.get("error"),
+    })
+    sendRedirect(response, `${allowedOrigins[0]}/?youtubeManager=connected`)
+  } catch {
+    sendRedirect(response, `${allowedOrigins[0]}/?youtubeManager=authorization_failed`)
+  }
+}
+
+async function handleAccountsList({ request, response, resolveSession, listAccounts, allowedOrigins }) {
+  const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
+  if (!session) return
+  if (typeof listAccounts !== "function") {
+    sendError({
+      request,
+      response,
+      statusCode: 503,
+      code: "ACCOUNTS_UNAVAILABLE",
+      message: "Account management is not configured.",
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+    })
+    return
+  }
+  try {
+    const accounts = await listAccounts({ ownerId: session.ownerId })
+    sendJson({
+      request,
+      response,
+      statusCode: 200,
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      body: { accounts },
+    })
+  } catch {
+    sendError({
+      request,
+      response,
+      statusCode: 503,
+      code: "ACCOUNTS_UNAVAILABLE",
+      message: "Account data is temporarily unavailable.",
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+    })
+  }
+}
+
+async function handleAccountDisconnect({
+  request,
+  response,
+  server,
+  resolveSession,
+  disconnectAccount,
+  accountId,
+  allowedOrigins,
+}) {
+  if (!hasValidLocalRequestContext({ request, server, allowedOrigins })) {
+    sendError({
+      request,
+      response,
+      statusCode: 403,
+      code: "ORIGIN_REJECTED",
+      message: "The request origin is not allowed.",
+    })
+    return
+  }
+  const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
+  if (!session) return
+  if (!hasValidCsrfToken({ request, session })) {
+    sendError({
+      request,
+      response,
+      statusCode: 403,
+      code: "CSRF_REJECTED",
+      message: "The request could not be verified.",
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+    })
+    return
+  }
+  if (typeof disconnectAccount !== "function") {
+    sendError({
+      request,
+      response,
+      statusCode: 503,
+      code: "ACCOUNTS_UNAVAILABLE",
+      message: "Account management is not configured.",
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+    })
+    return
+  }
+  try {
+    const disconnected = await disconnectAccount({ ownerId: session.ownerId, accountId })
+    if (!disconnected) {
+      sendError({
+        request,
+        response,
+        statusCode: 404,
+        code: "ACCOUNT_NOT_FOUND",
+        message: "The connected account was not found.",
+        headers: corsHeaders(request.headers.origin, allowedOrigins),
+      })
+      return
+    }
+    sendJson({
+      request,
+      response,
+      statusCode: 200,
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      body: { disconnected: true },
+    })
+  } catch {
+    sendError({
+      request,
+      response,
+      statusCode: 503,
+      code: "ACCOUNT_DISCONNECT_FAILED",
+      message: "The account could not be disconnected.",
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+    })
+  }
+}
+
 function handleNotFound({ request, response }) {
   sendError({
     request,
@@ -445,6 +665,10 @@ async function handleRequest({
   resolveSession,
   pairSession,
   revokeSession,
+  beginOAuthAuthorization,
+  completeOAuthAuthorization,
+  listAccounts,
+  disconnectAccount,
   allowedOrigins,
 }) {
   let parsedRequestUrl
@@ -461,7 +685,8 @@ async function handleRequest({
     return
   }
   const { pathname } = parsedRequestUrl
-  if (request.method === "OPTIONS" && (pathname === PAIRING_PATH || pathname === SESSION_PATH)) {
+  const isApiPath = pathname.startsWith("/api/v1/")
+  if (request.method === "OPTIONS" && isApiPath) {
     sendPreflight({ request, response, server, allowedOrigins })
     return
   }
@@ -479,10 +704,51 @@ async function handleRequest({
       return
     }
     if (request.method === "DELETE") {
-      await handleLogoutRequest({ request, response, resolveSession, revokeSession, allowedOrigins })
+      await handleLogoutRequest({ request, response, server, resolveSession, revokeSession, allowedOrigins })
       return
     }
     handleMethodNotAllowed({ request, response, allow: "GET, HEAD, DELETE, OPTIONS" })
+    return
+  }
+  if (pathname === OAUTH_START_PATH) {
+    if (request.method !== "POST") {
+      handleMethodNotAllowed({ request, response, allow: "POST, OPTIONS" })
+      return
+    }
+    await handleOAuthStart({ request, response, server, resolveSession, beginOAuthAuthorization, allowedOrigins })
+    return
+  }
+  if (pathname === OAUTH_CALLBACK_PATH) {
+    if (request.method !== "GET") {
+      handleMethodNotAllowed({ request, response, allow: "GET" })
+      return
+    }
+    await handleOAuthCallback({ request, response, server, completeOAuthAuthorization, allowedOrigins })
+    return
+  }
+  if (pathname === ACCOUNTS_PATH) {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      handleMethodNotAllowed({ request, response, allow: "GET, HEAD, OPTIONS" })
+      return
+    }
+    await handleAccountsList({ request, response, resolveSession, listAccounts, allowedOrigins })
+    return
+  }
+  const accountMatch = pathname.match(/^\/api\/v1\/accounts\/([A-Za-z0-9-]{1,128})$/)
+  if (accountMatch) {
+    if (request.method !== "DELETE") {
+      handleMethodNotAllowed({ request, response, allow: "DELETE, OPTIONS" })
+      return
+    }
+    await handleAccountDisconnect({
+      request,
+      response,
+      server,
+      resolveSession,
+      disconnectAccount,
+      accountId: accountMatch[1],
+      allowedOrigins,
+    })
     return
   }
   if (HEALTH_PATHS.has(pathname)) {
@@ -504,6 +770,10 @@ async function handleRequest({
  *   resolveSession?: (request: import("node:http").IncomingMessage) => { ownerId: string, csrfHash?: string } | null | Promise<{ ownerId: string, csrfHash?: string } | null>,
  *   pairSession?: (input: { pairingCode: string, origin: string, host: string, fetchSite: string }) => Promise<{ sessionId: string, csrfToken: string, maxAgeSeconds: number } | null>,
  *   revokeSession?: (request: import("node:http").IncomingMessage) => Promise<boolean>,
+ *   beginOAuthAuthorization?: (input: { ownerId: string }) => Promise<{ authorizationUrl: string }>,
+ *   completeOAuthAuthorization?: (input: { state: string | null, code: string | null, error: string | null }) => Promise<{ accountId: string }>,
+ *   listAccounts?: (input: { ownerId: string }) => Promise<unknown[]>,
+ *   disconnectAccount?: (input: { ownerId: string, accountId: string }) => Promise<boolean>,
  *   allowedDashboardOrigins?: string[]
  * }} [options]
  * @returns {{ server: import("node:http").Server }}
@@ -513,6 +783,10 @@ export function createYoutubeManagerServer({
   resolveSession = () => null,
   pairSession,
   revokeSession,
+  beginOAuthAuthorization,
+  completeOAuthAuthorization,
+  listAccounts,
+  disconnectAccount,
   allowedDashboardOrigins = DEFAULT_DASHBOARD_ORIGINS,
 } = {}) {
   if (typeof isReady !== "function") throw new TypeError("isReady must be a function.")
@@ -530,6 +804,10 @@ export function createYoutubeManagerServer({
       resolveSession,
       pairSession,
       revokeSession,
+      beginOAuthAuthorization,
+      completeOAuthAuthorization,
+      listAccounts,
+      disconnectAccount,
       allowedOrigins,
     }).catch(() => {
       if (!response.headersSent) {
