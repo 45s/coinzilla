@@ -44,7 +44,7 @@ export function createGoogleAccountUseCases({
       if (typeof error === "string" && error !== "") {
         throw new YouTubeManagerOAuthError("OAUTH_ACCESS_DENIED", "Google authorization was not completed.")
       }
-      if (typeof code !== "string" || code.trim() === "") {
+      if (typeof code !== "string" || code.trim() === "" || code.length > 4_096) {
         throw new YouTubeManagerOAuthError("OAUTH_CODE_MISSING", "Google did not return an authorization code.")
       }
       const tokens = await googleOAuth.exchangeAuthorizationCode({
@@ -61,14 +61,25 @@ export function createGoogleAccountUseCases({
         }
         throw new YouTubeManagerOAuthError("YOUTUBE_SCOPE_NOT_GRANTED", "The required YouTube comment permission was not granted.")
       }
-      const identity = await googleOAuth.fetchIdentity({ accessToken: tokens.accessToken })
-      const accountId = await accounts.upsertAuthorizedAccount({
-        ownerId: transaction.ownerId,
-        identity,
-        scopes: tokens.scope,
-        refreshToken: tokens.refreshToken,
-      })
-      return Object.freeze({ accountId, dashboardOrigin: transaction.dashboardOrigin })
+      try {
+        const identity = await googleOAuth.fetchIdentity({ accessToken: tokens.accessToken })
+        const accountId = await accounts.upsertAuthorizedAccount({
+          ownerId: transaction.ownerId,
+          identity,
+          scopes: tokens.scope,
+          refreshToken: tokens.refreshToken,
+        })
+        return Object.freeze({ accountId, dashboardOrigin: transaction.dashboardOrigin })
+      } catch (error) {
+        if (tokens.refreshToken) {
+          try {
+            await googleOAuth.revokeToken({ token: tokens.refreshToken })
+          } catch {
+            // Never persist a credential when the identity/account write failed.
+          }
+        }
+        throw error
+      }
     },
 
     listAccounts({ ownerId }) {
