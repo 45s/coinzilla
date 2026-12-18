@@ -140,6 +140,66 @@ outcome: "unknown" })
   })
 }
 
+async function getValues({ fetchImpl, input }) {
+  const { accessToken, spreadsheetId, range } = input
+  const payload = await requestGoogleSheets({
+    fetchImpl,
+    input: {
+      accessToken,
+      spreadsheetId,
+      range,
+      method: "GET",
+      action: "get",
+      query: {},
+    },
+  })
+  return normalizeRead({ payload, range })
+}
+
+async function updateValues({ fetchImpl, input }) {
+  const { accessToken, spreadsheetId, range, values, valueInputOption = "USER_ENTERED" } = input
+  requireString({ value: valueInputOption, name: "Google Sheets value input option" })
+  const payload = await requestGoogleSheets({
+    fetchImpl,
+    input: {
+      accessToken,
+      spreadsheetId,
+      range,
+      method: "PUT",
+      action: "update",
+      values,
+      query: { valueInputOption },
+    },
+  })
+  return normalizeMutation({ payload })
+}
+
+async function appendValues({ fetchImpl, input }) {
+  const {
+    accessToken,
+    spreadsheetId,
+    range,
+    values,
+    valueInputOption = "USER_ENTERED",
+    insertDataOption = "INSERT_ROWS",
+  } = input
+  requireString({ value: valueInputOption, name: "Google Sheets value input option" })
+  requireString({ value: insertDataOption, name: "Google Sheets insert data option" })
+  const payload = await requestGoogleSheets({
+    fetchImpl,
+    input: {
+      accessToken,
+      spreadsheetId,
+      range,
+      method: "POST",
+      action: "append",
+      values,
+      query: { valueInputOption, insertDataOption },
+    },
+  })
+  return normalizeAppend({ payload })
+}
+
 /**
  * Create a dependency-free client for the Google Sheets values API.
  * The caller owns OAuth scopes, refresh-token storage and user authorization.
@@ -150,61 +210,9 @@ export function createGoogleSheetsClient({ fetchImpl = fetch } = {}) {
   if (typeof fetchImpl !== "function") {
     throw new TypeError("fetchImpl must be a function.")
   }
-  const request = (input) => requestGoogleSheets({ fetchImpl,
-input })
-
   return Object.freeze({
-    async getValues({ accessToken, spreadsheetId, range }) {
-      const payload = await request({
-        accessToken,
-spreadsheetId,
-range,
-method: "GET",
-action: "get",
-query: {},
-      })
-      return normalizeRead({ payload,
-range })
-    },
-
-    async updateValues({ accessToken, spreadsheetId, range, values, valueInputOption = "USER_ENTERED" }) {
-      requireString({ value: valueInputOption,
-name: "Google Sheets value input option" })
-      const payload = await request({
-        accessToken,
-        spreadsheetId,
-        range,
-        method: "PUT",
-        action: "update",
-        values,
-        query: { valueInputOption },
-      })
-      return normalizeMutation({ payload })
-    },
-
-    async appendValues({
-      accessToken,
-      spreadsheetId,
-      range,
-      values,
-      valueInputOption = "USER_ENTERED",
-      insertDataOption = "INSERT_ROWS",
-    }) {
-      requireString({ value: valueInputOption,
-name: "Google Sheets value input option" })
-      requireString({ value: insertDataOption,
-name: "Google Sheets insert data option" })
-      const payload = await request({
-        accessToken,
-        spreadsheetId,
-        range,
-        method: "POST",
-        action: "append",
-        values,
-        query: { valueInputOption,
-insertDataOption },
-      })
-      return normalizeAppend({ payload })
-    },
+    getValues: (input) => getValues({ fetchImpl, input }),
+    updateValues: (input) => updateValues({ fetchImpl, input }),
+    appendValues: (input) => appendValues({ fetchImpl, input }),
   })
 }
