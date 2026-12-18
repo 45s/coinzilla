@@ -328,6 +328,52 @@ async function awaitTrackedShutdownStep(options = {}) {
   })
 }
 
+function emitShutdownStepStarted({ logger,
+  fallbackDiagnostics,
+  shutdownCorrelationId,
+  phase,
+  startedAt,
+  timeoutMs } = {}) {
+  emitShutdownStepDiagnostic({
+    logger,
+    fallbackDiagnostics,
+    shutdownCorrelationId,
+    diagnosticEvent: "STEP_STARTED",
+    phase,
+    status: "STARTED",
+    startedAt,
+    timeoutMs,
+  })
+}
+
+function getCompletedShutdownStep({ state,
+  key,
+  logger,
+  fallbackDiagnostics,
+  shutdownCorrelationId,
+  phase,
+  startedAt,
+  timeoutMs } = {}) {
+  const existing = state.get(key)
+  if (existing?.status !== "completed") {
+    return null
+  }
+  emitShutdownStepDiagnostic({
+    logger,
+    fallbackDiagnostics,
+    shutdownCorrelationId,
+    diagnosticEvent: "STEP_ALREADY_COMPLETED",
+    phase,
+    status: "COMPLETED",
+    startedAt,
+    timeoutMs,
+  })
+  return {
+    ok: true,
+    value: existing.value,
+  }
+}
+
 async function runShutdownStep({
   state,
   shutdownCorrelationId,
@@ -343,32 +389,26 @@ async function runShutdownStep({
   fallbackDiagnostics,
 }) {
   const startedAt = Date.now()
-  emitShutdownStepDiagnostic({
+  emitShutdownStepStarted({
     logger,
     fallbackDiagnostics,
     shutdownCorrelationId,
-    diagnosticEvent: "STEP_STARTED",
     phase,
-    status: "STARTED",
     startedAt,
     timeoutMs,
   })
-  const existing = state.get(key)
-  if (existing?.status === "completed") {
-    emitShutdownStepDiagnostic({
-      logger,
-      fallbackDiagnostics,
-      shutdownCorrelationId,
-      diagnosticEvent: "STEP_ALREADY_COMPLETED",
-      phase,
-      status: "COMPLETED",
-      startedAt,
-      timeoutMs,
-    })
-    return {
-      ok: true,
-      value: existing.value,
-    }
+  const completed = getCompletedShutdownStep({
+    state,
+    key,
+    logger,
+    fallbackDiagnostics,
+    shutdownCorrelationId,
+    phase,
+    startedAt,
+    timeoutMs,
+  })
+  if (completed) {
+    return completed
   }
   const trackedPromise = getOrStartShutdownStepPromise({
     state,
@@ -976,62 +1016,53 @@ async function runPostStopCleanup(dependencies) {
   return runPostStopResourcesCleanup(dependencies)
 }
 
-async function runRuntimeShutdown(dependencies = {}) {
-  const {
-    runtime,
-    reason,
-    runtimeSessionId,
-    eventPublisher,
-    eventBus,
-    telegramNotifications,
-    journalService,
-    processLock,
-    logger,
-    closeLogger,
-    closeObservability,
-    logTelegramNotificationSummary,
-    shutdownState,
-    cleanupTimeoutMs = DEFAULT_SHUTDOWN_CLEANUP_TIMEOUT_MS,
-    observabilityCleanupTimeoutMs = DEFAULT_OBSERVABILITY_CLEANUP_TIMEOUT_MS,
-    runtimeStopTimeoutMs = DEFAULT_RUNTIME_STOP_TIMEOUT_MS,
-    setTimeoutFn = setTimeout,
-    clearTimeoutFn = clearTimeout,
-  } = dependencies
-  const stopResult = await runRuntimeStopStep({
-    shutdownState,
+function createRuntimeStopOptions(dependencies = {}) {
+  return {
+    shutdownState: dependencies.shutdownState,
     shutdownCorrelationId: dependencies.runtimeSessionId,
-    runtime,
-    logger,
-    runtimeStopTimeoutMs,
-    setTimeoutFn,
-    clearTimeoutFn,
+    runtime: dependencies.runtime,
+    logger: dependencies.logger,
+    runtimeStopTimeoutMs: dependencies.runtimeStopTimeoutMs ?? DEFAULT_RUNTIME_STOP_TIMEOUT_MS,
+    setTimeoutFn: dependencies.setTimeoutFn ?? setTimeout,
+    clearTimeoutFn: dependencies.clearTimeoutFn ?? clearTimeout,
     fallbackDiagnostics: dependencies.fallbackDiagnostics,
-  })
+  }
+}
+
+function createPostStopCleanupOptions(dependencies = {}) {
+  return {
+    shutdownState: dependencies.shutdownState,
+    runtimeSessionId: dependencies.runtimeSessionId,
+    eventPublisher: dependencies.eventPublisher,
+    reason: dependencies.reason,
+    eventBus: dependencies.eventBus,
+    telegramNotifications: dependencies.telegramNotifications,
+    journalService: dependencies.journalService,
+    processLock: dependencies.processLock,
+    logger: dependencies.logger,
+    closeLogger: dependencies.closeLogger,
+    closeObservability: dependencies.closeObservability,
+    logTelegramNotificationSummary: dependencies.logTelegramNotificationSummary,
+    cleanupTimeoutMs: dependencies.cleanupTimeoutMs ?? DEFAULT_SHUTDOWN_CLEANUP_TIMEOUT_MS,
+    observabilityCleanupTimeoutMs: dependencies.observabilityCleanupTimeoutMs ??
+      DEFAULT_OBSERVABILITY_CLEANUP_TIMEOUT_MS,
+    setTimeoutFn: dependencies.setTimeoutFn ?? setTimeout,
+    clearTimeoutFn: dependencies.clearTimeoutFn ?? clearTimeout,
+    fallbackDiagnostics: dependencies.fallbackDiagnostics,
+  }
+}
+
+async function runRuntimeShutdown(dependencies = {}) {
+  const stopResult = await runRuntimeStopStep(createRuntimeStopOptions(dependencies))
   if (!stopResult.ok) {
     return {
       runtimeStopped: false,
       shutdownComplete: false,
     }
   }
-  const shutdownComplete = await runPostStopCleanup({
-    shutdownState,
-    runtimeSessionId,
-    eventPublisher,
-    reason,
-    eventBus,
-    telegramNotifications,
-    journalService,
-    processLock,
-    logger,
-    closeLogger,
-    closeObservability,
-    logTelegramNotificationSummary,
-    cleanupTimeoutMs,
-    observabilityCleanupTimeoutMs,
-    setTimeoutFn,
-    clearTimeoutFn,
-    fallbackDiagnostics: dependencies.fallbackDiagnostics,
-  })
+  const shutdownComplete = await runPostStopCleanup(
+    createPostStopCleanupOptions(dependencies),
+  )
   return {
     runtimeStopped: true,
     shutdownComplete,
