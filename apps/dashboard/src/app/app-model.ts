@@ -95,7 +95,8 @@ export function getDashboardActiveLabel(input: { readonly section: DashboardSect
   return botTab?.label ?? 'Overview';
 }
 
-export function getDashboardHistoryResource(page: DashboardPage): TradingHistoryResource {
+export function getDashboardHistoryResource(page: DashboardPage): TradingHistoryResource | null {
+  if (page === 'youtube-manager') return null
   return page === 'overview' || page === 'operator' || page === 'bots' || page === 'markets'
     || page === 'exchanges' || page === 'open-orders' || page === 'github-prs'
     || page === 'scenario-runner' || page === 'ledger' ? 'orders' : page;
