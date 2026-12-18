@@ -32,12 +32,17 @@ export async function refreshFiltersAfterDefiniteBrokerRejection({
     throw new TypeError("Definite rejection filter refresh requires an order, cache and pause handler")
   }
   const { symbol } = order.market
-  const refreshed = await refreshMarketMetadata({
-    symbol,
-    pairConfig: pairs[symbol],
-    metadata: getCurrentMarketMetadata({ symbol }),
-    force: true,
-  })
+  let refreshed
+  try {
+    refreshed = await refreshMarketMetadata({
+      symbol,
+      pairConfig: pairs[symbol],
+      metadata: getCurrentMarketMetadata({ symbol }),
+      force: true,
+    })
+  } catch (refreshError) {
+    refreshed = { ok: false, errors: [refreshError] }
+  }
   if (!refreshed?.ok) {
     const pauseResult = await pause({
       symbol,
