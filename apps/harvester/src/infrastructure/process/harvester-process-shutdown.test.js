@@ -1043,3 +1043,49 @@ test("accepts an explicit idempotent already-released process-lock result", asyn
     process.exitCode = previousExitCode
   }
 })
+
+
+test("emits per-step DEBUG outcomes and ignores diagnostic logger failures", async () => {
+  const previousExitCode = process.exitCode
+  const debugRecords = []
+  process.exitCode = 0
+  const handler = createRuntimeShutdownHandler({
+    runtime: {
+      stop: async () => ({ ok: true, status: "STOPPED", data: { durableProcessStopAcknowledged: true } }),
+    },
+    logger: {
+      debug: (record) => {
+        debugRecords.push(record)
+        throw new Error("diagnostic transport unavailable")
+      },
+      error: () => {},
+    },
+    eventPublisher: { publish: () => ({ ok: true }) },
+    eventBus: { flush: async () => ({ ok: true }) },
+    journalService: { status: { enabled: true } },
+    telegramNotifications: { close: async () => ({ ok: true }) },
+    processLock: { release: async () => ({ ok: true, released: true }) },
+    closeObservability: async () => [],
+    closeLogger: async () => ({ ok: true }),
+    logTelegramNotificationSummary: () => {},
+  })
+
+  try {
+    await handler("SIGTERM")
+    const completedPhases = debugRecords
+      .filter(({ diagnosticEvent }) => diagnosticEvent === "STEP_COMPLETED")
+      .map(({ shutdownPhase }) => shutdownPhase)
+    assert.deepEqual(completedPhases, [
+      "RUNTIME_STOP",
+      "EVENT_BUS_FLUSH",
+      "TELEGRAM_CLOSE",
+      "OBSERVABILITY_CLOSE",
+      "LOGGER_CLOSE",
+    ])
+    assert.ok(debugRecords.some(({ diagnosticEvent, shutdownPhase }) => diagnosticEvent === "SIGNAL_RECEIVED" && shutdownPhase === "PROCESS_SIGNAL"))
+    assert.ok(debugRecords.some(({ diagnosticEvent }) => diagnosticEvent === "PROCESS_HOLD_RELEASED"))
+    assert.equal(process.exitCode, 0, "A throwing diagnostic transport must not change successful shutdown.")
+  } finally {
+    process.exitCode = previousExitCode
+  }
+})
