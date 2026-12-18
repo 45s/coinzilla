@@ -522,17 +522,63 @@ function createParticipantWaitSignals({ participant, signal, timeoutMs, setTimeo
   }
 }
 
-async function waitForParticipantWithDeadline({
-  participant,
-  signal,
-  timeoutMs,
-  setTimeoutFn,
-  clearTimeoutFn,
-  activeParticipantWaits,
-  now,
-  logger,
-  shutdownCorrelationId,
-} = {}) {
+async function executeParticipantWaitWithCleanup({ options, startedAt, signals } = {}) {
+  const {
+    participant,
+    timeoutMs,
+    now,
+    logger,
+    shutdownCorrelationId,
+    activeParticipantWaits,
+    clearTimeoutFn,
+  } = options
+  try {
+    return await awaitParticipantSafetyProof({
+      participant,
+      participantController: signals.participantController,
+      activeParticipantWaits,
+      timeoutMs,
+      now,
+      timeoutPromise: signals.timeout.promise,
+      abortPromise: signals.abort.promise,
+      timeoutState: signals.timeoutState,
+      abortState: signals.abortState,
+      startedAt,
+      logger,
+      shutdownCorrelationId,
+    })
+  } catch (error) {
+    logParticipantWaitFailure({
+      participant,
+      error,
+      startedAt,
+      timeoutMs,
+      now,
+      logger,
+      shutdownCorrelationId,
+      activeParticipantWaits,
+    })
+    throw error
+  } finally {
+    if (signals.timeout.timeoutHandle !== undefined) {
+      clearTimeoutFn(signals.timeout.timeoutHandle)
+    }
+    signals.abort.removeAbortListener()
+  }
+}
+
+async function waitForParticipantWithDeadline(options = {}) {
+  const {
+    participant,
+    signal,
+    timeoutMs,
+    setTimeoutFn,
+    clearTimeoutFn,
+    activeParticipantWaits,
+    now,
+    logger,
+    shutdownCorrelationId,
+  } = options
   const startedAt = now()
   logStrategyShutdownDiagnostic({
     logger,
@@ -562,37 +608,28 @@ async function waitForParticipantWithDeadline({
       startedAt,
       activeParticipantWaits,
     })
-    return await awaitParticipantSafetyProof({
-      participant,
-      participantController: signals.participantController,
-      activeParticipantWaits,
-      timeoutMs,
-      now,
-      timeoutPromise: signals.timeout.promise,
-      abortPromise: signals.abort.promise,
-      timeoutState: signals.timeoutState,
-      abortState: signals.abortState,
+    return await executeParticipantWaitWithCleanup({
+      options: {
+        ...options,
+        clearTimeoutFn,
+      },
       startedAt,
-      logger,
-      shutdownCorrelationId,
+      signals,
     })
   } catch (error) {
-    logParticipantWaitFailure({
-      participant,
-      error,
-      startedAt,
-      timeoutMs,
-      now,
-      logger,
-      shutdownCorrelationId,
-      activeParticipantWaits,
-    })
-    throw error
-  } finally {
-    if (signals?.timeout.timeoutHandle !== undefined) {
-      clearTimeoutFn(signals.timeout.timeoutHandle)
+    if (!signals) {
+      logParticipantWaitFailure({
+        participant,
+        error,
+        startedAt,
+        timeoutMs,
+        now,
+        logger,
+        shutdownCorrelationId,
+        activeParticipantWaits,
+      })
     }
-    signals?.abort.removeAbortListener()
+    throw error
   }
 }
 
