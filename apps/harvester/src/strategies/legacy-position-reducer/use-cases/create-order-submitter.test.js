@@ -1021,3 +1021,64 @@ test("emits visible warning traces across durable LPR SELL reservation and broke
     }
   }
 })
+
+
+test("releases the exact LPR SELL reservation after a definite Binance filter rejection without latching STOP", async () => {
+  const sharedState = createSharedState()
+  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
+  const unresolved = []
+  const rejection = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+  )
+  const broker = {
+    ...createBroker(),
+    placeOrder: async () => ({
+      ok: false,
+      errors: [rejection],
+    }),
+  }
+  const submit = createLegacyPositionReducerOrderSubmitter({
+    broker,
+    legacyPositionReducerAccountingWorkflow: workflow,
+    onDurableSubmissionIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onDurableSubmissionOutcome: async ({ outcome }) => ({
+      ok: true,
+      data: { durable: true, outcome },
+    }),
+    onUnresolvedSubmission: async (input) => {
+      unresolved.push(input)
+      return {
+        ok: true,
+        data: { durable: true },
+      }
+    },
+    onSellReserved: (input) => workflow.reserveSellCycle(input),
+    canSubmit: () => true,
+  })
+
+  const result = await submit({
+    lifecycleDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
+    },
+    action: createAction({ side: "SELL" }),
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false,
+    "The rejected SELL attempt must remain visible as a failed submission result.")
+  assert.equal(result.errors[0].code, "DEFINITE_EXCHANGE_FILTER_REJECTED",
+    "The original definite exchange-filter classification must reach the LPR caller.")
+  assert.equal(unresolved.length, 0,
+    "A confirmed never-accepted SELL must not be treated as an unresolved broker outcome.")
+  assert.equal(workflow.getReservedSellCycleForMarket({ marketId: market.id }), undefined,
+    "A definite rejection must release only the rejected SELL's cycle reservation.")
+  assert.equal(workflow.getCycleStateForMarket({ marketId: market.id }).status, "ACCUMULATING",
+    "After the rejected pending order is removed, the Position must be eligible for a later SELL evaluation.")
+  assert.equal(workflow.getActiveOrders().length, 0,
+    "A definitely rejected SELL must leave no phantom active order or overlapping reservation.")
+})
