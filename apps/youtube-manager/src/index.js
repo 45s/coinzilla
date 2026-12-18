@@ -4,6 +4,7 @@ import { captureBuildMetadata } from "@coinzilla/utils"
 import packageMetadata from "../package.json" with { type: "json" }
 import { resolveServerConfig } from "./config/resolve-server-config.js"
 import { createYoutubeManagerDatabase } from "./infrastructure/persistence/create-youtube-manager-database.js"
+import { createLocalSessionRepository } from "./infrastructure/persistence/create-local-session-repository.js"
 import { createYoutubeManagerServer } from "./infrastructure/http/create-youtube-manager-server.js"
 
 const APPLICATION_ROOT = fileURLToPath(new URL("../", import.meta.url))
@@ -57,6 +58,21 @@ function registerShutdown({
   process.on("SIGTERM", () => shutdown("SIGTERM"))
 }
 
+function readCookie(request, name) {
+  const cookieHeader = request.headers.cookie
+  if (typeof cookieHeader !== "string") return null
+  for (const entry of cookieHeader.split(";")) {
+    const separator = entry.indexOf("=")
+    if (separator < 0 || entry.slice(0, separator).trim() !== name) continue
+    try {
+      return decodeURIComponent(entry.slice(separator + 1).trim())
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
 async function startServer() {
   printProcessIdentity()
   const config = resolveServerConfig({ env: process.env })
@@ -64,8 +80,22 @@ async function startServer() {
     filename: config.databaseFilename,
     timeout: config.databaseTimeout,
   })
+  const sessions = createLocalSessionRepository({
+    database,
+    pairingCode: config.pairingCode,
+  })
+  try {
+    await sessions.initialize()
+  } catch (error) {
+    await database.close()
+    throw error
+  }
   const { server } = createYoutubeManagerServer({
     isReady: () => database.state === "connected",
+    pairSession: (input) => sessions.pair(input),
+    resolveSession: (request) => sessions.resolve(readCookie(request, "youtube_manager_session")),
+    revokeSession: (request) => sessions.revoke(readCookie(request, "youtube_manager_session")),
+    allowedDashboardOrigins: config.dashboardOrigins,
   })
   try {
     server.listen(config.port, config.host)
