@@ -716,6 +716,7 @@ function createRuntimeScenarioSubmitter({
   stopWorkflow,
   operationalStateStore,
   scenarioId,
+  filterRefreshCalls,
 }) {
   return createLegacyPositionReducerOrderSubmitter({
     broker,
@@ -737,7 +738,19 @@ function createRuntimeScenarioSubmitter({
         ...(order.brokerOrderId ? { brokerOrderId: order.brokerOrderId } : {}),
       },
     }),
-    onOrderValidationFailure: async () => {},
+    onOrderValidationFailure: async ({ order, error }) => {
+      if (error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED") {
+        filterRefreshCalls.push({
+          symbol: order.market.symbol,
+          reasonCode: error.code,
+          force: true,
+        })
+      }
+      return {
+        ok: true,
+        data: { refreshed: true },
+      }
+    },
     canSubmit: () => true,
     createClientOrderId: createRuntimeScenarioClientOrderIdGenerator({ scenarioId }),
     onSellReserved: async ({ order, ownership, durableIntent }) => {
@@ -881,12 +894,14 @@ async function createRuntimeScenarioExecutionPorts({
     throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001" ||
       scenarioId === "RS-007-001",
   })
+  const filterRefreshCalls = []
   const submitter = createRuntimeScenarioSubmitter({
     broker,
     workflow: seed.workflow,
     stopWorkflow,
     operationalStateStore,
     scenarioId,
+    filterRefreshCalls,
   })
   const authorize = createRuntimeScenarioAuthorizer({
     workflow: seed.workflow,
@@ -908,6 +923,7 @@ async function createRuntimeScenarioExecutionPorts({
     dispatch,
     getSubmissionCallCount,
     getSubmittedClientOrderIds,
+    getFilterRefreshCalls: () => [...filterRefreshCalls],
   }
 }
 
