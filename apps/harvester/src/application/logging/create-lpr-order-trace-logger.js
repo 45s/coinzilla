@@ -11,22 +11,17 @@ export function createLprOrderTraceLogger({ logger, enabled = false } = {}) {
   if (!logger) {
     return undefined
   }
-  return new Proxy(logger, {
-    get(target, property) {
-      if (property === "warn") {
-        return (record, ...args) => {
-          if (typeof record?.message === "string" &&
-              record.message.startsWith("LPR_ORDER_TRACE ")) {
-            if (enabled === true) {
-              emitSafeOrderDiagnostic({ logger: target, record })
-            }
-            return undefined
-          }
-          return target.warn?.call(target, record, ...args)
+  return {
+    warn(...args) {
+      const [record] = args
+      if (typeof record?.message === "string" &&
+          record.message.startsWith("LPR_ORDER_TRACE ")) {
+        if (enabled === true) {
+          emitSafeOrderDiagnostic({ logger, record })
         }
+        return undefined
       }
-      const value = Reflect.get(target, property, target)
-      return typeof value === "function" ? value.bind(target) : value
+      return logger.warn?.(...args)
     },
-  })
+  }
 }
