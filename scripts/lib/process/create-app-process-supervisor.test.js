@@ -19,7 +19,9 @@ function createChildProcessStub() {
 
 test("Ctrl+C leaves foreground children alive to handle graceful shutdown themselves", () => {
   const child = createChildProcessStub()
-  const children = new Map([["server", child]])
+  const children = new Map([
+    ["server", child],
+  ])
   const processRef = { exitCode: undefined }
   const supervisor = createAppProcessSupervisor({
     children,
@@ -225,15 +227,21 @@ test("unexpected child signal termination overrides Ctrl+C when it differs from 
   children.delete("server")
   supervisor.handleChildExit({ code: null, signal: "SIGTERM" })
 
-  assert.equal(processRef.exitCode, 143,
-    "A child killed by an unexpected SIGTERM must not be reported as a successful Ctrl+C shutdown.")
+  assert.equal(
+    processRef.exitCode,
+    143,
+    "A child killed by an unexpected SIGTERM must not be reported as a successful Ctrl+C shutdown.",
+  )
 })
 
 
 test("sibling SIGTERM during failure cleanup does not mask the original child failure", () => {
   const failedChild = createChildProcessStub()
   const siblingChild = createChildProcessStub()
-  const children = new Map([["server", failedChild], ["client", siblingChild]])
+  const children = new Map([
+    ["server", failedChild],
+    ["client", siblingChild],
+  ])
   const processRef = { exitCode: undefined }
   const supervisor = createAppProcessSupervisor({ children, processRef })
 
@@ -242,6 +250,9 @@ test("sibling SIGTERM during failure cleanup does not mask the original child fa
   children.delete("client")
   supervisor.handleChildExit({ code: null, signal: "SIGTERM" })
 
-  assert.equal(processRef.exitCode, 1,
-    "A SIGTERM caused by sibling cleanup must not replace the original startup/runtime failure exit code.")
+  assert.equal(
+    processRef.exitCode,
+    1,
+    "A SIGTERM caused by sibling cleanup must not replace the original startup/runtime failure exit code.",
+  )
 })
