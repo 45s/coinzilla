@@ -403,6 +403,14 @@ function isRecoverableLprSellFilterRejection({
     submissionError?.outcomeUnknown !== true
 }
 
+function hasConfirmedLprSellRejectionCleanup({ outcome, input, callbackResult } = {}) {
+  const cleanup = callbackResult?.data ?? callbackResult
+  return isRecoverableLprSellFilterRejection(input) &&
+    outcome === "REJECTED" &&
+    cleanup?.removed === true &&
+    cleanup?.released === true
+}
+
 function createSubmissionFailureCallback({
   executionCallbacks,
   onUnresolvedSubmission,
@@ -421,9 +429,11 @@ function createSubmissionFailureCallback({
       callbackError = error
     }
     const definiteLprSellFilterRejection = isRecoverableLprSellFilterRejection(input)
-    const recoverableLprSellRejection = definiteLprSellFilterRejection &&
-      callbackResult?.removed === true &&
-      callbackResult?.released === true
+    const recoverableLprSellRejection = hasConfirmedLprSellRejectionCleanup({
+      outcome: input.outcome,
+      input,
+      callbackResult,
+    })
     const cleanupError = definiteLprSellFilterRejection && !recoverableLprSellRejection
       ? callbackError ?? new Error("Definite LPR SELL rejection cleanup was not durably confirmed")
       : callbackError
