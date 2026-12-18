@@ -250,7 +250,7 @@ describe("Dashboard header branding assets", () => {
     const mascot = await readFile(new URL("../public/coinzilla-mark.svg", import.meta.url), "utf8");
     const embeddedPng = mascot.match(/href="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)?.[1];
 
-    assert.match(mascot, /^<svg\\s/, "The mascot asset must be a text-based SVG so GitHub can preview the changed file.");
+    assert.match(mascot, /^<svg\s/, "The mascot asset must be a text-based SVG so GitHub can preview the changed file.");
     assert.ok(embeddedPng, "The SVG must embed the approved transparent mascot rather than reference a missing external image.");
     const { width, height } = decodePng({ mascot: Buffer.from(embeddedPng, "base64") });
 
