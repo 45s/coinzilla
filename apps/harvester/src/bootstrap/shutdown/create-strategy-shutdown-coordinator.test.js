@@ -675,7 +675,10 @@ test("normalizes primitive and structured safety snapshot values before diagnost
         null,
         {
           blockers: [
-            { code: "ORDER_PENDING", message: "order reconciliation pending" },
+            {
+              code: "ORDER_PENDING",
+              message: "order reconciliation pending",
+            },
             null,
           ],
           pendingOrders: [null, "unidentified-order"],
