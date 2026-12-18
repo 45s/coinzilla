@@ -215,8 +215,14 @@ test("rejects malformed Google Sheets read matrices and metadata", async () => {
     { values: [["valid", {}]] },
     { values: [["valid", Number.NaN]] },
     { values: [["valid", Number.POSITIVE_INFINITY]] },
-    { majorDimension: "DIAGONAL", values: [["valid"]] },
-    { range: 42, values: [["valid"]] },
+    {
+      majorDimension: "DIAGONAL",
+      values: [["valid"]],
+    },
+    {
+      range: 42,
+      values: [["valid"]],
+    },
   ]
   for (const payload of malformedPayloads) {
     const client = createGoogleSheetsClient({
