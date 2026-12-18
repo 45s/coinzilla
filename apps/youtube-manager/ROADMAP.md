@@ -16,7 +16,9 @@
 - [x] Versioned deployment-managed AES-256-GCM credential encryption, owner-bound refresh-token storage/rotation and encrypted PKCE state.
 - [x] Google OAuth authorization-code/PKCE, one-time state, offline refresh, identity verification through Google userinfo, multi-account listing, reconnect and revoke/disconnect API, using shared `@coinzilla/google-services` transport.
 - [x] Owner-scoped draft APIs, explicit per-comment submission, durable idempotency/history and fail-closed unknown outcomes.
-- [x] YouTube Data API v3 single-comment insertion and Angular Dashboard YouTube Manager page with typed API integration.
+- [x] YouTube Data API v3 single-comment insertion, durable submission recovery and Angular Dashboard YouTube Manager page with typed API integration.
+- [x] Encrypted WAL-aware backup scheduling, retention, manual backup and verified restore CLI using the shared `@coinzilla/db` APIs.
+- [x] Product specification, architecture diagrams, domain scenarios, database schema guide and issue-to-code/test traceability matrix.
 
 ## Implementation sequence
 
@@ -26,7 +28,7 @@
 4. **Google OAuth lifecycle — core delivered:** one-time state/PKCE, exact callback binding, offline access, multiple-account linking, verified userinfo identity, refresh, reconnect, revoke and invalid-grant handling. Finish external integration verification and production consent configuration.
 5. **YouTube API adapter — core delivered:** strict HTTPS video URL parsing, single top-level comment insertion, quota/error mapping, durable idempotency and unknown-outcome handling. Complete live Google integration verification.
 6. **Dashboard integration — core delivered:** account selection, individually assigned drafts, explicit per-comment confirmation, reauthorization/disconnect states and outcome history. Complete browser-to-service end-to-end verification.
-7. **Production hardening:** verify deployment TLS/ingress, monitoring and redaction, retention/deletion, Google consent-screen verification and YouTube policy requirements.
+7. **Production hardening:** verify deployment configuration, monitoring and redaction, Google consent-screen verification, YouTube policy requirements and an operational restore drill. Exact-head CI remains a required PR acceptance gate.
 
 ## Completion rules
 
