@@ -34,10 +34,11 @@ function createPauseRecorder(calls) {
   }
 }
 
-function createRepricingDependencies({ state, calls, stopping, logger }) {
+function createRepricingDependencies({ state, calls, stopping, logger, debugLprSellOrder = false }) {
   return {
     state,
     logger,
+    debugLprSellOrder,
     isStopping: () => stopping,
     refreshAccountSnapshot: async (options) => {
       calls.push({
@@ -92,7 +93,7 @@ function createRepricingDependencies({ state, calls, stopping, logger }) {
   }
 }
 
-function makeDependencies({ activeSell, stopping = false, logger } = {}) {
+function makeDependencies({ activeSell, stopping = false, logger, debugLprSellOrder = false } = {}) {
   const calls = []
   const buyOrder = makeOrder({
     clientOrderId: "buy-1",
@@ -126,7 +127,7 @@ function makeDependencies({ activeSell, stopping = false, logger } = {}) {
       calls,
       stopping,
       logger,
-      debugLprSellOrder: process.env.DEBUG_LPR_SELL_ORDER === "enabled",
+      debugLprSellOrder,
     }),
   }
 }
@@ -563,6 +564,7 @@ test("emits warning traces for BUY-fill account refresh, SELL replanning and sco
     const fixture = makeDependencies({
       activeSell,
       logger: { warn: (event) => warnings.push(event) },
+      debugLprSellOrder: true,
     })
     const result = await handleLegacyPositionReducerBuyFill({
       dependencies: fixture.dependencies,
