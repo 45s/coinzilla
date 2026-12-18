@@ -3,6 +3,7 @@ import nodeTest from "node:test"
 import {
   createConservativeEngineCancellationContext,
   createConservativeEngineSubmissionContext,
+  createLegacyPositionReducerOrderValidationFailureHandler,
   createLegacyPositionReducerStopAdmissionCallbacks,
   createMarketVolatilityRuntime,
   createRecoverySellerStopAdmissionCallbacks,
@@ -417,4 +418,125 @@ nodeTest("composes the durable LPR submitter and latches the supplied STOP workf
   assert.ok(latched.length >= 1, "The durable STOP failure callback must run after reservation failure.")
   assert.equal(latched[0].legacyPositionReducerStopWorkflow, fixture.stopWorkflow)
   assert.equal(fixture.brokerCalls.length, 0, "The broker must not receive a SELL without a durable cycle reservation.")
+})
+
+
+nodeTest("refreshes only the rejected LPR symbol after a definite filter rejection without latching STOP", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshCalls = []
+  const pauses = []
+  const latches = []
+  fixture.context.refreshMarketMetadata = async (input) => {
+    refreshCalls.push(input)
+    return {
+      ok: true,
+      data: { refreshed: true },
+    }
+  }
+  fixture.context.pause = async (input) => {
+    pauses.push(input)
+    return { ok: true }
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async (input) => {
+      latches.push(input)
+      return { ok: true }
+    },
+  })
+  const order = {
+    market: { symbol: "ADAUSDT" },
+    type: "LIMIT_MAKER",
+  }
+  const error = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+  )
+
+  const result = await handleValidationFailure({ order, error })
+
+  assert.equal(result.ok, true)
+  assert.equal(refreshCalls.length, 1)
+  assert.equal(refreshCalls[0].symbol, "ADAUSDT")
+  assert.equal(refreshCalls[0].force, true)
+  assert.equal(refreshCalls[0].pairConfig, fixture.context.pairs.ADAUSDT)
+  assert.equal(latches.length, 0,
+    "A broker-confirmed definite filter rejection must refresh the symbol instead of latching strategy STOP.")
+  assert.equal(pauses.length, 0)
+})
+
+nodeTest("keeps an explicitly unknown filter rejection on the fail-closed LPR STOP path", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshCalls = []
+  const latches = []
+  fixture.context.refreshMarketMetadata = async (input) => {
+    refreshCalls.push(input)
+    return { ok: true }
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async (input) => {
+      latches.push(input)
+      return { ok: true }
+    },
+  })
+  const order = {
+    market: { symbol: "ADAUSDT" },
+    type: "LIMIT_MAKER",
+  }
+  const error = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    {
+      code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+      outcomeUnknown: true,
+    },
+  )
+
+  await handleValidationFailure({ order, error })
+
+  assert.equal(refreshCalls.length, 0,
+    "An explicitly unknown outcome must never authorize a filter refresh or a replacement submission.")
+  assert.equal(latches.length, 1)
+  assert.equal(latches[0].order, order)
+  assert.equal(latches[0].error, error)
+})
+
+nodeTest("pauses only the rejected LPR market when the definite filter refresh fails", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshError = new Error("Exchange filter refresh failed")
+  const pauses = []
+  const latches = []
+  fixture.context.refreshMarketMetadata = async () => ({
+    ok: false,
+    errors: [refreshError],
+  })
+  fixture.context.pause = async (input) => {
+    pauses.push(input)
+    return { ok: true }
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async (input) => {
+      latches.push(input)
+      return { ok: true }
+    },
+  })
+
+  const result = await handleValidationFailure({
+    order: {
+      market: { symbol: "ADAUSDT" },
+      type: "LIMIT_MAKER",
+    },
+    error: Object.assign(
+      new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+      { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+    ),
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(pauses.length, 1)
+  assert.equal(pauses[0].symbol, "ADAUSDT")
+  assert.equal(pauses[0].reason, "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED")
+  assert.equal(pauses[0].error, refreshError)
+  assert.equal(latches.length, 0)
 })
