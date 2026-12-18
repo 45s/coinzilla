@@ -9,7 +9,7 @@ test("uses loopback and persistent SQLite defaults", () => {
     databaseFilename: "./data/youtube-manager.sqlite",
     databaseTimeout: 5_000,
     pairingCode: null,
-    dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
+    dashboardOrigins: ["http://127.0.0.1:4200"],
     credentialKeyRing: null,
     googleOAuth: null,
   }, "The service must default to a loopback listener and a durable local SQLite file.")
@@ -29,7 +29,7 @@ test("accepts explicitly configured listener and database settings", () => {
     databaseFilename: "/var/lib/youtube-manager/manager.sqlite",
     databaseTimeout: 12_000,
     pairingCode: null,
-    dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
+    dashboardOrigins: ["http://127.0.0.1:4200"],
     credentialKeyRing: null,
     googleOAuth: null,
   }, "The validated configuration must preserve explicit deployment listener and SQLite values.")
@@ -154,7 +154,7 @@ test("enables Google OAuth only with encryption keys and a fixed local callback 
   assert.deepEqual(config.googleOAuth, {
     clientId: "google-client-id",
     clientSecret: "google-client-secret",
-    redirectUri: "http://localhost:4300/api/v1/oauth/callback",
+    redirectUri: "http://127.0.0.1:4300/api/v1/oauth/callback",
   })
 })
 
