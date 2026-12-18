@@ -776,3 +776,58 @@ test("traces BUY fallback inputs, policy output and blocked decision when SELL a
     }
   }
 })
+
+test("keeps enabled LPR traces bounded instead of logging full snapshots and callback payloads", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  const privateDiagnosticSentinel = "must-not-be-logged"
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const evaluate = createLegacyPositionReducerTransitionEvaluator({
+      getSnapshot: async () => ({
+        ...snapshot,
+        accountSnapshot: { privateDiagnosticSentinel },
+      }),
+      logger: { warn: (event) => warnings.push(event) },
+      authorizeAction: async () => ({
+        ok: true,
+        data: { allowed: true, privateDiagnosticSentinel },
+      }),
+      evaluateSellDecision: () => createSellDecision(),
+      submitOrder: async () => ({
+        ok: true,
+        data: { submitted: true, privateDiagnosticSentinel },
+      }),
+    })
+    const result = await evaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+    const serializedWarnings = JSON.stringify(warnings)
+
+    assert.equal(result.ok, true,
+      "Diagnostic projection must not change an authorized successful SELL submission.")
+    assert.equal(serializedWarnings.includes(privateDiagnosticSentinel), false,
+      "LPR warning traces must not serialize arbitrary snapshot or callback payload fields.")
+    const snapshotTrace = warnings.find((event) =>
+      event.message === "LPR_ORDER_TRACE snapshot.output")
+    assert.equal(Object.hasOwn(snapshotTrace, "snapshot"), false,
+      "The snapshot trace must expose bounded gate facts rather than the full runtime snapshot.")
+    const authorizationTrace = warnings.find((event) =>
+      event.message === "LPR_ORDER_TRACE authorization.output")
+    assert.equal(Object.hasOwn(authorizationTrace, "authorization"), false,
+      "The authorization trace must expose a safe result summary, not the callback payload.")
+    const submissionTrace = warnings.find((event) =>
+      event.message === "LPR_ORDER_TRACE submission.result")
+    assert.equal(Object.hasOwn(submissionTrace, "submission"), false,
+      "The submission trace must expose a safe result summary, not the callback payload.")
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
+})
