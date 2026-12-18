@@ -22,7 +22,7 @@ function createFakes(overrides = {}) {
     createAuthorizationUrl: (input) => "https://accounts.google.com/authorize?state=" + input.state,
     async exchangeAuthorizationCode(input) {
       calls.exchanges.push(input)
-      return { accessToken: "access-token", refreshToken: "refresh-token", expiresIn: 3600, scope: ["openid"] }
+      return { accessToken: "access-token", refreshToken: "refresh-token", expiresIn: 3600, scope: ["openid", "https://www.googleapis.com/auth/youtube.force-ssl"] }
     },
     async fetchIdentity(input) {
       calls.identities.push(input)
