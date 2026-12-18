@@ -21,6 +21,7 @@ function findButton(root: HTMLElement, label: string): HTMLButtonElement {
 const workspace = {
   provider: 'bitunix',
   marketType: 'futures',
+  symbol: 'XAGUSDT',
   environment: 'live',
   connected: true,
   userDataReady: true,
