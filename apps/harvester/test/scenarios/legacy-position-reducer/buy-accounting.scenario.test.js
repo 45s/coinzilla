@@ -371,17 +371,25 @@ function createUnknownBuySubmitterCallbacks({ stopResult, durableFacts, unresolv
   return {
     onDurableSubmissionIntent: async (fact) => {
       durableFacts.push(fact)
-      return { ok: true, data: { durable: true } }
+      return {
+        ok: true,
+        data: { durable: true },
+      }
     },
     onDurableSubmissionOutcome: async (fact) => {
       durableFacts.push(fact)
       return { ok: true, data: { durable: true } }
     },
     onUnresolvedSubmission: async ({ order, outcome }) => {
-      unresolved.push({ order, outcome })
+      unresolved.push({
+        order,
+        outcome,
+      })
       return stopResult.data.latch({
         explanation: `RS BUY submission is unresolved: ${outcome}`,
-        orderIdentity: { clientOrderId: order.clientOrderId },
+        orderIdentity: {
+          clientOrderId: order.clientOrderId,
+        },
       })
     },
     onOrderValidationFailure: async ({ order, error }) => stopResult.data.latch({
