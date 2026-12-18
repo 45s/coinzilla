@@ -50,6 +50,27 @@ profile },
   )
 }
 
+function resolveComponentEnabled({ components, componentName, fallback, profile } = {}) {
+  if (components === null || typeof components !== "object" || Array.isArray(components)) {
+    throw new PersistenceConfigurationError(
+      "Persistence components must be an object.",
+      { code: "HARVESTER_PERSISTENCE_COMPONENTS_INVALID", profile },
+    )
+  }
+  const component = components[componentName]
+  if (component === undefined || component.enabled === undefined) {
+    return fallback
+  }
+  if (component === null || typeof component !== "object" || Array.isArray(component) ||
+      typeof component.enabled !== "boolean") {
+    throw new PersistenceConfigurationError(
+      `components.${componentName}.enabled must be a boolean.`,
+      { code: "HARVESTER_PERSISTENCE_COMPONENT_BOOLEAN_INVALID", profile },
+    )
+  }
+  return component.enabled
+}
+
 function readProvider({ env, name, fallback, allowed, profile }) {
   const value = env[name] ?? fallback
   if (typeof value !== "string" || !allowed.includes(value)) {
@@ -95,7 +116,7 @@ profile },
  * Resolve persistence configuration once at the infrastructure boundary.
  * Provider settings never enter domain, strategy, or application configuration.
  *
- * @param {{env?: object}} input
+ * @param {{env?: object, components?: object}} input
  * @returns {Readonly<{tradingHistory: object, ledger: object, operationalState: object}>}
  */
 export function resolveHarvesterPersistenceConfig({ env = process.env, components = {} } = {}) {
@@ -109,7 +130,7 @@ export function resolveHarvesterPersistenceConfig({ env = process.env, component
     providerFallback: "sqlite",
     providers: ["sqlite"],
     enabledName: "HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED",
-    enabledFallback: components.tradingHistorySQLite?.enabled,
+    enabledFallback: resolveComponentEnabled({ components, componentName: "tradingHistorySQLite", fallback: DEFAULT_PROFILES.tradingHistory.enabled, profile: "tradingHistory" }),
   })
   const ledger = createProfile({
     env,
@@ -118,7 +139,7 @@ export function resolveHarvesterPersistenceConfig({ env = process.env, component
     providerFallback: "mongodb",
     providers: ["mongodb"],
     enabledName: "HARVESTER_LEDGER_PERSISTENCE_ENABLED",
-    enabledFallback: components.ledgerMongoDB?.enabled,
+    enabledFallback: resolveComponentEnabled({ components, componentName: "ledgerMongoDB", fallback: DEFAULT_PROFILES.ledger.enabled, profile: "ledger" }),
   })
   const operationalState = Object.freeze({
     provider: readProvider({
