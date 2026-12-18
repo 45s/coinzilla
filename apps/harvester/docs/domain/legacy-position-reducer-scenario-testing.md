@@ -3096,3 +3096,6 @@ The paired `scenario.js` / `execution.test.js` run through HSR and the productio
 ## Definite filter-rejection retry must preserve below-floor market data
 
 The canonical ARBUSDT HSR scenario uses the real operator-maintained LPR pair configuration and a market price of `0.1058` below its independently calculated profitable SELL floor. After the first definite Binance filter rejection, the retry must use the unchanged market price, submit a fresh SELL at the unchanged profitable floor, and preserve the exact planned quantity. Never replace the retry market price with the planned SELL limit; doing so hides the below-floor eligibility defect instead of proving it.
+
+
+A STOP response is accepted as latched only when the workflow returns both `ok: true` and `data.durable: true`. An in-memory or otherwise unacknowledged STOP must never be reported as a successful durable latch.

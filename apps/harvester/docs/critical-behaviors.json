@@ -1910,6 +1910,11 @@
           "path": "src/use-cases/submission-failure-handling.test.js",
           "name": "fails closed when market pause is not acknowledged after a thrown filter refresh",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.test.js",
+          "name": "does not claim LPR STOP is latched when durable persistence is not acknowledged",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1922,7 +1927,8 @@
         "Post-only rejections, transport failures, ambiguous or UNKNOWN submission outcomes, and unrelated broker errors never trigger filter refresh; rejected orders are never blindly resubmitted.",
         "A failed rejection-triggered market pause must be positively acknowledged; a false or thrown pause result escalates to durable LPR STOP.",
         "If market pause fails, the LPR handler must latch durable STOP and still return a failed submission result; a successful STOP write is not a successful order recovery.",
-        "A thrown exchange-filter refresh is a refresh failure too: pause only the rejected market, and escalate to durable LPR STOP if that pause is not acknowledged."
+        "A thrown exchange-filter refresh is a refresh failure too: pause only the rejected market, and escalate to durable LPR STOP if that pause is not acknowledged.",
+        "After filter-refresh and market-pause failure, the LPR handler may report STOP latched only when the durable STOP workflow explicitly acknowledges data.durable === true."
       ]
     },
     {

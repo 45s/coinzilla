@@ -251,7 +251,7 @@ export function createLegacyPositionReducerOrderValidationFailureHandler({
           error: refreshError,
           reason: "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
         })
-        if (stopResult?.ok !== true) {
+        if (stopResult?.ok !== true || stopResult.data?.durable !== true) {
           return stopResult?.ok === false
             ? stopResult
             : {
@@ -259,12 +259,17 @@ export function createLegacyPositionReducerOrderValidationFailureHandler({
                 errors: [new Error("Durable LPR STOP latch was not acknowledged after exchange-filter refresh failure", {
                   cause: refreshError,
                 })],
+                data: { stopLatched: false },
               }
         }
         return {
           ok: false,
           errors: [refreshError],
-          data: { stopLatched: true },
+          data: {
+            stopLatched: true,
+            durable: true,
+            blockerId: stopResult.data.blockerId ?? null,
+          },
         }
       }
     }

@@ -50,7 +50,7 @@ nodeTest("serializes concurrent transition tasks and continues after a rejected 
   const second = runTransition({
     task: async () => {
       calls.push("second")
-      return { ok: true }
+      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
     },
   })
   await Promise.resolve()
@@ -441,7 +441,7 @@ nodeTest("refreshes only the rejected LPR symbol after a definite filter rejecti
     context: fixture.context,
     latchStrategySubmissionFailure: async (input) => {
       latches.push(input)
-      return { ok: true }
+      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
     },
   })
   const order = {
@@ -483,7 +483,7 @@ nodeTest("keeps an explicitly unknown filter rejection on the fail-closed LPR ST
     context: fixture.context,
     latchStrategySubmissionFailure: async (input) => {
       latches.push(input)
-      return { ok: true }
+      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
     },
   })
   const order = {
@@ -530,7 +530,7 @@ nodeTest("pauses only the rejected LPR market when the definite filter refresh f
     context: fixture.context,
     latchStrategySubmissionFailure: async (input) => {
       latches.push(input)
-      return { ok: true }
+      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
     },
   })
 
@@ -574,7 +574,7 @@ nodeTest("latches durable LPR STOP when the market pause fails after filter refr
     context: fixture.context,
     latchStrategySubmissionFailure: async (input) => {
       latches.push(input)
-      return { ok: true }
+      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
     },
   })
 
@@ -596,6 +596,10 @@ nodeTest("latches durable LPR STOP when the market pause fails after filter refr
     "A successful durable STOP latch must not turn the failed filter-refresh/pause path into a handled rejection.")
   assert.equal(result.data.stopLatched, true,
     "The failed result must report that durable STOP was successfully latched.")
+  assert.equal(result.data.durable, true,
+    "The handler must require and expose the durable STOP acknowledgement.")
+  assert.equal(result.data.blockerId, "lpr-stop-blocker-1",
+    "The failure result must preserve the durable blocker identity.")
   assert.equal(result.errors[0], pauseError,
     "The failed result must preserve the original market-pause error.")
   assert.equal(latches.length, 1,
@@ -623,7 +627,7 @@ nodeTest("latches durable LPR STOP and returns failure when the market pause thr
     context: fixture.context,
     latchStrategySubmissionFailure: async (input) => {
       latches.push(input)
-      return { ok: true }
+      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
     },
   })
 
@@ -643,12 +647,56 @@ nodeTest("latches durable LPR STOP and returns failure when the market pause thr
     "A thrown market-pause error must keep the LPR rejection result failed after STOP is latched.")
   assert.equal(result.data.stopLatched, true,
     "The failed result must expose the acknowledged durable STOP latch.")
+  assert.equal(result.data.durable, true,
+    "A thrown pause path must preserve the durable STOP acknowledgement.")
+  assert.equal(result.data.blockerId, "lpr-stop-blocker-1",
+    "The thrown pause path must preserve the durable blocker identity.")
   assert.equal(result.errors[0], pauseError,
     "The thrown market-pause error must remain the primary failure diagnostic.")
   assert.equal(latches.length, 1,
     "A thrown market-pause error must trigger exactly one durable LPR STOP latch.")
   assert.equal(latches[0].error, pauseError,
     "The STOP fact must retain the thrown pause error.")
+})
+
+nodeTest("does not claim LPR STOP is latched when durable persistence is not acknowledged", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshError = new Error("Exchange filter refresh failed")
+  const pauseError = new Error("Market pause failed")
+  fixture.context.refreshMarketMetadata = async () => ({
+    ok: false,
+    errors: [refreshError],
+  })
+  fixture.context.pause = async () => {
+    throw pauseError
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async () => ({
+      ok: true,
+      data: { durable: false },
+    }),
+  })
+
+  const result = await handleValidationFailure({
+    order: {
+      market: { symbol: "ADAUSDT" },
+      side: "SELL",
+      type: "LIMIT_MAKER",
+    },
+    error: Object.assign(
+      new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+      { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+    ),
+  })
+
+  assert.equal(result.ok, false,
+    "An unacknowledged durable STOP must remain a failed recovery result.")
+  assert.equal(result.data.stopLatched, false,
+    "A non-durable STOP response must never be reported as a successful latch.")
+  assert.match(result.errors[0].message, /Durable LPR STOP latch was not acknowledged/)
+  assert.equal(result.errors[0].cause, pauseError,
+    "The durable STOP failure must retain the market-pause error as its cause.")
 })
 
 nodeTest("does not apply LPR SELL filter refresh to a definite BUY rejection", async () => {
@@ -663,7 +711,7 @@ nodeTest("does not apply LPR SELL filter refresh to a definite BUY rejection", a
     context: fixture.context,
     latchStrategySubmissionFailure: async (input) => {
       latches.push(input)
-      return { ok: true }
+      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
     },
   })
 
