@@ -237,7 +237,7 @@ export function createLegacyPositionReducerOrderValidationFailureHandler({
       try {
         return await refreshFiltersAfterDefiniteBrokerRejection({
           order,
-          pairs: context.pairs,
+          pairs: context.dependencies.legacyPositionReducerPairs ?? context.pairs,
           getCurrentMarketMetadata: context.getCurrentMarketMetadata,
           refreshMarketMetadata: context.refreshMarketMetadata,
           pause: context.pause,
