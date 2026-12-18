@@ -51,7 +51,7 @@ function corsHeaders(origin, allowedOrigins) {
   return {
     "access-control-allow-origin": origin,
     "access-control-allow-credentials": "true",
-    "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+    "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
     "access-control-allow-headers": "content-type, x-csrf-token",
     "access-control-max-age": "600",
     vary: "Origin",
@@ -208,7 +208,7 @@ function sendPreflight({ request, response, server, allowedOrigins }) {
     .filter(Boolean)
   if (
     !hasValidLocalRequestContext({ request, server, allowedOrigins })
-    || !["GET", "POST", "DELETE"].includes(requestedMethod)
+    || !["GET", "POST", "PATCH", "DELETE"].includes(requestedMethod)
     || requestedHeaders.some((header) => !["content-type", "x-csrf-token"].includes(header))
   ) {
     sendError({
