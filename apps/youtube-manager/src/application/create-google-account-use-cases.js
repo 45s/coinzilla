@@ -1,3 +1,5 @@
+const REQUIRED_YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
+
 export class YouTubeManagerOAuthError extends Error {
   constructor(code, message) {
     super(message)
@@ -49,6 +51,9 @@ export function createGoogleAccountUseCases({
         code,
         codeVerifier: transaction.codeVerifier,
       })
+      if (!Array.isArray(tokens.scope) || !tokens.scope.includes(REQUIRED_YOUTUBE_SCOPE)) {
+        throw new YouTubeManagerOAuthError("YOUTUBE_SCOPE_NOT_GRANTED", "The required YouTube comment permission was not granted.")
+      }
       const identity = await googleOAuth.fetchIdentity({ accessToken: tokens.accessToken })
       const accountId = await accounts.upsertAuthorizedAccount({
         ownerId: transaction.ownerId,
