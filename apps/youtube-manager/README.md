@@ -51,6 +51,10 @@ Refresh tokens and OAuth PKCE verifiers are encrypted with AES-256-GCM authentic
 - `GET /api/v1/session` returns authentication state only. `DELETE /api/v1/session` revokes the server-side session and clears both cookies after origin, Fetch Metadata and double-submit CSRF validation.
 - Credentialed CORS is limited to the exact configured loopback Dashboard origins. Host, origin and Fetch Metadata checks fail closed. Networked deployments are intentionally unsupported by this local-only pairing boundary.
 
+## Shared Google integration
+
+Google OAuth HTTP transport is provided by the workspace package [`@coinzilla/google-services`](../../packages/google-services/README.md). YouTube Manager supplies its own minimum scopes and continues to own OAuth state/PKCE persistence, session binding, account ownership, credential encryption/rotation and reauthorization policy. The package does not own user identity or persist tokens. YouTube-specific comment API behavior remains in this application.
+
 ## Google OAuth and account API
 
 - `POST /api/v1/oauth/authorize` requires a paired session and CSRF token. It creates a 10-minute one-time OAuth state, encrypts the PKCE verifier, and returns a Google authorization URL using offline access and the minimum supported YouTube comment scope (`youtube.force-ssl`) plus OpenID identity scopes.
