@@ -448,6 +448,7 @@ nodeTest("refreshes only the rejected LPR symbol after a definite filter rejecti
     market: {
       symbol: "ADAUSDT",
     },
+    side: "SELL",
     type: "LIMIT_MAKER",
   }
   const error = Object.assign(
@@ -489,6 +490,7 @@ nodeTest("keeps an explicitly unknown filter rejection on the fail-closed LPR ST
     market: {
       symbol: "ADAUSDT",
     },
+    side: "SELL",
     type: "LIMIT_MAKER",
   }
   const error = Object.assign(
@@ -537,7 +539,9 @@ nodeTest("pauses only the rejected LPR market when the definite filter refresh f
       market: {
       symbol: "ADAUSDT",
     },
-      type: "LIMIT_MAKER",
+      side: "SELL",
+      side: "SELL",
+    type: "LIMIT_MAKER",
     },
     error: Object.assign(
       new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
@@ -579,7 +583,9 @@ nodeTest("latches durable LPR STOP when the market pause fails after filter refr
       market: {
       symbol: "ADAUSDT",
     },
-      type: "LIMIT_MAKER",
+      side: "SELL",
+      side: "SELL",
+    type: "LIMIT_MAKER",
     },
     error: Object.assign(
       new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
