@@ -14,7 +14,7 @@ The service starts an independently managed HTTP server and a persistent SQLite 
 - `GET /health/live` reports process liveness.
 - `GET /health/ready` reports readiness only after SQLite connects and the schema migrations complete; it returns HTTP 503 when the database is unavailable.
 - Graceful shutdown stops HTTP intake before closing SQLite.
-- JSON 404/405 responses, no permissive CORS headers, and no-store health responses.
+- JSON 400/404/405 responses (including malformed request-target rejection), no permissive CORS headers, and no-store health responses.
 
 ### Configuration
 
