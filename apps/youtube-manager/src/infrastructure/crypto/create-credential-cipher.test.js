@@ -12,14 +12,17 @@ function createKeys() {
 
 test("encrypts credentials with authenticated encryption and decrypts with the matching owner context", () => {
   const keys = createKeys()
-  const cipher = createCredentialCipher({ keys, activeKeyVersion: "v2" })
-  const envelope = cipher.encrypt("refresh-token-secret", { associatedData: "owner-1:account-1" })
+  const cipher = createCredentialCipher({
+    keys,
+    activeKeyVersion: "v2",
+  })
+  const envelope = cipher.encrypt({ plaintext: "refresh-token-secret", associatedData: "owner-1:account-1" })
 
   assert.equal(envelope.keyVersion, "v2")
   assert.notEqual(envelope.ciphertext, "refresh-token-secret")
-  assert.equal(cipher.decrypt(envelope, { associatedData: "owner-1:account-1" }), "refresh-token-secret")
+  assert.equal(cipher.decrypt({ envelope, associatedData: "owner-1:account-1" }), "refresh-token-secret")
   assert.throws(
-    () => cipher.decrypt(envelope, { associatedData: "owner-2:account-1" }),
+    () => cipher.decrypt({ envelope, associatedData: "owner-2:account-1" }),
     /authenticate|Unsupported state|bad decrypt/i,
     "A credential encrypted for one owner/account context must not decrypt in another context.",
   )
@@ -27,14 +30,20 @@ test("encrypts credentials with authenticated encryption and decrypts with the m
 
 test("decrypts older key versions while encrypting new credentials with the active version", () => {
   const keys = createKeys()
-  const oldCipher = createCredentialCipher({ keys, activeKeyVersion: "v1" })
-  const newCipher = createCredentialCipher({ keys, activeKeyVersion: "v2" })
-  const oldEnvelope = oldCipher.encrypt("old-refresh-token", { associatedData: "owner-1:account-1" })
-  const newEnvelope = newCipher.encrypt("new-refresh-token", { associatedData: "owner-1:account-1" })
+  const oldCipher = createCredentialCipher({
+    keys,
+    activeKeyVersion: "v1",
+  })
+  const newCipher = createCredentialCipher({
+    keys,
+    activeKeyVersion: "v2",
+  })
+  const oldEnvelope = oldCipher.encrypt({ plaintext: "old-refresh-token", associatedData: "owner-1:account-1" })
+  const newEnvelope = newCipher.encrypt({ plaintext: "new-refresh-token", associatedData: "owner-1:account-1" })
 
-  assert.equal(newCipher.decrypt(oldEnvelope, { associatedData: "owner-1:account-1" }), "old-refresh-token")
+  assert.equal(newCipher.decrypt({ envelope: oldEnvelope, associatedData: "owner-1:account-1" }), "old-refresh-token")
   assert.equal(newEnvelope.keyVersion, "v2")
-  assert.equal(newCipher.decrypt(newEnvelope, { associatedData: "owner-1:account-1" }), "new-refresh-token")
+  assert.equal(newCipher.decrypt({ envelope: newEnvelope, associatedData: "owner-1:account-1" }), "new-refresh-token")
 })
 
 test("rejects malformed keys and missing active key versions", () => {
@@ -49,7 +58,10 @@ test("rejects malformed keys and missing active key versions", () => {
 })
 
 test("rejects incomplete envelopes and missing associated data", () => {
-  const cipher = createCredentialCipher({ keys: { v1: randomBytes(32) }, activeKeyVersion: "v1" })
-  assert.throws(() => cipher.encrypt("secret", { associatedData: "" }), /associated data/)
-  assert.throws(() => cipher.decrypt({}, { associatedData: "owner-1:account-1" }), /key version/)
+  const cipher = createCredentialCipher({
+    keys: { v1: randomBytes(32) },
+    activeKeyVersion: "v1",
+  })
+  assert.throws(() => cipher.encrypt({ plaintext: "secret", associatedData: "" }), /associated data/)
+  assert.throws(() => cipher.decrypt({ envelope: {}, associatedData: "owner-1:account-1" }), /key version/)
 })
