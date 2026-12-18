@@ -1,0 +1,68 @@
+export class CommentSubmissionUseCaseError extends Error {
+  constructor(code, message) {
+    super(message)
+    this.name = "CommentSubmissionUseCaseError"
+    this.code = code
+  }
+}
+
+/**
+ * A single human confirmation creates one durable pending row before the
+ * external mutation. Ambiguous outcomes remain unknown and are never retried.
+ */
+export function createCommentSubmissionUseCases({ submissions, googleAccounts, youtubeApi }) {
+  if (!submissions || !googleAccounts || !youtubeApi) {
+    throw new TypeError("Comment submission dependencies are required.")
+  }
+
+  return Object.freeze({
+    async confirmAndSubmit({ ownerId, draftId, submissionKey, confirmed }) {
+      if (confirmed !== true) {
+        throw new CommentSubmissionUseCaseError("CONFIRMATION_REQUIRED", "Explicit confirmation is required for each comment.")
+      }
+      const started = await submissions.begin({ ownerId, draftId, submissionKey })
+      if (!started.created) return started.submission
+
+      let accessToken
+      try {
+        const token = await googleAccounts.getAccessToken({
+          ownerId,
+          accountId: started.submission.accountId,
+        })
+        accessToken = token.accessToken
+      } catch (error) {
+        return submissions.complete({
+          ownerId,
+          submissionId: started.submission.id,
+          status: "failed",
+          errorCode: typeof error?.code === "string" ? error.code : "google_authorization_unavailable",
+        })
+      }
+
+      try {
+        const result = await youtubeApi.insertTopLevelComment({
+          accessToken,
+          videoId: started.videoId,
+          commentText: started.commentText,
+        })
+        return submissions.complete({
+          ownerId,
+          submissionId: started.submission.id,
+          status: "succeeded",
+          youtubeCommentId: result.commentId,
+        })
+      } catch (error) {
+        return submissions.complete({
+          ownerId,
+          submissionId: started.submission.id,
+          status: error?.outcome === "failed" ? "failed" : "unknown",
+          errorCode: typeof error?.code === "string" ? error.code : "youtube_outcome_unknown",
+        })
+      }
+    },
+
+    listHistory({ ownerId, draftId }) {
+      return submissions.list({ ownerId, draftId })
+    },
+  })
+}
