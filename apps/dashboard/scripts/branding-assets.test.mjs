@@ -246,12 +246,16 @@ function decodePng({ mascot }) {
 }
 
 describe("Dashboard header branding assets", () => {
-  it("bundles the approved mascot as a complete, decodable transparent PNG", async () => {
-    const mascot = await readFile(new URL("../public/coinzilla-mark.png", import.meta.url));
-    const { width, height } = decodePng({ mascot });
+  it("bundles the approved mascot in a GitHub-previewable SVG with a complete transparent PNG payload", async () => {
+    const mascot = await readFile(new URL("../public/coinzilla-mark.svg", import.meta.url), "utf8");
+    const embeddedPng = mascot.match(/href="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)?.[1];
 
-    assert.equal(width, 128, "The optimized header mascot must be exported at 128px wide.");
-    assert.equal(height, 128, "The optimized header mascot must be exported at 128px high.");
+    assert.match(mascot, /^<svg\\s/, "The mascot asset must be a text-based SVG so GitHub can preview the changed file.");
+    assert.ok(embeddedPng, "The SVG must embed the approved transparent mascot rather than reference a missing external image.");
+    const { width, height } = decodePng({ mascot: Buffer.from(embeddedPng, "base64") });
+
+    assert.equal(width, 128, "The embedded header mascot must retain its approved 128px width.");
+    assert.equal(height, 128, "The embedded header mascot must retain its approved 128px height.");
   });
 
   it("loads the mascot from a base-relative URL with intrinsic dimensions", async () => {
