@@ -228,7 +228,7 @@ test("logs the production Legacy Position Reducer snapshot before policy evaluat
   assert.ok(diagnostic, "The runtime must emit a structured snapshot diagnostic.")
   assert.equal(diagnostic.symbol, symbol)
   assert.equal(diagnostic.cycleState.status, "ACCUMULATING")
-  assert.equal(diagnostic.recoveryPosition, null)
+  assert.equal(diagnostic.recoveryPosition, undefined)
   assert.equal(diagnostic.portfolioStateShared, true)
   assert.equal(diagnostic.portfolioPositionCount, 0)
   assert.equal(diagnostic.canonicalPortfolioPositionCount, 0)
@@ -326,7 +326,20 @@ test("logs populated portfolio and active-order diagnostics", async () => {
   assert.equal(diagnostic.canonicalPortfolioPositions, undefined)\n  assert.equal(JSON.stringify(diagnostic).includes("must-not-appear"), false,\n    "Runtime diagnostics must not expose arbitrary portfolio or broker payload fields.")
 })
 
-test("does not emit runtime warning traces when the diagnostic flag is disabled", async () => {\n  const warnings = []\n  const runtime = createRuntime({\n    logger: { warn: (record) => warnings.push(record) },\n    debugLprSellOrder: false,\n  })\n\n  const result = await runtime.evaluate(runtime.input)\n\n  assert.equal(result.ok, true, "Disabling diagnostics must not change runtime evaluation.")\n  assert.equal(warnings.length, 0, "Disabled diagnostics must emit no warning records.")\n})\n\ntest("recognizes local, durable and operator market pause sources", async () => {
+test("does not emit runtime warning traces when the diagnostic flag is disabled", async () => {
+  const warnings = []
+  const runtime = createRuntime({
+    logger: { warn: (record) => warnings.push(record) },
+    debugLprSellOrder: false,
+  })
+
+  const result = await runtime.evaluate(runtime.input)
+
+  assert.equal(result.ok, true, "Disabling diagnostics must not change runtime evaluation.")
+  assert.equal(warnings.length, 0, "Disabled diagnostics must emit no warning records.")
+})
+
+test("recognizes local, durable and operator market pause sources", async () => {
   const pauseStates = [
     { paused: new Set([symbol]) },
     { durablePausedMarkets: new Set([symbol]) },
