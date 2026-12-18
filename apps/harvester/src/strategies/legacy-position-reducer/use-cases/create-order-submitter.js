@@ -407,9 +407,10 @@ function createSubmissionFailureCallback({
     } catch (error) {
       callbackError = error
     }
-    const definiteFilterRejection = input.errors?.some((error) =>
-      error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
-      error?.outcomeUnknown !== true)
+    const [submissionError] = input.errors ?? []
+    const definiteFilterRejection = input.errors?.length === 1 &&
+      submissionError?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
+      submissionError?.outcomeUnknown !== true
     const recoverableLprSellRejection = input.outcome === "REJECTED" &&
       input.order?.side === "SELL" &&
       definiteFilterRejection
