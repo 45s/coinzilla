@@ -215,6 +215,23 @@ test("requires explicit operator reconciliation after every process start before
   await console.close()
 })
 
+test("uses a structured operation error when a failed read omits provider error detail", async () => {
+  const fixture = createBroker()
+  fixture.broker.getFuturesPositions = async () => ({ ok: false })
+  const console = createBitunixFuturesTradingConsole({
+    env: credentials,
+    brokerFactory: () => fixture.broker,
+  })
+
+  assert.equal(await console.start(), false)
+  assert.equal(
+    console.getStatus().startupError.code,
+    "HARVESTER_BITUNIX_FUTURES_CONSOLE_OPERATION_FAILED",
+  )
+  assert.match(console.getStatus().startupError.message, /positions did not complete/)
+  await console.close()
+})
+
 test("blocks another order attempt until fresh REST reconciliation", async () => {
   const fixture = createBroker()
   const console = createBitunixFuturesTradingConsole({
