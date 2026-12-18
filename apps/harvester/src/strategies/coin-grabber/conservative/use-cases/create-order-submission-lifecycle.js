@@ -280,6 +280,13 @@ function createSubmissionDeferredHandler({ state, pause, eventPublisher } = {}) 
 
 function createOrderValidationFailureHandler({ pause } = {}) {
   return async ({ order, error }) => {
+    const { definiteFilterRejection } = classifySubmissionFailure({
+      order,
+      error,
+    })
+    if (definiteFilterRejection) {
+      return
+    }
     await pause({
       symbol: order.market.symbol,
       reason: "STRATEGY_ORDER_VALIDATION_FAILED",
