@@ -913,6 +913,29 @@ async function createRuntimeScenarioContext({ scenarioId, effectiveInput }) {
   }
 }
 
+function assertRuntimeScenarioDispatchResult({
+  dispatchResult,
+  expectRejection,
+  expectBlocked,
+}) {
+  if (dispatchResult?.ok === true || expectRejection || expectBlocked) {
+    return
+  }
+  throw dispatchResult?.errors?.[0] ??
+    new Error("Production Legacy Position Reducer runtime evaluation failed")
+}
+
+function createRuntimeScenarioDispatchOutcome({ dispatchResult, submittedAction }) {
+  const rejectionHandled = dispatchResult?.ok === true &&
+    dispatchResult.data?.rejected === true
+  return {
+    data: dispatchResult?.data ?? {},
+    submittedAction,
+    submissionRejected: dispatchResult?.ok !== true || rejectionHandled,
+    rejectionHandled,
+  }
+}
+
 async function executeRuntimeScenarioDispatch({
   runtime,
   effectiveInput,
@@ -942,17 +965,15 @@ async function executeRuntimeScenarioDispatch({
       return runtime.submitter(submission)
     },
   })
-  if (dispatchResult?.ok !== true && !expectRejection && !expectBlocked) {
-    throw dispatchResult?.errors?.[0] ?? new Error("Production Legacy Position Reducer runtime evaluation failed")
-  }
-  const rejectionHandled = dispatchResult?.ok === true &&
-    dispatchResult.data?.rejected === true
-  return {
-    data: dispatchResult?.data ?? {},
+  assertRuntimeScenarioDispatchResult({
+    dispatchResult,
+    expectRejection,
+    expectBlocked,
+  })
+  return createRuntimeScenarioDispatchOutcome({
+    dispatchResult,
     submittedAction,
-    submissionRejected: dispatchResult?.ok !== true || rejectionHandled,
-    rejectionHandled,
-  }
+  })
 }
 
 function createRuntimeScenarioPartialSellOrder({ runtime, openOrder, partialQuantity }) {
