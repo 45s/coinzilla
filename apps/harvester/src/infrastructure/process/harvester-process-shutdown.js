@@ -803,6 +803,7 @@ async function runObservabilityCleanupSteps({
   observabilityCleanupTimeoutMs,
   setTimeoutFn,
   clearTimeoutFn,
+  fallbackDiagnostics,
 }) {
   const common = {
     shutdownState,
@@ -836,6 +837,8 @@ async function runObservabilityCleanupSteps({
   }
   return runRequiredShutdownStep({
     ...common,
+    logger: undefined,
+    fallbackDiagnostics: fallbackDiagnostics ?? writeShutdownFallbackDiagnostic,
     key: "logger-close",
     phase: "LOGGER_CLOSE",
     operation: () => closeProcessLogger({ closeLogger }),
@@ -928,6 +931,7 @@ async function runPostStopResourcesCleanup(dependencies) {
     closeLogger: dependencies.closeLogger,
     cleanupTimeoutMs: dependencies.cleanupTimeoutMs,
     observabilityCleanupTimeoutMs: dependencies.observabilityCleanupTimeoutMs,
+    fallbackDiagnostics: dependencies.fallbackDiagnostics,
     setTimeoutFn: dependencies.setTimeoutFn,
     clearTimeoutFn: dependencies.clearTimeoutFn,
   })
@@ -1022,6 +1026,7 @@ async function runRuntimeShutdown(dependencies = {}) {
     observabilityCleanupTimeoutMs,
     setTimeoutFn,
     clearTimeoutFn,
+    fallbackDiagnostics: dependencies.fallbackDiagnostics,
   })
   return {
     runtimeStopped: true,
