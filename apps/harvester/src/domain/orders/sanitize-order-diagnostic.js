@@ -203,7 +203,7 @@ function sanitizeResult({ result }) {
   }
   const data = pickFields({
     value: result.data,
-    fields: ["durable", "deferred", "submitted", "reason", "outcome", "status"],
+    fields: ["durable", "deferred", "submitted", "submittedOrderCount", "reason", "outcome", "status"],
   })
   if (data) {
     sanitized.data = data
@@ -270,13 +270,6 @@ function sanitizeSpecialEntry({ key, value }) {
   if (key === "activeOrders") {
     const safe = sanitizeActiveOrders({ orders: value })
     return safe ? Object.entries(safe) : []
-  }
-  if (key === "planInputSummary") {
-    const safe = pickFields({
-      value,
-      fields: OBJECT_FIELDS.planInput,
-    })
-    return safe ? [[key, safe]] : []
   }
   return []
 }
