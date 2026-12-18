@@ -872,7 +872,7 @@ test("aborts participant safety when the external signal aborts during setup", a
   await assert.rejects(coordinator.waitUntilSafe({ signal }), (error) => {
     assert.equal(error.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN")
     const [blocker] = error.shutdownDiagnostics.strategyBlockers
-    assert.equal(blocker.reason, "Strategy shutdown safety was aborted")
+    assert.equal(blocker.reason, "STRATEGY_SHUTDOWN_PARTICIPANT_FAILED")
     assert.equal(blocker.status, "FAILED")
     return true
   })
@@ -899,7 +899,7 @@ test("rejects an already-aborted external signal before starting participant wor
   await assert.rejects(coordinator.waitUntilSafe({ signal: controller.signal }), (error) => {
     assert.equal(error.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN")
     const [blocker] = error.shutdownDiagnostics.strategyBlockers
-    assert.equal(blocker.reason, reason.message)
+    assert.equal(blocker.reason, "STRATEGY_SHUTDOWN_PARTICIPANT_FAILED")
     assert.equal(blocker.status, "FAILED")
     return true
   })
