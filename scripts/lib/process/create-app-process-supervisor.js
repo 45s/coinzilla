@@ -96,7 +96,7 @@ function createStopChildrenHandler({ children, processRef, state, onDiagnostic }
  * @returns {{
  *   stopChildren: (options?: { exitCode?: number, terminateChildren?: boolean, signal?: NodeJS.Signals }) => void,
  *   handleSignal: (signal: NodeJS.Signals) => void,
- *   handleChildExit: (options: { code: number|null, signal: NodeJS.Signals|null, stopOnSuccessfulExit?: boolean }) => void
+ *   handleChildExit: (options: { childName?: string, code: number|null, signal: NodeJS.Signals|null, stopOnSuccessfulExit?: boolean }) => void
  * }}
  */
 export function createAppProcessSupervisor({
@@ -131,7 +131,7 @@ export function createAppProcessSupervisor({
     })
   }
 
-  function handleChildExit({ code, signal, stopOnSuccessfulExit = false } = {}) {
+  function handleChildExit({ childName, code, signal, stopOnSuccessfulExit = false } = {}) {
     const exitCode = resolveChildExitCode({
       code,
       signal,
@@ -140,6 +140,7 @@ export function createAppProcessSupervisor({
       onDiagnostic,
       diagnosticEvent: "CHILD_EXIT_OBSERVED",
       fields: {
+        childName: childName ?? null,
         code,
         signal,
         resolvedExitCode: exitCode,
@@ -157,6 +158,7 @@ export function createAppProcessSupervisor({
           onDiagnostic,
           diagnosticEvent: "CHILD_EXIT_OVERRIDES_SHUTDOWN_STATUS",
           fields: {
+            childName: childName ?? null,
             code,
             signal,
             resolvedExitCode: exitCode,
@@ -168,6 +170,7 @@ export function createAppProcessSupervisor({
           onDiagnostic,
           diagnosticEvent: "CHILD_EXIT_DURING_SHUTDOWN",
           fields: {
+            childName: childName ?? null,
             code,
             signal,
             resolvedExitCode: exitCode,
