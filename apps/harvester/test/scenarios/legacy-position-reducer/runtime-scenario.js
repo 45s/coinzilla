@@ -1058,7 +1058,10 @@ function createRuntimeScenarioDispatchOutcome({ dispatchResult, submittedAction 
     dispatchResult.data?.rejected === true
   return {
     data: dispatchResult?.data ?? {},
-    errors: dispatchResult?.errors ?? [],
+    errors: (dispatchResult?.errors ?? []).map((error) => ({
+      code: error?.code ?? null,
+      message: error?.message ?? String(error),
+    })),
     submittedAction,
     submissionRejected: dispatchResult?.ok !== true || rejectionHandled,
     rejectionHandled,
