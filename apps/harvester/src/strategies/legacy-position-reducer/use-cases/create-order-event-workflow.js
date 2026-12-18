@@ -1,4 +1,5 @@
 import { toResult } from "@coinzilla/utils"
+import { sanitizeOrderDiagnosticRecord } from "../../../domain/orders/sanitize-order-diagnostic.js"
 import { isLegacyPositionReducerStrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   handleUnreconciledLegacyPositionReducerSell,
@@ -9,21 +10,15 @@ import {
   handleLegacyPositionReducerBuyOrderStatus,
 } from "./create-sell-repricing-workflow.js"
 
-function createLprOrderEventTrace({ logger, order, symbol } = {}) {
+function createLprOrderEventTrace({ logger, order, symbol, enabled } = {}) {
   return (event) => {
-    if (process.env.DEBUG_LPR_SELL_ORDER === "enabled") {
-      logger?.warn?.({
+    if (enabled === true) {
+      logger?.warn?.(sanitizeOrderDiagnosticRecord({
+        ...event,
         message: `LPR_ORDER_TRACE order_event.${event.stage}`,
         symbol,
-        order: {
-          clientOrderId: order?.clientOrderId,
-          brokerOrderId: order?.brokerOrderId,
-          side: order?.side,
-          status: order?.status,
-          executedQuantity: order?.executedQuantity,
-        },
-        ...event,
-      })
+        order,
+      }))
     }
   }
 }
@@ -133,6 +128,7 @@ export async function handleLegacyPositionReducerOrderStatus({
     logger,
     order,
     symbol,
+    enabled: dependencies.debugLprSellOrder === true,
   })
   trace({
     stage: "received",
