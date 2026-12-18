@@ -196,4 +196,5 @@ test("does not link a Google account unless the YouTube comment scope was grante
     (error) => error.code === "YOUTUBE_SCOPE_NOT_GRANTED",
   )
   assert.deepEqual(calls.upserts, [])
+  assert.deepEqual(calls.revoked, [{ token: "refresh-token" }])
 })
