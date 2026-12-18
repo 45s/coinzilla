@@ -1,3 +1,16 @@
+function resolveChildExitCode({ code, signal } = {}) {
+  if (code !== null && code !== undefined) {
+    return code
+  }
+  if (signal === "SIGINT") {
+    return 130
+  }
+  if (signal === "SIGTERM") {
+    return 143
+  }
+  return signal ? 1 : 0
+}
+
 /**
  * Coordinate shutdown signals and failure cleanup for the root app launcher.
  *
@@ -41,19 +54,6 @@ export function createAppProcessSupervisor({
       exitCode: signal === "SIGINT" ? 130 : 143,
       terminateChildren: signal !== "SIGINT",
     })
-  }
-
-  function resolveChildExitCode({ code, signal } = {}) {
-    if (code !== null && code !== undefined) {
-      return code
-    }
-    if (signal === "SIGINT") {
-      return 130
-    }
-    if (signal === "SIGTERM") {
-      return 143
-    }
-    return signal ? 1 : 0
   }
 
   function handleChildExit({ code, signal, stopOnSuccessfulExit = false } = {}) {
