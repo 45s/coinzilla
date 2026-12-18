@@ -2,8 +2,17 @@ import { DOCUMENT, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { createYouTubeManagerUseCases } from './application/youtube-manager-use-cases';
 import { YouTubeManagerApi } from './api';
 import type { CommentDraft, CommentSubmission, YouTubeAccount } from './contracts';
+import {
+  accountLabel,
+  accountsRequiringReauthorization,
+  canCreateDraft,
+  connectedAccounts,
+  latestSubmissionForDraft,
+  statusLabel,
+} from './domain/youtube-manager-rules';
 
 type PairingState = 'checking' | 'unpaired' | 'authenticated' | 'unavailable';
 
@@ -26,6 +35,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
 })
 export class YouTubeManagerComponent {
   private readonly api = inject(YouTubeManagerApi);
+  private readonly useCases = createYouTubeManagerUseCases(this.api);
   private readonly document = inject(DOCUMENT);
 
   readonly pairingState = signal<PairingState>('checking');
@@ -45,14 +55,15 @@ export class YouTubeManagerComponent {
   readonly errorMessage = signal<string | null>(null);
   readonly noticeMessage = signal<string | null>(null);
 
-  readonly connectedAccounts = computed(() => this.accounts().filter((account) => account.status === 'connected'));
-  readonly reauthorizationAccounts = computed(() => this.accounts().filter((account) => account.status === 'reauthorization_required'));
-  readonly canCreateDraft = computed(() => this.selectedAccountId() !== ''
-    && this.connectedAccounts().some((account) => account.id === this.selectedAccountId())
-    && this.videoUrl().trim() !== ''
-    && this.commentBody().trim() !== ''
-    && this.commentBody().trim().length <= 10_000
-    && !this.saving());
+  readonly connectedAccounts = computed(() => connectedAccounts(this.accounts()));
+  readonly reauthorizationAccounts = computed(() => accountsRequiringReauthorization(this.accounts()));
+  readonly canCreateDraft = computed(() => canCreateDraft({
+    accounts: this.accounts(),
+    selectedAccountId: this.selectedAccountId(),
+    videoUrl: this.videoUrl(),
+    body: this.commentBody(),
+    saving: this.saving(),
+  }));
 
   constructor() {
     void this.initialize();
@@ -61,7 +72,7 @@ export class YouTubeManagerComponent {
   async initialize(): Promise<void> {
     this.readOAuthCallbackResult();
     try {
-      const session = await this.api.getSession();
+      const session = await this.useCases.getSession();
       if (!session.authenticated) {
         this.pairingState.set('unpaired');
         return;
@@ -107,15 +118,10 @@ export class YouTubeManagerComponent {
   }
 
   async pair(): Promise<void> {
-    const code = this.pairingCode().trim();
-    if (code.length < 32) {
-      this.errorMessage.set('Enter the one-time pairing code supplied by the local service operator.');
-      return;
-    }
     this.saving.set(true);
     this.errorMessage.set(null);
     try {
-      await this.api.pair(code);
+      await this.useCases.pair(this.pairingCode());
       this.pairingCode.set('');
       this.pairingState.set('authenticated');
       await this.refreshData();
@@ -132,16 +138,12 @@ export class YouTubeManagerComponent {
     this.loading.set(true);
     this.errorMessage.set(null);
     try {
-      const [accounts, drafts, submissions] = await Promise.all([
-        this.api.listAccounts(),
-        this.api.listDrafts(),
-        this.api.listSubmissions(),
-      ]);
-      this.accounts.set(accounts.accounts);
-      this.drafts.set(drafts.drafts);
-      this.submissions.set(submissions.submissions);
-      if (!this.selectedAccountId() || !accounts.accounts.some((account) => account.id === this.selectedAccountId() && account.status === 'connected')) {
-        this.selectedAccountId.set(accounts.accounts.find((account) => account.status === 'connected')?.id ?? '');
+      const data = await this.useCases.loadDashboardData();
+      this.accounts.set(data.accounts);
+      this.drafts.set(data.drafts);
+      this.submissions.set(data.submissions);
+      if (!this.selectedAccountId() || !data.accounts.some((account) => account.id === this.selectedAccountId() && account.status === 'connected')) {
+        this.selectedAccountId.set(data.accounts.find((account) => account.status === 'connected')?.id ?? '');
       }
     } catch (error) {
       this.errorMessage.set(getErrorMessage(error, 'YouTube Manager data could not be loaded.'));
@@ -154,12 +156,8 @@ export class YouTubeManagerComponent {
     this.saving.set(true);
     this.errorMessage.set(null);
     try {
-      const { authorizationUrl } = await this.api.beginGoogleAuthorization();
-      const url = new URL(authorizationUrl);
-      if (url.origin !== 'https://accounts.google.com' || url.pathname !== '/o/oauth2/v2/auth') {
-        throw new Error('The local service returned an invalid Google authorization URL.');
-      }
-      this.document.defaultView?.location.assign(url.toString());
+      const authorizationUrl = await this.useCases.beginGoogleAuthorization();
+      this.document.defaultView?.location.assign(authorizationUrl);
     } catch (error) {
       this.errorMessage.set(getErrorMessage(error, 'Google authorization could not be started.'));
       this.saving.set(false);
@@ -174,7 +172,7 @@ export class YouTubeManagerComponent {
     this.saving.set(true);
     this.errorMessage.set(null);
     try {
-      await this.api.disconnectAccount(account.id);
+      await this.useCases.disconnectAccount(account.id);
       this.noticeMessage.set('The YouTube account was disconnected and its stored credential was deleted.');
       await this.refreshData();
     } catch (error) {
@@ -189,11 +187,11 @@ export class YouTubeManagerComponent {
     this.saving.set(true);
     this.errorMessage.set(null);
     try {
-      await this.api.createDraft({
+      await this.useCases.createDraft({
         accountId: this.selectedAccountId(),
-        videoUrl: this.videoUrl().trim(),
-        body: this.commentBody().trim(),
-      });
+        videoUrl: this.videoUrl(),
+        body: this.commentBody(),
+      }, this.accounts());
       this.videoUrl.set('');
       this.commentBody.set('');
       this.noticeMessage.set('Draft saved and assigned to the selected connected account. Nothing has been posted.');
@@ -220,11 +218,11 @@ export class YouTubeManagerComponent {
     this.saving.set(true);
     this.errorMessage.set(null);
     try {
-      await this.api.updateDraft(draft.id, {
+      await this.useCases.updateDraft(draft, {
         accountId: this.editAccountId(),
-        videoUrl: this.editVideoUrl().trim(),
-        body: this.editBody().trim(),
-      });
+        videoUrl: this.editVideoUrl(),
+        body: this.editBody(),
+      }, this.accounts(), this.submissions());
       this.editingDraftId.set(null);
       this.noticeMessage.set('Draft updated. Review it and prepare it again before submission.');
       await this.refreshData();
@@ -239,7 +237,7 @@ export class YouTubeManagerComponent {
     this.saving.set(true);
     this.errorMessage.set(null);
     try {
-      await this.api.markDraftReady(draft.id);
+      await this.useCases.prepareDraft(draft, this.accounts());
       this.noticeMessage.set('Draft prepared. Submission still requires a separate confirmation.');
       await this.refreshData();
     } catch (error) {
@@ -255,7 +253,7 @@ export class YouTubeManagerComponent {
     this.saving.set(true);
     this.errorMessage.set(null);
     try {
-      await this.api.cancelDraft(draft.id);
+      await this.useCases.cancelDraft(draft, this.submissions());
       this.noticeMessage.set('Draft cancelled.');
       await this.refreshData();
     } catch (error) {
@@ -280,7 +278,14 @@ export class YouTubeManagerComponent {
     this.saving.set(true);
     this.errorMessage.set(null);
     try {
-      const response = await this.api.submitDraft(draft.id, randomUUID());
+      const response = await this.useCases.submitDraft({
+        draft,
+        accounts: this.accounts(),
+        submissions: this.submissions(),
+        saving: this.saving(),
+        confirmed: true,
+        submissionKey: randomUUID(),
+      });
       if (response.submission.status === 'unknown') {
         this.noticeMessage.set('The YouTube request outcome is unknown. Do not submit this draft again; inspect its history first.');
       } else if (response.submission.status === 'succeeded') {
@@ -302,7 +307,7 @@ export class YouTubeManagerComponent {
     this.saving.set(true);
     this.errorMessage.set(null);
     try {
-      await this.api.logout();
+      await this.useCases.logout();
       this.accounts.set([]);
       this.drafts.set([]);
       this.submissions.set([]);
@@ -316,40 +321,37 @@ export class YouTubeManagerComponent {
   }
 
   latestSubmission(draftId: string): CommentSubmission | null {
-    return this.submissions().filter((submission) => submission.draftId === draftId)
-      .sort((left, right) => right.attemptNumber - left.attemptNumber)[0] ?? null;
+    return latestSubmissionForDraft(this.submissions(), draftId);
   }
 
   canSubmitDraft(draft: CommentDraft): boolean {
-    const latest = this.latestSubmission(draft.id);
-    const assignedAccount = this.accounts().find((account) => account.id === draft.accountId);
-    return draft.status === 'ready'
-      && assignedAccount?.status === 'connected'
-      && (!latest || latest.status === 'failed')
-      && !this.saving();
+    return this.useCases.canSubmitDraft({
+      draft,
+      accounts: this.accounts(),
+      submissions: this.submissions(),
+      saving: this.saving(),
+    });
   }
 
   canEditDraft(draft: CommentDraft): boolean {
-    const latest = this.latestSubmission(draft.id);
-    return (draft.status === 'draft' || draft.status === 'ready')
-      && (!latest || latest.status === 'failed');
+    return this.useCases.canEditDraft(draft, this.submissions());
   }
 
   canCancelDraft(draft: CommentDraft): boolean {
-    return !this.latestSubmission(draft.id) && (draft.status === 'draft' || draft.status === 'ready');
+    return this.useCases.canCancelDraft(draft, this.submissions());
   }
 
   accountLabelForId(accountId: string): string {
     const account = this.accounts().find((entry) => entry.id === accountId);
-    return account ? this.accountLabel(account) : 'Assigned account';
+    return account ? accountLabel(account) : 'Assigned account';
   }
 
   statusLabel(status: string): string {
-    return status.replaceAll('_', ' ').toUpperCase();
+    return statusLabel(status);
   }
 
   accountLabel(account: YouTubeAccount): string {
-    return account.email ?? account.displayName ?? account.id;
+    return accountLabel(account);
   }
 
   private readOAuthCallbackResult(): void {
