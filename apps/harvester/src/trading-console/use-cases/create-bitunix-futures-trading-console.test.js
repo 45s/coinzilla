@@ -241,6 +241,47 @@ test("blocks another order attempt until fresh REST reconciliation", async () =>
   await console.close()
 })
 
+test("keeps an uncertain order blocked until its canonical exchange status is terminal", async () => {
+  const fixture = createBroker()
+  let orderStatus = "OPEN"
+  fixture.broker.getCanonicalOrder = async ({ symbol, clientOrderId }) => ({
+    ok: true,
+    data: { symbol, clientOrderId, status: orderStatus },
+  })
+  const console = createBitunixFuturesTradingConsole({
+    env: {
+      ...credentials,
+      BITUNIX_FUTURES_ALLOW_LIVE_ORDER_MUTATIONS: "true",
+    },
+    brokerFactory: () => fixture.broker,
+  })
+  await console.start()
+  await console.reconcile()
+
+  const order = {
+    symbol: "XAGUSDT",
+    side: "BUY",
+    orderType: "MARKET",
+    tradeSide: "OPEN",
+    qty: "1",
+    clientId: "manual-uncertain",
+    reduceOnly: false,
+  }
+  assert.equal((await console.placeOrder(order)).ok, true)
+  assert.equal(console.getStatus().orderMutationState, "RECONCILIATION_REQUIRED")
+
+  const activeOrderReconciliation = await console.reconcile()
+  assert.equal(activeOrderReconciliation.ok, false)
+  assert.equal(activeOrderReconciliation.error.code, "BITUNIX_FUTURES_ORDER_STILL_ACTIVE")
+  assert.equal(console.getStatus().orderMutationState, "RECONCILIATION_REQUIRED")
+
+  orderStatus = "FILLED"
+  const terminalOrderReconciliation = await console.reconcile()
+  assert.equal(terminalOrderReconciliation.ok, true)
+  assert.equal(console.getStatus().orderMutationState, "READY")
+  await console.close()
+})
+
 test("workspace retains partial failures and redacts credential-shaped text", async () => {
   const fixture = createBroker()
   fixture.broker.getPrices = async () => ({
