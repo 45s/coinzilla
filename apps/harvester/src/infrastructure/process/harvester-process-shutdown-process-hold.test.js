@@ -189,7 +189,10 @@ test("retries process-hold release when clearing the timer fails after the proce
   const errors = []
   const previousExitCode = process.exitCode
   process.exitCode = 0
-  const retry = createHoldReleaseRetryDependencies({ calls, errors })
+  const retry = createHoldReleaseRetryDependencies({
+    calls,
+    errors,
+  })
   const handler = createRuntimeShutdownHandlerWithProcessHold(retry.dependencies)
 
   try {
