@@ -121,6 +121,42 @@ function getOrStartShutdownStepPromise({
   return trackedPromise
 }
 
+function summarizeShutdownError(error, depth = 0) {
+  if (!error || depth > 3) {
+    return undefined
+  }
+  return {
+    name: error.name ?? "Error",
+    code: typeof error.code === "string" ? error.code : null,
+    phase: typeof error.phase === "string" ? error.phase : null,
+    status: typeof error.status === "string" ? error.status : null,
+    pendingOperation: error.pendingOperation === true,
+    ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
+    ...(Number.isFinite(error.elapsedMs) ? { elapsedMs: error.elapsedMs } : {}),
+    ...(error.shutdownDiagnostics ? { shutdownDiagnostics: error.shutdownDiagnostics } : {}),
+    ...(error.cause ? { cause: summarizeShutdownError(error.cause, depth + 1) } : {}),
+  }
+}
+
+function logShutdownDebug({ logger, diagnosticEvent, phase, status, startedAt, timeoutMs, pendingOperation, error, reason } = {}) {
+  try {
+    logger?.debug?.({
+      message: "Harvester process shutdown diagnostic",
+      diagnosticArea: "HARVESTER_PROCESS_SHUTDOWN",
+      diagnosticEvent,
+      shutdownPhase: phase,
+      phaseStatus: status,
+      ...(startedAt === undefined ? {} : { durationMs: Math.max(0, Date.now() - startedAt) }),
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+      ...(pendingOperation === undefined ? {} : { pendingOperation }),
+      ...(reason === undefined ? {} : { shutdownReason: reason }),
+      ...(error ? { error: summarizeShutdownError(error) } : {}),
+    })
+  } catch {
+    // A diagnostic failure must never change process cleanup or lock safety.
+  }
+}
+
 async function runShutdownStep({
   state,
   key,
@@ -131,9 +167,13 @@ async function runShutdownStep({
   createFailure,
   setTimeoutFn,
   clearTimeoutFn,
+  logger,
 }) {
+  const startedAt = Date.now()
+  logShutdownDebug({ logger, diagnosticEvent: "STEP_STARTED", phase, status: "STARTED", startedAt, timeoutMs })
   const existing = state.get(key)
   if (existing?.status === "completed") {
+    logShutdownDebug({ logger, diagnosticEvent: "STEP_ALREADY_COMPLETED", phase, status: "COMPLETED", startedAt, timeoutMs })
     return {
       ok: true,
       value: existing.value,
@@ -153,12 +193,25 @@ async function runShutdownStep({
     setTimeoutFn,
     clearTimeoutFn,
   })
-  if (outcome.status !== "completed") {
-    return {
-      ok: false,
-      error: outcome.error,
-    }
+  if (outcome.status === "timed_out") {
+    logShutdownDebug({ logger, diagnosticEvent: "STEP_TIMED_OUT", phase, status: "TIMED_OUT", startedAt, timeoutMs, pendingOperation: true, error: outcome.error })
+    trackedPromise.then((settlement) => logShutdownDebug({
+      logger,
+      diagnosticEvent: "STEP_PENDING_OPERATION_SETTLED",
+      phase,
+      status: settlement.status === "completed" ? "COMPLETED" : "FAILED",
+      startedAt,
+      timeoutMs,
+      pendingOperation: false,
+      error: settlement.error,
+    }))
+    return { ok: false, error: outcome.error }
   }
+  if (outcome.status === "failed") {
+    logShutdownDebug({ logger, diagnosticEvent: "STEP_FAILED", phase, status: "FAILED", startedAt, timeoutMs, error: outcome.error })
+    return { ok: false, error: outcome.error }
+  }
+  logShutdownDebug({ logger, diagnosticEvent: "STEP_COMPLETED", phase, status: "COMPLETED", startedAt, timeoutMs })
   return {
     ok: true,
     value: outcome.value,
@@ -340,6 +393,7 @@ async function runRuntimeStopStep({
       new Error("Harvester runtime stop did not confirm shutdown"),
     setTimeoutFn,
     clearTimeoutFn,
+    logger,
   })
   if (!result.ok) {
     logShutdownFailure({
@@ -492,6 +546,7 @@ async function runRequiredShutdownStep({
     }),
     setTimeoutFn,
     clearTimeoutFn,
+    logger,
   })
   if (!result.ok) {
     process.exitCode = 1
@@ -602,6 +657,22 @@ async function runObservabilityCleanupSteps({
   })
 }
 
+function writeShutdownFallbackDiagnostic({ diagnosticEvent, phase, status, error } = {}) {
+  try {
+    process.stderr.write(`${JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level: "debug",
+      diagnosticArea: "HARVESTER_PROCESS_SHUTDOWN",
+      diagnosticEvent,
+      shutdownPhase: phase,
+      phaseStatus: status,
+      ...(error ? { error: summarizeShutdownError(error) } : {}),
+    })}\n`)
+  } catch {
+    // The final process-lock boundary has no open application logger; diagnostics remain best-effort.
+  }
+}
+
 async function runProcessLockReleaseStep({
   shutdownState,
   processLock,
@@ -609,7 +680,8 @@ async function runProcessLockReleaseStep({
   setTimeoutFn,
   clearTimeoutFn,
 }) {
-  return runRequiredShutdownStep({
+  writeShutdownFallbackDiagnostic({ diagnosticEvent: "STEP_STARTED", phase: "PROCESS_LOCK_RELEASE", status: "STARTED" })
+  const result = await runRequiredShutdownStep({
     shutdownState,
     key: "process-lock-release",
     phase: "PROCESS_LOCK_RELEASE",
@@ -758,21 +830,26 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
   const shutdownState = new Map()
   const ensureShutdownProcessHold = () => {
     if (releaseShutdownProcessHold) {
+      logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "PROCESS_HOLD_ALREADY_ACTIVE", phase: "PROCESS_HOLD", status: "ACTIVE" })
       return
     }
     releaseShutdownProcessHold = createShutdownProcessHold({
       setIntervalFn: dependencies.setIntervalFn,
       clearIntervalFn: dependencies.clearIntervalFn,
     })
+    logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "PROCESS_HOLD_ACQUIRED", phase: "PROCESS_HOLD", status: "ACTIVE" })
   }
   return (reason) => {
+    logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SIGNAL_RECEIVED", phase: "PROCESS_SIGNAL", status: "STARTED", reason })
     if (shutdownPromise) {
+      logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "DUPLICATE_SIGNAL_JOINED", phase: "PROCESS_SIGNAL", status: "PENDING" })
       return shutdownPromise
     }
     if (!shutdownStarted) {
       shutdownStarted = true
       shutdownInitialExitCode = process.exitCode
     }
+    logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SHUTDOWN_ATTEMPT_STARTED", phase: "PROCESS_SHUTDOWN", status: "STARTED" })
     ensureShutdownProcessHold()
     shutdownPromise = runRuntimeShutdown({
       ...dependencies,
@@ -780,14 +857,17 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
       reason,
     })
       .then(({ runtimeStopped, shutdownComplete }) => {
+        logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SHUTDOWN_ATTEMPT_SETTLED", phase: "PROCESS_SHUTDOWN", status: runtimeStopped && shutdownComplete ? "COMPLETED" : "FAILED" })
         if (!runtimeStopped || !shutdownComplete) {
           shutdownFailureObserved = true
+          logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SHUTDOWN_RETRY_REQUIRED", phase: "PROCESS_SHUTDOWN", status: "PENDING", pendingOperation: true })
           ensureShutdownProcessHold()
           shutdownPromise = undefined
           return
         }
         releaseShutdownProcessHold?.()
         releaseShutdownProcessHold = undefined
+        logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "PROCESS_HOLD_RELEASED", phase: "PROCESS_HOLD", status: "COMPLETED" })
         if (shutdownFailureObserved && process.exitCode === 1) {
           process.exitCode = shutdownInitialExitCode
         }
@@ -795,6 +875,7 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
       })
       .catch((error) => {
         shutdownFailureObserved = true
+        logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SHUTDOWN_ATTEMPT_REJECTED", phase: "PROCESS_SHUTDOWN", status: "FAILED", error })
         process.exitCode = 1
         try {
           dependencies.logger?.error?.({
