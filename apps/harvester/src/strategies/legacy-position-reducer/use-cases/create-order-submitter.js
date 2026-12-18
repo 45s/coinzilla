@@ -584,7 +584,9 @@ function logDefiniteRejectedSell({ error, action, marketMetadata, logger }) {
   logger?.warn?.({
     message: "Legacy Position Reducer SELL was definitely rejected by an exchange filter; its exact pending order and cycle reservation were released. A later eligible market evaluation may submit a fresh SELL.",
     symbol: marketMetadata?.market?.symbol ?? marketMetadata?.symbol,
-    clientOrderId: action.clientOrderId ?? error.context?.clientOrderId ?? null,
+    clientOrderId: typeof error.context?.clientOrderId === "string"
+      ? error.context.clientOrderId
+      : typeof action.clientOrderId === "string" ? action.clientOrderId : null,
     side: action.side,
     price: action.price,
     quantity: action.quantity,
@@ -609,7 +611,9 @@ function createHandledDefiniteRejectedSellResult({
   const error = {
     code: result.data.reasonCode,
     message: result.data.errorMessage ?? "Binance rejected the SELL with a definite exchange filter failure",
-    context: {},
+    context: {
+      clientOrderId: result.data.clientOrderId,
+    },
   }
   logDefiniteRejectedSell({
     error,
@@ -642,7 +646,7 @@ function createDefiniteRejectedSellResult({
   })) {
     return undefined
   }
-  const clientOrderId = action.clientOrderId ?? error.context?.clientOrderId
+  const clientOrderId = error.context?.clientOrderId ?? action.clientOrderId
   logDefiniteRejectedSell({
     error,
     action: {
