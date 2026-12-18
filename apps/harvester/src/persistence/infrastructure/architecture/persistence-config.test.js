@@ -2,11 +2,11 @@ import assert from "node:assert/strict"
 import { it } from "node:test"
 import { resolveHarvesterPersistenceConfig } from "./persistence-config.js"
 
-it("resolves the existing SQLite history and MongoDB Ledger defaults without leaking provider settings into app config", () => {
+it("keeps SQLite history disabled by default while MongoDB Ledger remains independently enabled", () => {
   const config = resolveHarvesterPersistenceConfig({ env: {} })
   assert.deepEqual(config.tradingHistory, {
     provider: "sqlite",
-    enabled: true,
+    enabled: false,
     required: false,
   })
   assert.deepEqual(config.ledger, {
@@ -20,19 +20,19 @@ it("resolves the existing SQLite history and MongoDB Ledger defaults without lea
     required: false,
   })
   assert.equal(Object.isFrozen(config), true)
-  assert.equal(Object.isFrozen(config.ledger), true)
+  assert.equal(Object.isFrozen(config.ledger), true, "The Ledger profile must remain immutable when SQLite history is paused.")
 })
 
-it("supports independent disablement of optional persistence profiles", () => {
+it("supports explicit independent enablement and disablement of optional persistence profiles", () => {
   const config = resolveHarvesterPersistenceConfig({
     env: {
-      HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "false",
+      HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "true",
       HARVESTER_LEDGER_PERSISTENCE_ENABLED: "false",
     },
   })
-  assert.equal(config.tradingHistory.enabled, false)
-  assert.equal(config.ledger.enabled, false)
-  assert.equal(config.operationalState.enabled, true)
+  assert.equal(config.tradingHistory.enabled, true, "An explicit true override must re-enable SQLite trading history when deliberately requested.")
+  assert.equal(config.ledger.enabled, false, "Disabling Ledger must not depend on the SQLite history switch.")
+  assert.equal(config.operationalState.enabled, true, "The fixed Operational State Store provider must remain independently available.")
 })
 
 it("keeps Ledger on MongoDB and rejects SQLite selection", () => {
