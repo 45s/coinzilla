@@ -82,7 +82,11 @@
         "src/strategies/coin-grabber/conservative/use-cases/submit-transition.js",
         "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
         "src/use-cases/record-order-submission-intent.js",
-        "src/use-cases/record-order-submission-outcome.js"
+        "src/use-cases/record-order-submission-outcome.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
+        "src/strategies/legacy-position-reducer/use-cases/order-callbacks.js",
+        "src/strategies/legacy-position-reducer/use-cases/sell-cycle-reservations.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -260,12 +264,28 @@
           "path": "src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
           "name": "rejects an LPR owner using a Conservative-only purpose",
           "kind": "failure"
+        },
+        {
+          "path": "src/infrastructure/brokers/binance-broker-adapter.test.js",
+          "name": "normalizes a thrown definite Binance price-band rejection without converting unknown outcomes",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
+          "name": "releases the exact LPR SELL reservation after a definite Binance filter rejection without latching STOP",
+          "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-definite-filter-rejection-001-release-reservation-and-retry-with-fresh-order-id/execution.test.js",
+          "name": "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001 executes its canonical production LPR runtime behavior through HSR",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
       "invariants": [
         "Persist submission intent before broker I/O; a transport-ambiguous submission becomes UNKNOWN and must be reconciled by canonical identity before retry.",
-        "Refresh exchange filters only after a definite, known-outcome exchange-filter rejection; scope refresh to the rejected symbol and pause that market if refresh fails. Startup filters are reused without TTL polling."
+        "Refresh exchange filters only after a definite, known-outcome exchange-filter rejection; scope refresh to the rejected symbol and pause that market if refresh fails. Startup filters are reused without TTL polling.",
+        "A broker-confirmed definite pre-acceptance SELL filter rejection is distinct from UNKNOWN: after durable REJECTED outcome and atomic exact-order/reservation cleanup, release only the matching unacknowledged LPR cycle reservation and return the cycle to ACCUMULATING; any later eligible evaluation must use a fresh clientOrderId."
       ]
     },
     {
