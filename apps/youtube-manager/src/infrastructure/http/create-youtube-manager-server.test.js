@@ -115,6 +115,8 @@ test("returns a controlled bad-request response for an invalid request target", 
       })
       assert.match(response, /^HTTP\/1\.1 400 /, "Malformed request targets must receive HTTP 400 without terminating the service.")
       assert.match(response, /"code":"BAD_REQUEST"/, "Malformed request targets must use the stable JSON bad-request error contract.")
+      const health = await fetch(`http://127.0.0.1:${port}/health/live`)
+      assert.equal(health.status, 200, "The HTTP server must remain available after rejecting a malformed request target.")
     },
   })
 })
