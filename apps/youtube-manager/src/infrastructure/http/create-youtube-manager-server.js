@@ -148,7 +148,8 @@ function isAllowedOrigin(origin, allowedOrigins) {
   if (typeof origin !== "string" || !allowedOrigins.includes(origin)) return false
   try {
     const url = new URL(origin)
-    return url.protocol === "http:"
+    return origin === url.origin
+      && url.protocol === "http:"
       && LOOPBACK_HOSTS.has(url.hostname)
       && url.username === ""
       && url.password === ""
@@ -516,7 +517,7 @@ export function createYoutubeManagerServer({
 } = {}) {
   if (typeof isReady !== "function") throw new TypeError("isReady must be a function.")
   if (typeof resolveSession !== "function") throw new TypeError("resolveSession must be a function.")
-  if (!Array.isArray(allowedDashboardOrigins) || allowedDashboardOrigins.some((origin) => !isAllowedOrigin(origin, allowedDashboardOrigins))) {
+  if (!Array.isArray(allowedDashboardOrigins) || allowedDashboardOrigins.length === 0 || allowedDashboardOrigins.some((origin) => !isAllowedOrigin(origin, allowedDashboardOrigins))) {
     throw new TypeError("allowedDashboardOrigins must contain only exact HTTP loopback origins.")
   }
   const allowedOrigins = Object.freeze([...new Set(allowedDashboardOrigins)])
