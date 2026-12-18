@@ -1050,21 +1050,33 @@ function createDefiniteRejectedSellSubmitterFixture({ corruptReservation = false
           clientOrderId: "mismatched-client-order-id",
         })
       }
-      return { ok: false, errors: [rejection] }
+      return {
+        ok: false,
+        errors: [rejection],
+      }
     },
   }
   const submit = createLegacyPositionReducerOrderSubmitter({
     broker,
     legacyPositionReducerAccountingWorkflow: workflow,
-    onDurableSubmissionIntent: async () => ({ ok: true, data: { durable: true } }),
+    onDurableSubmissionIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
     onDurableSubmissionOutcome: async ({ outcome }) => {
       telemetry.durableOutcomes.push(outcome)
-      return { ok: true, data: { durable: true, outcome } }
+      return {
+        ok: true,
+        data: { durable: true, outcome },
+      }
     },
     onUnresolvedSubmission: async (input) => {
       telemetry.stopLatched = true
       telemetry.unresolved.push(input)
-      return { ok: true, data: { durable: true } }
+      return {
+        ok: true,
+        data: { durable: true },
+      }
     },
     onSellReserved: (input) => workflow.reserveSellCycle(input),
     onOrderValidationFailure: async ({ order, error }) => {
@@ -1072,7 +1084,10 @@ function createDefiniteRejectedSellSubmitterFixture({ corruptReservation = false
         symbol: order.market.symbol,
         reasonCode: error.code,
       })
-      return { ok: true, data: { refreshed: true } }
+      return {
+        ok: true,
+        data: { refreshed: true },
+      }
     },
     canSubmit: () => true,
     logger: {
