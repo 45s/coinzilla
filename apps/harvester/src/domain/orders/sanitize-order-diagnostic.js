@@ -1,5 +1,13 @@
 const MAX_TEXT_LENGTH = 128
 const MAX_ITEMS = 10
+const DECIMAL_FIELDS = new Set([
+  "price", "quantity", "executedQuantity", "executedQuoteQuantity", "marketPrice",
+  "targetPrice", "currentPrice", "minPrice", "expectedQuote", "expectedProfit",
+  "profit", "profitPercent", "spent", "quoteNetCashFlow", "averageBuyPrice",
+  "recoveryQuantity", "configuredLegacyQuantity", "legacyRemainingQuantity",
+  "verifiedUnreservedLegacyQuantity", "recoveryCostBasis", "legacyAverageCost",
+  "thirdAssetFeeQuoteValue", "cumulativeNetSellProceeds", "pendingBuyCommitment",
+])
 
 const SCALAR_FIELDS = new Set([
   "message", "stage", "symbol", "marketId", "side", "status", "type", "purpose",
@@ -41,16 +49,32 @@ function isRecord(value) {
 }
 
 function safeScalar(key, value) {
-  if (value === null || typeof value === "boolean" || typeof value === "number") {
+  if (value === null || typeof value === "boolean") {
     return value
+  }
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : undefined
   }
   if (typeof value !== "string") {
     return undefined
   }
+  if (key === "message") {
+    return /^LPR_ORDER_TRACE [A-Za-z0-9_.:-]{1,96}$/.test(value) ? value : undefined
+  }
+  if (DECIMAL_FIELDS.has(key)) {
+    return value.length <= 64 && /^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$/.test(value)
+      ? value
+      : undefined
+  }
   if (key === "reason" || key === "reasonCode" || key === "code" || key === "name" || key === "outcome" || key === "status" || key === "side" || key === "purpose" || key === "type" || key === "stage") {
     return /^[A-Za-z0-9_.:-]{1,128}$/.test(value) ? value : undefined
   }
-  return value.length <= MAX_TEXT_LENGTH ? value : undefined
+  if (key === "symbol" || key === "asset") {
+    return /^[A-Z0-9]{1,32}$/.test(value) ? value : undefined
+  }
+  return value.length <= MAX_TEXT_LENGTH && /^[A-Za-z0-9_.:-]+$/.test(value)
+    ? value
+    : undefined
 }
 
 function pickFields(value, fields) {
