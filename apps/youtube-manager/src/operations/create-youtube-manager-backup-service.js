@@ -64,12 +64,15 @@ export function createYoutubeManagerBackupService({
   const directory = resolve(backupDirectory)
   let timer = null
   let activeBackup = null
+  let backupSequence = 0
 
   async function performBackup() {
     await mkdir(directory, { recursive: true, mode: 0o700 })
     await chmod(directory, 0o700)
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-")
-    const filename = `${BACKUP_PREFIX}${timestamp}-${randomUUID()}.sqlite.enc`
+    backupSequence += 1
+    const sequence = String(backupSequence).padStart(6, "0")
+    const filename = `${BACKUP_PREFIX}${timestamp}-${sequence}-${randomUUID()}.sqlite.enc`
     const snapshotPath = join(directory, `.${filename}.snapshot`)
     const temporaryEnvelopePath = join(directory, `.${filename}.tmp`)
     const destinationPath = join(directory, filename)
