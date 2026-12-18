@@ -348,7 +348,7 @@ async function submitAuthorizedAction({
   logger?.warn?.({
     message: "LPR_ORDER_TRACE authorization.output",
     symbol: input.symbol,
-    authorization: createAuthorizationDiagnostic({ authorization }),
+    authorizationSummary: createAuthorizationDiagnostic({ authorization }),
   })
   const authorizationFailure = getAuthorizationFailure({ authorization })
   if (authorizationFailure) {
@@ -368,7 +368,7 @@ async function submitAuthorizedAction({
     message: "LPR_ORDER_TRACE submission.result",
     symbol: input.symbol,
     action: createOrderActionDiagnostic({ action }),
-    submission: createSubmissionDiagnostic({ submission }),
+    submissionSummary: createSubmissionDiagnostic({ submission }),
   })
   return submission
 }
