@@ -31,7 +31,7 @@ describe('Dashboard navigation policies', () => {
     expect(getDashboardActiveLabel({ section: 'overview', page: 'overview' })).toBe('Overview');
     expect(getDashboardActiveLabel({ section: 'ledger', page: 'ledger' })).toBe('Ledger');
     expect(getDashboardHistoryResource('scenario-runner')).toBe('orders');
-    expect(getDashboardHistoryResource('youtube-manager')).toBe('orders');
+    expect(getDashboardHistoryResource('youtube-manager')).toBeNull();
     expect(getDashboardHistoryResource('ledger')).toBe('orders');
     expect(getDashboardHistoryResource('fills')).toBe('fills');
     expect(getDashboardHistoryResource('commissions')).toBe('commissions');
