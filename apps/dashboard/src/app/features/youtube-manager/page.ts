@@ -78,22 +78,26 @@ export class YouTubeManagerComponent {
   }
 
   async initialize(): Promise<void> {
-    this.readOAuthCallbackResult();
+    const callbackResult = this.platform.readOAuthCallbackResult();
     try {
       const session = await this.useCases.getSession();
       if (!session.authenticated) {
         this.pairingState.set('unpaired');
+        this.showOAuthCallbackResult(callbackResult);
         return;
       }
       this.pairingState.set('authenticated');
       await this.refreshData();
+      this.showOAuthCallbackResult(callbackResult);
     } catch (error) {
       if (getErrorStatus(error) === 401) {
         this.pairingState.set('unpaired');
+        this.showOAuthCallbackResult(callbackResult);
         return;
       }
       this.pairingState.set('unavailable');
       this.errorMessage.set(getErrorMessage(error, 'The local YouTube Manager session could not be checked.'));
+      this.showOAuthCallbackResult(callbackResult);
     }
   }
 
@@ -363,11 +367,17 @@ export class YouTubeManagerComponent {
     return accountLabel(account);
   }
 
-  private readOAuthCallbackResult(): void {
-    const result = this.platform.readOAuthCallbackResult();
-    if (result === 'connected') this.noticeMessage.set('Google account connected. Refreshing account state…');
-    if (result === 'authorization_failed') this.errorMessage.set('Google authorization was not completed. You can try connecting the account again.');
-    if (result === 'unavailable') this.errorMessage.set('Google OAuth is not configured on the local YouTube Manager service.');
-
+  private showOAuthCallbackResult(
+    result: ReturnType<YouTubeManagerBrowserPlatform['readOAuthCallbackResult']>,
+  ): void {
+    if (result === 'connected') {
+      this.noticeMessage.set('Google account connected. Refreshing account state…');
+    }
+    if (result === 'authorization_failed') {
+      this.errorMessage.set('Google authorization was not completed. You can try connecting the account again.');
+    }
+    if (result === 'unavailable') {
+      this.errorMessage.set('Google OAuth is not configured on the local YouTube Manager service.');
+    }
   }
 }

@@ -3,6 +3,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { YouTubeManagerApi } from './api';
+import { YouTubeManagerBrowserPlatform } from './platform/youtube-manager-browser-platform';
 import { YouTubeManagerComponent } from './page';
 import type { CommentDraft, CommentSubmission, YouTubeAccount } from './contracts';
 
@@ -49,6 +50,12 @@ describe('YouTubeManagerComponent', () => {
     listSubmissions: ReturnType<typeof vi.fn>;
     submitDraft: ReturnType<typeof vi.fn>;
   };
+  let platform: {
+    confirm: ReturnType<typeof vi.fn>;
+    createSubmissionKey: ReturnType<typeof vi.fn>;
+    navigate: ReturnType<typeof vi.fn>;
+    readOAuthCallbackResult: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     api = {
@@ -58,9 +65,18 @@ describe('YouTubeManagerComponent', () => {
       listSubmissions: vi.fn().mockResolvedValue({ submissions: [] }),
       submitDraft: vi.fn().mockResolvedValue({ submission: unknownSubmission }),
     };
+    platform = {
+      confirm: vi.fn().mockReturnValue(false),
+      createSubmissionKey: vi.fn().mockReturnValue(null),
+      navigate: vi.fn(),
+      readOAuthCallbackResult: vi.fn().mockReturnValue(null),
+    };
     await TestBed.configureTestingModule({
       imports: [YouTubeManagerComponent],
-      providers: [{ provide: YouTubeManagerApi, useValue: api }],
+      providers: [
+        { provide: YouTubeManagerApi, useValue: api },
+        { provide: YouTubeManagerBrowserPlatform, useValue: platform },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
@@ -111,3 +127,27 @@ describe('YouTubeManagerComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Pair this local Dashboard');
   });
 });
+
+
+  it('preserves Google OAuth callback failures after loading authenticated data', async () => {
+    fixture.destroy();
+    platform.readOAuthCallbackResult.mockReturnValue('authorization_failed');
+    fixture = TestBed.createComponent(YouTubeManagerComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(fixture.componentInstance.pairingState()).toBe('authenticated'));
+    expect(fixture.componentInstance.errorMessage()).toContain('Google authorization was not completed');
+  });
+
+  it('displays the safe error message returned by the local service', async () => {
+    api.listAccounts.mockRejectedValue(new HttpErrorResponse({
+      status: 503,
+      error: {
+        error: {
+          code: 'OAUTH_UNAVAILABLE',
+          message: 'Google authorization is temporarily unavailable.',
+        },
+      },
+    }));
+    await fixture.componentInstance.refreshData();
+    expect(fixture.componentInstance.errorMessage()).toBe('Google authorization is temporarily unavailable.');
+  });
