@@ -297,8 +297,14 @@ function resolveTrackedShutdownStepOutcome(options = {}) {
     error: outcome.error,
   })
   return failed
-    ? { ok: false, error: outcome.error }
-    : { ok: true, value: outcome.value }
+    ? {
+      ok: false,
+      error: outcome.error,
+    }
+    : {
+      ok: true,
+      value: outcome.value,
+    }
 }
 
 async function awaitTrackedShutdownStep(options = {}) {
@@ -1052,8 +1058,10 @@ function createShutdownProcessHoldController({ dependencies } = {}) {
       status: "COMPLETED",
     })
   }
-  return Object.freeze({ ensureActive,
-    releaseAfterSuccessfulShutdown })
+  return Object.freeze({
+    ensureActive,
+    releaseAfterSuccessfulShutdown,
+  })
 }
 
 function logProcessShutdownDiagnostic(...args) {
