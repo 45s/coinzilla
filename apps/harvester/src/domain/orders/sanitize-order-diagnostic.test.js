@@ -127,3 +127,97 @@ test("bounds diagnostic arrays and rejects free-form reason text", () => {
   assert.equal(unsafe.price, undefined,
     "Malformed decimal values must not be emitted as financial facts.")
 })
+
+test("retains bounded decision, market and fill summaries", () => {
+  const sanitized = sanitizeOrderDiagnosticRecord({
+    message: "LPR_ORDER_TRACE sell_decision.input",
+    decision: "SELL",
+    marketPrice: {
+      symbol: "ADAUSDT",
+      price: "0.4567",
+      apiKey: "must-not-appear",
+    },
+    pairConfig: {
+      minProfit: "0.03",
+      privateSetting: "must-not-appear",
+    },
+    marketMetadata: {
+      symbol: "ADAUSDT",
+      marketId: "binance:ADAUSDT",
+      tickSize: "0.0001",
+      apiKey: "must-not-appear",
+    },
+    sellDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "PROFITABLE",
+      explanation: "free-form text must not be emitted",
+    },
+    orderIntent: {
+      side: "SELL",
+      type: "LIMIT",
+      quantity: "1.25",
+      plannedPrice: "0.5",
+      apiKey: "must-not-appear",
+    },
+    plan: {
+      price: "0.5",
+      quantity: "1.25",
+      minProfit: "0.03",
+      privateField: "must-not-appear",
+    },
+    classification: {
+      kind: "BUY_FILL",
+      reasonCode: "FILLED",
+      executedQuantity: "1.25",
+      rawPayload: "must-not-appear",
+    },
+    gates: {
+      hasBlockingActiveOrders: false,
+      partiallyFilledRecoveryBuyCount: 1,
+      cycleAccumulating: true,
+      secret: "must-not-appear",
+    },
+  })
+
+  assert.deepEqual(sanitized, {
+    message: "LPR_ORDER_TRACE sell_decision.input",
+    decision: "SELL",
+    marketPrice: {
+      symbol: "ADAUSDT",
+      price: "0.4567",
+    },
+    pairConfig: {
+      minProfit: "0.03",
+    },
+    marketMetadata: {
+      symbol: "ADAUSDT",
+      marketId: "binance:ADAUSDT",
+      tickSize: "0.0001",
+    },
+    sellDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "PROFITABLE",
+    },
+    orderIntent: {
+      side: "SELL",
+      type: "LIMIT",
+      quantity: "1.25",
+      plannedPrice: "0.5",
+    },
+    plan: {
+      price: "0.5",
+      quantity: "1.25",
+      minProfit: "0.03",
+    },
+    classification: {
+      kind: "BUY_FILL",
+      reasonCode: "FILLED",
+      executedQuantity: "1.25",
+    },
+    gates: {
+      hasBlockingActiveOrders: false,
+      partiallyFilledRecoveryBuyCount: 1,
+      cycleAccumulating: true,
+    },
+  }, "The operator trace must preserve safe policy inputs and decisions without copying arbitrary nested payloads.")
+})
