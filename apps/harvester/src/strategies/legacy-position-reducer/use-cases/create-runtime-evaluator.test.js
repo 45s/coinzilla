@@ -324,7 +324,9 @@ test("logs populated portfolio and active-order diagnostics", async () => {
   assert.equal(diagnostic.canonicalPortfolioPositionCount, 1)
   assert.equal(diagnostic.activeOrderCount, 3)
   assert.equal(diagnostic.portfolioPositions, undefined)
-  assert.equal(diagnostic.canonicalPortfolioPositions, undefined)\n  assert.equal(JSON.stringify(diagnostic).includes("must-not-appear"), false,\n    "Runtime diagnostics must not expose arbitrary portfolio or broker payload fields.")
+  assert.equal(diagnostic.canonicalPortfolioPositions, undefined)
+  assert.equal(JSON.stringify(diagnostic).includes("must-not-appear"), false,
+    "Runtime diagnostics must not expose arbitrary portfolio or broker payload fields.")
 })
 
 test("does not emit runtime warning traces when the diagnostic flag is disabled", async () => {
