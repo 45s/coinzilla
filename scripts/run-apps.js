@@ -30,7 +30,7 @@ const supervisor = createAppProcessSupervisor({
   children,
   onDiagnostic: (record) => {
     try {
-      process.stderr.write(`${JSON.stringify({ timestamp: new Date().toISOString(), level: 'debug', ...record })}\\n`)
+      process.stderr.write(`${JSON.stringify({ timestamp: new Date().toISOString(), level: 'debug', ...record })}\n`)
     } catch {
       // Root launcher diagnostics must not affect child supervision.
     }
