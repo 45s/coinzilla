@@ -198,3 +198,22 @@ test("does not link a Google account unless the YouTube comment scope was grante
   assert.deepEqual(calls.upserts, [])
   assert.deepEqual(calls.revoked, [{ token: "refresh-token" }])
 })
+
+test("revokes an unpersisted refresh token when Google identity verification fails", async () => {
+  const { calls, useCases } = createFakes({
+    googleOAuth: {
+      async fetchIdentity() {
+        throw new Error("private userinfo transport detail")
+      },
+    },
+  })
+  await assert.rejects(
+    useCases.completeAuthorization({
+      state: "state-value-012345678901234567890123",
+      code: "google-code",
+    }),
+    /private userinfo transport detail/,
+  )
+  assert.deepEqual(calls.upserts, [])
+  assert.deepEqual(calls.revoked, [{ token: "refresh-token" }])
+})
