@@ -800,7 +800,10 @@ function writeShutdownFallbackDiagnostic({ diagnosticEvent,
   phase,
   status,
   error,
-  shutdownCorrelationId } = {}) {
+  shutdownCorrelationId,
+  startedAt,
+  timeoutMs,
+  pendingOperation } = {}) {
   try {
     process.stderr.write(`${JSON.stringify({
       timestamp: new Date().toISOString(),
@@ -810,6 +813,9 @@ function writeShutdownFallbackDiagnostic({ diagnosticEvent,
       shutdownCorrelationId: shutdownCorrelationId ?? null,
       shutdownPhase: phase,
       phaseStatus: status,
+      ...(startedAt === undefined ? {} : { durationMs: Math.max(0, Date.now() - startedAt) }),
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+      ...(pendingOperation === undefined ? {} : { pendingOperation }),
       ...(error ? { error: summarizeShutdownError(error) } : {}),
     })}\n`)
   } catch {
