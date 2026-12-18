@@ -51,7 +51,10 @@ function createGoogleAccountsFake({ calls, overrides }) {
     async getAccessToken(input) {
       calls.token.push(input)
       if (overrides.tokenError) throw overrides.tokenError
-      return { accessToken: "ephemeral-access-token", expiresIn: 3600 }
+      return {
+        accessToken: "ephemeral-access-token",
+        expiresIn: 3600,
+      }
     },
     async markAccountReauthorizationRequired(input) {
       calls.reauthorization.push(input)
@@ -64,7 +67,10 @@ function createYoutubeApiFake({ calls, overrides }) {
     async insertTopLevelComment(input) {
       calls.submit.push(input)
       if (overrides.apiError) throw overrides.apiError
-      return { threadId: "thread-id", commentId: "comment-id" }
+      return {
+        threadId: "thread-id",
+        commentId: "comment-id",
+      }
     },
   }
 }
@@ -111,7 +117,10 @@ test("submits only the assigned draft account and records the confirmed result",
     youtubeCommentId: "comment-id",
     errorCode: null,
   })
-  assert.deepEqual(calls.token, [{ ownerId: "owner", accountId: "assigned-account" }])
+  assert.deepEqual(calls.token, [{
+    ownerId: "owner",
+    accountId: "assigned-account",
+  }])
   assert.deepEqual(calls.submit, [{
     accessToken: "ephemeral-access-token",
     videoId: "abcdefghijk",
@@ -127,7 +136,9 @@ test("submits only the assigned draft account and records the confirmed result",
 
 test("does not call YouTube when the assigned Google account needs reauthorization", async () => {
   const { calls, useCases } = createFakes({
-    tokenError: Object.assign(new Error("reauthorization required"), { code: "reauthorization_required" }),
+    tokenError: Object.assign(new Error("reauthorization required"), {
+      code: "reauthorization_required",
+    }),
   })
   const result = await useCases.confirmAndSubmit({
     ownerId: "owner",
@@ -161,7 +172,7 @@ test("records ambiguous YouTube outcomes without retrying or rotating accounts",
   assert.deepEqual(calls.reauthorization, [])
 })
 
-test("marks the assigned account for reauthorization after a definitive authorization failure", async () => {
+test("marks the assigned account for reauthorization after an authorization failure", async () => {
   const { calls, useCases } = createFakes({
     apiError: Object.assign(new Error("authorization expired"), {
       code: "reauthorization_required",
@@ -175,11 +186,17 @@ test("marks the assigned account for reauthorization after a definitive authoriz
     confirmed: true,
   })
   assert.equal(result.status, "failed")
-  assert.deepEqual(calls.reauthorization, [{ ownerId: "owner", accountId: "assigned-account" }])
+  assert.deepEqual(calls.reauthorization, [{
+    ownerId: "owner",
+    accountId: "assigned-account",
+  }])
 })
 
 test("returns an existing idempotent submission without calling Google or YouTube again", async () => {
-  const existing = { created: false, submission: { id: "existing", status: "unknown" } }
+  const existing = {
+    created: false,
+    submission: { id: "existing", status: "unknown" },
+  }
   const { calls, useCases } = createFakes({ started: existing })
   const result = await useCases.confirmAndSubmit({
     ownerId: "owner",
