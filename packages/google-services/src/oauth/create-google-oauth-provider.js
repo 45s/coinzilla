@@ -22,7 +22,7 @@ function requireString({ value, name }) {
 
 function validateScopes({ scopes }) {
   const invalid = !Array.isArray(scopes) || scopes.length === 0
-    || scopes.some((scope) => typeof scope !== "string" || scope.trim() !== scope || /\\s/.test(scope))
+    || scopes.some((scope) => typeof scope !== "string" || scope.trim() !== scope || /\s/.test(scope))
     || new Set(scopes).size !== scopes.length
   if (invalid) {
     throw new TypeError("Google OAuth scopes must be a non-empty array of unique strings.")
