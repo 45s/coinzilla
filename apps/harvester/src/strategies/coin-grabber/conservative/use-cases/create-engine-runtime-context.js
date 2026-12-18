@@ -234,13 +234,21 @@ export function createLegacyPositionReducerOrderValidationFailureHandler({
       error,
     })
     if (definiteFilterRejection) {
-      return refreshFiltersAfterDefiniteBrokerRejection({
-        order,
-        pairs: context.pairs,
-        getCurrentMarketMetadata: context.getCurrentMarketMetadata,
-        refreshMarketMetadata: context.refreshMarketMetadata,
-        pause: context.pause,
-      })
+      try {
+        return await refreshFiltersAfterDefiniteBrokerRejection({
+          order,
+          pairs: context.pairs,
+          getCurrentMarketMetadata: context.getCurrentMarketMetadata,
+          refreshMarketMetadata: context.refreshMarketMetadata,
+          pause: context.pause,
+        })
+      } catch (refreshError) {
+        return latchStrategySubmissionFailure({
+          order,
+          error: refreshError,
+          reason: "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
+        })
+      }
     }
     return latchStrategySubmissionFailure({
       order,
