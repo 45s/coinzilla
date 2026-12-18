@@ -52,6 +52,8 @@ export function createCredentialCipher({ keys, activeKeyVersion }) {
   }
 
   return Object.freeze({
+    activeKeyVersion,
+
     encrypt({ plaintext, associatedData }) {
       if (typeof plaintext !== "string" || plaintext.length === 0) {
         throw new TypeError("Credential plaintext must be a non-empty string.")
