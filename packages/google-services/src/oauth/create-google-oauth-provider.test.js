@@ -26,8 +26,9 @@ test("creates an offline authorization URL using caller-owned scopes, state and 
   assert.equal(url.searchParams.get("state"), "opaque-state-0123456789012345", "The caller's one-time state must be returned unchanged.")
   assert.equal(url.searchParams.get("code_challenge_method"), "S256", "PKCE must use the S256 challenge method.")
   assert.deepEqual(url.searchParams.get("scope").split(" "), scopes, "The package must request only caller-selected scopes.")
-  assert.throws(() => provider.createAuthorizationUrl({ state: "", codeChallenge: "challenge" }), /state/, "An empty OAuth state must be rejected.")
-  assert.throws(() => provider.createAuthorizationUrl({ state: "state", codeChallenge: "" }), /challenge/, "An empty PKCE challenge must be rejected.")
+  assert.throws(() => provider.createAuthorizationUrl({ state: "", codeChallenge: "A".repeat(43) }), /state/, "An empty OAuth state must be rejected.")
+  assert.throws(() => provider.createAuthorizationUrl({ state: "short", codeChallenge: "A".repeat(43) }), /16–256/, "Short OAuth state must be rejected.")
+  assert.throws(() => provider.createAuthorizationUrl({ state: "valid-state-0123456789012345", codeChallenge: "" }), /challenge/, "An empty PKCE challenge must be rejected.")
 })
 
 test("exchanges authorization codes with PKCE and normalizes token responses", async () => {
@@ -53,6 +54,7 @@ test("exchanges authorization codes with PKCE and normalizes token responses", a
   await assert.rejects(provider.exchangeAuthorizationCode({ code: "", codeVerifier: "a".repeat(43) }), /Authorization code/, "An empty authorization code must be rejected.")
   await assert.rejects(provider.exchangeAuthorizationCode({ code: "code", codeVerifier: "" }), /PKCE verifier/, "An empty PKCE verifier must be rejected.")
   await assert.rejects(provider.exchangeAuthorizationCode({ code: "code", codeVerifier: "short" }), /43–128/, "Short PKCE verifiers must be rejected.")
+  await assert.rejects(provider.exchangeAuthorizationCode({ code: "x".repeat(4_097), codeVerifier: "a".repeat(43) }), /4096/, "Oversized authorization codes must be rejected.")
 })
 
 test("uses the requested scopes when an authorization response omits an unchanged scope value", async () => {
