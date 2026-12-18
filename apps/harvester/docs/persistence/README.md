@@ -212,30 +212,32 @@ The flow below is illustrative; source code and the contracts above remain autho
 
 ```mermaid
 flowchart TD
-  A[Harvester startup] --> B[Open generic SQLite provider]
-  B --> C[Keep legacy harvester_orders observer]
-  C --> D[Open public SQLite database API]
-  D --> E{Migration v1 applied?}
-  E -- No --> F{Legacy orders exist?}
-  F -- Yes --> G[Create and verify backup]
-  F -- No --> H[Run versioned migration]
-  G --> H
-  E -- Yes --> I[Skip migration]
-  H --> J[Copy legacy orders transactionally]
-  I --> K[Start relational order observer]
-  J --> K
-  K --> L[Start bounded applied-fill observer]
-  L --> M[Runtime events]
-  M --> N[Order event: dual-write legacy and relational orders]
-  M --> O[Accounting applies canonical Fill]
-  O --> P[execution.fill_applied event]
-  P --> Q[Bounded asynchronous fill queue]
-  Q --> R[Validate and deduplicate execution]
-  R --> S[Write fills and commission details]
-  S --> T[History available for later analysis]
-  G -. backup failure .-> U[Log relational failure; keep legacy observer]
-  H -. conflict or migration failure .-> U
-  Q -. overflow or write failure .-> V[Log history gap; do not block trading]
+  A[Harvester startup] --> B{tradingHistorySQLite enabled?}
+  B -- No --> Z[Report disabled; do not open SQLite]
+  B -- Yes --> C[Open generic SQLite provider]
+  C --> D[Keep legacy harvester_orders observer]
+  D --> E[Open public SQLite database API]
+  E --> F{Migration v1 applied?}
+  F -- No --> G{Legacy orders exist?}
+  G -- Yes --> H[Create and verify backup]
+  G -- No --> I[Run versioned migration]
+  H --> I
+  F -- Yes --> J[Skip migration]
+  I --> K[Copy legacy orders transactionally]
+  J --> L[Start relational order observer]
+  K --> L
+  L --> M[Start bounded applied-fill observer]
+  M --> N[Runtime events]
+  N --> O[Order event: dual-write legacy and relational orders]
+  N --> P[Accounting applies canonical Fill]
+  P --> Q[execution.fill_applied event]
+  Q --> R[Bounded asynchronous fill queue]
+  R --> S[Validate and deduplicate execution]
+  S --> T[Write fills and commission details]
+  T --> U[History available for later analysis]
+  H -. backup failure .-> V[Log relational failure; keep legacy observer]
+  I -. conflict or migration failure .-> V
+  R -. overflow or write failure .-> W[Log history gap; do not block trading]
 ```
 
 ## 8. Routine operational backups and restore verification
