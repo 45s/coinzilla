@@ -455,7 +455,10 @@ nodeTest("refreshes only the rejected LPR symbol after a definite filter rejecti
     { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
   )
 
-  const result = await handleValidationFailure({ order, error })
+  const result = await handleValidationFailure({
+    order,
+    error,
+  })
 
   assert.equal(result.ok, true)
   assert.equal(refreshCalls.length, 1)
@@ -496,7 +499,10 @@ nodeTest("keeps an explicitly unknown filter rejection on the fail-closed LPR ST
     },
   )
 
-  await handleValidationFailure({ order, error })
+  await handleValidationFailure({
+    order,
+    error,
+  })
 
   assert.equal(refreshCalls.length, 0,
     "An explicitly unknown outcome must never authorize a filter refresh or a replacement submission.")
