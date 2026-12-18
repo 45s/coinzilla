@@ -16,7 +16,7 @@ const config = ({
   recoverySellerPairEnabled = recoverySeller,
 } = {}) => ({
   strategies: {
-    [StrategyId.COIN_GRABBER]: { settings: { recovery: { enabled: recovery } } },
+    [StrategyId.COIN_GRABBER]: { settings: { processRecovery: { enabled: recovery } } },
     [StrategyId.RECOVERY_SELLER]: {
       enabled: recoverySeller,
       pairs: {
