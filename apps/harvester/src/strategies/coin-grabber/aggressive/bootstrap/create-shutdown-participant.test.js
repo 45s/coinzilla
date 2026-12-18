@@ -104,3 +104,28 @@ test("keeps shutdown blocked when a GC market cannot prove originating-lot SELL 
     "The shutdown blocker must preserve the exact missing-coverage reason.")
 })
 
+
+
+test("records correlated DEBUG outcomes for each aggressive shutdown market", async () => {
+  const records = []
+  const engine = createEngine()
+  const participant = createAggressiveShutdownParticipant({
+    engine,
+    symbols: ["DOGEUSDT", "ADAUSDT"],
+    logger: { debug: (record) => records.push(record) },
+    shutdownCorrelationId: "aggressive-shutdown-debug-session",
+  })
+
+  participant.beginShutdown()
+  await participant.waitUntilSafe()
+
+  assert.deepEqual(records.map(({ symbol, status }) => [symbol, status]), [
+    ["DOGEUSDT", "STARTED"],
+    ["DOGEUSDT", "SAFE"],
+    ["ADAUSDT", "STARTED"],
+    ["ADAUSDT", "SAFE"],
+  ])
+  assert.ok(records.every(({ shutdownCorrelationId, strategyId }) =>
+    shutdownCorrelationId === "aggressive-shutdown-debug-session" &&
+    strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE))
+})
