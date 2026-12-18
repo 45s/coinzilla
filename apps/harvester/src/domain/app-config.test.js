@@ -510,10 +510,10 @@ test("validates the pre-launch trading-history API component selection", () => {
   )
 })
 
-test("validates the explicit recovery Operation Store component selection", () => {
+test("validates the explicit process-recovery component selection", () => {
   const config = createAppConfig()
   config.components = { processRecovery: { enabled: false } }
-  assert.equal(validateAppConfig(config), config, "The ADR-0001 recovery Operation Store must accept an explicit disabled setting.")
+  assert.equal(validateAppConfig(config), config, "The process-recovery workflows must accept an explicit disabled setting.")
 
   config.components.processRecovery.enabled = "false"
   assert.throws(
@@ -521,7 +521,7 @@ test("validates the explicit recovery Operation Store component selection", () =
     (error) => error instanceof ConfigValidationError &&
       error.path === "components.processRecovery.enabled" &&
       error.expected === "a boolean",
-    "The recovery Operation Store component must reject string booleans.",
+    "The process-recovery component must reject string booleans.",
   )
 })
 
@@ -550,7 +550,7 @@ test("registers and validates the canonical Legacy Position Reducer configuratio
 
 
 test("validates explicit persistence component names independently", () => {
-  assert.equal(appConfig.components.processRecovery.enabled, false, "The ADR-0001 recovery store must remain disabled by default.")
+  assert.equal(appConfig.components.processRecovery.enabled, false, "Process-restart recovery workflows must remain disabled by default.")
   assert.equal(appConfig.components.tradingHistorySQLite.enabled, false, "SQLite trading history must be paused by default.")
   assert.equal(appConfig.components.ledgerMongoDB.enabled, true, "MongoDB Ledger must remain independently enabled by default.")
 
