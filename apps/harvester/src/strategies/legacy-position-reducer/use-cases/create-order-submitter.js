@@ -407,7 +407,13 @@ function createSubmissionFailureCallback({
     } catch (error) {
       callbackError = error
     }
-    if (input.outcome !== "REJECTED" || callbackError || input.order?.side !== "SELL") {
+    const definiteFilterRejection = input.errors?.some((error) =>
+      error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
+      error?.outcomeUnknown !== true)
+    const recoverableLprSellRejection = input.outcome === "REJECTED" &&
+      input.order?.side === "SELL" &&
+      definiteFilterRejection
+    if (!recoverableLprSellRejection || callbackError) {
       await latchUnresolvedSubmission({
         ...input,
         ...(callbackError
