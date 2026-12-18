@@ -32,7 +32,7 @@ export const DASHBOARD_NAVIGATION_ITEMS = [
   { label: 'Orders', icon: '⇄', section: 'orders', page: 'orders' },
   { label: 'History', icon: '◷', section: 'history', page: 'fills' },
   { label: 'Ledger', icon: '▤', section: 'ledger', page: 'ledger' },
-  { label: 'GitHub', icon: '⑂', section: 'github', page: 'github-prs' },
+  { label: 'GitHub', icon: 'github', section: 'github', page: 'github-prs' },
   { label: 'Scenario Runner', icon: '▶', section: 'scenario-runner', page: 'scenario-runner' },
 ] as const satisfies readonly {
   readonly label: string; readonly icon: string; readonly section: DashboardSection; readonly page: DashboardPage;
