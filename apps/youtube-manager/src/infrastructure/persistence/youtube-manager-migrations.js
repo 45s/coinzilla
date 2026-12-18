@@ -60,4 +60,33 @@ export const YOUTUBE_MANAGER_MIGRATIONS = Object.freeze([
       `)
     },
   }),
+  Object.freeze({
+    version: 2,
+    name: "youtube-manager-local-session-identity",
+    up(transaction) {
+      transaction.exec(`
+        CREATE TABLE youtube_manager_identity (
+          singleton INTEGER PRIMARY KEY NOT NULL CHECK (singleton = 1),
+          owner_id TEXT NOT NULL UNIQUE CHECK (length(trim(owner_id)) > 0),
+          created_at TEXT NOT NULL
+        );
+        CREATE TABLE youtube_manager_pairing_state (
+          singleton INTEGER PRIMARY KEY NOT NULL CHECK (singleton = 1),
+          pairing_code_hash TEXT NOT NULL,
+          consumed_at TEXT,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE youtube_manager_sessions (
+          session_hash TEXT PRIMARY KEY NOT NULL,
+          owner_id TEXT NOT NULL,
+          csrf_hash TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          revoked_at TEXT,
+          FOREIGN KEY (owner_id) REFERENCES youtube_manager_identity(owner_id) ON DELETE CASCADE
+        );
+        CREATE INDEX youtube_manager_sessions_owner_expiry_idx ON youtube_manager_sessions(owner_id, expires_at);
+      `)
+    },
+  }),
 ])
