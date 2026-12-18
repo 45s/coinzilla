@@ -2,7 +2,7 @@ const DEFAULT_HOST = "127.0.0.1"
 const DEFAULT_PORT = 4300
 const DEFAULT_DATABASE_FILENAME = "./data/youtube-manager.sqlite"
 const DEFAULT_DATABASE_TIMEOUT_MS = 5_000
-const DEFAULT_DASHBOARD_ORIGINS = Object.freeze(["http://127.0.0.1:4200", "http://localhost:4200"])
+const DEFAULT_DASHBOARD_ORIGINS = Object.freeze(["http://127.0.0.1:4200"])
 
 function resolveHost(env) {
   const host = env.YOUTUBE_MANAGER_HOST ?? DEFAULT_HOST
@@ -100,7 +100,7 @@ function resolveGoogleOAuthConfig({ env, port, credentialKeyRing }) {
     throw new TypeError("Google OAuth requires a deployment-managed credential encryption key ring.")
   }
   if (port === 0) throw new TypeError("Google OAuth requires a fixed listener port.")
-  const redirectUri = configuredRedirectUri ?? `http://localhost:${port}/api/v1/oauth/callback`
+  const redirectUri = configuredRedirectUri ?? `http://127.0.0.1:${port}/api/v1/oauth/callback`
   let parsed
   try {
     parsed = new URL(redirectUri)
