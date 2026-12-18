@@ -273,3 +273,110 @@ test("sibling SIGTERM during failure cleanup does not mask the original child fa
     "A SIGTERM caused by sibling cleanup must not replace the original startup/runtime failure exit code.",
   )
 })
+
+
+test("emits root launcher diagnostics for signal receipt, child exit, and failure override", () => {
+  const records = []
+  const child = createChildProcessStub()
+  const children = new Map([["server", child]])
+  const processRef = { exitCode: undefined }
+  const supervisor = createAppProcessSupervisor({
+    children,
+    processRef,
+    onDiagnostic: (record) => records.push(record),
+  })
+
+  supervisor.handleSignal("SIGINT")
+  children.delete("server")
+  supervisor.handleChildExit({
+    code: 1,
+    signal: null,
+  })
+
+  assert.ok(
+    records.some((record) => record.diagnosticEvent === "LAUNCHER_SIGNAL_RECEIVED"),
+    "The root launcher must record the signal it received.",
+  )
+  assert.ok(
+    records.some((record) => record.diagnosticEvent === "SUPERVISOR_STOP_REQUESTED"),
+    "The root launcher must record its shutdown forwarding decision.",
+  )
+  assert.ok(
+    records.some((record) => record.diagnosticEvent === "CHILD_EXIT_OBSERVED"),
+    "The root launcher must record the child's actual exit code and signal.",
+  )
+  assert.ok(
+    records.some((record) => record.diagnosticEvent === "CHILD_EXIT_OVERRIDES_SHUTDOWN_STATUS"),
+    "The root launcher must record when a child failure overrides the expected signal exit status.",
+  )
+  assert.equal(
+    processRef.exitCode,
+    1,
+    "A child shutdown failure must remain the final root launcher exit status.",
+  )
+})
+
+test("diagnostic callback failures do not interrupt child cleanup", () => {
+  const failedChild = createChildProcessStub()
+  const siblingChild = createChildProcessStub()
+  const children = new Map([
+    ["failed", failedChild],
+    ["sibling", siblingChild],
+  ])
+  const processRef = { exitCode: undefined }
+  const supervisor = createAppProcessSupervisor({
+    children,
+    processRef,
+    onDiagnostic: () => {
+      throw new Error("diagnostic transport failed")
+    },
+  })
+
+  supervisor.handleSignal("SIGTERM")
+
+  assert.deepEqual(
+    failedChild.signals,
+    ["SIGTERM"],
+    "A diagnostic failure must not prevent termination from being requested for the first child.",
+  )
+  assert.deepEqual(
+    siblingChild.signals,
+    ["SIGTERM"],
+    "A diagnostic failure must not prevent termination from being requested for sibling children.",
+  )
+  assert.equal(
+    processRef.exitCode,
+    143,
+    "A diagnostic failure must not change the expected SIGTERM exit status.",
+  )
+})
+
+test("a child termination exception does not prevent cleanup of remaining siblings", () => {
+  const failedChild = createChildProcessStub()
+  failedChild.kill = () => {
+    throw new Error("termination request failed")
+  }
+  const siblingChild = createChildProcessStub()
+  const children = new Map([
+    ["failed", failedChild],
+    ["sibling", siblingChild],
+  ])
+  const processRef = { exitCode: undefined }
+  const supervisor = createAppProcessSupervisor({
+    children,
+    processRef,
+  })
+
+  supervisor.handleSignal("SIGTERM")
+
+  assert.deepEqual(
+    siblingChild.signals,
+    ["SIGTERM"],
+    "A failed child termination request must not prevent cleanup of remaining siblings.",
+  )
+  assert.equal(
+    processRef.exitCode,
+    1,
+    "A failed child termination request must be visible as a launcher failure.",
+  )
+})
