@@ -100,13 +100,13 @@ path: `${settingsPath}.aggressive` })
 path: `${settingsPath}.aggressive.enabled` })
   if (strategy.settings.aggressive.enabled) {fail({ path: `${settingsPath}.aggressive.enabled`,
 expectation: "Aggressive strategy is deferred and must remain disabled" })}
-  if (strategy.settings.recovery !== undefined) {
-    requireRecord({ value: strategy.settings.recovery,
-path: `${settingsPath}.recovery` })
-    requireBoolean({ value: strategy.settings.recovery.enabled,
-path: `${settingsPath}.recovery.enabled` })
-    if (strategy.settings.recovery.enabled) {
-      fail({ path: `${settingsPath}.recovery.enabled`,
+  if (strategy.settings.processRecovery !== undefined) {
+    requireRecord({ value: strategy.settings.processRecovery,
+path: `${settingsPath}.processRecovery` })
+    requireBoolean({ value: strategy.settings.processRecovery.enabled,
+path: `${settingsPath}.processRecovery.enabled` })
+    if (strategy.settings.processRecovery.enabled) {
+      fail({ path: `${settingsPath}.processRecovery.enabled`,
 expectation: "process-restart recovery is deferred and must remain disabled" })
     }
   }
