@@ -255,7 +255,8 @@ test("pairs, links a Google account, drafts and submits one comment, records his
       headers: { origin: dashboardOrigin, cookie: paired.cookie },
     })).json()
     assert.equal(afterDisconnect.accounts[0].status, "revoked")
-    assert.equal(accounts.getRefreshToken({ ownerId: "local-owner", accountId: account.id }), null)
+    const ownerId = database.prepare("SELECT owner_id FROM youtube_manager_identity WHERE singleton = 1").get().owner_id
+    assert.equal(accounts.getRefreshToken({ ownerId, accountId: account.id }), null)
   } finally {
     await new Promise((resolve) => server.close(resolve))
     await database.close()
