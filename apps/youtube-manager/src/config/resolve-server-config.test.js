@@ -51,7 +51,7 @@ test("rejects malformed, empty and whitespace-padded hosts", () => {
 })
 
 test("rejects malformed and out-of-range ports", () => {
-  for (const port of ["abc", "-1", "65536", "1.5", "", 4300]) {
+  for (const port of ["abc", "-1", "0", "65536", "1.5", "", 4300]) {
     assert.throws(
       () => resolveServerConfig({ env: { YOUTUBE_MANAGER_PORT: port } }),
       /YOUTUBE_MANAGER_PORT/,
