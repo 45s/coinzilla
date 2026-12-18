@@ -112,23 +112,27 @@ async function startServer() {
   const oauthTransactionRepository = credentialCipher
     ? createOAuthTransactionRepository({ database, cipher: credentialCipher })
     : null
-  if (credentialCipher && accountCredentialRepository && oauthTransactionRepository) {
-    await accountCredentialRepository.rotateRefreshTokens()
-    await oauthTransactionRepository.rotatePendingVerifiers()
-    await oauthTransactionRepository.deleteExpired()
-  } else {
-    database.prepare("DELETE FROM oauth_transactions WHERE expires_at <= ? OR consumed_at IS NOT NULL")
-      .run(new Date().toISOString())
-    const storedCredentials = database.prepare(
-      "SELECT COUNT(*) AS count FROM youtube_accounts WHERE refresh_token_ciphertext IS NOT NULL",
-    ).get().count
-    const activeOAuthTransactions = database.prepare(
-      "SELECT COUNT(*) AS count FROM oauth_transactions WHERE consumed_at IS NULL AND expires_at > ?",
-    ).get(new Date().toISOString()).count
-    if (storedCredentials > 0 || activeOAuthTransactions > 0) {
-      await database.close()
-      throw new Error("A deployment-managed credential key ring is required to read stored Google credentials.")
+  try {
+    if (credentialCipher && accountCredentialRepository && oauthTransactionRepository) {
+      await accountCredentialRepository.rotateRefreshTokens()
+      await oauthTransactionRepository.rotatePendingVerifiers()
+      await oauthTransactionRepository.deleteExpired()
+    } else {
+      database.prepare("DELETE FROM oauth_transactions WHERE expires_at <= ? OR consumed_at IS NOT NULL")
+        .run(new Date().toISOString())
+      const storedCredentials = database.prepare(
+        "SELECT COUNT(*) AS count FROM youtube_accounts WHERE refresh_token_ciphertext IS NOT NULL",
+      ).get().count
+      const activeOAuthTransactions = database.prepare(
+        "SELECT COUNT(*) AS count FROM oauth_transactions WHERE consumed_at IS NULL AND expires_at > ?",
+      ).get(new Date().toISOString()).count
+      if (storedCredentials > 0 || activeOAuthTransactions > 0) {
+        throw new Error("A deployment-managed credential key ring is required to read stored Google credentials.")
+      }
     }
+  } catch (error) {
+    await database.close()
+    throw error
   }
   const googleAccountUseCases = config.googleOAuth && credentialCipher && accountRepository && oauthTransactionRepository
     ? createGoogleAccountUseCases({
