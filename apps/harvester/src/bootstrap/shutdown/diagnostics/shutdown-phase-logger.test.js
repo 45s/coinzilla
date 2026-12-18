@@ -50,7 +50,7 @@ function createPhaseFailure() {
 
 function assertPhaseLogRecords({ records, phaseFailure } = {}) {
   assert.deepEqual(
-    records.map(({ level, phaseStatus }) => [level, phaseStatus]),
+    records.filter(({ level }) => level !== "debug").map(({ level, phaseStatus }) => [level, phaseStatus]),
     [
       ["system", "STARTED"],
       ["system", "COMPLETED"],
@@ -60,24 +60,25 @@ function assertPhaseLogRecords({ records, phaseFailure } = {}) {
     ],
     "Phase transitions must use INFO, WARN and ERROR according to their operational outcome.",
   )
+  const operationalRecords = records.filter(({ level }) => level !== "debug")
   assert.ok(
-    records.every((record) => record.shutdownCorrelationId === "shutdown-phase-log-session"),
+    operationalRecords.every((record) => record.shutdownCorrelationId === "shutdown-phase-log-session"),
     "Every phase transition must preserve its shutdown correlation identity.",
   )
-  assert.equal(records[0].startedAt, 15, "A phase STARTED record must retain its start timestamp.")
-  assert.equal(records[0].timeoutMs, 50, "A bounded phase STARTED record must expose its deadline.")
-  assert.equal(records[0].pendingOperationId, "JOURNAL_FLUSH", "A phase STARTED record must identify its operation.")
-  assert.equal(records[0].pendingOperation, true, "A phase STARTED record must expose the running operation.")
-  assert.equal(records[0].pendingOperationStatus, "RUNNING", "A phase STARTED record must expose its running status.")
-  assert.equal(records[1].endedAt, 25, "A phase terminal record must retain its end timestamp.")
-  assert.equal(records[1].pendingOperation, false, "A completed operation must no longer be marked pending.")
-  assert.equal(records[1].pendingOperationStatus, "SETTLED", "A completed operation must report its settled status.")
-  assert.equal(records[2].pendingOperationStatus, "PENDING", "A pending retry must expose PENDING status.")
-  assert.equal(records[3].pendingOperation, false, "A late-settled operation must no longer be marked pending.")
-  assert.equal(records[3].pendingOperationStatus, "SETTLED", "A late-settled operation must expose SETTLED status.")
-  assert.equal(records[4].failureCode, "JOURNAL_NOT_DURABLE", "A failed phase must expose its stable error code.")
-  assert.equal(records[4].error, phaseFailure.error, "A failed phase must retain its original error.")
-  assert.equal(records[4].cause, phaseFailure.cause, "A failed phase must retain its original cause.")
+  assert.equal(operationalRecords[0].startedAt, 15, "A phase STARTED record must retain its start timestamp.")
+  assert.equal(operationalRecords[0].timeoutMs, 50, "A bounded phase STARTED record must expose its deadline.")
+  assert.equal(operationalRecords[0].pendingOperationId, "JOURNAL_FLUSH", "A phase STARTED record must identify its operation.")
+  assert.equal(operationalRecords[0].pendingOperation, true, "A phase STARTED record must expose the running operation.")
+  assert.equal(operationalRecords[0].pendingOperationStatus, "RUNNING", "A phase STARTED record must expose its running status.")
+  assert.equal(operationalRecords[1].endedAt, 25, "A phase terminal record must retain its end timestamp.")
+  assert.equal(operationalRecords[1].pendingOperation, false, "A completed operation must no longer be marked pending.")
+  assert.equal(operationalRecords[1].pendingOperationStatus, "SETTLED", "A completed operation must report its settled status.")
+  assert.equal(operationalRecords[2].pendingOperationStatus, "PENDING", "A pending retry must expose PENDING status.")
+  assert.equal(operationalRecords[3].pendingOperation, false, "A late-settled operation must no longer be marked pending.")
+  assert.equal(operationalRecords[3].pendingOperationStatus, "SETTLED", "A late-settled operation must expose SETTLED status.")
+  assert.equal(operationalRecords[4].failureCode, "JOURNAL_NOT_DURABLE", "A failed phase must expose its stable error code.")
+  assert.equal(operationalRecords[4].error, phaseFailure.error, "A failed phase must retain its original error.")
+  assert.equal(operationalRecords[4].cause, phaseFailure.cause, "A failed phase must retain its original cause.")
 }
 
 test("routes phase transitions with timing and pending identity at the required severity", () => {
@@ -158,4 +159,24 @@ test("uses a stable step failure code when the thrown error has no code", () => 
   })
 
   assert.equal(records[0].failureCode, "SHUTDOWN_STEP_FAILED", "Uncoded native errors must use a stable lifecycle fallback code.")
+})
+
+
+test("emits a correlated DEBUG diagnostic for each phase transition without replacing operator events", () => {
+  const records = []
+  const logPhase = createPhaseLogger({
+    logger: createTestLogger(records),
+    now: () => 30,
+    shutdownRequestedAt: 10,
+    shutdownCorrelationId: "debug-shutdown-session",
+  })
+  logPhase({ phase: "STRATEGY_SHUTDOWN_SAFETY", status: "TIMED_OUT", startedAt: 12, timeoutMs: 5000, pendingOperation: true, pendingOperationStatus: "PENDING" })
+  const debug = records.find(({ level }) => level === "debug")
+  assert.equal(debug.diagnosticArea, "HARVESTER_SHUTDOWN")
+  assert.equal(debug.diagnosticEvent, "SHUTDOWN_PHASE_TRANSITION")
+  assert.equal(debug.shutdownCorrelationId, "debug-shutdown-session")
+  assert.equal(debug.shutdownPhase, "STRATEGY_SHUTDOWN_SAFETY")
+  assert.equal(debug.phaseStatus, "TIMED_OUT")
+  assert.equal(debug.timeoutMs, 5000)
+  assert.equal(debug.pendingOperation, true)
 })
