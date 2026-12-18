@@ -26,7 +26,16 @@ if (!selected.every((name) => Object.hasOwn(commands, name))) {
 
 const packageManager = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
 const children = new Map()
-const supervisor = createAppProcessSupervisor({ children })
+const supervisor = createAppProcessSupervisor({
+  children,
+  onDiagnostic: (record) => {
+    try {
+      process.stderr.write(`${JSON.stringify({ timestamp: new Date().toISOString(), level: 'debug', ...record })}\\n`)
+    } catch {
+      // Root launcher diagnostics must not affect child supervision.
+    }
+  },
+})
 
 for (const name of selected) {
   const child = spawn(packageManager, commands[name], {
