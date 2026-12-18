@@ -214,6 +214,10 @@ function createSubmitterFixture({ store, accounting, stopWorkflow, broker }) {
         },
       })
     },
+    onOrderValidationFailure: async () => ({
+      ok: true,
+      data: { refreshed: true },
+    }),
     canSubmit: () => true,
   })
   return {
