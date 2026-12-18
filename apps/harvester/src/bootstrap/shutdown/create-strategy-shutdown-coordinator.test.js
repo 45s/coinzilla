@@ -537,7 +537,8 @@ test("emits correlated DEBUG records for strategy participant safety proof", asy
       beginShutdown() {},
       waitUntilSafe: async () => ({ ok: true }),
       isSafeToShutdown: () => true,
-      getSafetySnapshot: () => ({ status: "SAFE", markets: [] }),
+      getSafetySnapshot: () => ({ status: "SAFE",
+        markets: [] }),
     }],
   })
 
@@ -570,7 +571,8 @@ test("records late settlement after a strategy participant safety deadline", asy
       beginShutdown() {},
       waitUntilSafe: () => pendingSafety.promise,
       isSafeToShutdown: () => false,
-      getSafetySnapshot: () => ({ status: "PENDING", markets: [] }),
+      getSafetySnapshot: () => ({ status: "PENDING",
+        markets: [] }),
     }],
   })
 
