@@ -685,7 +685,10 @@ export function createLegacyPositionReducerOrderSubmitter({
     onSellReserved,
     createClientOrderId,
   })
-  const traceLogger = createLprOrderTraceLogger({ logger, enabled: debugLprSellOrder })
+  const traceLogger = createLprOrderTraceLogger({
+    logger,
+    enabled: debugLprSellOrder,
+  })
   const execute = createLegacyPositionReducerExecutor({
     broker,
     logger: traceLogger,
