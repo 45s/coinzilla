@@ -21,8 +21,8 @@ The service starts an independently managed HTTP server and a persistent SQLite 
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `YOUTUBE_MANAGER_HOST` | `127.0.0.1` | Listener host. Keep loopback for local use. |
-| `YOUTUBE_MANAGER_PORT` | `4300` | Listener port, integer 0–65535. Port 0 asks the OS for an ephemeral port. |
+| `YOUTUBE_MANAGER_HOST` | `127.0.0.1` | Fixed loopback listener. Non-loopback values are rejected; networked deployments are unsupported. |
+| `YOUTUBE_MANAGER_PORT` | `4300` | Listener port, integer 1–65535. Google OAuth requires a fixed port matching the registered callback URI. |
 | `YOUTUBE_MANAGER_DATABASE_PATH` | `./data/youtube-manager.sqlite` | Persistent SQLite filename, relative to the process working directory unless absolute. |
 | `YOUTUBE_MANAGER_DATABASE_TIMEOUT_MS` | `5000` | SQLite busy timeout, integer 0–60000 ms. |
 | `YOUTUBE_MANAGER_PAIRING_CODE` | unset | Optional deployment-managed one-time local pairing secret (32–512 characters). Pairing remains unavailable until configured. Rotate this value to reopen the one-time pairing gate. |
