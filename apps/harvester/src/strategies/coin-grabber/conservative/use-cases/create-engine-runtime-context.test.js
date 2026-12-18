@@ -566,9 +566,10 @@ nodeTest("latches durable LPR STOP when the market pause fails after filter refr
     ok: false,
     errors: [refreshError],
   })
-  fixture.context.pause = async () => {
-    throw pauseError
-  }
+  fixture.context.pause = async () => ({
+    ok: false,
+    errors: [pauseError],
+  })
   const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
     context: fixture.context,
     latchStrategySubmissionFailure: async (input) => {

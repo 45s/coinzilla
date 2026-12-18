@@ -385,6 +385,35 @@ test("normalizes a thrown definite Binance price-band rejection without converti
     config,
     brokerFactory: () => client,
   })
+  const returnedFilterRejection = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    { code: -1013 },
+  )
+  client.createOrder = async () => ({
+    ok: false,
+    errors: [returnedFilterRejection],
+  })
+  const returnedRejection = await broker.placeOrder({
+    order: { symbol: "ARBUSDT", type: "LIMIT" },
+  })
+  assert.equal(returnedRejection.ok, false,
+    "A returned Binance -1013 filter rejection must remain a failed broker result.")
+  assert.equal(returnedRejection.errors[0].code, "DEFINITE_EXCHANGE_FILTER_REJECTED",
+    "A returned PERCENT_PRICE_BY_SIDE rejection must use the definite filter classification.")
+  assert.equal(returnedRejection.errors[0].cause, returnedFilterRejection,
+    "The normalized returned rejection must preserve the original Binance error as its cause.")
+
+  const returnedUnknownFilterError = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    { code: -1013, outcomeUnknown: true },
+  )
+  client.createOrder = async () => ({ ok: false, errors: [returnedUnknownFilterError] })
+  const returnedUnknown = await broker.placeOrder({
+    order: { symbol: "ARBUSDT", type: "LIMIT" },
+  })
+  assert.equal(returnedUnknown.errors[0], returnedUnknownFilterError,
+    "An explicitly unknown returned filter outcome must not be normalized as definite.")
+
   const filterRejection = Object.assign(
     new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
     {

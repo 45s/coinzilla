@@ -4,7 +4,8 @@
  * metadata refresh or a replacement order.
  */
 export function classifySubmissionFailure({ order, error } = {}) {
-  const definitePostOnlyRejection = order?.type === "LIMIT_MAKER" &&
+  const definitePostOnlyRejection = error?.outcomeUnknown !== true &&
+    order?.type === "LIMIT_MAKER" &&
     error?.code === "POST_ONLY_WOULD_TAKE"
   const definiteFilterRejection = error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
     error?.outcomeUnknown !== true
@@ -38,11 +39,15 @@ export async function refreshFiltersAfterDefiniteBrokerRejection({
     force: true,
   })
   if (!refreshed?.ok) {
-    await pause({
+    const pauseResult = await pause({
       symbol,
       reason: "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
       error: refreshed?.errors?.[0],
     })
+    if (pauseResult?.ok !== true) {
+      throw pauseResult?.errors?.[0] ??
+        new Error("Market pause was not acknowledged after exchange-filter refresh failure")
+    }
   }
   return refreshed
 }

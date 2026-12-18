@@ -57,6 +57,24 @@ test("does not classify an exchange-filter rejection with unknown outcome as def
   )
 })
 
+test("does not classify an unknown post-only rejection as definite", () => {
+  assert.deepEqual(
+    classifySubmissionFailure({
+      order: { type: "LIMIT_MAKER" },
+      error: {
+        code: "POST_ONLY_WOULD_TAKE",
+        outcomeUnknown: true,
+      },
+    }),
+    {
+      definitePostOnlyRejection: false,
+      definiteFilterRejection: false,
+      definiteRejection: false,
+    },
+    "An explicitly unknown post-only submission outcome must not be treated as a definite rejection.",
+  )
+})
+
 test("does not classify a transport timeout as a definite filter rejection", () => {
   assert.deepEqual(
     classifySubmissionFailure({
@@ -106,7 +124,10 @@ test("refreshes only the rejected market through the injected production cache",
         },
       }
     },
-    pause: async (input) => pauses.push(input),
+    pause: async (input) => {
+      pauses.push(input)
+      return { ok: true, data: { status: "COMPLETE" } }
+    },
   })
   assert.deepEqual(calls, [{
     symbol: "DOGEUSDT",
@@ -150,6 +171,27 @@ test("a failed rejection-triggered refresh pauses the affected market", async ()
   assert.equal(pauses[0].reason, "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED", "The pause reason must identify the failed rejection-triggered filter refresh.")
 })
 
+
+test("fails closed when the affected market pause is not acknowledged after filter refresh failure", async () => {
+  const pauseError = new Error("Durable market pause failed")
+  await assert.rejects(
+    refreshFiltersAfterDefiniteBrokerRejection({
+      order: { market: { symbol: "DOGEUSDT" } },
+      pairs: { DOGEUSDT: {} },
+      getCurrentMarketMetadata: () => ({ market: { symbol: "DOGEUSDT" } }),
+      refreshMarketMetadata: async () => ({
+        ok: false,
+        errors: [new Error("metadata unavailable")],
+      }),
+      pause: async () => ({
+        ok: false,
+        errors: [pauseError],
+      }),
+    }),
+    (error) => error === pauseError,
+    "A failed durable market pause must propagate its error so the LPR caller can latch account STOP.",
+  )
+})
 
 test("rejects an incomplete definite-rejection refresh contract", async () => {
   await assert.rejects(
