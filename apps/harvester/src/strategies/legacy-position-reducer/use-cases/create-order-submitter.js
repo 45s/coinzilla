@@ -540,6 +540,42 @@ async function executeSubmissionAction({ execute, action, marketMetadata }) {
   })
 }
 
+function createDefiniteRejectedSellResult({
+  result,
+  lifecycleDecision,
+  action,
+  marketMetadata,
+  logger,
+}) {
+  const [error] = result.errors ?? []
+  if (action?.side !== "SELL" ||
+      result.errors?.length !== 1 ||
+      error?.code !== "DEFINITE_EXCHANGE_FILTER_REJECTED" ||
+      error?.outcomeUnknown === true) {
+    return undefined
+  }
+  logger?.warn?.({
+    message: "Legacy Position Reducer SELL was definitely rejected by an exchange filter; its exact pending order and cycle reservation were released. A later eligible market evaluation may submit a fresh SELL.",
+    symbol: marketMetadata?.market?.symbol ?? marketMetadata?.symbol,
+    side: action.side,
+    price: action.price,
+    quantity: action.quantity,
+    positionId: action.positionId,
+    cycleId: action.cycleId,
+    reasonCode: error.code,
+    errorMessage: error.message,
+  })
+  return toResult({
+    data: {
+      submitted: false,
+      rejected: true,
+      reasonCode: error.code,
+      decision: lifecycleDecision,
+      submittedOrders: [],
+    },
+  })
+}
+
 function createSubmissionHandlerResult({
   result,
   lifecycleDecision,
@@ -548,34 +584,13 @@ function createSubmissionHandlerResult({
   logger,
 }) {
   if (!result.ok) {
-    const [error] = result.errors ?? []
-    const isDefiniteRejectedSell = action?.side === "SELL" &&
-      result.errors?.length === 1 &&
-      error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
-      error?.outcomeUnknown !== true
-    if (!isDefiniteRejectedSell) {
-      return result
-    }
-    logger?.warn?.({
-      message: "Legacy Position Reducer SELL was definitely rejected by an exchange filter; its exact pending order and cycle reservation were released. A later eligible market evaluation may submit a fresh SELL.",
-      symbol: marketMetadata?.market?.symbol ?? marketMetadata?.symbol,
-      side: action.side,
-      price: action.price,
-      quantity: action.quantity,
-      positionId: action.positionId,
-      cycleId: action.cycleId,
-      reasonCode: error.code,
-      errorMessage: error.message,
-    })
-    return toResult({
-      data: {
-        submitted: false,
-        rejected: true,
-        reasonCode: error.code,
-        decision: lifecycleDecision,
-        submittedOrders: [],
-      },
-    })
+    return createDefiniteRejectedSellResult({
+      result,
+      lifecycleDecision,
+      action,
+      marketMetadata,
+      logger,
+    }) ?? result
   }
   return toResult({
     data: {
