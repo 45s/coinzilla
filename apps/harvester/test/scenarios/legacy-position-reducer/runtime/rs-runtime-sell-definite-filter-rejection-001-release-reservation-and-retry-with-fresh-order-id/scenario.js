@@ -64,7 +64,7 @@ export const scenario = defineScenario({
     retrySubmitted: true,
     retryPreservedProfitableSellPrice: true,
     retryPreservedPlannedSellQuantity: true,
-    retryMarketPrice: "0.12",
+    retryMarketPrice: "0.1058",
     retryMarketPriceBelowProfitableSellFloor: true,
     submittedOrderCount: 1,
     brokerSubmissionCallCount: 2,
