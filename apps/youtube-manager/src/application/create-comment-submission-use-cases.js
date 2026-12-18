@@ -52,6 +52,12 @@ export function createCommentSubmissionUseCases({ submissions, googleAccounts, y
           youtubeCommentId: result.commentId,
         })
       } catch (error) {
+        if (error?.code === "reauthorization_required") {
+          await googleAccounts.markAccountReauthorizationRequired({
+            ownerId,
+            accountId: started.submission.accountId,
+          })
+        }
         return submissions.complete({
           ownerId,
           submissionId: started.submission.id,
