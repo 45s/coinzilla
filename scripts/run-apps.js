@@ -42,7 +42,7 @@ for (const name of selected) {
   child.on('exit', (...exitArguments) => {
     const [code, signal] = exitArguments
     children.delete(name)
-    if (!stopping) {
+    if (!supervisor.isStopping()) {
       const exitCode = code ?? (signal ? 1 : 0)
       if (exitCode !== 0 || (selected.length > 1 && name !== 'client:prod')) {
         supervisor.stopChildren(exitCode)
