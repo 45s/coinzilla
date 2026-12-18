@@ -41,7 +41,9 @@ nodeTest("keeps optional order-history persistence failure non-blocking and diag
     runtimeConfig: {
       tradingMode: "testnet",
     },
-    env: {},
+    env: {
+      HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "true",
+    },
     logger: {
       error: (entry) => logged.push(entry),
     },
