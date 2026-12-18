@@ -76,7 +76,7 @@ export async function restoreEncryptedDatabaseBackup({
     associatedData: backupAssociatedData(filename),
   })
   const snapshot = Buffer.from(plaintext, "base64")
-  if (!snapshot.subarray(0, 16).equals(Buffer.from("SQLite format 3\\0", "binary"))) {
+  if (snapshot.length < 16 || snapshot.subarray(0, 15).toString("ascii") !== "SQLite format 3" || snapshot[15] !== 0) {
     throw new TypeError("The decrypted backup is not a SQLite database.")
   }
   const restoreDirectory = join(dirname(destinationPath), `.youtube-manager-restore-${randomUUID()}`)
