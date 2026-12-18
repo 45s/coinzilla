@@ -31,6 +31,27 @@ test("unauthenticated session inspection fails closed without disclosing identit
   })
 })
 
+test("fails closed when asynchronous session storage is unavailable", async () => {
+  await withServer({
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/session`)
+      assert.equal(response.status, 503, "Session storage failures must not be treated as unauthenticated or authenticated.")
+      assert.deepEqual(await response.json(), {
+        error: {
+          code: "SESSION_UNAVAILABLE",
+          message: "Authentication is temporarily unavailable.",
+        },
+      })
+      assert.equal(response.headers.get("cache-control"), "no-store")
+    },
+    serverOptions: {
+      resolveSession: async () => {
+        throw new Error("private session storage details")
+      },
+    },
+  })
+})
+
 test("resolves authenticated sessions asynchronously before returning identity state", async () => {
   await withServer({
     run: async (port) => {
