@@ -13,7 +13,7 @@ const SESSION_COOKIE = "youtube_manager_session"
 const CSRF_COOKIE = "youtube_manager_csrf"
 const HEALTH_ALLOWED_METHODS = "GET, HEAD"
 const MAX_PAIRING_BODY_BYTES = 4_096
-const MAX_API_BODY_BYTES = 16_384
+const MAX_API_BODY_BYTES = 64 * 1_024
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"])
 const DEFAULT_DASHBOARD_ORIGINS = Object.freeze([
   "http://127.0.0.1:4200",

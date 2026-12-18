@@ -380,7 +380,7 @@ test("rejects unsupported API content types and oversized JSON bodies", async ()
         body: JSON.stringify({
           accountId: "account-1",
           videoUrl: "https://youtu.be/abcdefghijk",
-          body: "x".repeat(16_400),
+          body: "x".repeat(65_600),
         }),
       })
       assert.equal(oversized.status, 413)
