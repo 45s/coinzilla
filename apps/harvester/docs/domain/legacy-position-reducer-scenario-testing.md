@@ -3072,3 +3072,16 @@ The object-property and prefer-destructuring corrections are committed at `c77b8
 The exact-head Harvester unit run found one registry-contract failure: several new RS-006/RS-008 scenario subcase IDs referenced earlier matrix rows instead of using the required parent-scenario-plus-letter identity; the original matrix row is now preserved separately as `matrixRowId`. The shared-market volatility scenario no longer classifies the ownership invariant as a rule, and two implementation references now point to the existing production Harvester trading-engine composition. These are registry/documentation identity corrections; the expected business assertions are unchanged.
 
 Registry-contract corrections are committed at `237afcf0952420eb9b7cd11d88d07c0776d38910`. This exact head supersedes the failed registry-validation run; rerun the full required workflow set before claiming completion.
+
+## 2026-12-18 — RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001
+
+The production ARBUSDT trace records a confirmed LPR BUY fill followed by Binance `PERCENT_PRICE_BY_SIDE` rejection on the profitable SELL. This case is distinct from the existing generic/unclassified SELL rejection scenario: the broker explicitly confirms the order was not accepted (`DEFINITE_EXCHANGE_FILTER_REJECTED`), so it must not be promoted to UNKNOWN or retain a phantom PENDING order.
+
+The new canonical HSR scenario executes the production LPR runtime twice with a deterministic fake broker:
+- The first SELL attempt is definitively rejected at the original market price. The durable `REJECTED` outcome is recorded, the exact pending SELL and matching unacknowledged cycle reservation are removed atomically, and the cycle returns to `ACCUMULATING`.
+- The affected symbol's exchange filters are force-refreshed. A refresh failure remains fail-closed and prevents the rejection from being treated as a successful handled outcome.
+- A later market evaluation occurs at the profitable floor. It creates a fresh `clientOrderId`, submits one SELL at the unchanged independently calculated 2.039 USDT limit for the exact 55-unit plan, and does not latch STOP.
+- The existing generic/unclassified rejection and UNKNOWN scenarios remain unchanged: they retain the original reservation/identity and latch STOP. A broker-acknowledged terminal SELL still requires full fill/fee reconciliation before releasing its active slot.
+
+The paired `scenario.js` / `execution.test.js` run through HSR and the production LPR runtime. The fake broker performs no LIVE/TESTNET calls. Binance remains authoritative for dynamic price bands; this scenario proves safe recovery from a definite non-acceptance, not that Harvester can locally predict or override Binance's weighted-average price band.
+
