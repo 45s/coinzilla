@@ -107,6 +107,30 @@ function isSafeDecimal(value) {
   return value.length <= 64 && /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(value)
 }
 
+function isSafeTraceMessage(value) {
+  return /^LPR_ORDER_TRACE [A-Za-z0-9_.:-]{1,96}$/.test(value)
+}
+
+function isSafeSymbol(value) {
+  return /^[A-Z0-9]{1,32}$/.test(value)
+}
+
+function safeStringValue({ key, value }) {
+  if (key === "message") {
+    return isSafeTraceMessage(value) ? value : undefined
+  }
+  if (DECIMAL_FIELDS.has(key)) {
+    return isSafeDecimal(value) ? value : undefined
+  }
+  if (ENUM_FIELDS.has(key)) {
+    return isSafeToken(value) ? value : undefined
+  }
+  if (key === "symbol" || key === "asset") {
+    return isSafeSymbol(value) ? value : undefined
+  }
+  return isSafeToken(value) ? value : undefined
+}
+
 function safeScalar({ key, value }) {
   if (value === null || typeof value === "boolean") {
     return value
@@ -117,19 +141,7 @@ function safeScalar({ key, value }) {
   if (typeof value !== "string" || value.length > MAX_TEXT_LENGTH) {
     return undefined
   }
-  if (key === "message") {
-    return /^LPR_ORDER_TRACE [A-Za-z0-9_.:-]{1,96}$/.test(value) ? value : undefined
-  }
-  if (DECIMAL_FIELDS.has(key)) {
-    return isSafeDecimal(value) ? value : undefined
-  }
-  if (ENUM_FIELDS.has(key)) {
-    return isSafeToken(value) ? value : undefined
-  }
-  if (key === "symbol" || key === "asset") {
-    return /^[A-Z0-9]{1,32}$/.test(value) ? value : undefined
-  }
-  return isSafeToken(value) ? value : undefined
+  return safeStringValue({ key, value })
 }
 
 function pickFields({ value, fields }) {
@@ -154,7 +166,10 @@ function sanitizeErrors({ errors }) {
     return undefined
   }
   return errors.slice(0, MAX_ITEMS)
-    .map((error) => pickFields({ value: error, fields: OBJECT_FIELDS.error }))
+    .map((error) => pickFields({
+      value: error,
+      fields: OBJECT_FIELDS.error,
+    }))
     .filter(Boolean)
 }
 
@@ -166,7 +181,9 @@ function sanitizeResult({ result }) {
   if (typeof result.ok === "boolean") {
     sanitized.ok = result.ok
   }
-  const errors = sanitizeErrors({ errors: result.errors })
+  const errors = sanitizeErrors({
+    errors: result.errors,
+  })
   if (errors?.length) {
     sanitized.errors = errors
   }
@@ -196,27 +213,37 @@ function sanitizeActiveOrders({ orders }) {
   }
   return {
     activeOrders: orders.slice(0, MAX_ITEMS)
-      .map((order) => pickFields({ value: order, fields: OBJECT_FIELDS.order }))
+      .map((order) => pickFields({
+        value: order,
+        fields: OBJECT_FIELDS.order,
+      }))
       .filter(Boolean),
     activeOrderCount: orders.length,
   }
 }
 
-function sanitizeEntry({ key, value }) {
-  if (SCALAR_FIELDS.has(key)) {
-    const safe = safeScalar({ key, value })
-    return safe === undefined ? [] : [[key, safe]]
-  }
-  if (OBJECT_FIELDS[key]) {
-    const safe = pickFields({ value, fields: OBJECT_FIELDS[key] })
-    return safe ? [[key, safe]] : []
-  }
+function sanitizeScalarEntry({ key, value }) {
+  const safe = safeScalar({ key, value })
+  return safe === undefined ? [] : [[key, safe]]
+}
+
+function sanitizeObjectEntry({ key, value, fields }) {
+  const safe = pickFields({
+    value,
+    fields,
+  })
+  return safe ? [[key, safe]] : []
+}
+
+function sanitizeSpecialEntry({ key, value }) {
   if (key === "result") {
     const safe = sanitizeResult({ result: value })
     return safe ? [[key, safe]] : []
   }
   if (key === "errors") {
-    const safe = sanitizeErrors({ errors: value })
+    const safe = sanitizeErrors({
+      errors: value,
+    })
     return safe?.length ? [[key, safe]] : []
   }
   if (key === "errorCodes") {
@@ -228,10 +255,34 @@ function sanitizeEntry({ key, value }) {
     return safe ? Object.entries(safe) : []
   }
   if (key === "planInputSummary") {
-    const safe = pickFields({ value, fields: OBJECT_FIELDS.planInput })
+    const safe = pickFields({
+      value,
+      fields: OBJECT_FIELDS.planInput,
+    })
     return safe ? [[key, safe]] : []
   }
   return []
+}
+
+function sanitizeEntry({ key, value }) {
+  if (SCALAR_FIELDS.has(key)) {
+    return sanitizeScalarEntry({
+      key,
+      value,
+    })
+  }
+  const fields = OBJECT_FIELDS[key]
+  if (fields) {
+    return sanitizeObjectEntry({
+      key,
+      value,
+      fields,
+    })
+  }
+  return sanitizeSpecialEntry({
+    key,
+    value,
+  })
 }
 
 /**
@@ -246,6 +297,9 @@ export function sanitizeOrderDiagnosticRecord(record = {}) {
     return {}
   }
   return Object.fromEntries(
-    Object.entries(record).flatMap(([key, value]) => sanitizeEntry({ key, value })),
+    Object.entries(record).flatMap(([key, value]) => sanitizeEntry({
+      key,
+      value,
+    })),
   )
 }
