@@ -136,3 +136,68 @@ test("records correlated DEBUG outcomes for each aggressive shutdown market", as
     shutdownCorrelationId === "aggressive-shutdown-debug-session" &&
     strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE))
 })
+
+
+test("records thrown aggressive market shutdown failures without marking the market safe", async () => {
+  const records = []
+  const failure = Object.assign(new Error("aggressive market shutdown failed"), {
+    code: "AGGRESSIVE_MARKET_STOP_FAILED",
+  })
+  const engine = createEngine()
+  engine.stopAggressiveMarket = async () => {
+    throw failure
+  }
+  const participant = createAggressiveShutdownParticipant({
+    engine,
+    symbols: ["DOGEUSDT"],
+    logger: { debug: (record) => records.push(record) },
+    shutdownCorrelationId: "aggressive-shutdown-failure-session",
+  })
+
+  const result = await participant.waitUntilSafe()
+  const snapshot = participant.getSafetySnapshot()
+
+  assert.equal(result.ok, true, "A caught market failure must be returned as an evaluated blocked result.")
+  assert.equal(participant.isSafeToShutdown(), false)
+  assert.equal(snapshot.markets[0].status, "BLOCKED")
+  assert.equal(snapshot.markets[0].blockers[0].message, failure.message)
+  assert.ok(records.some(({ status, failureCode, failureName }) =>
+    status === "FAILED" &&
+    failureCode === failure.code &&
+    failureName === "Error"))
+})
+
+test("does not let aggressive shutdown diagnostics alter market safety", async () => {
+  const engine = createEngine()
+  const participant = createAggressiveShutdownParticipant({
+    engine,
+    symbols: ["DOGEUSDT"],
+    logger: {
+      debug() {
+        throw new Error("aggressive diagnostic transport unavailable")
+      },
+    },
+  })
+
+  const result = await participant.waitUntilSafe()
+
+  assert.equal(result.ok, true)
+  assert.equal(participant.isSafeToShutdown(), true)
+})
+
+test("honors an already-aborted aggressive shutdown signal before touching any market", async () => {
+  const engine = createEngine()
+  const participant = createAggressiveShutdownParticipant({
+    engine,
+    symbols: ["DOGEUSDT"],
+  })
+  const controller = new AbortController()
+  const reason = new Error("operator shutdown cancelled")
+  controller.abort(reason)
+
+  await assert.rejects(
+    participant.waitUntilSafe({ signal: controller.signal }),
+    (error) => error === reason,
+  )
+  assert.deepEqual(engine.calls, [], "An aborted signal must prevent every aggressive market operation.")
+})
