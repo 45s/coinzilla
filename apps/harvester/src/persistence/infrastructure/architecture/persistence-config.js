@@ -6,7 +6,7 @@ const BOOLEAN_VALUES = Object.freeze({
 const DEFAULT_PROFILES = Object.freeze({
   tradingHistory: Object.freeze({
     provider: "sqlite",
-    enabled: true,
+    enabled: false,
     required: false,
   }),
   ledger: Object.freeze({
@@ -62,12 +62,12 @@ profile },
   return value
 }
 
-function createProfile({ env, profile, providerName, providerFallback, providers, enabledName }) {
+function createProfile({ env, profile, providerName, providerFallback, providers, enabledName, enabledFallback }) {
   const defaults = DEFAULT_PROFILES[profile]
   const enabled = readBoolean({
     env,
     name: enabledName,
-    fallback: defaults.enabled,
+    fallback: enabledFallback ?? defaults.enabled,
     profile,
   })
   const provider = readProvider({
@@ -98,7 +98,7 @@ profile },
  * @param {{env?: object}} input
  * @returns {Readonly<{tradingHistory: object, ledger: object, operationalState: object}>}
  */
-export function resolveHarvesterPersistenceConfig({ env = process.env } = {}) {
+export function resolveHarvesterPersistenceConfig({ env = process.env, components = {} } = {}) {
   if (env === null || typeof env !== "object" || Array.isArray(env)) {
     throw new PersistenceConfigurationError("Persistence environment must be an object.")
   }
@@ -109,6 +109,7 @@ export function resolveHarvesterPersistenceConfig({ env = process.env } = {}) {
     providerFallback: "sqlite",
     providers: ["sqlite"],
     enabledName: "HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED",
+    enabledFallback: components.tradingHistorySQLite?.enabled,
   })
   const ledger = createProfile({
     env,
@@ -117,6 +118,7 @@ export function resolveHarvesterPersistenceConfig({ env = process.env } = {}) {
     providerFallback: "mongodb",
     providers: ["mongodb"],
     enabledName: "HARVESTER_LEDGER_PERSISTENCE_ENABLED",
+    enabledFallback: components.ledgerMongoDB?.enabled,
   })
   const operationalState = Object.freeze({
     provider: readProvider({
