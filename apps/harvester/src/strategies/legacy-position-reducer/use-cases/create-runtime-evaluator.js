@@ -4,7 +4,10 @@ import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-se
 import { createLegacyPositionReducerTransitionEvaluator } from "./create-transition-evaluator.js"
 
 function traceLprOrder({ logger, event } = {}) {
-  emitSafeOrderDiagnostic({ logger, record: event })
+  emitSafeOrderDiagnostic({
+    logger,
+    record: event,
+  })
 }
 
 function assertRuntimeDependencies({
@@ -150,6 +153,16 @@ function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot 
   })
 }
 
+function traceRuntimeSnapshot({ logger, diagnostic }) {
+  traceLprOrder({
+    logger,
+    event: {
+      ...diagnostic,
+      message: "LPR_ORDER_TRACE runtime.snapshot",
+    },
+  })
+}
+
 function createRuntimeTransitionEvaluator({
   legacyPositionReducerWorkflow,
   legacyPositionReducerStopWorkflow,
@@ -196,12 +209,9 @@ function createRuntimeTransitionEvaluator({
         input,
         snapshot,
       })
-      traceLprOrder({
+      traceRuntimeSnapshot({
         logger: traceLogger,
-        event: {
-          ...diagnostic,
-          message: "LPR_ORDER_TRACE runtime.snapshot",
-        },
+        diagnostic,
       })
       return snapshot
     },
