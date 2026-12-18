@@ -35,7 +35,9 @@ function handleHealthRequest({ request, response, pathname, isReady }) {
     request,
     response,
     statusCode: ready ? 200 : 503,
-    body: { status: ready ? "ok" : "unavailable" },
+    body: {
+      status: ready ? "ok" : "unavailable",
+    },
   })
 }
 
@@ -75,7 +77,9 @@ async function handleSessionRequest({ request, response, resolveSession }) {
     request,
     response,
     statusCode: 200,
-    body: { authenticated: true },
+    body: {
+      authenticated: true,
+    },
   })
 }
 
@@ -159,7 +163,8 @@ export function createYoutubeManagerServer({ isReady = () => true, resolveSessio
     throw new TypeError("resolveSession must be a function.")
   }
   return Object.freeze({
-    server: createServer((request, response) => {
+    server: createServer((...requestArguments) => {
+      const [request, response] = requestArguments
       handleRequest({ request, response, isReady, resolveSession }).catch(() => {
         if (!response.headersSent) {
           sendJson({
