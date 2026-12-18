@@ -39,6 +39,7 @@ jobs:
           - "@coinzilla/journal"
           - "@coinzilla/notifiers"
           - "@coinzilla/youtube-manager"
+          - "@coinzilla/google-services"
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
