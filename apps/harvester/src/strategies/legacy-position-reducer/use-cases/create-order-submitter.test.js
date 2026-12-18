@@ -1192,7 +1192,7 @@ test("releases the exact LPR SELL reservation after a definite Binance filter re
 
 test("does not report a definite LPR SELL rejection as handled when exact cleanup is not acknowledged", async () => {
   const fixture = createDefiniteRejectedSellSubmitterFixture()
-  const workflow = fixture.workflow
+  const { workflow } = fixture
   fixture.workflow = {
     ...workflow,
     getExecutionCallbacks: () => ({
