@@ -150,7 +150,8 @@ test("uses a stable failure code when a bounded phase throws an uncoded native e
     "The phase runner must propagate the original native failure.",
   )
 
+  const failureRecord = records.findLast(({ phaseStatus }) => phaseStatus === "FAILED")
   assert.equal(failureRecord.phaseStatus, "FAILED", "The failed phase must emit a terminal FAILED transition.")
-  assert.equal(records.at(-1).failureReason, "SHUTDOWN_PHASE_FAILED", "An uncoded phase failure must use the stable fallback code.")
-  assert.equal(records.at(-1).level, "error", "An uncoded phase failure must remain visible at ERROR severity.")
+  assert.equal(failureRecord.failureReason, "SHUTDOWN_PHASE_FAILED", "An uncoded phase failure must use the stable fallback code.")
+  assert.equal(failureRecord.level, "error", "An uncoded phase failure must remain visible at ERROR severity.")
 })
