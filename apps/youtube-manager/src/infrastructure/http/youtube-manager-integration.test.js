@@ -4,7 +4,7 @@ import test from "node:test"
 import { createGoogleAccountUseCases } from "../../application/create-google-account-use-cases.js"
 import { createCommentSubmissionUseCases } from "../../application/create-comment-submission-use-cases.js"
 import { createCredentialCipher } from "../crypto/create-credential-cipher.js"
-import { createGoogleOAuthProvider } from "../google/create-google-oauth-provider.js"
+import { createGoogleOAuthProvider } from "@coinzilla/google-services"
 import { createYoutubeDataApi } from "../youtube/create-youtube-data-api.js"
 import { createYoutubeManagerServer } from "./create-youtube-manager-server.js"
 import { createYoutubeManagerDatabase } from "../persistence/create-youtube-manager-database.js"
@@ -78,6 +78,7 @@ test("pairs, links a Google account, drafts and submits one comment, records his
     clientId: "test-client-id",
     clientSecret: "test-client-secret",
     redirectUri,
+    scopes: ["openid", "email", "profile", "https://www.googleapis.com/auth/youtube.force-ssl"],
     fetchImpl: async (url, options = {}) => {
       if (url === "https://oauth2.googleapis.com/token") {
         const form = new URLSearchParams(options.body)
