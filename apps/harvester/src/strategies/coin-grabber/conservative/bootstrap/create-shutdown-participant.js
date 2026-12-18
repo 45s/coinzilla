@@ -19,7 +19,8 @@ function isRefreshableRecoveryPriceFailure(result) {
   )
 }
 
-function createRecoveryPriceRefreshFailure({ symbol, error } = {}) {
+function createRecoveryPriceRefreshFailure({ symbol,
+  error } = {}) {
   const reason = error?.code === "MARKET_PRICE_REFRESH_TIMEOUT"
     ? "MARKET_PRICE_REFRESH_TIMEOUT"
     : "MARKET_PRICE_REFRESH_ABORTED"
@@ -38,7 +39,8 @@ function createRecoveryPriceRefreshFailure({ symbol, error } = {}) {
   }
 }
 
-function awaitWithShutdownSignal({ operation, signal } = {}) {
+function awaitWithShutdownSignal({ operation,
+  signal } = {}) {
   throwIfShutdownAborted(signal)
   const operationPromise = Promise.resolve().then(operation)
   if (!signal) {
@@ -51,7 +53,8 @@ function awaitWithShutdownSignal({ operation, signal } = {}) {
     abortHandler = () => reject(
       signal.reason ?? new Error("Strategy shutdown participant operation was aborted"),
     )
-    signal.addEventListener("abort", abortHandler, { once: true })
+    signal.addEventListener("abort",
+      abortHandler, { once: true })
     if (signal.aborted) {
       abortHandler()
     }
@@ -105,13 +108,17 @@ function getStageBlockerDetails(error) {
   return details
 }
 
-function createStageBlocker({ stage, error } = {}) {
+function createStageBlocker({ stage,
+  error } = {}) {
   const reason = error?.code ?? error?.message ?? "FAILED"
   const details = getStageBlockerDetails(error)
   return `${stage}:${reason}${details.length > 0 ? `:${details.join(":")}` : ""}`
 }
 
-function getStageOperationTiming({ stageDiagnostics, symbol, stage, status } = {}) {
+function getStageOperationTiming({ stageDiagnostics,
+  symbol,
+  stage,
+  status } = {}) {
   const operationKey = `${symbol}:${stage}`
   if (status === "STARTED") {
     const startedAt = Date.now()
@@ -136,7 +143,10 @@ function createStageErrorDetails(error) {
   })
 }
 
-function updateStageState({ previous, stage, status, errorDetails } = {}) {
+function updateStageState({ previous,
+  stage,
+  status,
+  errorDetails } = {}) {
   const failed = ["FAILED", "BLOCKED", "ABORTED", "TIMED_OUT"].includes(status)
   return Object.freeze({
     lastSuccessfulStep: status === "COMPLETED"
@@ -148,7 +158,12 @@ function updateStageState({ previous, stage, status, errorDetails } = {}) {
   })
 }
 
-function emitConservativeStageDiagnostic({ stageDiagnostics, symbol, stage, status, timing, error } = {}) {
+function emitConservativeStageDiagnostic({ stageDiagnostics,
+  symbol,
+  stage,
+  status,
+  timing,
+  error } = {}) {
   try {
     stageDiagnostics.logger?.debug?.({
       message: "Conservative shutdown stage diagnostic",
@@ -170,12 +185,18 @@ function emitConservativeStageDiagnostic({ stageDiagnostics, symbol, stage, stat
   }
 }
 
-function updateStageDiagnostics({ stageDiagnostics, symbol = "*", stage, status, error } = {}) {
+function updateStageDiagnostics({ stageDiagnostics, symbol = "*",
+  stage,
+  status,
+  error } = {}) {
   if (!(stageDiagnostics instanceof Map)) {
     return
   }
   const previous = stageDiagnostics.get(symbol) ?? {}
-  const timing = getStageOperationTiming({ stageDiagnostics, symbol, stage, status })
+  const timing = getStageOperationTiming({ stageDiagnostics,
+    symbol,
+    stage,
+    status })
   const errorDetails = createStageErrorDetails(error)
   stageDiagnostics.set(symbol, updateStageState({
     previous,
@@ -193,7 +214,10 @@ function updateStageDiagnostics({ stageDiagnostics, symbol = "*", stage, status,
   })
 }
 
-function resolveStageResult({ stage, result, symbol, stageDiagnostics } = {}) {
+function resolveStageResult({ stage,
+  result,
+  symbol,
+  stageDiagnostics } = {}) {
   if (result?.ok === true) {
     updateStageDiagnostics({
       stageDiagnostics,
@@ -219,7 +243,11 @@ function resolveStageResult({ stage, result, symbol, stageDiagnostics } = {}) {
     : [`${stage}:UNCONFIRMED`]
 }
 
-function resolveStageError({ stage, error, signal, symbol, stageDiagnostics } = {}) {
+function resolveStageError({ stage,
+  error,
+  signal,
+  symbol,
+  stageDiagnostics } = {}) {
   updateStageDiagnostics({
     stageDiagnostics,
     symbol,
@@ -280,7 +308,10 @@ function getUserDataDrainErrors(result) {
   return result?.error ? [result.error] : []
 }
 
-function resolveUserDataDrainResult({ result, stage, symbol, stageDiagnostics } = {}) {
+function resolveUserDataDrainResult({ result,
+  stage,
+  symbol,
+  stageDiagnostics } = {}) {
   if (result?.ok !== false) {
     updateStageDiagnostics({
       stageDiagnostics,
@@ -306,7 +337,10 @@ function resolveUserDataDrainResult({ result, stage, symbol, stageDiagnostics } 
     : ["USER_DATA_DRAIN:UNCONFIRMED"]
 }
 
-function resolveUserDataDrainError({ error, signal, symbol, stageDiagnostics } = {}) {
+function resolveUserDataDrainError({ error,
+  signal,
+  symbol,
+  stageDiagnostics } = {}) {
   const stage = "USER_DATA_DRAIN"
   updateStageDiagnostics({
     stageDiagnostics,
@@ -360,7 +394,9 @@ async function drainUserData({
   }
 }
 
-function createJournalFlushUnavailableResult({ symbol, stageDiagnostics, stage } = {}) {
+function createJournalFlushUnavailableResult({ symbol,
+  stageDiagnostics,
+  stage } = {}) {
   const error = new Error("JOURNAL_FLUSH_UNAVAILABLE")
   updateStageDiagnostics({
     stageDiagnostics,
@@ -375,7 +411,10 @@ function createJournalFlushUnavailableResult({ symbol, stageDiagnostics, stage }
   }
 }
 
-function createJournalFlushResult({ result, symbol, stageDiagnostics, stage } = {}) {
+function createJournalFlushResult({ result,
+  symbol,
+  stageDiagnostics,
+  stage } = {}) {
   if (result?.ok === true && result?.durable === true) {
     updateStageDiagnostics({
       stageDiagnostics,
@@ -461,7 +500,8 @@ async function flushJournal({
   }
 }
 
-function getExternalBlockers({ getShutdownBlockers, symbol } = {}) {
+function getExternalBlockers({ getShutdownBlockers,
+  symbol } = {}) {
   try {
     const blockers = getShutdownBlockers({ symbol })
     return (Array.isArray(blockers) ? blockers : [blockers])
@@ -474,12 +514,14 @@ function getExternalBlockers({ getShutdownBlockers, symbol } = {}) {
   }
 }
 
-function getMarketBlockers({ snapshot, symbol } = {}) {
+function getMarketBlockers({ snapshot,
+  symbol } = {}) {
   const market = snapshot.markets.find((entry) => entry.symbol === symbol)
   return market?.blockers ?? ["MARKET_SAFETY_MARKER_MISSING"]
 }
 
-function createMarketSafetyError({ symbol, blockers } = {}) {
+function createMarketSafetyError({ symbol,
+  blockers } = {}) {
   const error = new Error(
     `Conservative shutdown safety is not proven for ${symbol}: ${blockers.join(", ")}`,
   )
@@ -489,7 +531,13 @@ function createMarketSafetyError({ symbol, blockers } = {}) {
   return error
 }
 
-async function collectStageBlockers({ blockers, reconciliationBlockers, stage, operation, signal, symbol, stageDiagnostics } = {}) {
+async function collectStageBlockers({ blockers,
+  reconciliationBlockers,
+  stage,
+  operation,
+  signal,
+  symbol,
+  stageDiagnostics } = {}) {
   const stageBlockers = await runStage({ stage,
     operation,
     signal,
@@ -499,7 +547,12 @@ async function collectStageBlockers({ blockers, reconciliationBlockers, stage, o
   reconciliationBlockers?.push(...stageBlockers)
 }
 
-async function collectDrainBlockers({ blockers, reconciliationBlockers, drainUserDataEvents, signal, symbol, stageDiagnostics } = {}) {
+async function collectDrainBlockers({ blockers,
+  reconciliationBlockers,
+  drainUserDataEvents,
+  signal,
+  symbol,
+  stageDiagnostics } = {}) {
   const drainBlockers = await drainUserData({
     drainUserDataEvents,
     signal,
@@ -542,7 +595,8 @@ async function reconcileOwnedOrders({
       }),
     },
   ]
-  for (const { stage, operation } of stages) {
+  for (const { stage,
+    operation } of stages) {
     await collectStageBlockers({
       blockers,
       reconciliationBlockers,
@@ -563,7 +617,9 @@ async function reconcileOwnedOrders({
   }
 }
 
-async function reconcileRecoverySellsWithFreshPrice({ engine, symbol, signal } = {}) {
+async function reconcileRecoverySellsWithFreshPrice({ engine,
+  symbol,
+  signal } = {}) {
   const result = await engine.reconcileRecoverySellsForShutdown({
     symbols: [symbol],
   })
@@ -660,7 +716,9 @@ async function reconcileRecoverySells({
 }
 
 
-function appendRecoverySellCoverageBlockers({ result, blockers, failureStage } = {}) {
+function appendRecoverySellCoverageBlockers({ result,
+  blockers,
+  failureStage } = {}) {
   const findings = result?.data?.findings ?? []
   if (findings.length === 0) {
     blockers.push(`${failureStage}_UNVERIFIED`)
@@ -698,7 +756,9 @@ function recordRecoverySellCoverageResult({
   return result
 }
 
-function createBlockedRecoverySellCoverageResult({ symbol, stageDiagnostics, stage } = {}) {
+function createBlockedRecoverySellCoverageResult({ symbol,
+  stageDiagnostics,
+  stage } = {}) {
   updateStageDiagnostics({
     stageDiagnostics,
     symbol,
@@ -747,7 +807,8 @@ function handleRecoverySellCoverageError({
 }
 
 
-function createUnavailableSellAuditResult({ code, message } = {}) {
+function createUnavailableSellAuditResult({ code,
+  message } = {}) {
   return {
     ok: false,
     errors: [Object.assign(new Error(message), { code })],
@@ -762,7 +823,8 @@ function isSellAuditCovered(result) {
   return result?.ok === true && result.data?.covered === true
 }
 
-function getShutdownBuyEvidenceSignature({ engine, symbol } = {}) {
+function getShutdownBuyEvidenceSignature({ engine,
+  symbol } = {}) {
   if (typeof engine.getOrders !== "function" ||
       typeof engine.getOrderOwnership !== "function") {
     return null
@@ -816,7 +878,9 @@ function createBuyEvidenceChangedFailure({ symbol } = {}) {
   }
 }
 
-async function proveRecoverySellCoverage({ engine, symbol, provenSymbols } = {}) {
+async function proveRecoverySellCoverage({ engine,
+  symbol,
+  provenSymbols } = {}) {
   if (provenSymbols.has(symbol)) {
     return undefined
   }
@@ -842,7 +906,8 @@ async function proveRecoverySellCoverage({ engine, symbol, provenSymbols } = {})
   return undefined
 }
 
-async function cancelAndAuditOwnedSells({ engine, symbol } = {}) {
+async function cancelAndAuditOwnedSells({ engine,
+  symbol } = {}) {
   if (typeof engine.cancelOwnedSellsForShutdown !== "function") {
     return createUnavailableSellAuditResult({
       code: "OWNED_SELL_CANCELLATION_UNAVAILABLE",
@@ -1261,7 +1326,8 @@ async function secureMarket({
   })
 }
 
-function createMarketFailure({ symbol, result } = {}) {
+function createMarketFailure({ symbol,
+  result } = {}) {
   let { blockers } = result
   if (!Array.isArray(blockers) || blockers.length === 0) {
     blockers = [result.error?.message ?? "MARKET_SAFETY_ASSESSMENT_FAILED"]
@@ -1319,10 +1385,12 @@ function throwForUnsafeConservativeMarkets({ failedMarkets } = {}) {
   if (failedMarkets.length === 0) {
     return
   }
-  const blockerSummary = failedMarkets.map(({ symbol, blockers }) =>
+  const blockerSummary = failedMarkets.map(({ symbol,
+    blockers }) =>
     `${symbol}: ${blockers.join(", ")}`).join("; ")
   const error = new AggregateError(
-    failedMarkets.map(({ symbol, blockers }) =>
+    failedMarkets.map(({ symbol,
+      blockers }) =>
       createMarketSafetyError({
         symbol,
         blockers,
@@ -1416,7 +1484,8 @@ async function secureUnsafeMarkets({
   })))
   const failedMarkets = results
     .filter(({ result }) => result.ok !== true)
-    .map(({ symbol, result }) => createMarketFailure({
+    .map(({ symbol,
+      result }) => createMarketFailure({
       symbol,
       result,
     }))
@@ -1503,7 +1572,8 @@ async function waitForConservativeMarkets({
       signal,
       stageDiagnostics,
     })
-    ;({ snapshot, failedMarkets } = result)
+    ;({ snapshot,
+      failedMarkets } = result)
     throwIfShutdownAborted(signal)
     throwIfConservativeShutdownFailureCannotRetry({ failedMarkets })
     if (failedMarkets.length === 0 &&
@@ -1586,7 +1656,8 @@ function createWaitUntilSafe({
   }
 }
 
-function createConservativeSafetySnapshot({ engine, stageDiagnostics } = {}) {
+function createConservativeSafetySnapshot({ engine,
+  stageDiagnostics } = {}) {
   const snapshot = engine.getShutdownSafetySnapshot()
   const orders = typeof engine.getOrders === "function" ? engine.getOrders() : []
   return Object.freeze({
