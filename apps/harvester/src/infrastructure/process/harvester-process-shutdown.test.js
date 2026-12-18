@@ -1122,3 +1122,64 @@ test("emits per-step DEBUG outcomes and ignores diagnostic logger failures", asy
     process.exitCode = previousExitCode
   }
 })
+
+
+test("joins duplicate shutdown signals to the same in-flight safety and cleanup attempt", async () => {
+  const previousExitCode = process.exitCode
+  const calls = []
+  const debugRecords = []
+  let resolveRuntimeStop
+  const runtimeStop = new Promise((resolve) => {
+    resolveRuntimeStop = resolve
+  })
+  process.exitCode = 0
+  const handler = createRuntimeShutdownHandler({
+    runtime: {
+      stop: () => {
+        calls.push("runtime-stop")
+        return runtimeStop
+      },
+    },
+    logger: {
+      debug: (record) => debugRecords.push(record),
+    },
+    eventPublisher: { publish: () => ({ ok: true }) },
+    eventBus: { flush: async () => ({ ok: true }) },
+    processLock: {
+      release: async () => ({ ok: true,
+        released: true }),
+    },
+    closeObservability: async () => [],
+    closeLogger: async () => ({ ok: true }),
+    logTelegramNotificationSummary: () => {},
+  })
+
+  try {
+    const firstShutdown = handler("SIGTERM")
+    const duplicateShutdown = handler("SIGINT")
+    assert.equal(
+      firstShutdown,
+      duplicateShutdown,
+      "A second signal must join the existing shutdown promise instead of starting overlapping cleanup.",
+    )
+    resolveRuntimeStop({
+      ok: true,
+      status: "STOPPED",
+      data: { durableProcessStopAcknowledged: true },
+    })
+    await firstShutdown
+
+    assert.deepEqual(
+      calls,
+      ["runtime-stop"],
+      "Duplicate signals must not invoke runtime safety shutdown more than once.",
+    )
+    assert.ok(
+      debugRecords.some(({ diagnosticEvent }) => diagnosticEvent === "DUPLICATE_SIGNAL_JOINED"),
+      "The duplicate signal must be visible in the correlated shutdown diagnostics.",
+    )
+    assert.equal(process.exitCode, 0, "Joining a duplicate signal must preserve successful shutdown.")
+  } finally {
+    process.exitCode = previousExitCode
+  }
+})
