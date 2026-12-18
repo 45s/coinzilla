@@ -423,7 +423,7 @@ test("blocks LPR SELL when no durable single-cycle reservation callback is suppl
       outcome: "SUBMIT",
       reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
     },
-    action: createAction({ side }),
+    action: createAction({ side: "SELL" }),
     marketMetadata,
   })
 
@@ -1131,7 +1131,7 @@ function submitDefiniteRejectedSell({ submit, side = "SELL" }) {
       outcome: "SUBMIT",
       reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
     },
-    action: createAction({ side: "SELL" }),
+    action: createAction({ side }),
     marketMetadata,
   })
 }
