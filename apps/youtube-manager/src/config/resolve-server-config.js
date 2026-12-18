@@ -15,10 +15,10 @@ function resolveHost(env) {
 function resolvePort(env) {
   const rawPort = env.YOUTUBE_MANAGER_PORT ?? String(DEFAULT_PORT)
   if (typeof rawPort !== "string" || !/^(0|[1-9]\d{0,4})$/.test(rawPort)) {
-    throw new TypeError("YOUTUBE_MANAGER_PORT must be an integer between 0 and 65535.")
+    throw new TypeError("YOUTUBE_MANAGER_PORT must be a fixed integer between 1 and 65535.")
   }
   const port = Number(rawPort)
-  if (!Number.isSafeInteger(port) || port > 65_535) {
+  if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
     throw new TypeError("YOUTUBE_MANAGER_PORT must be an integer between 0 and 65535.")
   }
   return port
