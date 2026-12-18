@@ -252,7 +252,7 @@ function createPopulatedRuntimeDiagnosticsFixture() {
       clientOrderId: "rs-sell-1",
       side: "SELL",
       status: "OPEN",
-      executedQuantity: { amount: "1" },
+      executedQuantity: { amount: "1" },\n      rawPayload: { apiKey: "must-not-appear" },
     },
     {
       clientOrderId: "rs-buy-1",
@@ -323,10 +323,10 @@ test("logs populated portfolio and active-order diagnostics", async () => {
   assert.equal(diagnostic.canonicalPortfolioPositionCount, 1)
   assert.equal(diagnostic.activeOrderCount, 3)
   assert.equal(diagnostic.portfolioPositions, undefined)
-  assert.equal(diagnostic.canonicalPortfolioPositions, undefined)
+  assert.equal(diagnostic.canonicalPortfolioPositions, undefined)\n  assert.equal(JSON.stringify(diagnostic).includes("must-not-appear"), false,\n    "Runtime diagnostics must not expose arbitrary portfolio or broker payload fields.")
 })
 
-test("recognizes local, durable and operator market pause sources", async () => {
+test("does not emit runtime warning traces when the diagnostic flag is disabled", async () => {\n  const warnings = []\n  const runtime = createRuntime({\n    logger: { warn: (record) => warnings.push(record) },\n    debugLprSellOrder: false,\n  })\n\n  const result = await runtime.evaluate(runtime.input)\n\n  assert.equal(result.ok, true, "Disabling diagnostics must not change runtime evaluation.")\n  assert.equal(warnings.length, 0, "Disabled diagnostics must emit no warning records.")\n})\n\ntest("recognizes local, durable and operator market pause sources", async () => {
   const pauseStates = [
     { paused: new Set([symbol]) },
     { durablePausedMarkets: new Set([symbol]) },
