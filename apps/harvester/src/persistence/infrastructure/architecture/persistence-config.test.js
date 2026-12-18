@@ -74,7 +74,7 @@ it("rejects unsupported providers and non-canonical boolean values", () => {
   )
 })
 
-it("uses named component switches as defaults while preserving explicit environment overrides", () => {
+it("uses component switches as hard enablement gates with environment force-off overrides", () => {
   const components = {
     tradingHistorySQLite: { enabled: false },
     ledgerMongoDB: { enabled: false },
@@ -90,8 +90,32 @@ it("uses named component switches as defaults while preserving explicit environm
     },
     components,
   })
-  assert.equal(overridden.tradingHistory.enabled, true, "An explicit environment override must take precedence over the static SQLite component default.")
-  assert.equal(overridden.ledger.enabled, true, "An explicit environment override must take precedence over the static Ledger component default.")
+  assert.equal(overridden.tradingHistory.enabled, false, "An environment true value must not override an explicit SQLite component OFF.")
+  assert.equal(overridden.ledger.enabled, false, "An environment true value must not override an explicit MongoDB component OFF.")
+
+  const enabledComponents = {
+    tradingHistorySQLite: { enabled: true },
+    ledgerMongoDB: { enabled: true },
+  }
+  const forceDisabled = resolveHarvesterPersistenceConfig({
+    env: {
+      HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "false",
+      HARVESTER_LEDGER_PERSISTENCE_ENABLED: "false",
+    },
+    components: enabledComponents,
+  })
+  assert.equal(forceDisabled.tradingHistory.enabled, false, "Environment false must remain a force-off override when a component is enabled.")
+  assert.equal(forceDisabled.ledger.enabled, false, "Ledger can be force-disabled independently by its environment override.")
+
+  const enabled = resolveHarvesterPersistenceConfig({
+    env: {
+      HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "true",
+      HARVESTER_LEDGER_PERSISTENCE_ENABLED: "true",
+    },
+    components: enabledComponents,
+  })
+  assert.equal(enabled.tradingHistory.enabled, true, "Explicit component ON plus environment ON enables SQLite history.")
+  assert.equal(enabled.ledger.enabled, true, "Explicit component ON plus environment ON enables MongoDB Ledger.")
 })
 
 it("rejects malformed named component switches before resolving persistence profiles", () => {
