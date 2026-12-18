@@ -173,7 +173,8 @@ status: response.status })
  * @param {{clientId: string, clientSecret: string, redirectUri: string, scopes: string[], fetchImpl?: typeof fetch}} options
  */
 function buildAuthorizationUrl({ clientId, redirectUri, requestedScopes, state, codeChallenge }) {
-  const validState = requireString({ value: state, name: "OAuth state" })
+  const validState = requireString({ value: state,
+name: "OAuth state" })
   if (validState.length < 16 || validState.length > 256) {
     throw new TypeError("OAuth state must contain 16–256 characters.")
   }
@@ -220,7 +221,8 @@ function exchangeAuthorizationCode({
 function refreshAccessToken({ clientId, clientSecret, fetchImpl, refreshToken }) {
   return requestToken({
     parameters: {
-      refresh_token: requireString({ value: refreshToken, name: "Refresh token" }),
+      refresh_token: requireString({ value: refreshToken,
+name: "Refresh token" }),
       client_id: clientId,
       client_secret: clientSecret,
       grant_type: "refresh_token",
@@ -237,19 +239,31 @@ function refreshAccessToken({ clientId, clientSecret, fetchImpl, refreshToken })
  * @param {{clientId: string, clientSecret: string, redirectUri: string, scopes: string[], fetchImpl?: typeof fetch}} options
  */
 export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri, scopes, fetchImpl = fetch }) {
-  requireString({ value: clientId, name: "Google OAuth client ID" })
-  requireString({ value: clientSecret, name: "Google OAuth client secret" })
-  requireString({ value: redirectUri, name: "Google OAuth redirect URI" })
+  requireString({ value: clientId,
+name: "Google OAuth client ID" })
+  requireString({ value: clientSecret,
+name: "Google OAuth client secret" })
+  requireString({ value: redirectUri,
+name: "Google OAuth redirect URI" })
   const requestedScopes = validateScopes({ scopes })
   if (typeof fetchImpl !== "function") {
     throw new TypeError("fetchImpl must be a function.")
   }
-  const config = { clientId, clientSecret, redirectUri, requestedScopes, fetchImpl }
+  const config = { clientId,
+clientSecret,
+redirectUri,
+requestedScopes,
+fetchImpl }
   return Object.freeze({
-    createAuthorizationUrl: (input) => buildAuthorizationUrl({ ...input, ...config }),
-    exchangeAuthorizationCode: (input) => exchangeAuthorizationCode({ ...input, ...config }),
-    refreshAccessToken: (input) => refreshAccessToken({ ...input, ...config }),
-    fetchIdentity: (input) => fetchIdentity({ ...input, fetchImpl }),
-    revokeToken: (input) => revokeToken({ ...input, fetchImpl }),
+    createAuthorizationUrl: (input) => buildAuthorizationUrl({ ...input,
+...config }),
+    exchangeAuthorizationCode: (input) => exchangeAuthorizationCode({ ...input,
+...config }),
+    refreshAccessToken: (input) => refreshAccessToken({ ...input,
+...config }),
+    fetchIdentity: (input) => fetchIdentity({ ...input,
+fetchImpl }),
+    revokeToken: (input) => revokeToken({ ...input,
+fetchImpl }),
   })
 }

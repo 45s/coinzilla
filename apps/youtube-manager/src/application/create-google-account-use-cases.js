@@ -19,7 +19,8 @@ async function revokeUnpersistedRefreshToken({ googleOAuth, refreshToken }) {
 
 async function persistAuthorizedAccount({ tokens, transaction, googleOAuth, accounts }) {
   if (!Array.isArray(tokens.scope) || !tokens.scope.includes(REQUIRED_YOUTUBE_SCOPE)) {
-    await revokeUnpersistedRefreshToken({ googleOAuth, refreshToken: tokens.refreshToken })
+    await revokeUnpersistedRefreshToken({ googleOAuth,
+refreshToken: tokens.refreshToken })
     throw new YouTubeManagerOAuthError({
       code: "YOUTUBE_SCOPE_NOT_GRANTED",
       message: "The required YouTube comment permission was not granted.",
@@ -33,9 +34,11 @@ async function persistAuthorizedAccount({ tokens, transaction, googleOAuth, acco
       scopes: tokens.scope,
       refreshToken: tokens.refreshToken,
     })
-    return Object.freeze({ accountId, identity })
+    return Object.freeze({ accountId,
+identity })
   } catch (failure) {
-    await revokeUnpersistedRefreshToken({ googleOAuth, refreshToken: tokens.refreshToken })
+    await revokeUnpersistedRefreshToken({ googleOAuth,
+refreshToken: tokens.refreshToken })
     throw failure
   }
 }
@@ -78,7 +81,10 @@ async function completeAuthorization({
     code,
     codeVerifier: transaction.codeVerifier,
   })
-  const linkedAccount = await persistAuthorizedAccount({ tokens, transaction, googleOAuth, accounts })
+  const linkedAccount = await persistAuthorizedAccount({ tokens,
+transaction,
+googleOAuth,
+accounts })
   return Object.freeze({
     accountId: linkedAccount.accountId,
     dashboardOrigin: transaction.dashboardOrigin,

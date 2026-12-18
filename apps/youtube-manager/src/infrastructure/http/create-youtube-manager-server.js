@@ -494,20 +494,33 @@ allowedOrigins }),
 }
 
 async function resolveOAuthStartSession({ request, response, server, resolveSession, allowedOrigins }) {
-  if (!hasValidLocalRequestContext({ request, server, allowedOrigins })) {
+  if (!hasValidLocalRequestContext({ request,
+server,
+allowedOrigins })) {
     sendError({
-      request, response, statusCode: 403, code: "ORIGIN_REJECTED",
+      request,
+response,
+statusCode: 403,
+code: "ORIGIN_REJECTED",
       message: "The request origin is not allowed.",
     })
     return null
   }
-  const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
-  if (!session) return null
-  if (!hasValidCsrfToken({ request, session })) {
+  const session = await resolveAuthenticatedSession({ request,
+response,
+resolveSession,
+allowedOrigins })
+  if (!session) {return null}
+  if (!hasValidCsrfToken({ request,
+session })) {
     sendError({
-      request, response, statusCode: 403, code: "CSRF_REJECTED",
+      request,
+response,
+statusCode: 403,
+code: "CSRF_REJECTED",
       message: "The request could not be verified.",
-      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+      headers: corsHeaders({ origin: request.headers.origin,
+allowedOrigins }),
     })
     return null
   }
@@ -515,8 +528,12 @@ async function resolveOAuthStartSession({ request, response, server, resolveSess
 }
 
 async function handleOAuthStart({ request, response, server, resolveSession, beginOAuthAuthorization, allowedOrigins }) {
-  const session = await resolveOAuthStartSession({ request, response, server, resolveSession, allowedOrigins })
-  if (!session) return
+  const session = await resolveOAuthStartSession({ request,
+response,
+server,
+resolveSession,
+allowedOrigins })
+  if (!session) {return}
   if (typeof beginOAuthAuthorization !== "function") {
     sendError({
       request,
@@ -1182,33 +1199,58 @@ allowedOrigins,
 
 async function handleDraftCollectionRoute({ context, pathname }) {
   const { request, response, server, resolveSession, createDraft, listDrafts, allowedOrigins } = context
-  if (pathname !== DRAFTS_PATH) return false
+  if (pathname !== DRAFTS_PATH) {return false}
   if (request.method === "GET" || request.method === "HEAD") {
-    await handleDraftsList({ request, response, resolveSession, listDrafts, allowedOrigins })
+    await handleDraftsList({ request,
+response,
+resolveSession,
+listDrafts,
+allowedOrigins })
     return true
   }
   if (request.method === "POST") {
-    await handleDraftCreate({ request, response, server, resolveSession, createDraft, allowedOrigins })
+    await handleDraftCreate({ request,
+response,
+server,
+resolveSession,
+createDraft,
+allowedOrigins })
     return true
   }
-  handleMethodNotAllowed({ request, response, allow: "GET, HEAD, POST, OPTIONS" })
+  handleMethodNotAllowed({ request,
+response,
+allow: "GET, HEAD, POST, OPTIONS" })
   return true
 }
 
 async function handleDraftActionRoute({ context, pathname }) {
   const { request, response, server, resolveSession, markDraftReady, cancelDraft, submitComment, allowedOrigins } = context
   const actionMatch = pathname.match(/^\/api\/v1\/drafts\/([A-Za-z0-9-]{1,128})\/(ready|cancel|submit)$/)
-  if (!actionMatch) return false
+  if (!actionMatch) {return false}
   const [, draftId, actionName] = actionMatch
   if (request.method !== "POST") {
-    handleMethodNotAllowed({ request, response, allow: "POST, OPTIONS" })
+    handleMethodNotAllowed({ request,
+response,
+allow: "POST, OPTIONS" })
     return true
   }
   if (actionName === "submit") {
-    await handleCommentSubmission({ request, response, server, resolveSession, submitComment, draftId, allowedOrigins })
+    await handleCommentSubmission({ request,
+response,
+server,
+resolveSession,
+submitComment,
+draftId,
+allowedOrigins })
   } else {
     const action = actionName === "ready" ? markDraftReady : cancelDraft
-    await handleDraftAction({ request, response, server, resolveSession, action, draftId, allowedOrigins })
+    await handleDraftAction({ request,
+response,
+server,
+resolveSession,
+action,
+draftId,
+allowedOrigins })
   }
   return true
 }
@@ -1216,21 +1258,28 @@ async function handleDraftActionRoute({ context, pathname }) {
 async function handleDraftItemRoute({ context, pathname }) {
   const { request, response, server, resolveSession, updateDraft, allowedOrigins } = context
   const draftMatch = pathname.match(/^\/api\/v1\/drafts\/([A-Za-z0-9-]{1,128})$/)
-  if (!draftMatch) return false
+  if (!draftMatch) {return false}
   if (request.method !== "PATCH") {
-    handleMethodNotAllowed({ request, response, allow: "PATCH, OPTIONS" })
+    handleMethodNotAllowed({ request,
+response,
+allow: "PATCH, OPTIONS" })
     return true
   }
   await handleDraftUpdate({
-    request, response, server, resolveSession, updateDraft,
-    draftId: draftMatch[1], allowedOrigins,
+    request,
+response,
+server,
+resolveSession,
+updateDraft,
+    draftId: draftMatch[1],
+allowedOrigins,
   })
   return true
 }
 
 async function handleDraftRoute(input) {
-  if (await handleDraftCollectionRoute(input)) return true
-  if (await handleDraftActionRoute(input)) return true
+  if (await handleDraftCollectionRoute(input)) {return true}
+  if (await handleDraftActionRoute(input)) {return true}
   return handleDraftItemRoute(input)
 }
 

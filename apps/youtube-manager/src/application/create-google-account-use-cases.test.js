@@ -23,7 +23,8 @@ function createOAuthTransactionFake({ stateTransactions }) {
         dashboardOrigin: input.dashboardOrigin,
         codeVerifier: "pkce-verifier",
       })
-      return { state, codeChallenge: "pkce-challenge" }
+      return { state,
+codeChallenge: "pkce-challenge" }
     },
     async consume({ state }) {
       const transaction = stateTransactions.get(state) ?? null
@@ -47,10 +48,14 @@ function createGoogleOAuthFake({ calls, overrides = {} }) {
     },
     async fetchIdentity(input) {
       calls.identities.push(input)
-      return { subject: "google-subject", email: "person@example.com", displayName: "Person" }
+      return { subject: "google-subject",
+email: "person@example.com",
+displayName: "Person" }
     },
     async refreshAccessToken() {
-      return { accessToken: "fresh-access-token", refreshToken: null, expiresIn: 3600 }
+      return { accessToken: "fresh-access-token",
+refreshToken: null,
+expiresIn: 3600 }
     },
     async revokeToken(input) {
       calls.revoked.push(input)
@@ -65,7 +70,8 @@ function createAccountFake({ calls, overrides = {} }) {
       calls.upserts.push(input)
       return "account-id"
     },
-    list: ({ ownerId }) => [{ id: "account-id", ownerId }],
+    list: ({ ownerId }) => [{ id: "account-id",
+ownerId }],
     getRefreshToken: () => "stored-refresh-token",
     replaceRefreshToken: (input) => calls.replacements.push(input),
     markReauthorizationRequired: (input) => calls.reauthorization.push(input),
@@ -86,8 +92,10 @@ function createFakes(overrides = {}) {
   const calls = createCallLedger()
   const oauthTransactions = overrides.oauthTransactions
     ?? createOAuthTransactionFake({ stateTransactions })
-  const googleOAuth = createGoogleOAuthFake({ calls, overrides: overrides.googleOAuth })
-  const accounts = createAccountFake({ calls, overrides: overrides.accounts })
+  const googleOAuth = createGoogleOAuthFake({ calls,
+overrides: overrides.googleOAuth })
+  const accounts = createAccountFake({ calls,
+overrides: overrides.accounts })
   return {
     calls,
     useCases: createGoogleAccountUseCases({
