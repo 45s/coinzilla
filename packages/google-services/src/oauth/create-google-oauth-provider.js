@@ -218,7 +218,7 @@ function exchangeAuthorizationCode({
   })
 }
 
-function refreshAccessToken({ clientId, clientSecret, fetchImpl, refreshToken }) {
+function refreshAccessToken({ clientId, clientSecret, requestedScopes, fetchImpl, refreshToken }) {
   return requestToken({
     parameters: {
       refresh_token: requireString({ value: refreshToken,
@@ -227,6 +227,7 @@ name: "Refresh token" }),
       client_secret: clientSecret,
       grant_type: "refresh_token",
     },
+    fallbackScopes: requestedScopes,
     fetchImpl,
   })
 }

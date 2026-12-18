@@ -96,7 +96,7 @@ test("refreshes access tokens when Google omits a replacement refresh token", as
   assert.equal(tokens.accessToken, "refreshed-token", "The refreshed access token must be returned.")
   assert.equal(tokens.refreshToken, null, "An omitted replacement refresh token must be represented as null.")
   assert.equal(tokens.expiresIn, null, "An omitted token lifetime must be represented as null.")
-  assert.deepEqual(tokens.scope, [], "An omitted granted-scope list must be represented as an empty array.")
+  assert.deepEqual(tokens.scope, scopes, "An omitted refresh scope must retain the original requested scope set.")
   assert.equal(tokens.tokenType, null, "An omitted token type must be represented as null.")
   await assert.rejects(provider.refreshAccessToken({ refreshToken: "" }), /Refresh token/, "An empty refresh token must be rejected.")
 })
