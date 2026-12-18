@@ -103,11 +103,10 @@ describe('YouTubeManagerComponent', () => {
   it('renders the unpaired state when the local server has no valid session', async () => {
     fixture.destroy();
     api.getSession.mockRejectedValue(new HttpErrorResponse({ status: 401 }));
-    const unpairedFixture = TestBed.createComponent(YouTubeManagerComponent);
-    unpairedFixture.detectChanges();
-    await vi.waitFor(() => expect(unpairedFixture.componentInstance.pairingState()).toBe('unpaired'));
-    unpairedFixture.detectChanges();
-    expect((unpairedFixture.nativeElement as HTMLElement).textContent).toContain('Pair this local Dashboard');
-    unpairedFixture.destroy();
+    fixture = TestBed.createComponent(YouTubeManagerComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(fixture.componentInstance.pairingState()).toBe('unpaired'));
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Pair this local Dashboard');
   });
 });
