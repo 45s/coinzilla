@@ -651,3 +651,301 @@ test("bounds strategy safety snapshots before writing correlated DEBUG diagnosti
   assert.equal(snapshot.markets[0].pendingOrders[0].clientOrderId.length, 100, "Diagnostic order identifiers must be bounded.")
   assert.equal(snapshot.markets[0].nestedError.message.length, 240, "Nested diagnostic error messages must be bounded.")
 })
+
+
+test("normalizes primitive and structured safety snapshot values before diagnostics", async () => {
+  const records = []
+  const participants = [
+    {
+      strategyId: "SNAPSHOT_ARRAY",
+      beginShutdown() {},
+      waitUntilSafe: async () => ({ ok: true }),
+      isSafeToShutdown: () => true,
+      getSafetySnapshot: () => [
+        null,
+        {
+          blockers: [
+            { code: "ORDER_PENDING", message: "order reconciliation pending" },
+            null,
+          ],
+          pendingOrders: [null, "unidentified-order"],
+          nestedError: "snapshot serialization failed",
+        },
+      ],
+    },
+    {
+      strategyId: "SNAPSHOT_PRIMITIVE",
+      beginShutdown() {},
+      waitUntilSafe: async () => ({ ok: true }),
+      isSafeToShutdown: () => true,
+      getSafetySnapshot: () => "snapshot unavailable",
+    },
+    {
+      strategyId: "SNAPSHOT_OBJECT_ERROR",
+      beginShutdown() {},
+      waitUntilSafe: async () => ({ ok: true }),
+      isSafeToShutdown: () => true,
+      getSafetySnapshot: () => ({
+        status: "UNKNOWN",
+        revision: 4,
+        error: "snapshot provider returned invalid data",
+        markets: [],
+      }),
+    },
+    {
+      strategyId: "SNAPSHOT_MISSING",
+      beginShutdown() {},
+      waitUntilSafe: async () => ({ ok: true }),
+      isSafeToShutdown: () => true,
+    },
+  ]
+  const coordinator = createStrategyShutdownCoordinator({
+    logger: { debug: (record) => records.push(record) },
+    participants,
+  })
+
+  await coordinator.waitUntilSafe()
+
+  const completedRecords = records.filter(({ diagnosticEvent }) =>
+    diagnosticEvent === "PARTICIPANT_WAIT_COMPLETED")
+  const arraySnapshot = completedRecords.find(({ strategyId }) =>
+    strategyId === "SNAPSHOT_ARRAY").safetySnapshot
+  assert.equal(arraySnapshot.marketCount, 2)
+  assert.equal(arraySnapshot.markets[0], undefined)
+  assert.deepEqual(arraySnapshot.markets[1].blockers[0], {
+    code: "ORDER_PENDING",
+    message: "order reconciliation pending",
+  })
+  assert.equal(arraySnapshot.markets[1].blockers[1], undefined)
+  assert.equal(arraySnapshot.markets[1].pendingOrders[0], undefined)
+  assert.equal(arraySnapshot.markets[1].pendingOrders[1], "unidentified-order")
+  assert.equal(arraySnapshot.markets[1].nestedError, "snapshot serialization failed")
+  assert.equal(
+    completedRecords.find(({ strategyId }) => strategyId === "SNAPSHOT_PRIMITIVE").safetySnapshot,
+    "snapshot unavailable",
+  )
+  assert.deepEqual(
+    completedRecords.find(({ strategyId }) => strategyId === "SNAPSHOT_OBJECT_ERROR").safetySnapshot,
+    {
+      status: "UNKNOWN",
+      revision: 4,
+      error: "snapshot provider returned invalid data",
+      marketCount: 0,
+      markets: [],
+      marketsTruncated: false,
+    },
+  )
+  assert.equal(
+    Object.hasOwn(
+      completedRecords.find(({ strategyId }) => strategyId === "SNAPSHOT_MISSING"),
+      "safetySnapshot",
+    ),
+    false,
+  )
+})
+
+test("preserves nested aggregate participant failures and their market identity", async () => {
+  const nestedFailure = Object.assign(new Error("DOGE SELL coverage is unknown"), {
+    symbol: "DOGEUSDT",
+    blockers: ["SELL_COVERAGE_UNKNOWN"],
+  })
+  const aggregateFailure = new AggregateError(
+    [nestedFailure],
+    "multiple strategy recovery failures",
+  )
+  const coordinator = createStrategyShutdownCoordinator({
+    participants: [{
+      strategyId: "CONSERVATIVE",
+      beginShutdown() {},
+      waitUntilSafe: async () => ({
+        ok: false,
+        errors: [aggregateFailure],
+      }),
+      isSafeToShutdown: () => false,
+    }],
+  })
+
+  await assert.rejects(coordinator.waitUntilSafe(), (error) => {
+    const [blocker] = error.shutdownDiagnostics.strategyBlockers
+    assert.equal(blocker.cause.name, "AggregateError")
+    assert.equal(blocker.cause.errors[0].message, nestedFailure.message)
+    assert.equal(blocker.cause.errors[0].symbol, "DOGEUSDT")
+    assert.deepEqual(blocker.cause.errors[0].blockers, ["SELL_COVERAGE_UNKNOWN"])
+    return true
+  })
+})
+
+test("isolates synchronous participant failures and strategy diagnostic transport failures", async () => {
+  const failure = Object.assign(new Error("synchronous participant failure"), {
+    code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
+  })
+  const coordinator = createStrategyShutdownCoordinator({
+    logger: {
+      debug() {
+        throw new Error("strategy diagnostic transport unavailable")
+      },
+    },
+    participants: [{
+      strategyId: "CONSERVATIVE",
+      beginShutdown() {},
+      waitUntilSafe() {
+        throw failure
+      },
+      isSafeToShutdown: () => true,
+    }],
+  })
+
+  await assert.rejects(coordinator.waitUntilSafe(), (error) => {
+    assert.equal(error.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN")
+    const [blocker] = error.shutdownDiagnostics.strategyBlockers
+    assert.equal(blocker.status, "BLOCKED")
+    assert.equal(blocker.reason, failure.code)
+    return true
+  })
+})
+
+test("aborts participant safety when the external signal aborts during setup", async () => {
+  let abortedReads = 0
+  const signal = {
+    get aborted() {
+      abortedReads += 1
+      return abortedReads > 1
+    },
+    get reason() {
+      return undefined
+    },
+    addEventListener() {
+      throw new Error("A signal already aborted during setup must not register a listener")
+    },
+    removeEventListener() {},
+  }
+  const coordinator = createStrategyShutdownCoordinator({
+    participants: [{
+      strategyId: "CONSERVATIVE",
+      beginShutdown() {},
+      waitUntilSafe: () => new Promise(() => {}),
+      isSafeToShutdown: () => false,
+    }],
+  })
+
+  await assert.rejects(
+    coordinator.waitUntilSafe({ signal }),
+    /Strategy shutdown safety was aborted/,
+  )
+  assert.equal(abortedReads, 2)
+})
+
+test("rejects an already-aborted external signal before starting participant work", async () => {
+  const controller = new AbortController()
+  const reason = new Error("operator cancelled shutdown")
+  controller.abort(reason)
+  let waitStarted = false
+  const coordinator = createStrategyShutdownCoordinator({
+    participants: [{
+      strategyId: "CONSERVATIVE",
+      beginShutdown() {},
+      waitUntilSafe: async () => {
+        waitStarted = true
+        return { ok: true }
+      },
+      isSafeToShutdown: () => true,
+    }],
+  })
+
+  await assert.rejects(
+    coordinator.waitUntilSafe({ signal: controller.signal }),
+    (error) => error === reason,
+  )
+  assert.equal(waitStarted, false)
+})
+
+test("fails closed when a strategy safety predicate throws", async () => {
+  const failure = new Error("strategy safety predicate failed")
+  const coordinator = createStrategyShutdownCoordinator({
+    participants: [{
+      strategyId: "CONSERVATIVE",
+      beginShutdown() {},
+      waitUntilSafe: async () => ({ ok: true }),
+      isSafeToShutdown() {
+        throw failure
+      },
+    }],
+  })
+
+  assert.equal(coordinator.isSafeToShutdown(), false)
+  await assert.rejects(coordinator.waitUntilSafe(), (error) => {
+    assert.equal(error, failure)
+    assert.equal(error.code, "STRATEGY_SHUTDOWN_SAFETY_CHECK_FAILED")
+    assert.equal(error.status, "FAILED")
+    assert.equal(error.operation, "isSafeToShutdown")
+    return true
+  })
+})
+
+test("waits for asynchronous strategy begin gates before starting safety proof", async () => {
+  const beginGate = deferred()
+  let safetyWaitStarted = false
+  const coordinator = createStrategyShutdownCoordinator({
+    participants: [{
+      strategyId: "CONSERVATIVE",
+      beginShutdown: () => beginGate.promise,
+      waitUntilSafe: async () => {
+        safetyWaitStarted = true
+        return { ok: true }
+      },
+      isSafeToShutdown: () => true,
+    }],
+  })
+
+  const waiting = coordinator.waitUntilSafe()
+  await Promise.resolve()
+  assert.equal(safetyWaitStarted, false)
+  beginGate.resolve()
+  assert.equal((await waiting).ok, true)
+  assert.equal(safetyWaitStarted, true)
+})
+
+test("rejects invalid participant containers, participant contracts and requested deadlines", async () => {
+  assert.throws(
+    () => createStrategyShutdownCoordinator({ participants: {} }),
+    /participants must be an array/,
+  )
+  assert.throws(
+    () => createStrategyShutdownCoordinator({ participants: [{}] }),
+    /must expose identity and lifecycle operations/,
+  )
+  const coordinator = createStrategyShutdownCoordinator()
+  await assert.rejects(
+    coordinator.waitUntilSafe({ timeoutMs: 0 }),
+    /wait timeoutMs must be a positive safe integer/,
+  )
+})
+
+test("guards against reentrant safety waits before the participant operation is registered", async () => {
+  let coordinator
+  let nestedWait
+  let timeoutCalls = 0
+  coordinator = createStrategyShutdownCoordinator({
+    setTimeoutFn: () => {
+      timeoutCalls += 1
+      if (timeoutCalls === 1) {
+        nestedWait = coordinator.waitUntilSafe()
+      }
+      return timeoutCalls
+    },
+    clearTimeoutFn: () => {},
+    participants: [{
+      strategyId: "CONSERVATIVE",
+      beginShutdown() {},
+      waitUntilSafe: async () => ({ ok: true }),
+      isSafeToShutdown: () => true,
+    }],
+  })
+
+  await assert.rejects(
+    coordinator.waitUntilSafe(),
+    (error) => error.code === "STRATEGY_SHUTDOWN_PARTICIPANT_STILL_RUNNING",
+  )
+  assert.equal((await nestedWait).ok, true)
+  assert.equal(timeoutCalls, 2)
+})
