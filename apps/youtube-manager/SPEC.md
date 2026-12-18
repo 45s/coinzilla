@@ -107,6 +107,7 @@ Restore uses the shared `restoreSqliteDatabase` API, validates the restored sche
 ## 10. Acceptance
 
 The implementation is considered ready for review when:
+
 - the Dashboard and server use the same isolated application contracts;
 - all data routes are authenticated and owner-scoped;
 - every mutation is CSRF-protected;
