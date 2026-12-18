@@ -26,7 +26,9 @@ function resolvePort(env) {
 
 function resolveDatabaseFilename(env) {
   const filename = env.YOUTUBE_MANAGER_DATABASE_PATH ?? DEFAULT_DATABASE_FILENAME
-  if (typeof filename !== "string" || filename.trim() === "" || filename !== filename.trim() || filename === ":memory:") {
+  const invalid = typeof filename !== "string" || filename.trim() === ""
+    || filename !== filename.trim() || filename === ":memory:"
+  if (invalid) {
     throw new TypeError("YOUTUBE_MANAGER_DATABASE_PATH must be a persistent file path; in-memory storage is not allowed.")
   }
   return filename
@@ -46,7 +48,9 @@ function resolveDatabaseTimeout(env) {
 
 function resolvePairingCode(env) {
   const pairingCode = env.YOUTUBE_MANAGER_PAIRING_CODE ?? null
-  if (pairingCode !== null && (typeof pairingCode !== "string" || pairingCode.length < 32 || pairingCode.length > 512)) {
+  const invalid = pairingCode !== null
+    && (typeof pairingCode !== "string" || pairingCode.length < 32 || pairingCode.length > 512)
+  if (invalid) {
     throw new TypeError("YOUTUBE_MANAGER_PAIRING_CODE must contain 32–512 characters.")
   }
   return pairingCode
@@ -57,13 +61,11 @@ function resolveBackupConfig(env) {
   if (typeof backupDirectory !== "string" || backupDirectory.trim() === "" || backupDirectory !== backupDirectory.trim()) {
     throw new TypeError("YOUTUBE_MANAGER_BACKUP_DIRECTORY must be a non-empty path.")
   }
-  const retentionValue = env.YOUTUBE_MANAGER_BACKUP_RETENTION ?? "7"
-  const retention = typeof retentionValue === "number" ? retentionValue : Number(retentionValue)
+  const retention = Number(env.YOUTUBE_MANAGER_BACKUP_RETENTION ?? 7)
   if (!Number.isSafeInteger(retention) || retention < 1 || retention > 90) {
     throw new TypeError("YOUTUBE_MANAGER_BACKUP_RETENTION must be an integer between 1 and 90.")
   }
-  const intervalHoursValue = env.YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS ?? "24"
-  const intervalHours = typeof intervalHoursValue === "number" ? intervalHoursValue : Number(intervalHoursValue)
+  const intervalHours = Number(env.YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS ?? 24)
   if (!Number.isSafeInteger(intervalHours) || intervalHours < 1 || intervalHours > 168) {
     throw new TypeError("YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS must be an integer between 1 and 168.")
   }
@@ -74,13 +76,14 @@ function resolveBackupConfig(env) {
   })
 }
 
-function resolveCredentialKeyRing(env) {
-  const rawKeys = env.YOUTUBE_MANAGER_CREDENTIAL_KEYS
-  const activeKeyVersion = env.YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION
-  if (rawKeys === undefined && activeKeyVersion === undefined) return null
-  if (typeof rawKeys !== "string" || typeof activeKeyVersion !== "string" || activeKeyVersion.trim() === "") {
-    throw new TypeError("Credential key ring and active key version must be configured together.")
-  }
+function isCredentialKeyValid({ version, value }) {
+  return /^[A-Za-z0-9._-]{1,64}$/.test(version)
+    && typeof value === "string"
+    && /^[A-Za-z0-9_-]{43}$/.test(value)
+    && Buffer.from(value, "base64url").length === 32
+}
+
+function parseCredentialKeys({ rawKeys }) {
   let keys
   try {
     keys = JSON.parse(rawKeys)
@@ -91,13 +94,21 @@ function resolveCredentialKeyRing(env) {
     throw new TypeError("YOUTUBE_MANAGER_CREDENTIAL_KEYS must be a non-empty JSON object.")
   }
   for (const [version, value] of Object.entries(keys)) {
-    if (!/^[A-Za-z0-9._-]{1,64}$/.test(version)
-      || typeof value !== "string"
-      || !/^[A-Za-z0-9_-]{43}$/.test(value)
-      || Buffer.from(value, "base64url").length !== 32) {
+    if (!isCredentialKeyValid({ version, value })) {
       throw new TypeError("Every credential key must have a valid version and a 32-byte base64url value.")
     }
   }
+  return keys
+}
+
+function resolveCredentialKeyRing(env) {
+  const rawKeys = env.YOUTUBE_MANAGER_CREDENTIAL_KEYS
+  const activeKeyVersion = env.YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION
+  if (rawKeys === undefined && activeKeyVersion === undefined) return null
+  if (typeof rawKeys !== "string" || typeof activeKeyVersion !== "string" || activeKeyVersion.trim() === "") {
+    throw new TypeError("Credential key ring and active key version must be configured together.")
+  }
+  const keys = parseCredentialKeys({ rawKeys })
   if (!Object.hasOwn(keys, activeKeyVersion)) {
     throw new TypeError("YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION must name a configured key.")
   }
@@ -107,64 +118,67 @@ function resolveCredentialKeyRing(env) {
   })
 }
 
-function resolveGoogleOAuthConfig({ env, port, credentialKeyRing }) {
-  const clientId = env.YOUTUBE_MANAGER_GOOGLE_CLIENT_ID
-  const clientSecret = env.YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET
-  const configuredRedirectUri = env.YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI
-  const configured = [clientId, clientSecret, configuredRedirectUri].some((value) => value !== undefined)
-  if (!configured) return null
-  if (typeof clientId !== "string" || clientId.trim() === ""
-    || typeof clientSecret !== "string" || clientSecret.trim() === ""
-    || (configuredRedirectUri !== undefined && typeof configuredRedirectUri !== "string")) {
-    throw new TypeError("Google OAuth client ID, client secret and redirect URI configuration must be valid.")
-  }
-  if (!credentialKeyRing) {
-    throw new TypeError("Google OAuth requires a deployment-managed credential encryption key ring.")
-  }
-  if (port === 0) throw new TypeError("Google OAuth requires a fixed listener port.")
-  const redirectUri = configuredRedirectUri ?? `http://127.0.0.1:${port}/api/v1/oauth/callback`
+function validateGoogleRedirectUri({ redirectUri, port }) {
   let parsed
   try {
     parsed = new URL(redirectUri)
   } catch {
     throw new TypeError("YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI must be a valid local callback URL.")
   }
-  if (redirectUri !== parsed.href
-    || parsed.protocol !== "http:"
-    || !["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname)
-    || parsed.port !== String(port)
-    || parsed.pathname !== "/api/v1/oauth/callback"
-    || parsed.search !== ""
-    || parsed.hash !== ""
-    || parsed.username !== ""
-    || parsed.password !== "") {
+  const validHost = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname)
+  const valid = redirectUri === parsed.href && parsed.protocol === "http:" && validHost
+    && parsed.port === String(port) && parsed.pathname === "/api/v1/oauth/callback"
+    && parsed.search === "" && parsed.hash === "" && parsed.username === "" && parsed.password === ""
+  if (!valid) {
     throw new TypeError("YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI must be the exact loopback callback URL on the configured service port.")
   }
+  return redirectUri
+}
+
+function resolveGoogleOAuthConfig({ env, port, credentialKeyRing }) {
+  const clientId = env.YOUTUBE_MANAGER_GOOGLE_CLIENT_ID
+  const clientSecret = env.YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET
+  const configuredRedirectUri = env.YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI
+  const configured = [clientId, clientSecret, configuredRedirectUri].some((value) => value !== undefined)
+  if (!configured) return null
+  const validCredentials = typeof clientId === "string" && clientId.trim() !== ""
+    && typeof clientSecret === "string" && clientSecret.trim() !== ""
+    && (configuredRedirectUri === undefined || typeof configuredRedirectUri === "string")
+  if (!validCredentials) {
+    throw new TypeError("Google OAuth client ID, client secret and redirect URI configuration must be valid.")
+  }
+  if (!credentialKeyRing) {
+    throw new TypeError("Google OAuth requires a deployment-managed credential encryption key ring.")
+  }
+  if (port === 0) throw new TypeError("Google OAuth requires a fixed listener port.")
+  const candidate = configuredRedirectUri ?? `http://127.0.0.1:${port}/api/v1/oauth/callback`
+  const redirectUri = validateGoogleRedirectUri({ redirectUri: candidate, port })
   return Object.freeze({ clientId, clientSecret, redirectUri })
+}
+
+function isValidDashboardOrigin({ origin }) {
+  try {
+    const url = new URL(origin)
+    const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
+    return origin === url.origin && url.protocol === "http:" && loopback
+      && url.username === "" && url.password === "" && url.pathname === "/"
+      && url.search === "" && url.hash === ""
+  } catch {
+    return false
+  }
 }
 
 function resolveDashboardOrigins(env) {
   const rawOrigins = env.YOUTUBE_MANAGER_DASHBOARD_ORIGINS
-  const origins = rawOrigins === undefined
-    ? [...DEFAULT_DASHBOARD_ORIGINS]
-    : typeof rawOrigins === "string"
-      ? rawOrigins.split(",").map((origin) => origin.trim())
-      : null
-  if (!origins || origins.length === 0 || origins.some((origin) => {
-    try {
-      const url = new URL(origin)
-      return origin !== url.origin
-        || url.protocol !== "http:"
-        || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
-        || url.username !== ""
-        || url.password !== ""
-        || url.pathname !== "/"
-        || url.search !== ""
-        || url.hash !== ""
-    } catch {
-      return true
-    }
-  })) {
+  let origins
+  if (rawOrigins === undefined) {
+    origins = [...DEFAULT_DASHBOARD_ORIGINS]
+  } else if (typeof rawOrigins === "string") {
+    origins = rawOrigins.split(",").map((origin) => origin.trim())
+  } else {
+    origins = null
+  }
+  if (!origins || origins.length === 0 || origins.some((origin) => !isValidDashboardOrigin({ origin }))) {
     throw new TypeError("YOUTUBE_MANAGER_DASHBOARD_ORIGINS must be a comma-separated list of HTTP loopback origins.")
   }
   return Object.freeze([...new Set(origins)])
