@@ -704,6 +704,18 @@ async function readApiJsonBody({ request, response, allowedOrigins }) {
   }
 }
 
+const SAFE_USE_CASE_MESSAGES = Object.freeze({
+  ACCOUNT_NOT_CONNECTED: "Select a connected YouTube account.",
+  DRAFT_NOT_EDITABLE: "The draft was not found or can no longer be changed.",
+  DRAFT_HAS_SUBMISSION: "This draft has a submission history and cannot be changed.",
+  DRAFT_NOT_READY: "Prepare the draft before submitting it.",
+  SUBMISSION_NOT_RETRYABLE: "This draft already has a pending, uncertain or successful submission.",
+  IDEMPOTENCY_CONFLICT: "This confirmation key has already been used.",
+  CONFIRMATION_REQUIRED: "Confirm this individual comment before submitting it.",
+  INVALID_VIDEO_URL: "A supported HTTPS YouTube video URL is required.",
+  INVALID_COMMENT: "A comment must contain 1–10,000 non-whitespace characters.",
+})
+
 function sendUseCaseError({ request, response, error, allowedOrigins }) {
   const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,64}$/.test(error.code)
     ? error.code
@@ -729,7 +741,7 @@ function sendUseCaseError({ request, response, error, allowedOrigins }) {
     response,
     statusCode,
     code,
-    message: statusCode === 503 ? "The request could not be completed." : error.message,
+    message: SAFE_USE_CASE_MESSAGES[code] ?? "The request could not be completed.",
     headers: corsHeaders(request.headers.origin, allowedOrigins),
   })
 }
