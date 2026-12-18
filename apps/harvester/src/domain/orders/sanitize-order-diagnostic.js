@@ -100,7 +100,7 @@ function isRecord(value) {
 }
 
 function isSafeToken(value) {
-  return /^[A-Za-z0-9_.:-]{1,128}$/.test(value)
+  return typeof value === "string" && /^[A-Za-z0-9_.:-]{1,128}$/.test(value)
 }
 
 function isSafeDecimal(value) {
@@ -205,11 +205,11 @@ function sanitizeActiveOrders({ orders }) {
 function sanitizeEntry({ key, value }) {
   if (SCALAR_FIELDS.has(key)) {
     const safe = safeScalar({ key, value })
-    return safe === undefined ? undefined : [key, safe]
+    return safe === undefined ? [] : [[key, safe]]
   }
   if (OBJECT_FIELDS[key]) {
     const safe = pickFields({ value, fields: OBJECT_FIELDS[key] })
-    return safe ? [key, safe] : undefined
+    return safe ? [[key, safe]] : []
   }
   if (key === "result") {
     const safe = sanitizeResult({ result: value })
@@ -217,7 +217,7 @@ function sanitizeEntry({ key, value }) {
   }
   if (key === "errors") {
     const safe = sanitizeErrors({ errors: value })
-    return safe?.length ? [key, safe] : undefined
+    return safe?.length ? [[key, safe]] : []
   }
   if (key === "errorCodes") {
     const safe = sanitizeErrorCodes({ value })
@@ -225,13 +225,13 @@ function sanitizeEntry({ key, value }) {
   }
   if (key === "activeOrders") {
     const safe = sanitizeActiveOrders({ orders: value })
-    return safe ? Object.entries(safe) : undefined
+    return safe ? Object.entries(safe) : []
   }
   if (key === "planInputSummary") {
     const safe = pickFields({ value, fields: OBJECT_FIELDS.planInput })
     return safe ? [key, safe] : undefined
   }
-  return undefined
+  return []
 }
 
 /**
@@ -246,9 +246,6 @@ export function sanitizeOrderDiagnosticRecord(record = {}) {
     return {}
   }
   return Object.fromEntries(
-    Object.entries(record)
-      .map(([key, value]) => sanitizeEntry({ key, value }))
-      .filter(Boolean)
-      .flat(),
+    Object.entries(record).flatMap(([key, value]) => sanitizeEntry({ key, value })),
   )
 }
