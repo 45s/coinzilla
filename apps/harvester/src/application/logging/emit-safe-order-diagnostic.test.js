@@ -12,7 +12,11 @@ test("does not propagate logger failures into order execution", () => {
     record: {
       message: "LPR_ORDER_TRACE broker.submission.result",
       symbol: "ADAUSDT",
-      order: { side: "SELL", price: "0.4567", quantity: "12.34" },
+      order: {
+        side: "SELL",
+        price: "0.4567",
+        quantity: "12.34",
+      },
     },
   }), "A failing diagnostic transport must never change the trading result.")
 })
@@ -20,6 +24,8 @@ test("does not propagate logger failures into order execution", () => {
 test("does not require a logger to emit a diagnostic", () => {
   assert.doesNotThrow(() => emitSafeOrderDiagnostic({
     logger: undefined,
-    record: { message: "LPR_ORDER_TRACE broker.submission.result" },
+    record: {
+      message: "LPR_ORDER_TRACE broker.submission.result",
+    },
   }), "Diagnostics must remain optional when no logger is configured.")
 })
