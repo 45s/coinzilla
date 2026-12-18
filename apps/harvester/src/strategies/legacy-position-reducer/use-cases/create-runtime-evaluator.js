@@ -1,15 +1,10 @@
 import { toResult } from "@coinzilla/utils"
+import { sanitizeOrderDiagnosticRecord } from "../../../domain/orders/sanitize-order-diagnostic.js"
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
 import { createLegacyPositionReducerTransitionEvaluator } from "./create-transition-evaluator.js"
 
-function isLprOrderTraceEnabled() {
-  return process.env.DEBUG_LPR_SELL_ORDER === "enabled"
-}
-
 function traceLprOrder({ logger, event } = {}) {
-  if (isLprOrderTraceEnabled()) {
-    logger?.warn?.(event)
-  }
+  logger?.warn?.(sanitizeOrderDiagnosticRecord(event))
 }
 
 function assertRuntimeDependencies({
@@ -97,12 +92,10 @@ async function getLegacyPositionReducerRuntimeSnapshot({
     portfolioReaderAvailable,
     canonicalPortfolioReaderAvailable,
     portfolioStateShared: canonicalPortfolioReaderAvailable && canonicalPortfolio === portfolio,
-    portfolioPositions: Array.isArray(portfolio?.positions)
-      ? portfolio.positions.map((position) => position.value)
-      : [],
-    canonicalPortfolioPositions: Array.isArray(canonicalPortfolio?.positions)
-      ? canonicalPortfolio.positions.map((position) => position.value)
-      : [],
+    portfolioPositionCount: Array.isArray(portfolio?.positions) ? portfolio.positions.length : 0,
+    canonicalPortfolioPositionCount: Array.isArray(canonicalPortfolio?.positions)
+      ? canonicalPortfolio.positions.length
+      : 0,
   }
 }
 
@@ -139,14 +132,14 @@ function createLegacyPositionReducerRuntimeSnapshotDiagnostic({ input, snapshot 
     portfolioReaderAvailable: snapshot.portfolioReaderAvailable === true,
     canonicalPortfolioReaderAvailable: snapshot.canonicalPortfolioReaderAvailable === true,
     portfolioStateShared: snapshot.portfolioStateShared === true,
-    canonicalPortfolioPositions: snapshot.canonicalPortfolioPositions ?? [],
     marketPrice: input.marketPrice?.price ?? null,
     cycleState: snapshot.cycleState ?? null,
     recoveryPosition: createLegacyPositionReducerPositionDiagnostic({
       recoveryPosition: snapshot.recoveryPosition,
     }),
     planInput: snapshot.planInput ?? null,
-    portfolioPositions: snapshot.portfolioPositions ?? [],
+    portfolioPositionCount: snapshot.portfolioPositionCount ?? 0,
+    canonicalPortfolioPositionCount: snapshot.canonicalPortfolioPositionCount ?? 0,
     activeOrders: Object.freeze(snapshot.activeOrders.map((order) =>
       createLegacyPositionReducerActiveOrderDiagnostic({ order }))),
     marketPaused: snapshot.marketPaused,
@@ -171,7 +164,9 @@ function createRuntimeTransitionEvaluator({
   evaluateBuyDecision,
   evaluateSellDecision,
   logger,
+  debugLprSellOrder = false,
 }) {
+  const traceLogger = debugLprSellOrder === true ? logger : undefined
   assertRuntimeDependencies({
     legacyPositionReducerWorkflow,
     legacyPositionReducerStopWorkflow,
@@ -184,7 +179,8 @@ function createRuntimeTransitionEvaluator({
     submitOrder,
   })
   return createLegacyPositionReducerTransitionEvaluator({
-    logger: isLprOrderTraceEnabled() ? logger : undefined,
+    logger: traceLogger,
+    debugLprSellOrder: debugLprSellOrder === true,
     getSnapshot: async (input) => {
       const snapshot = await getLegacyPositionReducerRuntimeSnapshot({
         input,
@@ -201,13 +197,12 @@ function createRuntimeTransitionEvaluator({
         snapshot,
       })
       traceLprOrder({
-        logger,
+        logger: traceLogger,
         event: {
           ...diagnostic,
           message: "LPR_ORDER_TRACE runtime.snapshot",
         },
       })
-      logger?.debug?.(diagnostic)
       return snapshot
     },
     submitOrder,
@@ -519,7 +514,9 @@ export function createLegacyPositionReducerRuntimeEvaluator({
   evaluateBuyDecision,
   evaluateSellDecision,
   logger,
+  debugLprSellOrder = false,
 } = {}) {
+  const traceLogger = debugLprSellOrder === true ? logger : undefined
   const evaluateTransition = createRuntimeTransitionEvaluator({
     legacyPositionReducerWorkflow,
     legacyPositionReducerStopWorkflow,
@@ -533,7 +530,8 @@ export function createLegacyPositionReducerRuntimeEvaluator({
     authorizeAction,
     evaluateBuyDecision,
     evaluateSellDecision,
-    logger,
+    logger: traceLogger,
+    debugLprSellOrder,
   })
   const evaluate = (input = {}) => evaluateLegacyPositionReducerRuntimeInput({
     input,
@@ -541,7 +539,7 @@ export function createLegacyPositionReducerRuntimeEvaluator({
     isMarketPriceFresh,
     getLegacyPositionReducerMarketMetadata,
     evaluateTransition,
-    logger,
+    logger: traceLogger,
   })
   evaluate.getSellPlan = (input = {}) => getLegacyPositionReducerSellPlan({
     input,
