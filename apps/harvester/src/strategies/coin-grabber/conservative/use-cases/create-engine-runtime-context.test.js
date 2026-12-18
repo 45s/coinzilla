@@ -598,3 +598,38 @@ nodeTest("latches durable LPR STOP when the market pause fails after filter refr
   assert.equal(latches[0].error, pauseError)
   assert.equal(latches[0].reason, "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED")
 })
+
+
+nodeTest("keeps definite LPR BUY filter rejection on the fail-closed STOP path", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshCalls = []
+  const latches = []
+  fixture.context.refreshMarketMetadata = async (input) => {
+    refreshCalls.push(input)
+    return { ok: true }
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async (input) => {
+      latches.push(input)
+      return { ok: true }
+    },
+  })
+
+  await handleValidationFailure({
+    order: {
+      side: "BUY",
+      market: {
+        symbol: "ADAUSDT",
+      },
+      type: "LIMIT_MAKER",
+    },
+    error: Object.assign(
+      new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+      { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+    ),
+  })
+
+  assert.equal(refreshCalls.length, 0)
+  assert.equal(latches.length, 1)
+})
