@@ -118,6 +118,8 @@ function createHarvesterStrategyShutdownParticipants({
         engine: resources.tradingEngine,
         symbols: Object.keys(aggressivePairs),
         drainUserDataEvents: userDataEvents.drainUserDataEvents,
+        logger: startup.logger,
+        shutdownCorrelationId: startup.runtimeSessionId,
       })]
       : []),
     ...(startup.tradingEnabled
