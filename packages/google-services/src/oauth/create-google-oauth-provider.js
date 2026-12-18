@@ -54,7 +54,7 @@ export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri,
   const requestedScopes = validateScopes(scopes)
   if (typeof fetchImpl !== "function") throw new TypeError("fetchImpl must be a function.")
 
-  async function requestToken(parameters) {
+  async function requestToken(parameters, fallbackScopes = []) {
     let response
     try {
       response = await fetchImpl(TOKEN_ENDPOINT, {
@@ -80,7 +80,7 @@ export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri,
       accessToken: result.access_token,
       refreshToken: typeof result.refresh_token === "string" ? result.refresh_token : null,
       expiresIn: Number.isSafeInteger(result.expires_in) ? result.expires_in : null,
-      scope: typeof result.scope === "string" ? result.scope.split(" ") : [],
+      scope: typeof result.scope === "string" ? result.scope.split(" ") : [...fallbackScopes],
       tokenType: result.token_type ?? null,
     })
   }
@@ -113,7 +113,7 @@ export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri,
         client_secret: clientSecret,
         redirect_uri: redirectUri,
         grant_type: "authorization_code",
-      })
+      }, requestedScopes)
     },
 
     refreshAccessToken({ refreshToken }) {
