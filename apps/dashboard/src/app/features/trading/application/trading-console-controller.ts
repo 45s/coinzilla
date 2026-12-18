@@ -522,7 +522,7 @@ export function createTradingConsoleController(
     ),
     ...selection,
     availableSymbols: () => {
-      const markets = stateManager.getState().workspace?.data.markets
+      const markets = stateManager.getState().workspace?.data["markets"]
       if (typeof markets !== "object" || markets === null || !("data" in markets)
         || !Array.isArray(markets.data)) {
         return []
