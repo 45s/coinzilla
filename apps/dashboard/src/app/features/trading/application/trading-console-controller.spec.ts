@@ -209,6 +209,20 @@ describe("Trading Console application controller", () => {
     expect(fixture.getState().diagnostics[0]).not.toContain("private-value")
   })
 
+  it("records failed response envelopes as failed diagnostics", async () => {
+    const fixture = createFixture({
+      getWorkspace: vi.fn(async () => ({
+        ok: false,
+        error: { message: "workspace read failed" },
+      })),
+    })
+    await fixture.controller.refresh()
+
+    expect(fixture.getState().error).toContain("workspace read failed")
+    expect(fixture.getState().diagnostics[0]).toContain('"status": "FAILED"')
+    expect(fixture.getState().diagnostics[0]).toContain("workspace read failed")
+  })
+
   it("delegates clipboard operations through the runtime port", async () => {
     const fixture = createFixture()
     await fixture.controller.refresh()
