@@ -4,7 +4,11 @@
  * @param {object} options
  * @param {Map<string, import("node:child_process").ChildProcess>} options.children
  * @param {NodeJS.Process} [options.processRef]
- * @returns {{ stopChildren: (exitCode?: number) => void, handleSignal: (signal: NodeJS.Signals) => void }}
+ * @returns {{
+ *   stopChildren: (exitCode?: number) => void,
+ *   handleSignal: (signal: NodeJS.Signals) => void,
+ *   handleChildExit: (options: { code: number|null, signal: NodeJS.Signals|null, stopOnSuccessfulExit?: boolean }) => void
+ * }}
  */
 export function createAppProcessSupervisor({
   children,
@@ -12,15 +16,17 @@ export function createAppProcessSupervisor({
 } = {}) {
   let stopping = false
 
-  function stopChildren(exitCode = 0) {
+  function stopChildren(exitCode = 0, { terminateChildren = true } = {}) {
     if (stopping) {
       return
     }
     stopping = true
 
-    for (const child of children.values()) {
-      if (child.exitCode === null && !child.killed) {
-        child.kill("SIGTERM")
+    if (terminateChildren) {
+      for (const child of children.values()) {
+        if (child.exitCode === null && !child.killed) {
+          child.kill("SIGTERM")
+        }
       }
     }
 
@@ -28,12 +34,27 @@ export function createAppProcessSupervisor({
   }
 
   function handleSignal(signal) {
-    stopChildren(signal === "SIGINT" ? 130 : 143)
+    stopChildren(signal === "SIGINT" ? 130 : 143, {
+      terminateChildren: signal !== "SIGINT",
+    })
+  }
+
+  function handleChildExit({ code, signal, stopOnSuccessfulExit = false } = {}) {
+    const exitCode = code ?? (signal === "SIGINT" ? 130 : signal === "SIGTERM" ? 143 : signal ? 1 : 0)
+    if (stopping) {
+      if (processRef.exitCode === 130 && exitCode !== 0) {
+        processRef.exitCode = exitCode
+      }
+      return
+    }
+    if (exitCode !== 0 || stopOnSuccessfulExit) {
+      stopChildren(exitCode)
+    }
   }
 
   return Object.freeze({
     stopChildren,
     handleSignal,
-    isStopping: () => stopping,
+    handleChildExit,
   })
 }
