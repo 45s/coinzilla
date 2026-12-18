@@ -4,6 +4,13 @@ import { EventBus } from "@coinzilla/event-bus"
 import { main } from "./index.js"
 
 const API_TOKEN = "test-token-with-more-than-thirty-two-characters"
+const NOOP_SHUTDOWN_PROCESS_HOLD_OPTIONS = {
+  setIntervalFn: ({ callback, intervalMs }) => ({
+    callback,
+    intervalMs,
+  }),
+  clearIntervalFn: () => {},
+}
 
 function createDisabledJournalService() {
   return {
@@ -77,6 +84,7 @@ function createMainOptions({ database, calls, handlers, startTradingHistoryApi }
     loadConfig: async () => createTradingHistoryTestConfig(),
     createEventBus: () => new EventBus(),
     createJournalService: createDisabledJournalService,
+    ...NOOP_SHUTDOWN_PROCESS_HOLD_OPTIONS,
     acquireProcessLock: async () => ({
       ok: true,
       release: async () => {

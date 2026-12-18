@@ -356,7 +356,7 @@ async function executeShutdown({
     clearTimeoutFn,
   })
   logShutdownPhase({
-    phase: "SHUTDOWN_COMPLETED",
+    phase: "RUNTIME_STOP_COMPLETED",
     status: "COMPLETED",
     startedAt: shutdownRequestedAt,
   })

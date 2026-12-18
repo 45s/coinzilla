@@ -5,13 +5,33 @@ import { mapHarvesterStoppedData } from "../../application/events/lifecycle-even
 const DEFAULT_SHUTDOWN_CLEANUP_TIMEOUT_MS = 5_000
 const DEFAULT_OBSERVABILITY_CLEANUP_TIMEOUT_MS = 30_000
 const DEFAULT_RUNTIME_STOP_TIMEOUT_MS = 720_000
+const DEFAULT_SHUTDOWN_PROCESS_HOLD_INTERVAL_MS = 60_000
 
 const logSystem = ({ logger, message } = {}) => {
+  const record = { message }
   if (typeof logger?.system === "function") {
-    logger.system(message)
+    logger.system(record)
     return
   }
-  logger?.info?.(message)
+  logger?.info?.(record)
+}
+
+function createShutdownProcessHold({
+  setIntervalFn = ({ callback, intervalMs }) => setInterval(callback, intervalMs),
+  clearIntervalFn = clearInterval,
+} = {}) {
+  const handle = setIntervalFn({
+    callback: () => {},
+    intervalMs: DEFAULT_SHUTDOWN_PROCESS_HOLD_INTERVAL_MS,
+  })
+  let released = false
+  return () => {
+    if (released) {
+      return
+    }
+    clearIntervalFn(handle)
+    released = true
+  }
 }
 
 function createShutdownTimeoutError({ phase, timeoutMs } = {}) {
@@ -185,7 +205,7 @@ async function stopRuntimeForShutdown({ runtime, logger, shutdownState } = {}) {
   try {
     logSystem({
       logger,
-      message: "Shutdown completed.",
+      message: "Harvester runtime stopped; process cleanup pending.",
     })
   } catch {
     // A diagnostic failure cannot invalidate the durable STOPPED acknowledgement.
@@ -731,11 +751,29 @@ async function runRuntimeShutdown(dependencies = {}) {
  */
 export function createRuntimeShutdownHandler(dependencies = {}) {
   let shutdownPromise
+  let releaseShutdownProcessHold
+  let shutdownFailureObserved = false
+  let shutdownInitialExitCode
+  let shutdownStarted = false
   const shutdownState = new Map()
+  const ensureShutdownProcessHold = () => {
+    if (releaseShutdownProcessHold) {
+      return
+    }
+    releaseShutdownProcessHold = createShutdownProcessHold({
+      setIntervalFn: dependencies.setIntervalFn,
+      clearIntervalFn: dependencies.clearIntervalFn,
+    })
+  }
   return (reason) => {
     if (shutdownPromise) {
       return shutdownPromise
     }
+    if (!shutdownStarted) {
+      shutdownStarted = true
+      shutdownInitialExitCode = process.exitCode
+    }
+    ensureShutdownProcessHold()
     shutdownPromise = runRuntimeShutdown({
       ...dependencies,
       shutdownState,
@@ -743,19 +781,30 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
     })
       .then(({ runtimeStopped, shutdownComplete }) => {
         if (!runtimeStopped || !shutdownComplete) {
+          shutdownFailureObserved = true
+          ensureShutdownProcessHold()
           shutdownPromise = undefined
+          return
         }
+        releaseShutdownProcessHold?.()
+        releaseShutdownProcessHold = undefined
+        if (shutdownFailureObserved && process.exitCode === 1) {
+          process.exitCode = shutdownInitialExitCode
+        }
+        shutdownFailureObserved = false
       })
       .catch((error) => {
+        shutdownFailureObserved = true
         process.exitCode = 1
         try {
           dependencies.logger?.error?.({
-            message: "Unexpected process shutdown failure; process lock remains held.",
+            message: "Unexpected process shutdown failure; shutdown completion remains unconfirmed.",
             error,
           })
         } catch {
           // The process must retain its runtime resources when shutdown is unproven.
         }
+        ensureShutdownProcessHold()
         shutdownPromise = undefined
       })
     return shutdownPromise
