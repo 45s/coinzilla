@@ -1,3 +1,5 @@
+import { CanonicalOrder } from "@coinzilla/entities"
+
 const MAX_TEXT_LENGTH = 128
 const MAX_ITEMS = 10
 
@@ -24,7 +26,7 @@ const SCALAR_FIELDS = new Set([
   "reason", "reasonCode", "code", "name", "ok", "durable", "submitted", "deferred",
   "submittedOrders", "submittedOrdersCount", "durableIntentAttempted",
   "durableIntentCommitted", "registrationAttempted", "portfolioReaderAvailable",
-  "canonicalPortfolioReaderAvailable", "portfolioStateShared", "marketPrice",
+  "canonicalPortfolioReaderAvailable", "portfolioStateShared",
   "marketPaused", "reconciliationComplete", "strategyStopped", "buyAdmissionBlocked",
   "sellAdmissionBlocked", "recoveryMode", "terminalOrder", "waitingForTerminalState",
   "portfolioPositionCount", "canonicalPortfolioPositionCount", "activeOrderCount",
@@ -41,6 +43,16 @@ const SCALAR_FIELDS = new Set([
 ])
 
 const OBJECT_FIELDS = {
+  marketPrice: ["symbol", "price"],
+  pairConfig: ["minProfit"],
+  marketMetadata: ["symbol", "marketId", "tickSize", "stepSize", "minQty", "minNotional"],
+  sellDecision: ["outcome", "reasonCode", "code", "side", "purpose"],
+  orderIntent: ["side", "type", "quantity", "plannedPrice", "price", "clientOrderId"],
+  plan: ["price", "quantity", "minProfit", "expectedQuote", "expectedProfit", "profit", "profitPercent"],
+  classification: ["kind", "reasonCode", "executedQuantity"],
+  gates: ["hasBlockingActiveOrders", "partiallyFilledRecoveryBuyCount", "cycleAccumulating",
+    "marketPaused", "reconciliationComplete", "strategyStopped", "buyAdmissionBlocked",
+    "sellAdmissionBlocked", "recoveryInventoryPresent"],
   order: [
     "clientOrderId", "brokerOrderId", "symbol", "marketId", "side", "status",
     "type", "purpose", "price", "quantity", "executedQuantity", "executedQuoteQuantity",
@@ -155,7 +167,25 @@ function safeScalar({ key, value }) {
   })
 }
 
+function createCanonicalOrderDiagnostic({ order } = {}) {
+  return {
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    symbol: order.market?.symbol,
+    marketId: order.market?.id,
+    side: order.side,
+    status: order.status,
+    type: order.type,
+    price: order.limitPrice?.amount,
+    quantity: order.originalQuantity?.amount,
+    executedQuantity: order.executedQuantity?.amount,
+  }
+}
+
 function pickFields({ value, fields }) {
+  if (value instanceof CanonicalOrder) {
+    value = createCanonicalOrderDiagnostic({ order: value })
+  }
   if (!isRecord(value)) {
     return undefined
   }
@@ -275,6 +305,11 @@ function sanitizeSpecialEntry({ key, value }) {
 }
 
 function sanitizeEntry({ key, value }) {
+  if (key === "marketPrice") {
+    return isRecord(value)
+      ? sanitizeObjectEntry({ key, value, fields: OBJECT_FIELDS.marketPrice })
+      : sanitizeScalarEntry({ key, value })
+  }
   if (SCALAR_FIELDS.has(key)) {
     return sanitizeScalarEntry({
       key,
