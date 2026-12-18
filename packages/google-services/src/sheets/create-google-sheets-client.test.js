@@ -207,3 +207,29 @@ values: [["x"]],
 insertDataOption: "",
   }), /insert data option/, "An empty insert data option must be rejected.")
 })
+
+
+test("rejects malformed Google Sheets read matrices and metadata", async () => {
+  const malformedPayloads = [
+    { values: "not-a-matrix" },
+    { values: [["valid", {}]] },
+    { values: [["valid", Number.NaN]] },
+    { values: [["valid", Number.POSITIVE_INFINITY]] },
+    { majorDimension: "DIAGONAL", values: [["valid"]] },
+    { range: 42, values: [["valid"]] },
+  ]
+  for (const payload of malformedPayloads) {
+    const client = createGoogleSheetsClient({
+      fetchImpl: async () => new Response(JSON.stringify(payload), { status: 200 }),
+    })
+    await assert.rejects(client.getValues({
+      accessToken: "token",
+      spreadsheetId: "sheet",
+      range: "A1",
+    }), (error) => (
+      error instanceof GoogleSheetsApiError
+        && error.code === "google_sheets_response_invalid"
+        && error.outcome === "failed"
+    ), "Malformed provider read values or metadata must be rejected as a typed read failure.")
+  }
+})
