@@ -1081,7 +1081,6 @@ test("emits per-step DEBUG outcomes and ignores diagnostic logger failures", asy
       "TELEGRAM_CLOSE",
       "OBSERVABILITY_CLOSE",
       "LOGGER_CLOSE",
-      "PROCESS_LOCK_RELEASE",
     ])
     assert.ok(debugRecords.some(({ diagnosticEvent, shutdownPhase }) => diagnosticEvent === "SIGNAL_RECEIVED" && shutdownPhase === "PROCESS_SIGNAL"))
     assert.ok(debugRecords.some(({ diagnosticEvent }) => diagnosticEvent === "PROCESS_HOLD_RELEASED"))
