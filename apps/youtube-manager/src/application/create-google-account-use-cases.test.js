@@ -13,6 +13,67 @@ function createCallLedger() {
   }
 }
 
+function createOAuthTransactionFake({ stateTransactions }) {
+  return {
+    async create(input) {
+      const state = "state-value-012345678901234567890123"
+      stateTransactions.set(state, {
+        ownerId: input.ownerId,
+        redirectUri: input.redirectUri,
+        dashboardOrigin: input.dashboardOrigin,
+        codeVerifier: "pkce-verifier",
+      })
+      return { state, codeChallenge: "pkce-challenge" }
+    },
+    async consume({ state }) {
+      const transaction = stateTransactions.get(state) ?? null
+      stateTransactions.delete(state)
+      return transaction
+    },
+  }
+}
+
+function createGoogleOAuthFake({ calls, overrides = {} }) {
+  return {
+    createAuthorizationUrl: (input) => `https://accounts.google.com/authorize?state=${input.state}`,
+    async exchangeAuthorizationCode(input) {
+      calls.exchanges.push(input)
+      return {
+        accessToken: "access-token",
+        refreshToken: "refresh-token",
+        expiresIn: 3600,
+        scope: ["openid", "https://www.googleapis.com/auth/youtube.force-ssl"],
+      }
+    },
+    async fetchIdentity(input) {
+      calls.identities.push(input)
+      return { subject: "google-subject", email: "person@example.com", displayName: "Person" }
+    },
+    async refreshAccessToken() {
+      return { accessToken: "fresh-access-token", refreshToken: null, expiresIn: 3600 }
+    },
+    async revokeToken(input) {
+      calls.revoked.push(input)
+    },
+    ...overrides,
+  }
+}
+
+function createAccountFake({ calls, overrides = {} }) {
+  return {
+    async upsertAuthorizedAccount(input) {
+      calls.upserts.push(input)
+      return "account-id"
+    },
+    list: ({ ownerId }) => [{ id: "account-id", ownerId }],
+    getRefreshToken: () => "stored-refresh-token",
+    replaceRefreshToken: (input) => calls.replacements.push(input),
+    markReauthorizationRequired: (input) => calls.reauthorization.push(input),
+    disconnect: (input) => input.status === "revoked",
+    ...overrides,
+  }
+}
+
 function createFakes(overrides = {}) {
   const stateTransactions = new Map([
     ["state-value-012345678901234567890123", {
@@ -23,44 +84,10 @@ function createFakes(overrides = {}) {
     }],
   ])
   const calls = createCallLedger()
-  const googleOAuth = {
-    createAuthorizationUrl: (input) => `https://accounts.google.com/authorize?state=${  input.state}`,
-    async exchangeAuthorizationCode(input) {
-      calls.exchanges.push(input)
-      return { accessToken: "access-token",
-refreshToken: "refresh-token",
-expiresIn: 3600,
-scope: ["openid", "https://www.googleapis.com/auth/youtube.force-ssl"] }
-    },
-    async fetchIdentity(input) {
-      calls.identities.push(input)
-      return { subject: "google-subject",
-email: "person@example.com",
-displayName: "Person" }
-    },
-    async refreshAccessToken() {
-      return { accessToken: "fresh-access-token",
-refreshToken: null,
-expiresIn: 3600 }
-    },
-    async revokeToken(input) {
-      calls.revoked.push(input)
-    },
-    ...overrides.googleOAuth,
-  }
-  const accounts = {
-    async upsertAuthorizedAccount(input) {
-      calls.upserts.push(input)
-      return "account-id"
-    },
-    list: ({ ownerId }) => [{ id: "account-id",
-ownerId }],
-    getRefreshToken: () => "stored-refresh-token",
-    replaceRefreshToken: (input) => calls.replacements.push(input),
-    markReauthorizationRequired: (input) => calls.reauthorization.push(input),
-    disconnect: (input) => input.status === "revoked",
-    ...overrides.accounts,
-  }
+  const oauthTransactions = overrides.oauthTransactions
+    ?? createOAuthTransactionFake({ stateTransactions })
+  const googleOAuth = createGoogleOAuthFake({ calls, overrides: overrides.googleOAuth })
+  const accounts = createAccountFake({ calls, overrides: overrides.accounts })
   return {
     calls,
     useCases: createGoogleAccountUseCases({
@@ -71,6 +98,7 @@ ownerId }],
     }),
   }
 }
+
 
 test("starts OAuth for the authenticated local owner with a one-time state and PKCE challenge", async () => {
   const { useCases } = createFakes()

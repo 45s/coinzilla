@@ -493,37 +493,30 @@ allowedOrigins }),
   })
 }
 
-async function handleOAuthStart({ request, response, server, resolveSession, beginOAuthAuthorization, allowedOrigins }) {
-  if (!hasValidLocalRequestContext({ request,
-server,
-allowedOrigins })) {
+async function resolveOAuthStartSession({ request, response, server, resolveSession, allowedOrigins }) {
+  if (!hasValidLocalRequestContext({ request, server, allowedOrigins })) {
     sendError({
-      request,
-      response,
-      statusCode: 403,
-      code: "ORIGIN_REJECTED",
+      request, response, statusCode: 403, code: "ORIGIN_REJECTED",
       message: "The request origin is not allowed.",
     })
-    return
+    return null
   }
-  const session = await resolveAuthenticatedSession({ request,
-response,
-resolveSession,
-allowedOrigins })
-  if (!session) {return}
-  if (!hasValidCsrfToken({ request,
-session })) {
+  const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
+  if (!session) return null
+  if (!hasValidCsrfToken({ request, session })) {
     sendError({
-      request,
-      response,
-      statusCode: 403,
-      code: "CSRF_REJECTED",
+      request, response, statusCode: 403, code: "CSRF_REJECTED",
       message: "The request could not be verified.",
-      headers: corsHeaders({ origin: request.headers.origin,
-allowedOrigins }),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     })
-    return
+    return null
   }
+  return session
+}
+
+async function handleOAuthStart({ request, response, server, resolveSession, beginOAuthAuthorization, allowedOrigins }) {
+  const session = await resolveOAuthStartSession({ request, response, server, resolveSession, allowedOrigins })
+  if (!session) return
   if (typeof beginOAuthAuthorization !== "function") {
     sendError({
       request,
@@ -1298,7 +1291,7 @@ async function handleRequest(context) {
   const { request, response, server, allowedOrigins } = context
   let pathname
   try {
-    pathname = new URL(request.url ?? "/", "http://localhost").pathname
+    ({ pathname } = new URL(request.url ?? "/", "http://localhost"))
   } catch {
     sendError({
       request,

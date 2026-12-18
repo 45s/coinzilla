@@ -249,7 +249,7 @@ cookie: paired.cookie },
   assert.equal(accountResponse.status, 200, "The paired owner must be able to list linked accounts.")
   const accountBody = await accountResponse.json()
   assert.equal(accountBody.accounts.length, 1, "The Google subject must be linked exactly once.")
-  const account = accountBody.accounts[0]
+  const [account] = accountBody.accounts
   assert.equal(account.email, "channel@example.com", "The verified Google email must be shown.")
   assert.equal(account.status, "connected", "A persisted refresh token must produce a connected account.")
   const serialized = JSON.stringify(accountBody)

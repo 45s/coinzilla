@@ -17,6 +17,29 @@ async function revokeUnpersistedRefreshToken({ googleOAuth, refreshToken }) {
   }
 }
 
+async function persistAuthorizedAccount({ tokens, transaction, googleOAuth, accounts }) {
+  if (!Array.isArray(tokens.scope) || !tokens.scope.includes(REQUIRED_YOUTUBE_SCOPE)) {
+    await revokeUnpersistedRefreshToken({ googleOAuth, refreshToken: tokens.refreshToken })
+    throw new YouTubeManagerOAuthError({
+      code: "YOUTUBE_SCOPE_NOT_GRANTED",
+      message: "The required YouTube comment permission was not granted.",
+    })
+  }
+  try {
+    const identity = await googleOAuth.fetchIdentity({ accessToken: tokens.accessToken })
+    const accountId = await accounts.upsertAuthorizedAccount({
+      ownerId: transaction.ownerId,
+      identity,
+      scopes: tokens.scope,
+      refreshToken: tokens.refreshToken,
+    })
+    return Object.freeze({ accountId, identity })
+  } catch (failure) {
+    await revokeUnpersistedRefreshToken({ googleOAuth, refreshToken: tokens.refreshToken })
+    throw failure
+  }
+}
+
 async function completeAuthorization({
   state,
   code,
@@ -55,29 +78,11 @@ async function completeAuthorization({
     code,
     codeVerifier: transaction.codeVerifier,
   })
-  if (!Array.isArray(tokens.scope) || !tokens.scope.includes(REQUIRED_YOUTUBE_SCOPE)) {
-    await revokeUnpersistedRefreshToken({ googleOAuth,
-refreshToken: tokens.refreshToken })
-    throw new YouTubeManagerOAuthError({
-      code: "YOUTUBE_SCOPE_NOT_GRANTED",
-      message: "The required YouTube comment permission was not granted.",
-    })
-  }
-  try {
-    const identity = await googleOAuth.fetchIdentity({ accessToken: tokens.accessToken })
-    const accountId = await accounts.upsertAuthorizedAccount({
-      ownerId: transaction.ownerId,
-      identity,
-      scopes: tokens.scope,
-      refreshToken: tokens.refreshToken,
-    })
-    return Object.freeze({ accountId,
-dashboardOrigin: transaction.dashboardOrigin })
-  } catch (failure) {
-    await revokeUnpersistedRefreshToken({ googleOAuth,
-refreshToken: tokens.refreshToken })
-    throw failure
-  }
+  const linkedAccount = await persistAuthorizedAccount({ tokens, transaction, googleOAuth, accounts })
+  return Object.freeze({
+    accountId: linkedAccount.accountId,
+    dashboardOrigin: transaction.dashboardOrigin,
+  })
 }
 
 async function getAccessToken({ ownerId, accountId, googleOAuth, accounts }) {

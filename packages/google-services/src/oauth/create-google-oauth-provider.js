@@ -172,73 +172,84 @@ status: response.status })
  *
  * @param {{clientId: string, clientSecret: string, redirectUri: string, scopes: string[], fetchImpl?: typeof fetch}} options
  */
+function buildAuthorizationUrl({ clientId, redirectUri, requestedScopes, state, codeChallenge }) {
+  const validState = requireString({ value: state, name: "OAuth state" })
+  if (validState.length < 16 || validState.length > 256) {
+    throw new TypeError("OAuth state must contain 16–256 characters.")
+  }
+  const validChallenge = validatePkceChallenge({ codeChallenge })
+  const url = new URL(AUTHORIZATION_ENDPOINT)
+  url.search = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: "code",
+    scope: requestedScopes.join(" "),
+    access_type: "offline",
+    include_granted_scopes: "true",
+    prompt: "consent",
+    state: validState,
+    code_challenge: validChallenge,
+    code_challenge_method: "S256",
+  }).toString()
+  return url.toString()
+}
+
+function exchangeAuthorizationCode({
+  clientId,
+  clientSecret,
+  redirectUri,
+  requestedScopes,
+  fetchImpl,
+  code,
+  codeVerifier,
+}) {
+  return requestToken({
+    parameters: {
+      code: validateAuthorizationCode({ code }),
+      code_verifier: validatePkceVerifier({ codeVerifier }),
+      client_id: clientId,
+      client_secret: clientSecret,
+      redirect_uri: redirectUri,
+      grant_type: "authorization_code",
+    },
+    fallbackScopes: requestedScopes,
+    fetchImpl,
+  })
+}
+
+function refreshAccessToken({ clientId, clientSecret, fetchImpl, refreshToken }) {
+  return requestToken({
+    parameters: {
+      refresh_token: requireString({ value: refreshToken, name: "Refresh token" }),
+      client_id: clientId,
+      client_secret: clientSecret,
+      grant_type: "refresh_token",
+    },
+    fetchImpl,
+  })
+}
+
+/**
+ * Create a server-side Google OAuth 2.0 web application provider.
+ * Scope selection belongs to the consuming application; tokens remain in the
+ * caller's trusted server process and are never persisted by this adapter.
+ *
+ * @param {{clientId: string, clientSecret: string, redirectUri: string, scopes: string[], fetchImpl?: typeof fetch}} options
+ */
 export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri, scopes, fetchImpl = fetch }) {
-  requireString({ value: clientId,
-name: "Google OAuth client ID" })
-  requireString({ value: clientSecret,
-name: "Google OAuth client secret" })
-  requireString({ value: redirectUri,
-name: "Google OAuth redirect URI" })
+  requireString({ value: clientId, name: "Google OAuth client ID" })
+  requireString({ value: clientSecret, name: "Google OAuth client secret" })
+  requireString({ value: redirectUri, name: "Google OAuth redirect URI" })
   const requestedScopes = validateScopes({ scopes })
   if (typeof fetchImpl !== "function") {
     throw new TypeError("fetchImpl must be a function.")
   }
-
+  const config = { clientId, clientSecret, redirectUri, requestedScopes, fetchImpl }
   return Object.freeze({
-    createAuthorizationUrl({ state, codeChallenge }) {
-      const validState = requireString({ value: state,
-name: "OAuth state" })
-      if (validState.length < 16 || validState.length > 256) {
-        throw new TypeError("OAuth state must contain 16–256 characters.")
-      }
-      const validChallenge = validatePkceChallenge({ codeChallenge })
-      const url = new URL(AUTHORIZATION_ENDPOINT)
-      url.search = new URLSearchParams({
-        client_id: clientId,
-        redirect_uri: redirectUri,
-        response_type: "code",
-        scope: requestedScopes.join(" "),
-        access_type: "offline",
-        include_granted_scopes: "true",
-        prompt: "consent",
-        state: validState,
-        code_challenge: validChallenge,
-        code_challenge_method: "S256",
-      }).toString()
-      return url.toString()
-    },
-
-    async exchangeAuthorizationCode({ code, codeVerifier }) {
-      return requestToken({
-        parameters: {
-          code: validateAuthorizationCode({ code }),
-          code_verifier: validatePkceVerifier({ codeVerifier }),
-          client_id: clientId,
-          client_secret: clientSecret,
-          redirect_uri: redirectUri,
-          grant_type: "authorization_code",
-        },
-        fallbackScopes: requestedScopes,
-        fetchImpl,
-      })
-    },
-
-    async refreshAccessToken({ refreshToken }) {
-      return requestToken({
-        parameters: {
-          refresh_token: requireString({ value: refreshToken,
-name: "Refresh token" }),
-          client_id: clientId,
-          client_secret: clientSecret,
-          grant_type: "refresh_token",
-        },
-        fetchImpl,
-      })
-    },
-
-    fetchIdentity: ({ accessToken }) => fetchIdentity({ accessToken,
-fetchImpl }),
-    revokeToken: ({ token }) => revokeToken({ token,
-fetchImpl }),
+    createAuthorizationUrl: (input) => buildAuthorizationUrl({ ...config, ...input }),
+    exchangeAuthorizationCode: (input) => exchangeAuthorizationCode({ ...config, ...input }),
+    refreshAccessToken: (input) => refreshAccessToken({ ...config, ...input }),
+    fetchIdentity: (input) => fetchIdentity({ ...input, fetchImpl }),
+    revokeToken: (input) => revokeToken({ ...input, fetchImpl }),
   })
 }
