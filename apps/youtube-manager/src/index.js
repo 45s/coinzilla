@@ -6,7 +6,7 @@ import { resolveServerConfig } from "./config/resolve-server-config.js"
 import { createYoutubeManagerDatabase } from "./infrastructure/persistence/create-youtube-manager-database.js"
 import { createLocalSessionRepository } from "./infrastructure/persistence/create-local-session-repository.js"
 import { createCredentialCipher } from "./infrastructure/crypto/create-credential-cipher.js"
-import { createGoogleOAuthProvider } from "./infrastructure/google/create-google-oauth-provider.js"
+import { createGoogleOAuthProvider } from "@coinzilla/google-services"
 import { createGoogleAccountUseCases } from "./application/create-google-account-use-cases.js"
 import { createOAuthTransactionRepository } from "./infrastructure/persistence/create-oauth-transaction-repository.js"
 import { createYoutubeAccountRepository } from "./infrastructure/persistence/create-youtube-account-repository.js"
@@ -16,6 +16,13 @@ import { createCommentSubmissionRepository } from "./infrastructure/persistence/
 import { createCommentSubmissionUseCases } from "./application/create-comment-submission-use-cases.js"
 import { createYoutubeDataApi } from "./infrastructure/youtube/create-youtube-data-api.js"
 import { createYoutubeManagerServer } from "./infrastructure/http/create-youtube-manager-server.js"
+
+const GOOGLE_OAUTH_SCOPES = Object.freeze([
+  "openid",
+  "email",
+  "profile",
+  "https://www.googleapis.com/auth/youtube.force-ssl",
+])
 
 const APPLICATION_ROOT = fileURLToPath(new URL("../", import.meta.url))
 const BUILD_METADATA = captureBuildMetadata({
@@ -137,7 +144,7 @@ async function startServer() {
   const googleAccountUseCases = config.googleOAuth && credentialCipher && accountRepository && oauthTransactionRepository
     ? createGoogleAccountUseCases({
       oauthTransactions: oauthTransactionRepository,
-      googleOAuth: createGoogleOAuthProvider(config.googleOAuth),
+      googleOAuth: createGoogleOAuthProvider({ ...config.googleOAuth, scopes: GOOGLE_OAUTH_SCOPES }),
       accounts: accountRepository,
       redirectUri: config.googleOAuth.redirectUri,
     })
