@@ -21,7 +21,7 @@ test("pairs a local Dashboard origin and issues an opaque HttpOnly session with 
       pairSession: async (input) => {
         receivedPairing = input
         return {
-          sessionId: "opaque-session-secret",
+          sessionId: "opaque-session-secret-0123456789abcdef",
           csrfToken: "csrf-token-value-12345678901234567890",
           maxAgeSeconds: 1800,
         }
@@ -36,7 +36,7 @@ test("pairs a local Dashboard origin and issues an opaque HttpOnly session with 
           "sec-fetch-site": "same-site",
         },
         body: JSON.stringify({
-          pairingCode: "one-time-pairing-code",
+          pairingCode: "one-time-pairing-code-0123456789abcdef",
         }),
       })
       assert.equal(response.status, 200, "A valid pairing request from the configured local Dashboard origin must establish a session.")
@@ -45,13 +45,14 @@ test("pairs a local Dashboard origin and issues an opaque HttpOnly session with 
         csrfToken: "csrf-token-value-12345678901234567890",
       }, "Pairing must return only the CSRF token and authentication state, never the session identifier.")
       const cookie = response.headers.get("set-cookie") ?? ""
-      assert.match(cookie, /youtube_manager_session=opaque-session-secret/, "Pairing must issue the opaque session cookie.")
+      assert.match(cookie, /youtube_manager_session=opaque-session-secret-0123456789abcdef/, "Pairing must issue the opaque session cookie.")
       assert.match(cookie, /HttpOnly/i, "The session cookie must be inaccessible to browser JavaScript.")
       assert.match(cookie, /SameSite=Strict/i, "The session cookie must reject cross-site requests.")
       assert.match(cookie, /Secure/i, "The session cookie must be marked Secure.")
-      assert.equal(cookie.includes("csrf-token-value-12345678901234567890"), false, "The CSRF token must not be embedded in the session cookie.")
+      assert.equal(cookie.split(",")[0].includes("csrf-token-value-12345678901234567890"), false, "The CSRF token must not be embedded in the HttpOnly session cookie.")
+      assert.match(cookie, /youtube_manager_csrf=csrf-token-value-12345678901234567890/, "The readable CSRF cookie must be separate from the HttpOnly session cookie.")
       assert.deepEqual(receivedPairing, {
-        pairingCode: "one-time-pairing-code",
+        pairingCode: "one-time-pairing-code-0123456789abcdef",
         origin: "http://127.0.0.1:4200",
         host: `127.0.0.1:${port}`,
         fetchSite: "same-site",
