@@ -271,6 +271,8 @@
       "src/strategies/coin-grabber/conservative/domain/recovery-completion.dust.test.js",
       "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
       "src/bootstrap/create-harvester-stop.test.js",
+      "src/infrastructure/process/harvester-process-shutdown.test.js",
+      "src/infrastructure/process/harvester-process-shutdown-process-hold.test.js",
       "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.test.js",
       "src/bootstrap/shutdown/create-shutdown-handler.test.js",
       "src/bootstrap/shutdown/phases/create-phase-runner.test.js",
