@@ -2648,59 +2648,65 @@ function isRuntimeScenarioExpectedSubmissionFailure({ scenarioId }) {
   ].includes(scenarioId)
 }
 
-async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveInput }) {
-  if (scenarioId === "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001") {
-    const initial = await executeRuntimeScenarioDispatch({
-      runtime,
-      effectiveInput,
-      expectRejection: true,
-    })
-    const cycleId = initial.submittedAction?.cycleId
-    const initialReservation = runtime.seed.workflow.getReservedSellCycle({ cycleId })
-    const initialClientOrderId = runtime.getSubmittedClientOrderIds()[0]
-    const retryMarketPrice = "2.039"
-    const retry = await executeRuntimeScenarioDispatch({
-      runtime,
-      effectiveInput,
-      marketPrice: retryMarketPrice,
-      expectBlocked: true,
-    })
-    const clientOrderIds = runtime.getSubmittedClientOrderIds()
-    return {
-      execution: retry,
-      stopAdmissionChecks: null,
-      submissionRecovery: {
-        initialSubmissionRejected: initial.submissionRejected,
-        initialRejectionHandled: initial.rejectionHandled,
-        initialRejectionReasonCode: initial.data.reasonCode ?? null,
-        reservationReleasedAfterRejection: initialReservation === undefined,
-        retryUsedNewClientOrderId: clientOrderIds.length === 2 &&
-          clientOrderIds[0] === initialClientOrderId &&
-          clientOrderIds[1] !== initialClientOrderId,
-        retrySubmitted: retry.data.submitted === true &&
-          retry.submittedAction?.side === "SELL",
-        retryMarketPrice,
-      },
-    }
+async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
+  runtime,
+  effectiveInput,
+}) {
+  const initial = await executeRuntimeScenarioDispatch({
+    runtime,
+    effectiveInput,
+    expectRejection: true,
+  })
+  const { cycleId } = initial.submittedAction ?? {}
+  const initialReservation = runtime.seed.workflow.getReservedSellCycle({ cycleId })
+  const initialClientOrderId = runtime.getSubmittedClientOrderIds()[0]
+  const retryMarketPrice = "2.039"
+  const retry = await executeRuntimeScenarioDispatch({
+    runtime,
+    effectiveInput,
+    marketPrice: retryMarketPrice,
+    expectBlocked: true,
+  })
+  const clientOrderIds = runtime.getSubmittedClientOrderIds()
+  return {
+    execution: retry,
+    stopAdmissionChecks: null,
+    submissionRecovery: {
+      initialSubmissionRejected: initial.submissionRejected,
+      initialRejectionHandled: initial.rejectionHandled,
+      initialRejectionReasonCode: initial.data.reasonCode ?? null,
+      reservationReleasedAfterRejection: initialReservation === undefined,
+      retryUsedNewClientOrderId: clientOrderIds.length === 2 &&
+        clientOrderIds[0] === initialClientOrderId &&
+        clientOrderIds[1] !== initialClientOrderId,
+      retrySubmitted: retry.data.submitted === true &&
+        retry.submittedAction?.side === "SELL",
+      retryMarketPrice,
+    },
   }
-  if (scenarioId !== "RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001") {
-    const execution = await executeRuntimeScenarioDispatch({
-      runtime,
-      effectiveInput,
-      expectRejection: isRuntimeScenarioExpectedSubmissionFailure({
-        scenarioId,
-      }),
-    })
-    return {
-      execution,
-      stopAdmissionChecks: null,
-    }
+}
+
+async function executeRuntimeScenarioDefaultAdmission({ runtime, scenarioId, effectiveInput }) {
+  const execution = await executeRuntimeScenarioDispatch({
+    runtime,
+    effectiveInput,
+    expectRejection: isRuntimeScenarioExpectedSubmissionFailure({
+      scenarioId,
+    }),
+  })
+  return {
+    execution,
+    stopAdmissionChecks: null,
   }
+}
+
+async function executeRuntimeScenarioStopAdmission({ runtime, effectiveInput }) {
   const stopResult = await runtime.stopWorkflow.latch({
     explanation: "Scenario verifies that STOP blocks new BUY spending but permits an eligible first recovery SELL.",
   })
   if (stopResult?.ok !== true || stopResult.data?.durable !== true) {
-    throw stopResult?.errors?.[0] ?? new Error("Scenario STOP could not be persisted in the run-local store")
+    throw stopResult?.errors?.[0] ??
+      new Error("Scenario STOP could not be persisted in the run-local store")
   }
   const execution = await executeRuntimeScenarioDispatch({
     runtime,
@@ -2716,6 +2722,26 @@ async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveI
     execution,
     stopAdmissionChecks,
   }
+}
+
+async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveInput }) {
+  if (scenarioId === "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001") {
+    return executeRuntimeScenarioDefiniteFilterRejectionRecovery({
+      runtime,
+      effectiveInput,
+    })
+  }
+  if (scenarioId !== "RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001") {
+    return executeRuntimeScenarioDefaultAdmission({
+      runtime,
+      scenarioId,
+      effectiveInput,
+    })
+  }
+  return executeRuntimeScenarioStopAdmission({
+    runtime,
+    effectiveInput,
+  })
 }
 
 async function executeRuntimeScenarioRetryAttempt({
