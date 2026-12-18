@@ -275,9 +275,14 @@ if (cliArguments.length === 1 && cliArguments[0] === "--version") {
     })
     if (process.platform !== "win32" && !childClosed && !childProcess.current.killed) {
       const forwarded = childProcess.current.kill(signal)
-      writeRunnerDiagnostic("RUNNER_SIGNAL_FORWARDED", { signal, forwarded })
+      writeRunnerDiagnostic("RUNNER_SIGNAL_FORWARDED", {
+        signal,
+        forwarded,
+      })
     } else if (process.platform === "win32") {
-      writeRunnerDiagnostic("RUNNER_SIGNAL_DELIVERED_BY_CONSOLE", { signal })
+      writeRunnerDiagnostic("RUNNER_SIGNAL_DELIVERED_BY_CONSOLE", {
+        signal,
+      })
     } else {
       writeRunnerDiagnostic("RUNNER_SIGNAL_NOT_FORWARDED", {
         signal,
