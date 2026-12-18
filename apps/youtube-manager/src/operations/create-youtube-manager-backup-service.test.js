@@ -6,7 +6,7 @@ import test from "node:test"
 import { restoreSqliteDatabase } from "@coinzilla/db"
 import { createCredentialCipher } from "../infrastructure/crypto/create-credential-cipher.js"
 import { createYoutubeManagerDatabase } from "../infrastructure/persistence/create-youtube-manager-database.js"
-import { createYoutubeManagerBackupService } from "./create-youtube-manager-backup-service.js"
+import { createYoutubeManagerBackupService, restoreEncryptedDatabaseBackup } from "./create-youtube-manager-backup-service.js"
 
 function createCipher(activeKeyVersion = "v1") {
   return createCredentialCipher({
@@ -30,11 +30,12 @@ async function withDatabase(run) {
 
 test("creates encrypted WAL-aware backups and restores them through the shared SQLite restore API", async () => {
   await withDatabase(async ({ directory, database }) => {
-    expect(database.prepare("PRAGMA journal_mode").get().journal_mode).toBe("wal")
+    assert.equal(database.prepare("PRAGMA journal_mode").get().journal_mode, "wal")
     const backupDirectory = join(directory, "backups")
+    const cipher = createCipher()
     const service = createYoutubeManagerBackupService({
       database,
-      cipher: createCipher(),
+      cipher,
       backupDirectory,
       retentionCount: 3,
       intervalMs: 60_000,
@@ -46,9 +47,10 @@ test("creates encrypted WAL-aware backups and restores them through the shared S
     assert.equal((await stat(backupDirectory)).mode & 0o777, 0o700)
 
     const restoredPath = join(directory, "restored.sqlite")
-    await service.restore({
+    await restoreEncryptedDatabaseBackup({
       backupFilename: backup.path,
       destinationFilename: restoredPath,
+      cipher,
       restoreSqliteDatabase,
     })
     const restored = await createYoutubeManagerDatabase({ filename: restoredPath })
@@ -61,9 +63,10 @@ test("creates encrypted WAL-aware backups and restores them through the shared S
       await restored.close()
     }
     await assert.rejects(
-      service.restore({
+      restoreEncryptedDatabaseBackup({
         backupFilename: backup.path,
         destinationFilename: restoredPath,
+        cipher,
         restoreSqliteDatabase,
       }),
       /already exists/,
@@ -107,19 +110,15 @@ test("requires the retained key version to decrypt a backup and rejects malforme
       intervalMs: 60_000,
     })
     const backup = await service.backupNow()
-    const missingOldKey = createYoutubeManagerBackupService({
-      database,
-      cipher: createCredentialCipher({
-        keys: { v2: Buffer.alloc(32, 12) },
-        activeKeyVersion: "v2",
-      }),
-      backupDirectory,
-      intervalMs: 60_000,
+    const missingOldKeyCipher = createCredentialCipher({
+      keys: { v2: Buffer.alloc(32, 12) },
+      activeKeyVersion: "v2",
     })
     await assert.rejects(
-      missingOldKey.restore({
+      restoreEncryptedDatabaseBackup({
         backupFilename: backup.path,
         destinationFilename: join(directory, "wrong-key.sqlite"),
+        cipher: missingOldKeyCipher,
         restoreSqliteDatabase,
       }),
     )
@@ -127,9 +126,10 @@ test("requires the retained key version to decrypt a backup and rejects malforme
     const malformed = join(backupDirectory, "youtube-manager-malformed.sqlite.enc")
     await writeFile(malformed, JSON.stringify({ format: "wrong", version: 1 }), { mode: 0o600 })
     await assert.rejects(
-      service.restore({
+      restoreEncryptedDatabaseBackup({
         backupFilename: malformed,
         destinationFilename: join(directory, "malformed.sqlite"),
+        cipher: createCipher(),
         restoreSqliteDatabase,
       }),
       /backup format is invalid/,
