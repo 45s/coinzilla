@@ -1202,9 +1202,9 @@ test("does not report a definite LPR SELL rejection as handled when exact cleanu
   fixture.submit = createDefiniteRejectedSellSubmitter(fixture)
 
   const result = await submitDefiniteRejectedSell(fixture)
-  const { workflow } = fixture
+  const currentWorkflow = fixture.workflow
   const { unresolved, warnings, stopLatched } = fixture.telemetry
-  const [activeOrder] = workflow.getActiveOrders()
+  const [activeOrder] = currentWorkflow.getActiveOrders()
 
   assert.equal(result.ok, false,
     "A definite filter error cannot become a handled warning unless both cleanup operations are confirmed.")
