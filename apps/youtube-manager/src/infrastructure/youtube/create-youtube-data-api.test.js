@@ -5,8 +5,8 @@ import { createYoutubeDataApi, YouTubeDataApiError } from "./create-youtube-data
 test("inserts exactly one top-level video comment through the official API", async () => {
   let request
   const api = createYoutubeDataApi({
-    fetchImpl: async (url, options) => {
-      request = { url: url.toString(), options }
+    fetchImpl: async (incomingRequest) => {
+      request = incomingRequest
       return new Response(JSON.stringify({
         id: "thread-id",
         snippet: { topLevelComment: { id: "comment-id" } },
