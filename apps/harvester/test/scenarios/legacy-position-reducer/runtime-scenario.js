@@ -784,7 +784,7 @@ function createRuntimeScenarioFilterRefreshHandler({ filterRefreshCalls } = {}) 
 }
 
 function createRuntimeScenarioSellReservationHandler({ workflow, scenarioId } = {}) {
-  return async ({ order, ownership, durableIntent }) => {
+  return async ({ order, ownership, durableIntent, sellPlan }) => {
     if (scenarioId === "RS-RUNTIME-SELL-RESERVATION-FAILURE-001" ||
         scenarioId === "RS-007-004") {
       return toResult({
@@ -795,6 +795,7 @@ function createRuntimeScenarioSellReservationHandler({ workflow, scenarioId } = 
       order,
       ownership,
       durableIntent,
+      sellPlan,
     })
     if (reserved?.ok !== true) {
       return reserved
