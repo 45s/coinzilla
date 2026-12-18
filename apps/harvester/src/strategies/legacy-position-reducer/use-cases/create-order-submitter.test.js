@@ -1072,19 +1072,19 @@ function createDefiniteRejectedSellState({
           clientOrderId: order.clientOrderId,
         })
         if (corruptReservation) {
-        const reservation = sharedState.legacyPositionReducerSellReservations.get(ownership.cycleId)
-        sharedState.legacyPositionReducerSellReservations.set(ownership.cycleId, {
-          ...reservation,
-          clientOrderId: "mismatched-client-order-id",
-        })
-      }
-      if (corruptCycleState) {
-        sharedState.legacyPositionReducerCycleStates.set(order.market.id, {
-          status: "ACCUMULATING",
-          cycleId: "mismatched-cycle-id",
-          positionId: ownership.positionId,
-        })
-      }
+          const reservation = sharedState.legacyPositionReducerSellReservations.get(ownership.cycleId)
+          sharedState.legacyPositionReducerSellReservations.set(ownership.cycleId, {
+            ...reservation,
+            clientOrderId: "mismatched-client-order-id",
+          })
+        }
+        if (corruptCycleState) {
+          sharedState.legacyPositionReducerCycleStates.set(order.market.id, {
+            status: "ACCUMULATING",
+            cycleId: "mismatched-cycle-id",
+            positionId: ownership.positionId,
+          })
+        }
         rejection.context = { clientOrderId: order.clientOrderId }
         return {
           ok: false,
