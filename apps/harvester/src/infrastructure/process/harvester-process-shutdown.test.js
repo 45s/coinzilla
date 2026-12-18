@@ -1051,7 +1051,9 @@ test("emits per-step DEBUG outcomes and ignores diagnostic logger failures", asy
   process.exitCode = 0
   const handler = createRuntimeShutdownHandler({
     runtime: {
-      stop: async () => ({ ok: true, status: "STOPPED", data: { durableProcessStopAcknowledged: true } }),
+      stop: async () => ({ ok: true,
+        status: "STOPPED",
+        data: { durableProcessStopAcknowledged: true } }),
     },
     logger: {
       debug: (record) => {
@@ -1064,7 +1066,8 @@ test("emits per-step DEBUG outcomes and ignores diagnostic logger failures", asy
     eventBus: { flush: async () => ({ ok: true }) },
     journalService: { status: { enabled: true } },
     telegramNotifications: { close: async () => ({ ok: true }) },
-    processLock: { release: async () => ({ ok: true, released: true }) },
+    processLock: { release: async () => ({ ok: true,
+      released: true }) },
     closeObservability: async () => [],
     closeLogger: async () => ({ ok: true }),
     logTelegramNotificationSummary: () => {},
