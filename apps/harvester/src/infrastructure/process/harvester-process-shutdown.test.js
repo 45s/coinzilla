@@ -1124,15 +1124,11 @@ test("emits per-step DEBUG outcomes and ignores diagnostic logger failures", asy
 })
 
 
-test("joins duplicate shutdown signals to the same in-flight safety and cleanup attempt", async () => {
-  const previousExitCode = process.exitCode
-  const calls = []
-  const debugRecords = []
+function createDuplicateSignalShutdownFixture({ calls, debugRecords } = {}) {
   let resolveRuntimeStop
   const runtimeStop = new Promise((resolve) => {
     resolveRuntimeStop = resolve
   })
-  process.exitCode = 0
   const handler = createRuntimeShutdownHandler({
     runtime: {
       stop: () => {
@@ -1154,6 +1150,21 @@ test("joins duplicate shutdown signals to the same in-flight safety and cleanup 
     closeObservability: async () => [],
     closeLogger: async () => ({ ok: true }),
     logTelegramNotificationSummary: () => {},
+  })
+  return {
+    handler,
+    resolveRuntimeStop,
+  }
+}
+
+test("joins duplicate shutdown signals to the same in-flight safety and cleanup attempt", async () => {
+  const previousExitCode = process.exitCode
+  const calls = []
+  const debugRecords = []
+  process.exitCode = 0
+  const { handler, resolveRuntimeStop } = createDuplicateSignalShutdownFixture({
+    calls,
+    debugRecords,
   })
 
   try {
