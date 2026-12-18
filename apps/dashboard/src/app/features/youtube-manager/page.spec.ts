@@ -95,7 +95,7 @@ describe('YouTubeManagerComponent', () => {
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(randomUUID).toHaveBeenCalledTimes(1);
     expect(api.submitDraft).toHaveBeenCalledTimes(1);
-    expect(api.submitDraft).toHaveBeenCalledWith('draft-1', 'confirmation-key-0001');
+    expect(api.submitDraft).toHaveBeenCalledWith('draft-1', '00000000-0000-4000-8000-000000000001');
     expect(fixture.componentInstance.noticeMessage()).toContain('outcome is unknown');
     expect(fixture.componentInstance.canSubmitDraft(draft)).toBe(false);
   });

@@ -2,6 +2,17 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createGoogleAccountUseCases, YouTubeManagerOAuthError } from "./create-google-account-use-cases.js"
 
+function createCallLedger() {
+  return {
+    exchanges: [],
+    identities: [],
+    upserts: [],
+    revoked: [],
+    reauthorization: [],
+    replacements: [],
+  }
+}
+
 function createFakes(overrides = {}) {
   const stateTransactions = new Map([
     ["state-value-012345678901234567890123", {
@@ -11,31 +22,7 @@ function createFakes(overrides = {}) {
       codeVerifier: "pkce-verifier",
     }],
   ])
-  const calls = { exchanges: [],
-identities: [],
-upserts: [],
-revoked: [],
-reauthorization: [],
-replacements: [] }
-  const oauthTransactions = {
-    async create(input) {
-      const transaction = { state: "state-value-012345678901234567890123",
-codeChallenge: "pkce-challenge",
-redirectUri: input.redirectUri,
-dashboardOrigin: input.dashboardOrigin }
-      stateTransactions.set(transaction.state, { ownerId: input.ownerId,
-redirectUri: input.redirectUri,
-dashboardOrigin: input.dashboardOrigin,
-codeVerifier: "pkce-verifier" })
-      return transaction
-    },
-    async consume({ state }) {
-      const transaction = stateTransactions.get(state)
-      stateTransactions.delete(state)
-      return transaction ?? null
-    },
-    ...overrides.oauthTransactions,
-  }
+  const calls = createCallLedger()
   const googleOAuth = {
     createAuthorizationUrl: (input) => `https://accounts.google.com/authorize?state=${  input.state}`,
     async exchangeAuthorizationCode(input) {

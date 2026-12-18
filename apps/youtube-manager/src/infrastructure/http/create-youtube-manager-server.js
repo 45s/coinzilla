@@ -778,13 +778,14 @@ function sendUseCaseError({ request, response, error, allowedOrigins }) {
     "IDEMPOTENCY_CONFLICT",
     "SUBMISSION_NOT_PENDING",
   ])
-  const statusCode = code.startsWith("INVALID_") || code === "CONFIRMATION_REQUIRED"
-    ? 400
-    : code.endsWith("_NOT_FOUND")
-      ? 404
-      : conflictCodes.has(code)
-        ? 409
-        : 503
+  let statusCode = 503
+  if (code.startsWith("INVALID_") || code === "CONFIRMATION_REQUIRED") {
+    statusCode = 400
+  } else if (code.endsWith("_NOT_FOUND")) {
+    statusCode = 404
+  } else if (conflictCodes.has(code)) {
+    statusCode = 409
+  }
   sendError({
     request,
     response,
@@ -1430,9 +1431,12 @@ submitComment,
     listSubmissionHistory,
 allowedOrigins,
   }
-  let server
-  server = createServer(createRequestHandler({ dependencies,
-getServer: () => server }))
+  const serverReference = { server: null }
+  const server = createServer(createRequestHandler({
+    dependencies,
+    getServer: () => serverReference.server,
+  }))
+  serverReference.server = server
   return Object.freeze({ server })
 }
 

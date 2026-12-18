@@ -12,6 +12,10 @@ function expectThrows({ action, expected, code }) {
   return error
 }
 
+function isDraftNotReadyOrAccountNotConnected(error) {
+  return ["DRAFT_NOT_READY", "ACCOUNT_NOT_CONNECTED"].includes(error.code)
+}
+
 async function expectRejects({ action, expected, code }) {
   const matcher = expected ?? ((error) => error.code === code)
   return assert.rejects(action, matcher)
@@ -174,7 +178,7 @@ accountId }), true)
         draftId,
         submissionKey: "confirm-key-00000009",
       }),
-      expected: /DRAFT_NOT_READY|ACCOUNT_NOT_CONNECTED/,
+      expected: isDraftNotReadyOrAccountNotConnected,
     })
     assert.deepEqual(submissions.list({ ownerId: "owner-b" }), [])
     assert.equal(drafts.get({ ownerId: "owner-b",
