@@ -967,6 +967,10 @@ test("latches unresolved SELL submission when the failure callback throws", asyn
         data: { durable: true },
       }
     },
+    onOrderValidationFailure: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
     canSubmit: () => true,
   })
 
