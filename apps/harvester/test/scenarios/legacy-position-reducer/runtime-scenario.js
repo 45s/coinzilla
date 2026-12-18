@@ -2523,6 +2523,37 @@ function isRuntimeScenarioExpectedSubmissionFailure({ scenarioId }) {
 }
 
 async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveInput }) {
+  if (scenarioId === "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001") {
+    const initial = await executeRuntimeScenarioDispatch({
+      runtime,
+      effectiveInput,
+      expectRejection: true,
+    })
+    const cycleId = initial.submittedAction?.cycleId
+    const initialReservation = runtime.seed.workflow.getReservedSellCycle({ cycleId })
+    const initialClientOrderId = runtime.getSubmittedClientOrderIds()[0]
+    const retry = await executeRuntimeScenarioDispatch({
+      runtime,
+      effectiveInput,
+      expectBlocked: true,
+    })
+    const clientOrderIds = runtime.getSubmittedClientOrderIds()
+    return {
+      execution: retry,
+      stopAdmissionChecks: null,
+      submissionRecovery: {
+        initialSubmissionRejected: initial.submissionRejected,
+        initialRejectionHandled: initial.rejectionHandled,
+        initialRejectionReasonCode: initial.data.reasonCode ?? null,
+        reservationReleasedAfterRejection: initialReservation === undefined,
+        retryUsedNewClientOrderId: clientOrderIds.length === 2 &&
+          clientOrderIds[0] === initialClientOrderId &&
+          clientOrderIds[1] !== initialClientOrderId,
+        retrySubmitted: retry.data.submitted === true &&
+          retry.submittedAction?.side === "SELL",
+      },
+    }
+  }
   if (scenarioId !== "RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001") {
     const execution = await executeRuntimeScenarioDispatch({
       runtime,
