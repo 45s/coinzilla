@@ -181,7 +181,7 @@ async function runShutdownStep({
     setTimeoutFn,
     clearTimeoutFn,
   })
-  if (outcome.status !== "completed") {
+  if (outcome.status === "timed_out") {
     logShutdownDebug({ logger, diagnosticEvent: "STEP_TIMED_OUT", phase, status: "TIMED_OUT", startedAt, timeoutMs, pendingOperation: true, error: outcome.error })
     trackedPromise.then((settlement) => logShutdownDebug({
       logger,
@@ -193,10 +193,7 @@ async function runShutdownStep({
       pendingOperation: false,
       error: settlement.error,
     }))
-    return {
-      ok: false,
-      error: outcome.error,
-    }
+    return { ok: false, error: outcome.error }
   }
   if (outcome.status === "failed") {
     logShutdownDebug({ logger, diagnosticEvent: "STEP_FAILED", phase, status: "FAILED", startedAt, timeoutMs, error: outcome.error })
