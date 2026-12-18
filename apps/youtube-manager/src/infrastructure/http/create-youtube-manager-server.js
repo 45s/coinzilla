@@ -118,7 +118,10 @@ async function handleRequest({ request, response, isReady, resolveSession }) {
   const { method } = request
   const methodAllowed = method === "GET" || method === "HEAD"
   if (!methodAllowed) {
-    handleMethodNotAllowed({ request, response })
+    handleMethodNotAllowed({
+      request,
+      response,
+    })
     return
   }
   const { url } = request
