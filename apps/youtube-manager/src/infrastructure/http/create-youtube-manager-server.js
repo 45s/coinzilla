@@ -972,6 +972,46 @@ async function handleRequest(context) {
   handleNotFound({ request, response })
 }
 
+
+function validateServerOptions({ isReady, resolveSession, allowedDashboardOrigins }) {
+  if (typeof isReady !== "function") throw new TypeError("isReady must be a function.")
+  if (typeof resolveSession !== "function") throw new TypeError("resolveSession must be a function.")
+  const validOrigins = Array.isArray(allowedDashboardOrigins)
+    && allowedDashboardOrigins.length > 0
+    && allowedDashboardOrigins.every((origin) => isAllowedOrigin({
+      origin,
+      allowedOrigins: allowedDashboardOrigins,
+    }))
+  if (!validOrigins) {
+    throw new TypeError("allowedDashboardOrigins must contain only exact HTTP loopback origins.")
+  }
+  return Object.freeze([...new Set(allowedDashboardOrigins)])
+}
+
+function createRequestHandler({ dependencies, getServer }) {
+  return (...args) => {
+    const [request, response] = args
+    handleRequest({
+      ...dependencies,
+      request,
+      response,
+      server: getServer(),
+    }).catch(() => {
+      if (!response.headersSent) {
+        sendError({
+          request,
+          response,
+          statusCode: 500,
+          code: "INTERNAL_ERROR",
+          message: "The request could not be completed.",
+        })
+        return
+      }
+      response.destroy()
+    })
+  }
+}
+
 /**
  * Create the isolated YouTube Manager HTTP server.
  *
@@ -995,44 +1035,6 @@ async function handleRequest(context) {
  * }} [options]
  * @returns {{ server: import("node:http").Server }}
  */
-function validateServerOptions({ isReady, resolveSession, allowedDashboardOrigins }) {
-  if (typeof isReady !== "function") throw new TypeError("isReady must be a function.")
-  if (typeof resolveSession !== "function") throw new TypeError("resolveSession must be a function.")
-  const validOrigins = Array.isArray(allowedDashboardOrigins)
-    && allowedDashboardOrigins.length > 0
-    && allowedDashboardOrigins.every((origin) => isAllowedOrigin({
-      origin,
-      allowedOrigins: allowedDashboardOrigins,
-    }))
-  if (!validOrigins) {
-    throw new TypeError("allowedDashboardOrigins must contain only exact HTTP loopback origins.")
-  }
-  return Object.freeze([...new Set(allowedDashboardOrigins)])
-}
-
-function createRequestHandler({ dependencies, getServer }) {
-  return (request, response) => {
-    handleRequest({
-      ...dependencies,
-      request,
-      response,
-      server: getServer(),
-    }).catch(() => {
-      if (!response.headersSent) {
-        sendError({
-          request,
-          response,
-          statusCode: 500,
-          code: "INTERNAL_ERROR",
-          message: "The request could not be completed.",
-        })
-        return
-      }
-      response.destroy()
-    })
-  }
-}
-
 export function createYoutubeManagerServer({
   isReady = () => true,
   resolveSession = () => null,
