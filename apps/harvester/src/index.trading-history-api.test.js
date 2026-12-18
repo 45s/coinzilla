@@ -35,6 +35,10 @@ function createDisabledJournalService() {
 
 function createTradingHistoryTestConfig() {
   return {
+    components: {
+      tradingHistorySQLite: { enabled: true },
+      ledgerMongoDB: { enabled: true },
+    },
     strategies: {
       CG_coinGrabber: {
         pairs: {
