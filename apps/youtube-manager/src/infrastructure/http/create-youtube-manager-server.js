@@ -374,7 +374,7 @@ async function handlePairingRequest({ request, response, server, pairSession, al
       ...corsHeaders(request.headers.origin, allowedOrigins),
       "set-cookie": [
         `${SESSION_COOKIE}=${issuedSession.sessionId}; Path=/api/v1; HttpOnly; Secure; SameSite=Strict; Max-Age=${issuedSession.maxAgeSeconds}`,
-        `${CSRF_COOKIE}=${issuedSession.csrfToken}; Path=/api/v1; Secure; SameSite=Strict; Max-Age=${issuedSession.maxAgeSeconds}`,
+        `${CSRF_COOKIE}=${issuedSession.csrfToken}; Path=/; Secure; SameSite=Strict; Max-Age=${issuedSession.maxAgeSeconds}`,
       ],
     },
     body: { authenticated: true, csrfToken: issuedSession.csrfToken },
@@ -438,7 +438,7 @@ async function handleLogoutRequest({ request, response, server, resolveSession, 
       ...corsHeaders(request.headers.origin, allowedOrigins),
       "set-cookie": [
         `${SESSION_COOKIE}=; Path=/api/v1; HttpOnly; Secure; SameSite=Strict; Max-Age=0`,
-        `${CSRF_COOKIE}=; Path=/api/v1; Secure; SameSite=Strict; Max-Age=0`,
+        `${CSRF_COOKIE}=; Path=/; Secure; SameSite=Strict; Max-Age=0`,
       ],
     },
     body: { authenticated: false },
