@@ -11,6 +11,10 @@ function createCipher() {
   })
 }
 
+function expectThrows({ action, expected }) {
+  return assert.throws(action, expected)
+}
+
 async function withRepository(run) {
   const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
   const repository = createYoutubeAccountRepository({ database,
@@ -125,20 +129,18 @@ accountId }), true)
 
 test("rejects invalid account ownership, scope and disconnect states", async () => {
   await withRepository(async ({ repository }) => {
-    await assert.rejects(
-      repository.upsertAuthorizedAccount({
+    expectThrows({
+      action: repository.upsertAuthorizedAccount.bind(repository, {
         ownerId: "",
         identity: { subject: "google-subject" },
         scopes: [],
       }),
-      /owner and granted scopes/,
-    )
-    assert.throws(
-      () => repository.disconnect({ ownerId: "owner-a",
-accountId: "a1",
-status: "connected" }),
-      /Disconnect status/,
-    )
-    assert.throws(() => repository.list({ ownerId: "" }), /Account owner/)
+      expected: /owner and granted scopes/,
+    })
+    expectThrows({
+      action: repository.disconnect.bind(repository, { ownerId: "owner-a", accountId: "a1", status: "connected" }),
+      expected: /Disconnect status/,
+    })
+    expectThrows({ action: repository.list.bind(repository, { ownerId: "" }), expected: /Account owner/ })
   })
 })

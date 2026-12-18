@@ -86,7 +86,7 @@ describe('YouTubeManagerComponent', () => {
   it('requires a separate browser confirmation for each individual public comment', async () => {
     const confirm = vi.spyOn(window, 'confirm');
     confirm.mockReturnValueOnce(false).mockReturnValueOnce(true);
-    const randomUUID = vi.spyOn(window.crypto, 'randomUUID').mockReturnValue('confirmation-key-0001');
+    const randomUUID = vi.spyOn(window.crypto, 'randomUUID').mockReturnValue('00000000-0000-4000-8000-000000000001');
 
     await fixture.componentInstance.submitComment(draft);
     expect(api.submitDraft).not.toHaveBeenCalled();

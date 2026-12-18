@@ -34,6 +34,12 @@ accountId })
 
 const VIDEO_URL = "https://www.youtube.com/watch?v=abcdefghijk"
 
+function expectThrows({ action, expected, code }) {
+  const error = assert.throws(action, expected)
+  if (code) assert.equal(error.code, code)
+  return error
+}
+
 test("creates owner-scoped drafts assigned to a connected account and stores only the parsed video ID", async () => {
   await withDrafts(async ({ drafts, accountId }) => {
     const draft = drafts.create({
@@ -55,39 +61,34 @@ draftId: draft.id }), null)
 
 test("requires an explicitly connected account and valid video URL/comment body", async () => {
   await withDrafts(async ({ drafts, accountId, accounts }) => {
-    await assert.rejects(
-      Promise.resolve().then(() => drafts.create({
+    expectThrows({
+      action: drafts.create.bind(drafts, {
         ownerId: "owner-a",
         accountId: "missing-account",
         videoUrl: VIDEO_URL,
         body: "comment",
-      })),
-      (error) => error instanceof CommentDraftError && error.code === "ACCOUNT_NOT_CONNECTED",
-    )
+      }),
+      expected: CommentDraftError,
+      code: "ACCOUNT_NOT_CONNECTED",
+    })
     for (const videoUrl of ["abcdefghijk", "https://attacker.example/watch?v=abcdefghijk"]) {
-      assert.throws(() => drafts.create({
-        ownerId: "owner-a",
-        accountId,
-        videoUrl,
-        body: "comment",
-      }), /YouTube video URL|supported HTTPS YouTube host/)
+      expectThrows({
+        action: drafts.create.bind(drafts, { ownerId: "owner-a", accountId, videoUrl, body: "comment" }),
+        expected: /YouTube video URL|supported HTTPS YouTube host/,
+      })
     }
     for (const body of [" ", "x".repeat(10_001)]) {
-      assert.throws(() => drafts.create({
-        ownerId: "owner-a",
-        accountId,
-        videoUrl: VIDEO_URL,
-        body,
-      }), /comment must contain/)
+      expectThrows({
+        action: drafts.create.bind(drafts, { ownerId: "owner-a", accountId, videoUrl: VIDEO_URL, body }),
+        expected: /comment must contain/,
+      })
     }
     assert.equal(accounts.disconnect({ ownerId: "owner-a",
 accountId }), true)
-    assert.throws(() => drafts.create({
-      ownerId: "owner-a",
-      accountId,
-      videoUrl: VIDEO_URL,
-      body: "comment",
-    }), (error) => error.code === "ACCOUNT_NOT_CONNECTED")
+    expectThrows({
+      action: drafts.create.bind(drafts, { ownerId: "owner-a", accountId, videoUrl: VIDEO_URL, body: "comment" }),
+      code: "ACCOUNT_NOT_CONNECTED",
+    })
   })
 })
 
@@ -125,11 +126,10 @@ test("prevents cancellation after any submission history exists", async () => {
     database.prepare(
       "INSERT INTO comment_submissions (id, owner_id, draft_id, account_id, submission_key, attempt_number, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     ).run("submission-1", "owner-a", draft.id, accountId, "idempotency-key-1", 1, "pending", new Date().toISOString())
-    assert.throws(
-      () => drafts.cancel({ ownerId: "owner-a",
-draftId: draft.id }),
-      (error) => error.code === "DRAFT_HAS_SUBMISSION",
-    )
+    expectThrows({
+      action: drafts.cancel.bind(drafts, { ownerId: "owner-a", draftId: draft.id }),
+      code: "DRAFT_HAS_SUBMISSION",
+    })
   })
 })
 
@@ -141,16 +141,21 @@ test("cancels drafts only for their owner and refuses edits after cancellation",
       videoUrl: VIDEO_URL,
       body: "comment",
     })
-    assert.throws(() => drafts.cancel({ ownerId: "owner-b",
-draftId: draft.id }), /cannot be cancelled/)
+    expectThrows({
+      action: drafts.cancel.bind(drafts, { ownerId: "owner-b", draftId: draft.id }),
+      expected: /cannot be cancelled/,
+    })
     assert.equal(drafts.cancel({ ownerId: "owner-a",
 draftId: draft.id }).status, "cancelled")
-    assert.throws(() => drafts.update({
-      ownerId: "owner-a",
-      draftId: draft.id,
-      accountId,
-      videoUrl: VIDEO_URL,
-      body: "changed",
-    }), /no longer be edited/)
+    expectThrows({
+      action: drafts.update.bind(drafts, {
+        ownerId: "owner-a",
+        draftId: draft.id,
+        accountId,
+        videoUrl: VIDEO_URL,
+        body: "changed",
+      }),
+      expected: /no longer be edited/,
+    })
   })
 })

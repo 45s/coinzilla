@@ -31,7 +31,7 @@ force: true })
   }
 }
 
-test("creates encrypted WAL-aware backups and restores them through the shared SQLite restore API", async () => {
+async function runEncryptedBackupLifecycle() {
   await withDatabase(async ({ directory, database }) => {
     assert.equal(database.prepare("PRAGMA journal_mode").get().journal_mode, "wal")
     const backupDirectory = join(directory, "backups")
@@ -75,9 +75,11 @@ test("creates encrypted WAL-aware backups and restores them through the shared S
       /already exists/,
     )
   })
-})
+}
 
-test("retains only the configured number of encrypted backups and coalesces concurrent requests", async () => {
+test("creates encrypted WAL-aware backups and restores them through the shared SQLite restore API", runEncryptedBackupLifecycle)
+
+async function runBackupRetentionLifecycle() {
   await withDatabase(async ({ directory, database }) => {
     const backupDirectory = join(directory, "backups")
     const service = createYoutubeManagerBackupService({
@@ -101,9 +103,11 @@ test("retains only the configured number of encrypted backups and coalesces conc
     assert.equal(service.start(), false)
     await service.stop()
   })
-})
+}
 
-test("requires the retained key version to decrypt a backup and rejects malformed envelopes", async () => {
+test("retains only the configured number of encrypted backups and coalesces concurrent requests", runBackupRetentionLifecycle)
+
+async function runBackupKeyValidation() {
   await withDatabase(async ({ directory, database }) => {
     const backupDirectory = join(directory, "backups")
     const service = createYoutubeManagerBackupService({
@@ -139,4 +143,6 @@ version: 1 }), { mode: 0o600 })
       /backup format is invalid/,
     )
   })
-})
+}
+
+test("requires the retained key version to decrypt a backup and rejects malformed envelopes", runBackupKeyValidation)

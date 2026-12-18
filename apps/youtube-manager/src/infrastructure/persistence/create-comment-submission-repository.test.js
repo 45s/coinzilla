@@ -6,6 +6,17 @@ import { createCommentDraftRepository } from "./create-comment-draft-repository.
 import { createCommentSubmissionRepository, CommentSubmissionError } from "./create-comment-submission-repository.js"
 import { createYoutubeManagerDatabase } from "./create-youtube-manager-database.js"
 
+function expectThrows({ action, expected, code }) {
+  const error = assert.throws(action, expected)
+  if (code) assert.equal(error.code, code)
+  return error
+}
+
+async function expectRejects({ action, expected, code }) {
+  const matcher = expected ?? ((error) => error.code === code)
+  return assert.rejects(action, matcher)
+}
+
 async function withReadyDraft(run) {
   const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
   const cipher = createCredentialCipher({ keys: { v1: Buffer.alloc(32, 8) },
@@ -81,20 +92,23 @@ test("finalizes exactly once and blocks retry after success or uncertain outcome
     })
     assert.equal(succeeded.status, "succeeded")
     assert.equal(succeeded.youtubeCommentId, "youtube-comment-id")
-    assert.throws(() => submissions.complete({
-      ownerId: "owner-a",
-      submissionId: pending.submission.id,
-      status: "failed",
-      errorCode: "duplicate",
-    }), (error) => error.code === "SUBMISSION_NOT_PENDING")
-    await assert.rejects(
-      Promise.resolve().then(() => submissions.begin({
+    expectThrows({
+      action: submissions.complete.bind(submissions, {
+        ownerId: "owner-a",
+        submissionId: pending.submission.id,
+        status: "failed",
+        errorCode: "duplicate",
+      }),
+      code: "SUBMISSION_NOT_PENDING",
+    })
+    await expectRejects({
+      action: submissions.begin.bind(submissions, {
         ownerId: "owner-a",
         draftId,
         submissionKey: "confirm-key-00000003",
-      })),
-      (error) => error.code === "SUBMISSION_NOT_RETRYABLE",
-    )
+      }),
+      code: "SUBMISSION_NOT_RETRYABLE",
+    })
   })
 })
 
@@ -131,37 +145,37 @@ test("marks interrupted pending work unknown and never retries it automatically"
     assert.equal(submissions.markInterruptedPendingUnknown(), 1)
     assert.equal(submissions.get({ ownerId: "owner-a",
 submissionId: pending.submission.id }).status, "unknown")
-    await assert.rejects(
-      Promise.resolve().then(() => submissions.begin({
+    await expectRejects({
+      action: submissions.begin.bind(submissions, {
         ownerId: "owner-a",
         draftId,
         submissionKey: "confirm-key-00000007",
-      })),
-      (error) => error.code === "SUBMISSION_NOT_RETRYABLE",
-    )
+      }),
+      code: "SUBMISSION_NOT_RETRYABLE",
+    })
   })
 })
 
 test("enforces owner, ready-draft and connected-account boundaries", async () => {
   await withReadyDraft(async ({ submissions, drafts, accounts, draftId, accountId }) => {
-    await assert.rejects(
-      Promise.resolve().then(() => submissions.begin({
+    await expectRejects({
+      action: submissions.begin.bind(submissions, {
         ownerId: "owner-b",
         draftId,
         submissionKey: "confirm-key-00000008",
-      })),
-      (error) => error instanceof CommentSubmissionError && error.code === "DRAFT_NOT_READY",
-    )
+      }),
+      expected: CommentSubmissionError,
+    })
     assert.equal(accounts.disconnect({ ownerId: "owner-a",
 accountId }), true)
-    await assert.rejects(
-      Promise.resolve().then(() => submissions.begin({
+    await expectRejects({
+      action: submissions.begin.bind(submissions, {
         ownerId: "owner-a",
         draftId,
         submissionKey: "confirm-key-00000009",
-      })),
-      (error) => error.code === "DRAFT_NOT_READY" || error.code === "ACCOUNT_NOT_CONNECTED",
-    )
+      }),
+      expected: /DRAFT_NOT_READY|ACCOUNT_NOT_CONNECTED/,
+    })
     assert.deepEqual(submissions.list({ ownerId: "owner-b" }), [])
     assert.equal(drafts.get({ ownerId: "owner-b",
 draftId }), null)

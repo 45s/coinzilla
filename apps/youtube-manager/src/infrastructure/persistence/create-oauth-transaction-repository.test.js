@@ -12,6 +12,10 @@ v2: Buffer.alloc(32, 4) },
   })
 }
 
+function expectThrows({ action, expected }) {
+  return assert.throws(action, expected)
+}
+
 async function withRepository(run) {
   const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
   const repository = createOAuthTransactionRepository({ database,
@@ -78,15 +82,17 @@ redirectUri: "http://localhost/callback" }),
     })
     const row = database.prepare("SELECT * FROM oauth_transactions").get()
     const cipher = createCipher()
-    assert.throws(() => cipher.decrypt({
-      envelope: {
-        ciphertext: row.pkce_verifier_ciphertext,
-        nonce: row.pkce_verifier_nonce,
-        tag: row.pkce_verifier_tag,
-        keyVersion: row.encryption_key_version,
-      },
-      associatedData: "youtube-manager:oauth:wrong-state:owner-b:pkce-verifier",
-    }))
+    expectThrows({
+      action: cipher.decrypt.bind(cipher, {
+        envelope: {
+          ciphertext: row.pkce_verifier_ciphertext,
+          nonce: row.pkce_verifier_nonce,
+          tag: row.pkce_verifier_tag,
+          keyVersion: row.encryption_key_version,
+        },
+        associatedData: "youtube-manager:oauth:wrong-state:owner-b:pkce-verifier",
+      }),
+    })
     assert.ok(created.state)
   })
 })
