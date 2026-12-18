@@ -302,8 +302,11 @@ test("emits root launcher diagnostics for signal receipt, child exit, and failur
     "The root launcher must record its shutdown forwarding decision.",
   )
   assert.ok(
-    records.some((record) => record.diagnosticEvent === "CHILD_EXIT_OBSERVED"),
-    "The root launcher must record the child's actual exit code and signal.",
+    records.some((record) =>
+      record.diagnosticEvent === "CHILD_EXIT_OBSERVED" &&
+      record.childName === "server" &&
+      record.code === 1),
+    "The root launcher must record the child's identity and actual exit code and signal.",
   )
   assert.ok(
     records.some((record) => record.diagnosticEvent === "CHILD_EXIT_OVERRIDES_SHUTDOWN_STATUS"),
