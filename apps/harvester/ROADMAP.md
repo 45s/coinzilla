@@ -9,7 +9,7 @@ The original runtime log did not contain the exact ZRO/DOGE persisted execution 
 All Ledger-owned source now lives under `src/ledger/{domain,use-cases,application,infrastructure}/`; shared persistence roots no longer contain duplicate Ledger modules. The active Ledger runtime is MongoDB-only. Dashboard keeps MongoDB Positions and Binance Spot Positions as separate read-only sources; the Binance view uses configured-symbol trade history and explicitly reports its account-wide coverage limitation.
 
 **Scope:** current Harvester priorities only. Issue threads own task details and status; domain specifications and ADRs own behavior.
-**Last reviewed:** 2026-12-15
+**Last reviewed:** 2026-12-18
 
 > Historical delivery notes and the pre-cleanup roadmap are preserved in [the consolidated roadmap archive](../../docs/archive/roadmap-history-2026-11-26.md#harvester-roadmap). Earlier extracted history remains in [the audit roadmap history](docs/audits/ROADMAP_HISTORY.md).
 
