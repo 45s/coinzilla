@@ -89,4 +89,11 @@ export const YOUTUBE_MANAGER_MIGRATIONS = Object.freeze([
       `)
     },
   }),
+  Object.freeze({
+    version: 3,
+    name: "oauth-dashboard-origin-binding",
+    up(transaction) {
+      transaction.exec(`ALTER TABLE oauth_transactions ADD COLUMN dashboard_origin TEXT NOT NULL DEFAULT 'http://127.0.0.1:4200'`)
+    },
+  }),
 ])
