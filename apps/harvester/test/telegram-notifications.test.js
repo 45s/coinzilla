@@ -15,17 +15,40 @@ closed: true,
 disabled: true }),
 })
 
+const NOOP_SHUTDOWN_PROCESS_HOLD_OPTIONS = {
+  setIntervalFn: ({ callback, intervalMs }) => ({
+    callback,
+    intervalMs,
+  }),
+  clearIntervalFn: () => {},
+}
+
 const runMain = (options = {}) => {
   const { env = {}, ...rest } = options
-  return startMain({ acquireProcessLock: async () => ({ ok: true,
-release: async () => ({ ok: true,
-released: true }) }),
-createOperationalStateStore: () => ({ verify: async () => ({ ok: true,
-data: { valid: true,
-durableWriteSupported: true } }) }),
-...rest,
-env: { TRADING_MODE: "testnet",
-...env } })
+  return startMain({
+    ...NOOP_SHUTDOWN_PROCESS_HOLD_OPTIONS,
+    acquireProcessLock: async () => ({
+      ok: true,
+      release: async () => ({
+        ok: true,
+        released: true,
+      }),
+    }),
+    createOperationalStateStore: () => ({
+      verify: async () => ({
+        ok: true,
+        data: {
+          valid: true,
+          durableWriteSupported: true,
+        },
+      }),
+    }),
+    ...rest,
+    env: {
+      TRADING_MODE: "testnet",
+      ...env,
+    },
+  })
 }
 
 const createTestAppConfig = ({ telegram } = {}) => {

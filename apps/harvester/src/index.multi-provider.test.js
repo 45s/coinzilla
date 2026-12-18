@@ -20,6 +20,14 @@ const disabledJournalService = () => ({
   }),
 })
 
+const NOOP_SHUTDOWN_PROCESS_HOLD_OPTIONS = {
+  setIntervalFn: ({ callback, intervalMs }) => ({
+    callback,
+    intervalMs,
+  }),
+  clearIntervalFn: () => {},
+}
+
 const main = (options = {}) => {
   const { createJournalService = disabledJournalService, env = {}, ...rest } = options
   return startMain({
@@ -30,6 +38,7 @@ const main = (options = {}) => {
         released: true,
       }),
     }),
+    ...NOOP_SHUTDOWN_PROCESS_HOLD_OPTIONS,
     createOperationalStateStore: () => ({
       verify: async () => ({
         ok: true,
