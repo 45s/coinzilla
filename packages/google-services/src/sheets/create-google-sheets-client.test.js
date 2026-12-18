@@ -5,14 +5,14 @@ import { createGoogleSheetsClient, GoogleSheetsApiError } from "../index.js"
 test("reads values from the official Google Sheets API using bearer authentication", async () => {
   let request
   const client = createGoogleSheetsClient({
-    fetchImpl: async (url, options) => {
-      request = { url: url.toString(), options }
+    fetchImpl: async (incomingRequest) => {
+      request = incomingRequest
       return new Response(JSON.stringify({ range: "Sheet1!A1:B2", majorDimension: "ROWS", values: [["a", "b"], ["c", "d"]] }), { status: 200 })
     },
   })
   const result = await client.getValues({ accessToken: "access-token", spreadsheetId: "spreadsheet/id", range: "Sheet1!A1:B2" })
   assert.equal(request.url, "https://sheets.googleapis.com/v4/spreadsheets/spreadsheet%2Fid/values/Sheet1!A1%3AB2", "Spreadsheet IDs and A1 ranges must be encoded as path segments.")
-  assert.equal(request.options.headers.authorization, "Bearer access-token", "OAuth credentials must be sent as a bearer header.")
+  assert.equal(request.headers.get("authorization"), "Bearer access-token", "OAuth credentials must be sent as a bearer header.")
   assert.deepEqual(result.values, [["a", "b"], ["c", "d"]], "The client must return the Sheets values matrix.")
   assert.equal(result.majorDimension, "ROWS", "The API's row-oriented result must be preserved.")
 })
@@ -20,9 +20,9 @@ test("reads values from the official Google Sheets API using bearer authenticati
 test("updates and appends values with explicit API options", async () => {
   const requests = []
   const client = createGoogleSheetsClient({
-    fetchImpl: async (url, options) => {
-      requests.push({ url: url.toString(), options })
-      const result = options.method === "POST"
+    fetchImpl: async (request) => {
+      requests.push(request)
+      const result = request.method === "POST"
         ? { tableRange: "Sheet1!A1:B1", updates: { updatedRange: "Sheet1!A2:B2", updatedRows: 1, updatedColumns: 2, updatedCells: 2 } }
         : { updatedRange: "Sheet1!A1:B1", updatedRows: 1, updatedColumns: 2, updatedCells: 2 }
       return new Response(JSON.stringify(result), { status: 200 })
@@ -31,10 +31,10 @@ test("updates and appends values with explicit API options", async () => {
   const values = [["one", 2, true, null]]
   await client.updateValues({ accessToken: "token", spreadsheetId: "sheet-id", range: "Sheet1!A1:D1", values })
   await client.appendValues({ accessToken: "token", spreadsheetId: "sheet-id", range: "Sheet1!A:D", values })
-  assert.equal(requests[0].options.method, "PUT", "A1 range updates must use the Sheets values update endpoint.")
+  assert.equal(requests[0].method, "PUT", "A1 range updates must use the Sheets values update endpoint.")
   assert.equal(new URL(requests[0].url).searchParams.get("valueInputOption"), "USER_ENTERED", "Updates must default to explicit user-entered value interpretation.")
-  assert.deepEqual(JSON.parse(requests[0].options.body).values, values, "Update requests must send the supplied values matrix.")
-  assert.equal(requests[1].options.method, "POST", "Appending rows must use the Sheets values append endpoint.")
+  assert.deepEqual(JSON.parse(await requests[0].clone().text()).values, values, "Update requests must send the supplied values matrix.")
+  assert.equal(requests[1].method, "POST", "Appending rows must use the Sheets values append endpoint.")
   assert.equal(new URL(requests[1].url).searchParams.get("insertDataOption"), "INSERT_ROWS", "Append requests must default to inserting rows.")
   assert.equal(new URL(requests[1].url).searchParams.get("valueInputOption"), "USER_ENTERED", "Append requests must default to explicit user-entered value interpretation.")
 })
@@ -95,8 +95,8 @@ test("maps definite rejections, server ambiguity and malformed JSON responses", 
 
 test("normalizes successful mutation metadata when Google omits optional counts", async () => {
   const client = createGoogleSheetsClient({
-    fetchImpl: async (_url, options) => new Response(JSON.stringify(
-      options.method === "POST"
+    fetchImpl: async (request) => new Response(JSON.stringify(
+      request.method === "POST"
         ? { updates: { updatedRange: "Sheet1!A2:A2" } }
         : { updatedRange: "Sheet1!A1:A1" },
     ), { status: 200 }),
