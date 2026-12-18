@@ -901,6 +901,78 @@ data: { durable: true } }
 })
 
 
+test("does not classify a multi-error broker response as a definite rejection", async () => {
+  const durableOutcomes = []
+  const failureOutcomes = []
+  const definiteFilterRejection = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+  )
+  const uncertainError = Object.assign(new Error("Broker response is incomplete"), {
+    outcomeUnknown: true,
+  })
+  const execute = makeExecuteStrategyDecision({
+    broker: {
+      providerInstanceId: "binanceTestnet",
+      providerType: "binance",
+      accountId: "binance-primary",
+      placeOrder: async () => ({ ok: false, errors: [definiteFilterRejection, uncertainError] }),
+    },
+    onDurableSubmissionIntent: async () => ({ ok: true, data: { durable: true } }),
+    onDurableSubmissionOutcome: async ({ outcome }) => {
+      durableOutcomes.push(outcome)
+      return { ok: true, data: { durable: true } }
+    },
+    onPendingOrder: async () => {},
+    onAcknowledgedOrder: async () => {},
+    onSubmissionFailure: async ({ outcome }) => failureOutcomes.push(outcome),
+  })
+
+  const result = await execute({ decision, marketMetadata })
+
+  assert.equal(result.ok, false,
+    "A multi-error broker response must not be treated as a single definite filter rejection.")
+  assert.deepEqual(durableOutcomes, ["REJECTED_OR_UNKNOWN"],
+    "Ambiguous multi-error evidence must be durably recorded as unresolved.")
+  assert.deepEqual(failureOutcomes, ["REJECTED_OR_UNKNOWN"],
+    "The failure callback must retain the unknown-outcome safety path.")
+})
+
+test("does not classify an explicitly unknown post-only outcome as a definite rejection", async () => {
+  const durableOutcomes = []
+  const failureOutcomes = []
+  const unknownPostOnlyError = Object.assign(
+    new Error("Post-only order would immediately take liquidity"),
+    { code: "POST_ONLY_WOULD_TAKE", outcomeUnknown: true },
+  )
+  const execute = makeExecuteStrategyDecision({
+    broker: {
+      providerInstanceId: "binanceTestnet",
+      providerType: "binance",
+      accountId: "binance-primary",
+      placeOrder: async () => ({ ok: false, errors: [unknownPostOnlyError] }),
+    },
+    onDurableSubmissionIntent: async () => ({ ok: true, data: { durable: true } }),
+    onDurableSubmissionOutcome: async ({ outcome }) => {
+      durableOutcomes.push(outcome)
+      return { ok: true, data: { durable: true } }
+    },
+    onPendingOrder: async () => {},
+    onAcknowledgedOrder: async () => {},
+    onSubmissionFailure: async ({ outcome }) => failureOutcomes.push(outcome),
+  })
+
+  const result = await execute({ decision, marketMetadata })
+
+  assert.equal(result.ok, false,
+    "An explicitly unknown post-only outcome must remain unresolved.")
+  assert.deepEqual(durableOutcomes, ["REJECTED_OR_UNKNOWN"],
+    "An unknown post-only outcome must never be persisted as REJECTED.")
+  assert.deepEqual(failureOutcomes, ["REJECTED_OR_UNKNOWN"],
+    "The failure callback must receive the unresolved outcome.")
+})
+
+
 function createOwnedDecision({ ownership } = {}) {
   return {
     actions: [{

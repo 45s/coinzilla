@@ -746,10 +746,12 @@ function classifyBrokerSubmissionFailure({ pendingOrder, brokerResult } = {}) {
     new TypeError("Broker did not return an acknowledged canonical order"),
   ]
   const [submissionError] = errors
-  const definitePostOnlyRejection = pendingOrder.type === "LIMIT_MAKER" &&
+  const hasSingleDefinitiveError = errors.length === 1 && submissionError?.outcomeUnknown !== true
+  const definitePostOnlyRejection = hasSingleDefinitiveError &&
+    pendingOrder.type === "LIMIT_MAKER" &&
     submissionError?.code === "POST_ONLY_WOULD_TAKE"
-  const definiteFilterRejection = submissionError?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
-    submissionError?.outcomeUnknown !== true
+  const definiteFilterRejection = hasSingleDefinitiveError &&
+    submissionError?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED"
   let outcome = "REJECTED_OR_UNKNOWN"
   if (definitePostOnlyRejection || definiteFilterRejection) {
     outcome = "REJECTED"

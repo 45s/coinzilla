@@ -88,17 +88,24 @@ export function createLegacyPositionReducerAcknowledgedOrderCallback({ state } =
   }
 }
 
+function isDefiniteLprSellFilterRejection({ order, errors } = {}) {
+  const [submissionError] = errors ?? []
+  return order?.side === "SELL" &&
+    errors?.length === 1 &&
+    submissionError?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
+    submissionError?.outcomeUnknown !== true
+}
+
 export function createLegacyPositionReducerSubmissionFailureCallback({
   state,
   rejectPendingSellSubmission,
 } = {}) {
-  return ({ order, outcome } = {}) => {
+  return ({ order, outcome, errors } = {}) => {
     const ownership = resolveRegisteredLegacyPositionReducerOrderOwnership({
       registry: state.orderRegistry,
       order,
     })
-    if (outcome === "REJECTED") {
-      if (order.side === "SELL") {
+    if (outcome === "REJECTED" && isDefiniteLprSellFilterRejection({ order, errors })) {
         if (typeof rejectPendingSellSubmission !== "function") {
           throw new TypeError("Legacy Position Reducer definite SELL rejection requires the serialized reservation-release operation")
         }
@@ -116,6 +123,7 @@ export function createLegacyPositionReducerSubmissionFailureCallback({
           })
         })
       }
+    if (outcome === "REJECTED" && order.side !== "SELL") {
       const result = state.orderRegistry.removePending({ clientOrderId: order.clientOrderId })
       if (!result.removed) {
         throw new Error("Legacy Position Reducer rejected submission was not a removable pending order")

@@ -1023,7 +1023,12 @@ test("emits visible warning traces across durable LPR SELL reservation and broke
 })
 
 
-function createDefiniteRejectedSellState({ corruptReservation = false, corruptCycleState = false } = {}) {
+function createDefiniteRejectedSellState({
+  corruptReservation = false,
+  corruptCycleState = false,
+  rejectionCode = "DEFINITE_EXCHANGE_FILTER_REJECTED",
+  rejectionMessage = "Filter failure: PERCENT_PRICE_BY_SIDE",
+} = {}) {
   const sharedState = createSharedState()
   const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
   const telemetry = {
@@ -1034,8 +1039,8 @@ function createDefiniteRejectedSellState({ corruptReservation = false, corruptCy
     stopLatched: false,
   }
   const rejection = Object.assign(
-    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
-    { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+    new Error(rejectionMessage),
+    { code: rejectionCode },
   )
   const broker = {
     ...createBroker(),
@@ -1163,6 +1168,27 @@ test("releases the exact LPR SELL reservation after a definite Binance filter re
   assert.equal(workflow.getReservedSellCycleForMarket({ marketId: market.id }), undefined)
   assert.equal(workflow.getCycleStateForMarket({ marketId: market.id }).status, "ACCUMULATING")
   assert.equal(workflow.getActiveOrders().length, 0)
+})
+
+test("retains the LPR SELL reservation and latches STOP for a definite non-filter rejection", async () => {
+  const fixture = createDefiniteRejectedSellSubmitterFixture({
+    rejectionCode: "POST_ONLY_WOULD_TAKE",
+    rejectionMessage: "Post-only order would immediately take liquidity",
+  })
+  const result = await submitDefiniteRejectedSell(fixture)
+  const { workflow } = fixture
+  const { durableOutcomes, unresolved, warnings, filterRefreshCalls, stopLatched } = fixture.telemetry
+  const [activeOrder] = workflow.getActiveOrders()
+
+  assert.equal(result.ok, false)
+  assert.deepEqual(durableOutcomes, ["REJECTED"])
+  assert.equal(stopLatched, true)
+  assert.equal(unresolved.length, 1)
+  assert.equal(warnings.length, 0)
+  assert.equal(filterRefreshCalls.length, 0)
+  assert.equal(activeOrder.status, "UNKNOWN")
+  assert.ok(workflow.getReservedSellCycleForMarket({ marketId: market.id }))
+  assert.equal(workflow.getCycleStateForMarket({ marketId: market.id }).status, "SELL_SUBMITTED")
 })
 
 test("retains the LPR SELL reservation and latches STOP when definite-rejection cleanup cannot match its exact identity", async () => {
