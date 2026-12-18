@@ -17,7 +17,9 @@ function createRuntimeShutdownLogDependencies(events) {
       system: ({ message }) => events.push(`system:${message}`),
       error: () => {},
     },
-    eventPublisher: { publish: () => ({ ok: true }) },
+    eventPublisher: {
+      publish: () => ({ ok: true }),
+    },
     eventBus: {
       flush: async () => {
         events.push("event-bus-flush")
@@ -221,7 +223,10 @@ test("restores a pre-existing nonzero process exit code after an incomplete shut
         }
       },
     },
-    logger: { system: () => {}, error: () => {} },
+    logger: {
+      system: () => {},
+      error: () => {},
+    },
     eventPublisher: { publish: () => ({ ok: true }) },
     eventBus: { flush: async () => ({ ok: true }) },
     processLock: {

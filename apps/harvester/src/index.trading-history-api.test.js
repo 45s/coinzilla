@@ -77,7 +77,10 @@ function createMainOptions({ database, calls, handlers, startTradingHistoryApi }
     loadConfig: async () => createTradingHistoryTestConfig(),
     createEventBus: () => new EventBus(),
     createJournalService: createDisabledJournalService,
-    setIntervalFn: ({ callback, intervalMs }) => ({ callback, intervalMs }),
+    setIntervalFn: ({ callback, intervalMs }) => ({
+      callback,
+      intervalMs,
+    }),
     clearIntervalFn: () => {},
     acquireProcessLock: async () => ({
       ok: true,
