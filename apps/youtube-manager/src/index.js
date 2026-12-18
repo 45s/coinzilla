@@ -48,30 +48,35 @@ function printProcessIdentity() {
   process.stdout.write(`${formatProcessIdentity()}\n`)
 }
 
-function registerShutdown({
-    server,
-    database,
-    backupService,
-  }) {
+function registerShutdown({ server, database, backupService }) {
   let shuttingDown = false
   const shutdown = (signal) => {
-    if (shuttingDown) {
-      return
-    }
+    if (shuttingDown) return
     shuttingDown = true
     process.stdout.write(`youtube-manager shutdown signal=${signal}\n`)
-    server.close(async (error) => {
-      if (error) {
-        process.stderr.write("youtube-manager HTTP shutdown failed\n")
+    void (async () => {
+      try {
+        await backupService?.stop()
+      } catch {
+        process.stderr.write("youtube-manager backup shutdown failed\n")
         process.exitCode = 1
       }
+      await new Promise((resolve) => {
+        server.close((error) => {
+          if (error) {
+            process.stderr.write("youtube-manager HTTP shutdown failed\n")
+            process.exitCode = 1
+          }
+          resolve()
+        })
+      })
       try {
         await database.close()
       } catch {
         process.stderr.write("youtube-manager database shutdown failed\n")
         process.exitCode = 1
       }
-    })
+    })()
   }
   process.on("SIGINT", () => shutdown("SIGINT"))
   process.on("SIGTERM", () => shutdown("SIGTERM"))
@@ -151,6 +156,9 @@ async function startServer() {
       redirectUri: config.googleOAuth.redirectUri,
     })
     : null
+  const draftRepository = createCommentDraftRepository({ database })
+  const submissionRepository = createCommentSubmissionRepository({ database })
+  submissionRepository.markInterruptedPendingUnknown()
   const backupService = credentialCipher
     ? createYoutubeManagerBackupService({
       database,
@@ -161,15 +169,6 @@ async function startServer() {
       onError: (error) => console.error("YouTube Manager scheduled backup failed.", error?.code ?? error?.name ?? "UNKNOWN"),
     })
     : null
-  if (backupService) {
-    backupService.start()
-    void backupService.backupNow().catch((error) => {
-      console.error("YouTube Manager initial database backup failed.", error?.code ?? error?.name ?? "UNKNOWN")
-    })
-  }
-  const draftRepository = createCommentDraftRepository({ database })
-  const submissionRepository = createCommentSubmissionRepository({ database })
-  submissionRepository.markInterruptedPendingUnknown()
   const submissionUseCases = googleAccountUseCases
     ? createCommentSubmissionUseCases({
       submissions: submissionRepository,
@@ -214,9 +213,16 @@ async function startServer() {
   }
   const address = server.address()
   process.stdout.write(`youtube-manager listening host=${config.host} port=${address.port}\n`)
+  if (backupService) {
+    backupService.start()
+    void backupService.backupNow().catch((error) => {
+      console.error("YouTube Manager initial database backup failed.", error?.code ?? error?.name ?? "UNKNOWN")
+    })
+  }
   registerShutdown({
     server,
     database,
+    backupService,
   })
 }
 
