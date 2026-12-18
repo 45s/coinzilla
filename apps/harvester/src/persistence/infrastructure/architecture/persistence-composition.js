@@ -131,7 +131,7 @@ function resolveOperatingProfile(statuses) {
  * Resolve and validate all persistence profiles once, then expose the only
  * approved provider factory and the aggregate persistence health snapshot.
  *
- * @param {{env?: object, operationalStateRequired?: boolean}} input
+ * @param {{env?: object, operationalStateRequired?: boolean, components?: object}} input
  * @returns {Readonly<object>}
  */
 export function createHarvesterPersistenceComposition({
