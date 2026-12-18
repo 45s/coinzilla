@@ -1023,7 +1023,7 @@ test("emits visible warning traces across durable LPR SELL reservation and broke
 })
 
 
-function createDefiniteRejectedSellSubmitterFixture({ corruptReservation = false } = {}) {
+function createDefiniteRejectedSellState({ corruptReservation = false } = {}) {
   const sharedState = createSharedState()
   const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
   const telemetry = {
@@ -1056,7 +1056,11 @@ function createDefiniteRejectedSellSubmitterFixture({ corruptReservation = false
       }
     },
   }
-  const submit = createLegacyPositionReducerOrderSubmitter({
+  return { sharedState, workflow, telemetry, broker }
+}
+
+function createDefiniteRejectedSellSubmitter({ workflow, telemetry, broker }) {
+  return createLegacyPositionReducerOrderSubmitter({
     broker,
     legacyPositionReducerAccountingWorkflow: workflow,
     onDurableSubmissionIntent: async () => ({
@@ -1097,11 +1101,13 @@ function createDefiniteRejectedSellSubmitterFixture({ corruptReservation = false
       warn: (record) => telemetry.warnings.push(record),
     },
   })
+}
+
+function createDefiniteRejectedSellSubmitterFixture(options = {}) {
+  const state = createDefiniteRejectedSellState(options)
   return {
-    submit,
-    workflow,
-    sharedState,
-    telemetry,
+    ...state,
+    submit: createDefiniteRejectedSellSubmitter(state),
   }
 }
 
