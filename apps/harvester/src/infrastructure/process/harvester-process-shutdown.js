@@ -657,6 +657,22 @@ async function runObservabilityCleanupSteps({
   })
 }
 
+function writeShutdownFallbackDiagnostic({ diagnosticEvent, phase, status, error } = {}) {
+  try {
+    process.stderr.write(`${JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level: "debug",
+      diagnosticArea: "HARVESTER_PROCESS_SHUTDOWN",
+      diagnosticEvent,
+      shutdownPhase: phase,
+      phaseStatus: status,
+      ...(error ? { error: summarizeShutdownError(error) } : {}),
+    })}\\n`)
+  } catch {
+    // The final process-lock boundary has no open application logger; diagnostics remain best-effort.
+  }
+}
+
 async function runProcessLockReleaseStep({
   shutdownState,
   processLock,
@@ -664,7 +680,8 @@ async function runProcessLockReleaseStep({
   setTimeoutFn,
   clearTimeoutFn,
 }) {
-  return runRequiredShutdownStep({
+  writeShutdownFallbackDiagnostic({ diagnosticEvent: "STEP_STARTED", phase: "PROCESS_LOCK_RELEASE", status: "STARTED" })
+  const result = await runRequiredShutdownStep({
     shutdownState,
     key: "process-lock-release",
     phase: "PROCESS_LOCK_RELEASE",
