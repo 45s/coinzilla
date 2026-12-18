@@ -289,6 +289,50 @@ function reconciliationFailure({ code, message }) {
   }
 }
 
+async function performPrivateSessionReconciliation({
+  broker,
+  state,
+  ensurePrivateSession,
+  symbol,
+}) {
+  await ensurePrivateSession()
+  await loadMarketCatalog({
+    broker,
+    state,
+  })
+  const selectedSymbol = resolveAvailableSymbol({
+    symbol: symbol ?? state.selectedSymbol,
+    state,
+  })
+  if (state.selectedSymbol !== selectedSymbol) {
+    state.orderMutationState = "RECONCILIATION_REQUIRED"
+  }
+  await reconcileBrokerResources({ broker })
+  state.selectedSymbol = selectedSymbol
+  const orderResolution = await resolveUnresolvedOrder({
+    broker,
+    state,
+  })
+  if (!orderResolution.ok) {
+    state.startupError = orderResolution.error
+    state.orderMutationState = "RECONCILIATION_REQUIRED"
+    return orderResolution
+  }
+  state.startupError = null
+  state.orderMutationState = "READY"
+  return {
+    ok: true,
+    data: {
+      reconciled: true,
+      userDataReady: broker.isUserDataReady === true,
+      ...(orderResolution.data === undefined
+        ? {}
+        : { resolvedOrder: orderResolution.data }),
+      observedAt: new Date().toISOString(),
+    },
+  }
+}
+
 async function reconcilePrivateSession({
   broker,
   state,
@@ -308,42 +352,12 @@ async function reconcilePrivateSession({
     })
   }
   try {
-    await ensurePrivateSession()
-    await loadMarketCatalog({
+    return await performPrivateSessionReconciliation({
       broker,
       state,
+      ensurePrivateSession,
+      symbol,
     })
-    const selectedSymbol = resolveAvailableSymbol({
-      symbol: symbol ?? state.selectedSymbol,
-      state,
-    })
-    if (state.selectedSymbol !== selectedSymbol) {
-      state.orderMutationState = "RECONCILIATION_REQUIRED"
-    }
-    await reconcileBrokerResources({ broker })
-    state.selectedSymbol = selectedSymbol
-    const orderResolution = await resolveUnresolvedOrder({
-      broker,
-      state,
-    })
-    if (!orderResolution.ok) {
-      state.startupError = orderResolution.error
-      state.orderMutationState = "RECONCILIATION_REQUIRED"
-      return orderResolution
-    }
-    state.startupError = null
-    state.orderMutationState = "READY"
-    return {
-      ok: true,
-      data: {
-        reconciled: true,
-        userDataReady: broker.isUserDataReady === true,
-        ...(orderResolution.data === undefined
-          ? {}
-          : { resolvedOrder: orderResolution.data }),
-        observedAt: new Date().toISOString(),
-      },
-    }
   } catch (error) {
     state.startupError = error
     state.orderMutationState = "RECONCILIATION_REQUIRED"
@@ -471,6 +485,33 @@ async function readWorkspaceData({ broker, selectedSymbol, markets }) {
   }
 }
 
+async function resolveWorkspaceMarket({ broker, state, symbol }) {
+  try {
+    const markets = await loadMarketCatalog({
+      broker,
+      state,
+    })
+    const selectedSymbol = resolveAvailableSymbol({
+      symbol: symbol ?? state.selectedSymbol,
+      state,
+    })
+    return {
+      ok: true,
+      markets,
+      selectedSymbol,
+    }
+  } catch (error) {
+    state.orderMutationState = "RECONCILIATION_REQUIRED"
+    return {
+      ok: false,
+      error: {
+        code: error?.code ?? "BITUNIX_FUTURES_MARKET_SELECTION_INVALID",
+        message: safeMessage(error?.message),
+      },
+    }
+  }
+}
+
 function createWorkspaceReader({
   broker,
   state,
@@ -481,35 +522,22 @@ function createWorkspaceReader({
     if (!state.connected) {
       return disconnectedWorkspace(state)
     }
-    let markets
-    let selectedSymbol
-    try {
-      markets = await loadMarketCatalog({
-        broker,
-        state,
-      })
-      selectedSymbol = resolveAvailableSymbol({
-        symbol: symbol ?? state.selectedSymbol,
-        state,
-      })
-    } catch (error) {
-      state.orderMutationState = "RECONCILIATION_REQUIRED"
-      return {
-        ok: false,
-        error: {
-          code: error?.code ?? "BITUNIX_FUTURES_MARKET_SELECTION_INVALID",
-          message: safeMessage(error?.message),
-        },
-      }
+    const selection = await resolveWorkspaceMarket({
+      broker,
+      state,
+      symbol,
+    })
+    if (!selection.ok) {
+      return selection
     }
-    if (state.selectedSymbol !== selectedSymbol) {
+    if (state.selectedSymbol !== selection.selectedSymbol) {
       state.orderMutationState = "RECONCILIATION_REQUIRED"
     }
-    state.selectedSymbol = selectedSymbol
+    state.selectedSymbol = selection.selectedSymbol
     const { data, errors } = await readWorkspaceData({
       broker,
-      selectedSymbol,
-      markets,
+      selectedSymbol: selection.selectedSymbol,
+      markets: selection.markets,
     })
     if (errors.length > 0) {
       state.orderMutationState = "RECONCILIATION_REQUIRED"
@@ -519,7 +547,7 @@ function createWorkspaceReader({
       data: {
         provider: "bitunix",
         marketType: "futures",
-        symbol: selectedSymbol,
+        symbol: selection.selectedSymbol,
         environment: "live",
         connected: state.connected,
         userDataReady: broker.isUserDataReady === true,
