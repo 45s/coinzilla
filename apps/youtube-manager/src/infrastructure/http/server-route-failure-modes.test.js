@@ -219,115 +219,130 @@ async function failOperation() {
   throw new Error("private operation detail")
 }
 
+function createFailingRouteOptions() {
+  return {
+    beginOAuthAuthorization: failOperation,
+    completeOAuthAuthorization: failOperation,
+    listAccounts: failOperation,
+    disconnectAccount: failOperation,
+    createDraft: failOperation,
+    listDrafts: failOperation,
+    updateDraft: failOperation,
+    markDraftReady: failOperation,
+    cancelDraft: failOperation,
+    submitComment: failOperation,
+    listSubmissionHistory: failOperation,
+  }
+}
+
+function createFailingRequests() {
+  const draftBody = JSON.stringify({
+    accountId: "account-1",
+    videoUrl: "https://youtu.be/abcdefghijk",
+    body: "one confirmed comment",
+  })
+  return [
+    {
+      path: "/api/v1/oauth/authorize",
+      method: "POST",
+      body: "{}",
+      expected: 503,
+    },
+    {
+      path: "/api/v1/accounts",
+      method: "GET",
+      expected: 503,
+    },
+    {
+      path: "/api/v1/accounts/account-1",
+      method: "DELETE",
+      expected: 503,
+    },
+    {
+      path: "/api/v1/drafts",
+      method: "GET",
+      expected: 503,
+    },
+    {
+      path: "/api/v1/drafts",
+      method: "POST",
+      body: draftBody,
+      expected: 503,
+    },
+    {
+      path: "/api/v1/drafts/draft-1",
+      method: "PATCH",
+      body: draftBody,
+      expected: 503,
+    },
+    {
+      path: "/api/v1/drafts/draft-1/ready",
+      method: "POST",
+      body: "{}",
+      expected: 503,
+    },
+    {
+      path: "/api/v1/drafts/draft-1/cancel",
+      method: "POST",
+      body: "{}",
+      expected: 503,
+    },
+    {
+      path: "/api/v1/drafts/draft-1/submit",
+      method: "POST",
+      body: JSON.stringify({
+        confirmed: true,
+        submissionKey: "confirmation-key-0001",
+      }),
+      expected: 503,
+    },
+    {
+      path: "/api/v1/submissions",
+      method: "GET",
+      expected: 503,
+    },
+  ]
+}
+
+async function assertFailingRoutes({ port }) {
+  for (const item of createFailingRequests()) {
+    const response = await fetch(`http://127.0.0.1:${port}${item.path}`, {
+      method: item.method,
+      headers: item.method === "GET" ? { origin } : mutationHeaders(),
+      ...(item.body === undefined ? {} : { body: item.body }),
+    })
+    assert.equal(response.status, item.expected, `${item.method} ${item.path} must fail safely.`)
+    assert.equal((await response.text()).includes("private operation detail"), false)
+  }
+}
+
+async function assertOAuthCallbackFailure({ port }) {
+  const response = await fetch(
+    `http://127.0.0.1:${port}/api/v1/oauth/callback?state=state&code=code`,
+    { redirect: "manual" },
+  )
+  assert.equal(response.status, 303)
+  assert.equal(response.headers.get("location"), `${origin}/?youtubeManager=authorization_failed`)
+}
+
+async function assertLogoutRejectsInvalidCsrf({ port }) {
+  const response = await fetch(`http://127.0.0.1:${port}/api/v1/session`, {
+    method: "DELETE",
+    headers: {
+      ...mutationHeaders(),
+      "x-csrf-token": "wrong-token",
+    },
+  })
+  assert.equal(response.status, 403)
+}
+
 test("maps Google and repository failures to safe HTTP responses", async () => {
   await withServer({
-    serverOptions: {
-      beginOAuthAuthorization: failOperation,
-      completeOAuthAuthorization: failOperation,
-      listAccounts: failOperation,
-      disconnectAccount: failOperation,
-      createDraft: failOperation,
-      listDrafts: failOperation,
-      updateDraft: failOperation,
-      markDraftReady: failOperation,
-      cancelDraft: failOperation,
-      submitComment: failOperation,
-      listSubmissionHistory: failOperation,
-    },
+    serverOptions: createFailingRouteOptions(),
     run: async (port) => {
-      const draftBody = JSON.stringify({
-        accountId: "account-1",
-        videoUrl: "https://youtu.be/abcdefghijk",
-        body: "one confirmed comment",
-      })
-      const requests = [
-        {
-          path: "/api/v1/oauth/authorize",
-          method: "POST",
-          body: "{}",
-          expected: 503,
-        },
-        {
-          path: "/api/v1/accounts",
-          method: "GET",
-          expected: 503,
-        },
-        {
-          path: "/api/v1/accounts/account-1",
-          method: "DELETE",
-          expected: 503,
-        },
-        {
-          path: "/api/v1/drafts",
-          method: "GET",
-          expected: 503,
-        },
-        {
-          path: "/api/v1/drafts",
-          method: "POST",
-          body: draftBody,
-          expected: 503,
-        },
-        {
-          path: "/api/v1/drafts/draft-1",
-          method: "PATCH",
-          body: draftBody,
-          expected: 503,
-        },
-        {
-          path: "/api/v1/drafts/draft-1/ready",
-          method: "POST",
-          body: "{}",
-          expected: 503,
-        },
-        {
-          path: "/api/v1/drafts/draft-1/cancel",
-          method: "POST",
-          body: "{}",
-          expected: 503,
-        },
-        {
-          path: "/api/v1/drafts/draft-1/submit",
-          method: "POST",
-          body: JSON.stringify({
-            confirmed: true,
-            submissionKey: "confirmation-key-0001",
-          }),
-          expected: 503,
-        },
-        {
-          path: "/api/v1/submissions",
-          method: "GET",
-          expected: 503,
-        },
-      ]
-      for (const item of requests) {
-        const response = await fetch(`http://127.0.0.1:${port}${item.path}`, {
-          method: item.method,
-          headers: item.method === "GET"
-            ? { origin }
-            : mutationHeaders(),
-          ...(item.body === undefined ? {} : { body: item.body }),
-        })
-        assert.equal(response.status, item.expected, `${item.method} ${item.path} must fail safely.`)
-        assert.equal((await response.text()).includes("private operation detail"), false)
-      }
-
-      const callback = await fetch(
-        `http://127.0.0.1:${port}/api/v1/oauth/callback?state=state&code=code`,
-        { redirect: "manual" },
-      )
-      assert.equal(callback.status, 303)
-      assert.equal(callback.headers.get("location"), `${origin}/?youtubeManager=authorization_failed`)
-
-      const logout = await fetch(`http://127.0.0.1:${port}/api/v1/session`, {
-        method: "DELETE",
-        headers: {
-          ...mutationHeaders(),
-          "x-csrf-token": "wrong-token",
-        },
-      })
-      assert.equal(logout.status, 403)
+      await assertFailingRoutes({ port })
+      await assertOAuthCallbackFailure({ port })
+      await assertLogoutRejectsInvalidCsrf({ port })
     },
   })
 })
