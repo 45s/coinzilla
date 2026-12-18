@@ -116,7 +116,10 @@ async function reconcileBrokerResources({ broker }) {
 async function resolveUnresolvedOrder({ broker, state }) {
   const clientOrderId = state.unresolvedOrderClientId
   if (!clientOrderId) {
-    return { ok: true, data: undefined }
+    return {
+      ok: true,
+      data: undefined,
+    }
   }
   const orderResult = await broker.getCanonicalOrder({
     symbol: SYMBOL,
@@ -147,7 +150,10 @@ async function resolveUnresolvedOrder({ broker, state }) {
   state.unresolvedOrderClientId = undefined
   return {
     ok: true,
-    data: { clientOrderId, status },
+    data: {
+      clientOrderId,
+      status,
+    },
   }
 }
 
@@ -178,7 +184,10 @@ function createReconciliation({ broker, state, ensurePrivateSession }) {
     try {
       await ensurePrivateSession()
       await reconcile()
-      const orderResolution = await resolveUnresolvedOrder({ broker, state })
+      const orderResolution = await resolveUnresolvedOrder({
+        broker,
+        state,
+      })
       if (!orderResolution.ok) {
         state.startupError = orderResolution.error
         return orderResolution
@@ -521,7 +530,7 @@ export function createBitunixFuturesTradingConsole({
     broker,
     state,
     getStatus,
-    allowLiveOrderMutations: allowLiveOrderMutations,
+    allowLiveOrderMutations,
   })
   const placeOrder = createOrderSubmitter({
     broker,
