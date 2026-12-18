@@ -126,6 +126,15 @@ test("accepts disabled process-restart recovery and rejects enabling the unfinis
       error.path === "strategies.CG_coinGrabber.settings.processRecovery.enabled",
     "Process-restart recovery must remain disabled until its complete readiness and crash/restart gates are accepted.",
   )
+
+  const legacyConfig = createAppConfig()
+  legacyConfig.strategies.CG_coinGrabber.settings.recovery = { enabled: false }
+  assert.throws(
+    () => validateAppConfig(legacyConfig),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === "strategies.CG_coinGrabber.settings.recovery",
+    "The ambiguous legacy strategy recovery setting must not be silently ignored.",
+  )
 })
 
 test("composes raw CG strategy settings and resolves precision from the shared token registry", async () => {
