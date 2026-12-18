@@ -144,3 +144,15 @@ it("does not retry a failed profile initialization implicitly", async () => {
   await assert.rejects(composition.initializeOnce("ledger", initialize), failure)
   assert.equal(calls, 1)
 })
+
+it("composes independent named SQLite and MongoDB component selections", () => {
+  const composition = createHarvesterPersistenceComposition({
+    env: {},
+    components: {
+      tradingHistorySQLite: { enabled: false },
+      ledgerMongoDB: { enabled: true },
+    },
+  })
+  assert.equal(composition.profiles.tradingHistory.enabled, false, "Disabling SQLite history must not disable the Ledger profile.")
+  assert.equal(composition.profiles.ledger.enabled, true, "MongoDB Ledger must remain enabled independently of SQLite history.")
+})
