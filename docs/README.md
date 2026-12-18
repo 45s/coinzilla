@@ -84,6 +84,7 @@ Each active application/package owns its local README, agent instructions, roadm
 - [Indicators](../packages/indicators/README.md) — exchange-neutral technical indicator calculations
 - [Journal](../packages/journal/README.md) — durable event recording and replay
 - [Notifiers](../packages/notifiers/README.md) — optional operational notifications
+- [Google Services](../packages/google-services/README.md) — reusable Google OAuth and Sheets API clients
 - [Utils](../packages/utils/README.md) — shared domain-neutral helpers
 
 For other domains, start at the owning directory's README and AGENTS.md, then follow its ROADMAP.md and local docs index.
