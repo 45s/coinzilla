@@ -111,6 +111,12 @@ describe('AppComponent', () => {
 
     const renderedRoot = fixture.nativeElement as HTMLElement;
     const renderedText = renderedRoot.textContent as string;
+    const brandMark = renderedRoot.querySelector('.brand-mascot') as HTMLImageElement | null;
+
+    expect(
+      brandMark?.getAttribute('src'),
+      'The approved mascot must load from a same-origin static asset rather than a remote embedded image.',
+    ).toBe('/coinzilla-mark.png');
 
     expect(renderedRoot.querySelector('.sidebar'), 'the dashboard must not reserve a fixed left sidebar for primary navigation').toBeNull();
     expect(renderedRoot.querySelector('.topbar .primary-nav'), 'primary workspace navigation must live in the horizontal top bar').not.toBeNull();
@@ -295,7 +301,14 @@ describe('AppComponent', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const labels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.replace(/\\s+/g, ' ').trim());
-    expect(labels).toEqual(['◫Overview', '◉Bots', '◈Markets', '⇄Orders', '◷History', '▤Ledger', '⑂GitHub', '▶Scenario Runner']);
+    const githubButton = Array.from(root.querySelectorAll('button.nav-item'))
+      .find((button) => button.textContent?.includes('GitHub'));
+
+    expect(
+      githubButton?.querySelector('svg.nav-icon-github'),
+      'The GitHub destination must render a recognizable GitHub mark instead of a Unicode branch glyph.',
+    ).not.toBeNull();
+    expect(labels).toEqual(['◫Overview', '◉Bots', '◈Markets', '⇄Orders', '◷History', '▤Ledger', 'GitHub', '▶Scenario Runner']);
     expect(labels.some((label) => label?.includes('Brokers'))).toBe(false);
 
     const botsButton = Array.from(root.querySelectorAll('button.nav-item'))
