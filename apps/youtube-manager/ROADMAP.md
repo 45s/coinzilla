@@ -13,14 +13,14 @@
 - [x] Unit tests, package coverage command and explicit CI matrix registration; SQLite schema and persistence tests are included.
 - [x] Persistent SQLite connection, checksummed application migrations, owner-scoped account/OAuth/draft/submission schema and database-backed readiness.
 - [x] Single-user local Dashboard pairing, stable installation owner, persistent opaque sessions, expiry/revocation, strict loopback origin/host policy, Fetch Metadata, credentialed allowlisted CORS and CSRF-protected logout.
-- [ ] Google OAuth execution, token encryption/key management, account/comment API routes and YouTube API operations are not implemented.
+- [x] Versioned deployment-managed AES-256-GCM credential encryption, owner-bound refresh-token storage/rotation and encrypted PKCE state.\n- [x] Google OAuth authorization-code/PKCE, one-time state, offline refresh, identity verification through Google userinfo, multi-account listing, reconnect and revoke/disconnect API.\n- [ ] Comment draft APIs, explicit per-comment submission and durable outcome history.\n- [ ] Angular Dashboard YouTube Manager page and typed integration.
 
 ## Implementation sequence
 
 1. **Server foundation — complete:** establish the independently runnable service, operational lifecycle, configuration, health contract and persistent schema. Keep Harvester and trading untouched.
 2. **Local identity and trust boundary — first slice delivered:** a one-time deployment-managed pairing secret establishes one stable installation owner; server-side sessions are hashed, expiring and revocable. Exact loopback origins, Host checks, Fetch Metadata and double-submit CSRF protect the local browser boundary. Remote/multi-user identity is not invented; account routes remain gated until this trust boundary receives a full security review.
-3. **Persistence and cryptography (schema foundation delivered):** implement authenticated encryption with deployment-managed keys, key rotation, safe credential writes/deletion, backup/restore and retention controls.
-4. **Google OAuth lifecycle:** implement authorization state, callback validation, offline access, multiple-account linking, identity verification, refresh/reconnect/revoke and failure handling.
+3. **Persistence and cryptography — core delivered:** AES-256-GCM envelopes, versioned deployment-managed keys, owner/account-bound associated data, refresh-token rotation, deletion and encrypted PKCE state. Finish backup/restore and operational key-rotation runbooks.
+4. **Google OAuth lifecycle — core delivered:** one-time state/PKCE, exact callback binding, offline access, multiple-account linking, verified userinfo identity, refresh, reconnect, revoke and invalid-grant handling. Finish external integration verification and production consent configuration.
 5. **YouTube API adapter:** implement video URL parsing, comment-thread insertion, quota/error mapping and duplicate-submission safeguards.
 6. **Dashboard integration:** add the YouTube Manager page, account selection, individually assigned drafts, explicit per-comment confirmation and outcome history.
 7. **Production hardening:** verify deployment TLS/ingress, monitoring and redaction, retention/deletion, Google consent-screen verification and YouTube policy requirements.
