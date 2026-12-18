@@ -817,6 +817,20 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
     outcome,
     ...getOwnershipMetadata({ ownership }),
   })
+  const definiteFilterRejection = outcome === "REJECTED"
+    ? errors.find((error) =>
+      error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
+      error?.outcomeUnknown !== true)
+    : undefined
+  if (definiteFilterRejection && typeof context.onOrderValidationFailure === "function") {
+    const refreshResult = await context.onOrderValidationFailure({
+      order: pendingOrder,
+      error: definiteFilterRejection,
+    })
+    if (refreshResult?.ok === false) {
+      return refreshResult
+    }
+  }
   return toResult({ errors })
 }
 
