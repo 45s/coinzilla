@@ -1736,9 +1736,10 @@ function createRuntimeScenarioSubmissionOutcomeBusinessFacts({
   }
 }
 
-function createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }) {
-  const recovery = output.submissionRecovery
-  const retrySell = output.submittedOrders.find(({ side }) => side === "SELL")
+function createRuntimeScenarioDefiniteRejectionInitialBusinessFacts({
+  recovery,
+  simulationFacts,
+}) {
   return {
     initialSubmissionRejected: recovery?.initialSubmissionRejected,
     initialRejectionHandled: recovery?.initialRejectionHandled,
@@ -1746,11 +1747,19 @@ function createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }) {
     initialErrorCode: recovery?.initialErrorCode,
     initialErrorMessage: recovery?.initialErrorMessage,
     initialSubmittedActionSide: recovery?.initialSubmittedActionSide,
-    initialRejectionOutcomePersisted: output.simulationFacts.some((fact) =>
+    initialRejectionOutcomePersisted: simulationFacts.some((fact) =>
       fact.factType === "ORDER_SUBMISSION_OUTCOME" && fact.data?.outcome === "REJECTED"),
     initialSellPrice: recovery?.initialSellPrice,
     initialSellQuantity: recovery?.initialSellQuantity,
     reservationReleasedAfterRejection: recovery?.reservationReleasedAfterRejection,
+  }
+}
+
+function createRuntimeScenarioDefiniteRejectionRetryBusinessFacts({
+  recovery,
+  retrySell,
+}) {
+  return {
     retryUsedNewClientOrderId: recovery?.retryUsedNewClientOrderId,
     retrySubmitted: recovery?.retrySubmitted,
     retrySellPrice: retrySell?.price,
@@ -1760,6 +1769,21 @@ function createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }) {
     retryPreservedPlannedSellQuantity: recovery?.retryPreservedPlannedSellQuantity,
     retryMarketPriceMatchesProfitableSellFloor:
       recovery?.retryMarketPriceMatchesProfitableSellFloor,
+  }
+}
+
+function createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }) {
+  const recovery = output.submissionRecovery
+  const retrySell = output.submittedOrders.find(({ side }) => side === "SELL")
+  return {
+    ...createRuntimeScenarioDefiniteRejectionInitialBusinessFacts({
+      recovery,
+      simulationFacts: output.simulationFacts,
+    }),
+    ...createRuntimeScenarioDefiniteRejectionRetryBusinessFacts({
+      recovery,
+      retrySell,
+    }),
     filterRefreshCount: output.filterRefreshCalls.length,
     filterRefreshSymbols: output.filterRefreshCalls.map(({ symbol }) => symbol),
   }
@@ -2827,6 +2851,50 @@ function isRuntimeScenarioExpectedSubmissionFailure({ scenarioId }) {
   ].includes(scenarioId)
 }
 
+function createRuntimeScenarioDefiniteRejectionInitialFacts({
+  initial,
+  initialReservation,
+}) {
+  return {
+    initialSubmissionRejected: initial.submissionRejected,
+    initialRejectionHandled: initial.rejectionHandled,
+    initialRejectionReasonCode: initial.data.reasonCode ?? initial.errors[0]?.code ?? null,
+    initialErrorCode: initial.data.reasonCode ?? initial.errors[0]?.code ?? null,
+    initialErrorMessage: initial.data.errorMessage ?? initial.errors[0]?.message ?? null,
+    initialSubmittedActionSide: initial.submittedAction?.side ?? null,
+    initialSellPrice: initial.submittedAction?.price,
+    initialSellQuantity: initial.submittedAction?.quantity,
+    reservationReleasedAfterRejection: initialReservation === undefined,
+  }
+}
+
+function createRuntimeScenarioDefiniteRejectionRetryFacts({
+  initial,
+  retry,
+  initialClientOrderId,
+  clientOrderIds,
+  retryMarketPrice,
+}) {
+  const initialSellPrice = initial.submittedAction?.price
+  const initialSellQuantity = initial.submittedAction?.quantity
+  return {
+    retryUsedNewClientOrderId: clientOrderIds.length === 2 &&
+      clientOrderIds[0] === initialClientOrderId &&
+      clientOrderIds[1] !== initialClientOrderId,
+    retrySubmitted: retry.data.submitted === true &&
+      retry.submittedAction?.side === "SELL",
+    retryMarketPrice,
+    retrySellPrice: retry.submittedAction?.price,
+    retrySellQuantity: retry.submittedAction?.quantity,
+    retryPreservedProfitableSellPrice: initialSellPrice !== undefined &&
+      retry.submittedAction?.price === initialSellPrice,
+    retryPreservedPlannedSellQuantity: initialSellQuantity !== undefined &&
+      retry.submittedAction?.quantity === initialSellQuantity,
+    retryMarketPriceMatchesProfitableSellFloor: retryMarketPrice !== undefined &&
+      retryMarketPrice === initialSellPrice,
+  }
+}
+
 async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
   runtime,
   effectiveInput,
@@ -2839,9 +2907,7 @@ async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
   const { cycleId } = initial.submittedAction ?? {}
   const initialReservation = runtime.seed.workflow.getReservedSellCycle({ cycleId })
   const [initialClientOrderId] = runtime.getSubmittedClientOrderIds()
-  const initialSellPrice = initial.submittedAction?.price
-  const initialSellQuantity = initial.submittedAction?.quantity
-  const retryMarketPrice = initialSellPrice
+  const retryMarketPrice = initial.submittedAction?.price
   const retry = await executeRuntimeScenarioDispatch({
     runtime,
     effectiveInput,
@@ -2853,29 +2919,17 @@ async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
     execution: retry,
     stopAdmissionChecks: null,
     submissionRecovery: {
-      initialSubmissionRejected: initial.submissionRejected,
-      initialRejectionHandled: initial.rejectionHandled,
-      initialRejectionReasonCode: initial.data.reasonCode ?? initial.errors[0]?.code ?? null,
-      initialErrorCode: initial.data.reasonCode ?? initial.errors[0]?.code ?? null,
-      initialErrorMessage: initial.data.errorMessage ?? initial.errors[0]?.message ?? null,
-      initialSubmittedActionSide: initial.submittedAction?.side ?? null,
-      initialSellPrice,
-      initialSellQuantity,
-      reservationReleasedAfterRejection: initialReservation === undefined,
-      retryUsedNewClientOrderId: clientOrderIds.length === 2 &&
-        clientOrderIds[0] === initialClientOrderId &&
-        clientOrderIds[1] !== initialClientOrderId,
-      retrySubmitted: retry.data.submitted === true &&
-        retry.submittedAction?.side === "SELL",
-      retryMarketPrice,
-      retrySellPrice: retry.submittedAction?.price,
-      retrySellQuantity: retry.submittedAction?.quantity,
-      retryPreservedProfitableSellPrice: initialSellPrice !== undefined &&
-        retry.submittedAction?.price === initialSellPrice,
-      retryPreservedPlannedSellQuantity: initialSellQuantity !== undefined &&
-        retry.submittedAction?.quantity === initialSellQuantity,
-      retryMarketPriceMatchesProfitableSellFloor: retryMarketPrice !== undefined &&
-        retryMarketPrice === initialSellPrice,
+      ...createRuntimeScenarioDefiniteRejectionInitialFacts({
+        initial,
+        initialReservation,
+      }),
+      ...createRuntimeScenarioDefiniteRejectionRetryFacts({
+        initial,
+        retry,
+        initialClientOrderId,
+        clientOrderIds,
+        retryMarketPrice,
+      }),
     },
   }
 }
