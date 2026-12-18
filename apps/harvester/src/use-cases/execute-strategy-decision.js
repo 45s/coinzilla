@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { CanonicalOrder } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
+import { sanitizeOrderDiagnosticRecord } from "../domain/orders/sanitize-order-diagnostic.js"
 import { createPendingCanonicalOrder } from "../domain/orders/create-pending-canonical-order.js"
 import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/orders/provider-provenance.js"
 import { validateOrderAgainstTradingRules } from "../domain/orders/validate-order-against-trading-rules.js"
