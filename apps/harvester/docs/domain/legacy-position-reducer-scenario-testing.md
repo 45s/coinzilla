@@ -3084,6 +3084,7 @@ Registry-contract corrections are committed at `237afcf0952420eb9b7cd11d88d07c07
 The production ARBUSDT trace records a confirmed LPR BUY fill followed by Binance `PERCENT_PRICE_BY_SIDE` rejection on the profitable SELL. This case is distinct from the existing generic/unclassified SELL rejection scenario: the broker explicitly confirms the order was not accepted (`DEFINITE_EXCHANGE_FILTER_REJECTED`), so it must not be promoted to UNKNOWN or retain a phantom PENDING order.
 
 The new canonical HSR scenario executes the production LPR runtime twice with a deterministic fake broker. Its input is based on the operator-maintained ARBUSDT production pair configuration, seeded legacy inventory, the incident's 0.1058 BUY fill price, and a deterministic 0.12 market quote that keeps the profitable SELL plan eligible for submission:
+
 - The first SELL attempt is definitively rejected at the original market price. The durable `REJECTED` outcome is recorded, the exact pending SELL and matching unacknowledged cycle reservation are removed atomically, and the cycle returns to `ACCUMULATING`.
 - The affected symbol's exchange filters are force-refreshed. A refresh failure remains fail-closed and prevents the rejection from being treated as a successful handled outcome.
 - A later market evaluation uses the original SELL plan's profitable floor as its market price. It creates a fresh `clientOrderId` and proves that both the independently calculated SELL price and exact planned quantity remain unchanged; it does not latch STOP.
