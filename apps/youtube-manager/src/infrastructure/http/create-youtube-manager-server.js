@@ -496,7 +496,7 @@ async function handleOAuthCallback({ request, response, server, completeOAuthAut
     return
   }
   if (typeof completeOAuthAuthorization !== "function") {
-    sendRedirect(response, `${allowedOrigins[0]}/?youtubeManager=unavailable`)
+    sendRedirect({ response, location: `${allowedOrigins[0]}/?youtubeManager=unavailable` })
     return
   }
   const url = new URL(request.url ?? "/", "http://localhost")
@@ -511,7 +511,7 @@ async function handleOAuthCallback({ request, response, server, completeOAuthAut
       : allowedOrigins[0]
     sendRedirect({ response, location: `${dashboardOrigin}/?youtubeManager=connected` })
   } catch {
-    sendRedirect(response, `${allowedOrigins[0]}/?youtubeManager=authorization_failed`)
+    sendRedirect({ response, location: `${allowedOrigins[0]}/?youtubeManager=authorization_failed` })
   }
 }
 
