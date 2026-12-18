@@ -14,29 +14,46 @@ test("keeps only bounded order, ownership and result facts in diagnostic records
       price: "0.4567",
       quantity: "12.34",
       apiKey: "must-not-appear",
-      request: { signature: "must-not-appear" },
+      request: {
+        signature: "must-not-appear",
+      },
     },
     ownership: {
       strategyId: "legacy-position-reducer",
       positionId: "position-123",
       accountId: "must-not-appear",
-      raw: { token: "must-not-appear" },
+      raw: {
+        token: "must-not-appear",
+      },
     },
     result: {
       ok: false,
-      errors: [{
-        name: "BrokerError",
-        code: "BROKER_REJECTED",
-        message: "private provider response must-not-appear",
-        response: { apiSecret: "must-not-appear" },
-      }],
+      errors: [
+        {
+          name: "BrokerError",
+          code: "BROKER_REJECTED",
+          message: "private provider response must-not-appear",
+          response: {
+            apiSecret: "must-not-appear",
+          },
+        },
+      ],
       data: {
         durable: true,
-        submittedOrders: [{ brokerOrderId: 456, apiKey: "must-not-appear" }],
-        brokerPayload: { token: "must-not-appear" },
+        submittedOrders: [
+          {
+            brokerOrderId: 456,
+            apiKey: "must-not-appear",
+          },
+        ],
+        brokerPayload: {
+          token: "must-not-appear",
+        },
       },
     },
-    brokerRequest: { apiKey: "must-not-appear" },
+    brokerRequest: {
+      apiKey: "must-not-appear",
+    },
   })
 
   assert.deepEqual(sanitized, {
@@ -56,8 +73,15 @@ test("keeps only bounded order, ownership and result facts in diagnostic records
     },
     result: {
       ok: false,
-      errors: [{ name: "BrokerError", code: "BROKER_REJECTED" }],
-      data: { durable: true },
+      errors: [
+        {
+          name: "BrokerError",
+          code: "BROKER_REJECTED",
+        },
+      ],
+      data: {
+        durable: true,
+      },
       submittedOrdersCount: 1,
     },
   }, "Diagnostic records must retain actionable order identity while excluding arbitrary provider, ownership and result payloads.")
@@ -67,13 +91,15 @@ test("bounds diagnostic arrays and rejects free-form reason text", () => {
   const sanitized = sanitizeOrderDiagnosticRecord({
     message: "LPR_ORDER_TRACE order_event.received",
     reason: "provider response contains private details",
-    activeOrders: Array.from({ length: 12 }, (_, index) => ({
-      clientOrderId: `client-${index}`,
+    activeOrders: Array(12).fill({
+      clientOrderId: "client",
       side: "SELL",
       status: "NEW",
-      rawPayload: { token: "must-not-appear" },
-    })),
-    errorCodes: Array.from({ length: 12 }, (_, index) => `ERROR_${index}`),
+      rawPayload: {
+        token: "must-not-appear",
+      },
+    }),
+    errorCodes: Array(12).fill("ERROR_CODE"),
   })
 
   assert.equal(sanitized.reason, undefined,
