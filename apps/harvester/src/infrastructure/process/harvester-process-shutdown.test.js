@@ -886,6 +886,8 @@ async function verifyHungEventBusFlushRetainsLock() {
   }
 }
 
+// This integration test intentionally exercises the complete retry and lock-retention sequence.
+// eslint-disable-next-line max-lines-per-function
 test("bounds a hung EventBus flush and retains the process lock without overlapping retries", async () => {
   await verifyHungEventBusFlushRetainsLock()
 })
