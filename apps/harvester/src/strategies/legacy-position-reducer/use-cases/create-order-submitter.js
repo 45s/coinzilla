@@ -580,13 +580,20 @@ function isDefiniteRejectedSellResult({ result, action } = {}) {
     error?.outcomeUnknown !== true
 }
 
+function resolveRejectedClientOrderId({ error, action }) {
+  if (typeof error.context?.clientOrderId === "string") {
+    return error.context.clientOrderId
+  }
+  return typeof action.clientOrderId === "string"
+    ? action.clientOrderId
+    : null
+}
+
 function logDefiniteRejectedSell({ error, action, marketMetadata, logger }) {
   logger?.warn?.({
     message: "Legacy Position Reducer SELL was definitely rejected by an exchange filter; its exact pending order and cycle reservation were released. A later eligible market evaluation may submit a fresh SELL.",
     symbol: marketMetadata?.market?.symbol ?? marketMetadata?.symbol,
-    clientOrderId: typeof error.context?.clientOrderId === "string"
-      ? error.context.clientOrderId
-      : typeof action.clientOrderId === "string" ? action.clientOrderId : null,
+    clientOrderId: resolveRejectedClientOrderId({ error, action }),
     side: action.side,
     price: action.price,
     quantity: action.quantity,
