@@ -72,7 +72,7 @@ test("pairs, links a Google account, drafts and submits one comment, records his
   server.listen(0, "127.0.0.1")
   await once(server, "listening")
   const port = server.address().port
-  const redirectUri = `http://localhost:${port}/api/v1/oauth/callback`
+  const redirectUri = `http://127.0.0.1:${port}/api/v1/oauth/callback`
 
   const googleOAuth = createGoogleOAuthProvider({
     clientId: "test-client-id",
