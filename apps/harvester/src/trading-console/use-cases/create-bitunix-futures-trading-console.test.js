@@ -643,12 +643,12 @@ test("supports exchange-discovered Futures markets for workspace and order entry
     "The workspace must honor the operator-selected Futures market.",
   )
   assert.deepEqual(
-    workspace.data.markets.data.map((market) => market.symbol),
+    workspace.data.data.markets.data.map((market) => market.symbol),
     ["XAGUSDT", "BTCUSDT"],
     "The workspace must publish every currently tradable Futures market returned by the broker.",
   )
   assert.deepEqual(
-    JSON.parse(JSON.stringify(workspace.data.markets.data)),
+    JSON.parse(JSON.stringify(workspace.data.data.markets.data)),
     [{ symbol: "XAGUSDT" }, { symbol: "BTCUSDT" }],
     "The market catalog must serialize to plain symbol DTOs for the Dashboard.",
   )
@@ -719,9 +719,9 @@ test("reconciliation exhausts bounded account-wide pending order and TP/SL pages
   assert.equal(await console.start(), true,
     "The private session must not be acknowledged until every account-wide page is read.")
   const workspace = await console.getWorkspace()
-  assert.equal(workspace.data.orders.data.length, 101,
+  assert.equal(workspace.data.data.orders.data.length, 101,
     "The workspace must expose all pending orders, not only the first page.")
-  assert.equal(workspace.data.tpSlOrders.data.length, 101,
+  assert.equal(workspace.data.data.tpSlOrders.data.length, 101,
     "The workspace must expose all pending TP/SL orders, not only the first page.")
   assert.deepEqual(orderSkips, [0, 100, 0, 100],
     "Pending-order reconciliation and workspace reads must exhaust both pages.")
