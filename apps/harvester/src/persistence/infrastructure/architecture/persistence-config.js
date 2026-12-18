@@ -50,7 +50,7 @@ profile },
   )
 }
 
-function resolveComponentEnabled({ components, componentName, fallback, profile } = {}) {
+function resolveComponentEnabled({ components, componentName, profile } = {}) {
   if (components === null || typeof components !== "object" || Array.isArray(components)) {
     throw new PersistenceConfigurationError(
       "Persistence components must be an object.",
@@ -59,7 +59,7 @@ function resolveComponentEnabled({ components, componentName, fallback, profile 
   }
   const component = components[componentName]
   if (component === undefined) {
-    return fallback
+    return undefined
   }
   if (component === null || typeof component !== "object" || Array.isArray(component)) {
     throw new PersistenceConfigurationError(
@@ -68,7 +68,7 @@ function resolveComponentEnabled({ components, componentName, fallback, profile 
     )
   }
   if (component.enabled === undefined) {
-    return fallback
+    return undefined
   }
   if (typeof component.enabled !== "boolean") {
     throw new PersistenceConfigurationError(
@@ -91,14 +91,15 @@ profile },
   return value
 }
 
-function createProfile({ env, profile, providerName, providerFallback, providers, enabledName, enabledFallback }) {
+function createProfile({ env, profile, providerName, providerFallback, providers, enabledName, enabledFallback, componentDisabled }) {
   const defaults = DEFAULT_PROFILES[profile]
-  const enabled = readBoolean({
+  const environmentEnabled = readBoolean({
     env,
     name: enabledName,
     fallback: enabledFallback ?? defaults.enabled,
     profile,
   })
+  const enabled = componentDisabled === true ? false : environmentEnabled
   const provider = readProvider({
     env,
     name: providerName,
@@ -131,6 +132,16 @@ export function resolveHarvesterPersistenceConfig({ env = process.env, component
   if (env === null || typeof env !== "object" || Array.isArray(env)) {
     throw new PersistenceConfigurationError("Persistence environment must be an object.")
   }
+  const tradingHistoryComponentEnabled = resolveComponentEnabled({
+    components,
+    componentName: "tradingHistorySQLite",
+    profile: "tradingHistory",
+  })
+  const ledgerComponentEnabled = resolveComponentEnabled({
+    components,
+    componentName: "ledgerMongoDB",
+    profile: "ledger",
+  })
   const tradingHistory = createProfile({
     env,
     profile: "tradingHistory",
@@ -138,7 +149,8 @@ export function resolveHarvesterPersistenceConfig({ env = process.env, component
     providerFallback: "sqlite",
     providers: ["sqlite"],
     enabledName: "HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED",
-    enabledFallback: resolveComponentEnabled({ components, componentName: "tradingHistorySQLite", fallback: DEFAULT_PROFILES.tradingHistory.enabled, profile: "tradingHistory" }),
+    enabledFallback: tradingHistoryComponentEnabled,
+    componentDisabled: tradingHistoryComponentEnabled === false,
   })
   const ledger = createProfile({
     env,
@@ -147,7 +159,8 @@ export function resolveHarvesterPersistenceConfig({ env = process.env, component
     providerFallback: "mongodb",
     providers: ["mongodb"],
     enabledName: "HARVESTER_LEDGER_PERSISTENCE_ENABLED",
-    enabledFallback: resolveComponentEnabled({ components, componentName: "ledgerMongoDB", fallback: DEFAULT_PROFILES.ledger.enabled, profile: "ledger" }),
+    enabledFallback: ledgerComponentEnabled,
+    componentDisabled: ledgerComponentEnabled === false,
   })
   const operationalState = Object.freeze({
     provider: readProvider({
