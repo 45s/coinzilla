@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { sanitizeOrderDiagnosticRecord } from "../../../domain/orders/sanitize-order-diagnostic.js"
+import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-order-diagnostic.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
@@ -8,10 +8,13 @@ import {
 import { makeExecuteStrategyDecision } from "../../../use-cases/execute-strategy-decision.js"
 
 function traceLprOrder({ logger, stage, ...details } = {}) {
-  logger?.warn?.(sanitizeOrderDiagnosticRecord({
-    message: `LPR_ORDER_TRACE reservation.${stage}`,
-    ...details,
-  }))
+  emitSafeOrderDiagnostic({
+    logger,
+    record: {
+      ...details,
+      message: `LPR_ORDER_TRACE reservation.${stage}`,
+    },
+  })
 }
 
 function validateLegacyPositionReducerAction({ action } = {}) {
