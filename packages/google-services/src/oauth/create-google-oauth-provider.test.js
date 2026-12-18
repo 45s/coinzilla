@@ -54,6 +54,16 @@ test("exchanges authorization codes with PKCE and normalizes token responses", a
   await assert.rejects(provider.exchangeAuthorizationCode({ code: "code", codeVerifier: "" }), /PKCE verifier/, "An empty PKCE verifier must be rejected.")
 })
 
+test("uses the requested scopes when an authorization response omits an unchanged scope value", async () => {
+  const provider = createProvider(async () => new Response(JSON.stringify({
+    access_token: "access-token",
+    refresh_token: "refresh-token",
+    expires_in: 3600,
+  }), { status: 200 }))
+  const tokens = await provider.exchangeAuthorizationCode({ code: "code", codeVerifier: "verifier" })
+  assert.deepEqual(tokens.scope, scopes, "OAuth 2.0 permits omitting scope when the granted scope is identical to the requested scope.")
+})
+
 test("refreshes access tokens when Google omits a replacement refresh token", async () => {
   const provider = createProvider(async (_url, options) => {
     const body = new URLSearchParams(options.body)
