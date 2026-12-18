@@ -90,6 +90,19 @@ function createRuntimeWorkflow({
   }
 }
 
+function createDefaultBuyDecisionEvaluator({ capture }) {
+  return (input) => {
+    capture.buyDecisionInput = input
+    return Object.freeze({
+      decision: Object.freeze({
+        outcome: "WAIT",
+        reasonCode: "TEST_WAIT",
+        explanation: "No action in runtime wrapper test",
+      }),
+    })
+  }
+}
+
 function createRuntimeEvaluator({
   capture,
   stopStateOverride,
@@ -100,6 +113,7 @@ function createRuntimeEvaluator({
   hasBlockingOpenOrdersForSymbol,
   legacyPositionReducerPairs,
   logger,
+  debugLprSellOrder = false,
   portfolio,
   getPortfolio,
   getLegacyPositionReducerMarketMetadata = async () => marketMetadata,
@@ -136,19 +150,23 @@ function createRuntimeEvaluator({
       data: Object.freeze({ submitted: true }),
     }),
     logger,
+    debugLprSellOrder,
     getPortfolio,
-    evaluateBuyDecision: evaluateBuyDecision ?? ((input) => {
-      capture.buyDecisionInput = input
-      return Object.freeze({
-        decision: Object.freeze({
-          outcome: "WAIT",
-          reasonCode: "TEST_WAIT",
-          explanation: "No action in runtime wrapper test",
-        }),
-      })
+    evaluateBuyDecision: evaluateBuyDecision ?? createDefaultBuyDecisionEvaluator({
+      capture,
     }),
     evaluateSellDecision,
   })
+}
+
+function createRuntimeState({ stateOverrides }) {
+  return {
+    prices: new Map([[symbol, marketPrice]]),
+    paused: new Set(),
+    durablePausedMarkets: new Set(),
+    operatorPausedMarkets: new Set(),
+    ...stateOverrides,
+  }
 }
 
 function createRuntime({
@@ -161,6 +179,7 @@ function createRuntime({
   hasBlockingOpenOrdersForSymbol = () => false,
   legacyPositionReducerPairs = { [symbol]: pairConfig },
   logger,
+  debugLprSellOrder = false,
   getLegacyPositionReducerMarketMetadata,
   getAccountSnapshot,
   evaluateSellDecision,
@@ -173,13 +192,7 @@ function createRuntime({
 } = {}) {
   const capture = {}
   const portfolio = portfolioOverride ?? new Portfolio()
-  const state = {
-    prices: new Map([[symbol, marketPrice]]),
-    paused: new Set(),
-    durablePausedMarkets: new Set(),
-    operatorPausedMarkets: new Set(),
-    ...stateOverrides,
-  }
+  const state = createRuntimeState({ stateOverrides })
   const evaluate = createRuntimeEvaluator({
     capture,
     stopStateOverride,
@@ -190,6 +203,7 @@ function createRuntime({
     hasBlockingOpenOrdersForSymbol,
     legacyPositionReducerPairs,
     logger,
+    debugLprSellOrder,
     portfolio,
     getPortfolio: () => portfolio,
     getLegacyPositionReducerMarketMetadata,
@@ -214,19 +228,20 @@ function createRuntime({
 test("logs the production Legacy Position Reducer snapshot before policy evaluation", async () => {
   const records = []
   const runtime = createRuntime({
-    logger: {
-      debug: (record) => records.push(record),
-    },
+    logger: { warn: (record) => records.push(record) },
+    debugLprSellOrder: true,
   })
   await runtime.evaluate(runtime.input)
   const diagnostic = records.find((record) =>
-    record.message === "Harvester Legacy Position Reducer runtime snapshot")
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
 
   assert.ok(diagnostic, "The runtime must emit a structured snapshot diagnostic.")
   assert.equal(diagnostic.symbol, symbol)
   assert.equal(diagnostic.cycleState.status, "ACCUMULATING")
-  assert.equal(diagnostic.recoveryPosition, null)
+  assert.equal(diagnostic.recoveryPosition, undefined)
   assert.equal(diagnostic.portfolioStateShared, true)
+  assert.equal(diagnostic.portfolioPositionCount, 0)
+  assert.equal(diagnostic.canonicalPortfolioPositionCount, 0)
   assert.equal(diagnostic.activeOrders.length, 0)
   assert.equal(diagnostic.marketPaused, false)
   assert.equal(diagnostic.reconciliationComplete, true)
@@ -248,6 +263,7 @@ function createPopulatedRuntimeDiagnosticsFixture() {
       side: "SELL",
       status: "OPEN",
       executedQuantity: { amount: "1" },
+      rawPayload: { apiKey: "must-not-appear" },
     },
     {
       clientOrderId: "rs-buy-1",
@@ -278,7 +294,8 @@ test("logs populated portfolio and active-order diagnostics", async () => {
   const records = []
   const fixture = createPopulatedRuntimeDiagnosticsFixture()
   const runtime = createRuntime({
-    logger: { debug: (record) => records.push(record) },
+    logger: { warn: (record) => records.push(record) },
+    debugLprSellOrder: true,
     portfolioOverride: fixture.portfolio,
     activeOrders: fixture.activeOrders,
     recoveryPosition: fixture.recoveryPosition,
@@ -287,7 +304,7 @@ test("logs populated portfolio and active-order diagnostics", async () => {
   await runtime.evaluate(runtime.input)
 
   const diagnostic = records.find((record) =>
-    record.message === "Harvester Legacy Position Reducer runtime snapshot")
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
   assert.deepEqual(diagnostic.recoveryPosition, {
     quantity: "3",
     spent: "12",
@@ -313,8 +330,26 @@ test("logs populated portfolio and active-order diagnostics", async () => {
       executedQuantity: null,
     },
   ])
-  assert.deepEqual(diagnostic.portfolioPositions, fixture.portfolio.positions.map((position) => position.value))
-  assert.deepEqual(diagnostic.canonicalPortfolioPositions, fixture.portfolio.positions.map((position) => position.value))
+  assert.equal(diagnostic.portfolioPositionCount, 1)
+  assert.equal(diagnostic.canonicalPortfolioPositionCount, 1)
+  assert.equal(diagnostic.activeOrderCount, 3)
+  assert.equal(diagnostic.portfolioPositions, undefined)
+  assert.equal(diagnostic.canonicalPortfolioPositions, undefined)
+  assert.equal(JSON.stringify(diagnostic).includes("must-not-appear"), false,
+    "Runtime diagnostics must not expose arbitrary portfolio or broker payload fields.")
+})
+
+test("does not emit runtime warning traces when the diagnostic flag is disabled", async () => {
+  const warnings = []
+  const runtime = createRuntime({
+    logger: { warn: (record) => warnings.push(record) },
+    debugLprSellOrder: false,
+  })
+
+  const result = await runtime.evaluate(runtime.input)
+
+  assert.equal(result.ok, true, "Disabling diagnostics must not change runtime evaluation.")
+  assert.equal(warnings.length, 0, "Disabled diagnostics must emit no warning records.")
 })
 
 test("recognizes local, durable and operator market pause sources", async () => {
