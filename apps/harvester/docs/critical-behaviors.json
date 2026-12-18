@@ -315,7 +315,7 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.test.js",
-          "name": "keeps definite LPR BUY filter rejection on the fail-closed STOP path",
+          "name": "does not apply LPR SELL filter refresh to a definite BUY rejection",
           "kind": "failure"
         },
         {
