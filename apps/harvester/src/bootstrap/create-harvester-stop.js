@@ -2,26 +2,49 @@ import { performance } from "node:perf_hooks"
 
 const DEFAULT_PROCESS_STOP_DURABILITY_TIMEOUT_MS = 30_000
 
-function createShutdownPhaseLogger({ logger, runtimeSessionId, shutdownRequestedAt } = {}) {
+function createShutdownPhaseLogger({ logger,
+  runtimeSessionId,
+  shutdownRequestedAt } = {}) {
   const shutdownCorrelationId = runtimeSessionId ?? null
-  return ({ phase, status, startedAt, failureReason } = {}) => {
+  return ({ phase,
+    status,
+    startedAt,
+    failureReason } = {}) => {
     const observedAt = performance.now()
-    const write = typeof logger?.system === "function"
-      ? logger.system.bind(logger)
-      : logger?.info?.bind(logger)
-    write?.({
-      message: `Harvester shutdown phase ${status.toLowerCase()}`,
+    const record = {
       shutdownPhase: phase,
       phaseStatus: status,
       shutdownCorrelationId,
       elapsedMs: Math.max(0, observedAt - shutdownRequestedAt),
       ...(startedAt === undefined ? {} : { durationMs: Math.max(0, observedAt - startedAt) }),
       ...(failureReason ? { failureReason } : {}),
-    })
+    }
+    try {
+      logger?.debug?.({
+        message: "Harvester shutdown phase diagnostic",
+        diagnosticArea: "HARVESTER_STOP",
+        diagnosticEvent: "SHUTDOWN_PHASE_TRANSITION",
+        ...record,
+      })
+    } catch {
+      // Diagnostics must never alter the shutdown result.
+    }
+    const write = typeof logger?.system === "function"
+      ? logger.system.bind(logger)
+      : logger?.info?.bind(logger)
+    try {
+      write?.({
+        message: `Harvester shutdown phase ${status.toLowerCase()}`,
+        ...record,
+      })
+    } catch {
+      // A failed lifecycle log must not change the shutdown outcome.
+    }
   }
 }
 
-async function stopOperatorControl({ operatorControlLifecycle, logShutdownPhase } = {}) {
+async function stopOperatorControl({ operatorControlLifecycle,
+  logShutdownPhase } = {}) {
   const startedAt = performance.now()
   logShutdownPhase({
     phase: "OPERATOR_CONTROL_STOP",
@@ -75,7 +98,10 @@ function createProcessStopDurabilityError({
   return error
 }
 
-function logDurableProcessStopFailure({ error, userDataState, logShutdownPhase, startedAt } = {}) {
+function logDurableProcessStopFailure({ error,
+  userDataState,
+  logShutdownPhase,
+  startedAt } = {}) {
   userDataState.status = "SHUTDOWN_INCOMPLETE"
   logShutdownPhase({
     phase: "PROCESS_STOP_DURABILITY",
@@ -164,7 +190,8 @@ function createProcessStopTimeout({
   }
 }
 
-function assertNoPendingProcessStop({ pendingProcessStopOperation, now } = {}) {
+function assertNoPendingProcessStop({ pendingProcessStopOperation,
+  now } = {}) {
   const pending = pendingProcessStopOperation.current
   if (!pending) {
     return
@@ -222,7 +249,8 @@ async function recordDurableProcessStop({
   logShutdownPhase,
   pendingProcessStopOperation,
   processStopDurabilityTimeoutMs = DEFAULT_PROCESS_STOP_DURABILITY_TIMEOUT_MS,
-  setTimeoutFn = ({ callback, timeoutMs }) => setTimeout(callback, timeoutMs),
+  setTimeoutFn = ({ callback,
+    timeoutMs }) => setTimeout(callback, timeoutMs),
   clearTimeoutFn = (handle) => clearTimeout(handle),
 } = {}) {
   const startedAt = performance.now()
@@ -260,7 +288,8 @@ async function recordDurableProcessStop({
   return true
 }
 
-function createBeforeSharedServicesStop({ operatorControlLifecycle, logShutdownPhase } = {}) {
+function createBeforeSharedServicesStop({ operatorControlLifecycle,
+  logShutdownPhase } = {}) {
   return async function beforeSharedServicesStop() {
     const operatorStopError = await stopOperatorControl({
       operatorControlLifecycle,

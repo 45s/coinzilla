@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
-import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { mkdtemp,
+  readFile,
+  rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
@@ -14,7 +16,8 @@ const createRuntimeShutdownHandler = (dependencies = {}) =>
     ...dependencies,
   })
 
-function createShutdownChildSource({ lockModuleUrl, shutdownModuleUrl } = {}) {
+function createShutdownChildSource({ lockModuleUrl,
+  shutdownModuleUrl } = {}) {
   return `
     import { acquireHarvesterProcessLock } from ${JSON.stringify(lockModuleUrl)}
     import { createRuntimeShutdownHandler } from ${JSON.stringify(shutdownModuleUrl)}
@@ -75,7 +78,8 @@ function createShutdownChildSource({ lockModuleUrl, shutdownModuleUrl } = {}) {
   `
 }
 
-function createDurableJournalChildSetupSource({ eventBusModuleUrl, journalModuleUrl } = {}) {
+function createDurableJournalChildSetupSource({ eventBusModuleUrl,
+  journalModuleUrl } = {}) {
   return `
     import { EventBus } from ${JSON.stringify(eventBusModuleUrl)}
     import { Journal } from ${JSON.stringify(journalModuleUrl)}
@@ -197,7 +201,9 @@ function createDurableJournalShutdownChildSource(options = {}) {
   ].join("\n")
 }
 
-function startShutdownChild({ directory, source, journalDirectory } = {}) {
+function startShutdownChild({ directory,
+  source,
+  journalDirectory } = {}) {
   const child = spawn(process.execPath, ["--input-type=module", "-e", source], {
     cwd: process.cwd(),
     env: {
@@ -303,7 +309,9 @@ test("exits the child process only after Journal shutdown and real process-lock 
     shutdownModuleUrl: new URL("./harvester-process-shutdown.js", import.meta.url).href,
     lockModuleUrl: new URL("../process-lock/acquire-harvester-process-lock.js", import.meta.url).href,
   })
-  const { child, closed, getOutput } = startShutdownChild({
+  const { child,
+    closed,
+    getOutput } = startShutdownChild({
     directory,
     source,
   })
@@ -312,7 +320,8 @@ test("exits the child process only after Journal shutdown and real process-lock 
     const exit = await closed
     const output = getOutput()
     assert.equal(exit.code, 0, `The child must exit successfully after shutdown; stderr: ${output.stderr}`)
-    assert.equal(exit.signal, null, "The child must exit naturally rather than being killed by a signal.")
+    assert.equal(exit.signal,
+      null, "The child must exit naturally rather than being killed by a signal.")
     assert.deepEqual(
       output.stdout.trim().split(/\r?\n/),
       ["LOGGER_CLOSED", "LOCK_RELEASED", "SHUTDOWN_COMPLETE"],
@@ -327,9 +336,11 @@ test("exits the child process only after Journal shutdown and real process-lock 
       directory,
       token: "parent-process-lock",
     })
-    assert.equal(replacementLock.ok, true, "A new process must be able to acquire the released lock.")
+    assert.equal(replacementLock.ok,
+      true, "A new process must be able to acquire the released lock.")
     const release = await replacementLock.release()
-    assert.equal(release.ok, true, "The parent must clean up the replacement lock.")
+    assert.equal(release.ok,
+      true, "The parent must clean up the replacement lock.")
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
       child.kill("SIGKILL")
@@ -401,9 +412,46 @@ function createDurabilityFailureChildSource({
   `
 }
 
-test("durably closes accepted Journal writes before child exit and makes repeated shutdown idempotent", {
-  timeout: 10_000,
-}, async () => {
+async function assertDurableJournalShutdownOutput({ exit, output, lockPath, directory } = {}) {
+  assert.equal(exit.code, 0, `The child must exit successfully after durable Journal shutdown; stderr: ${output.stderr}`)
+  assert.equal(exit.signal,
+    null, "The child must exit naturally rather than being killed by a signal.")
+  const outputLines = output.stdout.trim().split(/\r?\n/)
+  assert.deepEqual(
+    outputLines.slice(0, 3),
+    ["EVENT_BUS_CLOSED", "LOGGER_CLOSED", "LOCK_RELEASED"],
+    "The Journal and EventBus must close before the process logger and real process lock are released.",
+  )
+  const journalFileLine = outputLines.find((line) => line.startsWith("JOURNAL_FILE="))
+  assert.ok(journalFileLine, "The child must report the real Journal session file for post-exit verification.")
+  const journalContents = await readFile(
+    journalFileLine.slice("JOURNAL_FILE=".length),
+    "utf8",
+  )
+  assert.match(journalContents, /shutdown\.accepted/, "The accepted pre-shutdown EventBus event must be present in the closed Journal file.")
+  assert.match(journalContents, /accepted-before-process-exit/, "The durable Journal record must preserve the accepted write identity.")
+  assert.ok(
+    outputLines.includes("COUNTS=1,1,1"),
+    "Repeated shutdown requests must execute runtime stop, Journal close, and process-lock release exactly once.",
+  )
+  assert.equal(outputLines.at(-1), "SHUTDOWN_COMPLETE", "The child must report completion only after the lock-release boundary.")
+  await assert.rejects(
+    readFile(lockPath, "utf8"),
+    { code: "ENOENT" },
+    "The real process-lock file must be absent before child exit.",
+  )
+  const replacementLock = await acquireHarvesterProcessLock({
+    directory,
+    token: "parent-process-lock",
+  })
+  assert.equal(replacementLock.ok,
+    true, "A subsequent process must be able to acquire the released process lock.")
+  const release = await replacementLock.release()
+  assert.equal(release.ok,
+    true, "The parent must clean up the replacement lock.")
+}
+
+async function verifyDurableJournalShutdown() {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-durable-journal-shutdown-"))
   const journalDirectory = path.join(directory, "journal")
   const lockPath = path.join(directory, ".harvester-trading.lock")
@@ -420,39 +468,12 @@ test("durably closes accepted Journal writes before child exit and makes repeate
   })
 
   try {
-    const exit = await closed
-    const output = getOutput()
-    assert.equal(exit.code, 0, `The child must exit successfully after durable Journal shutdown; stderr: ${output.stderr}`)
-    assert.equal(exit.signal, null, "The child must exit naturally rather than being killed by a signal.")
-    const outputLines = output.stdout.trim().split(/\r?\n/)
-    assert.deepEqual(
-      outputLines.slice(0, 3),
-      ["EVENT_BUS_CLOSED", "LOGGER_CLOSED", "LOCK_RELEASED"],
-      "The Journal and EventBus must close before the process logger and real process lock are released.",
-    )
-    const journalFileLine = outputLines.find((line) => line.startsWith("JOURNAL_FILE="))
-    assert.ok(journalFileLine, "The child must report the real Journal session file for post-exit verification.")
-    const journalFilePath = journalFileLine.slice("JOURNAL_FILE=".length)
-    const journalContents = await readFile(journalFilePath, "utf8")
-    assert.match(journalContents, /shutdown\.accepted/, "The accepted pre-shutdown EventBus event must be present in the closed Journal file.")
-    assert.match(journalContents, /accepted-before-process-exit/, "The durable Journal record must preserve the accepted write identity.")
-    assert.ok(
-      outputLines.includes("COUNTS=1,1,1"),
-      "Repeated shutdown requests must execute runtime stop, Journal close, and process-lock release exactly once.",
-    )
-    assert.equal(outputLines.at(-1), "SHUTDOWN_COMPLETE", "The child must report completion only after the lock-release boundary.")
-    await assert.rejects(
-      readFile(lockPath, "utf8"),
-      { code: "ENOENT" },
-      "The real process-lock file must be absent before child exit.",
-    )
-    const replacementLock = await acquireHarvesterProcessLock({
+    await assertDurableJournalShutdownOutput({
+      exit: await closed,
+      output: getOutput(),
+      lockPath,
       directory,
-      token: "parent-process-lock",
     })
-    assert.equal(replacementLock.ok, true, "A subsequent process must be able to acquire the released process lock.")
-    const release = await replacementLock.release()
-    assert.equal(release.ok, true, "The parent must clean up the replacement lock.")
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
       child.kill("SIGKILL")
@@ -462,7 +483,10 @@ test("durably closes accepted Journal writes before child exit and makes repeate
       force: true,
     })
   }
-})
+}
+test("durably closes accepted Journal writes before child exit and makes repeated shutdown idempotent", {
+  timeout: 10_000,
+}, async () => verifyDurableJournalShutdown())
 
 test("retains the real process lock when durable PROCESS_STOPPED acknowledgement fails", {
   timeout: 10_000,
@@ -474,14 +498,17 @@ test("retains the real process lock when durable PROCESS_STOPPED acknowledgement
     shutdownModuleUrl: new URL("./harvester-process-shutdown.js", import.meta.url).href,
     stopModuleUrl: new URL("../../bootstrap/create-harvester-stop.js", import.meta.url).href,
   })
-  const { child, closed, waitForOutput } = startShutdownChild({
+  const { child,
+    closed,
+    waitForOutput } = startShutdownChild({
     directory,
     source,
   })
 
   try {
     const output = await waitForOutput("SHUTDOWN_ATTEMPT_RETURNED")
-    assert.equal(child.exitCode, null, "The child must remain alive after unproven shutdown instead of exiting with the process lock retained.")
+    assert.equal(child.exitCode,
+      null, "The child must remain alive after unproven shutdown instead of exiting with the process lock retained.")
     assert.ok(!output.includes("UNSAFE_CLEANUP_CALLED"), "Cleanup must not run when durable PROCESS_STOPPED is unconfirmed.")
     const retainedLock = await readFile(lockPath, "utf8")
     assert.ok(retainedLock.length > 0, "The real process-lock file must remain present while shutdown is unproven.")
@@ -781,9 +808,12 @@ test("retains all shared resources and the process lock when the final EventBus 
     await handler("SIGTERM")
     assert.equal(process.exitCode, 1, "An unconfirmed final EventBus flush must fail shutdown.")
     assert.ok(calls.includes("EVENT_BUS_FLUSH"), "Shutdown diagnostics must identify the failed flush phase.")
-    assert.equal(calls.includes("observability-close"), false, "Journal and EventBus cleanup must wait until accepted deliveries drain.")
-    assert.equal(calls.includes("logger-close"), false, "The logger must remain available while delivery work is pending.")
-    assert.equal(calls.includes("process-lock-release"), false, "The process lock must remain held after an incomplete flush.")
+    assert.equal(calls.includes("observability-close"),
+      false, "Journal and EventBus cleanup must wait until accepted deliveries drain.")
+    assert.equal(calls.includes("logger-close"),
+      false, "The logger must remain available while delivery work is pending.")
+    assert.equal(calls.includes("process-lock-release"),
+      false, "The process lock must remain held after an incomplete flush.")
   } finally {
     process.exitCode = previousExitCode
   }
@@ -805,7 +835,7 @@ function createPendingEventBusFlush() {
   }
 }
 
-test("bounds a hung EventBus flush and retains the process lock without overlapping retries", async () => {
+async function verifyHungEventBusFlushRetainsLock() {
   const calls = []
   const previousExitCode = process.exitCode
   process.exitCode = 0
@@ -862,6 +892,11 @@ test("bounds a hung EventBus flush and retains the process lock without overlapp
   } finally {
     process.exitCode = previousExitCode
   }
+}
+
+// This integration test intentionally exercises the complete retry and lock-retention sequence.
+test("bounds a hung EventBus flush and retains the process lock without overlapping retries", async () => {
+  await verifyHungEventBusFlushRetainsLock()
 })
 
 test("retains the process lock when observability cleanup exceeds its deadline", async () => {
@@ -1039,6 +1074,206 @@ test("accepts an explicit idempotent already-released process-lock result", asyn
   try {
     await handler("SIGTERM")
     assert.equal(process.exitCode, 0, "An explicit already-released acknowledgement must be accepted as a completed lock-release outcome.")
+  } finally {
+    process.exitCode = previousExitCode
+  }
+})
+
+
+test("emits per-step DEBUG outcomes and ignores diagnostic logger failures", async () => {
+  const previousExitCode = process.exitCode
+  const debugRecords = []
+  const fallbackRecords = []
+  process.exitCode = 0
+  const handler = createRuntimeShutdownHandler({
+    runtime: {
+      stop: async () => ({ ok: true,
+        status: "STOPPED",
+        data: { durableProcessStopAcknowledged: true } }),
+    },
+    logger: {
+      debug: (record) => {
+        debugRecords.push(record)
+        throw new Error("diagnostic transport unavailable")
+      },
+      error: () => {},
+    },
+    eventPublisher: { publish: () => ({ ok: true }) },
+    eventBus: { flush: async () => ({ ok: true }) },
+    journalService: { status: { enabled: true } },
+    telegramNotifications: { close: async () => ({ ok: true }) },
+    processLock: { release: async () => ({ ok: true,
+      released: true }) },
+    closeObservability: async () => [],
+    closeLogger: async () => ({ ok: true }),
+    fallbackDiagnostics: (record) => {
+      fallbackRecords.push(record)
+      throw new Error("fallback diagnostic transport unavailable")
+    },
+    logTelegramNotificationSummary: () => {},
+  })
+
+  try {
+    await handler("SIGTERM")
+    const completedPhases = debugRecords
+      .filter(({ diagnosticEvent }) => diagnosticEvent === "STEP_COMPLETED")
+      .map(({ shutdownPhase }) => shutdownPhase)
+    assert.deepEqual(completedPhases, [
+      "RUNTIME_STOP",
+      "EVENT_BUS_FLUSH",
+      "TELEGRAM_CLOSE",
+      "OBSERVABILITY_CLOSE",
+    ])
+    assert.ok(
+      fallbackRecords.some(({ diagnosticEvent, phase }) =>
+        diagnosticEvent === "STEP_COMPLETED" && phase === "LOGGER_CLOSE"),
+      "The logger-close boundary must use the fallback diagnostic transport.",
+    )
+    assert.ok(debugRecords.some(({ diagnosticEvent,
+      shutdownPhase }) => diagnosticEvent === "SIGNAL_RECEIVED" && shutdownPhase === "PROCESS_SIGNAL"))
+    assert.ok(debugRecords.some(({ diagnosticEvent }) => diagnosticEvent === "PROCESS_HOLD_RELEASED"))
+    assert.equal(process.exitCode, 0, "A throwing diagnostic transport must not change successful shutdown.")
+  } finally {
+    process.exitCode = previousExitCode
+  }
+})
+
+
+function createDuplicateSignalShutdownFixture({ calls, debugRecords } = {}) {
+  let resolveRuntimeStop
+  const runtimeStop = new Promise((resolve) => {
+    resolveRuntimeStop = resolve
+  })
+  const handler = createRuntimeShutdownHandler({
+    runtime: {
+      stop: () => {
+        calls.push("runtime-stop")
+        return runtimeStop
+      },
+    },
+    logger: {
+      debug: (record) => debugRecords.push(record),
+    },
+    eventPublisher: { publish: () => ({ ok: true }) },
+    eventBus: { flush: async () => ({ ok: true }) },
+    processLock: {
+      release: async () => ({
+        ok: true,
+        released: true,
+      }),
+    },
+    closeObservability: async () => [],
+    closeLogger: async () => ({ ok: true }),
+    logTelegramNotificationSummary: () => {},
+  })
+  return {
+    handler,
+    resolveRuntimeStop,
+  }
+}
+
+test("joins duplicate shutdown signals to the same in-flight safety and cleanup attempt", async () => {
+  const previousExitCode = process.exitCode
+  const calls = []
+  const debugRecords = []
+  process.exitCode = 0
+  const { handler, resolveRuntimeStop } = createDuplicateSignalShutdownFixture({
+    calls,
+    debugRecords,
+  })
+
+  try {
+    const firstShutdown = handler("SIGTERM")
+    const duplicateShutdown = handler("SIGINT")
+    assert.equal(
+      firstShutdown,
+      duplicateShutdown,
+      "A second signal must join the existing shutdown promise instead of starting overlapping cleanup.",
+    )
+    resolveRuntimeStop({
+      ok: true,
+      status: "STOPPED",
+      data: { durableProcessStopAcknowledged: true },
+    })
+    await firstShutdown
+
+    assert.deepEqual(
+      calls,
+      ["runtime-stop"],
+      "Duplicate signals must not invoke runtime safety shutdown more than once.",
+    )
+    assert.ok(
+      debugRecords.some(({ diagnosticEvent }) => diagnosticEvent === "DUPLICATE_SIGNAL_JOINED"),
+      "The duplicate signal must be visible in the correlated shutdown diagnostics.",
+    )
+    assert.equal(process.exitCode, 0, "Joining a duplicate signal must preserve successful shutdown.")
+  } finally {
+    process.exitCode = previousExitCode
+  }
+})
+
+
+function createPendingLoggerCloseFixture({ fallbackRecords } = {}) {
+  let resolveClose
+  let timeoutCalls = 0
+  const pendingClose = new Promise((resolve) => {
+    resolveClose = resolve
+  })
+  const handler = createRuntimeShutdownHandler({
+    runtime: {
+      stop: async () => ({
+        ok: true,
+        status: "STOPPED",
+        data: { durableProcessStopAcknowledged: true },
+      }),
+    },
+    eventPublisher: { publish: () => ({ ok: true }) },
+    eventBus: { flush: async () => ({ ok: true }) },
+    closeObservability: async () => [],
+    closeLogger: () => pendingClose,
+    processLock: {
+      release: async () => ({ ok: true,
+        released: true }),
+    },
+    cleanupTimeoutMs: 1,
+    setTimeoutFn: (callback) => {
+      timeoutCalls += 1
+      if (timeoutCalls === 5) {
+        queueMicrotask(callback)
+      }
+      return timeoutCalls
+    },
+    clearTimeoutFn: () => {},
+    fallbackDiagnostics: (record) => fallbackRecords.push(record),
+    logTelegramNotificationSummary: () => {},
+  })
+  return {
+    handler,
+    resolveClose,
+  }
+}
+
+test("records late logger-close settlement after the application logger is closed", async () => {
+  const previousExitCode = process.exitCode
+  const fallbackRecords = []
+  process.exitCode = 0
+  const { handler, resolveClose } = createPendingLoggerCloseFixture({
+    fallbackRecords,
+  })
+
+  try {
+    await handler("SIGTERM")
+    assert.equal(process.exitCode, 1, "A logger-close timeout must keep shutdown incomplete.")
+    resolveClose({ ok: true })
+    await new Promise((resolve) => setImmediate(resolve))
+
+    assert.ok(
+      fallbackRecords.some(({ diagnosticEvent, phase, status }) =>
+        diagnosticEvent === "STEP_PENDING_OPERATION_SETTLED" &&
+        phase === "LOGGER_CLOSE" &&
+        status === "COMPLETED"),
+      "A late logger-close settlement must be recorded through the fallback transport.",
+    )
   } finally {
     process.exitCode = previousExitCode
   }

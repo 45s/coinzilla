@@ -7,7 +7,13 @@ const test = (...args) => {
   return nodeTest(`[create-harvester-stop.test.js] ${name}`, ...testArgs)
  }
 
-function createStopDependencies({ calls, stopRuntime, operatorStop, recordProcessStoppedOperation, processStopDurabilityTimeoutMs, setTimeoutFn, clearTimeoutFn } = {}) {
+function createStopDependencies({ calls,
+  stopRuntime,
+  operatorStop,
+  recordProcessStoppedOperation,
+  processStopDurabilityTimeoutMs,
+  setTimeoutFn,
+  clearTimeoutFn } = {}) {
   return {
     userDataState: {
       shutdownRequested: false,
@@ -142,7 +148,9 @@ test("keeps operator control and process-stop facts alive when runtime safety ca
 })
 
 
-async function settleProcessStopAttempt({ resolveProcessStop, firstStop, retryStop } = {}) {
+async function settleProcessStopAttempt({ resolveProcessStop,
+  firstStop,
+  retryStop } = {}) {
   resolveProcessStop?.({
     ok: true,
     data: {
@@ -170,7 +178,9 @@ test("bounds pending durable PROCESS_STOPPED and prevents overlapping retries", 
   const dependencies = createStopDependencies({
     calls,
     processStopDurabilityTimeoutMs: 25,
-    setTimeoutFn: ({ callback, timeoutMs, phase }) => {
+    setTimeoutFn: ({ callback,
+      timeoutMs,
+      phase }) => {
       if (phase === "PROCESS_STOP_DURABILITY") {
         processStopDeadline = callback
         processStopTimeoutMs = timeoutMs
@@ -270,4 +280,19 @@ test("labels runtime-stop completion separately from full process shutdown", asy
     records.some((record) => record.shutdownPhase === "RUNTIME_STOP_COMPLETED"),
     "The runtime must publish its own completion boundary distinctly from process shutdown.",
   )
+})
+
+
+test("keeps shutdown successful when phase diagnostic transports throw", async () => {
+  const calls = []
+  const dependencies = createStopDependencies({ calls })
+  dependencies.logger.debug = () => { throw new Error("debug transport failed") }
+  dependencies.logger.system = () => { throw new Error("system transport failed") }
+
+  const result = await createHarvesterStop(dependencies)()
+
+  assert.equal(result.ok, true)
+  assert.equal(result.status, "STOPPED")
+  assert.equal(result.data.durableProcessStopAcknowledged, true)
+  assert.ok(calls.includes("process-stop-record"), "A failed diagnostic write must not prevent the durable process-stop fact.")
 })
