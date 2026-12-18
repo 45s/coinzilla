@@ -931,7 +931,10 @@ test("does not classify a multi-error broker response as a definite rejection", 
     onSubmissionFailure: async ({ outcome }) => failureOutcomes.push(outcome),
   })
 
-  const result = await execute({ decision, marketMetadata })
+  const result = await execute({
+    decision,
+    marketMetadata,
+  })
 
   assert.equal(result.ok, false,
     "A multi-error broker response must not be treated as a single definite filter rejection.")
