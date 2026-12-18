@@ -165,6 +165,7 @@ function createSubmitter({
   const submit = createLegacyPositionReducerOrderSubmitter({
     broker,
     logger,
+    debugLprSellOrder: process.env.DEBUG_LPR_SELL_ORDER === "enabled",
     legacyPositionReducerAccountingWorkflow: workflow,
     onDurableSubmissionIntent: onDurableSubmissionIntent ?? (async (fact) => {
       durableFacts.push({
