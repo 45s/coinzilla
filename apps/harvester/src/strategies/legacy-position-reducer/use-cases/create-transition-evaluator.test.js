@@ -705,3 +705,74 @@ test("reports incomplete policy actions and failed snapshot reads without placin
   assert.equal(failedSnapshotResult.ok, false)
   assert.match(failedSnapshotResult.errors[0].message, /snapshot read failed/)
 })
+
+test("traces a blocked SELL decision and preserves the policy result", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const evaluate = createEvaluator({
+      sellDecision: createSellDecision({ outcome: "WAIT" }),
+      logger: { warn: (event) => warnings.push(event) },
+    })
+    const result = await evaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+
+    assert.equal(result.decision.outcome, "WAIT",
+      "A blocked SELL policy decision must be returned unchanged.")
+    const blockedDecision = warnings.find((event) =>
+      event.message === "LPR_ORDER_TRACE sell_decision.blocked")
+    assert.equal(blockedDecision.reason, "SELL_POLICY_RESULT",
+      "The warning trace must preserve the policy reason that blocked the SELL.")
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
+})
+
+test("traces BUY fallback inputs, policy output and blocked decision when SELL admission is closed", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const evaluate = createEvaluator({
+      state: {
+        ...snapshot,
+        sellAdmissionBlocked: true,
+      },
+      buyDecision: createBuyDecision({ outcome: "WAIT" }),
+      logger: { warn: (event) => warnings.push(event) },
+    })
+    const result = await evaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+    const messages = warnings.map((event) => event.message)
+
+    assert.equal(result.decision.outcome, "WAIT",
+      "When SELL admission is closed, the BUY policy result must remain authoritative.")
+    assert.ok(messages.includes("LPR_ORDER_TRACE sell_path.skipped"),
+      "The trace must explain why SELL evaluation was skipped.")
+    assert.ok(messages.includes("LPR_ORDER_TRACE buy_decision.input"),
+      "The trace must record the BUY policy inputs after SELL eligibility fails.")
+    assert.ok(messages.includes("LPR_ORDER_TRACE buy_decision.output"),
+      "The trace must record the BUY policy output.")
+    assert.ok(messages.includes("LPR_ORDER_TRACE buy_decision.blocked"),
+      "The trace must explain why the BUY policy did not submit an order.")
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
+})
