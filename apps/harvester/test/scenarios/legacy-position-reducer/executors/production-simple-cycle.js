@@ -43,7 +43,6 @@ const pairConfig = Object.freeze({
   ...legacyPositionReducerPairs.ARBUSDT,
   makerPercent: 0,
   takerPercent: 0,
-  thirdAssetFeeQuoteValue: "0",
 })
 const marketSpecification = tokenSpecification.ARB.markets.ARBUSDT
 const priceIncrement = `0.${"0".repeat(marketSpecification.pricePrecision - 1)}1`
@@ -297,6 +296,12 @@ function createSubmitterFixture({ store, accounting, stopWorkflow, broker, canSu
         },
       })
     },
+    onOrderValidationFailure: async ({ order, error }) => stopWorkflow.latch({
+      explanation: `Offline integration rejected invalid order before broker placement: ${error?.message ?? "unknown validation failure"}`,
+      orderIdentity: {
+        clientOrderId: order?.clientOrderId,
+      },
+    }),
     onSellReserved: async ({
       order,
       ownership,
