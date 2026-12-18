@@ -19,8 +19,8 @@ function shouldOverrideShutdownExitCode({ code, exitCode, shutdownSignal } = {})
     expectedSignalExitCode = 143
   }
   const childReportedFailure = code !== null && code !== undefined && code !== 0
-  const childTerminatedUnexpectedly = shutdownSignal &&
-    exitCode !== 0 && exitCode !== expectedSignalExitCode
+  const childTerminatedUnexpectedly = Boolean(shutdownSignal &&
+    exitCode !== 0 && exitCode !== expectedSignalExitCode)
   return childReportedFailure || childTerminatedUnexpectedly
 }
 
