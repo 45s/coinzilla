@@ -901,6 +901,57 @@ data: { durable: true } }
 })
 
 
+test("classifies a thrown definite exchange filter rejection as durably REJECTED", async () => {
+  const durableOutcomes = []
+  const validationFailures = []
+  const filterError = Object.assign(
+    new Error("Filter failure: LOT_SIZE"),
+    { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+  )
+  const execute = makeExecuteStrategyDecision({
+    broker: {
+      providerInstanceId: "binanceTestnet",
+      providerType: "binance",
+      accountId: "binance-primary",
+      placeOrder: async () => {
+        throw filterError
+      },
+    },
+    onDurableSubmissionIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onDurableSubmissionOutcome: async ({ outcome }) => {
+      durableOutcomes.push(outcome)
+      return {
+        ok: true,
+        data: { durable: true },
+      }
+    },
+    onPendingOrder: async () => {},
+    onAcknowledgedOrder: async () => {},
+    onSubmissionFailure: async ({ outcome }) => {
+      assert.equal(outcome, "REJECTED")
+    },
+    onOrderValidationFailure: async ({ error }) => {
+      validationFailures.push(error.code)
+      return {
+        ok: true,
+        data: { refreshed: true },
+      }
+    },
+  })
+
+  const result = await execute({
+    decision,
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false)
+  assert.deepEqual(durableOutcomes, ["REJECTED"])
+  assert.deepEqual(validationFailures, ["DEFINITE_EXCHANGE_FILTER_REJECTED"])
+})
+
 test("does not classify a multi-error broker response as a definite rejection", async () => {
   const durableOutcomes = []
   const failureOutcomes = []
