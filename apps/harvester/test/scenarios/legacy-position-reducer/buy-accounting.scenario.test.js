@@ -378,7 +378,10 @@ function createUnknownBuySubmitterCallbacks({ stopResult, durableFacts, unresolv
     },
     onDurableSubmissionOutcome: async (fact) => {
       durableFacts.push(fact)
-      return { ok: true, data: { durable: true } }
+      return {
+        ok: true,
+        data: { durable: true },
+      }
     },
     onUnresolvedSubmission: async ({ order, outcome }) => {
       unresolved.push({
@@ -394,7 +397,9 @@ function createUnknownBuySubmitterCallbacks({ stopResult, durableFacts, unresolv
     },
     onOrderValidationFailure: async ({ order, error }) => stopResult.data.latch({
       explanation: `RS BUY order validation failed: ${error?.message ?? "unknown validation failure"}`,
-      orderIdentity: { clientOrderId: order.clientOrderId },
+      orderIdentity: {
+        clientOrderId: order.clientOrderId,
+      },
     }),
   }
 }
