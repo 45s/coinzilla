@@ -87,6 +87,68 @@ function createStopChildrenHandler({ children, processRef, state, onDiagnostic }
   }
 }
 
+function createSignalHandler({ children, onDiagnostic, stopChildren } = {}) {
+  return function handleSignal(signal) {
+    emitSupervisorDiagnostic({
+      onDiagnostic,
+      diagnosticEvent: "LAUNCHER_SIGNAL_RECEIVED",
+      fields: {
+        signal,
+        activeChildren: [...children.keys()],
+      },
+    })
+    stopChildren({
+      exitCode: signal === "SIGINT" ? 130 : 143,
+      terminateChildren: signal !== "SIGINT",
+      signal,
+    })
+  }
+}
+
+function createChildExitHandler({ onDiagnostic, processRef, state, stopChildren } = {}) {
+  return function handleChildExit({ childName, code, signal, stopOnSuccessfulExit = false } = {}) {
+    const exitCode = resolveChildExitCode({ code, signal })
+    emitSupervisorDiagnostic({
+      onDiagnostic,
+      diagnosticEvent: "CHILD_EXIT_OBSERVED",
+      fields: {
+        childName: childName ?? null,
+        code,
+        signal,
+        resolvedExitCode: exitCode,
+        stopping: state.stopping,
+      },
+    })
+    if (state.stopping) {
+      const overridesShutdownStatus = shouldOverrideShutdownExitCode({
+        code,
+        exitCode,
+        shutdownSignal: state.shutdownSignal,
+      })
+      if (overridesShutdownStatus) {
+        processRef.exitCode = exitCode
+      }
+      emitSupervisorDiagnostic({
+        onDiagnostic,
+        diagnosticEvent: overridesShutdownStatus
+          ? "CHILD_EXIT_OVERRIDES_SHUTDOWN_STATUS"
+          : "CHILD_EXIT_DURING_SHUTDOWN",
+        fields: {
+          childName: childName ?? null,
+          code,
+          signal,
+          resolvedExitCode: exitCode,
+          shutdownSignal: state.shutdownSignal,
+        },
+      })
+      return
+    }
+    if (exitCode !== 0 || stopOnSuccessfulExit) {
+      stopChildren({ exitCode })
+    }
+  }
+}
+
 /**
  * Coordinate shutdown signals and failure cleanup for the root app launcher.
  *
@@ -115,75 +177,17 @@ export function createAppProcessSupervisor({
     onDiagnostic,
   })
 
-  function handleSignal(signal) {
-    emitSupervisorDiagnostic({
-      onDiagnostic,
-      diagnosticEvent: "LAUNCHER_SIGNAL_RECEIVED",
-      fields: {
-        signal,
-        activeChildren: [...children.keys()],
-      },
-    })
-    stopChildren({
-      exitCode: signal === "SIGINT" ? 130 : 143,
-      terminateChildren: signal !== "SIGINT",
-      signal,
-    })
-  }
-
-  function handleChildExit({ childName, code, signal, stopOnSuccessfulExit = false } = {}) {
-    const exitCode = resolveChildExitCode({
-      code,
-      signal,
-    })
-    emitSupervisorDiagnostic({
-      onDiagnostic,
-      diagnosticEvent: "CHILD_EXIT_OBSERVED",
-      fields: {
-        childName: childName ?? null,
-        code,
-        signal,
-        resolvedExitCode: exitCode,
-        stopping: state.stopping,
-      },
-    })
-    if (state.stopping) {
-      if (shouldOverrideShutdownExitCode({
-        code,
-        exitCode,
-        shutdownSignal: state.shutdownSignal,
-      })) {
-        processRef.exitCode = exitCode
-        emitSupervisorDiagnostic({
-          onDiagnostic,
-          diagnosticEvent: "CHILD_EXIT_OVERRIDES_SHUTDOWN_STATUS",
-          fields: {
-            childName: childName ?? null,
-            code,
-            signal,
-            resolvedExitCode: exitCode,
-            shutdownSignal: state.shutdownSignal,
-          },
-        })
-      } else {
-        emitSupervisorDiagnostic({
-          onDiagnostic,
-          diagnosticEvent: "CHILD_EXIT_DURING_SHUTDOWN",
-          fields: {
-            childName: childName ?? null,
-            code,
-            signal,
-            resolvedExitCode: exitCode,
-            shutdownSignal: state.shutdownSignal,
-          },
-        })
-      }
-      return
-    }
-    if (exitCode !== 0 || stopOnSuccessfulExit) {
-      stopChildren({ exitCode })
-    }
-  }
+  const handleSignal = createSignalHandler({
+    children,
+    onDiagnostic,
+    stopChildren,
+  })
+  const handleChildExit = createChildExitHandler({
+    onDiagnostic,
+    processRef,
+    state,
+    stopChildren,
+  })
 
   return Object.freeze({
     stopChildren,
