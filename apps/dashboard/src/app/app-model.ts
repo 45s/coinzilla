@@ -11,10 +11,11 @@ export type DashboardPage =
   | 'open-orders'
   | 'github-prs'
   | 'scenario-runner'
+  | 'youtube-manager'
   | TradingHistoryResource;
 
 export type DashboardSection =
-  | 'overview' | 'bots' | 'markets' | 'orders' | 'history' | 'ledger' | 'github' | 'scenario-runner';
+  | 'overview' | 'bots' | 'markets' | 'orders' | 'history' | 'ledger' | 'github' | 'scenario-runner' | 'youtube-manager';
 export type DashboardTheme = 'light' | 'dark';
 
 export interface DashboardThemeStorageReader { getItem(key: string): string | null; }
@@ -34,6 +35,7 @@ export const DASHBOARD_NAVIGATION_ITEMS = [
   { label: 'Ledger', icon: '▤', section: 'ledger', page: 'ledger' },
   { label: 'GitHub', icon: 'github', section: 'github', page: 'github-prs' },
   { label: 'Scenario Runner', icon: '▶', section: 'scenario-runner', page: 'scenario-runner' },
+  { label: 'YouTube Manager', icon: 'YT', section: 'youtube-manager', page: 'youtube-manager' },
 ] as const satisfies readonly {
   readonly label: string; readonly icon: string; readonly section: DashboardSection; readonly page: DashboardPage;
 }[];
@@ -96,7 +98,7 @@ export function getDashboardActiveLabel(input: { readonly section: DashboardSect
 export function getDashboardHistoryResource(page: DashboardPage): TradingHistoryResource {
   return page === 'overview' || page === 'operator' || page === 'bots' || page === 'markets'
     || page === 'exchanges' || page === 'open-orders' || page === 'github-prs'
-    || page === 'scenario-runner' || page === 'ledger' ? 'orders' : page;
+    || page === 'scenario-runner' || page === 'youtube-manager' || page === 'ledger' ? 'orders' : page;
 }
 
 export function selectDashboardSection(section: DashboardSection): { readonly section: DashboardSection; readonly page: DashboardPage } {
