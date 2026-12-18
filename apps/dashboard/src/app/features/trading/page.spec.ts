@@ -161,4 +161,67 @@ describe('TradingComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('OUT OF SCOPE');
     http.expectNone(`${BASE}/workspace`);
   });
+
+  it('selects any active Futures market and reconciles that market before order entry', async () => {
+    const snapshot = {
+      ...workspace,
+      data: {
+        ...workspace.data,
+        markets: { ok: true, data: [{ symbol: 'XAGUSDT' }, { symbol: 'BTCUSDT' }] },
+      },
+    };
+    const fixture = await createFixture(snapshot);
+    const marketLabel = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('label'),
+    ).find((label) => label.textContent?.includes('Futures market'));
+    const marketSelect = marketLabel?.querySelector('select') as HTMLSelectElement;
+    marketSelect.value = 'BTCUSDT';
+    marketSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    http.expectOne(`${BASE}/workspace?symbol=BTCUSDT`).flush({
+      ok: true,
+      data: { ...snapshot, symbol: 'BTCUSDT', orderMutationState: 'RECONCILIATION_REQUIRED' },
+    });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
+
+    findButton(fixture.nativeElement as HTMLElement, 'Reconcile private session').click();
+    const reconciliation = http.expectOne(`${BASE}/reconcile`);
+    expect(reconciliation.request.body.symbol).toBe('BTCUSDT');
+    reconciliation.flush({ ok: true, data: { reconciled: true } });
+    await flushApplicationWorkflows();
+    http.expectOne(`${BASE}/workspace?symbol=BTCUSDT`).flush({
+      ok: true,
+      data: { ...snapshot, symbol: 'BTCUSDT', orderMutationState: 'READY' },
+    });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
+
+    const quantity = fixture.nativeElement.querySelector(
+      'input[inputmode="decimal"]',
+    ) as HTMLInputElement;
+    quantity.value = '0.5';
+    quantity.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    findButton(fixture.nativeElement as HTMLElement, 'Review live order').click();
+    fixture.detectChanges();
+    findButton(fixture.nativeElement as HTMLElement, 'PLACE LIVE ORDER').click();
+
+    const order = http.expectOne(`${BASE}/orders`);
+    expect(order.request.body.symbol).toBe('BTCUSDT');
+    expect(order.request.body.qty).toBe('0.5');
+    order.flush({
+      ok: true,
+      data: { orderId: 'manual-btc-1' },
+      mutationOutcome: 'CONFIRMED',
+      orderOutcome: 'ACCEPTED',
+    });
+    await flushApplicationWorkflows();
+    http.expectOne(`${BASE}/workspace?symbol=BTCUSDT`).flush({
+      ok: true,
+      data: { ...snapshot, symbol: 'BTCUSDT', orderMutationState: 'RECONCILIATION_REQUIRED' },
+    });
+    await flushApplicationWorkflows();
+  });
 });
