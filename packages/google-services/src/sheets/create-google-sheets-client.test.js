@@ -25,7 +25,10 @@ test("updates and appends values with explicit API options", async () => {
   const client = createGoogleSheetsClient({
     fetchImpl: async (url, options) => {
       requests.push({ url: url.toString(), options })
-      return new Response(JSON.stringify({ updatedRange: "Sheet1!A1:B1", updatedRows: 1, updatedColumns: 2, updatedCells: 2 }), { status: 200 })
+      const result = options.method === "POST"
+        ? { updates: { updatedRange: "Sheet1!A2:B2", updatedRows: 1, updatedColumns: 2, updatedCells: 2 } }
+        : { updatedRange: "Sheet1!A1:B1", updatedRows: 1, updatedColumns: 2, updatedCells: 2 }
+      return new Response(JSON.stringify(result), { status: 200 })
     },
   })
   const values = [["one", 2]]
