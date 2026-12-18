@@ -801,21 +801,26 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
   const shutdownState = new Map()
   const ensureShutdownProcessHold = () => {
     if (releaseShutdownProcessHold) {
+      logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "PROCESS_HOLD_ALREADY_ACTIVE", phase: "PROCESS_HOLD", status: "ACTIVE" })
       return
     }
     releaseShutdownProcessHold = createShutdownProcessHold({
       setIntervalFn: dependencies.setIntervalFn,
       clearIntervalFn: dependencies.clearIntervalFn,
     })
+    logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "PROCESS_HOLD_ACQUIRED", phase: "PROCESS_HOLD", status: "ACTIVE" })
   }
   return (reason) => {
+    logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SIGNAL_RECEIVED", phase: "PROCESS_SIGNAL", status: "STARTED", error: undefined })
     if (shutdownPromise) {
+      logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "DUPLICATE_SIGNAL_JOINED", phase: "PROCESS_SIGNAL", status: "PENDING" })
       return shutdownPromise
     }
     if (!shutdownStarted) {
       shutdownStarted = true
       shutdownInitialExitCode = process.exitCode
     }
+    logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SHUTDOWN_ATTEMPT_STARTED", phase: "PROCESS_SHUTDOWN", status: "STARTED" })
     ensureShutdownProcessHold()
     shutdownPromise = runRuntimeShutdown({
       ...dependencies,
@@ -823,14 +828,17 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
       reason,
     })
       .then(({ runtimeStopped, shutdownComplete }) => {
+        logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SHUTDOWN_ATTEMPT_SETTLED", phase: "PROCESS_SHUTDOWN", status: runtimeStopped && shutdownComplete ? "COMPLETED" : "FAILED" })
         if (!runtimeStopped || !shutdownComplete) {
           shutdownFailureObserved = true
+          logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SHUTDOWN_RETRY_REQUIRED", phase: "PROCESS_SHUTDOWN", status: "PENDING", pendingOperation: true })
           ensureShutdownProcessHold()
           shutdownPromise = undefined
           return
         }
         releaseShutdownProcessHold?.()
         releaseShutdownProcessHold = undefined
+        logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "PROCESS_HOLD_RELEASED", phase: "PROCESS_HOLD", status: "COMPLETED" })
         if (shutdownFailureObserved && process.exitCode === 1) {
           process.exitCode = shutdownInitialExitCode
         }
@@ -838,6 +846,7 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
       })
       .catch((error) => {
         shutdownFailureObserved = true
+        logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SHUTDOWN_ATTEMPT_REJECTED", phase: "PROCESS_SHUTDOWN", status: "FAILED", error })
         process.exitCode = 1
         try {
           dependencies.logger?.error?.({
