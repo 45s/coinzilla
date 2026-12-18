@@ -273,7 +273,7 @@
         },
         {
           "path": "src/infrastructure/brokers/binance-broker-adapter.test.js",
-          "name": "normalizes a thrown definite Binance price-band rejection without converting unknown outcomes",
+          "name": "normalizes thrown definite Binance filter rejections without converting unknown outcomes",
           "kind": "failure"
         },
         {
