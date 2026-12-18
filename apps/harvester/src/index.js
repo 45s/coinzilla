@@ -73,6 +73,8 @@ async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } =
       processLock: resources.processLock,
       logger: options.logger,
       closeLogger: options.closeLogger,
+      setIntervalFn: options.setIntervalFn,
+      clearIntervalFn: options.clearIntervalFn,
       closeObservability: (cleanupOptions) => closeObservability({
         ...cleanupOptions,
         orderHistoryPersistence: resources.orderHistoryPersistence,
@@ -134,6 +136,8 @@ function createMainDependencies({ options }) {
     env = process.env,
     registerSignalHandler = (...args) => process.on(...args),
     closeLogger = async () => {},
+    setIntervalFn,
+    clearIntervalFn,
     createTelegramNotifier = (notifierOptions) => new TelegramNotifier(notifierOptions),
     createOperationalStateStore,
     prepareOrderHistoryPersistence: prepareOverride,
@@ -151,6 +155,8 @@ function createMainDependencies({ options }) {
     env,
     registerSignalHandler,
     closeLogger,
+    setIntervalFn,
+    clearIntervalFn,
     createTelegramNotifier,
     createOperationalStateStore,
     prepareOrderHistoryPersistence: resolveOrderHistoryPersistencePreparer({

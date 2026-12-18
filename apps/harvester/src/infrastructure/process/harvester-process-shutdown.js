@@ -29,8 +29,8 @@ function createShutdownProcessHold({
     if (released) {
       return
     }
-    released = true
     clearIntervalFn(handle)
+    released = true
   }
 }
 

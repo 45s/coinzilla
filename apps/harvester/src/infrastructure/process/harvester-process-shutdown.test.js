@@ -1177,3 +1177,108 @@ test("does not report process shutdown complete before shared cleanup and proces
     process.exitCode = previousExitCode
   }
 })
+
+
+test("retries process-hold release when clearing the timer fails after the process lock is released", async () => {
+  const calls = []
+  const previousExitCode = process.exitCode
+  let clearAttempts = 0
+  process.exitCode = 0
+  const handler = createRuntimeShutdownHandlerWithProcessHold({
+    setIntervalFn: () => ({ processHold: true }),
+    clearIntervalFn: () => {
+      clearAttempts += 1
+      if (clearAttempts === 1) {
+        throw new Error("process hold clear failed")
+      }
+      calls.push("process-hold-cleared")
+    },
+    runtime: {
+      stop: async () => ({
+        ok: true,
+        status: "STOPPED",
+        data: { durableProcessStopAcknowledged: true },
+      }),
+    },
+    eventPublisher: { publish: () => ({ ok: true }) },
+    eventBus: { flush: async () => ({ ok: true }) },
+    processLock: {
+      release: async () => {
+        calls.push("process-lock-release")
+        return { ok: true, released: true }
+      },
+    },
+    closeObservability: async () => [],
+    closeLogger: async () => ({ ok: true }),
+    logger: { system: () => {}, error: () => {} },
+    logTelegramNotificationSummary: () => {},
+  })
+
+  try {
+    await handler("SIGTERM")
+    assert.equal(process.exitCode, 1,
+      "A process-hold release failure must leave shutdown unsuccessful even after the process lock was released.")
+    assert.equal(clearAttempts, 1,
+      "The first shutdown attempt must try to clear its referenced process hold.")
+    assert.deepEqual(calls, ["process-lock-release"],
+      "The process lock must be released before the process hold is cleared.")
+
+    await handler("SIGTERM")
+    assert.equal(clearAttempts, 2,
+      "A later shutdown retry must retry clearing the process hold after the earlier clear operation failed.")
+    assert.deepEqual(calls, ["process-lock-release", "process-hold-cleared"],
+      "A successful retry must not repeat completed cleanup or process-lock release.")
+    assert.equal(process.exitCode, 0,
+      "A successful retry must restore the exit status captured before shutdown began.")
+  } finally {
+    process.exitCode = previousExitCode
+  }
+})
+
+test("restores a pre-existing nonzero process exit code after an incomplete shutdown is retried successfully", async () => {
+  const previousExitCode = process.exitCode
+  let stopAttempts = 0
+  process.exitCode = 2
+  const handler = createRuntimeShutdownHandlerWithProcessHold({
+    setIntervalFn: () => ({ processHold: true }),
+    clearIntervalFn: () => {},
+    runtime: {
+      stop: async () => {
+        stopAttempts += 1
+        if (stopAttempts === 1) {
+          return {
+            ok: false,
+            errors: [new Error("strategy shutdown remains unresolved")],
+          }
+        }
+        return {
+          ok: true,
+          status: "STOPPED",
+          data: { durableProcessStopAcknowledged: true },
+        }
+      },
+    },
+    logger: { system: () => {}, error: () => {} },
+    eventPublisher: { publish: () => ({ ok: true }) },
+    eventBus: { flush: async () => ({ ok: true }) },
+    processLock: {
+      release: async () => ({ ok: true, released: true }),
+    },
+    closeObservability: async () => [],
+    closeLogger: async () => ({ ok: true }),
+    logTelegramNotificationSummary: () => {},
+  })
+
+  try {
+    await handler("SIGTERM")
+    assert.equal(process.exitCode, 1,
+      "An incomplete shutdown must report failure while preserving the original exit status for a later retry.")
+    await handler("SIGTERM")
+    assert.equal(stopAttempts, 2,
+      "A later signal must retry the failed runtime stop.")
+    assert.equal(process.exitCode, 2,
+      "A successful retry must restore the original nonzero exit status rather than replacing it with a different failure code.")
+  } finally {
+    process.exitCode = previousExitCode
+  }
+})
