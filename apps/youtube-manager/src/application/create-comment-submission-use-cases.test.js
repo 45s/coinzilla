@@ -3,7 +3,7 @@ import test from "node:test"
 import { createCommentSubmissionUseCases } from "./create-comment-submission-use-cases.js"
 
 function createFakes(overrides = {}) {
-  const calls = { begin: [], token: [], submit: [], complete: [], list: [] }
+  const calls = { begin: [], token: [], submit: [], complete: [], list: [], reauthorization: [] }
   const submissions = {
     async begin(input) {
       calls.begin.push(input)
@@ -39,6 +39,9 @@ function createFakes(overrides = {}) {
       calls.token.push(input)
       if (overrides.tokenError) throw overrides.tokenError
       return { accessToken: "ephemeral-access-token", expiresIn: 3600 }
+    },
+    async markAccountReauthorizationRequired(input) {
+      calls.reauthorization.push(input)
     },
   }
   const youtubeApi = {
@@ -167,4 +170,24 @@ test("lists owner-scoped submission history", () => {
   const { calls, useCases } = createFakes()
   useCases.listHistory({ ownerId: "owner", draftId: "draft-id" })
   assert.deepEqual(calls.list, [{ ownerId: "owner", draftId: "draft-id" }])
+})
+
+test("clears account credentials after YouTube rejects the access token", async () => {
+  const { calls, useCases } = createFakes({
+    apiError: Object.assign(new Error("private API error"), {
+      code: "reauthorization_required",
+      outcome: "failed",
+    }),
+  })
+  const result = await useCases.confirmAndSubmit({
+    ownerId: "owner",
+    draftId: "draft-id",
+    submissionKey: "confirmation-key-0007",
+    confirmed: true,
+  })
+  assert.equal(result.status, "failed")
+  assert.deepEqual(calls.reauthorization, [{
+    ownerId: "owner",
+    accountId: "assigned-account",
+  }])
 })
