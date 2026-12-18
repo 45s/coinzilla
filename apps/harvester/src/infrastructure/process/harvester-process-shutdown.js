@@ -204,6 +204,9 @@ function emitShutdownStepDiagnostic({ logger, fallbackDiagnostics, shutdownCorre
     status,
     error,
     shutdownCorrelationId,
+    startedAt,
+    timeoutMs,
+    pendingOperation,
   })
 }
 
