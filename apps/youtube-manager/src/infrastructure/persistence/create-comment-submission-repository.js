@@ -92,8 +92,14 @@ export function createCommentSubmissionRepository({ database }) {
       if (!["succeeded", "failed", "unknown"].includes(status)) {
         throw new CommentSubmissionError("INVALID_SUBMISSION_STATUS", "The submission outcome is invalid.")
       }
-      if (status === "succeeded" && (typeof youtubeCommentId !== "string" || youtubeCommentId === "")) {
-        throw new CommentSubmissionError("INVALID_SUBMISSION_RESULT", "A successful submission requires a YouTube comment ID.")
+      if (status === "succeeded" && (typeof youtubeCommentId !== "string" || youtubeCommentId === "" || youtubeCommentId.length > 256)) {
+        throw new CommentSubmissionError("INVALID_SUBMISSION_RESULT", "A successful submission requires a valid YouTube comment ID.")
+      }
+      if (errorCode !== null && (typeof errorCode !== "string" || !/^[A-Za-z0-9_.-]{1,64}$/.test(errorCode))) {
+        throw new CommentSubmissionError("INVALID_SUBMISSION_RESULT", "A submission error code is invalid.")
+      }
+      if (status !== "succeeded" && youtubeCommentId !== null) {
+        throw new CommentSubmissionError("INVALID_SUBMISSION_RESULT", "Only a successful submission may include a YouTube comment ID.")
       }
       const timestamp = new Date().toISOString()
       const result = database.prepare(
