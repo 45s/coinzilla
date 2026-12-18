@@ -3077,11 +3077,11 @@ Registry-contract corrections are committed at `237afcf0952420eb9b7cd11d88d07c07
 
 The production ARBUSDT trace records a confirmed LPR BUY fill followed by Binance `PERCENT_PRICE_BY_SIDE` rejection on the profitable SELL. This case is distinct from the existing generic/unclassified SELL rejection scenario: the broker explicitly confirms the order was not accepted (`DEFINITE_EXCHANGE_FILTER_REJECTED`), so it must not be promoted to UNKNOWN or retain a phantom PENDING order.
 
-The new canonical HSR scenario executes the production LPR runtime twice with a deterministic fake broker:
+The new canonical HSR scenario executes the production LPR runtime twice with a deterministic fake broker. Its input is based on the operator-maintained ARBUSDT production pair configuration, seeded legacy inventory, and the 0.1058 market/fill price shown in the incident trace:
 - The first SELL attempt is definitively rejected at the original market price. The durable `REJECTED` outcome is recorded, the exact pending SELL and matching unacknowledged cycle reservation are removed atomically, and the cycle returns to `ACCUMULATING`.
 - The affected symbol's exchange filters are force-refreshed. A refresh failure remains fail-closed and prevents the rejection from being treated as a successful handled outcome.
-- A later market evaluation occurs at the profitable floor. It creates a fresh `clientOrderId`, submits one SELL at the unchanged independently calculated 2.039 USDT limit for the exact 55-unit plan, and does not latch STOP.
-- The existing generic/unclassified rejection and UNKNOWN scenarios remain unchanged: they retain the original reservation/identity and latch STOP. A broker-acknowledged terminal SELL still requires full fill/fee reconciliation before releasing its active slot.
+- A later market evaluation uses the original SELL plan's profitable floor as its market price. It creates a fresh `clientOrderId` and proves that both the independently calculated SELL price and exact planned quantity remain unchanged; it does not latch STOP.
+- Recovery is SELL-only. A definite LPR BUY filter rejection remains on the existing STOP path. The existing generic/unclassified rejection and UNKNOWN scenarios also remain unchanged: they retain the original reservation/identity and latch STOP. A broker-acknowledged terminal SELL still requires full fill/fee reconciliation before releasing its active slot.
 
 The paired `scenario.js` / `execution.test.js` run through HSR and the production LPR runtime. The fake broker performs no LIVE/TESTNET calls. Binance remains authoritative for dynamic price bands; this scenario proves safe recovery from a definite non-acceptance, not that Harvester can locally predict or override Binance's weighted-average price band.
 
