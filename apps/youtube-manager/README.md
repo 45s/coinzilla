@@ -13,7 +13,7 @@ The service starts an independently managed HTTP server and a persistent SQLite 
 - SQLite WAL mode and foreign-key enforcement are provided by `@coinzilla/db`.
 - `GET /health/live` reports process liveness.
 - `GET /health/ready` reports readiness only after SQLite connects and the schema migrations complete; it returns HTTP 503 when the database is unavailable.
-- Graceful shutdown stops HTTP intake before closing SQLite.
+- Graceful shutdown stops the backup scheduler and awaits any active snapshot, drains HTTP requests, then closes SQLite.
 - JSON error responses, strict loopback Dashboard-origin allowlisting, credentialed CORS only for configured local origins, Fetch Metadata validation and no-store responses.
 - One-time local Dashboard pairing, server-side opaque sessions, 12-hour expiry, HttpOnly session cookie, separate CSRF cookie, CSRF-protected logout and persistent session revocation.
 
@@ -81,14 +81,21 @@ Google OAuth HTTP transport is provided by the workspace package [`@coinzilla/go
 ## Current delivery boundaries
 
 Implemented:
-- Independent workspace service, startup identity and graceful shutdown.
+- Independent workspace service, startup identity, readiness gating and ordered graceful shutdown.
+- Loopback-only pairing/session lifecycle, exact origin/Host/Fetch Metadata validation and CSRF protection on all mutation routes.
+- Owner-scoped account, OAuth transaction, draft and submission APIs backed by relational constraints.
+- Shared Google OAuth transport through `@coinzilla/google-services`, PKCE/state binding, encrypted refresh credentials, multi-account reconnect and revoke.
+- Strict HTTPS YouTube video parsing, individually assigned drafts and a single-comment YouTube Data API v3 adapter.
+- Explicit per-comment confirmation, durable idempotency, succeeded/failed/unknown outcomes, no automatic retry and interrupted-pending recovery.
+- Angular Dashboard YouTube Manager page with typed API integration, pairing, account lifecycle, draft lifecycle, confirmation and history. Domain rules/use cases remain framework-independent.
+- WAL-aware encrypted backup scheduling, retention, manual backup and verified restore commands.
 - Validated HTTP and SQLite configuration.
 - Persistent SQLite startup, application-owned migrations and readiness gating.
 - Single-installation identity, one-time pairing secret, persistent hashed sessions, expiry, revocation, strict local origin/host checks, Fetch Metadata and CSRF-protected logout.
 - AES-256-GCM credential envelopes, versioned deployment-managed key configuration, owner-bound refresh-token storage and startup key rotation.
 - Google OAuth authorization-code/PKCE, one-time state, offline refresh, identity lookup, multi-account metadata and explicit revoke/disconnect APIs.
 - Owner-scoped account, OAuth transaction, draft and submission schema with relational constraints.
-- Deterministic offline tests for schema, persistence, constraints, invalid database startup, cryptography, OAuth, draft/submission lifecycle and HTTP boundaries.
+- Deterministic offline unit, HTTP and end-to-end integration tests for schema, persistence, constraints, cryptography, OAuth, draft/submission lifecycle, backup/restore and Dashboard workflows.
 
 Not yet implemented:
 
@@ -109,11 +116,14 @@ Production-style start:
 pnpm --filter @coinzilla/youtube-manager start
 ```
 
-The default database file is created on first start. Ensure the data directory is writable and protected by deployment filesystem permissions. SQLite WAL requires local same-host storage; do not place the live database on NFS/SMB or use it for multi-host concurrent writers. Use the documented `@coinzilla/db` backup API rather than copying a live SQLite main file.
+The default database file is created on first start. Ensure the data and backup directories are writable and protected by deployment filesystem permissions. Configure a versioned credential key ring to enable Google OAuth and encrypted backups. SQLite WAL requires local same-host storage; do not place the live database on NFS/SMB or use it for multi-host concurrent writers. Use the documented `@coinzilla/db` backup API rather than copying a live SQLite main file.
 
 ## Verification
 
 ```sh
 pnpm --filter @coinzilla/youtube-manager test
 pnpm --filter @coinzilla/youtube-manager test:coverage
+pnpm --filter @coinzilla/dashboard test
+pnpm --filter @coinzilla/dashboard test:coverage
+pnpm --filter @coinzilla/dashboard build
 ```
