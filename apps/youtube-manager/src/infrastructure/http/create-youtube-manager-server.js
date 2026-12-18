@@ -102,7 +102,9 @@ function handleMethodNotAllowed({ request, response }) {
     request,
     response,
     statusCode: 405,
-    headers: { allow: ALLOWED_METHODS },
+    headers: {
+      allow: ALLOWED_METHODS,
+    },
     body: {
       error: {
         code: "METHOD_NOT_ALLOWED",
@@ -139,14 +141,26 @@ async function handleRequest({ request, response, isReady, resolveSession }) {
   }
   const { pathname } = parsedRequestUrl
   if (pathname === SESSION_PATH) {
-    await handleSessionRequest({ request, response, resolveSession })
+    await handleSessionRequest({
+      request,
+      response,
+      resolveSession,
+    })
     return
   }
   if (HEALTH_PATHS.has(pathname)) {
-    handleHealthRequest({ request, response, pathname, isReady })
+    handleHealthRequest({
+      request,
+      response,
+      pathname,
+      isReady,
+    })
     return
   }
-  handleNotFound({ request, response })
+  handleNotFound({
+    request,
+    response,
+  })
 }
 
 /**
@@ -165,7 +179,12 @@ export function createYoutubeManagerServer({ isReady = () => true, resolveSessio
   return Object.freeze({
     server: createServer((...requestArguments) => {
       const [request, response] = requestArguments
-      handleRequest({ request, response, isReady, resolveSession }).catch(() => {
+      handleRequest({
+        request,
+        response,
+        isReady,
+        resolveSession,
+      }).catch(() => {
         if (!response.headersSent) {
           sendJson({
             request,
