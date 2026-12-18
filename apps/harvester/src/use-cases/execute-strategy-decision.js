@@ -791,6 +791,20 @@ async function handleBrokerPlacementException({ context, candidate, error } = {}
   return toResult({ error })
 }
 
+function findDefiniteFilterRejection({ errors, outcome } = {}) {
+  if (outcome !== "REJECTED") return undefined
+  return errors.find((error) =>
+    error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
+    error?.outcomeUnknown !== true)
+}
+
+function hasConfirmedLprSellRejectionCleanup({ order, cleanup } = {}) {
+  const result = cleanup?.data ?? cleanup
+  return order?.side === "SELL" &&
+    result?.removed === true &&
+    result?.released === true
+}
+
 async function handleBrokerFailureResult({ context, candidate, brokerResult } = {}) {
   const { pendingOrder, purpose, ownership } = candidate
   const { errors, outcome } = classifyBrokerSubmissionFailure({
@@ -819,11 +833,10 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
     outcome,
     ...getOwnershipMetadata({ ownership }),
   })
-  const definiteFilterRejection = outcome === "REJECTED"
-    ? errors.find((error) =>
-      error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
-      error?.outcomeUnknown !== true)
-    : undefined
+  const definiteFilterRejection = findDefiniteFilterRejection({
+    errors,
+    outcome,
+  })
   if (definiteFilterRejection && typeof context.onOrderValidationFailure === "function") {
     const refreshResult = await context.onOrderValidationFailure({
       order: pendingOrder,
@@ -833,11 +846,10 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
       return refreshResult
     }
   }
-  const exactLprSellCleanupConfirmed = ownership?.strategyId === "legacy-position-reducer" &&
-    pendingOrder.side === "SELL" &&
-    failureHandlingResult?.removed === true &&
-    failureHandlingResult?.released === true
-  if (definiteFilterRejection && exactLprSellCleanupConfirmed) {
+  if (definiteFilterRejection && hasConfirmedLprSellRejectionCleanup({
+    order: pendingOrder,
+    cleanup: failureHandlingResult,
+  })) {
     return toResult({
       data: {
         submitted: false,
