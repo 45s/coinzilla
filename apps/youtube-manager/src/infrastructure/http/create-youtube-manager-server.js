@@ -1,6 +1,7 @@
 import { createServer } from "node:http"
 
 const HEALTH_PATHS = new Set(["/health/live", "/health/ready"])
+const SESSION_PATH = "/api/v1/session"
 const ALLOWED_METHODS = "GET, HEAD"
 
 function applyResponseHeaders(response) {
@@ -38,6 +39,46 @@ function handleHealthRequest({ request, response, pathname, isReady }) {
   })
 }
 
+function handleSessionRequest({ request, response, resolveSession }) {
+  let session
+  try {
+    session = resolveSession(request)
+  } catch {
+    sendJson({
+      request,
+      response,
+      statusCode: 503,
+      body: {
+        error: {
+          code: "SESSION_UNAVAILABLE",
+          message: "Authentication is temporarily unavailable.",
+        },
+      },
+    })
+    return
+  }
+  if (!session || typeof session.ownerId !== "string" || session.ownerId.trim() === "") {
+    sendJson({
+      request,
+      response,
+      statusCode: 401,
+      body: {
+        error: {
+          code: "UNAUTHENTICATED",
+          message: "Authentication is required.",
+        },
+      },
+    })
+    return
+  }
+  sendJson({
+    request,
+    response,
+    statusCode: 200,
+    body: { authenticated: true },
+  })
+}
+
 function handleNotFound({
     request,
     response,
@@ -70,7 +111,7 @@ function handleMethodNotAllowed({ request, response }) {
   })
 }
 
-function handleRequest({ request, response, isReady }) {
+function handleRequest({ request, response, isReady, resolveSession }) {
   const { method } = request
   const methodAllowed = method === "GET" || method === "HEAD"
   if (!methodAllowed) {
@@ -99,6 +140,14 @@ function handleRequest({ request, response, isReady }) {
     return
   }
   const { pathname } = parsedRequestUrl
+  if (pathname === SESSION_PATH) {
+    handleSessionRequest({
+      request,
+      response,
+      resolveSession,
+    })
+    return
+  }
   if (HEALTH_PATHS.has(pathname)) {
     handleHealthRequest({
       request,
@@ -117,12 +166,15 @@ function handleRequest({ request, response, isReady }) {
 /**
  * Create the isolated YouTube Manager HTTP server.
  *
- * @param {{ isReady?: () => boolean }} [options]
+ * @param {{ isReady?: () => boolean, resolveSession?: (request: import("node:http").IncomingMessage) => { ownerId: string } | null }} [options]
  * @returns {{ server: import("node:http").Server }}
  */
-export function createYoutubeManagerServer({ isReady = () => true } = {}) {
+export function createYoutubeManagerServer({ isReady = () => true, resolveSession = () => null } = {}) {
   if (typeof isReady !== "function") {
     throw new TypeError("isReady must be a function.")
+  }
+  if (typeof resolveSession !== "function") {
+    throw new TypeError("resolveSession must be a function.")
   }
   return Object.freeze({
     server: createServer((...args) => {
@@ -131,6 +183,7 @@ export function createYoutubeManagerServer({ isReady = () => true } = {}) {
         request,
         response,
         isReady,
+        resolveSession,
       })
     }),
   })
