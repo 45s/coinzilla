@@ -271,9 +271,12 @@ test("returns a participant-specific timeout blocker and aborts its safety signa
     return true
   }, "A participant that never settles must not leave the shared shutdown promise pending indefinitely.")
 
-  assert.equal(waitStarted, true, "The coordinator must start the participant safety operation before applying its deadline.")
-  assert.equal(observedSignal.aborted, true, "The participant's cancellation signal must be aborted when its deadline expires.")
-  assert.equal(coordinator.isSafeToShutdown(), false, "A timed-out participant must never be considered safe.")
+  assert.equal(waitStarted,
+    true, "The coordinator must start the participant safety operation before applying its deadline.")
+  assert.equal(observedSignal.aborted,
+    true, "The participant's cancellation signal must be aborted when its deadline expires.")
+  assert.equal(coordinator.isSafeToShutdown(),
+    false, "A timed-out participant must never be considered safe.")
 })
 
 function createUncooperativeParticipantHarness() {
@@ -333,7 +336,9 @@ function createUncooperativeParticipantHarness() {
 }
 
 test("does not overlap a retry with a timed-out participant operation that ignores abort", async () => {
-  const { coordinator, state, releaseFirstWait } = createUncooperativeParticipantHarness()
+  const { coordinator,
+    state,
+    releaseFirstWait } = createUncooperativeParticipantHarness()
 
   await assert.rejects(
     coordinator.waitUntilSafe(),
@@ -548,7 +553,8 @@ test("emits correlated DEBUG records for strategy participant safety proof", asy
     "PARTICIPANT_WAIT_STARTED",
     "PARTICIPANT_WAIT_COMPLETED",
   ])
-  assert.ok(records.every(({ shutdownCorrelationId, strategyId }) =>
+  assert.ok(records.every(({ shutdownCorrelationId,
+    strategyId }) =>
     shutdownCorrelationId === "shutdown-debug-session" && strategyId === "CONSERVATIVE"))
   assert.equal(records[0].timeoutMs, 750)
   assert.equal(records[1].status, "SAFE")
@@ -582,8 +588,10 @@ test("records late settlement after a strategy participant safety deadline", asy
   await Promise.resolve()
   await Promise.resolve()
 
-  assert.ok(records.some(({ diagnosticEvent, status }) =>
+  assert.ok(records.some(({ diagnosticEvent,
+    status }) =>
     diagnosticEvent === "PARTICIPANT_WAIT_TIMED_OUT" && status === "TIMED_OUT"))
-  assert.ok(records.some(({ diagnosticEvent, status }) =>
+  assert.ok(records.some(({ diagnosticEvent,
+    status }) =>
     diagnosticEvent === "PARTICIPANT_PENDING_OPERATION_SETTLED" && status === "SETTLED"))
 })
