@@ -540,3 +540,41 @@ nodeTest("pauses only the rejected LPR market when the definite filter refresh f
   assert.equal(pauses[0].error, refreshError)
   assert.equal(latches.length, 0)
 })
+
+
+nodeTest("latches durable LPR STOP when the market pause fails after filter refresh failure", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshError = new Error("Exchange filter refresh failed")
+  const pauseError = new Error("Durable market pause failed")
+  const latches = []
+  fixture.context.refreshMarketMetadata = async () => ({
+    ok: false,
+    errors: [refreshError],
+  })
+  fixture.context.pause = async () => {
+    throw pauseError
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async (input) => {
+      latches.push(input)
+      return { ok: true }
+    },
+  })
+
+  const result = await handleValidationFailure({
+    order: {
+      market: { symbol: "ADAUSDT" },
+      type: "LIMIT_MAKER",
+    },
+    error: Object.assign(
+      new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+      { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+    ),
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(latches.length, 1)
+  assert.equal(latches[0].error, pauseError)
+  assert.equal(latches[0].reason, "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED")
+})
