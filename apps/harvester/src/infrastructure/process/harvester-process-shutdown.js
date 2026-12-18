@@ -812,13 +812,7 @@ async function runProcessLockReleaseStep({
   setTimeoutFn,
   clearTimeoutFn,
 }) {
-  writeShutdownFallbackDiagnostic({
-    diagnosticEvent: "STEP_STARTED",
-    phase: "PROCESS_LOCK_RELEASE",
-    status: "STARTED",
-    shutdownCorrelationId,
-  })
-  const completed = await runRequiredShutdownStep({
+  return runRequiredShutdownStep({
     shutdownState,
     shutdownCorrelationId,
     key: "process-lock-release",
@@ -827,17 +821,10 @@ async function runProcessLockReleaseStep({
     timeoutMs: cleanupTimeoutMs,
     fallbackMessage: "Harvester process lock release failed",
     logger: undefined,
+    fallbackDiagnostics: writeShutdownFallbackDiagnostic,
     setTimeoutFn,
     clearTimeoutFn,
-    fallbackDiagnostics: writeShutdownFallbackDiagnostic,
     onFailure: (error) => {
-      writeShutdownFallbackDiagnostic({
-        diagnosticEvent: "STEP_FAILED",
-        phase: "PROCESS_LOCK_RELEASE",
-        status: "FAILED",
-        error,
-        shutdownCorrelationId,
-      })
       try {
         const failureCode = typeof error.code === "string" ? error.code : error.name
         process.stderr.write(`Harvester shutdown incomplete; process lock release failed (${failureCode}).\\n`)
@@ -846,15 +833,6 @@ async function runProcessLockReleaseStep({
       }
     },
   })
-  if (completed) {
-    writeShutdownFallbackDiagnostic({
-      diagnosticEvent: "STEP_COMPLETED",
-      phase: "PROCESS_LOCK_RELEASE",
-      status: "COMPLETED",
-      shutdownCorrelationId,
-    })
-  }
-  return completed
 }
 
 async function runPostStopResourcesCleanup(dependencies) {
