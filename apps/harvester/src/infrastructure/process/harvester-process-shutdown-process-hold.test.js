@@ -138,57 +138,65 @@ test("does not report process shutdown complete before shared cleanup and proces
   }
 })
 
+function createHoldReleaseRetryDependencies(calls, errors) {
+  let clearAttempts = 0
+  return {
+    getClearAttempts: () => clearAttempts,
+    dependencies: {
+      setIntervalFn: () => ({ processHold: true }),
+      clearIntervalFn: () => {
+        clearAttempts += 1
+        if (clearAttempts === 1) {
+          throw new Error("process hold clear failed")
+        }
+        calls.push("process-hold-cleared")
+      },
+      runtime: {
+        stop: async () => ({
+          ok: true,
+          status: "STOPPED",
+          data: { durableProcessStopAcknowledged: true },
+        }),
+      },
+      eventPublisher: {
+        publish: () => ({ ok: true }),
+      },
+      eventBus: {
+        flush: async () => ({ ok: true }),
+      },
+      processLock: {
+        release: async () => {
+          calls.push("process-lock-release")
+          return {
+            ok: true,
+            released: true,
+          }
+        },
+      },
+      closeObservability: async () => [],
+      closeLogger: async () => ({ ok: true }),
+      logger: {
+        system: () => {},
+        error: (record) => errors.push(record),
+      },
+      logTelegramNotificationSummary: () => {},
+    },
+  }
+}
+
 test("retries process-hold release when clearing the timer fails after the process lock is released", async () => {
   const calls = []
   const errors = []
   const previousExitCode = process.exitCode
-  let clearAttempts = 0
   process.exitCode = 0
-  const handler = createRuntimeShutdownHandlerWithProcessHold({
-    setIntervalFn: () => ({ processHold: true }),
-    clearIntervalFn: () => {
-      clearAttempts += 1
-      if (clearAttempts === 1) {
-        throw new Error("process hold clear failed")
-      }
-      calls.push("process-hold-cleared")
-    },
-    runtime: {
-      stop: async () => ({
-        ok: true,
-        status: "STOPPED",
-        data: { durableProcessStopAcknowledged: true },
-      }),
-    },
-    eventPublisher: {
-      publish: () => ({ ok: true }),
-    },
-    eventBus: {
-      flush: async () => ({ ok: true }),
-    },
-    processLock: {
-      release: async () => {
-        calls.push("process-lock-release")
-        return {
-          ok: true,
-          released: true,
-        }
-      },
-    },
-    closeObservability: async () => [],
-    closeLogger: async () => ({ ok: true }),
-    logger: {
-      system: () => {},
-      error: (record) => errors.push(record),
-    },
-    logTelegramNotificationSummary: () => {},
-  })
+  const retry = createHoldReleaseRetryDependencies(calls, errors)
+  const handler = createRuntimeShutdownHandlerWithProcessHold(retry.dependencies)
 
   try {
     await handler("SIGTERM")
     assert.equal(process.exitCode, 1,
       "A process-hold release failure must leave shutdown unsuccessful even after the process lock was released.")
-    assert.equal(clearAttempts, 1,
+    assert.equal(retry.getClearAttempts(), 1,
       "The first shutdown attempt must try to clear its referenced process hold.")
     assert.deepEqual(calls, ["process-lock-release"],
       "The process lock must be released before the process hold is cleared.")
@@ -196,7 +204,7 @@ test("retries process-hold release when clearing the timer fails after the proce
       "A failed hold release after lock release must not falsely claim that the process lock remains held.")
 
     await handler("SIGTERM")
-    assert.equal(clearAttempts, 2,
+    assert.equal(retry.getClearAttempts(), 2,
       "A later shutdown retry must retry clearing the process hold after the earlier clear operation failed.")
     assert.deepEqual(calls, ["process-lock-release", "process-hold-cleared"],
       "A successful retry must not repeat completed cleanup or process-lock release.")
@@ -206,7 +214,6 @@ test("retries process-hold release when clearing the timer fails after the proce
     process.exitCode = previousExitCode
   }
 })
-
 test("restores a pre-existing nonzero process exit code after an incomplete shutdown is retried successfully", async () => {
   const previousExitCode = process.exitCode
   let stopAttempts = 0
