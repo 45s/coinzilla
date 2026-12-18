@@ -183,6 +183,30 @@ function logShutdownDebug({ logger,
   }
 }
 
+function emitShutdownStepDiagnostic({ logger, fallbackDiagnostics, shutdownCorrelationId, diagnosticEvent, phase, status, startedAt, timeoutMs, pendingOperation, error } = {}) {
+  if (typeof logger?.debug === "function") {
+    logShutdownDebug({
+      logger,
+      shutdownCorrelationId,
+      diagnosticEvent,
+      phase,
+      status,
+      startedAt,
+      timeoutMs,
+      pendingOperation,
+      error,
+    })
+    return
+  }
+  fallbackDiagnostics?.({
+    diagnosticEvent,
+    phase,
+    status,
+    error,
+    shutdownCorrelationId,
+  })
+}
+
 async function runShutdownStep({
   state,
   shutdownCorrelationId,
@@ -242,8 +266,9 @@ async function runShutdownStep({
         timeoutMs,
       pendingOperation: true,
       error: outcome.error })
-    trackedPromise.then((settlement) => logShutdownDebug({
+    trackedPromise.then((settlement) => emitShutdownStepDiagnostic({
       logger,
+      fallbackDiagnostics,
       shutdownCorrelationId,
       diagnosticEvent: "STEP_PENDING_OPERATION_SETTLED",
       phase,
@@ -464,6 +489,7 @@ async function runRuntimeStopStep({
     setTimeoutFn,
     clearTimeoutFn,
     logger,
+    fallbackDiagnostics,
   })
   if (!result.ok) {
     logShutdownFailure({
@@ -604,6 +630,7 @@ async function runRequiredShutdownStep({
   setTimeoutFn,
   clearTimeoutFn,
   onFailure,
+  fallbackDiagnostics,
 }) {
   const result = await runShutdownStep({
     state: shutdownState,
@@ -780,6 +807,7 @@ async function runProcessLockReleaseStep({
     logger: undefined,
     setTimeoutFn,
     clearTimeoutFn,
+    fallbackDiagnostics: writeShutdownFallbackDiagnostic,
     onFailure: (error) => {
       writeShutdownFallbackDiagnostic({
         diagnosticEvent: "STEP_FAILED",
