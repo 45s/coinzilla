@@ -432,7 +432,6 @@ async function waitForParticipantWithDeadline({
       now,
     })
   }
-  const startedAt = now()
   const participantController = new AbortController()
   const timeoutState = { error: null }
   const abortState = { reason: null }
@@ -679,8 +678,6 @@ function createBeginShutdownHandler({ participants, state, now } = {}) {
       activeParticipantWaits: state.activeParticipantWaits,
       shutdownRequestedAt: state.shutdownRequestedAt,
       now,
-      logger,
-      shutdownCorrelationId,
     })
     state.beginPromise = operation.promise
     state.beginCompleted = operation.completed
