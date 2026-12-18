@@ -510,18 +510,18 @@ test("validates the pre-launch trading-history API component selection", () => {
   )
 })
 
-test("validates the master recovery component selection", () => {
+test("validates the explicit recovery Operation Store component selection", () => {
   const config = createAppConfig()
-  config.components = { recovery: { enabled: false } }
-  assert.equal(validateAppConfig(config), config, "The master recovery component must accept an explicit disabled setting.")
+  config.components = { recoveryOperationStore: { enabled: false } }
+  assert.equal(validateAppConfig(config), config, "The ADR-0001 recovery Operation Store must accept an explicit disabled setting.")
 
-  config.components.recovery.enabled = "false"
+  config.components.recoveryOperationStore.enabled = "false"
   assert.throws(
     () => validateAppConfig(config),
     (error) => error instanceof ConfigValidationError &&
-      error.path === "components.recovery.enabled" &&
+      error.path === "components.recoveryOperationStore.enabled" &&
       error.expected === "a boolean",
-    "The master recovery component must reject string booleans.",
+    "The recovery Operation Store component must reject string booleans.",
   )
 })
 
