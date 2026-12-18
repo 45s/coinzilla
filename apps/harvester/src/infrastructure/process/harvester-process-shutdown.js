@@ -1056,7 +1056,8 @@ function createShutdownProcessHoldController({ dependencies } = {}) {
     releaseAfterSuccessfulShutdown })
 }
 
-function logProcessShutdownDiagnostic(dependencies, options = {}) {
+function logProcessShutdownDiagnostic(...args) {
+  const [dependencies, options = {}] = args
   logShutdownDebug({
     logger: dependencies?.logger,
     shutdownCorrelationId: dependencies?.runtimeSessionId,
