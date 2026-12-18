@@ -28,6 +28,9 @@ function summarizeDiagnosticBlocker(blocker) {
 }
 
 function summarizeDiagnosticOrder(order) {
+  if (!order || typeof order !== "object") {
+    return summarizeDiagnosticText(order)
+  }
   return {
     ...(order.clientOrderId === undefined ? {} : {
       clientOrderId: summarizeDiagnosticText(order.clientOrderId, 100),
