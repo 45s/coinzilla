@@ -310,6 +310,15 @@ export class YouTubeManagerComponent {
     return !this.latestSubmission(draft.id) && (draft.status === 'draft' || draft.status === 'ready');
   }
 
+  accountLabelForId(accountId: string): string {
+    const account = this.accounts().find((entry) => entry.id === accountId);
+    return account ? this.accountLabel(account) : 'Assigned account';
+  }
+
+  statusLabel(status: string): string {
+    return status.replaceAll('_', ' ').toUpperCase();
+  }
+
   accountLabel(account: YouTubeAccount): string {
     return account.email ?? account.displayName ?? account.id;
   }
