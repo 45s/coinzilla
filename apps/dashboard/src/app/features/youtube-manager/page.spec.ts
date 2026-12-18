@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { YouTubeManagerApi } from './api';
 import { YouTubeManagerComponent } from './page';
-import type { CommentDraft, YouTubeAccount } from './contracts';
+import type { CommentDraft, CommentSubmission, YouTubeAccount } from './contracts';
 
 const account: YouTubeAccount = {
   id: 'account-1',
@@ -15,6 +15,19 @@ const account: YouTubeAccount = {
   createdAt: '2026-12-18T00:00:00.000Z',
   updatedAt: '2026-12-18T00:00:00.000Z',
   disconnectedAt: null,
+};
+
+const unknownSubmission: CommentSubmission = {
+  id: 'submission-1',
+  draftId: 'draft-1',
+  accountId: 'account-1',
+  submissionKey: '00000000-0000-4000-8000-000000000001',
+  attemptNumber: 1,
+  status: 'unknown',
+  youtubeCommentId: null,
+  errorCode: 'youtube_network_outcome_unknown',
+  createdAt: '2026-12-18T00:00:00.000Z',
+  completedAt: '2026-12-18T00:00:01.000Z',
 };
 
 const draft: CommentDraft = {
@@ -43,20 +56,7 @@ describe('YouTubeManagerComponent', () => {
       listAccounts: vi.fn().mockResolvedValue({ accounts: [account] }),
       listDrafts: vi.fn().mockResolvedValue({ drafts: [draft] }),
       listSubmissions: vi.fn().mockResolvedValue({ submissions: [] }),
-      submitDraft: vi.fn().mockResolvedValue({
-        submission: {
-          id: 'submission-1',
-          draftId: 'draft-1',
-          accountId: 'account-1',
-          submissionKey: '00000000-0000-4000-8000-000000000001',
-          attemptNumber: 1,
-          status: 'unknown',
-          youtubeCommentId: null,
-          errorCode: 'youtube_network_outcome_unknown',
-          createdAt: '2026-12-18T00:00:00.000Z',
-          completedAt: '2026-12-18T00:00:01.000Z',
-        },
-      }),
+      submitDraft: vi.fn().mockResolvedValue({ submission: unknownSubmission }),
     };
     await TestBed.configureTestingModule({
       imports: [YouTubeManagerComponent],
@@ -91,6 +91,7 @@ describe('YouTubeManagerComponent', () => {
     await fixture.componentInstance.submitComment(draft);
     expect(api.submitDraft).not.toHaveBeenCalled();
 
+    api.listSubmissions.mockResolvedValue({ submissions: [unknownSubmission] });
     await fixture.componentInstance.submitComment(draft);
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(randomUUID).toHaveBeenCalledTimes(1);

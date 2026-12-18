@@ -77,7 +77,7 @@ describe("YouTube Manager use cases", () => {
     const useCases = createYouTubeManagerUseCases(api)
     await useCases.pair("  pairing-code-that-is-at-least-32-characters  ")
     expect(api.pair).toHaveBeenCalledWith("pairing-code-that-is-at-least-32-characters")
-    await expect(useCases.pair("short")).rejects.toThrow(/one-time pairing code/)
+    expect(() => useCases.pair("short")).toThrow(/one-time pairing code/)
     await expect(useCases.beginGoogleAuthorization()).resolves.toContain("https://accounts.google.com/")
     vi.mocked(api.beginGoogleAuthorization).mockResolvedValue({ authorizationUrl: "https://evil.example/" })
     await expect(useCases.beginGoogleAuthorization()).rejects.toThrow(/invalid Google authorization URL/)
@@ -93,13 +93,13 @@ describe("YouTube Manager use cases", () => {
       videoUrl: "https://youtu.be/abcdefghijk",
       body: "comment",
     })
-    await expect(useCases.createDraft({ ...input, accountId: "other" }, [account])).rejects.toThrow(/connected YouTube account/)
+    expect(() => useCases.createDraft({ ...input, accountId: "other" }, [account])).toThrow(/connected YouTube account/)
     await useCases.updateDraft(draft, input, [account], [])
-    await expect(useCases.updateDraft(draft, input, [account], [succeeded])).rejects.toThrow(/can no longer be edited/)
+    expect(() => useCases.updateDraft(draft, input, [account], [succeeded])).toThrow(/can no longer be edited/)
     await useCases.prepareDraft({ ...draft, status: "draft" }, [account])
-    await expect(useCases.prepareDraft(draft, [account])).rejects.toThrow(/Only a draft/)
+    expect(() => useCases.prepareDraft(draft, [account])).toThrow(/Only a draft/)
     await useCases.cancelDraft({ ...draft, status: "draft" }, [])
-    await expect(useCases.cancelDraft(draft, [succeeded])).rejects.toThrow(/can no longer be cancelled/)
+    expect(() => useCases.cancelDraft(draft, [succeeded])).toThrow(/can no longer be cancelled/)
   })
 
   it("requires a new explicit confirmation for each eligible submission", async () => {
@@ -114,9 +114,9 @@ describe("YouTube Manager use cases", () => {
     }
     await useCases.submitDraft(input)
     expect(api.submitDraft).toHaveBeenCalledWith("draft-1", "confirmation-key-0002")
-    await expect(useCases.submitDraft({ ...input, confirmed: false })).rejects.toThrow(/explicit confirmation/)
-    await expect(useCases.submitDraft({ ...input, submissionKey: "" })).rejects.toThrow(/unique confirmation key/)
-    await expect(useCases.submitDraft({ ...input, submissions: [succeeded] })).rejects.toThrow(/not eligible/)
+    expect(() => useCases.submitDraft({ ...input, confirmed: false })).toThrow(/explicit confirmation/)
+    expect(() => useCases.submitDraft({ ...input, submissionKey: "" })).toThrow(/unique confirmation key/)
+    expect(() => useCases.submitDraft({ ...input, submissions: [succeeded] })).toThrow(/not eligible/)
     expect(api.submitDraft).toHaveBeenCalledOnce()
   })
 
