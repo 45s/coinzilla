@@ -775,3 +775,51 @@ nodeTest("rejects LPR submission composition without the injected order-submitte
     "Shared bootstrap must fail closed when the public LPR order-submitter factory is absent.",
   )
 })
+
+
+nodeTest("skips LPR submission composition when no LPR markets are configured", () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  fixture.context.dependencies.legacyPositionReducerPairs = {}
+
+  createConservativeEngineSubmissionContext({
+    context: fixture.context,
+    isPostOnlyOrderCrossing: () => false,
+    latchLegacyPositionReducerSubmissionFailure: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+  })
+
+  assert.equal(fixture.context.submitLegacyPositionReducerOrder, undefined,
+    "The LPR submitter must not be composed when the strategy has no configured markets.")
+})
+
+nodeTest("uses the Conservative market configuration when LPR-specific pairs are absent", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  fixture.context.dependencies.legacyPositionReducerPairs = undefined
+  const refreshCalls = []
+  fixture.context.refreshMarketMetadata = async (input) => {
+    refreshCalls.push(input)
+    return { ok: true }
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async () => ({ ok: true }),
+  })
+
+  await handleValidationFailure({
+    order: {
+      market: { symbol: "ADAUSDT" },
+      side: "SELL",
+      type: "LIMIT_MAKER",
+    },
+    error: Object.assign(
+      new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+      { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+    ),
+  })
+
+  assert.equal(refreshCalls.length, 1)
+  assert.equal(refreshCalls[0].pairConfig, fixture.context.pairs.ADAUSDT,
+    "Filter refresh must fall back to the Conservative market configuration.")
+})
