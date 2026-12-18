@@ -359,6 +359,14 @@ The trace follows the LPR decision and order lifecycle: runtime snapshot and eli
 
 These records are observational only. The diagnostic boundary emits bounded, allowlisted fields and exact decimal strings; it excludes credentials, signatures, raw broker/portfolio/result objects, and free-form error messages. Missing loggers, sanitization failures, and logger transport errors must not affect strategy evaluation, order submission, accounting, reconciliation, or STOP behavior. Disable the flag after the investigation.
 
+## Legacy Position Reducer order diagnostics
+
+Set `DEBUG_LPR_SELL_ORDER=enabled` to emit opt-in `LPR_ORDER_TRACE` warning records to the Harvester terminal. The value is resolved once at the Harvester bootstrap boundary; unset, empty, `true`, or any other value keeps these traces disabled. Ordinary operational warnings are not filtered by this switch.
+
+The trace follows the LPR decision and order lifecycle: runtime snapshot and eligibility gates, BUY/SELL policy inputs and outputs, authorization, order intent and reservation, durable submission, broker request/acknowledgement or unknown outcome, BUY-fill repricing and SELL cancellation/reconciliation, order events, and STOP resolution. Use the stable message suffix (for example, `runtime.snapshot`, `sell_decision.output`, `broker.place_order.request`, or `repricing.sell_cancel_reconcile.result`) to locate the stage.
+
+These records are observational only. The diagnostic boundary emits bounded, allowlisted fields and exact decimal strings; it excludes credentials, signatures, raw broker/portfolio/result objects, and free-form error messages. Missing loggers, sanitization failures, and logger transport errors must not affect strategy evaluation, order submission, accounting, reconciliation, or STOP behavior. Disable the flag after the investigation.
+
 ## Telegram Command Center interaction diagnostics
 
 Inbound Telegram interactions use the existing Harvester logger through a structured diagnostic boundary. Every update is correlated by `telegram:<update_id>`; redelivered updates retain the same correlation ID. The interaction record identifies message versus callback, command/action, market symbol when relevant, application query/use-case, stage, and duration where applicable.
