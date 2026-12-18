@@ -953,9 +953,9 @@ function createOwnershipRecordingExecutor({ observed, setBrokerOrder } = {}) {
   })
 }
 
-function createLprSellBrokerTraceExecutor({ warnings, placeOrder, onSubmissionFailure } = {}) {
+function createLprSellBrokerTraceExecutor({ warnings, placeOrder, onSubmissionFailure, debugLprSellOrder = false } = {}) {
   return makeExecuteStrategyDecision({
-    debugLprSellOrder: process.env.DEBUG_LPR_SELL_ORDER === "enabled",
+    debugLprSellOrder,
     logger: {
       warn: (event) => warnings.push(event),
     },
@@ -1031,7 +1031,7 @@ test("logs the complete LPR SELL broker request and acknowledgement lifecycle", 
   }
   process.env.DEBUG_LPR_SELL_ORDER = "enabled"
   try {
-    const execute = createLprSellBrokerTraceExecutor({ warnings })
+    const execute = createLprSellBrokerTraceExecutor({ warnings, debugLprSellOrder: true })
     const result = await execute({
       decision: createLprSellTraceDecision({ ownership }),
       marketMetadata,
@@ -1063,6 +1063,7 @@ test("logs LPR SELL broker exceptions and durable UNKNOWN outcomes", async () =>
   try {
     const execute = createLprSellBrokerTraceExecutor({
       warnings,
+      debugLprSellOrder: true,
       placeOrder: async () => {
         throw new Error("simulated broker transport failure")
       },
