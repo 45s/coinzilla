@@ -1,6 +1,31 @@
 export const DEFAULT_STRATEGY_SHUTDOWN_TIMEOUT_MS = 120_000
 const MAX_STRATEGY_SHUTDOWN_SAFETY_PROOF_ATTEMPTS = 2
 
+function logStrategyShutdownDiagnostic({ logger, shutdownCorrelationId, diagnosticEvent, participant, status, startedAt, timeoutMs, error, safetySnapshot } = {}) {
+  try {
+    logger?.debug?.({
+      message: "Harvester strategy shutdown participant diagnostic",
+      diagnosticArea: "HARVESTER_STRATEGY_SHUTDOWN",
+      diagnosticEvent,
+      shutdownCorrelationId,
+      strategyId: participant?.strategyId ?? error?.strategyId ?? "UNKNOWN_STRATEGY",
+      status,
+      ...(startedAt === undefined ? {} : { startedAt, elapsedMs: Math.max(0, Date.now() - startedAt) }),
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+      ...(error ? {
+        failureCode: error.code ?? null,
+        failureName: error.name ?? "Error",
+        failureStatus: error.status ?? null,
+        pendingOperation: error.pendingOperation === true,
+        ...(Number.isFinite(error.elapsedMs) ? { operationElapsedMs: error.elapsedMs } : {}),
+      } : {}),
+      ...(safetySnapshot === undefined ? {} : { safetySnapshot }),
+    })
+  } catch {
+    // Participant diagnostics must never affect safety proof or shutdown.
+  }
+}
+
 function getParticipantSnapshot(participant) {
   if (typeof participant.getSafetySnapshot !== "function") {
     return undefined
@@ -391,7 +416,11 @@ async function waitForParticipantWithDeadline({
   clearTimeoutFn,
   activeParticipantWaits,
   now,
+  logger,
+  shutdownCorrelationId,
 } = {}) {
+  const startedAt = now()
+  logStrategyShutdownDiagnostic({ logger, shutdownCorrelationId, diagnosticEvent: "PARTICIPANT_WAIT_STARTED", participant, status: "STARTED", startedAt, timeoutMs })
   if (signal?.aborted) {
     throw signal.reason ?? new Error("Strategy shutdown safety was aborted")
   }
@@ -423,7 +452,7 @@ async function waitForParticipantWithDeadline({
     abortState,
   })
   try {
-    return await waitForParticipantSafetyProof({
+    const result = await waitForParticipantSafetyProof({
       participant,
       participantController,
       activeParticipantWaits,
@@ -434,6 +463,26 @@ async function waitForParticipantWithDeadline({
       timeoutState,
       abortState,
     })
+    logStrategyShutdownDiagnostic({ logger, shutdownCorrelationId, diagnosticEvent: "PARTICIPANT_WAIT_COMPLETED", participant, status: "SAFE", startedAt, timeoutMs, safetySnapshot: getParticipantSnapshot(participant) })
+    return result
+  } catch (error) {
+    const timedOut = error?.status === "TIMED_OUT" || error?.code === "STRATEGY_SHUTDOWN_PARTICIPANT_TIMED_OUT"
+    logStrategyShutdownDiagnostic({ logger, shutdownCorrelationId, diagnosticEvent: timedOut ? "PARTICIPANT_WAIT_TIMED_OUT" : "PARTICIPANT_WAIT_FAILED", participant, status: error?.status ?? "FAILED", startedAt, timeoutMs, error, safetySnapshot: getParticipantSnapshot(participant) })
+    const pending = activeParticipantWaits.get(participant.strategyId)
+    if (pending?.operationPromise) {
+      pending.operationPromise.then((outcome) => logStrategyShutdownDiagnostic({
+        logger,
+        shutdownCorrelationId,
+        diagnosticEvent: "PARTICIPANT_PENDING_OPERATION_SETTLED",
+        participant,
+        status: outcome.status === "fulfilled" ? "SETTLED" : "REJECTED",
+        startedAt: pending.startedAt,
+        timeoutMs: pending.timeoutMs,
+        error: outcome.status === "rejected" ? outcome.reason : undefined,
+        safetySnapshot: getParticipantSnapshot(participant),
+      }))
+    }
+    throw error
   } finally {
     if (timeout.timeoutHandle !== undefined) {
       clearTimeoutFn(timeout.timeoutHandle)
@@ -461,6 +510,8 @@ async function waitForStrategyShutdownParticipants({
   activeParticipantWaits,
   shutdownRequestedAt,
   now,
+  logger,
+  shutdownCorrelationId,
 } = {}) {
   const results = await Promise.allSettled(participants.map((participant) =>
     waitForParticipantWithDeadline({
@@ -471,6 +522,8 @@ async function waitForStrategyShutdownParticipants({
       clearTimeoutFn,
       activeParticipantWaits,
       now,
+      logger,
+      shutdownCorrelationId,
     })))
   const strategyBlockers = [...results.entries()].flatMap(([index, result]) => {
     if (result.status === "fulfilled") {
@@ -626,6 +679,8 @@ function createBeginShutdownHandler({ participants, state, now } = {}) {
       activeParticipantWaits: state.activeParticipantWaits,
       shutdownRequestedAt: state.shutdownRequestedAt,
       now,
+      logger,
+      shutdownCorrelationId,
     })
     state.beginPromise = operation.promise
     state.beginCompleted = operation.completed
@@ -660,7 +715,7 @@ function resolveParticipantWaitTimeout({ configuredTimeoutMs, requestedTimeoutMs
   return Math.min(configuredTimeoutMs, requestedTimeoutMs)
 }
 
-function createWaitUntilSafeHandler({ participants, state, timeoutMs, setTimeoutFn, clearTimeoutFn, now, beginShutdown } = {}) {
+function createWaitUntilSafeHandler({ participants, state, timeoutMs, setTimeoutFn, clearTimeoutFn, now, beginShutdown, logger, shutdownCorrelationId } = {}) {
   return async ({ signal, timeoutMs: requestedTimeoutMs } = {}) => {
     const effectiveTimeoutMs = resolveParticipantWaitTimeout({
       configuredTimeoutMs: timeoutMs,
@@ -726,6 +781,8 @@ export function createStrategyShutdownCoordinator({
   now = Date.now,
   setTimeoutFn = setTimeout,
   clearTimeoutFn = clearTimeout,
+  logger,
+  shutdownCorrelationId,
 } = {}) {
   validateStrategyShutdownCoordinator({
     participants,
@@ -753,6 +810,8 @@ export function createStrategyShutdownCoordinator({
       clearTimeoutFn,
       now,
       beginShutdown,
+      logger,
+      shutdownCorrelationId,
     }),
     isSafeToShutdown: createSafetyPredicate({
       participants,
