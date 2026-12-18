@@ -138,7 +138,7 @@ test("does not report process shutdown complete before shared cleanup and proces
   }
 })
 
-function createHoldReleaseRetryDependencies(calls, errors) {
+function createHoldReleaseRetryDependencies({ calls, errors }) {
   let clearAttempts = 0
   return {
     getClearAttempts: () => clearAttempts,
@@ -189,7 +189,7 @@ test("retries process-hold release when clearing the timer fails after the proce
   const errors = []
   const previousExitCode = process.exitCode
   process.exitCode = 0
-  const retry = createHoldReleaseRetryDependencies(calls, errors)
+  const retry = createHoldReleaseRetryDependencies({ calls, errors })
   const handler = createRuntimeShutdownHandlerWithProcessHold(retry.dependencies)
 
   try {
