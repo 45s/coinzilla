@@ -256,7 +256,7 @@ export class YouTubeManagerComponent {
   }
 
   async cancelDraft(draft: CommentDraft): Promise<void> {
-    const confirmed = this.document.defaultView?.confirm('Cancel this draft? No YouTube comment will be submitted.');
+    const confirmed = this.platform.confirm('Cancel this draft? No YouTube comment will be submitted.');
     if (!confirmed) return;
     this.saving.set(true);
     this.errorMessage.set(null);
@@ -273,7 +273,7 @@ export class YouTubeManagerComponent {
 
   async submitComment(draft: CommentDraft): Promise<void> {
     const account = this.accounts().find((entry) => entry.id === draft.accountId);
-    const confirmed = this.document.defaultView?.confirm(
+    const confirmed = this.platform.confirm(
       `Submit this one comment to video ${draft.videoId} using ${account?.email ?? account?.displayName ?? 'the assigned account'}?\n\n${draft.body}\n\nThis action posts a real public YouTube comment and cannot be automatically undone.`,
     );
     if (!confirmed) return;

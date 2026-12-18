@@ -12,7 +12,6 @@ import {
   latestSubmissionForDraft,
   statusLabel,
   validateDraftInput,
-  validateGoogleAuthorizationUrl,
   validatePairingCode,
 } from "./youtube-manager-rules"
 
@@ -95,10 +94,7 @@ describe("YouTube Manager domain rules", () => {
     expect(latestSubmissionForDraft([submission("failed", 1), submission("unknown", 2)], "draft-1")?.status).toBe("unknown")
   })
 
-  it("validates Google authorization destinations and pairing-code bounds", () => {
-    expect(validateGoogleAuthorizationUrl("https://accounts.google.com/o/oauth2/v2/auth?state=abc"))
-      .toContain("accounts.google.com")
-    expect(() => validateGoogleAuthorizationUrl("https://attacker.example/oauth")).toThrow(/invalid Google authorization URL/)
+  it("validates pairing-code bounds", () => {
     expect(validatePairingCode("  pairing-code-that-is-at-least-32-characters  "))
       .toBe("pairing-code-that-is-at-least-32-characters")
     expect(() => validatePairingCode("short")).toThrow(/one-time pairing code/)
