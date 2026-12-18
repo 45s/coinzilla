@@ -829,16 +829,16 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
     })
     return durableOutcome
   }
-  let failureHandlingResult
-  try {
-    failureHandlingResult = await context.onSubmissionFailure({
+  const failureHandlingResult = await Promise.resolve()
+    .then(() => context.onSubmissionFailure({
       order: pendingOrder,
       errors,
       outcome,
       ...getOwnershipMetadata({ ownership }),
-    })
-  } catch (failureHandlingError) {
-    return toResult({ error: failureHandlingError })
+    }))
+    .catch((failureHandlingError) => toResult({ error: failureHandlingError }))
+  if (failureHandlingResult?.ok === false) {
+    return failureHandlingResult
   }
   const definiteFilterRejection = findDefiniteFilterRejection({
     errors,
