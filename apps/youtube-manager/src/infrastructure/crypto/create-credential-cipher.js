@@ -4,12 +4,13 @@ const ALGORITHM = "aes-256-gcm"
 const NONCE_LENGTH = 12
 const AUTH_TAG_LENGTH = 16
 
-function normalizeKey(value, version) {
-  const key = Buffer.isBuffer(value)
-    ? Buffer.from(value)
-    : typeof value === "string"
-      ? Buffer.from(value, "base64url")
-      : null
+function normalizeKey({ value, version }) {
+  let key = null
+  if (Buffer.isBuffer(value)) {
+    key = Buffer.from(value)
+  } else if (typeof value === "string") {
+    key = Buffer.from(value, "base64url")
+  }
   if (!key || key.length !== 32) {
     throw new TypeError(`Encryption key version "${version}" must contain exactly 32 bytes.`)
   }
@@ -38,14 +39,14 @@ export function createCredentialCipher({ keys, activeKeyVersion }) {
     throw new TypeError("An active credential encryption key version is required.")
   }
   const normalizedKeys = new Map(
-    Object.entries(keys).map(([version, key]) => [version, normalizeKey(key, version)]),
+    Object.entries(keys).map(([version, key]) => [version, normalizeKey({ value: key, version })]),
   )
   if (!normalizedKeys.has(activeKeyVersion)) {
     throw new TypeError("The active credential encryption key version is not configured.")
   }
 
   return Object.freeze({
-    encrypt(plaintext, { associatedData }) {
+    encrypt({ plaintext, associatedData }) {
       if (typeof plaintext !== "string" || plaintext.length === 0) {
         throw new TypeError("Credential plaintext must be a non-empty string.")
       }
@@ -62,7 +63,7 @@ export function createCredentialCipher({ keys, activeKeyVersion }) {
       })
     },
 
-    decrypt(envelope, { associatedData }) {
+    decrypt({ envelope, associatedData }) {
       if (!envelope || typeof envelope !== "object") {
         throw new TypeError("A credential encryption envelope is required.")
       }
