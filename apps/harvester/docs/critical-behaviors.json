@@ -88,7 +88,6 @@
         "src/strategies/legacy-position-reducer/use-cases/sell-cycle-reservations.js",
         "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
         "src/use-cases/execute-strategy-decision.js",
-        "src/use-cases/submission-failure-handling.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.js"
       ],
       "integrationRequired": true,
