@@ -29,6 +29,7 @@ test("accepts explicitly configured listener and database settings", () => {
     databaseTimeout: 12_000,
     pairingCode: null,
     dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
+    credentialKeyRing: null,
   }, "The validated configuration must preserve explicit deployment listener and SQLite values.")
 })
 
