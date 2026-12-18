@@ -16,6 +16,7 @@ function createFakes(overrides = {}) {
       stateTransactions.delete(state)
       return transaction ?? null
     },
+    ...overrides.oauthTransactions,
   }
   const googleOAuth = {
     createAuthorizationUrl: (input) => "https://accounts.google.com/authorize?state=" + input.state,
