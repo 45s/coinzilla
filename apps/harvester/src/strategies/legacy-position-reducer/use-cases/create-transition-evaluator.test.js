@@ -851,7 +851,10 @@ test("traces transition validation errors without changing the returned failure"
       getSnapshot: async () => snapshot,
       logger: { warn: (event) => warnings.push(event) },
       debugLprSellOrder: true,
-      submitOrder: async () => ({ ok: true, data: { submitted: true } }),
+      submitOrder: async () => ({
+        ok: true,
+        data: { submitted: true },
+      }),
     })
     const result = await evaluate({
       marketPrice,
