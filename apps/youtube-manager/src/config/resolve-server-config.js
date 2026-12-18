@@ -85,6 +85,42 @@ function resolveCredentialKeyRing(env) {
   })
 }
 
+function resolveGoogleOAuthConfig({ env, port, credentialKeyRing }) {
+  const clientId = env.YOUTUBE_MANAGER_GOOGLE_CLIENT_ID
+  const clientSecret = env.YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET
+  const configuredRedirectUri = env.YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI
+  const configured = [clientId, clientSecret, configuredRedirectUri].some((value) => value !== undefined)
+  if (!configured) return null
+  if (typeof clientId !== "string" || clientId.trim() === ""
+    || typeof clientSecret !== "string" || clientSecret.trim() === ""
+    || (configuredRedirectUri !== undefined && typeof configuredRedirectUri !== "string")) {
+    throw new TypeError("Google OAuth client ID, client secret and redirect URI configuration must be valid.")
+  }
+  if (!credentialKeyRing) {
+    throw new TypeError("Google OAuth requires a deployment-managed credential encryption key ring.")
+  }
+  if (port === 0) throw new TypeError("Google OAuth requires a fixed listener port.")
+  const redirectUri = configuredRedirectUri ?? `http://localhost:${port}/api/v1/oauth/callback`
+  let parsed
+  try {
+    parsed = new URL(redirectUri)
+  } catch {
+    throw new TypeError("YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI must be a valid local callback URL.")
+  }
+  if (redirectUri !== parsed.href
+    || parsed.protocol !== "http:"
+    || !["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname)
+    || parsed.port !== String(port)
+    || parsed.pathname !== "/api/v1/oauth/callback"
+    || parsed.search !== ""
+    || parsed.hash !== ""
+    || parsed.username !== ""
+    || parsed.password !== "") {
+    throw new TypeError("YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI must be the exact loopback callback URL on the configured service port.")
+  }
+  return Object.freeze({ clientId, clientSecret, redirectUri })
+}
+
 function resolveDashboardOrigins(env) {
   const rawOrigins = env.YOUTUBE_MANAGER_DASHBOARD_ORIGINS
   const origins = rawOrigins === undefined
@@ -116,19 +152,23 @@ function resolveDashboardOrigins(env) {
  * Resolve the YouTube Manager listener and persistence configuration.
  *
  * @param {{ env?: Record<string, unknown> }} [options]
- * @returns {{ host: string, port: number, databaseFilename: string, databaseTimeout: number, pairingCode: string | null, dashboardOrigins: string[], credentialKeyRing: { keys: Record<string, string>, activeKeyVersion: string } | null }}
+ * @returns {{ host: string, port: number, databaseFilename: string, databaseTimeout: number, pairingCode: string | null, dashboardOrigins: string[], credentialKeyRing: { keys: Record<string, string>, activeKeyVersion: string } | null, googleOAuth: { clientId: string, clientSecret: string, redirectUri: string } | null }}
  */
 export function resolveServerConfig({ env = {} } = {}) {
   if (env === null || typeof env !== "object" || Array.isArray(env)) {
     throw new TypeError("env must be an object.")
   }
+  const host = resolveHost(env)
+  const port = resolvePort(env)
+  const credentialKeyRing = resolveCredentialKeyRing(env)
   return Object.freeze({
-    host: resolveHost(env),
-    port: resolvePort(env),
+    host,
+    port,
     databaseFilename: resolveDatabaseFilename(env),
     databaseTimeout: resolveDatabaseTimeout(env),
     pairingCode: resolvePairingCode(env),
     dashboardOrigins: resolveDashboardOrigins(env),
-    credentialKeyRing: resolveCredentialKeyRing(env),
+    credentialKeyRing,
+    googleOAuth: resolveGoogleOAuthConfig({ env, port, credentialKeyRing }),
   })
 }
