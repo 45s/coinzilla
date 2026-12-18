@@ -12,9 +12,12 @@ function resolveChildExitCode({ code, signal } = {}) {
 }
 
 function shouldOverrideShutdownExitCode({ code, exitCode, shutdownSignal } = {}) {
-  const expectedSignalExitCode = shutdownSignal === "SIGINT"
-    ? 130
-    : shutdownSignal === "SIGTERM" ? 143 : null
+  let expectedSignalExitCode = null
+  if (shutdownSignal === "SIGINT") {
+    expectedSignalExitCode = 130
+  } else if (shutdownSignal === "SIGTERM") {
+    expectedSignalExitCode = 143
+  }
   const childReportedFailure = code !== null && code !== undefined && code !== 0
   const childTerminatedUnexpectedly = shutdownSignal &&
     exitCode !== 0 && exitCode !== expectedSignalExitCode
