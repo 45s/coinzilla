@@ -192,3 +192,49 @@ test("emits a correlated DEBUG diagnostic for each phase transition without repl
   assert.equal(debug.timeoutMs, 5000)
   assert.equal(debug.pendingOperation, true)
 })
+
+
+test("isolates failures from every shutdown diagnostic transport", () => {
+  const phaseLogger = createPhaseLogger({
+    logger: {
+      debug() {
+        throw new Error("debug transport unavailable")
+      },
+      system() {
+        throw new Error("system transport unavailable")
+      },
+      warn() {
+        throw new Error("warning transport unavailable")
+      },
+      error() {
+        throw new Error("error transport unavailable")
+      },
+    },
+    now: () => 30,
+    shutdownRequestedAt: 10,
+    shutdownCorrelationId: "shutdown-transport-failure-session",
+  })
+
+  assert.doesNotThrow(() => phaseLogger({ phase: "RUNTIME_STOP", status: "STARTED" }))
+  assert.doesNotThrow(() => phaseLogger({ phase: "RUNTIME_STOP", status: "PENDING" }))
+  assert.doesNotThrow(() => phaseLogger({ phase: "RUNTIME_STOP", status: "FAILED" }))
+})
+
+test("does not let a failed lifecycle ERROR transport replace the original shutdown outcome", () => {
+  assert.doesNotThrow(() => logShutdownStep({
+    logger: {
+      debug() {
+        throw new Error("debug transport unavailable")
+      },
+      error() {
+        throw new Error("error transport unavailable")
+      },
+    },
+    now: () => 40,
+    shutdownRequestedAt: 10,
+    shutdownCorrelationId: "shutdown-step-transport-failure-session",
+    step: "FLUSH_JOURNAL",
+    status: "FAILED",
+    error: new Error("journal flush failed"),
+  }))
+})
