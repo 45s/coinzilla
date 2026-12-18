@@ -5,7 +5,14 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { acquireHarvesterProcessLock } from "../process-lock/acquire-harvester-process-lock.js"
-import { createRuntimeShutdownHandler } from "./harvester-process-shutdown.js"
+import { createRuntimeShutdownHandler as createRuntimeShutdownHandlerWithProcessHold } from "./harvester-process-shutdown.js"
+
+const createRuntimeShutdownHandler = (dependencies = {}) =>
+  createRuntimeShutdownHandlerWithProcessHold({
+    setIntervalFn: () => null,
+    clearIntervalFn: () => {},
+    ...dependencies,
+  })
 
 function createShutdownChildSource({ lockModuleUrl, shutdownModuleUrl } = {}) {
   return `
@@ -221,6 +228,16 @@ function startShutdownChild({ directory, source, journalDirectory } = {}) {
   return {
     child,
     closed,
+    waitForOutput: (marker) => new Promise((resolve) => {
+      const check = () => {
+        if (stdout.includes(marker)) {
+          child.stdout.off("data", check)
+          resolve(stdout)
+        }
+      }
+      child.stdout.on("data", check)
+      check()
+    }),
     getOutput: () => ({
       stdout,
       stderr,
@@ -365,7 +382,9 @@ function createDurabilityFailureChildSource({
     const handler = createRuntimeShutdownHandler({
       runtime: { stop },
       logger: { error: () => {} },
-      eventPublisher: { publish: () => ({ ok: true }) },
+      eventPublisher: {
+        publish: () => ({ ok: true }),
+      },
       eventBus: { flush: async () => ({ ok: true }) },
       journalService: { close: async () => ({ ok: true }) },
       processLock: lock,
@@ -455,20 +474,20 @@ test("retains the real process lock when durable PROCESS_STOPPED acknowledgement
     shutdownModuleUrl: new URL("./harvester-process-shutdown.js", import.meta.url).href,
     stopModuleUrl: new URL("../../bootstrap/create-harvester-stop.js", import.meta.url).href,
   })
-  const { child, closed, getOutput } = startShutdownChild({
+  const { child, closed, waitForOutput } = startShutdownChild({
     directory,
     source,
   })
 
   try {
-    const exit = await closed
-    const output = getOutput()
-    assert.equal(exit.code, 1, `A failed durable process-stop acknowledgement must fail the child; stderr: ${output.stderr}`)
-    assert.equal(exit.signal, null, "The child must exit naturally after the failed shutdown attempt.")
-    assert.equal(output.stdout.trim(), "SHUTDOWN_ATTEMPT_RETURNED", "The outer shutdown handler must return without claiming cleanup.")
-    assert.ok(!output.stdout.includes("UNSAFE_CLEANUP_CALLED"), "Cleanup must not run when durable PROCESS_STOPPED is unconfirmed.")
+    const output = await waitForOutput("SHUTDOWN_ATTEMPT_RETURNED")
+    assert.equal(child.exitCode, null, "The child must remain alive after unproven shutdown instead of exiting with the process lock retained.")
+    assert.ok(!output.includes("UNSAFE_CLEANUP_CALLED"), "Cleanup must not run when durable PROCESS_STOPPED is unconfirmed.")
     const retainedLock = await readFile(lockPath, "utf8")
-    assert.ok(retainedLock.length > 0, "The real process-lock file must remain present after unproven shutdown.")
+    assert.ok(retainedLock.length > 0, "The real process-lock file must remain present while shutdown is unproven.")
+    child.kill("SIGKILL")
+    const exit = await closed
+    assert.equal(exit.signal, "SIGKILL", "The test must terminate the intentionally retained child after verifying the safety hold.")
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
       child.kill("SIGKILL")

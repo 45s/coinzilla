@@ -251,3 +251,23 @@ test("allows a later shutdown attempt after an earlier strategy-safety failure",
     "Operator control must stop exactly once, after the successful safety attempt.",
   )
 })
+
+
+test("labels runtime-stop completion separately from full process shutdown", async () => {
+  const calls = []
+  const records = []
+  const dependencies = createStopDependencies({ calls })
+  dependencies.logger.system = (record) => records.push(record)
+
+  await createHarvesterStop(dependencies)()
+
+  assert.equal(
+    records.some((record) => record.shutdownPhase === "SHUTDOWN_COMPLETED"),
+    false,
+    "The runtime stop boundary must not claim that process-owned cleanup and lock release have completed.",
+  )
+  assert.ok(
+    records.some((record) => record.shutdownPhase === "RUNTIME_STOP_COMPLETED"),
+    "The runtime must publish its own completion boundary distinctly from process shutdown.",
+  )
+})
