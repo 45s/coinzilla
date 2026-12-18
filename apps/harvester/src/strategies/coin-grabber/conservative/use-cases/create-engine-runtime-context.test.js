@@ -756,3 +756,22 @@ nodeTest("does not apply LPR SELL filter refresh to a definite BUY rejection", a
   assert.equal(latches.length, 0,
     "The durable submission-failure callback owns STOP for BUY; this SELL-only refresh handler must not latch a duplicate fact.")
 })
+
+
+nodeTest("rejects LPR submission composition without the injected order-submitter factory", () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  fixture.context.dependencies.createLegacyPositionReducerOrderSubmitter = undefined
+
+  assert.throws(
+    () => createConservativeEngineSubmissionContext({
+      context: fixture.context,
+      isPostOnlyOrderCrossing: () => false,
+      latchLegacyPositionReducerSubmissionFailure: async () => ({
+        ok: true,
+        data: { durable: true },
+      }),
+    }),
+    /must inject the public Legacy Position Reducer order-submitter factory/,
+    "Shared bootstrap must fail closed when the public LPR order-submitter factory is absent.",
+  )
+})
