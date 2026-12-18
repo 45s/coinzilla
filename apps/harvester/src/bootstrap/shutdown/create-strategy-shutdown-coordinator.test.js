@@ -524,3 +524,64 @@ test("preserves an unknown safety snapshot when a participant snapshot provider 
     "A failing snapshot provider must remain visible as UNKNOWN without hiding the strategy blocker.",
   )
 })
+
+
+test("emits correlated DEBUG records for strategy participant safety proof", async () => {
+  const records = []
+  const coordinator = createStrategyShutdownCoordinator({
+    shutdownCorrelationId: "shutdown-debug-session",
+    logger: { debug: (record) => records.push(record) },
+    timeoutMs: 750,
+    participants: [{
+      strategyId: "CONSERVATIVE",
+      beginShutdown() {},
+      waitUntilSafe: async () => ({ ok: true }),
+      isSafeToShutdown: () => true,
+      getSafetySnapshot: () => ({ status: "SAFE", markets: [] }),
+    }],
+  })
+
+  await coordinator.waitUntilSafe()
+
+  assert.deepEqual(records.map(({ diagnosticEvent }) => diagnosticEvent), [
+    "PARTICIPANT_WAIT_STARTED",
+    "PARTICIPANT_WAIT_COMPLETED",
+  ])
+  assert.ok(records.every(({ shutdownCorrelationId, strategyId }) =>
+    shutdownCorrelationId === "shutdown-debug-session" && strategyId === "CONSERVATIVE"))
+  assert.equal(records[0].timeoutMs, 750)
+  assert.equal(records[1].status, "SAFE")
+})
+
+test("records late settlement after a strategy participant safety deadline", async () => {
+  const records = []
+  const pendingSafety = deferred()
+  const coordinator = createStrategyShutdownCoordinator({
+    shutdownCorrelationId: "shutdown-timeout-session",
+    logger: { debug: (record) => records.push(record) },
+    timeoutMs: 25,
+    setTimeoutFn: (callback) => {
+      queueMicrotask(callback)
+      return "participant-timeout"
+    },
+    clearTimeoutFn: () => {},
+    participants: [{
+      strategyId: "CONSERVATIVE",
+      beginShutdown() {},
+      waitUntilSafe: () => pendingSafety.promise,
+      isSafeToShutdown: () => false,
+      getSafetySnapshot: () => ({ status: "PENDING", markets: [] }),
+    }],
+  })
+
+  await assert.rejects(coordinator.waitUntilSafe(), (error) =>
+    error.shutdownDiagnostics.strategyBlockers[0].status === "TIMED_OUT")
+  pendingSafety.resolve({ ok: true })
+  await Promise.resolve()
+  await Promise.resolve()
+
+  assert.ok(records.some(({ diagnosticEvent, status }) =>
+    diagnosticEvent === "PARTICIPANT_WAIT_TIMED_OUT" && status === "TIMED_OUT"))
+  assert.ok(records.some(({ diagnosticEvent, status }) =>
+    diagnosticEvent === "PARTICIPANT_PENDING_OPERATION_SETTLED" && status === "SETTLED"))
+})
