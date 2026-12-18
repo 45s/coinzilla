@@ -2544,7 +2544,16 @@ function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertion
       source: "createLegacyPositionReducerOrderSubmitter",
     },
   ]
-  if (output.submissionRejected) {
+  if (output.submissionRecovery) {
+    steps.push({
+      id: "definite-rejection-recovery-1",
+      kind: "order-lifecycle",
+      label: "Release the exact never-accepted SELL reservation and retry only with a fresh client order ID",
+      outputs: output.submissionRecovery,
+      source: "createLegacyPositionReducerOrderSubmitter → createLegacyPositionReducerAccountingWorkflow",
+    })
+  }
+  if (output.submissionRejected && !output.submissionRecovery) {
     steps.push(createRuntimeScenarioStopTraceStep({ output }))
   }
   if (output.terminalSell?.orderStatus) {
