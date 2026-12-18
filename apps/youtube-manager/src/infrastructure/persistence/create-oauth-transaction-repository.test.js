@@ -26,6 +26,7 @@ test("stores only hashed OAuth state and encrypted PKCE verifier, then consumes 
     const created = await repository.create({
       ownerId: "local-owner",
       redirectUri: "http://localhost:4300/api/v1/oauth/callback",
+      dashboardOrigin: "http://127.0.0.1:4200",
     })
     assert.equal(created.state.length, 43)
     assert.equal(created.codeChallenge.length, 43)
@@ -38,6 +39,7 @@ test("stores only hashed OAuth state and encrypted PKCE verifier, then consumes 
     const consumed = await repository.consume({ state: created.state })
     assert.equal(consumed.ownerId, "local-owner")
     assert.equal(consumed.redirectUri, "http://localhost:4300/api/v1/oauth/callback")
+    assert.equal(consumed.dashboardOrigin, "http://127.0.0.1:4200")
     assert.equal(consumed.codeVerifier.length, 43)
     assert.equal(await repository.consume({ state: created.state }), null)
   })
@@ -50,6 +52,7 @@ test("rejects unknown, malformed and expired OAuth state", async () => {
     const created = await repository.create({
       ownerId: "local-owner",
       redirectUri: "http://localhost:4300/api/v1/oauth/callback",
+      dashboardOrigin: "http://127.0.0.1:4200",
     })
     database.prepare("UPDATE oauth_transactions SET expires_at = ? WHERE state_hash = ?")
       .run("2000-01-01T00:00:00.000Z", (await import("node:crypto")).createHash("sha256").update(created.state).digest("base64url"))
@@ -67,6 +70,7 @@ test("rejects incomplete ownership context and keeps verifier encryption owner-b
     const created = await repository.create({
       ownerId: "owner-a",
       redirectUri: "http://localhost:4300/api/v1/oauth/callback",
+      dashboardOrigin: "http://127.0.0.1:4200",
     })
     const row = database.prepare("SELECT * FROM oauth_transactions").get()
     const cipher = createCipher()
