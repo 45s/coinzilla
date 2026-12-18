@@ -68,6 +68,10 @@ export function createGoogleAccountUseCases({
       return accounts.list({ ownerId })
     },
 
+    markAccountReauthorizationRequired({ ownerId, accountId }) {
+      return accounts.markReauthorizationRequired({ ownerId, accountId })
+    },
+
     async getAccessToken({ ownerId, accountId }) {
       const refreshToken = accounts.getRefreshToken({ ownerId, accountId })
       if (!refreshToken) {
