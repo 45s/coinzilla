@@ -5392,6 +5392,31 @@
           "kind": "failure"
         }
       ]
+    },
+    {
+      "id": "LPR_ORDER_DIAGNOSTICS",
+      "title": "Opt-in, bounded and sanitized Legacy Position Reducer order lifecycle diagnostics",
+      "sourceModules": [
+        "src/domain/orders/sanitize-order-diagnostic.js"
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "DEBUG_LPR_SELL_ORDER is resolved at the Harvester bootstrap boundary; diagnostics remain disabled unless the value is exactly enabled.",
+        "LPR diagnostics are observational only and retain bounded allowlisted facts; credentials, raw broker payloads and free-form error messages are excluded.",
+        "Missing loggers or diagnostic transport failures never alter strategy evaluation, order submission, accounting or reconciliation outcomes."
+      ],
+      "tests": [
+        {
+          "path": "src/domain/orders/sanitize-order-diagnostic.test.js",
+          "name": "retains bounded decision, market and fill summaries",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/orders/sanitize-order-diagnostic.test.js",
+          "name": "bounds diagnostic arrays and rejects free-form reason text",
+          "kind": "failure"
+        }
+      ]
     }
   ],
   "coverageBaseline": {
@@ -9095,6 +9120,15 @@
     },
     {
       "path": "src/use-cases/synchronize-account-history/helpers/validate-input.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/domain/orders/sanitize-order-diagnostic.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

@@ -343,7 +343,12 @@
       "src/persistence/infrastructure/close-harvester-persistence.test.js",
       "src/ledger/infrastructure/ledger-execution-repository.mongodb.integration.test.js",
       "src/strategies/legacy-position-reducer/domain/legacy-accounting-state.test.js",
-      "src/strategies/legacy-position-reducer/index.test.js"
+      "src/strategies/legacy-position-reducer/index.test.js",
+      "src/application/logging/create-lpr-order-trace-logger.test.js",
+      "src/application/logging/emit-safe-order-diagnostic.test.js",
+      "src/domain/orders/sanitize-order-diagnostic.test.js",
+      "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js",
+      "src/shared/bootstrap/create-harvester-trading-engine.test.js"
     ]
   },
   "scripts": {

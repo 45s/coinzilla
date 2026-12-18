@@ -291,6 +291,7 @@ function createConservativeEngineSubmissionContext({
   })
   context.submit = makeExecuteStrategyDecision({
     broker: dependencies.broker,
+    debugLprSellOrder: dependencies.debugLprSellOrder === true,
     onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
     onDurableSubmissionOutcome: dependencies.onOperationalStateSubmissionOutcome,
     requireDurableSubmission: dependencies.requireOperationalStateSubmissionDurability,
