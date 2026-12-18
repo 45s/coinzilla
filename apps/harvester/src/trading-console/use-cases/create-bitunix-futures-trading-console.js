@@ -12,12 +12,83 @@ class BitunixFuturesTradingConsoleOperationError extends SystemCustomError {
 
 const SYMBOL_PATTERN = /^[A-Z0-9]{2,30}$/
 const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED"])
+const RECONCILIATION_PAGE_SIZE = 100
+const MAX_RECONCILIATION_PAGES = 100
 const REQUIRED_RECONCILIATION_READS = Object.freeze([
   ["balances", (broker) => broker.getBalances({ marginCoin: "USDT" })],
-  ["positions", (broker, symbol) => broker.getFuturesPositions({ symbol })],
-  ["orders", (broker, symbol) => broker.getFuturesPendingOrders({ symbol })],
-  ["tpSlOrders", (broker, symbol) => broker.getFuturesPendingTpSlOrders({ symbol })],
+  ["positions", (broker) => broker.getFuturesPositions()],
+  ["orders", readAllPendingOrders],
+  ["tpSlOrders", readAllPendingTpSlOrders],
 ])
+
+function failedRead(message) {
+  return {
+    ok: false,
+    errors: [new Error(message)],
+  }
+}
+
+async function readAllPendingOrders(broker) {
+  const orders = []
+  let expectedTotal
+  let skip = 0
+  for (let page = 0; page < MAX_RECONCILIATION_PAGES; page += 1) {
+    const result = await broker.getFuturesPendingOrders({
+      limit: RECONCILIATION_PAGE_SIZE,
+      skip,
+    })
+    if (result?.ok !== true) {
+      return result
+    }
+    const pageData = result.data
+    if (!Array.isArray(pageData?.orders)
+      || !Number.isSafeInteger(pageData.total)
+      || pageData.total < 0
+      || pageData.orders.length > RECONCILIATION_PAGE_SIZE) {
+      return failedRead("Bitunix Futures pending-order reconciliation returned an invalid page.")
+    }
+    if (expectedTotal === undefined) {
+      expectedTotal = pageData.total
+    } else if (pageData.total !== expectedTotal) {
+      return failedRead("Bitunix Futures pending-order count changed during account reconciliation.")
+    }
+    orders.push(...pageData.orders)
+    if (orders.length > expectedTotal) {
+      return failedRead("Bitunix Futures pending-order pages exceeded the reported account total.")
+    }
+    if (orders.length === expectedTotal) {
+      return { ok: true, data: orders }
+    }
+    if (pageData.orders.length === 0) {
+      return failedRead("Bitunix Futures pending-order pages ended before the reported account total.")
+    }
+    skip += pageData.orders.length
+  }
+  return failedRead("Bitunix Futures pending-order reconciliation exceeded its bounded page limit.")
+}
+
+async function readAllPendingTpSlOrders(broker) {
+  const orders = []
+  let skip = 0
+  for (let page = 0; page < MAX_RECONCILIATION_PAGES; page += 1) {
+    const result = await broker.getFuturesPendingTpSlOrders({
+      limit: RECONCILIATION_PAGE_SIZE,
+      skip,
+    })
+    if (result?.ok !== true) {
+      return result
+    }
+    if (!Array.isArray(result.data) || result.data.length > RECONCILIATION_PAGE_SIZE) {
+      return failedRead("Bitunix Futures pending TP/SL reconciliation returned an invalid page.")
+    }
+    orders.push(...result.data)
+    if (result.data.length < RECONCILIATION_PAGE_SIZE) {
+      return { ok: true, data: orders }
+    }
+    skip += result.data.length
+  }
+  return failedRead("Bitunix Futures pending TP/SL reconciliation exceeded its bounded page limit.")
+}
 
 function safeMessage(value) {
   return String(value ?? "Bitunix Futures operation failed").replace(
@@ -133,10 +204,10 @@ function createPrivateSession({
   }
 }
 
-async function reconcileBrokerResources({ broker, symbol }) {
+async function reconcileBrokerResources({ broker }) {
   const results = {}
   for (const [name, read] of REQUIRED_RECONCILIATION_READS) {
-    const result = await read(broker, symbol)
+    const result = await read(broker)
     results[name] = result
     if (result?.ok !== true) {
       throw resultError({
@@ -236,13 +307,7 @@ function createReconciliation({ broker, state, ensurePrivateSession }) {
       if (state.selectedSymbol !== selectedSymbol) {
         state.orderMutationState = "RECONCILIATION_REQUIRED"
       }
-      await reconcileBrokerResources({ broker, symbol: selectedSymbol })
-      if (state.unresolvedOrderSymbol && state.unresolvedOrderSymbol !== selectedSymbol) {
-        await reconcileBrokerResources({
-          broker,
-          symbol: state.unresolvedOrderSymbol,
-        })
-      }
+      await reconcileBrokerResources({ broker })
       state.selectedSymbol = selectedSymbol
       const orderResolution = await resolveUnresolvedOrder({
         broker,
@@ -278,7 +343,7 @@ function createReconciliation({ broker, state, ensurePrivateSession }) {
   }
 
   return {
-    reconcile: ({ symbol } = {}) => reconcileBrokerResources({ broker, symbol }),
+    reconcile: () => reconcileBrokerResources({ broker }),
     reconcilePrivateSession,
   }
 }
@@ -396,7 +461,7 @@ function createWorkspaceReader({
       ["prices", () => broker.getPrices({ symbol: selectedSymbol })],
       ...REQUIRED_RECONCILIATION_READS.map(([name, read]) => [
         name,
-        () => read(broker, selectedSymbol),
+        () => read(broker),
       ]),
       ["tradingSettings", () => broker.getFuturesTradingSettings({ symbols: [selectedSymbol] })],
     ]
