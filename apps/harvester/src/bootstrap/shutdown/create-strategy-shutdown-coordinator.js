@@ -9,7 +9,9 @@ function createStrategyShutdownDiagnosticRecord({
   startedAt,
   timeoutMs,
   error,
-  safetySnapshot, now = Date.now } = {}) {
+  safetySnapshot,
+  now = Date.now,
+} = {}) {
   return {
       message: "Harvester strategy shutdown participant diagnostic",
       diagnosticArea: "HARVESTER_STRATEGY_SHUTDOWN",
@@ -588,6 +590,8 @@ function logParticipantWaitStarted({ participant, startedAt, timeoutMs, now, log
   })
 }
 
+// Keep the deadline, cancellation, and pending-operation cleanup in one auditable boundary.
+// eslint-disable-next-line max-lines-per-function
 async function waitForParticipantWithDeadline(options = {}) {
   const {
     participant,
