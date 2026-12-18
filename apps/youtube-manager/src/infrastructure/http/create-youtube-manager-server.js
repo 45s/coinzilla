@@ -38,7 +38,7 @@ function sendError({ request, response, statusCode, code, message, headers }) {
   sendJson({ request, response, statusCode, headers, body: { error: { code, message } } })
 }
 
-function sendRedirect(response, location) {
+function sendRedirect({ response, location }) {
   response.setHeader("cache-control", "no-store")
   response.setHeader("referrer-policy", "no-referrer")
   response.setHeader("location", location)
@@ -46,7 +46,7 @@ function sendRedirect(response, location) {
   response.end()
 }
 
-function corsHeaders(origin, allowedOrigins) {
+function corsHeaders({ origin, allowedOrigins }) {
   if (!allowedOrigins.includes(origin)) return {}
   return {
     "access-control-allow-origin": origin,
@@ -76,7 +76,7 @@ function handleHealthRequest({ request, response, pathname, isReady }) {
   })
 }
 
-function readCookie(request, name) {
+function readCookie({ request, name }) {
   const cookieHeader = request.headers.cookie
   if (typeof cookieHeader !== "string") return null
   for (const entry of cookieHeader.split(";")) {
@@ -95,14 +95,14 @@ function hash(value) {
   return createHash("sha256").update(value, "utf8").digest()
 }
 
-function constantTimeStringsMatch(left, right) {
+function constantTimeStringsMatch({ left, right }) {
   if (typeof left !== "string" || typeof right !== "string") return false
   const leftBytes = Buffer.from(left, "utf8")
   const rightBytes = Buffer.from(right, "utf8")
   return leftBytes.length === rightBytes.length && timingSafeEqual(leftBytes, rightBytes)
 }
 
-function constantTimeHashMatches(value, expectedHash) {
+function constantTimeHashMatches({ value, expectedHash }) {
   if (typeof value !== "string" || typeof expectedHash !== "string") return false
   const actual = hash(value)
   const expected = Buffer.from(expectedHash, "base64url")
@@ -131,7 +131,7 @@ async function resolveAuthenticatedSession({ request, response, resolveSession, 
       statusCode: 503,
       code: "SESSION_UNAVAILABLE",
       message: "Authentication is temporarily unavailable.",
-      headers: corsHeaders(origin, allowedOrigins),
+      headers: corsHeaders({ origin, allowedOrigins }),
     })
     return null
   }
@@ -142,14 +142,14 @@ async function resolveAuthenticatedSession({ request, response, resolveSession, 
       statusCode: 401,
       code: "UNAUTHENTICATED",
       message: "Authentication is required.",
-      headers: corsHeaders(origin, allowedOrigins),
+      headers: corsHeaders({ origin, allowedOrigins }),
     })
     return null
   }
   return session
 }
 
-function isAllowedOrigin(origin, allowedOrigins) {
+function isAllowedOrigin({ origin, allowedOrigins }) {
   if (typeof origin !== "string" || !allowedOrigins.includes(origin)) return false
   try {
     const url = new URL(origin)
@@ -187,7 +187,7 @@ function hasValidLocalHost({ request, server }) {
 function hasValidLocalRequestContext({ request, server, allowedOrigins }) {
   const origin = request.headers.origin
   const fetchSite = request.headers["sec-fetch-site"]
-  if (!isAllowedOrigin(origin, allowedOrigins)) return false
+  if (!isAllowedOrigin({ origin, allowedOrigins })) return false
   if (fetchSite !== "same-site" && fetchSite !== "same-origin") return false
   if (!hasValidLocalHost({ request, server })) return false
   try {
@@ -198,12 +198,12 @@ function hasValidLocalRequestContext({ request, server, allowedOrigins }) {
 }
 
 function hasValidCsrfToken({ request, session }) {
-  const csrfCookie = readCookie(request, CSRF_COOKIE)
+  const csrfCookie = readCookie({ request, name: CSRF_COOKIE })
   const csrfHeader = request.headers["x-csrf-token"]
   return request.headers.origin !== undefined
     && typeof csrfHeader === "string"
-    && constantTimeStringsMatch(csrfCookie, csrfHeader)
-    && constantTimeHashMatches(csrfHeader, session.csrfHash)
+    && constantTimeStringsMatch({ left: csrfCookie, right: csrfHeader })
+    && constantTimeHashMatches({ value: csrfHeader, expectedHash: session.csrfHash })
 }
 
 function sendPreflight({ request, response, server, allowedOrigins }) {
@@ -228,11 +228,11 @@ function sendPreflight({ request, response, server, allowedOrigins }) {
     return
   }
   applyResponseHeaders(response)
-  response.writeHead(204, corsHeaders(origin, allowedOrigins))
+  response.writeHead(204, corsHeaders({ origin, allowedOrigins }))
   response.end()
 }
 
-async function readJsonBody(request, maxBytes = MAX_PAIRING_BODY_BYTES) {
+async function readJsonBody({ request, maxBytes = MAX_PAIRING_BODY_BYTES }) {
   const chunks = []
   let size = 0
   for await (const chunk of request) {
@@ -260,132 +260,108 @@ async function readJsonBody(request, maxBytes = MAX_PAIRING_BODY_BYTES) {
   }
 }
 
-async function handlePairingRequest({ request, response, server, pairSession, allowedOrigins }) {
-  if (!hasValidLocalRequestContext({ request, server, allowedOrigins })) {
-    sendError({
-      request,
-      response,
-      statusCode: 403,
-      code: "ORIGIN_REJECTED",
-      message: "The request origin is not allowed.",
-    })
-    return
-  }
+async function readPairingBody({ request, response, allowedOrigins }) {
+  const headers = corsHeaders({ origin: request.headers.origin, allowedOrigins })
   if (request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
-    sendError({
-      request,
-      response,
-      statusCode: 415,
-      code: "UNSUPPORTED_MEDIA_TYPE",
-      message: "A JSON request body is required.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
-    })
-    return
+    sendError({ request, response, statusCode: 415, code: "UNSUPPORTED_MEDIA_TYPE", message: "A JSON request body is required.", headers })
+    return null
   }
-  let body
   try {
-    body = await readJsonBody(request, MAX_PAIRING_BODY_BYTES)
+    return await readJsonBody({ request, maxBytes: MAX_PAIRING_BODY_BYTES })
   } catch (error) {
+    const tooLarge = error.code === "BODY_TOO_LARGE"
     sendError({
-      request,
-      response,
-      statusCode: error.code === "BODY_TOO_LARGE" ? 413 : 400,
-      code: error.code === "BODY_TOO_LARGE" ? "BODY_TOO_LARGE" : "INVALID_REQUEST",
-      message: error.code === "BODY_TOO_LARGE" ? "The request body is too large." : "The pairing request is invalid.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      request, response, statusCode: tooLarge ? 413 : 400,
+      code: tooLarge ? "BODY_TOO_LARGE" : "INVALID_REQUEST",
+      message: tooLarge ? "The request body is too large." : "The pairing request is invalid.",
+      headers,
     })
-    return
+    return null
   }
-  if (
-    Object.keys(body).length !== 1
-    || typeof body.pairingCode !== "string"
-    || body.pairingCode.length < 32
-    || body.pairingCode.length > 512
-  ) {
-    sendError({
-      request,
-      response,
-      statusCode: 400,
-      code: "INVALID_PAIRING_CODE",
-      message: "A valid pairing code is required.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
-    })
-    return
-  }
-  if (typeof pairSession !== "function") {
-    sendError({
-      request,
-      response,
-      statusCode: 503,
-      code: "PAIRING_UNAVAILABLE",
-      message: "Pairing is not configured.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
-    })
-    return
-  }
-  let issuedSession
+}
+
+function hasValidPairingBody({ body }) {
+  return Object.keys(body).length === 1
+    && typeof body.pairingCode === "string"
+    && body.pairingCode.length >= 32
+    && body.pairingCode.length <= 512
+}
+
+async function issuePairingSession({ request, pairSession, body }) {
+  if (typeof pairSession !== "function") return { status: "unavailable" }
   try {
-    issuedSession = await pairSession({
+    const issuedSession = await pairSession({
       pairingCode: body.pairingCode,
       origin: request.headers.origin,
       host: request.headers.host,
       fetchSite: request.headers["sec-fetch-site"],
     })
+    return issuedSession === null ? { status: "invalid" } : { status: "issued", issuedSession }
   } catch {
-    sendError({
-      request,
-      response,
-      statusCode: 503,
-      code: "PAIRING_UNAVAILABLE",
-      message: "Pairing is temporarily unavailable.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
-    })
-    return
+    return { status: "unavailable" }
   }
-  if (issuedSession === null) {
-    sendError({
-      request,
-      response,
-      statusCode: 401,
-      code: "PAIRING_CODE_INVALID_OR_USED",
-      message: "The pairing code is invalid or has already been used.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
-    })
-    return
-  }
-  if (
-    !issuedSession
-    || typeof issuedSession.sessionId !== "string"
-    || !/^[A-Za-z0-9._~-]{32,256}$/.test(issuedSession.sessionId)
-    || typeof issuedSession.csrfToken !== "string"
-    || !/^[A-Za-z0-9._~-]{32,256}$/.test(issuedSession.csrfToken)
-    || !Number.isSafeInteger(issuedSession.maxAgeSeconds)
-    || issuedSession.maxAgeSeconds < 1
-    || issuedSession.maxAgeSeconds > 86_400
-  ) {
-    sendError({
-      request,
-      response,
-      statusCode: 503,
-      code: "PAIRING_UNAVAILABLE",
-      message: "Pairing is temporarily unavailable.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
-    })
-    return
-  }
+}
+
+function isValidIssuedSession({ session }) {
+  return Boolean(session)
+    && typeof session.sessionId === "string"
+    && /^[A-Za-z0-9._~-]{32,256}$/.test(session.sessionId)
+    && typeof session.csrfToken === "string"
+    && /^[A-Za-z0-9._~-]{32,256}$/.test(session.csrfToken)
+    && Number.isSafeInteger(session.maxAgeSeconds)
+    && session.maxAgeSeconds >= 1
+    && session.maxAgeSeconds <= 86_400
+}
+
+function sendPairingSuccess({ request, response, session, allowedOrigins }) {
   sendJson({
     request,
     response,
     statusCode: 200,
     headers: {
-      ...corsHeaders(request.headers.origin, allowedOrigins),
+      ...corsHeaders({ origin: request.headers.origin, allowedOrigins }),
       "set-cookie": [
-        `${SESSION_COOKIE}=${issuedSession.sessionId}; Path=/api/v1; HttpOnly; Secure; SameSite=Strict; Max-Age=${issuedSession.maxAgeSeconds}`,
-        `${CSRF_COOKIE}=${issuedSession.csrfToken}; Path=/; Secure; SameSite=Strict; Max-Age=${issuedSession.maxAgeSeconds}`,
+        `${SESSION_COOKIE}=${session.sessionId}; Path=/api/v1; HttpOnly; Secure; SameSite=Strict; Max-Age=${session.maxAgeSeconds}`,
+        `${CSRF_COOKIE}=${session.csrfToken}; Path=/; Secure; SameSite=Strict; Max-Age=${session.maxAgeSeconds}`,
       ],
     },
-    body: { authenticated: true, csrfToken: issuedSession.csrfToken },
+    body: { authenticated: true, csrfToken: session.csrfToken },
   })
+}
+
+async function handlePairingRequest({ request, response, server, pairSession, allowedOrigins }) {
+  if (!hasValidLocalRequestContext({ request, server, allowedOrigins })) {
+    sendError({ request, response, statusCode: 403, code: "ORIGIN_REJECTED", message: "The request origin is not allowed." })
+    return
+  }
+  const body = await readPairingBody({ request, response, allowedOrigins })
+  if (!body) return
+  if (!hasValidPairingBody({ body })) {
+    sendError({
+      request, response, statusCode: 400, code: "INVALID_PAIRING_CODE",
+      message: "A valid pairing code is required.",
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+    })
+    return
+  }
+  const result = await issuePairingSession({ request, pairSession, body })
+  if (result.status === "invalid") {
+    sendError({
+      request, response, statusCode: 401, code: "PAIRING_CODE_INVALID_OR_USED",
+      message: "The pairing code is invalid or has already been used.",
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+    })
+    return
+  }
+  if (result.status !== "issued" || !isValidIssuedSession({ session: result.issuedSession })) {
+    sendError({
+      request, response, statusCode: 503, code: "PAIRING_UNAVAILABLE",
+      message: "Pairing is temporarily unavailable.",
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+    })
+    return
+  }
+  sendPairingSuccess({ request, response, session: result.issuedSession, allowedOrigins })
 }
 
 async function handleSessionRequest({ request, response, resolveSession, allowedOrigins }) {
@@ -395,7 +371,7 @@ async function handleSessionRequest({ request, response, resolveSession, allowed
     request,
     response,
     statusCode: 200,
-    headers: corsHeaders(request.headers.origin, allowedOrigins),
+    headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     body: { authenticated: true },
   })
 }
@@ -420,7 +396,7 @@ async function handleLogoutRequest({ request, response, server, resolveSession, 
       statusCode: 403,
       code: "CSRF_REJECTED",
       message: "The request could not be verified.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     })
     return
   }
@@ -433,7 +409,7 @@ async function handleLogoutRequest({ request, response, server, resolveSession, 
       statusCode: 503,
       code: "SESSION_UNAVAILABLE",
       message: "The session could not be revoked.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     })
     return
   }
@@ -442,7 +418,7 @@ async function handleLogoutRequest({ request, response, server, resolveSession, 
     response,
     statusCode: 200,
     headers: {
-      ...corsHeaders(request.headers.origin, allowedOrigins),
+      ...corsHeaders({ origin: request.headers.origin, allowedOrigins }),
       "set-cookie": [
         `${SESSION_COOKIE}=; Path=/api/v1; HttpOnly; Secure; SameSite=Strict; Max-Age=0`,
         `${CSRF_COOKIE}=; Path=/; Secure; SameSite=Strict; Max-Age=0`,
@@ -472,7 +448,7 @@ async function handleOAuthStart({ request, response, server, resolveSession, beg
       statusCode: 403,
       code: "CSRF_REJECTED",
       message: "The request could not be verified.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     })
     return
   }
@@ -483,7 +459,7 @@ async function handleOAuthStart({ request, response, server, resolveSession, beg
       statusCode: 503,
       code: "OAUTH_UNAVAILABLE",
       message: "Google authorization is not configured.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     })
     return
   }
@@ -493,7 +469,7 @@ async function handleOAuthStart({ request, response, server, resolveSession, beg
       request,
       response,
       statusCode: 200,
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
       body: result,
     })
   } catch {
@@ -503,7 +479,7 @@ async function handleOAuthStart({ request, response, server, resolveSession, beg
       statusCode: 503,
       code: "OAUTH_UNAVAILABLE",
       message: "Google authorization is temporarily unavailable.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     })
   }
 }
@@ -533,7 +509,7 @@ async function handleOAuthCallback({ request, response, server, completeOAuthAut
     const dashboardOrigin = allowedOrigins.includes(result?.dashboardOrigin)
       ? result.dashboardOrigin
       : allowedOrigins[0]
-    sendRedirect(response, `${dashboardOrigin}/?youtubeManager=connected`)
+    sendRedirect({ response, location: `${dashboardOrigin}/?youtubeManager=connected` })
   } catch {
     sendRedirect(response, `${allowedOrigins[0]}/?youtubeManager=authorization_failed`)
   }
@@ -549,7 +525,7 @@ async function handleAccountsList({ request, response, resolveSession, listAccou
       statusCode: 503,
       code: "ACCOUNTS_UNAVAILABLE",
       message: "Account management is not configured.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     })
     return
   }
@@ -559,7 +535,7 @@ async function handleAccountsList({ request, response, resolveSession, listAccou
       request,
       response,
       statusCode: 200,
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
       body: { accounts },
     })
   } catch {
@@ -569,7 +545,7 @@ async function handleAccountsList({ request, response, resolveSession, listAccou
       statusCode: 503,
       code: "ACCOUNTS_UNAVAILABLE",
       message: "Account data is temporarily unavailable.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     })
   }
 }
@@ -583,72 +559,24 @@ async function handleAccountDisconnect({
   accountId,
   allowedOrigins,
 }) {
-  if (!hasValidLocalRequestContext({ request, server, allowedOrigins })) {
-    sendError({
-      request,
-      response,
-      statusCode: 403,
-      code: "ORIGIN_REJECTED",
-      message: "The request origin is not allowed.",
-    })
-    return
-  }
-  const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
+  const session = await requireMutationSession({ request, response, server, resolveSession, allowedOrigins })
   if (!session) return
-  if (!hasValidCsrfToken({ request, session })) {
-    sendError({
-      request,
-      response,
-      statusCode: 403,
-      code: "CSRF_REJECTED",
-      message: "The request could not be verified.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
-    })
-    return
-  }
+  const headers = corsHeaders({ origin: request.headers.origin, allowedOrigins })
   if (typeof disconnectAccount !== "function") {
-    sendError({
-      request,
-      response,
-      statusCode: 503,
-      code: "ACCOUNTS_UNAVAILABLE",
-      message: "Account management is not configured.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
-    })
+    sendError({ request, response, statusCode: 503, code: "ACCOUNTS_UNAVAILABLE", message: "Account management is not configured.", headers })
     return
   }
   try {
     const disconnected = await disconnectAccount({ ownerId: session.ownerId, accountId })
     if (!disconnected) {
-      sendError({
-        request,
-        response,
-        statusCode: 404,
-        code: "ACCOUNT_NOT_FOUND",
-        message: "The connected account was not found.",
-        headers: corsHeaders(request.headers.origin, allowedOrigins),
-      })
+      sendError({ request, response, statusCode: 404, code: "ACCOUNT_NOT_FOUND", message: "The connected account was not found.", headers })
       return
     }
-    sendJson({
-      request,
-      response,
-      statusCode: 200,
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
-      body: { disconnected: true },
-    })
+    sendJson({ request, response, statusCode: 200, headers, body: { disconnected: true } })
   } catch {
-    sendError({
-      request,
-      response,
-      statusCode: 503,
-      code: "ACCOUNT_DISCONNECT_FAILED",
-      message: "The account could not be disconnected.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
-    })
+    sendError({ request, response, statusCode: 503, code: "ACCOUNT_DISCONNECT_FAILED", message: "The account could not be disconnected.", headers })
   }
 }
-
 
 async function requireMutationSession({ request, response, server, resolveSession, allowedOrigins }) {
   if (!hasValidLocalRequestContext({ request, server, allowedOrigins })) {
@@ -670,7 +598,7 @@ async function requireMutationSession({ request, response, server, resolveSessio
       statusCode: 403,
       code: "CSRF_REJECTED",
       message: "The request could not be verified.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     })
     return null
   }
@@ -685,12 +613,12 @@ async function readApiJsonBody({ request, response, allowedOrigins }) {
       statusCode: 415,
       code: "UNSUPPORTED_MEDIA_TYPE",
       message: "A JSON request body is required.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     })
     return null
   }
   try {
-    return await readJsonBody(request, MAX_API_BODY_BYTES)
+    return await readJsonBody({ request, maxBytes: MAX_API_BODY_BYTES })
   } catch (error) {
     sendError({
       request,
@@ -698,7 +626,7 @@ async function readApiJsonBody({ request, response, allowedOrigins }) {
       statusCode: error.code === "BODY_TOO_LARGE" ? 413 : 400,
       code: error.code === "BODY_TOO_LARGE" ? "BODY_TOO_LARGE" : "INVALID_REQUEST",
       message: error.code === "BODY_TOO_LARGE" ? "The request body is too large." : "The request body is invalid.",
-      headers: corsHeaders(request.headers.origin, allowedOrigins),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     })
     return null
   }
@@ -744,7 +672,7 @@ function sendUseCaseError({ request, response, error, allowedOrigins }) {
     message: Object.hasOwn(SAFE_USE_CASE_MESSAGES, code)
       ? SAFE_USE_CASE_MESSAGES[code]
       : "The request could not be completed.",
-    headers: corsHeaders(request.headers.origin, allowedOrigins),
+    headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
   })
 }
 
@@ -752,14 +680,14 @@ async function handleDraftsList({ request, response, resolveSession, listDrafts,
   const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
   if (!session) return
   if (typeof listDrafts !== "function") {
-    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft management is not configured.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft management is not configured.", headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }) })
     return
   }
   try {
     const drafts = await listDrafts({ ownerId: session.ownerId })
-    sendJson({ request, response, statusCode: 200, headers: corsHeaders(request.headers.origin, allowedOrigins), body: { drafts } })
+    sendJson({ request, response, statusCode: 200, headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }), body: { drafts } })
   } catch {
-    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft data is temporarily unavailable.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft data is temporarily unavailable.", headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }) })
   }
 }
 
@@ -767,18 +695,18 @@ async function handleDraftCreate({ request, response, server, resolveSession, cr
   const session = await requireMutationSession({ request, response, server, resolveSession, allowedOrigins })
   if (!session) return
   if (typeof createDraft !== "function") {
-    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft management is not configured.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft management is not configured.", headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }) })
     return
   }
   const body = await readApiJsonBody({ request, response, allowedOrigins })
   if (!body) return
   if (Object.keys(body).sort().join(",") !== "accountId,body,videoUrl") {
-    sendError({ request, response, statusCode: 400, code: "INVALID_DRAFT", message: "The draft fields are invalid.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    sendError({ request, response, statusCode: 400, code: "INVALID_DRAFT", message: "The draft fields are invalid.", headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }) })
     return
   }
   try {
     const draft = await createDraft({ ownerId: session.ownerId, ...body })
-    sendJson({ request, response, statusCode: 201, headers: corsHeaders(request.headers.origin, allowedOrigins), body: { draft } })
+    sendJson({ request, response, statusCode: 201, headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }), body: { draft } })
   } catch (error) {
     sendUseCaseError({ request, response, error, allowedOrigins })
   }
@@ -788,18 +716,18 @@ async function handleDraftUpdate({ request, response, server, resolveSession, up
   const session = await requireMutationSession({ request, response, server, resolveSession, allowedOrigins })
   if (!session) return
   if (typeof updateDraft !== "function") {
-    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft management is not configured.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft management is not configured.", headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }) })
     return
   }
   const body = await readApiJsonBody({ request, response, allowedOrigins })
   if (!body) return
   if (Object.keys(body).sort().join(",") !== "accountId,body,videoUrl") {
-    sendError({ request, response, statusCode: 400, code: "INVALID_DRAFT", message: "The draft fields are invalid.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    sendError({ request, response, statusCode: 400, code: "INVALID_DRAFT", message: "The draft fields are invalid.", headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }) })
     return
   }
   try {
     const draft = await updateDraft({ ownerId: session.ownerId, draftId, ...body })
-    sendJson({ request, response, statusCode: 200, headers: corsHeaders(request.headers.origin, allowedOrigins), body: { draft } })
+    sendJson({ request, response, statusCode: 200, headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }), body: { draft } })
   } catch (error) {
     sendUseCaseError({ request, response, error, allowedOrigins })
   }
@@ -809,12 +737,12 @@ async function handleDraftAction({ request, response, server, resolveSession, ac
   const session = await requireMutationSession({ request, response, server, resolveSession, allowedOrigins })
   if (!session) return
   if (typeof action !== "function") {
-    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft management is not configured.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft management is not configured.", headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }) })
     return
   }
   try {
     const draft = await action({ ownerId: session.ownerId, draftId })
-    sendJson({ request, response, statusCode: 200, headers: corsHeaders(request.headers.origin, allowedOrigins), body: { draft } })
+    sendJson({ request, response, statusCode: 200, headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }), body: { draft } })
   } catch (error) {
     sendUseCaseError({ request, response, error, allowedOrigins })
   }
@@ -824,13 +752,13 @@ async function handleCommentSubmission({ request, response, server, resolveSessi
   const session = await requireMutationSession({ request, response, server, resolveSession, allowedOrigins })
   if (!session) return
   if (typeof submitComment !== "function") {
-    sendError({ request, response, statusCode: 503, code: "SUBMISSIONS_UNAVAILABLE", message: "Comment submission is not configured.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    sendError({ request, response, statusCode: 503, code: "SUBMISSIONS_UNAVAILABLE", message: "Comment submission is not configured.", headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }) })
     return
   }
   const body = await readApiJsonBody({ request, response, allowedOrigins })
   if (!body) return
   if (Object.keys(body).sort().join(",") !== "confirmed,submissionKey" || body.confirmed !== true) {
-    sendError({ request, response, statusCode: 400, code: "CONFIRMATION_REQUIRED", message: "Confirm this individual comment before submitting it.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    sendError({ request, response, statusCode: 400, code: "CONFIRMATION_REQUIRED", message: "Confirm this individual comment before submitting it.", headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }) })
     return
   }
   try {
@@ -840,7 +768,7 @@ async function handleCommentSubmission({ request, response, server, resolveSessi
       submissionKey: body.submissionKey,
       confirmed: body.confirmed,
     })
-    sendJson({ request, response, statusCode: 200, headers: corsHeaders(request.headers.origin, allowedOrigins), body: { submission } })
+    sendJson({ request, response, statusCode: 200, headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }), body: { submission } })
   } catch (error) {
     sendUseCaseError({ request, response, error, allowedOrigins })
   }
@@ -850,15 +778,15 @@ async function handleSubmissionHistory({ request, response, resolveSession, list
   const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
   if (!session) return
   if (typeof listSubmissionHistory !== "function") {
-    sendError({ request, response, statusCode: 503, code: "SUBMISSIONS_UNAVAILABLE", message: "Submission history is not configured.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    sendError({ request, response, statusCode: 503, code: "SUBMISSIONS_UNAVAILABLE", message: "Submission history is not configured.", headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }) })
     return
   }
   try {
     const draftId = new URL(request.url ?? "/", "http://localhost").searchParams.get("draftId") ?? undefined
     const submissions = await listSubmissionHistory({ ownerId: session.ownerId, draftId })
-    sendJson({ request, response, statusCode: 200, headers: corsHeaders(request.headers.origin, allowedOrigins), body: { submissions } })
+    sendJson({ request, response, statusCode: 200, headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }), body: { submissions } })
   } catch {
-    sendError({ request, response, statusCode: 503, code: "SUBMISSIONS_UNAVAILABLE", message: "Submission history is temporarily unavailable.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    sendError({ request, response, statusCode: 503, code: "SUBMISSIONS_UNAVAILABLE", message: "Submission history is temporarily unavailable.", headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }) })
   }
 }
 
@@ -883,162 +811,164 @@ function handleMethodNotAllowed({ request, response, allow }) {
   })
 }
 
-async function handleRequest({
-  request,
-  response,
-  server,
-  isReady,
-  resolveSession,
-  pairSession,
-  revokeSession,
-  beginOAuthAuthorization,
-  completeOAuthAuthorization,
-  listAccounts,
-  disconnectAccount,
-  createDraft,
-  listDrafts,
-  updateDraft,
-  markDraftReady,
-  cancelDraft,
-  submitComment,
-  listSubmissionHistory,
-  allowedOrigins,
-}) {
-  let parsedRequestUrl
-  try {
-    parsedRequestUrl = new URL(request.url ?? "/", "http://localhost")
-  } catch {
-    sendError({
-      request,
-      response,
-      statusCode: 400,
-      code: "BAD_REQUEST",
-      message: "The request target is invalid.",
-    })
-    return
+async function handlePairingRoute({ context, pathname }) {
+  const { request, response, server, pairSession, allowedOrigins } = context
+  if (pathname !== PAIRING_PATH) return false
+  if (request.method !== "POST") {
+    handleMethodNotAllowed({ request, response, allow: "POST, OPTIONS" })
+    return true
   }
-  const { pathname } = parsedRequestUrl
-  const isApiPath = pathname.startsWith("/api/v1/")
-  if (request.method === "OPTIONS" && isApiPath) {
-    sendPreflight({ request, response, server, allowedOrigins })
-    return
+  await handlePairingRequest({ request, response, server, pairSession, allowedOrigins })
+  return true
+}
+
+async function handleSessionRoute({ context, pathname }) {
+  const { request, response, resolveSession, revokeSession, server, allowedOrigins } = context
+  if (pathname !== SESSION_PATH) return false
+  if (request.method === "GET" || request.method === "HEAD") {
+    await handleSessionRequest({ request, response, resolveSession, allowedOrigins })
+    return true
   }
-  if (pathname === PAIRING_PATH) {
-    if (request.method !== "POST") {
-      handleMethodNotAllowed({ request, response, allow: "POST, OPTIONS" })
-      return
-    }
-    await handlePairingRequest({ request, response, server, pairSession, allowedOrigins })
-    return
+  if (request.method === "DELETE") {
+    await handleLogoutRequest({ request, response, server, resolveSession, revokeSession, allowedOrigins })
+    return true
   }
-  if (pathname === SESSION_PATH) {
-    if (request.method === "GET" || request.method === "HEAD") {
-      await handleSessionRequest({ request, response, resolveSession, allowedOrigins })
-      return
-    }
-    if (request.method === "DELETE") {
-      await handleLogoutRequest({ request, response, server, resolveSession, revokeSession, allowedOrigins })
-      return
-    }
-    handleMethodNotAllowed({ request, response, allow: "GET, HEAD, DELETE, OPTIONS" })
-    return
-  }
+  handleMethodNotAllowed({ request, response, allow: "GET, HEAD, DELETE, OPTIONS" })
+  return true
+}
+
+async function handleOAuthRoute({ context, pathname }) {
+  const { request, response, server, resolveSession, beginOAuthAuthorization, completeOAuthAuthorization, allowedOrigins } = context
   if (pathname === OAUTH_START_PATH) {
     if (request.method !== "POST") {
       handleMethodNotAllowed({ request, response, allow: "POST, OPTIONS" })
-      return
+      return true
     }
     await handleOAuthStart({ request, response, server, resolveSession, beginOAuthAuthorization, allowedOrigins })
-    return
+    return true
   }
   if (pathname === OAUTH_CALLBACK_PATH) {
     if (request.method !== "GET") {
       handleMethodNotAllowed({ request, response, allow: "GET" })
-      return
+      return true
     }
     await handleOAuthCallback({ request, response, server, completeOAuthAuthorization, allowedOrigins })
-    return
+    return true
   }
-  if (pathname === DRAFTS_PATH) {
-    if (request.method === "GET" || request.method === "HEAD") {
-      await handleDraftsList({ request, response, resolveSession, listDrafts, allowedOrigins })
-      return
-    }
-    if (request.method === "POST") {
-      await handleDraftCreate({ request, response, server, resolveSession, createDraft, allowedOrigins })
-      return
-    }
-    handleMethodNotAllowed({ request, response, allow: "GET, HEAD, POST, OPTIONS" })
-    return
-  }
-  const draftActionMatch = pathname.match(/^\/api\/v1\/drafts\/([A-Za-z0-9-]{1,128})\/(ready|cancel|submit)$/)
-  if (draftActionMatch) {
-    const [, draftId, actionName] = draftActionMatch
-    if (actionName === "submit" && request.method === "POST") {
-      await handleCommentSubmission({ request, response, server, resolveSession, submitComment, draftId, allowedOrigins })
-      return
-    }
-    if (actionName === "ready" && request.method === "POST") {
-      await handleDraftAction({ request, response, server, resolveSession, action: markDraftReady, draftId, allowedOrigins })
-      return
-    }
-    if (actionName === "cancel" && request.method === "POST") {
-      await handleDraftAction({ request, response, server, resolveSession, action: cancelDraft, draftId, allowedOrigins })
-      return
-    }
-    handleMethodNotAllowed({ request, response, allow: "POST, OPTIONS" })
-    return
-  }
-  const draftMatch = pathname.match(/^\/api\/v1\/drafts\/([A-Za-z0-9-]{1,128})$/)
-  if (draftMatch) {
-    if (request.method === "PATCH") {
-      await handleDraftUpdate({ request, response, server, resolveSession, updateDraft, draftId: draftMatch[1], allowedOrigins })
-      return
-    }
-    handleMethodNotAllowed({ request, response, allow: "PATCH, OPTIONS" })
-    return
-  }
-  if (pathname === SUBMISSIONS_PATH) {
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      handleMethodNotAllowed({ request, response, allow: "GET, HEAD, OPTIONS" })
-      return
-    }
-    await handleSubmissionHistory({ request, response, resolveSession, listSubmissionHistory, allowedOrigins })
-    return
-  }
+  return false
+}
+
+async function handleAccountRoute({ context, pathname }) {
+  const { request, response, resolveSession, listAccounts, disconnectAccount, server, allowedOrigins } = context
   if (pathname === ACCOUNTS_PATH) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       handleMethodNotAllowed({ request, response, allow: "GET, HEAD, OPTIONS" })
-      return
+      return true
     }
     await handleAccountsList({ request, response, resolveSession, listAccounts, allowedOrigins })
-    return
+    return true
   }
   const accountMatch = pathname.match(/^\/api\/v1\/accounts\/([A-Za-z0-9-]{1,128})$/)
-  if (accountMatch) {
-    if (request.method !== "DELETE") {
-      handleMethodNotAllowed({ request, response, allow: "DELETE, OPTIONS" })
-      return
+  if (!accountMatch) return false
+  if (request.method !== "DELETE") {
+    handleMethodNotAllowed({ request, response, allow: "DELETE, OPTIONS" })
+    return true
+  }
+  await handleAccountDisconnect({
+    request, response, server, resolveSession, disconnectAccount,
+    accountId: accountMatch[1], allowedOrigins,
+  })
+  return true
+}
+
+async function handleDraftRoute({ context, pathname }) {
+  const { request, response, server, resolveSession, createDraft, listDrafts, updateDraft, markDraftReady, cancelDraft, submitComment, allowedOrigins } = context
+  if (pathname === DRAFTS_PATH) {
+    if (request.method === "GET" || request.method === "HEAD") {
+      await handleDraftsList({ request, response, resolveSession, listDrafts, allowedOrigins })
+      return true
     }
-    await handleAccountDisconnect({
-      request,
-      response,
-      server,
-      resolveSession,
-      disconnectAccount,
-      accountId: accountMatch[1],
-      allowedOrigins,
+    if (request.method === "POST") {
+      await handleDraftCreate({ request, response, server, resolveSession, createDraft, allowedOrigins })
+      return true
+    }
+    handleMethodNotAllowed({ request, response, allow: "GET, HEAD, POST, OPTIONS" })
+    return true
+  }
+  const actionMatch = pathname.match(/^\/api\/v1\/drafts\/([A-Za-z0-9-]{1,128})\/(ready|cancel|submit)$/)
+  if (actionMatch) {
+    const [, draftId, actionName] = actionMatch
+    if (request.method !== "POST") {
+      handleMethodNotAllowed({ request, response, allow: "POST, OPTIONS" })
+      return true
+    }
+    if (actionName === "submit") {
+      await handleCommentSubmission({ request, response, server, resolveSession, submitComment, draftId, allowedOrigins })
+    } else {
+      const action = actionName === "ready" ? markDraftReady : cancelDraft
+      await handleDraftAction({ request, response, server, resolveSession, action, draftId, allowedOrigins })
+    }
+    return true
+  }
+  const draftMatch = pathname.match(/^\/api\/v1\/drafts\/([A-Za-z0-9-]{1,128})$/)
+  if (!draftMatch) return false
+  if (request.method !== "PATCH") {
+    handleMethodNotAllowed({ request, response, allow: "PATCH, OPTIONS" })
+    return true
+  }
+  await handleDraftUpdate({
+    request, response, server, resolveSession, updateDraft,
+    draftId: draftMatch[1], allowedOrigins,
+  })
+  return true
+}
+
+async function handleSubmissionRoute({ context, pathname }) {
+  const { request, response, resolveSession, listSubmissionHistory, allowedOrigins } = context
+  if (pathname !== SUBMISSIONS_PATH) return false
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    handleMethodNotAllowed({ request, response, allow: "GET, HEAD, OPTIONS" })
+    return true
+  }
+  await handleSubmissionHistory({ request, response, resolveSession, listSubmissionHistory, allowedOrigins })
+  return true
+}
+
+function handleHealthRoute({ context, pathname }) {
+  const { request, response, isReady } = context
+  if (!HEALTH_PATHS.has(pathname)) return false
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    handleMethodNotAllowed({ request, response, allow: HEALTH_ALLOWED_METHODS })
+    return true
+  }
+  handleHealthRequest({ request, response, pathname, isReady })
+  return true
+}
+
+async function handleRequest(context) {
+  const { request, response, server, allowedOrigins } = context
+  let pathname
+  try {
+    pathname = new URL(request.url ?? "/", "http://localhost").pathname
+  } catch {
+    sendError({
+      request, response, statusCode: 400, code: "BAD_REQUEST",
+      message: "The request target is invalid.",
     })
     return
   }
-  if (HEALTH_PATHS.has(pathname)) {
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      handleMethodNotAllowed({ request, response, allow: HEALTH_ALLOWED_METHODS })
-      return
-    }
-    handleHealthRequest({ request, response, pathname, isReady })
+  if (request.method === "OPTIONS" && pathname.startsWith("/api/v1/")) {
+    sendPreflight({ request, response, server, allowedOrigins })
     return
   }
+  const routeContext = { context, pathname }
+  if (handleHealthRoute(routeContext)) return
+  if (await handlePairingRoute(routeContext)) return
+  if (await handleSessionRoute(routeContext)) return
+  if (await handleOAuthRoute(routeContext)) return
+  if (await handleAccountRoute(routeContext)) return
+  if (await handleDraftRoute(routeContext)) return
+  if (await handleSubmissionRoute(routeContext)) return
   handleNotFound({ request, response })
 }
 
@@ -1065,6 +995,44 @@ async function handleRequest({
  * }} [options]
  * @returns {{ server: import("node:http").Server }}
  */
+function validateServerOptions({ isReady, resolveSession, allowedDashboardOrigins }) {
+  if (typeof isReady !== "function") throw new TypeError("isReady must be a function.")
+  if (typeof resolveSession !== "function") throw new TypeError("resolveSession must be a function.")
+  const validOrigins = Array.isArray(allowedDashboardOrigins)
+    && allowedDashboardOrigins.length > 0
+    && allowedDashboardOrigins.every((origin) => isAllowedOrigin({
+      origin,
+      allowedOrigins: allowedDashboardOrigins,
+    }))
+  if (!validOrigins) {
+    throw new TypeError("allowedDashboardOrigins must contain only exact HTTP loopback origins.")
+  }
+  return Object.freeze([...new Set(allowedDashboardOrigins)])
+}
+
+function createRequestHandler({ dependencies, getServer }) {
+  return (request, response) => {
+    handleRequest({
+      ...dependencies,
+      request,
+      response,
+      server: getServer(),
+    }).catch(() => {
+      if (!response.headersSent) {
+        sendError({
+          request,
+          response,
+          statusCode: 500,
+          code: "INTERNAL_ERROR",
+          message: "The request could not be completed.",
+        })
+        return
+      }
+      response.destroy()
+    })
+  }
+}
+
 export function createYoutubeManagerServer({
   isReady = () => true,
   resolveSession = () => null,
@@ -1083,46 +1051,15 @@ export function createYoutubeManagerServer({
   listSubmissionHistory,
   allowedDashboardOrigins = DEFAULT_DASHBOARD_ORIGINS,
 } = {}) {
-  if (typeof isReady !== "function") throw new TypeError("isReady must be a function.")
-  if (typeof resolveSession !== "function") throw new TypeError("resolveSession must be a function.")
-  if (!Array.isArray(allowedDashboardOrigins) || allowedDashboardOrigins.length === 0 || allowedDashboardOrigins.some((origin) => !isAllowedOrigin(origin, allowedDashboardOrigins))) {
-    throw new TypeError("allowedDashboardOrigins must contain only exact HTTP loopback origins.")
+  const allowedOrigins = validateServerOptions({ isReady, resolveSession, allowedDashboardOrigins })
+  const dependencies = {
+    isReady, resolveSession, pairSession, revokeSession, beginOAuthAuthorization,
+    completeOAuthAuthorization, listAccounts, disconnectAccount, createDraft,
+    listDrafts, updateDraft, markDraftReady, cancelDraft, submitComment,
+    listSubmissionHistory, allowedOrigins,
   }
-  const allowedOrigins = Object.freeze([...new Set(allowedDashboardOrigins)])
-  const server = createServer((request, response) => {
-    handleRequest({
-      request,
-      response,
-      server,
-      isReady,
-      resolveSession,
-      pairSession,
-      revokeSession,
-      beginOAuthAuthorization,
-      completeOAuthAuthorization,
-      listAccounts,
-      disconnectAccount,
-      createDraft,
-      listDrafts,
-      updateDraft,
-      markDraftReady,
-      cancelDraft,
-      submitComment,
-      listSubmissionHistory,
-      allowedOrigins,
-    }).catch(() => {
-      if (!response.headersSent) {
-        sendError({
-          request,
-          response,
-          statusCode: 500,
-          code: "INTERNAL_ERROR",
-          message: "The request could not be completed.",
-        })
-        return
-      }
-      response.destroy()
-    })
-  })
+  let server
+  server = createServer(createRequestHandler({ dependencies, getServer: () => server }))
   return Object.freeze({ server })
 }
+
