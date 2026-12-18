@@ -1047,7 +1047,10 @@ test("releases the exact LPR SELL reservation after a definite Binance filter re
     }),
     onDurableSubmissionOutcome: async ({ outcome }) => ({
       ok: true,
-      data: { durable: true, outcome },
+      data: {
+        durable: true,
+        outcome,
+      },
     }),
     onUnresolvedSubmission: async (input) => {
       unresolved.push(input)
