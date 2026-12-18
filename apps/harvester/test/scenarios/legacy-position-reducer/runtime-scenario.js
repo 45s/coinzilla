@@ -621,6 +621,72 @@ async function createRuntimeScenarioStopWorkflow({ operationalStateStore }) {
   return result.data
 }
 
+function createRuntimeScenarioPlaceOrderHandler({
+  state,
+  market,
+  baseAsset,
+  quoteAsset,
+  scenarioId,
+  rejectSellSubmission,
+  rejectSellSubmissionOnce,
+  throwSellSubmission,
+}) {
+  return async ({ order }) => {
+    state.submissionCallCount += 1
+    state.submittedClientOrderIds.push(order.clientOrderId)
+    if (rejectSellSubmissionOnce &&
+        order.side === "SELL" &&
+        state.rejectedSellSubmissionCount === 0) {
+      state.rejectedSellSubmissionCount += 1
+      return {
+        ok: false,
+        errors: [Object.assign(
+          new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+          { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+        )],
+      }
+    }
+    if (rejectSellSubmission && order.side === "SELL") {
+      return {
+        ok: false,
+        errors: [new Error("Simulated exchange rejection of Legacy Position Reducer SELL")],
+      }
+    }
+    if (throwSellSubmission && order.side === "SELL") {
+      throw new Error("Simulated broker transport failure after SELL placement attempt")
+    }
+    return {
+      ok: true,
+      data: new CanonicalOrder({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: `sim-${order.clientOrderId}`,
+        providerInstanceId: "scenario-runner-simulation",
+        providerType: "simulation",
+        accountId: `scenario-${scenarioId}`,
+        market,
+        side: order.side,
+        type: order.type,
+        limitPrice: new Money({
+          amount: order.price,
+          asset: quoteAsset,
+        }),
+        originalQuantity: new Quantity({
+          amount: order.quantity,
+          asset: baseAsset,
+        }),
+        executedQuantity: new Quantity({
+          amount: "0",
+          asset: baseAsset,
+        }),
+        status: "OPEN",
+        createdAt: 1,
+        acknowledgedAt: 2,
+        updatedAt: 2,
+      }),
+    }
+  }
+}
+
 function createRuntimeScenarioBroker({
   market,
   baseAsset,
@@ -630,71 +696,28 @@ function createRuntimeScenarioBroker({
   rejectSellSubmissionOnce = false,
   throwSellSubmission = false,
 }) {
-  let submissionCallCount = 0
-  let rejectedSellSubmissionCount = 0
-  const submittedClientOrderIds = []
+  const state = {
+    submissionCallCount: 0,
+    rejectedSellSubmissionCount: 0,
+    submittedClientOrderIds: [],
+  }
   return {
-    getSubmissionCallCount: () => submissionCallCount,
-    getSubmittedClientOrderIds: () => [...submittedClientOrderIds],
+    getSubmissionCallCount: () => state.submissionCallCount,
+    getSubmittedClientOrderIds: () => [...state.submittedClientOrderIds],
     broker: {
       providerInstanceId: "scenario-runner-simulation",
       providerType: "simulation",
       accountId: `scenario-${scenarioId}`,
-      placeOrder: async ({ order }) => {
-        submissionCallCount += 1
-        submittedClientOrderIds.push(order.clientOrderId)
-        if (rejectSellSubmissionOnce &&
-            order.side === "SELL" &&
-            rejectedSellSubmissionCount === 0) {
-          rejectedSellSubmissionCount += 1
-          return {
-            ok: false,
-            errors: [Object.assign(
-              new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
-              { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
-            )],
-          }
-        }
-        if (rejectSellSubmission && order.side === "SELL") {
-          return {
-            ok: false,
-            errors: [new Error("Simulated exchange rejection of Legacy Position Reducer SELL")],
-          }
-        }
-        if (throwSellSubmission && order.side === "SELL") {
-          throw new Error("Simulated broker transport failure after SELL placement attempt")
-        }
-        const acknowledgedOrder = new CanonicalOrder({
-          clientOrderId: order.clientOrderId,
-          brokerOrderId: `sim-${order.clientOrderId}`,
-          providerInstanceId: "scenario-runner-simulation",
-          providerType: "simulation",
-          accountId: `scenario-${scenarioId}`,
-          market,
-          side: order.side,
-          type: order.type,
-          limitPrice: new Money({
-            amount: order.price,
-            asset: quoteAsset,
-          }),
-          originalQuantity: new Quantity({
-            amount: order.quantity,
-            asset: baseAsset,
-          }),
-          executedQuantity: new Quantity({
-            amount: "0",
-            asset: baseAsset,
-          }),
-          status: "OPEN",
-          createdAt: 1,
-          acknowledgedAt: 2,
-          updatedAt: 2,
-        })
-        return {
-          ok: true,
-          data: acknowledgedOrder,
-        }
-      },
+      placeOrder: createRuntimeScenarioPlaceOrderHandler({
+        state,
+        market,
+        baseAsset,
+        quoteAsset,
+        scenarioId,
+        rejectSellSubmission,
+        rejectSellSubmissionOnce,
+        throwSellSubmission,
+      }),
     },
   }
 }
@@ -708,6 +731,48 @@ function createRuntimeScenarioClientOrderIdGenerator({ scenarioId }) {
   let sequence = 0
   const prefix = (hash >>> 0).toString(16).padStart(SCENARIO_CLIENT_ORDER_ID_PREFIX_LENGTH, "0")
   return () => `${prefix}${(++sequence).toString(16).padStart(SCENARIO_CLIENT_ORDER_ID_SEQUENCE_LENGTH, "0")}`
+}
+
+function createRuntimeScenarioFilterRefreshHandler({ filterRefreshCalls } = {}) {
+  return async ({ order, error }) => {
+    if (error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED") {
+      filterRefreshCalls.push({
+        symbol: order.market.symbol,
+        reasonCode: error.code,
+        force: true,
+      })
+    }
+    return {
+      ok: true,
+      data: { refreshed: true },
+    }
+  }
+}
+
+function createRuntimeScenarioSellReservationHandler({ workflow, scenarioId } = {}) {
+  return async ({ order, ownership, durableIntent }) => {
+    if (scenarioId === "RS-RUNTIME-SELL-RESERVATION-FAILURE-001" ||
+        scenarioId === "RS-007-004") {
+      return toResult({
+        error: new Error("Simulated sole-SELL reservation callback failure"),
+      })
+    }
+    const reserved = await workflow.reserveSellCycle({
+      order,
+      ownership,
+      durableIntent,
+    })
+    if (reserved?.ok !== true) {
+      return reserved
+    }
+    return {
+      ok: true,
+      data: {
+        durable: true,
+        reservation: reserved.data,
+      },
+    }
+  }
 }
 
 function createRuntimeScenarioSubmitter({
@@ -738,135 +803,19 @@ function createRuntimeScenarioSubmitter({
         ...(order.brokerOrderId ? { brokerOrderId: order.brokerOrderId } : {}),
       },
     }),
-    onOrderValidationFailure: async ({ order, error }) => {
-      if (error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED") {
-        filterRefreshCalls.push({
-          symbol: order.market.symbol,
-          reasonCode: error.code,
-          force: true,
-        })
-      }
-      return {
-        ok: true,
-        data: { refreshed: true },
-      }
-    },
+    onOrderValidationFailure: createRuntimeScenarioFilterRefreshHandler({
+      filterRefreshCalls,
+    }),
     canSubmit: () => true,
     createClientOrderId: createRuntimeScenarioClientOrderIdGenerator({ scenarioId }),
-    onSellReserved: async ({ order, ownership, durableIntent }) => {
-      if (scenarioId === "RS-RUNTIME-SELL-RESERVATION-FAILURE-001" ||
-          scenarioId === "RS-007-004") {
-        return toResult({
-          error: new Error("Simulated sole-SELL reservation callback failure"),
-        })
-      }
-      const reserved = await workflow.reserveSellCycle({
-        order,
-        ownership,
-        durableIntent,
-      })
-      if (reserved?.ok !== true) {
-        return reserved
-      }
-      return {
-        ok: true,
-        data: {
-          durable: true,
-          reservation: reserved.data,
-        },
-      }
-    },
+    onSellReserved: createRuntimeScenarioSellReservationHandler({
+      workflow,
+      scenarioId,
+    }),
   })
 }
 
-function createRuntimeScenarioAuthorizer({
-  workflow,
-  stopWorkflow,
-  accountSnapshot,
-  legacyPositionReducerPairs,
-}) {
-  const state = {
-    get registry() {
-      return workflow.getOrderRegistry()
-    },
-  }
-  return createLegacyPositionReducerActionAuthorizer({
-    state,
-    legacyPositionReducerPairs,
-    legacyPositionReducerStopWorkflow: stopWorkflow,
-    getPortfolio: () => workflow.getPortfolio(),
-    getAccountSnapshot: () => accountSnapshot,
-    getAdditionalTrackedBaseQuantity: (input) =>
-      workflow.getAdditionalTrackedBaseQuantity(input),
-    getAdditionalTrackedQuoteCashFlow: () =>
-      workflow.getAdditionalTrackedQuoteCashFlow(),
-    allocateOrderCommitments,
-  })
-}
-
-function toScenarioOrder({ order }) {
-  return {
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: order.brokerOrderId,
-    side: order.side,
-    type: order.type,
-    price: order.limitPrice.amount,
-    quantity: order.originalQuantity.amount,
-    status: order.status,
-  }
-}
-
-async function createRuntimeScenarioState({
-  market,
-  baseAsset,
-  quoteAsset,
-  pairConfig,
-  effectiveInput,
-  scenarioId,
-}) {
-  const operationalStateStore = createRuntimeScenarioStore({
-    failStopPersistence: scenarioId === "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001" ||
-      scenarioId === "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
-    failSubmissionIntentPersistence: scenarioId === "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001" ||
-      scenarioId === "RS-007-002",
-    failSubmissionOutcomePersistence: scenarioId === "RS-RUNTIME-SELL-OUTCOME-PERSISTENCE-FAILURE-001" ||
-      scenarioId === "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001" ||
-      scenarioId === "RS-007-003",
-    failTerminalReconciliationPersistence:
-      scenarioId === "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001",
-  })
-  const marketMetadata = createRuntimeScenarioMarketMetadata({
-    market,
-    baseAsset,
-    quoteAsset,
-    input: effectiveInput,
-  })
-  const seed = await createRuntimeScenarioWorkflow({
-    market,
-    baseAsset,
-    quoteAsset,
-    pairConfig,
-    initialBuyPrice: effectiveInput.initialBuyPrice,
-    buyCommissionPercent: effectiveInput.buyCommissionPercent ?? 0,
-    operationalStateStore,
-  })
-  const accountSnapshot = createRuntimeScenarioAccountSnapshot({
-    baseAsset,
-    quoteAsset,
-    buyQuantity: seed.netBuyQuantity,
-    legacyQuantity: seed.legacyQuantity,
-    buyQuoteQuantity: seed.buyQuoteQuantity,
-    quoteBalanceFree: effectiveInput.quoteBalanceFree,
-  })
-  return {
-    operationalStateStore,
-    marketMetadata,
-    seed,
-    accountSnapshot,
-  }
-}
-
-async function createRuntimeScenarioExecutionPorts({
+function createRuntimeScenarioExecutionPorts({
   scenarioId,
   market,
   baseAsset,
