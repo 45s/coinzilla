@@ -666,6 +666,45 @@ test("bounds strategy safety snapshots before writing correlated DEBUG diagnosti
 })
 
 
+function assertNormalizedSafetySnapshotDiagnostics(records) {
+const completedRecords = records.filter(({ diagnosticEvent }) =>
+  diagnosticEvent === "PARTICIPANT_WAIT_COMPLETED")
+const arraySnapshot = completedRecords.find(({ strategyId }) =>
+  strategyId === "SNAPSHOT_ARRAY").safetySnapshot
+assert.equal(arraySnapshot.marketCount, 2)
+assert.equal(arraySnapshot.markets[0], undefined)
+assert.deepEqual(arraySnapshot.markets[1].blockers[0], {
+  code: "ORDER_PENDING",
+  message: "order reconciliation pending",
+})
+assert.equal(arraySnapshot.markets[1].blockers[1], undefined)
+assert.equal(arraySnapshot.markets[1].pendingOrders[0], undefined)
+assert.equal(arraySnapshot.markets[1].pendingOrders[1], "unidentified-order")
+assert.equal(arraySnapshot.markets[1].nestedError, "snapshot serialization failed")
+assert.equal(
+  completedRecords.find(({ strategyId }) => strategyId === "SNAPSHOT_PRIMITIVE").safetySnapshot,
+  "snapshot unavailable",
+)
+assert.deepEqual(
+  completedRecords.find(({ strategyId }) => strategyId === "SNAPSHOT_OBJECT_ERROR").safetySnapshot,
+  {
+    status: "UNKNOWN",
+    revision: 4,
+    error: "snapshot provider returned invalid data",
+    marketCount: 0,
+    markets: [],
+    marketsTruncated: false,
+  },
+)
+assert.equal(
+  Object.hasOwn(
+    completedRecords.find(({ strategyId }) => strategyId === "SNAPSHOT_MISSING"),
+    "safetySnapshot",
+  ),
+  false,
+)
+}
+
 test("normalizes primitive and structured safety snapshot values before diagnostics", async () => {
   const records = []
   const participants = [
@@ -710,44 +749,8 @@ test("normalizes primitive and structured safety snapshot values before diagnost
 
   await coordinator.waitUntilSafe()
 
-  const completedRecords = records.filter(({ diagnosticEvent }) =>
-    diagnosticEvent === "PARTICIPANT_WAIT_COMPLETED")
-  const arraySnapshot = completedRecords.find(({ strategyId }) =>
-    strategyId === "SNAPSHOT_ARRAY").safetySnapshot
-  assert.equal(arraySnapshot.marketCount, 2)
-  assert.equal(arraySnapshot.markets[0], undefined)
-  assert.deepEqual(arraySnapshot.markets[1].blockers[0], {
-    code: "ORDER_PENDING",
-    message: "order reconciliation pending",
-  })
-  assert.equal(arraySnapshot.markets[1].blockers[1], undefined)
-  assert.equal(arraySnapshot.markets[1].pendingOrders[0], undefined)
-  assert.equal(arraySnapshot.markets[1].pendingOrders[1], "unidentified-order")
-  assert.equal(arraySnapshot.markets[1].nestedError, "snapshot serialization failed")
-  assert.equal(
-    completedRecords.find(({ strategyId }) => strategyId === "SNAPSHOT_PRIMITIVE").safetySnapshot,
-    "snapshot unavailable",
-  )
-  assert.deepEqual(
-    completedRecords.find(({ strategyId }) => strategyId === "SNAPSHOT_OBJECT_ERROR").safetySnapshot,
-    {
-      status: "UNKNOWN",
-      revision: 4,
-      error: "snapshot provider returned invalid data",
-      marketCount: 0,
-      markets: [],
-      marketsTruncated: false,
-    },
-  )
-  assert.equal(
-    Object.hasOwn(
-      completedRecords.find(({ strategyId }) => strategyId === "SNAPSHOT_MISSING"),
-      "safetySnapshot",
-    ),
-    false,
-  )
+  assertNormalizedSafetySnapshotDiagnostics(records)
 })
-
 test("preserves nested aggregate participant failures and their market identity", async () => {
   const nestedFailure = Object.assign(new Error("DOGE SELL coverage is unknown"), {
     symbol: "DOGEUSDT",
