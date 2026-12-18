@@ -1,5 +1,5 @@
 export class CommentSubmissionUseCaseError extends Error {
-  constructor(code, message) {
+  constructor({ code, message }) {
     super(message)
     this.name = "CommentSubmissionUseCaseError"
     this.code = code
@@ -18,7 +18,10 @@ export function createCommentSubmissionUseCases({ submissions, googleAccounts, y
   return Object.freeze({
     async confirmAndSubmit({ ownerId, draftId, submissionKey, confirmed }) {
       if (confirmed !== true) {
-        throw new CommentSubmissionUseCaseError("CONFIRMATION_REQUIRED", "Explicit confirmation is required for each comment.")
+        throw new CommentSubmissionUseCaseError({
+          code: "CONFIRMATION_REQUIRED",
+          message: "Explicit confirmation is required for each comment.",
+        })
       }
       const started = await submissions.begin({ ownerId, draftId, submissionKey })
       if (!started.created) return started.submission
