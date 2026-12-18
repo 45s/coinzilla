@@ -26,12 +26,12 @@ The service starts an independently managed HTTP server and a persistent SQLite 
 | `YOUTUBE_MANAGER_DATABASE_PATH` | `./data/youtube-manager.sqlite` | Persistent SQLite filename, relative to the process working directory unless absolute. |
 | `YOUTUBE_MANAGER_DATABASE_TIMEOUT_MS` | `5000` | SQLite busy timeout, integer 0–60000 ms. |
 | `YOUTUBE_MANAGER_PAIRING_CODE` | unset | Optional deployment-managed one-time local pairing secret (32–512 characters). Pairing remains unavailable until configured. Rotate this value to reopen the one-time pairing gate. |
-| `YOUTUBE_MANAGER_DASHBOARD_ORIGINS` | `http://127.0.0.1:4200,http://localhost:4200` | Comma-separated exact HTTP loopback Dashboard origins. Non-loopback origins are rejected by this local-only release. |
+| `YOUTUBE_MANAGER_DASHBOARD_ORIGINS` | `http://127.0.0.1:4200` | Comma-separated exact HTTP loopback Dashboard origins. Non-loopback origins are rejected by this local-only release. |
 | `YOUTUBE_MANAGER_CREDENTIAL_KEYS` | unset | JSON object mapping key versions to 32-byte base64url AES-256 keys, supplied by a deployment secret manager. |
 | `YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION` | unset | Key version used for new encrypted credentials. Retain previous versions until stored envelopes have been rotated or deleted. |
 | `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` | unset | Google OAuth web application client ID. |
 | `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET` | unset | Google OAuth web application client secret. |
-| `YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI` | `http://localhost:<port>/api/v1/oauth/callback` | Exact loopback callback URI registered in Google Cloud; OAuth requires a fixed service port and a configured encryption key ring. |
+| `YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI` | `http://127.0.0.1:<port>/api/v1/oauth/callback` | Exact loopback callback URI registered in Google Cloud; OAuth requires a fixed service port and a configured encryption key ring. |
 
 The service fails startup if SQLite cannot be opened or migrations fail. It never silently falls back to an in-memory database. No local environment file is required or read by this application. Configure secrets through the deployment environment/secret manager, not a committed file.
 
