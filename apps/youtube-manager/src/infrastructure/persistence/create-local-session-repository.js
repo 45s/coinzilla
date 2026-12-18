@@ -56,7 +56,8 @@ export function createLocalSessionRepository({ database, pairingCode = null }) {
     },
 
     async pair({ pairingCode: submittedCode }) {
-      if (configuredPairingCodeHash === null || typeof submittedCode !== "string") return null
+      if (configuredPairingCodeHash === null) return undefined
+      if (typeof submittedCode !== "string") return null
       const submittedHash = hash(submittedCode)
       if (!hashesEqual(submittedHash, configuredPairingCodeHash)) return null
 
