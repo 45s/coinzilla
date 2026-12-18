@@ -127,9 +127,10 @@
 }
 
 .nav-icon-github {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 15px;
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
   color: #8b98ab;
 }
 
@@ -718,8 +719,7 @@
     font-size: 10px;
   }
 
-  .nav-icon,
-  .nav-icon-github {
+  .nav-icon {
     display: none;
   }
 
@@ -755,6 +755,24 @@
 
 
 /* Keep the approved header logo compact in the horizontal navigation. */
+.brand-mascot {
+  display: block;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  object-fit: contain;
+}
+
+@media (max-width: 760px) {
+  .brand-mascot {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+}
+
+
+/* Keep the approved mascot compact in the horizontal navigation. */
 .brand-mascot {
   display: block;
   width: 38px;
