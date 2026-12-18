@@ -537,7 +537,7 @@ test("supports every currently tradable Futures market and scopes reads to the s
   fixture.broker.getPrices = async ({ symbol }) => {
     marketReads.push(["prices", symbol])
     return { ok: true, data: { symbol, price: "100" } }
-  })
+  }
   fixture.broker.getFuturesPositions = async ({ symbol }) => {
     marketReads.push(["positions", symbol])
     return { ok: true, data: [] }
