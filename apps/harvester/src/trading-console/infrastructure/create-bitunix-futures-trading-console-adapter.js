@@ -3,7 +3,7 @@ import { createBitunixFuturesTradingConsole } from "../use-cases/create-bitunix-
 
 function safeMessage(value) {
   return String(value ?? "Bitunix Futures trading console initialization failed").replace(
-    /(api[_-]?key|api[_-]?secret|signature|secret)\\s*[:=]\\s*[^\\s,;]+/gi,
+    /(api[_-]?key|api[_-]?secret|signature|secret)\s*[:=]\s*[^\s,;]+/gi,
     "$1=[REDACTED]",
   )
 }
