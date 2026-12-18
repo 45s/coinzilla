@@ -398,9 +398,6 @@ function createLegacyPositionReducerSellPlanPreviewInput({ state, snapshot } = {
 }
 
 function releaseRejectedLegacyPositionReducerSellCycle({ state, order, ownership } = {}) {
-  if (order.side !== "SELL" || order.brokerOrderId !== undefined) {
-    throw new TypeError("Legacy Position Reducer definite SELL rejection requires an unacknowledged SELL order")
-  }
   const registeredOwnership = resolveLegacyPositionReducerSellReservationOwnership({
     state,
     order,
