@@ -10,7 +10,6 @@ Every shutdown attempt emits correlated DEBUG diagnostics in addition to the exi
 
 The root app launcher records signal receipt, whether child termination is intentionally withheld or requested, child exit code/signal, and any failure that overrides the expected signal status. Its diagnostic callback is best-effort and cannot interrupt sibling cleanup. The Harvester development runner separately records signal receipt, POSIX signal forwarding (or Windows console delivery), child close code/signal, and completion-evidence status. These runner records are written to stderr and the active terminal capture when the streams remain writable. This distinguishes a Harvester shutdown failure from a runner/child-supervision failure. DEBUG diagnostics are best-effort: a failed diagnostic write must not alter shutdown ordering, retries, safety decisions, process-lock retention, or exit status.
 
-
 ## Destinations and thresholds
 
 Harvester groups process-specific files under one directory and keeps
