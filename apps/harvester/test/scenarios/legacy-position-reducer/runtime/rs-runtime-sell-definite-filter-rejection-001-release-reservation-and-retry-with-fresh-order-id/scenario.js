@@ -1,7 +1,7 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
 import {
   RUNTIME_FIXTURE,
-  RUNTIME_SELL_SUBMISSION_INPUT,
+  RUNTIME_ARBUSDT_FILTER_REJECTION_INPUT,
   RUNTIME_SCENARIO_READINESS_REASONS,
 } from "../../scenarios/runtime-factory.js"
 
@@ -45,7 +45,7 @@ export const scenario = defineScenario({
   },
   given: {
     fixture: RUNTIME_FIXTURE.name,
-    input: RUNTIME_SELL_SUBMISSION_INPUT,
+    input: RUNTIME_ARBUSDT_FILTER_REJECTION_INPUT,
   },
   when: [{
     type: "execute-production-runtime-scenario",
@@ -100,6 +100,6 @@ export const scenario = defineScenario({
   executable: true,
   readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
   inputSchema: RUNTIME_FIXTURE.inputSchema,
-  input: RUNTIME_SELL_SUBMISSION_INPUT,
+  input: RUNTIME_ARBUSDT_FILTER_REJECTION_INPUT,
   execution: { executorId: "recovery-seller.production-runtime" },
 })
