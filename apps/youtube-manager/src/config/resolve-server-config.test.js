@@ -97,7 +97,7 @@ test("rejects weak pairing codes and non-loopback Dashboard origins", () => {
     () => resolveServerConfig({ env: { YOUTUBE_MANAGER_PAIRING_CODE: "short" } }),
     /YOUTUBE_MANAGER_PAIRING_CODE/,
   )
-  for (const origin of ["https://dashboard.example", "http://attacker.example", "http://127.0.0.1:4200/path"]) {
+  for (const origin of ["https://dashboard.example", "http://attacker.example", "http://127.0.0.1:4200/path", "http://127.0.0.1:4200/"]) {
     assert.throws(
       () => resolveServerConfig({ env: { YOUTUBE_MANAGER_DASHBOARD_ORIGINS: origin } }),
       /YOUTUBE_MANAGER_DASHBOARD_ORIGINS/,
