@@ -113,10 +113,10 @@ sequenceDiagram
   C-->>B: Validated immutable profiles
   B->>O: Prepare only when current recovery config requires it
   B->>J: Prepare process evidence Journal
-  B->>H: Prepare optional SQLite history
-  Note over B,H: Legacy and relational history retain existing fallback and observer behavior
-  B->>L: Prepare optional Ledger when API service starts
-  Note over L: MongoDB or SQLite; unavailable/disabled remains explicit
+  B->>H: Prepare SQLite history only when tradingHistorySQLite is enabled
+  Note over B,H: Disabled by default; no file open, migrations, observers or writes
+  B->>L: Prepare Ledger when ledgerMongoDB is enabled
+  Note over L: MongoDB only; independent of SQLite history
 ```
 
 - Profile configuration and capability validation are centralized before provider startup.
