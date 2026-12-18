@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createRuntimeShutdownHandler } from "./harvester-process-shutdown.js"
 
+const createRuntimeShutdownHandlerWithProcessHold = createRuntimeShutdownHandler
+
 function createRuntimeShutdownLogDependencies(events) {
   return {
     runtime: {
