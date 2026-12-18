@@ -129,6 +129,24 @@ test("redacts provider failures and classifies token exchange transport and resp
   ), "A successful response without an access token must be rejected.")
 })
 
+test("validates non-array scopes and malformed successful token payloads", async () => {
+  const base = { clientId: "client-id", clientSecret: "client-secret", redirectUri: "https://example.com/callback" }
+  assert.throws(() => createGoogleOAuthProvider({ ...base, scopes: "scope" }), /scopes/, "A non-array scope value must be rejected.")
+  const nullPayload = createProvider(async () => new Response("null", { status: 200 }))
+  await assert.rejects(nullPayload.refreshAccessToken({ refreshToken: "token" }), (error) => (
+    error instanceof GoogleOAuthError && error.code === "invalid_google_response"
+  ), "A null token payload must be rejected.")
+  const arrayPayload = createProvider(async () => new Response("[]", { status: 200 }))
+  await assert.rejects(arrayPayload.refreshAccessToken({ refreshToken: "token" }), (error) => (
+    error instanceof GoogleOAuthError && error.code === "invalid_google_response"
+  ), "An array token payload must be rejected.")
+  const minimalIdentity = createProvider(async () => new Response(JSON.stringify({ sub: "subject-only" }), { status: 200 }))
+  const identity = await minimalIdentity.fetchIdentity({ accessToken: "token" })
+  assert.equal(identity.email, null, "An omitted email must normalize to null.")
+  assert.equal(identity.displayName, null, "An omitted display name must normalize to null.")
+  assert.equal(identity.emailVerified, false, "An omitted verification flag must normalize to false.")
+})
+
 test("classifies identity and revocation failures without leaking provider details", async () => {
   const offline = createProvider(async () => { throw new Error("private network detail") })
   await assert.rejects(offline.fetchIdentity({ accessToken: "token" }), (error) => (
