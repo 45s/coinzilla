@@ -81,9 +81,9 @@ function handleRequest({ request, response, isReady }) {
     return
   }
   const { url } = request
-  let pathname
+  let parsedRequestUrl
   try {
-    pathname = new URL(url ?? "/", "http://localhost").pathname
+    parsedRequestUrl = new URL(url ?? "/", "http://localhost")
   } catch {
     sendJson({
       request,
@@ -98,6 +98,7 @@ function handleRequest({ request, response, isReady }) {
     })
     return
   }
+  const { pathname } = parsedRequestUrl
   if (HEALTH_PATHS.has(pathname)) {
     handleHealthRequest({
       request,
