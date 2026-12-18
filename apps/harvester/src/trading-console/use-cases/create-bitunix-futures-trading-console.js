@@ -86,7 +86,10 @@ async function readAllPendingTpSlOrders(broker) {
     }
     orders.push(...result.data)
     if (result.data.length < RECONCILIATION_PAGE_SIZE) {
-      return { ok: true, data: orders }
+      return {
+        ok: true,
+        data: orders,
+      }
     }
     skip += result.data.length
   }
@@ -460,7 +463,10 @@ async function readWorkspaceData({ broker, selectedSymbol, markets }) {
       errors,
     })
   }
-  return { data, errors }
+  return {
+    data,
+    errors,
+  }
 }
 
 function createWorkspaceReader({
