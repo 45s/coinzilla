@@ -1,7 +1,7 @@
 # YouTube Manager database
 
-**Owner:** `apps/youtube-manager`  
-**Database infrastructure:** `@coinzilla/db`  
+**Owner:** `apps/youtube-manager`
+**Database infrastructure:** `@coinzilla/db`
 **Engine:** Node.js built-in SQLite via `createSqliteDatabase`
 
 The app owns the relational schema and migration history. `@coinzilla/db` owns SQLite connection lifecycle, transactions, WAL, foreign-key enforcement, checksummed migrations and the online backup/restore primitives.

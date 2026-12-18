@@ -1,7 +1,7 @@
 # Google Services roadmap
 
-**Owner:** Google Services package  
-**Initial consumer:** [YouTube Manager](../../apps/youtube-manager/README.md)  
+**Owner:** Google Services package
+**Initial consumer:** [YouTube Manager](../../apps/youtube-manager/README.md)
 **Tracking:** [YouTube Manager #2179](https://github.com/45s/coinzilla/issues/2179), [PR #2180](https://github.com/45s/coinzilla/pull/2180)
 
 ## Delivered in this PR

@@ -1,7 +1,7 @@
 # YouTube Manager — Product Specification
 
-**Status:** implementation baseline for Issue #2179  
-**Deployment model:** local-only service paired to the Coinzilla Dashboard  
+**Status:** implementation baseline for Issue #2179
+**Deployment model:** local-only service paired to the Coinzilla Dashboard
 **Default endpoints:** Dashboard `127.0.0.1:4200`, service `127.0.0.1:4300`
 
 ## 1. Purpose
@@ -58,6 +58,7 @@ Only safe account metadata is returned to the Dashboard. Google access and refre
 ## 6. Draft lifecycle
 
 A draft contains:
+
 - one owner,
 - one explicitly assigned connected account,
 - one parsed YouTube video ID,
@@ -69,6 +70,7 @@ The operator can create, edit, prepare and cancel a draft. Preparing a draft doe
 ## 7. Submission contract
 
 A submission request contains only:
+
 - the draft identifier,
 - `confirmed: true`,
 - a unique idempotency key generated for that human confirmation.

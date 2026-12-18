@@ -35,8 +35,22 @@ accountId })
 const VIDEO_URL = "https://www.youtube.com/watch?v=abcdefghijk"
 
 function expectThrows({ action, expected, code }) {
-  const error = assert.throws(action, expected)
-  if (code) {assert.equal(error.code, code)}
+  let error
+  try {
+    action()
+  } catch (caught) {
+    error = caught
+  }
+  assert.ok(error instanceof Error, "The action must throw an Error.")
+  if (expected instanceof RegExp) {
+    assert.match(error.message, expected)
+  } else if (typeof expected === "function") {
+    const isErrorClass = expected === Error || expected.prototype instanceof Error
+    assert.equal(isErrorClass ? error instanceof expected : expected(error), true)
+  }
+  if (code) {
+    assert.equal(error.code, code)
+  }
   return error
 }
 

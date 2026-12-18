@@ -30,6 +30,7 @@ The Dashboard communicates only through the HTTP API. Application use cases own 
 ## 3. Composition root
 
 `src/index.js` is the composition root. It:
+
 1. resolves strict loopback, database, OAuth, key-ring and backup configuration;
 2. opens the SQLite database and applies app-owned migrations;
 3. initializes local installation identity and pairing state;

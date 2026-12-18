@@ -81,6 +81,7 @@ Google OAuth HTTP transport is provided by the workspace package [`@coinzilla/go
 ## Current delivery boundaries
 
 Implemented:
+
 - Independent workspace service, startup identity, readiness gating and ordered graceful shutdown.
 - Loopback-only pairing/session lifecycle, exact origin/Host/Fetch Metadata validation and CSRF protection on all mutation routes.
 - Owner-scoped account, OAuth transaction, draft and submission APIs backed by relational constraints.
