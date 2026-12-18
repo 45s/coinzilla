@@ -55,6 +55,7 @@ export const scenario = defineScenario({
     initialSubmissionRejected: true,
     initialRejectionHandled: true,
     initialRejectionReasonCode: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+    initialRejectionOutcomePersisted: true,
     reservationReleasedAfterRejection: true,
     retryUsedNewClientOrderId: true,
     retrySubmitted: true,
