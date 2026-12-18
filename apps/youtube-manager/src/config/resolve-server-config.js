@@ -52,6 +52,28 @@ function resolvePairingCode(env) {
   return pairingCode
 }
 
+function resolveBackupConfig(env) {
+  const backupDirectory = env.YOUTUBE_MANAGER_BACKUP_DIRECTORY ?? "./backups"
+  if (typeof backupDirectory !== "string" || backupDirectory.trim() === "" || backupDirectory !== backupDirectory.trim()) {
+    throw new TypeError("YOUTUBE_MANAGER_BACKUP_DIRECTORY must be a non-empty path.")
+  }
+  const retentionValue = env.YOUTUBE_MANAGER_BACKUP_RETENTION ?? "7"
+  const retention = typeof retentionValue === "number" ? retentionValue : Number(retentionValue)
+  if (!Number.isSafeInteger(retention) || retention < 1 || retention > 90) {
+    throw new TypeError("YOUTUBE_MANAGER_BACKUP_RETENTION must be an integer between 1 and 90.")
+  }
+  const intervalHoursValue = env.YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS ?? "24"
+  const intervalHours = typeof intervalHoursValue === "number" ? intervalHoursValue : Number(intervalHoursValue)
+  if (!Number.isSafeInteger(intervalHours) || intervalHours < 1 || intervalHours > 168) {
+    throw new TypeError("YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS must be an integer between 1 and 168.")
+  }
+  return Object.freeze({
+    backupDirectory,
+    backupRetention: retention,
+    backupIntervalMs: intervalHours * 60 * 60 * 1_000,
+  })
+}
+
 function resolveCredentialKeyRing(env) {
   const rawKeys = env.YOUTUBE_MANAGER_CREDENTIAL_KEYS
   const activeKeyVersion = env.YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION
