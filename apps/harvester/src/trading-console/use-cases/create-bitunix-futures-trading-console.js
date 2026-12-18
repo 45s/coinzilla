@@ -328,6 +328,7 @@ async function reconcilePrivateSession({
     })
     if (!orderResolution.ok) {
       state.startupError = orderResolution.error
+      state.orderMutationState = "RECONCILIATION_REQUIRED"
       return orderResolution
     }
     state.startupError = null
@@ -345,6 +346,7 @@ async function reconcilePrivateSession({
     }
   } catch (error) {
     state.startupError = error
+    state.orderMutationState = "RECONCILIATION_REQUIRED"
     return {
       ok: false,
       error: {
@@ -491,6 +493,7 @@ function createWorkspaceReader({
         state,
       })
     } catch (error) {
+      state.orderMutationState = "RECONCILIATION_REQUIRED"
       return {
         ok: false,
         error: {
@@ -508,6 +511,9 @@ function createWorkspaceReader({
       selectedSymbol,
       markets,
     })
+    if (errors.length > 0) {
+      state.orderMutationState = "RECONCILIATION_REQUIRED"
+    }
     return {
       ok: true,
       data: {
