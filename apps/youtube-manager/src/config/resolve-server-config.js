@@ -174,7 +174,7 @@ function resolveDashboardOrigins(env) {
  * Resolve the YouTube Manager listener and persistence configuration.
  *
  * @param {{ env?: Record<string, unknown> }} [options]
- * @returns {{ host: string, port: number, databaseFilename: string, databaseTimeout: number, pairingCode: string | null, dashboardOrigins: string[], credentialKeyRing: { keys: Record<string, string>, activeKeyVersion: string } | null, googleOAuth: { clientId: string, clientSecret: string, redirectUri: string } | null }}
+ * @returns {{ host: string, port: number, databaseFilename: string, databaseTimeout: number, pairingCode: string | null, dashboardOrigins: string[], credentialKeyRing: { keys: Record<string, string>, activeKeyVersion: string } | null, backupDirectory: string, backupRetention: number, backupIntervalMs: number, googleOAuth: { clientId: string, clientSecret: string, redirectUri: string } | null }}
  */
 export function resolveServerConfig({ env = {} } = {}) {
   if (env === null || typeof env !== "object" || Array.isArray(env)) {
@@ -183,6 +183,7 @@ export function resolveServerConfig({ env = {} } = {}) {
   const host = resolveHost(env)
   const port = resolvePort(env)
   const credentialKeyRing = resolveCredentialKeyRing(env)
+  const backupConfig = resolveBackupConfig(env)
   return Object.freeze({
     host,
     port,
@@ -191,6 +192,7 @@ export function resolveServerConfig({ env = {} } = {}) {
     pairingCode: resolvePairingCode(env),
     dashboardOrigins: resolveDashboardOrigins(env),
     credentialKeyRing,
+    ...backupConfig,
     googleOAuth: resolveGoogleOAuthConfig({ env, port, credentialKeyRing }),
   })
 }
