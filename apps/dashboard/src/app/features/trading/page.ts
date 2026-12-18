@@ -23,6 +23,7 @@ export class TradingComponent implements OnInit {
   readonly supportedSelection = this.console.supportedSelection
   readonly workspace = this.console.workspace
   readonly symbol = this.console.symbol
+  readonly availableSymbols = this.console.availableSymbols
   readonly loading = this.console.loading
   readonly submitting = this.console.submitting
   readonly reconciling = this.console.reconciling
@@ -46,6 +47,10 @@ export class TradingComponent implements OnInit {
 
   selectMarketType(value: string): void {
     this.console.selectMarketType(value as TradingMarketType)
+  }
+
+  selectSymbol(value: string): void {
+    this.console.selectSymbol(value)
   }
 
   setSide(value: TradingOrderSide): void {
