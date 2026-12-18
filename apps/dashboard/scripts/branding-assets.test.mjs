@@ -88,11 +88,18 @@ function decodePng(mascot) {
 
   assert.ok(width > 0 && height > 0, "The mascot PNG must declare non-zero image dimensions.");
   assert.equal(bitDepth, 8, "The mascot PNG must use the supported 8-bit channel depth.");
-  assert.equal(colorType, 6, "The mascot PNG must use RGBA pixels to preserve transparency.");
+  assert.equal(colorType, 3, "The optimized mascot PNG must use indexed-color pixels.");
   assert.equal(interlaceMethod, 0, "The mascot PNG must use the supported non-interlaced layout.");
 
+  const palette = chunks.find((chunk) => chunk.type === "PLTE")?.data;
+  const transparency = chunks.find((chunk) => chunk.type === "tRNS")?.data;
+
+  assert.ok(palette && palette.length > 0 && palette.length % 3 === 0, "The indexed PNG must contain a complete RGB palette.");
+  assert.ok(transparency && transparency.includes(0), "The mascot PNG palette must retain fully transparent background pixels.");
+
+  const paletteEntries = palette.length / 3;
   const decodedPixels = inflateSync(Buffer.concat(imageData));
-  const expectedScanlineBytes = height * (1 + width * 4);
+  const expectedScanlineBytes = height * (1 + width);
 
   assert.equal(
     decodedPixels.length,
@@ -100,13 +107,49 @@ function decodePng(mascot) {
     "The complete PNG image-data stream must decompress to every RGBA scanline.",
   );
 
+  let previousRow = new Uint8Array(width);
+
   for (let row = 0; row < height; row += 1) {
-    const filter = decodedPixels[row * (1 + width * 4)];
+    const rowOffset = row * (1 + width);
+    const filter = decodedPixels[rowOffset];
+    const currentRow = new Uint8Array(width);
 
     assert.ok(
       filter <= 4,
       `PNG scanline ${row + 1} must use a valid filter type from 0 through 4.`,
     );
+
+    for (let column = 0; column < width; column += 1) {
+      const filtered = decodedPixels[rowOffset + column + 1];
+      const left = column > 0 ? currentRow[column - 1] : 0;
+      const up = previousRow[column];
+      const upperLeft = column > 0 ? previousRow[column - 1] : 0;
+      let predictor = 0;
+
+      if (filter === 1) {
+        predictor = left;
+      } else if (filter === 2) {
+        predictor = up;
+      } else if (filter === 3) {
+        predictor = Math.floor((left + up) / 2);
+      } else if (filter === 4) {
+        const estimate = left + up - upperLeft;
+        const leftDistance = Math.abs(estimate - left);
+        const upDistance = Math.abs(estimate - up);
+        const upperLeftDistance = Math.abs(estimate - upperLeft);
+        predictor = leftDistance <= upDistance && leftDistance <= upperLeftDistance
+          ? left
+          : upDistance <= upperLeftDistance ? up : upperLeft;
+      }
+
+      currentRow[column] = (filtered + predictor) & 0xff;
+      assert.ok(
+        currentRow[column] < paletteEntries,
+        `PNG scanline ${row + 1} pixel ${column + 1} must reference an existing palette entry.`,
+      );
+    }
+
+    previousRow = currentRow;
   }
 
   return { width, height };
