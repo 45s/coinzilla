@@ -10,17 +10,17 @@ test("creates the versioned YouTube Manager relational schema", async () => {
     const tables = database.prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
     ).all().map(({ name }) => name)
-    for (const table of ["schema_migrations", "youtube_accounts", "oauth_transactions", "comment_drafts", "comment_submissions"]) {
+    for (const table of ["schema_migrations", "youtube_accounts", "oauth_transactions", "comment_drafts", "comment_submissions", "youtube_manager_identity", "youtube_manager_pairing_state", "youtube_manager_sessions"]) {
       assert.ok(tables.includes(table), `The initial migration must create the ${table} table.`)
     }
     const migrations = database.prepare(
       "SELECT version, name FROM schema_migrations ORDER BY version",
     ).all().map((row) => ({ ...row }))
-    assert.deepEqual(migrations, [{
-      version: 1,
-      name: "youtube-manager-initial-schema",
-    }],
-      "A fresh database must record exactly the initial application schema migration.")
+    assert.deepEqual(migrations, [
+      { version: 1, name: "youtube-manager-initial-schema" },
+      { version: 2, name: "youtube-manager-local-session-identity" },
+    ],
+      "A fresh database must record the initial schema and local identity/session migrations.")
   } finally {
     await database.close()
   }
@@ -89,7 +89,7 @@ test("applies migrations idempotently and persists the schema across connections
         google_subject: "google-1",
       },
         "A file-backed SQLite database must retain account metadata after process-style reconnection.")
-      assert.equal(second.prepare("SELECT COUNT(*) AS count FROM schema_migrations").get().count, 1,
+      assert.equal(second.prepare("SELECT COUNT(*) AS count FROM schema_migrations").get().count, 2,
         "Restarting the service must not duplicate an already-applied schema migration.")
     } finally {
       await second.close()
