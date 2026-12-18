@@ -293,7 +293,9 @@ function createWorkspaceRefresh({
       const result = await record(
         "GET workspace",
         selection,
-        () => api.getWorkspace(selection, state.symbol || undefined),
+        () => state.symbol
+          ? api.getWorkspace(selection, state.symbol)
+          : api.getWorkspace(selection),
       )
       if (!result.ok || !result.data) {
         throw new Error(responseError(result, "Workspace unavailable"))
