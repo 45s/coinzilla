@@ -28,8 +28,9 @@ export function createAppProcessSupervisor({
   processRef = process,
 } = {}) {
   let stopping = false
+  let shutdownSignal
 
-  function stopChildren({ exitCode = 0, terminateChildren = true } = {}) {
+  function stopChildren({ exitCode = 0, terminateChildren = true, signal } = {}) {
     if (stopping) {
       if (exitCode !== 0 && exitCode !== 130 && exitCode !== 143) {
         processRef.exitCode = exitCode
@@ -37,6 +38,7 @@ export function createAppProcessSupervisor({
       return
     }
     stopping = true
+    shutdownSignal = signal
 
     if (terminateChildren) {
       for (const child of children.values()) {
@@ -53,6 +55,7 @@ export function createAppProcessSupervisor({
     stopChildren({
       exitCode: signal === "SIGINT" ? 130 : 143,
       terminateChildren: signal !== "SIGINT",
+      signal,
     })
   }
 
@@ -62,8 +65,11 @@ export function createAppProcessSupervisor({
       signal,
     })
     if (stopping) {
-      if (code !== null && code !== undefined && code !== 0) {
-        processRef.exitCode = code
+      const expectedSignalExitCode = shutdownSignal === "SIGINT"
+        ? 130
+        : shutdownSignal === "SIGTERM" ? 143 : null
+      if (exitCode !== 0 && exitCode !== expectedSignalExitCode) {
+        processRef.exitCode = exitCode
       }
       return
     }
