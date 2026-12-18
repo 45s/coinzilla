@@ -4,8 +4,8 @@ import {
   roundDecimalToIncrement,
   toResult,
 } from "@coinzilla/utils"
-import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-order-diagnostic.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { evaluateLegacyPositionReducerBuyDecision } from "../domain/evaluate-buy-decision.js"
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
 
