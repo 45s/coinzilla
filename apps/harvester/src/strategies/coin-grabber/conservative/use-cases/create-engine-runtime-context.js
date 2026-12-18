@@ -233,7 +233,7 @@ export function createLegacyPositionReducerOrderValidationFailureHandler({
       order,
       error,
     })
-    if (definiteFilterRejection) {
+    if (definiteFilterRejection && order?.side === "SELL") {
       try {
         return await refreshFiltersAfterDefiniteBrokerRejection({
           order,
