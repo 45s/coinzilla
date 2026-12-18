@@ -1,7 +1,22 @@
+function summarizeShutdownDiagnosticError(error) {
+  if (!error) {
+    return undefined
+  }
+  return {
+    name: error.name ?? "Error",
+    code: typeof error.code === "string" ? error.code : null,
+    phase: typeof error.phase === "string" ? error.phase : null,
+    status: typeof error.status === "string" ? error.status : null,
+  }
+}
+
 function logDebug({ logger, ...data }) {
+  const { error, cause, ...safeData } = data
   try {
     logger?.debug?.({
-      ...data,
+      ...safeData,
+      ...(error ? { error: summarizeShutdownDiagnosticError(error) } : {}),
+      ...(cause ? { cause: summarizeShutdownDiagnosticError(cause) } : {}),
       diagnosticLevel: "DEBUG",
       diagnosticArea: "HARVESTER_SHUTDOWN",
     })
