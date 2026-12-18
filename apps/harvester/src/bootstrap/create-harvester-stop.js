@@ -6,17 +6,30 @@ function createShutdownPhaseLogger({ logger, runtimeSessionId, shutdownRequested
   const shutdownCorrelationId = runtimeSessionId ?? null
   return ({ phase, status, startedAt, failureReason } = {}) => {
     const observedAt = performance.now()
-    const write = typeof logger?.system === "function"
-      ? logger.system.bind(logger)
-      : logger?.info?.bind(logger)
-    write?.({
-      message: `Harvester shutdown phase ${status.toLowerCase()}`,
+    const record = {
       shutdownPhase: phase,
       phaseStatus: status,
       shutdownCorrelationId,
       elapsedMs: Math.max(0, observedAt - shutdownRequestedAt),
       ...(startedAt === undefined ? {} : { durationMs: Math.max(0, observedAt - startedAt) }),
       ...(failureReason ? { failureReason } : {}),
+    }
+    try {
+      logger?.debug?.({
+        message: "Harvester shutdown phase diagnostic",
+        diagnosticArea: "HARVESTER_STOP",
+        diagnosticEvent: "SHUTDOWN_PHASE_TRANSITION",
+        ...record,
+      })
+    } catch {
+      // Diagnostics must never alter the shutdown result.
+    }
+    const write = typeof logger?.system === "function"
+      ? logger.system.bind(logger)
+      : logger?.info?.bind(logger)
+    write?.({
+      message: `Harvester shutdown phase ${status.toLowerCase()}`,
+      ...record,
     })
   }
 }
