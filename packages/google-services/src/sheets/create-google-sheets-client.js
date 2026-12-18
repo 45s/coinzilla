@@ -194,7 +194,10 @@ async function appendValues({ fetchImpl, input }) {
       method: "POST",
       action: "append",
       values,
-      query: { valueInputOption, insertDataOption },
+      query: {
+        valueInputOption,
+        insertDataOption,
+      },
     },
   })
   return normalizeAppend({ payload })
