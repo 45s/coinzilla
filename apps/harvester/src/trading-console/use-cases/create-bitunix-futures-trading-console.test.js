@@ -612,3 +612,43 @@ test("supports every currently tradable Futures market and scopes reads to the s
   )
   await console.close()
 })
+
+
+test("reconciliation exhausts bounded account-wide pending order and TP/SL pages", async () => {
+  const fixture = createBroker()
+  const orderSkips = []
+  const tpSlSkips = []
+  fixture.broker.getFuturesPendingOrders = async ({ limit, skip }) => {
+    orderSkips.push(skip)
+    const orders = skip === 0
+      ? Array.from({ length: limit }, (_, index) => ({ orderId: String(index) }))
+      : [{ orderId: "100" }]
+    return { ok: true, data: { orders, total: 101, skip, limit } }
+  }
+  fixture.broker.getFuturesPendingTpSlOrders = async ({ skip }) => {
+    tpSlSkips.push(skip)
+    return {
+      ok: true,
+      data: skip === 0
+        ? Array.from({ length: 100 }, (_, index) => ({ id: String(index) }))
+        : [{ id: "100" }],
+    }
+  }
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
+
+  assert.equal(await console.start(), true,
+    "The private session must not be acknowledged until every account-wide page is read.")
+  const workspace = await console.getWorkspace()
+  assert.equal(workspace.data.orders.data.length, 101,
+    "The workspace must expose all pending orders, not only the first page.")
+  assert.equal(workspace.data.tpSlOrders.data.length, 101,
+    "The workspace must expose all pending TP/SL orders, not only the first page.")
+  assert.deepEqual(orderSkips, [0, 100, 0, 100],
+    "Pending-order reconciliation and workspace reads must exhaust both pages.")
+  assert.deepEqual(tpSlSkips, [0, 100, 0, 100],
+    "Pending TP/SL reconciliation and workspace reads must exhaust both pages.")
+  await console.close()
+})
