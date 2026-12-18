@@ -43,11 +43,26 @@ Account snapshot evidence is written through the ADR-0001 Operational State Stor
 
 | Profile | Default | Supported providers | Capability requirements | Configuration |
 |---|---|---|---|---|
-| `tradingHistory` | enabled, optional | `sqlite` | Generic record CRUD, unique record identity, read-after-write, graceful close, relational migrations and transactional migration support | `HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED`; `HARVESTER_TRADING_HISTORY_PROVIDER` |
-| `ledger` | enabled, optional; MongoDB is not configured until a URI is supplied | `mongodb` only | Generic record CRUD, unique record identity, read-after-write and graceful close | `HARVESTER_LEDGER_PERSISTENCE_ENABLED`; `HARVESTER_LEDGER_PERSISTENCE_PROVIDER`; provider-specific settings below |
+| `tradingHistory` | disabled by default, optional | `sqlite` | Generic record CRUD, unique record identity, read-after-write, graceful close, relational migrations and transactional migration support | `HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED`; `HARVESTER_TRADING_HISTORY_PROVIDER` |
+| `ledger` | enabled by default, optional; MongoDB is not configured until a URI is supplied | `mongodb` only | Generic record CRUD, unique record identity, read-after-write and graceful close | `HARVESTER_LEDGER_PERSISTENCE_ENABLED`; `HARVESTER_LEDGER_PERSISTENCE_PROVIDER`; provider-specific settings below |
 | `operationalState` | fixed JSONL implementation; constructed only when existing application configuration requires it | `jsonl` only | Durable append, ordered writes, verified checkpoint and graceful close | `HARVESTER_OPERATIONAL_STATE_PROVIDER=jsonl`; `OPERATIONAL_STATE_DIRECTORY` |
 
 Boolean environment overrides accept exactly `true` or `false`. Unsupported provider names, malformed booleans, and provider/profile capability mismatches are rejected before provider initialization. A required profile cannot be disabled.
+
+### Named component configuration
+
+The single `appConfig.components` object uses resource-specific names rather than a generic `recovery` switch:
+
+| Component | Default | Owns |
+|---|---:|---|
+| `processRecovery` | `false` | Process-restart restoration and its dependent startup history/reconnect/operator-control workflows. It does not control LPR activation. |
+| `tradingHistorySQLite` | `false` | Optional SQLite legacy order-history and relational orders/fills projection. When disabled, startup returns before database path resolution, SQLite connection, migrations, observer subscription, or writes. |
+| `ledgerMongoDB` | `true` | Optional MongoDB Ledger persistence. It remains independent of SQLite history. |
+| `tradingHistoryApi` | `true` | Optional local read-only API listener. Enabling the listener does not implicitly enable SQLite persistence. |
+
+The fixed ADR-0001 Operational State Store is a separate JSONL durability boundary, not a SQLite database component or selectable provider. It is constructed only when process-restart recovery or an enabled LPR market requires it. LPR continues to require its durable STOP facts even while process-restart restoration is disabled.
+
+The component values provide defaults. The matching environment profile variables override them explicitly: `HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED` and `HARVESTER_LEDGER_PERSISTENCE_ENABLED`. Environment values must be exactly `true` or `false`; no provider fallback is performed. SQLite history can be deliberately re-enabled with `components.tradingHistorySQLite.enabled: true` or the explicit environment override.
 
 ### Provider capability boundary
 
@@ -105,9 +120,9 @@ sequenceDiagram
 ```
 
 - Profile configuration and capability validation are centralized before provider startup.
-- The trading-history adapter owns its existing legacy/relational preparation and migration fallback.
+- The trading-history adapter owns legacy/relational preparation and migration fallback only when the SQLite profile is explicitly enabled.
 - The Ledger adapter owns its connection, CRUD health probe and application-port adapters; its provider close is managed by the persistence lifecycle helper.
-- The SQLite history observers are drained before their database connections close by the same persistence lifecycle helper. This preserves the pre-existing cleanup order.
+- When enabled, SQLite history observers are drained before their database connections close by the same persistence lifecycle helper. When disabled, neither observer nor database is created. This preserves the pre-existing cleanup order.
 - The Operational State Store retains its own strict initialize/verify/read contract and conditional construction.
 - Journal retains its own ready/flush/close contract.
 - Existing observers continue to drain before their database connections close. This change does not alter trading shutdown sequencing or Journal flush barriers.
