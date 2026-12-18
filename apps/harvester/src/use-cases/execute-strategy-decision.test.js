@@ -1031,7 +1031,10 @@ test("logs the complete LPR SELL broker request and acknowledgement lifecycle", 
   }
   process.env.DEBUG_LPR_SELL_ORDER = "enabled"
   try {
-    const execute = createLprSellBrokerTraceExecutor({ warnings, debugLprSellOrder: true })
+    const execute = createLprSellBrokerTraceExecutor({
+      warnings,
+      debugLprSellOrder: true,
+    })
     const result = await execute({
       decision: createLprSellTraceDecision({ ownership }),
       marketMetadata,
