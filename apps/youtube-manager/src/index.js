@@ -15,6 +15,7 @@ import { createCommentDraftRepository } from "./infrastructure/persistence/creat
 import { createCommentSubmissionRepository } from "./infrastructure/persistence/create-comment-submission-repository.js"
 import { createCommentSubmissionUseCases } from "./application/create-comment-submission-use-cases.js"
 import { createYoutubeDataApi } from "./infrastructure/youtube/create-youtube-data-api.js"
+import { createYoutubeManagerBackupService } from "./operations/create-youtube-manager-backup-service.js"
 import { createYoutubeManagerServer } from "./infrastructure/http/create-youtube-manager-server.js"
 
 const GOOGLE_OAUTH_SCOPES = Object.freeze([
@@ -50,6 +51,7 @@ function printProcessIdentity() {
 function registerShutdown({
     server,
     database,
+    backupService,
   }) {
   let shuttingDown = false
   const shutdown = (signal) => {
@@ -149,6 +151,17 @@ async function startServer() {
       redirectUri: config.googleOAuth.redirectUri,
     })
     : null
+  const backupService = credentialCipher
+    ? createYoutubeManagerBackupService({
+      database,
+      cipher: credentialCipher,
+      backupDirectory: config.backupDirectory,
+      retentionCount: config.backupRetention,
+      intervalMs: config.backupIntervalMs,
+      onError: (error) => console.error("YouTube Manager scheduled backup failed.", error?.code ?? error?.name ?? "UNKNOWN"),
+    })
+    : null
+  backupService?.start()
   const draftRepository = createCommentDraftRepository({ database })
   const submissionRepository = createCommentSubmissionRepository({ database })
   submissionRepository.markInterruptedPendingUnknown()
