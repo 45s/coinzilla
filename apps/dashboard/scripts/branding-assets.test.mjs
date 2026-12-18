@@ -1,34 +1,124 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
+import { inflateSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+function crc32(bytes) {
+  let crc = 0xffffffff;
+
+  for (const byte of bytes) {
+    crc ^= byte;
+
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ ((crc & 1) === 1 ? 0xedb88320 : 0);
+    }
+  }
+
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function decodePng(mascot) {
+  assert.ok(
+    mascot.subarray(0, 8).equals(PNG_SIGNATURE),
+    "The local mascot asset must start with the complete PNG signature.",
+  );
+
+  const chunks = [];
+  const imageData = [];
+  let offset = PNG_SIGNATURE.length;
+  let ended = false;
+
+  while (offset < mascot.length) {
+    assert.ok(
+      offset + 12 <= mascot.length,
+      "Every PNG chunk must include its length, type, and CRC fields.",
+    );
+
+    const length = mascot.readUInt32BE(offset);
+    const type = mascot.toString("ascii", offset + 4, offset + 8);
+    const chunkEnd = offset + 12 + length;
+
+    assert.ok(
+      chunkEnd <= mascot.length,
+      `PNG ${type} chunk must not extend beyond the end of the mascot asset.`,
+    );
+
+    const data = mascot.subarray(offset + 8, offset + 8 + length);
+    const expectedCrc = mascot.readUInt32BE(offset + 8 + length);
+    const actualCrc = crc32(mascot.subarray(offset + 4, offset + 8 + length));
+
+    assert.equal(
+      actualCrc,
+      expectedCrc,
+      `PNG ${type} chunk must have a valid CRC so browsers can decode the mascot reliably.`,
+    );
+
+    chunks.push({ type, data });
+
+    if (type === "IDAT") {
+      imageData.push(data);
+    }
+
+    offset = chunkEnd;
+
+    if (type === "IEND") {
+      assert.equal(length, 0, "The PNG IEND chunk must have an empty payload.");
+      ended = true;
+      break;
+    }
+  }
+
+  assert.ok(ended, "The mascot PNG must contain a complete IEND chunk.");
+  assert.equal(offset, mascot.length, "The mascot PNG must not contain truncated or trailing bytes.");
+
+  const header = chunks[0];
+
+  assert.equal(header?.type, "IHDR", "The first PNG chunk must define the image header.");
+  assert.equal(header.data.length, 13, "The PNG IHDR chunk must contain all 13 required bytes.");
+  assert.ok(imageData.length > 0, "The mascot PNG must contain at least one image-data chunk.");
+
+  const width = header.data.readUInt32BE(0);
+  const height = header.data.readUInt32BE(4);
+  const bitDepth = header.data[8];
+  const colorType = header.data[9];
+  const interlaceMethod = header.data[12];
+
+  assert.ok(width > 0 && height > 0, "The mascot PNG must declare non-zero image dimensions.");
+  assert.equal(bitDepth, 8, "The mascot PNG must use the supported 8-bit channel depth.");
+  assert.equal(colorType, 6, "The mascot PNG must use RGBA pixels to preserve transparency.");
+  assert.equal(interlaceMethod, 0, "The mascot PNG must use the supported non-interlaced layout.");
+
+  const decodedPixels = inflateSync(Buffer.concat(imageData));
+  const expectedScanlineBytes = height * (1 + width * 4);
+
+  assert.equal(
+    decodedPixels.length,
+    expectedScanlineBytes,
+    "The complete PNG image-data stream must decompress to every RGBA scanline.",
+  );
+
+  for (let row = 0; row < height; row += 1) {
+    const filter = decodedPixels[row * (1 + width * 4)];
+
+    assert.ok(
+      filter <= 4,
+      `PNG scanline ${row + 1} must use a valid filter type from 0 through 4.`,
+    );
+  }
+
+  return { width, height };
+}
+
 describe("Dashboard header branding assets", () => {
-  it("bundles the approved mascot as a valid transparent PNG", async () => {
+  it("bundles the approved mascot as a complete, decodable transparent PNG", async () => {
     const mascot = await readFile(new URL("../public/coinzilla-mark.png", import.meta.url));
+    const { width, height } = decodePng(mascot);
 
-    assert.deepEqual(
-      Array.from(mascot.subarray(0, 8)),
-      [137, 80, 78, 71, 13, 10, 26, 10],
-      "The local mascot asset must contain the PNG signature rather than corrupted or arbitrary bytes.",
-    );
-    assert.ok(
-      mascot.readUInt32BE(16) > 0,
-      "The mascot PNG must declare a non-zero image width.",
-    );
-    assert.ok(
-      mascot.readUInt32BE(20) > 0,
-      "The mascot PNG must declare a non-zero image height.",
-    );
-
-    const [colorType] = mascot.subarray(25, 26);
-    const hasAlphaChannel = colorType === 4 || colorType === 6;
-    const hasPaletteTransparency = mascot.includes(Buffer.from("tRNS"));
-
-    assert.ok(
-      hasAlphaChannel || hasPaletteTransparency,
-      "The mascot asset must retain transparency so it blends into both Dashboard themes.",
-    );
+    assert.equal(width, 256, "The optimized header mascot must be exported at 256px wide.");
+    assert.equal(height, 256, "The optimized header mascot must be exported at 256px high.");
   });
 
   it("keeps the GitHub mark visible and legible in responsive navigation", async () => {
@@ -50,6 +140,7 @@ describe("Dashboard header branding assets", () => {
       "The GitHub mark must have at least an 18px height for clear recognition.",
     );
   });
+
   it("preserves an accessible name when responsive navigation hides visible labels", async () => {
     const template = await readFile(new URL("../src/app/app.html", import.meta.url), "utf8");
     const navigationButton = template.match(/<button[^>]*class="nav-item"[^>]*>/)?.[0];
@@ -61,5 +152,4 @@ describe("Dashboard header branding assets", () => {
       "Icon-only responsive navigation buttons must retain their visible label as an accessible name.",
     );
   });
-
 });
