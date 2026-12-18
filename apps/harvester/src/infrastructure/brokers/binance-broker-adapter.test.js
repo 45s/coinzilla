@@ -191,6 +191,122 @@ apiSecret: "secret" } }),
   )
 })
 
+test("rejects invalid adapter configuration before constructing the broker", () => {
+  assert.throws(() => createBinanceBrokerAdapter(), /config must be an object/)
+  assert.throws(
+    () => createBinanceBrokerAdapter({
+      config: { ...config, apiSecret: "" },
+    }),
+    /apiSecret/,
+  )
+  assert.throws(
+    () => createBinanceBrokerAdapter({
+      config: { ...config, tradingMode: "sandbox" },
+    }),
+    /tradingMode/,
+  )
+  assert.throws(
+    () => createBinanceBrokerAdapter({
+      config,
+      brokerFactory: null,
+    }),
+    /brokerFactory/,
+  )
+})
+
+test("constructs the default Binance broker client without connecting", () => {
+  const broker = createBinanceBrokerAdapter({ config })
+
+  assert.equal(typeof broker.connect, "function")
+  assert.equal(typeof broker.disconnect, "function")
+  assert.equal(typeof broker.placeOrder, "function")
+})
+
+test("returns explicit failures for unavailable or mismatched Binance market metadata", async () => {
+  const { client } = createClient()
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
+  const metadataError = new Error("exchange metadata endpoint unavailable")
+  client.getSymbolFilters = async () => ({
+    ok: false,
+    errors: [metadataError],
+  })
+
+  const unavailable = await broker.getSymbolFilters({ symbol: "BTCUSDT" })
+  assert.equal(unavailable.ok, false)
+  assert.match(unavailable.errors[0].message, /Unable to load Binance market metadata for BTCUSDT/)
+  assert.match(unavailable.errors[0].message, /exchange metadata endpoint unavailable/)
+
+  client.getSymbolFilters = async () => ({
+    ok: true,
+    data: undefined,
+  })
+  const missing = await broker.getSymbolFilters({ symbol: "BTCUSDT" })
+  assert.equal(missing.ok, false)
+  assert.match(missing.errors[0].message, /Unable to load Binance market metadata for BTCUSDT/)
+
+  client.getSymbolFilters = async () => ({
+    ok: true,
+    data: { symbol: "ETHUSDT" },
+  })
+  const mismatched = await broker.getSymbolFilters({ symbol: "BTCUSDT" })
+  assert.equal(mismatched.ok, false)
+  assert.match(mismatched.errors[0].message, /metadata symbol does not match BTCUSDT/)
+})
+
+test("requires canonical order history to confirm acknowledged cancellations", async () => {
+  const { client } = createClient()
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
+  const order = {
+    status: "OPEN",
+    brokerOrderId: "12345",
+    clientOrderId: "client-12345",
+    market: { symbol: "BTCUSDT" },
+  }
+  client.cancelOrder = async () => ({
+    ok: true,
+    data: {},
+  })
+  client.getCanonicalOrderHistory = undefined
+
+  const unavailable = await broker.cancelOrder({ order })
+  assert.equal(unavailable.ok, false)
+  assert.match(unavailable.errors[0].message, /Canonical order history is required/)
+
+  const historyError = new Error("canonical history unavailable")
+  client.getCanonicalOrderHistory = async () => ({
+    ok: false,
+    errors: [historyError],
+  })
+  const failedHistory = await broker.cancelOrder({ order })
+  assert.equal(failedHistory.ok, false)
+  assert.equal(failedHistory.errors[0], historyError)
+
+  client.getCanonicalOrderHistory = async () => ({
+    ok: true,
+    data: [],
+  })
+  const missingOrder = await broker.cancelOrder({ order })
+  assert.equal(missingOrder.ok, false)
+  assert.match(missingOrder.errors[0].message, /not found in canonical order history/)
+
+  client.getCanonicalOrderHistory = async () => ({
+    ok: true,
+    data: [{
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    }],
+  })
+  const confirmed = await broker.cancelOrder({ order })
+  assert.equal(confirmed.ok, true)
+  assert.equal(confirmed.data.clientOrderId, order.clientOrderId)
+})
+
 test("forwards broker-normalized user-data events without reinterpreting them", async () => {
   const { calls, client } = createClient()
   const event = Object.freeze({ eventType: "normalized",
@@ -311,6 +427,27 @@ brokerFactory: () => client })
   ], "Every metadata request must reach the broker so runtime replacement can validate current exchange rules")
 })
 
+
+test("preserves failed broker cancellation results without querying canonical history", async () => {
+  const { client } = createClient()
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
+  const order = {
+    status: "OPEN",
+    brokerOrderId: "12345",
+    clientOrderId: "client-12345",
+    market: { symbol: "BTCUSDT" },
+  }
+  const notCancelled = {
+    ok: false,
+    errors: [new Error("cancel request was not acknowledged")],
+  }
+  client.cancelOrder = async () => notCancelled
+
+  assert.equal(await broker.cancelOrder({ order }), notCancelled)
+})
 
 test("preserves the broker NOT_SENT cancellation outcome for Harvester", async () => {
   const { calls, client } = createClient()
