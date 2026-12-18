@@ -34,6 +34,9 @@ test("accepts explicitly configured listener and database settings", () => {
     pairingCode: null,
     dashboardOrigins: ["http://127.0.0.1:4200"],
     credentialKeyRing: null,
+    backupDirectory: "./backups",
+    backupRetention: 7,
+    backupIntervalMs: 86_400_000,
     googleOAuth: null,
   }, "The validated configuration must preserve explicit deployment listener and SQLite values.")
 })
