@@ -90,6 +90,19 @@ function createRuntimeWorkflow({
   }
 }
 
+function createDefaultBuyDecisionEvaluator({ capture }) {
+  return (input) => {
+    capture.buyDecisionInput = input
+    return Object.freeze({
+      decision: Object.freeze({
+        outcome: "WAIT",
+        reasonCode: "TEST_WAIT",
+        explanation: "No action in runtime wrapper test",
+      }),
+    })
+  }
+}
+
 function createRuntimeEvaluator({
   capture,
   stopStateOverride,
@@ -139,18 +152,21 @@ function createRuntimeEvaluator({
     logger,
     debugLprSellOrder,
     getPortfolio,
-    evaluateBuyDecision: evaluateBuyDecision ?? ((input) => {
-      capture.buyDecisionInput = input
-      return Object.freeze({
-        decision: Object.freeze({
-          outcome: "WAIT",
-          reasonCode: "TEST_WAIT",
-          explanation: "No action in runtime wrapper test",
-        }),
-      })
+    evaluateBuyDecision: evaluateBuyDecision ?? createDefaultBuyDecisionEvaluator({
+      capture,
     }),
     evaluateSellDecision,
   })
+}
+
+function createRuntimeState({ stateOverrides }) {
+  return {
+    prices: new Map([[symbol, marketPrice]]),
+    paused: new Set(),
+    durablePausedMarkets: new Set(),
+    operatorPausedMarkets: new Set(),
+    ...stateOverrides,
+  }
 }
 
 function createRuntime({
@@ -176,13 +192,7 @@ function createRuntime({
 } = {}) {
   const capture = {}
   const portfolio = portfolioOverride ?? new Portfolio()
-  const state = {
-    prices: new Map([[symbol, marketPrice]]),
-    paused: new Set(),
-    durablePausedMarkets: new Set(),
-    operatorPausedMarkets: new Set(),
-    ...stateOverrides,
-  }
+  const state = createRuntimeState({ stateOverrides })
   const evaluate = createRuntimeEvaluator({
     capture,
     stopStateOverride,
