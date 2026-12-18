@@ -312,6 +312,16 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
           "name": "retains the LPR SELL reservation and latches STOP when definite-rejection cycle state does not match",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.test.js",
+          "name": "keeps definite LPR BUY filter rejection on the fail-closed STOP path",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
+          "name": "keeps a definite LPR BUY filter rejection on STOP instead of SELL-cycle recovery",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
