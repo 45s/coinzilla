@@ -246,11 +246,26 @@ export function createLegacyPositionReducerOrderValidationFailureHandler({
           pause: context.pause,
         })
       } catch (refreshError) {
-        return latchStrategySubmissionFailure({
+        const stopResult = await latchStrategySubmissionFailure({
           order,
           error: refreshError,
           reason: "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
         })
+        if (stopResult?.ok !== true) {
+          return stopResult?.ok === false
+            ? stopResult
+            : {
+                ok: false,
+                errors: [new Error("Durable LPR STOP latch was not acknowledged after exchange-filter refresh failure", {
+                  cause: refreshError,
+                })],
+              }
+        }
+        return {
+          ok: false,
+          errors: [refreshError],
+          data: { stopLatched: true },
+        }
       }
     }
     return latchStrategySubmissionFailure({

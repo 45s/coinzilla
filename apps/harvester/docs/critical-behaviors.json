@@ -1886,6 +1886,11 @@
           "path": "src/use-cases/submission-failure-handling.test.js",
           "name": "fails closed when the affected market pause is not acknowledged after filter refresh failure",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.test.js",
+          "name": "latches durable LPR STOP and returns failure when the market pause throws after filter refresh failure",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1896,7 +1901,8 @@
         "A failed or mismatched rejection-triggered refresh preserves the typed error and cause, pauses the affected market, and blocks further submission.",
         "An already acknowledged recovery SELL remains OPEN with the exact clientOrderId and brokerOrderId during normal evaluation; filter age alone never cancels or replaces it.",
         "Post-only rejections, transport failures, ambiguous or UNKNOWN submission outcomes, and unrelated broker errors never trigger filter refresh; rejected orders are never blindly resubmitted.",
-        "A failed rejection-triggered market pause must be positively acknowledged; a false or thrown pause result escalates to durable LPR STOP."
+        "A failed rejection-triggered market pause must be positively acknowledged; a false or thrown pause result escalates to durable LPR STOP.",
+        "If market pause fails, the LPR handler must latch durable STOP and still return a failed submission result; a successful STOP write is not a successful order recovery."
       ]
     },
     {

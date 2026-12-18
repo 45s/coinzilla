@@ -592,12 +592,64 @@ nodeTest("latches durable LPR STOP when the market pause fails after filter refr
     ),
   })
 
-  assert.equal(result.ok, true)
-  assert.equal(latches.length, 1)
-  assert.equal(latches[0].error, pauseError)
-  assert.equal(latches[0].reason, "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED")
+  assert.equal(result.ok, false,
+    "A successful durable STOP latch must not turn the failed filter-refresh/pause path into a handled rejection.")
+  assert.equal(result.data.stopLatched, true,
+    "The failed result must report that durable STOP was successfully latched.")
+  assert.equal(result.errors[0], pauseError,
+    "The failed result must preserve the original market-pause error.")
+  assert.equal(latches.length, 1,
+    "A failed market pause must invoke the durable LPR STOP latch exactly once.")
+  assert.equal(latches[0].error, pauseError,
+    "The durable STOP fact must retain the market-pause failure as its cause.")
+  assert.equal(latches[0].reason, "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
+    "The durable STOP fact must identify the failed filter-refresh recovery path.")
 })
 
+
+nodeTest("latches durable LPR STOP and returns failure when the market pause throws after filter refresh failure", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshError = new Error("Exchange filter refresh failed")
+  const pauseError = new Error("Market pause threw")
+  const latches = []
+  fixture.context.refreshMarketMetadata = async () => ({
+    ok: false,
+    errors: [refreshError],
+  })
+  fixture.context.pause = async () => {
+    throw pauseError
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async (input) => {
+      latches.push(input)
+      return { ok: true }
+    },
+  })
+
+  const result = await handleValidationFailure({
+    order: {
+      market: { symbol: "ADAUSDT" },
+      side: "SELL",
+      type: "LIMIT_MAKER",
+    },
+    error: Object.assign(
+      new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+      { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+    ),
+  })
+
+  assert.equal(result.ok, false,
+    "A thrown market-pause error must keep the LPR rejection result failed after STOP is latched.")
+  assert.equal(result.data.stopLatched, true,
+    "The failed result must expose the acknowledged durable STOP latch.")
+  assert.equal(result.errors[0], pauseError,
+    "The thrown market-pause error must remain the primary failure diagnostic.")
+  assert.equal(latches.length, 1,
+    "A thrown market-pause error must trigger exactly one durable LPR STOP latch.")
+  assert.equal(latches[0].error, pauseError,
+    "The STOP fact must retain the thrown pause error.")
+})
 
 nodeTest("does not apply LPR SELL filter refresh to a definite BUY rejection", async () => {
   const fixture = createLegacyPositionReducerSubmissionContextFixture()
