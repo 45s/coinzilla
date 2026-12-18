@@ -86,7 +86,8 @@
         "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
         "src/strategies/legacy-position-reducer/use-cases/order-callbacks.js",
         "src/strategies/legacy-position-reducer/use-cases/sell-cycle-reservations.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js"
+        "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
+        "src/use-cases/execute-strategy-decision.js"
       ],
       "integrationRequired": true,
       "tests": [
