@@ -494,7 +494,7 @@ The strategy config currently sets `enabled: true`. This is settled, not an open
 
 An enabled LPR-only market therefore receives the same market-level state/gate without a CG execution route. LPR scenarios must prove that the real LPR submission path respects this shared gate, including the approved recovery-SELL exception and disabled-market behavior. They must not calculate volatility, own candle history, create an LPR volatility state machine or duplicate market tests. See [Harvester Volatility Protection](../volatility-protection.md), [#1728](https://github.com/45s/coinzilla/issues/1728) and [PR #1744](https://github.com/45s/coinzilla/pull/1744). This LPR proof is reserved as `RS-008-017`.
 
-The runtime references `thirdAssetFeeQuoteValue` in some paths, but it is not part of the validated operator pair configuration contract. Do not document it as a supported user-configurable field or fabricate its source.
+`thirdAssetFeeQuoteValue` is not part of the validated operator pair configuration contract and must never be copied from or added to operator/runtime config. The pure SELL planner keeps this as an optional arithmetic-only input (defaulting to zero when omitted); production evaluation rejects an explicit THIRD fee policy before planning because no authoritative execution-time valuation source is approved. Do not document this as a supported user-configurable field or fabricate its source.
 
 **Change-impact rule:** whenever an LPR configuration field is added, removed, renamed, retyped, defaulted, or changes validation, the implementing agent must update:
 

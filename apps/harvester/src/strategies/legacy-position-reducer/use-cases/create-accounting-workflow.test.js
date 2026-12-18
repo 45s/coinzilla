@@ -202,7 +202,6 @@ function makeTransitionSnapshotInput() {
     marketMetadata: { market },
     pairConfig: {
       sellQuantity: "50",
-      thirdAssetFeeQuoteValue: "0",
     },
     accountSnapshot: {
       balances: [
@@ -310,7 +309,6 @@ test("builds a normalized transition snapshot from active SELL and verified lega
   assert.equal(snapshot.planInput.verifiedUnreservedLegacyQuantity, "50")
   assert.equal(snapshot.planInput.recoveryCostBasis, "10.02")
   assert.equal(snapshot.planInput.legacyAverageCost, "2")
-  assert.equal(snapshot.planInput.thirdAssetFeeQuoteValue, "0")
   assert.equal(snapshot.pendingBuyCommitment, "0")
   assert.equal(snapshot.activeOrders[0].ownership.cycleId, "rs-cycle-1")
   assert.equal(snapshot.reconciliationComplete, true)
