@@ -160,12 +160,18 @@ async function loadMarketCatalog({ broker, state }) {
       operation: "active Futures market catalog",
     })
   }
-  const symbols = result.data.map((market) => normalizeSymbol(market?.symbol))
+  const markets = result.data.map((market) => ({
+    symbol: normalizeSymbol(market?.symbol),
+  }))
+  const symbols = markets.map((market) => market.symbol)
   if (new Set(symbols).size !== symbols.length) {
     throw new TypeError("Bitunix Futures market catalog contains duplicate symbols")
   }
   state.availableSymbols = symbols
-  return result
+  return {
+    ...result,
+    data: markets,
+  }
 }
 
 function resolveAvailableSymbol({ symbol, state }) {
