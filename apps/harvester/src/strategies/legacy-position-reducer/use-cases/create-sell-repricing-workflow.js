@@ -15,11 +15,11 @@ import {
 } from "./create-unknown-sell-reconciliation-workflow.js"
 
 function traceLprOrder({ dependencies, stage, ...details } = {}) {
-  if (process.env.DEBUG_LPR_SELL_ORDER === "enabled") {
-    dependencies.logger?.warn?.({
+  if (dependencies.debugLprSellOrder === true) {
+    dependencies.logger?.warn?.(sanitizeOrderDiagnosticRecord({
       message: `LPR_ORDER_TRACE repricing.${stage}`,
       ...details,
-    })
+    }))
   }
 }
 
