@@ -767,7 +767,11 @@ function isDefiniteBrokerRejection({ pendingOrder, errors } = {}) {
   )
 }
 
-function classifyBrokerSubmissionOutcome({ brokerResult, errors, pendingOrder } = {}) {
+function classifyBrokerSubmissionOutcome({
+  brokerResult,
+  errors,
+  pendingOrder,
+} = {}) {
   if (isDefiniteBrokerRejection({ pendingOrder, errors })) {
     return "REJECTED"
   }
