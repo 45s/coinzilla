@@ -1077,6 +1077,7 @@ test("accepts an explicit idempotent already-released process-lock result", asyn
 test("emits per-step DEBUG outcomes and ignores diagnostic logger failures", async () => {
   const previousExitCode = process.exitCode
   const debugRecords = []
+  const fallbackRecords = []
   process.exitCode = 0
   const handler = createRuntimeShutdownHandler({
     runtime: {
@@ -1099,6 +1100,7 @@ test("emits per-step DEBUG outcomes and ignores diagnostic logger failures", asy
       released: true }) },
     closeObservability: async () => [],
     closeLogger: async () => ({ ok: true }),
+    fallbackDiagnostics: (record) => fallbackRecords.push(record),
     logTelegramNotificationSummary: () => {},
   })
 
@@ -1112,8 +1114,12 @@ test("emits per-step DEBUG outcomes and ignores diagnostic logger failures", asy
       "EVENT_BUS_FLUSH",
       "TELEGRAM_CLOSE",
       "OBSERVABILITY_CLOSE",
-      "LOGGER_CLOSE",
     ])
+    assert.ok(
+      fallbackRecords.some(({ diagnosticEvent, phase }) =>
+        diagnosticEvent === "STEP_COMPLETED" && phase === "LOGGER_CLOSE"),
+      "The logger-close boundary must use the fallback diagnostic transport.",
+    )
     assert.ok(debugRecords.some(({ diagnosticEvent,
       shutdownPhase }) => diagnosticEvent === "SIGNAL_RECEIVED" && shutdownPhase === "PROCESS_SIGNAL"))
     assert.ok(debugRecords.some(({ diagnosticEvent }) => diagnosticEvent === "PROCESS_HOLD_RELEASED"))
