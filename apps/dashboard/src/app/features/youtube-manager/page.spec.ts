@@ -127,26 +127,26 @@ describe('YouTubeManagerComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Pair this local Dashboard');
   });
 
-it('preserves Google OAuth callback failures after loading authenticated data', async () => {
-    fixture.destroy();
-    platform.readOAuthCallbackResult.mockReturnValue('authorization_failed');
-    fixture = TestBed.createComponent(YouTubeManagerComponent);
-    fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.pairingState()).toBe('authenticated'));
-    expect(fixture.componentInstance.errorMessage()).toContain('Google authorization was not completed');
-  });
+  it('preserves Google OAuth callback failures after loading authenticated data', async () => {
+      fixture.destroy();
+      platform.readOAuthCallbackResult.mockReturnValue('authorization_failed');
+      fixture = TestBed.createComponent(YouTubeManagerComponent);
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(fixture.componentInstance.pairingState()).toBe('authenticated'));
+      expect(fixture.componentInstance.errorMessage()).toContain('Google authorization was not completed');
+    });
 
-  it('displays the safe error message returned by the local service', async () => {
-    api.listAccounts.mockRejectedValue(new HttpErrorResponse({
-      status: 503,
-      error: {
+    it('displays the safe error message returned by the local service', async () => {
+      api.listAccounts.mockRejectedValue(new HttpErrorResponse({
+        status: 503,
         error: {
-          code: 'OAUTH_UNAVAILABLE',
-          message: 'Google authorization is temporarily unavailable.',
+          error: {
+            code: 'OAUTH_UNAVAILABLE',
+            message: 'Google authorization is temporarily unavailable.',
+          },
         },
-      },
-    }));
-    await fixture.componentInstance.refreshData();
-    expect(fixture.componentInstance.errorMessage()).toBe('Google authorization is temporarily unavailable.');
-  });
+      }));
+      await fixture.componentInstance.refreshData();
+      expect(fixture.componentInstance.errorMessage()).toBe('Google authorization is temporarily unavailable.');
+    });
 });
