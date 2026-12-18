@@ -67,7 +67,7 @@ Google OAuth HTTP transport is provided by the workspace package [`@coinzilla/go
 - `GET /api/v1/drafts` and `POST /api/v1/drafts` list and create owner-scoped drafts. `PATCH /api/v1/drafts/:id` edits an unsubmitted draft; `POST /api/v1/drafts/:id/ready` prepares it; `POST /api/v1/drafts/:id/cancel` cancels it. Every mutation requires the paired session and CSRF token.
 - `POST /api/v1/drafts/:id/submit` accepts exactly one `confirmed: true` action and a unique idempotency key. It submits only the draft's assigned account/video/body; the caller cannot override the account or comment text at submission time.
 - `GET /api/v1/submissions` returns durable attempt history. `pending`, `succeeded` and `unknown` attempts lock the draft against another submission. A definite `failed` attempt may be followed only by a new explicit confirmation. Interrupted pending rows become `unknown` at startup.
-- Google OAuth is disabled unless both client credentials and a valid deployment-managed encryption key ring are configured.
+- Google OAuth transport is provided by the shared `@coinzilla/google-services` package; this app supplies the minimum scope set and owns OAuth state, PKCE persistence, account lifecycle and credential encryption. Google OAuth is disabled unless both client credentials and a valid deployment-managed encryption key ring are configured.
 
 ## Backup and restore operations
 
