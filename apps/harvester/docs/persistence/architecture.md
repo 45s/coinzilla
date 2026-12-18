@@ -60,7 +60,7 @@ The single `appConfig.components` object uses resource-specific names rather tha
 | `ledgerMongoDB` | `true` | Optional MongoDB Ledger persistence. It remains independent of SQLite history. |
 | `tradingHistoryApi` | `true` | Optional local read-only API listener. Enabling the listener does not implicitly enable SQLite persistence. |
 
-The fixed ADR-0001 Operational State Store is a separate JSONL durability boundary, not a SQLite database component or selectable provider. It is constructed only when process-restart recovery or an enabled LPR market requires it. LPR continues to require its durable STOP facts even while process-restart restoration is disabled.
+The fixed ADR-0001 Operational State Store is a separate JSONL durability boundary, not a SQLite database component or selectable provider. It is constructed only when process-restart recovery or an enabled LPR market requires it. LPR continues to require its durable STOP facts even while process-restart restoration is disabled. The separate strategy-level `strategies.CG_coinGrabber.settings.processRecovery.enabled` flag remains an independent safety gate; the current validator rejects enabling that unfinished restart-restoration capability.
 
 The component values provide defaults. The matching environment profile variables override them explicitly: `HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED` and `HARVESTER_LEDGER_PERSISTENCE_ENABLED`. Environment values must be exactly `true` or `false`; no provider fallback is performed. SQLite history can be deliberately re-enabled with `components.tradingHistorySQLite.enabled: true` or the explicit environment override.
 
