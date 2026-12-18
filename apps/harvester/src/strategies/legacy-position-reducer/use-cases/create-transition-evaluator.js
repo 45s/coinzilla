@@ -698,7 +698,9 @@ export function createLegacyPositionReducerTransitionEvaluator({
       throw new TypeError(`${name} must be a function`)
     }
   }
-  const traceLogger = debugLprSellOrder === true ? logger : undefined
+  const traceLogger = debugLprSellOrder === true && logger
+    ? { warn: (record) => logger.warn?.(sanitizeOrderDiagnosticRecord(record)) }
+    : undefined
   return (input = {}) => evaluateLegacyPositionReducerTransition({
     logger: traceLogger,
     input,
