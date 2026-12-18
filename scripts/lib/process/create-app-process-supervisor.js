@@ -120,7 +120,10 @@ function createChildExitHandler({ onDiagnostic,
   state,
   stopChildren } = {}) {
   return function handleChildExit({ childName, code, signal, stopOnSuccessfulExit = false } = {}) {
-    const exitCode = resolveChildExitCode({ code, signal })
+    const exitCode = resolveChildExitCode({
+      code,
+      signal,
+    })
     emitSupervisorDiagnostic({
       onDiagnostic,
       diagnosticEvent: "CHILD_EXIT_OBSERVED",
