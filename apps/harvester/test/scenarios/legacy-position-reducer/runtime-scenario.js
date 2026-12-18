@@ -849,7 +849,28 @@ function createRuntimeScenarioSubmitter({
   })
 }
 
-function createRuntimeScenarioExecutionPorts({
+function createRuntimeScenarioSubmissionPort({
+  broker,
+  workflow,
+  stopWorkflow,
+  operationalStateStore,
+  scenarioId,
+}) {
+  const filterRefreshCalls = []
+  return {
+    submitter: createRuntimeScenarioSubmitter({
+      broker,
+      workflow,
+      stopWorkflow,
+      operationalStateStore,
+      scenarioId,
+      filterRefreshCalls,
+    }),
+    getFilterRefreshCalls: () => [...filterRefreshCalls],
+  }
+}
+
+async function createRuntimeScenarioExecutionPorts({
   scenarioId,
   market,
   baseAsset,
@@ -877,14 +898,12 @@ function createRuntimeScenarioExecutionPorts({
     throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001" ||
       scenarioId === "RS-007-001",
   })
-  const filterRefreshCalls = []
-  const submitter = createRuntimeScenarioSubmitter({
+  const submissionPort = createRuntimeScenarioSubmissionPort({
     broker,
     workflow: seed.workflow,
     stopWorkflow,
     operationalStateStore,
     scenarioId,
-    filterRefreshCalls,
   })
   const authorize = createRuntimeScenarioAuthorizer({
     workflow: seed.workflow,
@@ -901,12 +920,12 @@ function createRuntimeScenarioExecutionPorts({
   })
   return {
     stopWorkflow,
-    submitter,
+    submitter: submissionPort.submitter,
     authorize,
     dispatch,
     getSubmissionCallCount,
     getSubmittedClientOrderIds,
-    getFilterRefreshCalls: () => [...filterRefreshCalls],
+    getFilterRefreshCalls: submissionPort.getFilterRefreshCalls,
   }
 }
 
