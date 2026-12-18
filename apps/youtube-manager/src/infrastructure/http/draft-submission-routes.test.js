@@ -217,3 +217,22 @@ test("maps domain conflicts without returning internal error details", async () 
     },
   })
 })
+
+test("permits a same-site PATCH preflight only with the approved CSRF and content headers", async () => {
+  await withServer({
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/drafts/draft-1`, {
+        method: "OPTIONS",
+        headers: {
+          origin,
+          "sec-fetch-site": "same-site",
+          "access-control-request-method": "PATCH",
+          "access-control-request-headers": "content-type, x-csrf-token",
+        },
+      })
+      assert.equal(response.status, 204)
+      assert.match(response.headers.get("access-control-allow-methods") ?? "", /PATCH/)
+      assert.equal(response.headers.get("access-control-allow-origin"), origin)
+    },
+  })
+})
