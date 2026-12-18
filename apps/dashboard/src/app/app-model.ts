@@ -104,7 +104,7 @@ export function getDashboardHistoryResource(page: DashboardPage): TradingHistory
 export function selectDashboardSection(section: DashboardSection): { readonly section: DashboardSection; readonly page: DashboardPage } {
   const pageBySection: Record<DashboardSection, DashboardPage> = {
     overview: 'overview', bots: 'bots', markets: 'markets', orders: 'orders', history: 'fills',
-    ledger: 'ledger', github: 'github-prs', 'scenario-runner': 'scenario-runner',
+    ledger: 'ledger', github: 'github-prs', 'scenario-runner': 'scenario-runner', 'youtube-manager': 'youtube-manager',
   };
   return { section, page: pageBySection[section] };
 }
