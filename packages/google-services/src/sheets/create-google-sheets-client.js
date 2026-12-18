@@ -193,7 +193,10 @@ async function appendValues({ fetchImpl, input }) {
     valueInputOption = "USER_ENTERED",
     insertDataOption = "INSERT_ROWS",
   } = input
-  requireString({ value: valueInputOption, name: "Google Sheets value input option" })
+  requireString({
+    value: valueInputOption,
+    name: "Google Sheets value input option",
+  })
   requireString({
     value: insertDataOption,
     name: "Google Sheets insert data option",
