@@ -213,7 +213,7 @@ function sanitizeEntry({ key, value }) {
   }
   if (key === "result") {
     const safe = sanitizeResult({ result: value })
-    return safe ? [key, safe] : undefined
+    return safe ? [[key, safe]] : []
   }
   if (key === "errors") {
     const safe = sanitizeErrors({ errors: value })
