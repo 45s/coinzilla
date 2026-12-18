@@ -95,6 +95,13 @@ function hash(value) {
   return createHash("sha256").update(value, "utf8").digest()
 }
 
+function constantTimeStringsMatch(left, right) {
+  if (typeof left !== "string" || typeof right !== "string") return false
+  const leftBytes = Buffer.from(left, "utf8")
+  const rightBytes = Buffer.from(right, "utf8")
+  return leftBytes.length === rightBytes.length && timingSafeEqual(leftBytes, rightBytes)
+}
+
 function constantTimeHashMatches(value, expectedHash) {
   if (typeof value !== "string" || typeof expectedHash !== "string") return false
   const actual = hash(value)
@@ -195,7 +202,7 @@ function hasValidCsrfToken({ request, session }) {
   const csrfHeader = request.headers["x-csrf-token"]
   return request.headers.origin !== undefined
     && typeof csrfHeader === "string"
-    && csrfCookie === csrfHeader
+    && constantTimeStringsMatch(csrfCookie, csrfHeader)
     && constantTimeHashMatches(csrfHeader, session.csrfHash)
 }
 
@@ -1029,8 +1036,8 @@ async function handleRequest({
  *   resolveSession?: (request: import("node:http").IncomingMessage) => { ownerId: string, csrfHash?: string } | null | Promise<{ ownerId: string, csrfHash?: string } | null>,
  *   pairSession?: (input: { pairingCode: string, origin: string, host: string, fetchSite: string }) => Promise<{ sessionId: string, csrfToken: string, maxAgeSeconds: number } | null>,
  *   revokeSession?: (request: import("node:http").IncomingMessage) => Promise<boolean>,
- *   beginOAuthAuthorization?: (input: { ownerId: string }) => Promise<{ authorizationUrl: string }>,
- *   completeOAuthAuthorization?: (input: { state: string | null, code: string | null, error: string | null }) => Promise<{ accountId: string }>,
+ *   beginOAuthAuthorization?: (input: { ownerId: string, dashboardOrigin: string }) => Promise<{ authorizationUrl: string }>,
+ *   completeOAuthAuthorization?: (input: { state: string | null, code: string | null, error: string | null }) => Promise<{ accountId: string, dashboardOrigin: string }>,
  *   listAccounts?: (input: { ownerId: string }) => Promise<unknown[]>,
  *   disconnectAccount?: (input: { ownerId: string, accountId: string }) => Promise<boolean>,
  *   createDraft?: (input: { ownerId: string, accountId: string, videoUrl: string, body: string }) => unknown,
