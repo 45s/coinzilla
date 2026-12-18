@@ -17,7 +17,10 @@ export function createLprOrderTraceLogger({ logger, enabled = false } = {}) {
       if (typeof record?.message === "string" &&
           record.message.startsWith("LPR_ORDER_TRACE ")) {
         if (enabled === true) {
-          emitSafeOrderDiagnostic({ logger, record })
+          emitSafeOrderDiagnostic({
+            logger,
+            record,
+          })
         }
         return undefined
       }
