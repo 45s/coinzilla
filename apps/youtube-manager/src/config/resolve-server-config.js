@@ -19,7 +19,7 @@ function resolvePort(env) {
   }
   const port = Number(rawPort)
   if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
-    throw new TypeError("YOUTUBE_MANAGER_PORT must be an integer between 0 and 65535.")
+    throw new TypeError("YOUTUBE_MANAGER_PORT must be an integer between 1 and 65535.")
   }
   return port
 }
