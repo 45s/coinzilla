@@ -955,6 +955,7 @@ function createOwnershipRecordingExecutor({ observed, setBrokerOrder } = {}) {
 
 function createLprSellBrokerTraceExecutor({ warnings, placeOrder, onSubmissionFailure } = {}) {
   return makeExecuteStrategyDecision({
+    debugLprSellOrder: process.env.DEBUG_LPR_SELL_ORDER === "enabled",
     logger: {
       warn: (event) => warnings.push(event),
     },
