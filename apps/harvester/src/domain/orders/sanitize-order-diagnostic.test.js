@@ -96,6 +96,13 @@ test("bounds diagnostic arrays and rejects free-form reason text", () => {
   const sanitized = sanitizeOrderDiagnosticRecord({
     message: "LPR_ORDER_TRACE order_event.received",
     reason: "provider response contains private details",
+    errors: [
+      {
+        name: "RangeError",
+        code: "INVALID_MARKET_PRICE",
+        message: "free-form error text must not be copied",
+      },
+    ],
     activeOrders: Array(12).fill({
       clientOrderId: "client",
       side: "SELL",
@@ -109,6 +116,12 @@ test("bounds diagnostic arrays and rejects free-form reason text", () => {
 
   assert.equal(sanitized.reason, undefined,
     "Free-form reason strings must not be copied into operator diagnostics.")
+  assert.deepEqual(sanitized.errors, [
+    {
+      name: "RangeError",
+      code: "INVALID_MARKET_PRICE",
+    },
+  ], "Top-level error summaries retain only stable error identity and code.")
   assert.equal(sanitized.activeOrderCount, 12,
     "The diagnostic must preserve the total active-order count.")
   assert.equal(sanitized.activeOrders.length, 10,
