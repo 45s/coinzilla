@@ -28,10 +28,8 @@ export function canCreateDraft(input: {
   readonly selectedAccountId: string
   readonly videoUrl: string
   readonly body: string
-  readonly saving: boolean
 }): boolean {
-  return !input.saving
-    && input.selectedAccountId !== ""
+  return input.selectedAccountId !== ""
     && input.accounts.some((account) => account.id === input.selectedAccountId && account.status === "connected")
     && input.videoUrl.trim() !== ""
     && input.body.trim() !== ""
@@ -59,14 +57,12 @@ export function canSubmitDraft(input: {
   readonly draft: CommentDraft
   readonly accounts: readonly YouTubeAccount[]
   readonly submissions: readonly CommentSubmission[]
-  readonly saving: boolean
 }): boolean {
   const latest = latestSubmissionForDraft(input.submissions, input.draft.id)
   const assignedAccount = input.accounts.find((account) => account.id === input.draft.accountId)
   return input.draft.status === "ready"
     && assignedAccount?.status === "connected"
     && (!latest || latest.status === "failed")
-    && !input.saving
 }
 
 export function accountLabel(account: YouTubeAccount): string {
