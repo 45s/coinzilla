@@ -28,9 +28,20 @@ export function createOAuthTransactionRepository({ database, cipher }) {
   }
 
   return Object.freeze({
-    async create({ ownerId, redirectUri }) {
+    async create({ ownerId, redirectUri, dashboardOrigin }) {
       if (typeof ownerId !== "string" || ownerId.trim() === "" || typeof redirectUri !== "string" || redirectUri.trim() === "") {
         throw new TypeError("OAuth transaction ownership and redirect URI are required.")
+      }
+      let parsedDashboardOrigin
+      try {
+        parsedDashboardOrigin = new URL(dashboardOrigin)
+      } catch {
+        throw new TypeError("A local Dashboard origin is required.")
+      }
+      if (dashboardOrigin !== parsedDashboardOrigin.origin
+        || parsedDashboardOrigin.protocol !== "http:"
+        || !["localhost", "127.0.0.1", "[::1]"].includes(parsedDashboardOrigin.hostname)) {
+        throw new TypeError("A canonical loopback Dashboard origin is required.")
       }
       const state = randomBytes(32).toString("base64url")
       const verifier = randomBytes(32).toString("base64url")
@@ -42,7 +53,7 @@ export function createOAuthTransactionRepository({ database, cipher }) {
       const createdAt = nowIso()
       const expiresAt = new Date(Date.now() + TRANSACTION_LIFETIME_MS).toISOString()
       await database.prepare(
-        "INSERT INTO oauth_transactions (state_hash, owner_id, redirect_uri, pkce_verifier_ciphertext, pkce_verifier_nonce, pkce_verifier_tag, encryption_key_version, expires_at, consumed_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)",
+        "INSERT INTO oauth_transactions (state_hash, owner_id, redirect_uri, pkce_verifier_ciphertext, pkce_verifier_nonce, pkce_verifier_tag, encryption_key_version, expires_at, consumed_at, created_at, dashboard_origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
       ).run(
         stateHash,
         ownerId,
@@ -53,6 +64,7 @@ export function createOAuthTransactionRepository({ database, cipher }) {
         envelope.keyVersion,
         expiresAt,
         createdAt,
+        dashboardOrigin,
       )
       const codeChallenge = hash(verifier)
       return Object.freeze({ state, codeChallenge })
@@ -64,7 +76,7 @@ export function createOAuthTransactionRepository({ database, cipher }) {
       const consumedAt = nowIso()
       return database.transaction((transaction) => {
         const row = transaction.prepare(
-          "SELECT owner_id AS ownerId, redirect_uri AS redirectUri, pkce_verifier_ciphertext AS ciphertext, pkce_verifier_nonce AS nonce, pkce_verifier_tag AS tag, encryption_key_version AS keyVersion, expires_at AS expiresAt, consumed_at AS consumedAt FROM oauth_transactions WHERE state_hash = ?",
+          "SELECT owner_id AS ownerId, redirect_uri AS redirectUri, pkce_verifier_ciphertext AS ciphertext, pkce_verifier_nonce AS nonce, pkce_verifier_tag AS tag, encryption_key_version AS keyVersion, expires_at AS expiresAt, consumed_at AS consumedAt, dashboard_origin AS dashboardOrigin FROM oauth_transactions WHERE state_hash = ?",
         ).get(stateHash)
         if (!row || row.consumedAt !== null || row.expiresAt <= consumedAt) return null
         const updated = transaction.prepare(
@@ -78,6 +90,7 @@ export function createOAuthTransactionRepository({ database, cipher }) {
         return Object.freeze({
           ownerId: row.ownerId,
           redirectUri: row.redirectUri,
+          dashboardOrigin: row.dashboardOrigin,
           codeVerifier,
         })
       })
