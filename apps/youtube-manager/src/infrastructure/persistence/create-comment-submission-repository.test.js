@@ -8,7 +8,7 @@ import { createYoutubeManagerDatabase } from "./create-youtube-manager-database.
 
 function expectThrows({ action, expected, code }) {
   const error = assert.throws(action, expected)
-  if (code) assert.equal(error.code, code)
+  if (code) {assert.equal(error.code, code)}
   return error
 }
 

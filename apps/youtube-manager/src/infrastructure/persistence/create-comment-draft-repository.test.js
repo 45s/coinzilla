@@ -36,7 +36,7 @@ const VIDEO_URL = "https://www.youtube.com/watch?v=abcdefghijk"
 
 function expectThrows({ action, expected, code }) {
   const error = assert.throws(action, expected)
-  if (code) assert.equal(error.code, code)
+  if (code) {assert.equal(error.code, code)}
   return error
 }
 
@@ -73,20 +73,29 @@ test("requires an explicitly connected account and valid video URL/comment body"
     })
     for (const videoUrl of ["abcdefghijk", "https://attacker.example/watch?v=abcdefghijk"]) {
       expectThrows({
-        action: drafts.create.bind(drafts, { ownerId: "owner-a", accountId, videoUrl, body: "comment" }),
+        action: drafts.create.bind(drafts, { ownerId: "owner-a",
+accountId,
+videoUrl,
+body: "comment" }),
         expected: /YouTube video URL|supported HTTPS YouTube host/,
       })
     }
     for (const body of [" ", "x".repeat(10_001)]) {
       expectThrows({
-        action: drafts.create.bind(drafts, { ownerId: "owner-a", accountId, videoUrl: VIDEO_URL, body }),
+        action: drafts.create.bind(drafts, { ownerId: "owner-a",
+accountId,
+videoUrl: VIDEO_URL,
+body }),
         expected: /comment must contain/,
       })
     }
     assert.equal(accounts.disconnect({ ownerId: "owner-a",
 accountId }), true)
     expectThrows({
-      action: drafts.create.bind(drafts, { ownerId: "owner-a", accountId, videoUrl: VIDEO_URL, body: "comment" }),
+      action: drafts.create.bind(drafts, { ownerId: "owner-a",
+accountId,
+videoUrl: VIDEO_URL,
+body: "comment" }),
       code: "ACCOUNT_NOT_CONNECTED",
     })
   })
@@ -127,7 +136,8 @@ test("prevents cancellation after any submission history exists", async () => {
       "INSERT INTO comment_submissions (id, owner_id, draft_id, account_id, submission_key, attempt_number, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     ).run("submission-1", "owner-a", draft.id, accountId, "idempotency-key-1", 1, "pending", new Date().toISOString())
     expectThrows({
-      action: drafts.cancel.bind(drafts, { ownerId: "owner-a", draftId: draft.id }),
+      action: drafts.cancel.bind(drafts, { ownerId: "owner-a",
+draftId: draft.id }),
       code: "DRAFT_HAS_SUBMISSION",
     })
   })
@@ -142,7 +152,8 @@ test("cancels drafts only for their owner and refuses edits after cancellation",
       body: "comment",
     })
     expectThrows({
-      action: drafts.cancel.bind(drafts, { ownerId: "owner-b", draftId: draft.id }),
+      action: drafts.cancel.bind(drafts, { ownerId: "owner-b",
+draftId: draft.id }),
       expected: /cannot be cancelled/,
     })
     assert.equal(drafts.cancel({ ownerId: "owner-a",

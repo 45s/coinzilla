@@ -138,9 +138,12 @@ test("rejects invalid account ownership, scope and disconnect states", async () 
       expected: /owner and granted scopes/,
     })
     expectThrows({
-      action: repository.disconnect.bind(repository, { ownerId: "owner-a", accountId: "a1", status: "connected" }),
+      action: repository.disconnect.bind(repository, { ownerId: "owner-a",
+accountId: "a1",
+status: "connected" }),
       expected: /Disconnect status/,
     })
-    expectThrows({ action: repository.list.bind(repository, { ownerId: "" }), expected: /Account owner/ })
+    expectThrows({ action: repository.list.bind(repository, { ownerId: "" }),
+expected: /Account owner/ })
   })
 })
