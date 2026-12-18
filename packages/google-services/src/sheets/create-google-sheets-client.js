@@ -18,10 +18,18 @@ function requireString({ value, name }) {
   return value
 }
 
-function validateValues({ values }) {
-  const validCell = (value) => value === null || typeof value === "string"
+function isValidCellValue(value) {
+  return value === null || typeof value === "string"
     || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))
-  const validRow = (row) => Array.isArray(row) && row.length > 0 && row.every(validCell)
+}
+
+function isValidReadMatrix(values) {
+  return Array.isArray(values)
+    && values.every((row) => Array.isArray(row) && row.every(isValidCellValue))
+}
+
+function validateValues({ values }) {
+  const validRow = (row) => Array.isArray(row) && row.length > 0 && row.every(isValidCellValue)
   if (!Array.isArray(values) || values.length === 0 || !values.every(validRow)) {
     throw new TypeError("Google Sheets values must be a non-empty two-dimensional matrix of scalar cell values.")
   }
@@ -104,11 +112,26 @@ response,
 isMutation })
 }
 
+function validateReadPayload({ payload }) {
+  const validRange = payload.range === undefined
+    || (typeof payload.range === "string" && payload.range.trim() !== "")
+  const validDimension = payload.majorDimension === undefined
+    || ["ROWS", "COLUMNS"].includes(payload.majorDimension)
+  const validValues = payload.values === undefined || isValidReadMatrix(payload.values)
+  if (!validRange || !validDimension || !validValues) {
+    throw new GoogleSheetsApiError({
+      code: "google_sheets_response_invalid",
+      outcome: "failed",
+    })
+  }
+}
+
 function normalizeRead({ payload, range }) {
+  validateReadPayload({ payload })
   return Object.freeze({
-    range: typeof payload.range === "string" ? payload.range : range,
-    majorDimension: typeof payload.majorDimension === "string" ? payload.majorDimension : "ROWS",
-    values: Array.isArray(payload.values) ? payload.values : [],
+    range: payload.range ?? range,
+    majorDimension: payload.majorDimension ?? "ROWS",
+    values: payload.values ?? [],
   })
 }
 
