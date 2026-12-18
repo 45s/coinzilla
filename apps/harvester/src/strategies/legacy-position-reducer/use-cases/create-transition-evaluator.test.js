@@ -837,3 +837,38 @@ test("keeps enabled LPR traces bounded instead of logging full snapshots and cal
     }
   }
 })
+
+
+test("traces transition validation errors without changing the returned failure", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const evaluate = createLegacyPositionReducerTransitionEvaluator({
+      getSnapshot: async () => snapshot,
+      logger: { warn: (event) => warnings.push(event) },
+    })
+    const result = await evaluate({
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+    const errorTrace = warnings.find((event) =>
+      event.message === "LPR_ORDER_TRACE transition.error")
+
+    assert.equal(result.ok, false,
+      "Invalid transition input must remain a failed result.")
+    assert.match(result.errors[0].message, /market symbol/,
+      "The original transition validation error must be preserved.")
+    assert.equal(errorTrace.error.name, "TypeError",
+      "The trace must identify the validation error type.")
+    assert.match(errorTrace.error.message, /market symbol/,
+      "The trace must expose the validation failure reason.")
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
+})
