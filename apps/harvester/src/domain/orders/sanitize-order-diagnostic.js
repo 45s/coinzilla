@@ -62,7 +62,7 @@ function safeScalar(key, value) {
     return /^LPR_ORDER_TRACE [A-Za-z0-9_.:-]{1,96}$/.test(value) ? value : undefined
   }
   if (DECIMAL_FIELDS.has(key)) {
-    return value.length <= 64 && /^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$/.test(value)
+    return value.length <= 64 && /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(value)
       ? value
       : undefined
   }
