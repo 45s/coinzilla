@@ -141,7 +141,10 @@ function safeScalar({ key, value }) {
   if (typeof value !== "string" || value.length > MAX_TEXT_LENGTH) {
     return undefined
   }
-  return safeStringValue({ key, value })
+  return safeStringValue({
+    key,
+    value,
+  })
 }
 
 function pickFields({ value, fields }) {
@@ -153,7 +156,10 @@ function pickFields({ value, fields }) {
     if (!Object.hasOwn(value, field)) {
       continue
     }
-    const safe = safeScalar({ key: field, value: value[field] })
+    const safe = safeScalar({
+      key: field,
+      value: value[field],
+    })
     if (safe !== undefined) {
       result[field] = safe
     }
@@ -223,7 +229,10 @@ function sanitizeActiveOrders({ orders }) {
 }
 
 function sanitizeScalarEntry({ key, value }) {
-  const safe = safeScalar({ key, value })
+  const safe = safeScalar({
+    key,
+    value,
+  })
   return safe === undefined ? [] : [[key, safe]]
 }
 
