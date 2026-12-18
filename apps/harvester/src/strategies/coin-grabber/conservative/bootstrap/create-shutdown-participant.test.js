@@ -1502,3 +1502,31 @@ test("retries a transient per-market owned-BUY cancellation failure within the b
     "A later authoritative reconciliation and safety audit may prove shutdown only after the transient cancellation failure is resolved.",
   )
 })
+
+
+test("records correlated DEBUG outcomes for every Conservative shutdown stage", async () => {
+  const records = []
+  const engine = createFakeEngine({ symbols: ["DOGEUSDT"] })
+  const participant = createConservativeShutdownParticipant({
+    engine,
+    eventPublisher: { flush: async () => ({ ok: true, durable: true }) },
+    drainUserDataEvents: async () => {},
+    getShutdownBlockers: () => [],
+    logger: { debug: (record) => records.push(record) },
+    shutdownCorrelationId: "conservative-shutdown-debug-session",
+  })
+
+  participant.beginShutdown()
+  const result = await participant.waitUntilSafe()
+
+  assert.equal(result.ok, true)
+  assert.ok(records.length > 0, "Every executed Conservative shutdown stage must emit a DEBUG diagnostic.")
+  assert.ok(records.some(({ shutdownStage, stageStatus }) =>
+    shutdownStage === "OWNED_ORDER_RECONCILIATION" && stageStatus === "STARTED"))
+  assert.ok(records.some(({ shutdownStage, stageStatus }) =>
+    shutdownStage === "JOURNAL_FLUSH" && stageStatus === "COMPLETED"))
+  assert.ok(records.every(({ diagnosticArea, shutdownCorrelationId, symbol }) =>
+    diagnosticArea === "CONSERVATIVE_SHUTDOWN" &&
+    shutdownCorrelationId === "conservative-shutdown-debug-session" &&
+    typeof symbol === "string"))
+})
