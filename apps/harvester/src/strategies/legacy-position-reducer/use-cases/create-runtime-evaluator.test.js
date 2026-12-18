@@ -252,7 +252,8 @@ function createPopulatedRuntimeDiagnosticsFixture() {
       clientOrderId: "rs-sell-1",
       side: "SELL",
       status: "OPEN",
-      executedQuantity: { amount: "1" },\n      rawPayload: { apiKey: "must-not-appear" },
+      executedQuantity: { amount: "1" },
+      rawPayload: { apiKey: "must-not-appear" },
     },
     {
       clientOrderId: "rs-buy-1",
