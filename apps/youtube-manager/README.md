@@ -32,6 +32,9 @@ The service starts an independently managed HTTP server and a persistent SQLite 
 | `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` | unset | Google OAuth web application client ID. |
 | `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET` | unset | Google OAuth web application client secret. |
 | `YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI` | `http://127.0.0.1:<port>/api/v1/oauth/callback` | Exact loopback callback URI registered in Google Cloud; OAuth requires a fixed service port and a configured encryption key ring. |
+| `YOUTUBE_MANAGER_BACKUP_DIRECTORY` | `./backups` | Local directory for encrypted SQLite backups. |
+| `YOUTUBE_MANAGER_BACKUP_RETENTION` | `7` | Number of encrypted backup files to retain (1–90). |
+| `YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS` | `24` | Scheduled backup interval (1–168 hours). |
 
 The service fails startup if SQLite cannot be opened or migrations fail. It never silently falls back to an in-memory database. No local environment file is required or read by this application. Configure secrets through the deployment environment/secret manager, not a committed file.
 
@@ -41,7 +44,7 @@ See [DATABASE.md](./DATABASE.md) for the application-owned relational schema, ow
 
 The schema enforces owner-scoped account, draft and submission associations with composite foreign keys. The local identity/session migration creates one stable installation owner on first successful pairing, persists only hashes of pairing/session/CSRF secrets, and stores expiring/revocable sessions. This is a single-user local trust boundary; it does not invent a remote Coinzilla identity provider. Account, OAuth, draft and submission APIs are owner-scoped and remain confined to this isolated service.
 
-Refresh tokens and OAuth PKCE verifiers are encrypted with AES-256-GCM authenticated encryption. Each envelope records ciphertext, nonce, authentication tag and key version; owner/account or OAuth-state identity is authenticated as associated data. The application accepts a deployment-managed versioned key ring and supports refresh-token re-encryption to the active key. No plaintext token column exists. Keep old keys available until every envelope using them has been rotated or deleted. Never put Google credentials in browser storage, logs, traces, diagnostics or API responses.
+Refresh tokens, OAuth PKCE verifiers and database backup files are encrypted with AES-256-GCM authenticated encryption. Each envelope records ciphertext, nonce, authentication tag and key version; owner/account, OAuth-state or backup filename is authenticated as associated data. The application accepts a deployment-managed versioned key ring and rotates stored refresh-token and pending PKCE envelopes to the active key at startup. No plaintext token column exists. Keep old keys available until every database envelope and retained backup using them has been rotated or deleted. Never put Google credentials in browser storage, logs, traces, diagnostics or API responses.
 
 ## Local Dashboard pairing
 
@@ -66,6 +69,15 @@ Google OAuth HTTP transport is provided by the workspace package [`@coinzilla/go
 - `GET /api/v1/submissions` returns durable attempt history. `pending`, `succeeded` and `unknown` attempts lock the draft against another submission. A definite `failed` attempt may be followed only by a new explicit confirmation. Interrupted pending rows become `unknown` at startup.
 - Google OAuth is disabled unless both client credentials and a valid deployment-managed encryption key ring are configured.
 
+## Backup and restore operations
+
+- When a credential key ring is configured, the service creates an encrypted backup at startup and on the configured interval. Backups are encrypted with the active key version, written with restrictive local file permissions, and pruned to the configured retention count.
+- Backups use the shared `@coinzilla/db` WAL-aware online backup API (`database.backup({ destination })`); never copy the live SQLite main file because committed WAL pages may not be present in it.
+- Manual backup: `pnpm --filter @coinzilla/youtube-manager backup`.
+- Restore into a **new, unused database path**: `pnpm --filter @coinzilla/youtube-manager restore -- ./backups/<backup-file>.sqlite.enc ./data/youtube-manager-restored.sqlite`. The shared `restoreSqliteDatabase` API verifies integrity/foreign keys and refuses to overwrite an existing target. The restore command opens the restored schema and rotates database credential envelopes to the active key version before reporting success.
+- Backups contain comment drafts, submission history and account metadata. Keep the backup directory on local same-host storage with restricted access. Retain every encryption-key version needed by retained backups; do not delete an old key until its backups have expired or been re-encrypted. Restore requires the matching key version to be present in `YOUTUBE_MANAGER_CREDENTIAL_KEYS`.
+- If no credential key ring is configured, encrypted backups and Google OAuth are disabled. The service does not create plaintext backups.
+
 ## Current delivery boundaries
 
 Implemented:
@@ -81,7 +93,7 @@ Implemented:
 Not yet implemented:
 
 - Multi-user/remote Coinzilla identity and networked deployment authentication (intentionally outside this local-only release).
-- End-to-end deployment verification, Google consent-screen setup, backup/restore validation, retention policy and final security review.
+- End-to-end deployment verification, Google consent-screen setup, operational restore-drill evidence and final security review.
 
 ## Run
 
