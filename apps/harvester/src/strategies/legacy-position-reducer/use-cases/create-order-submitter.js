@@ -554,10 +554,11 @@ function createDefiniteRejectedSellResult({
       error?.outcomeUnknown === true) {
     return undefined
   }
+  const clientOrderId = action.clientOrderId ?? error.context?.clientOrderId
   logger?.warn?.({
     message: "Legacy Position Reducer SELL was definitely rejected by an exchange filter; its exact pending order and cycle reservation were released. A later eligible market evaluation may submit a fresh SELL.",
     symbol: marketMetadata?.market?.symbol ?? marketMetadata?.symbol,
-    clientOrderId: action.clientOrderId,
+    ...(clientOrderId ? { clientOrderId } : {}),
     side: action.side,
     price: action.price,
     quantity: action.quantity,
