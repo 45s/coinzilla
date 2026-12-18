@@ -791,6 +791,7 @@ test("keeps enabled LPR traces bounded instead of logging full snapshots and cal
         accountSnapshot: { privateDiagnosticSentinel },
       }),
       logger: { warn: (event) => warnings.push(event) },
+      debugLprSellOrder: true,
       authorizeAction: async () => ({
         ok: true,
         data: {
@@ -850,6 +851,8 @@ test("traces transition validation errors without changing the returned failure"
       getSnapshot: async () => snapshot,
       logger: { warn: (event) => warnings.push(event) },
       debugLprSellOrder: true,
+      submitOrder: async () => ({ ok: true, data: { submitted: true } }),
+      debugLprSellOrder: true,
     })
     const result = await evaluate({
       marketPrice,
@@ -865,8 +868,8 @@ test("traces transition validation errors without changing the returned failure"
       "The original transition validation error must be preserved.")
     assert.equal(errorTrace.error.name, "TypeError",
       "The trace must identify the validation error type.")
-    assert.match(errorTrace.error.message, /market symbol/,
-      "The trace must expose the validation failure reason.")
+    assert.equal(Object.hasOwn(errorTrace.error, "message"), false,
+      "The trace must not expose free-form validation messages.")
   } finally {
     if (previousFlag === undefined) {
       delete process.env.DEBUG_LPR_SELL_ORDER
