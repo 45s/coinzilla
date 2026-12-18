@@ -621,6 +621,68 @@ async function createRuntimeScenarioStopWorkflow({ operationalStateStore }) {
   return result.data
 }
 
+function createRuntimeScenarioRejectionResult({
+  state,
+  order,
+  rejectSellSubmission,
+  rejectSellSubmissionOnce,
+}) {
+  if (rejectSellSubmissionOnce &&
+      order.side === "SELL" &&
+      state.rejectedSellSubmissionCount === 0) {
+    state.rejectedSellSubmissionCount += 1
+    return {
+      ok: false,
+      errors: [Object.assign(
+        new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+        { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+      )],
+    }
+  }
+  if (rejectSellSubmission && order.side === "SELL") {
+    return {
+      ok: false,
+      errors: [new Error("Simulated exchange rejection of Legacy Position Reducer SELL")],
+    }
+  }
+  return undefined
+}
+
+function createRuntimeScenarioAcknowledgedOrder({
+  order,
+  market,
+  baseAsset,
+  quoteAsset,
+  scenarioId,
+}) {
+  return new CanonicalOrder({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: `sim-${order.clientOrderId}`,
+    providerInstanceId: "scenario-runner-simulation",
+    providerType: "simulation",
+    accountId: `scenario-${scenarioId}`,
+    market,
+    side: order.side,
+    type: order.type,
+    limitPrice: new Money({
+      amount: order.price,
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: order.quantity,
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
+    status: "OPEN",
+    createdAt: 1,
+    acknowledgedAt: 2,
+    updatedAt: 2,
+  })
+}
+
 function createRuntimeScenarioPlaceOrderHandler({
   state,
   market,
@@ -634,54 +696,26 @@ function createRuntimeScenarioPlaceOrderHandler({
   return async ({ order }) => {
     state.submissionCallCount += 1
     state.submittedClientOrderIds.push(order.clientOrderId)
-    if (rejectSellSubmissionOnce &&
-        order.side === "SELL" &&
-        state.rejectedSellSubmissionCount === 0) {
-      state.rejectedSellSubmissionCount += 1
-      return {
-        ok: false,
-        errors: [Object.assign(
-          new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
-          { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
-        )],
-      }
-    }
-    if (rejectSellSubmission && order.side === "SELL") {
-      return {
-        ok: false,
-        errors: [new Error("Simulated exchange rejection of Legacy Position Reducer SELL")],
-      }
+    const rejection = createRuntimeScenarioRejectionResult({
+      state,
+      order,
+      rejectSellSubmission,
+      rejectSellSubmissionOnce,
+    })
+    if (rejection) {
+      return rejection
     }
     if (throwSellSubmission && order.side === "SELL") {
       throw new Error("Simulated broker transport failure after SELL placement attempt")
     }
     return {
       ok: true,
-      data: new CanonicalOrder({
-        clientOrderId: order.clientOrderId,
-        brokerOrderId: `sim-${order.clientOrderId}`,
-        providerInstanceId: "scenario-runner-simulation",
-        providerType: "simulation",
-        accountId: `scenario-${scenarioId}`,
+      data: createRuntimeScenarioAcknowledgedOrder({
+        order,
         market,
-        side: order.side,
-        type: order.type,
-        limitPrice: new Money({
-          amount: order.price,
-          asset: quoteAsset,
-        }),
-        originalQuantity: new Quantity({
-          amount: order.quantity,
-          asset: baseAsset,
-        }),
-        executedQuantity: new Quantity({
-          amount: "0",
-          asset: baseAsset,
-        }),
-        status: "OPEN",
-        createdAt: 1,
-        acknowledgedAt: 2,
-        updatedAt: 2,
+        baseAsset,
+        quoteAsset,
+        scenarioId,
       }),
     }
   }
