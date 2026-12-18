@@ -621,16 +621,40 @@ async function createRuntimeScenarioStopWorkflow({ operationalStateStore }) {
   return result.data
 }
 
-function createRuntimeScenarioBroker({ market, baseAsset, quoteAsset, scenarioId, rejectSellSubmission = false, throwSellSubmission = false }) {
+function createRuntimeScenarioBroker({
+  market,
+  baseAsset,
+  quoteAsset,
+  scenarioId,
+  rejectSellSubmission = false,
+  rejectSellSubmissionOnce = false,
+  throwSellSubmission = false,
+}) {
   let submissionCallCount = 0
+  let rejectedSellSubmissionCount = 0
+  const submittedClientOrderIds = []
   return {
     getSubmissionCallCount: () => submissionCallCount,
+    getSubmittedClientOrderIds: () => [...submittedClientOrderIds],
     broker: {
       providerInstanceId: "scenario-runner-simulation",
       providerType: "simulation",
       accountId: `scenario-${scenarioId}`,
       placeOrder: async ({ order }) => {
         submissionCallCount += 1
+        submittedClientOrderIds.push(order.clientOrderId)
+        if (rejectSellSubmissionOnce &&
+            order.side === "SELL" &&
+            rejectedSellSubmissionCount === 0) {
+          rejectedSellSubmissionCount += 1
+          return {
+            ok: false,
+            errors: [Object.assign(
+              new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+              { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+            )],
+          }
+        }
         if (rejectSellSubmission && order.side === "SELL") {
           return {
             ok: false,
@@ -843,12 +867,17 @@ async function createRuntimeScenarioExecutionPorts({
   const stopWorkflow = await createRuntimeScenarioStopWorkflow({
     operationalStateStore,
   })
-  const { broker, getSubmissionCallCount } = createRuntimeScenarioBroker({
+  const {
+    broker,
+    getSubmissionCallCount,
+    getSubmittedClientOrderIds,
+  } = createRuntimeScenarioBroker({
     market,
     baseAsset,
     quoteAsset,
     scenarioId,
     rejectSellSubmission: scenarioId === "RS-RUNTIME-SELL-REJECTION-001",
+    rejectSellSubmissionOnce: scenarioId === "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001",
     throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001" ||
       scenarioId === "RS-007-001",
   })
@@ -878,6 +907,7 @@ async function createRuntimeScenarioExecutionPorts({
     authorize,
     dispatch,
     getSubmissionCallCount,
+    getSubmittedClientOrderIds,
   }
 }
 
@@ -949,10 +979,13 @@ async function executeRuntimeScenarioDispatch({
   if (dispatchResult?.ok !== true && !expectRejection && !expectBlocked) {
     throw dispatchResult?.errors?.[0] ?? new Error("Production Legacy Position Reducer runtime evaluation failed")
   }
+  const rejectionHandled = dispatchResult?.ok === true &&
+    dispatchResult.data?.rejected === true
   return {
     data: dispatchResult?.data ?? {},
     submittedAction,
-    submissionRejected: dispatchResult?.ok !== true,
+    submissionRejected: dispatchResult?.ok !== true || rejectionHandled,
+    rejectionHandled,
   }
 }
 
@@ -1502,6 +1535,7 @@ function createRuntimeScenarioOutput({
   submissionRejected = false,
   terminalSell = null,
   stopAdmissionChecks = null,
+  submissionRecovery = null,
 }) {
   const action = submittedAction ? {
     side: submittedAction.side,
@@ -1535,6 +1569,7 @@ function createRuntimeScenarioOutput({
     brokerSubmissionCallCount: runtime.getSubmissionCallCount(),
     terminalSell,
     stopAdmissionChecks,
+    submissionRecovery,
     submittedOrders,
     reservedSellCycle,
     simulationFacts: runtime.operationalStateStore.getRecords().map((fact) => ({
