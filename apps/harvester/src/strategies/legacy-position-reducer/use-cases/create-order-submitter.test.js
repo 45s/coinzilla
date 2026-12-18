@@ -1057,6 +1057,7 @@ function createDefiniteRejectedSellState({ corruptReservation = false, corruptCy
           positionId: ownership.positionId,
         })
       }
+      rejection.context = { clientOrderId: order.clientOrderId }
       return {
         ok: false,
         errors: [rejection],
@@ -1149,6 +1150,10 @@ test("releases the exact LPR SELL reservation after a definite Binance filter re
   assert.deepEqual(durableOutcomes, ["REJECTED"])
   assert.equal(warnings.length, 1)
   assert.equal(warnings[0].reasonCode, "DEFINITE_EXCHANGE_FILTER_REJECTED")
+  assert.equal(typeof warnings[0].clientOrderId, "string",
+    "The handled rejection warning must identify the exact rejected clientOrderId.")
+  assert.equal(warnings[0].errorMessage, "Filter failure: PERCENT_PRICE_BY_SIDE",
+    "The handled rejection warning must preserve Binance's actionable filter diagnostic.")
   assert.deepEqual(filterRefreshCalls, [{
     symbol: marketMetadata.market.symbol,
     reasonCode: "DEFINITE_EXCHANGE_FILTER_REJECTED",

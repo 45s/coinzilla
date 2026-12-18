@@ -22,6 +22,7 @@ function normalizePostOnlyError({
 
 function normalizeExchangeFilterError({
       error,
+      order,
     }) {
   const isFilterRejection = error?.outcomeUnknown !== true &&
     error?.code === -1013 &&
@@ -32,6 +33,17 @@ function normalizeExchangeFilterError({
   }
   const normalizedError = new Error(error.message, { cause: error })
   normalizedError.code = "DEFINITE_EXCHANGE_FILTER_REJECTED"
+  const context = {
+    ...(typeof order?.clientOrderId === "string"
+      ? { clientOrderId: order.clientOrderId }
+      : {}),
+    ...(typeof (order?.market?.symbol ?? order?.symbol) === "string"
+      ? { symbol: order.market?.symbol ?? order.symbol }
+      : {}),
+  }
+  if (Object.keys(context).length > 0) {
+    normalizedError.context = Object.freeze(context)
+  }
   return normalizedError
 }
 
@@ -47,7 +59,7 @@ function normalizePlaceOrderResult({ result, order } = {}) {
     error,
     order,
   }) ??
-    normalizeExchangeFilterError({ error })
+    normalizeExchangeFilterError({ error, order })
   if (!normalizedError) {
     return result
   }
@@ -209,6 +221,7 @@ function createPlaceOrderHandler({ client } = {}) {
         order,
       }) ?? normalizeExchangeFilterError({
         error,
+        order,
       })
       if (!normalizedError) {
         throw error

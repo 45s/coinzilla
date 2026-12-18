@@ -394,7 +394,7 @@ test("normalizes a thrown definite Binance price-band rejection without converti
     errors: [returnedFilterRejection],
   })
   const returnedRejection = await broker.placeOrder({
-    order: { symbol: "ARBUSDT", type: "LIMIT" },
+    order: { symbol: "ARBUSDT", type: "LIMIT", clientOrderId: "lpr-rejected-order-001" },
   })
   assert.equal(returnedRejection.ok, false,
     "A returned Binance -1013 filter rejection must remain a failed broker result.")
@@ -402,6 +402,10 @@ test("normalizes a thrown definite Binance price-band rejection without converti
     "A returned PERCENT_PRICE_BY_SIDE rejection must use the definite filter classification.")
   assert.equal(returnedRejection.errors[0].cause, returnedFilterRejection,
     "The normalized returned rejection must preserve the original Binance error as its cause.")
+  assert.deepEqual(returnedRejection.errors[0].context, {
+    clientOrderId: "lpr-rejected-order-001",
+    symbol: "ARBUSDT",
+  }, "The normalized rejection must retain the exact unacknowledged order identity and market for operator diagnostics.")
 
   const returnedUnknownFilterError = Object.assign(
     new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),

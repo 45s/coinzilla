@@ -164,7 +164,10 @@ test("a failed rejection-triggered refresh pauses the affected market", async ()
       ok: false,
       errors: [new Error("metadata unavailable")],
     }),
-    pause: async (input) => pauses.push(input),
+    pause: async (input) => {
+      pauses.push(input)
+      return { ok: true, data: { status: "COMPLETE" } }
+    },
   })
   assert.equal(pauses.length, 1, "A failed rejection-triggered refresh must pause exactly the affected market once.")
   assert.equal(pauses[0].symbol, "DOGEUSDT", "The refresh failure pause must be scoped to the rejected DOGEUSDT market.")

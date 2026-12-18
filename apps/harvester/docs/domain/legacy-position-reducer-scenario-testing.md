@@ -1773,6 +1773,8 @@ Required cases:
 
 A definite exchange-filter rejection is a known pre-acceptance outcome, not an UNKNOWN case. Its canonical HSR scenario must capture the initial ORDER_SUBMISSION_OUTCOME=REJECTED fact for the exact rejected clientOrderId before attempting the later retry. It must also preserve the original exchange error message, prove exact pending-order/reservation release and ACCUMULATING cycle restoration, force-refresh only the rejected symbol, and prove that a failed refresh is followed by a successfully acknowledged market pause. A false or thrown pause result must escalate to durable LPR STOP; it must never be treated as a completed pause. The later eligible evaluation must use a fresh client order ID while retaining the original profitable SELL price and quantity.
 
+The Binance adapter's normalized definite-filter error carries the unacknowledged clientOrderId and market symbol in safe error context, while retaining the native Binance exception as its cause. The operator-facing handled-rejection warning must preserve those identifiers and the original exchange message; logging is diagnostic only and never authorizes cleanup or retry.
+
 Core source ownership: order submitter, lifecycle decision, order callbacks, accounting workflow, order registry and persistence.
 
 ### RS-008 — CG/LPR shared account resources and concurrency (P0)
