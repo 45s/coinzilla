@@ -139,7 +139,7 @@ export function requiresOperationalStateStore({ appConfig } = {}) {
   // durable STOP and process-boundary facts independently of that capability.
   const processRecoveryComponentEnabled = appConfig?.components?.processRecovery?.enabled !== false
   const processRecoveryEnabled = processRecoveryComponentEnabled &&
-    appConfig?.strategies?.[StrategyId.COIN_GRABBER]?.settings?.recovery?.enabled === true
+    appConfig?.strategies?.[StrategyId.COIN_GRABBER]?.settings?.processRecovery?.enabled === true
   const legacyPositionReducerEnabled = hasEnabledLegacyPositionReducerMarket({
     legacyPositionReducerConfig: appConfig?.strategies?.[StrategyId.LEGACY_POSITION_REDUCER],
   })
