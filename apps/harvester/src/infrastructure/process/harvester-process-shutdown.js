@@ -849,7 +849,7 @@ async function runProcessLockReleaseStep({
     onFailure: (error) => {
       try {
         const failureCode = typeof error.code === "string" ? error.code : error.name
-        process.stderr.write(`Harvester shutdown incomplete; process lock release failed (${failureCode}).\\n`)
+        process.stderr.write(`Harvester shutdown incomplete; process lock release failed (${failureCode}).\n`)
       } catch {
         // Stderr is best-effort after the application logger closes.
       }
