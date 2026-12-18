@@ -25,7 +25,7 @@ async function prepareHarvesterOperatorControl({ dependencies, resolved } = {}) 
     telegramOperatorFetchImpl,
     logger,
   } = dependencies
-  const recoveryComponentEnabled = resolved.appConfig.components?.recovery?.enabled !== false
+  const recoveryComponentEnabled = resolved.appConfig.components?.processRecovery?.enabled !== false
   const legacyPositionReducerEnabled = Object.keys(resolved.legacyPositionReducerPairs ?? {}).length > 0
   const retainOperationalStateStore = recoveryComponentEnabled || legacyPositionReducerEnabled
   const telegramConfig = recoveryComponentEnabled
