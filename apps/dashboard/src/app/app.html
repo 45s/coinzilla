@@ -139,8 +139,10 @@
         <app-github-prs />
       } @else if (activePage() === 'youtube-manager') {
         <app-youtube-manager />
-      } @else if (historyResource(); as resource) {
-        <app-trading-history [resource]="resource" />
+      } @else {
+        @if (historyResource(); as resource) {
+          <app-trading-history [resource]="resource" />
+        }
       }
       <footer class="page-footer" [class.page-footer-github]="activePage() === 'github-prs'">
         @if (activePage() !== 'github-prs') { <span>Coinzilla Dashboard</span> }
