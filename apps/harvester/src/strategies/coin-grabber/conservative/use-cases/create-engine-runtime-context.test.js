@@ -50,7 +50,7 @@ nodeTest("serializes concurrent transition tasks and continues after a rejected 
   const second = runTransition({
     task: async () => {
       calls.push("second")
-      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
+      return { ok: true }
     },
   })
   await Promise.resolve()
@@ -441,7 +441,7 @@ nodeTest("refreshes only the rejected LPR symbol after a definite filter rejecti
     context: fixture.context,
     latchStrategySubmissionFailure: async (input) => {
       latches.push(input)
-      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
+      return { ok: true }
     },
   })
   const order = {
@@ -483,7 +483,7 @@ nodeTest("keeps an explicitly unknown filter rejection on the fail-closed LPR ST
     context: fixture.context,
     latchStrategySubmissionFailure: async (input) => {
       latches.push(input)
-      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
+      return { ok: true }
     },
   })
   const order = {
@@ -530,7 +530,7 @@ nodeTest("pauses only the rejected LPR market when the definite filter refresh f
     context: fixture.context,
     latchStrategySubmissionFailure: async (input) => {
       latches.push(input)
-      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
+      return { ok: true }
     },
   })
 
@@ -711,7 +711,7 @@ nodeTest("does not apply LPR SELL filter refresh to a definite BUY rejection", a
     context: fixture.context,
     latchStrategySubmissionFailure: async (input) => {
       latches.push(input)
-      return { ok: true, data: { durable: true, blockerId: "lpr-stop-blocker-1" } }
+      return { ok: true }
     },
   })
 
