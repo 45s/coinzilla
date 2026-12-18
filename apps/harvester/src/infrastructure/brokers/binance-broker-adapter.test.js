@@ -381,17 +381,25 @@ test("supports account-wide open-order reads without symbol options", async () =
 
 test("normalizes a thrown definite Binance price-band rejection without converting unknown outcomes", async () => {
   const { client } = createClient()
-  const broker = createBinanceBrokerAdapter({ config, brokerFactory: () => client })
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
   const filterRejection = Object.assign(
     new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
-    { code: -1013 },
+    {
+      code: -1013,
+    },
   )
   client.createOrder = async () => {
     throw filterRejection
   }
 
   const rejected = await broker.placeOrder({
-    order: { symbol: "ARBUSDT", type: "LIMIT" },
+    order: {
+      symbol: "ARBUSDT",
+      type: "LIMIT",
+    },
   })
 
   assert.equal(rejected.ok, false,
@@ -403,14 +411,22 @@ test("normalizes a thrown definite Binance price-band rejection without converti
 
   const unknownFilterError = Object.assign(
     new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
-    { code: -1013, outcomeUnknown: true },
+    {
+      code: -1013,
+      outcomeUnknown: true,
+    },
   )
   client.createOrder = async () => {
     throw unknownFilterError
   }
 
   await assert.rejects(
-    () => broker.placeOrder({ order: { symbol: "ARBUSDT", type: "LIMIT" } }),
+    () => broker.placeOrder({
+      order: {
+        symbol: "ARBUSDT",
+        type: "LIMIT",
+      },
+    }),
     (error) => error === unknownFilterError,
     "An explicitly unknown Binance submission outcome must remain unknown and must not be normalized as a definite rejection.",
   )
