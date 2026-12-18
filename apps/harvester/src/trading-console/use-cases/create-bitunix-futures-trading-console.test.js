@@ -73,6 +73,13 @@ function createBroker() {
         reconciled = value
       },
     }),
+    async getCanonicalOrder({ symbol, clientOrderId }) {
+      calls.push(["getCanonicalOrder", { symbol, clientOrderId }])
+      return {
+        ok: true,
+        data: { symbol, clientOrderId, status: "FILLED" },
+      }
+    },
     async createFuturesOrder(input) {
       calls.push(["createFuturesOrder", input])
       return {
@@ -218,6 +225,7 @@ test("blocks another order attempt until fresh REST reconciliation", async () =>
     brokerFactory: () => fixture.broker,
   })
   await console.start()
+  await console.reconcile()
 
   const order = {
     symbol: "XAGUSDT",
@@ -256,7 +264,11 @@ test("keeps an uncertain order blocked until its canonical exchange status is te
   let orderStatus = "OPEN"
   fixture.broker.getCanonicalOrder = async ({ symbol, clientOrderId }) => ({
     ok: true,
-    data: { symbol, clientOrderId, status: orderStatus },
+    data: {
+      symbol,
+      clientOrderId,
+      status: orderStatus,
+    },
   })
   const console = createBitunixFuturesTradingConsole({
     env: {
@@ -330,6 +342,7 @@ test("a thrown order dispatch is latched as reconciliation-required", async () =
     brokerFactory: () => fixture.broker,
   })
   await console.start()
+  await console.reconcile()
 
   const order = {
     symbol: "XAGUSDT",
@@ -427,6 +440,7 @@ test("serializes concurrent order submissions so only one request can be in flig
     brokerFactory: () => fixture.broker,
   })
   await console.start()
+  await console.reconcile()
   const order = {
     symbol: "XAGUSDT",
     side: "BUY",
