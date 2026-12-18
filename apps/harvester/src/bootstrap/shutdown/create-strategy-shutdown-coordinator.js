@@ -1,6 +1,135 @@
 export const DEFAULT_STRATEGY_SHUTDOWN_TIMEOUT_MS = 120_000
 const MAX_STRATEGY_SHUTDOWN_SAFETY_PROOF_ATTEMPTS = 2
 
+const MAX_SHUTDOWN_DIAGNOSTIC_MARKETS = 50
+const MAX_SHUTDOWN_DIAGNOSTIC_BLOCKERS = 10
+const MAX_SHUTDOWN_DIAGNOSTIC_ORDERS = 10
+const MAX_SHUTDOWN_DIAGNOSTIC_TEXT_LENGTH = 240
+
+function summarizeDiagnosticText(value, maxLength = MAX_SHUTDOWN_DIAGNOSTIC_TEXT_LENGTH) {
+  if (value === undefined || value === null) {
+    return undefined
+  }
+  return String(value).slice(0, maxLength)
+}
+
+function summarizeDiagnosticBlocker(blocker) {
+  if (typeof blocker !== "object" || blocker === null) {
+    return summarizeDiagnosticText(blocker)
+  }
+  return {
+    ...(blocker.code === undefined ? {} : {
+      code: summarizeDiagnosticText(blocker.code, 100),
+    }),
+    ...(blocker.message === undefined ? {} : {
+      message: summarizeDiagnosticText(blocker.message),
+    }),
+  }
+}
+
+function summarizeDiagnosticOrder(order) {
+  return {
+    ...(order.clientOrderId === undefined ? {} : {
+      clientOrderId: summarizeDiagnosticText(order.clientOrderId, 100),
+    }),
+    ...(order.brokerOrderId === undefined ? {} : {
+      brokerOrderId: summarizeDiagnosticText(order.brokerOrderId, 100),
+    }),
+    ...(order.side === undefined ? {} : { side: summarizeDiagnosticText(order.side, 20) }),
+    ...(order.status === undefined ? {} : { status: summarizeDiagnosticText(order.status, 40) }),
+    ...(order.remainingQuantity === undefined ? {} : {
+      remainingQuantity: summarizeDiagnosticText(order.remainingQuantity, 80),
+    }),
+  }
+}
+
+function summarizeDiagnosticMarket(market) {
+  if (!market || typeof market !== "object") {
+    return summarizeDiagnosticText(market)
+  }
+  const blockers = Array.isArray(market.blockers) ? market.blockers : []
+  const pendingOrders = Array.isArray(market.pendingOrders) ? market.pendingOrders : []
+  const nestedError = market.nestedError
+  return {
+    ...(market.symbol === undefined ? {} : { symbol: summarizeDiagnosticText(market.symbol, 40) }),
+    ...(market.status === undefined ? {} : { status: summarizeDiagnosticText(market.status, 40) }),
+    ...(market.lastSuccessfulStep === undefined ? {} : {
+      lastSuccessfulStep: summarizeDiagnosticText(market.lastSuccessfulStep, 100),
+    }),
+    ...(market.currentOperation === undefined ? {} : {
+      currentOperation: summarizeDiagnosticText(market.currentOperation, 100),
+    }),
+    ...(market.operationStatus === undefined ? {} : {
+      operationStatus: summarizeDiagnosticText(market.operationStatus, 40),
+    }),
+    blockerCount: blockers.length,
+    blockers: blockers.slice(0, MAX_SHUTDOWN_DIAGNOSTIC_BLOCKERS)
+      .map(summarizeDiagnosticBlocker),
+    blockersTruncated: blockers.length > MAX_SHUTDOWN_DIAGNOSTIC_BLOCKERS,
+    pendingOrderCount: pendingOrders.length,
+    pendingOrders: pendingOrders.slice(0, MAX_SHUTDOWN_DIAGNOSTIC_ORDERS)
+      .map(summarizeDiagnosticOrder),
+    pendingOrdersTruncated: pendingOrders.length > MAX_SHUTDOWN_DIAGNOSTIC_ORDERS,
+    ...(nestedError && typeof nestedError === "object" ? {
+      nestedError: {
+        ...(nestedError.name === undefined ? {} : {
+          name: summarizeDiagnosticText(nestedError.name, 80),
+        }),
+        ...(nestedError.code === undefined ? {} : {
+          code: summarizeDiagnosticText(nestedError.code, 100),
+        }),
+        ...(nestedError.message === undefined ? {} : {
+          message: summarizeDiagnosticText(nestedError.message),
+        }),
+      },
+    } : nestedError === undefined ? {} : {
+      nestedError: summarizeDiagnosticText(nestedError),
+    }),
+  }
+}
+
+function summarizeStrategySafetySnapshot(snapshot) {
+  if (snapshot === undefined) {
+    return undefined
+  }
+  if (!snapshot || typeof snapshot !== "object") {
+    return summarizeDiagnosticText(snapshot)
+  }
+  const markets = Array.isArray(snapshot)
+    ? snapshot
+    : Array.isArray(snapshot.markets) ? snapshot.markets : undefined
+  return {
+    ...(!Array.isArray(snapshot) && snapshot.status !== undefined
+      ? { status: summarizeDiagnosticText(snapshot.status, 40) }
+      : {}),
+    ...(!Array.isArray(snapshot) && Number.isFinite(snapshot.revision)
+      ? { revision: snapshot.revision }
+      : {}),
+    ...(snapshot.error === undefined ? {} : {
+      error: summarizeDiagnosticNestedError(snapshot.error),
+    }),
+    ...(markets === undefined ? {} : {
+      marketCount: markets.length,
+      markets: markets.slice(0, MAX_SHUTDOWN_DIAGNOSTIC_MARKETS)
+        .map(summarizeDiagnosticMarket),
+      marketsTruncated: markets.length > MAX_SHUTDOWN_DIAGNOSTIC_MARKETS,
+    }),
+  }
+}
+
+function summarizeDiagnosticNestedError(error) {
+  if (!error || typeof error !== "object") {
+    return summarizeDiagnosticText(error)
+  }
+  return {
+    ...(error.name === undefined ? {} : { name: summarizeDiagnosticText(error.name, 80) }),
+    ...(error.code === undefined ? {} : { code: summarizeDiagnosticText(error.code, 100) }),
+    ...(error.message === undefined ? {} : {
+      message: summarizeDiagnosticText(error.message),
+    }),
+  }
+}
+
 function createStrategyShutdownDiagnosticRecord({
   shutdownCorrelationId,
   diagnosticEvent,
@@ -25,15 +154,17 @@ function createStrategyShutdownDiagnosticRecord({
       }),
       ...(timeoutMs === undefined ? {} : { timeoutMs }),
       ...(error ? {
-        failureCode: error.code ?? null,
-        failureName: error.name ?? "Error",
-        failureStatus: error.status ?? null,
+        failureCode: summarizeDiagnosticText(error.code, 100) ?? null,
+        failureName: summarizeDiagnosticText(error.name ?? "Error", 80),
+        failureStatus: summarizeDiagnosticText(error.status, 40) ?? null,
         pendingOperation: error.pendingOperation === true,
         ...(Number.isFinite(error.elapsedMs)
           ? { operationElapsedMs: error.elapsedMs }
           : {}),
       } : {}),
-      ...(safetySnapshot === undefined ? {} : { safetySnapshot }),
+      ...(safetySnapshot === undefined ? {} : {
+        safetySnapshot: summarizeStrategySafetySnapshot(safetySnapshot),
+      }),
   }
 }
 
