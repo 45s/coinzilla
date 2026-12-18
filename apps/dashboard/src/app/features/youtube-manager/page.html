@@ -49,7 +49,7 @@
           type="password"
           autocomplete="off"
           spellcheck="false"
-          [ngModel]="pairingCode()" (ngModelChange)="pairingCode.set($event)"
+          [value]="pairingCode()" (input)="updatePairingCode($event)"
           placeholder="Paste the deployment-provisioned code"
           [disabled]="saving()"
         />
@@ -110,7 +110,7 @@
       </div>
       <div class="draft-form">
         <label for="youtube-account">Assigned account</label>
-        <select id="youtube-account" name="accountId" [ngModel]="selectedAccountId()" (ngModelChange)="selectedAccountId.set($event)" [disabled]="saving()">
+        <select id="youtube-account" name="accountId" [value]="selectedAccountId()" (change)="updateSelectedAccount($event)" [disabled]="saving()">
           <option value="">Select a connected account</option>
           @for (account of connectedAccounts(); track account.id) {
             <option [value]="account.id">{{ accountLabel(account) }}</option>
@@ -118,13 +118,13 @@
         </select>
 
         <label for="youtube-video-url">YouTube video URL</label>
-        <input id="youtube-video-url" name="videoUrl" type="url" [ngModel]="videoUrl()" (ngModelChange)="videoUrl.set($event)" placeholder="https://www.youtube.com/watch?v=…" [disabled]="saving()" />
+        <input id="youtube-video-url" name="videoUrl" type="url" [value]="videoUrl()" (input)="updateVideoUrl($event)" placeholder="https://www.youtube.com/watch?v=…" [disabled]="saving()" />
 
         <div class="field-heading">
           <label for="youtube-comment-body">Comment text</label>
           <span>{{ commentBody().trim().length }} / 10,000</span>
         </div>
-        <textarea id="youtube-comment-body" name="commentBody" rows="4" maxlength="10000" [ngModel]="commentBody()" (ngModelChange)="commentBody.set($event)" placeholder="Write one comment…" [disabled]="saving()"></textarea>
+        <textarea id="youtube-comment-body" name="commentBody" rows="4" maxlength="10000" [value]="commentBody()" (input)="updateCommentBody($event)" placeholder="Write one comment…" [disabled]="saving()"></textarea>
 
         <div class="form-actions">
           <span class="security-note">Saving a draft does not post anything to YouTube.</span>
@@ -154,15 +154,15 @@
               @if (editingDraftId() === draft.id) {
                 <div class="draft-edit-form">
                   <label [for]="'edit-account-' + draft.id">Assigned account</label>
-                  <select [id]="'edit-account-' + draft.id" [ngModel]="editAccountId()" (ngModelChange)="editAccountId.set($event)">
+                  <select [id]="'edit-account-' + draft.id" [value]="editAccountId()" (change)="updateEditAccount($event)">
                     @for (account of connectedAccounts(); track account.id) {
                       <option [value]="account.id">{{ accountLabel(account) }}</option>
                     }
                   </select>
                   <label [for]="'edit-video-' + draft.id">Video URL</label>
-                  <input [id]="'edit-video-' + draft.id" type="url" [ngModel]="editVideoUrl()" (ngModelChange)="editVideoUrl.set($event)" />
+                  <input [id]="'edit-video-' + draft.id" type="url" [value]="editVideoUrl()" (input)="updateEditVideoUrl($event)" />
                   <label [for]="'edit-body-' + draft.id">Comment text</label>
-                  <textarea [id]="'edit-body-' + draft.id" rows="3" maxlength="10000" [ngModel]="editBody()" (ngModelChange)="editBody.set($event)"></textarea>
+                  <textarea [id]="'edit-body-' + draft.id" rows="3" maxlength="10000" [value]="editBody()" (input)="updateEditBody($event)"></textarea>
                   <div class="form-actions">
                     <button type="button" class="quiet-button" (click)="stopEditing()">Cancel edit</button>
                     <button type="button" class="primary-button" [disabled]="saving()" (click)="saveEdit(draft)">Save changes</button>
