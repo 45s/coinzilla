@@ -681,6 +681,7 @@ async function evaluateLegacyPositionReducerTransition(options) {
 export function createLegacyPositionReducerTransitionEvaluator({
   getSnapshot,
   logger,
+  debugLprSellOrder = false,
   submitOrder,
   authorizeAction = async () => toResult({ data: { allowed: true } }),
   evaluateBuyDecision = evaluateLegacyPositionReducerBuyDecision,
@@ -697,7 +698,7 @@ export function createLegacyPositionReducerTransitionEvaluator({
       throw new TypeError(`${name} must be a function`)
     }
   }
-  const traceLogger = process.env.DEBUG_LPR_SELL_ORDER === "enabled" ? logger : undefined
+  const traceLogger = debugLprSellOrder === true ? logger : undefined
   return (input = {}) => evaluateLegacyPositionReducerTransition({
     logger: traceLogger,
     input,
