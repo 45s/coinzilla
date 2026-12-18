@@ -20,7 +20,6 @@ export class BitunixFuturesTradingCapability implements TradingConsoleCapabiliti
       return null
     }
     return {
-      symbol: "XAGUSDT",
       tradeSide: "OPEN",
       reduceOnly: false,
     }
