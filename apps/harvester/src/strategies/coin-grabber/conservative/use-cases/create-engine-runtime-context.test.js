@@ -342,6 +342,24 @@ function createLegacyPositionReducerSubmissionContextFixture() {
   }
 }
 
+nodeTest("rejects LPR submission composition without the injected strategy submission policy", () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  fixture.context.dependencies.legacyPositionReducerSubmissionPolicy = undefined
+
+  assert.throws(
+    () => createConservativeEngineSubmissionContext({
+      context: fixture.context,
+      isPostOnlyOrderCrossing: () => false,
+      latchLegacyPositionReducerSubmissionFailure: async () => ({
+        ok: true,
+        data: { durable: true },
+      }),
+    }),
+    /must inject the public Legacy Position Reducer submission policy/,
+    "LPR order submission must not compose without its strategy-owned admission policy.",
+  )
+})
+
 nodeTest("rejects LPR submission composition without a durable STOP workflow", () => {
   const fixture = createLegacyPositionReducerSubmissionContextFixture()
   fixture.context.dependencies.legacyPositionReducerStopWorkflow = {}
