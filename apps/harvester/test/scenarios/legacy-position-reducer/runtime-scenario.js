@@ -1739,6 +1739,8 @@ function createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }) {
     initialSubmissionRejected: recovery?.initialSubmissionRejected,
     initialRejectionHandled: recovery?.initialRejectionHandled,
     initialRejectionReasonCode: recovery?.initialRejectionReasonCode,
+    initialRejectionOutcomePersisted: output.simulationFacts.some((fact) =>
+      fact.factType === "ORDER_SUBMISSION_OUTCOME" && fact.data?.outcome === "REJECTED"),
     initialSellPrice: recovery?.initialSellPrice,
     initialSellQuantity: recovery?.initialSellQuantity,
     reservationReleasedAfterRejection: recovery?.reservationReleasedAfterRejection,
@@ -1881,6 +1883,11 @@ function createDefiniteFilterRejectionInitialAssertions({ recovery, expected }) 
       name: "the normalized rejection reason is preserved",
       actual: recovery.initialRejectionReasonCode,
       expected: expected.initialRejectionReasonCode,
+    }),
+    createAssertion({
+      name: "the definite REJECTED submission outcome is durably recorded",
+      actual: recovery.initialRejectionOutcomePersisted,
+      expected: expected.initialRejectionOutcomePersisted,
     }),
     createAssertion({
       name: "the exact unacknowledged SELL reservation is released",
