@@ -244,7 +244,8 @@ export class YouTubeManagerComponent {
       `Submit this one comment to video ${draft.videoId} using ${account?.email ?? account?.displayName ?? 'the assigned account'}?\n\n${draft.body}\n\nThis action posts a real public YouTube comment and cannot be automatically undone.`,
     );
     if (!confirmed) return;
-    const randomUUID = this.document.defaultView?.crypto?.randomUUID?.bind(this.document.defaultView.crypto);
+    const crypto = this.document.defaultView?.crypto;
+    const randomUUID = crypto?.randomUUID?.bind(crypto);
     if (!randomUUID) {
       this.errorMessage.set('A secure browser random-number generator is required to confirm a submission.');
       return;
@@ -262,8 +263,9 @@ export class YouTubeManagerComponent {
       }
       await this.refreshData();
     } catch (error) {
-      this.errorMessage.set(getErrorMessage(error, 'The submission result could not be confirmed. Check history before taking any further action.'));
+      const message = getErrorMessage(error, 'The submission result could not be confirmed. Check history before taking any further action.');
       await this.refreshData();
+      this.errorMessage.set(message);
     } finally {
       this.saving.set(false);
     }
@@ -284,6 +286,28 @@ export class YouTubeManagerComponent {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  latestSubmission(draftId: string): CommentSubmission | null {
+    return this.submissions().filter((submission) => submission.draftId === draftId)
+      .sort((left, right) => right.attemptNumber - left.attemptNumber)[0] ?? null;
+  }
+
+  canSubmitDraft(draft: CommentDraft): boolean {
+    const latest = this.latestSubmission(draft.id);
+    return draft.status === 'ready'
+      && (!latest || latest.status === 'failed')
+      && !this.saving();
+  }
+
+  canEditDraft(draft: CommentDraft): boolean {
+    const latest = this.latestSubmission(draft.id);
+    return (draft.status === 'draft' || draft.status === 'ready')
+      && (!latest || latest.status === 'failed');
+  }
+
+  canCancelDraft(draft: CommentDraft): boolean {
+    return !this.latestSubmission(draft.id) && (draft.status === 'draft' || draft.status === 'ready');
   }
 
   accountLabel(account: YouTubeAccount): string {
