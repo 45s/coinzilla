@@ -14,7 +14,10 @@ test("does not open SQLite or attach an order-history observer when history pers
   const eventBus = new EventBus()
   t.after(async () => {
     await eventBus.close()
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   })
 
   const persistence = await prepareOrderHistoryPersistence({
