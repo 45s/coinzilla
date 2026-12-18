@@ -21,7 +21,9 @@ function logSystem({ logger, ...data }) {
     // Logging is observational and must not alter the shutdown result.
   }
 }
-function logPhaseTransition({ logger, status, record }) {
+function logPhaseTransition({ logger,
+  status,
+  record }) {
   logDebug({
     logger,
     ...record,
@@ -46,7 +48,10 @@ function logPhaseTransition({ logger, status, record }) {
   }
 }
 
-function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelationId } = {}) {
+function createPhaseLogger({ logger,
+  now,
+  shutdownRequestedAt,
+  shutdownCorrelationId } = {}) {
   return ({
     phase,
     status,
