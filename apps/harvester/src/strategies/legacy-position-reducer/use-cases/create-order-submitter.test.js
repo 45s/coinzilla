@@ -1055,6 +1055,7 @@ function createDefiniteRejectedSellState({
     unresolved: [],
     warnings: [],
     durableOutcomes: [],
+    durableOutcomeCalls: [],
     filterRefreshCalls: [],
     stopLatched: false,
   }
@@ -1107,6 +1108,10 @@ function createDefiniteRejectedSellSubmitter({ workflow, telemetry, broker }) {
     }),
     onDurableSubmissionOutcome: async ({ outcome }) => {
       telemetry.durableOutcomes.push(outcome)
+      telemetry.durableOutcomeCalls.push({
+        outcome,
+        stack: new Error("Durable outcome callback invocation").stack,
+      })
       return {
         ok: true,
         data: {
@@ -1272,7 +1277,7 @@ test("retains the LPR SELL reservation and latches STOP when definite-rejection 
   const { durableOutcomes, unresolved, stopLatched } = fixture.telemetry
 
   assert.equal(result.ok, false, "A cycle-state mismatch must prevent definite rejection recovery.")
-  assert.deepEqual(durableOutcomes, ["REJECTED"], "The exchange rejection must remain durably recorded.")
+  assert.deepEqual(durableOutcomes, ["REJECTED"], `The exchange rejection must remain durably recorded. Calls: ${JSON.stringify(fixture.telemetry.durableOutcomeCalls)}`)
   assert.equal(stopLatched, true, "A cycle-state mismatch must latch durable STOP.")
   assert.equal(unresolved.length, 1, "The mismatched cycle must be retained for reconciliation.")
   assert.equal(unresolved[0].reason, "SUBMISSION_FAILURE_CLEANUP_FAILED", "The unresolved reason must identify failed cycle cleanup.")
