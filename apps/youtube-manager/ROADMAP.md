@@ -14,7 +14,7 @@
 - [x] Persistent SQLite connection, checksummed application migrations, owner-scoped account/OAuth/draft/submission schema and database-backed readiness.
 - [x] Single-user local Dashboard pairing, stable installation owner, persistent opaque sessions, expiry/revocation, strict loopback origin/host policy, Fetch Metadata, credentialed allowlisted CORS and CSRF-protected logout.
 - [x] Versioned deployment-managed AES-256-GCM credential encryption, owner-bound refresh-token storage/rotation and encrypted PKCE state.
-- [x] Google OAuth authorization-code/PKCE, one-time state, offline refresh, identity verification through Google userinfo, multi-account listing, reconnect and revoke/disconnect API.
+- [x] Google OAuth authorization-code/PKCE, one-time state, offline refresh, identity verification through Google userinfo, multi-account listing, reconnect and revoke/disconnect API, using shared `@coinzilla/google-services` transport.
 - [x] Owner-scoped draft APIs, explicit per-comment submission, durable idempotency/history and fail-closed unknown outcomes.
 - [x] YouTube Data API v3 single-comment insertion and Angular Dashboard YouTube Manager page with typed API integration.
 
