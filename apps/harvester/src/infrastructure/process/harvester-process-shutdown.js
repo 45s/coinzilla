@@ -133,7 +133,16 @@ function summarizeShutdownError(error, depth = 0) {
     pendingOperation: error.pendingOperation === true,
     ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
     ...(Number.isFinite(error.elapsedMs) ? { elapsedMs: error.elapsedMs } : {}),
-    ...(error.shutdownDiagnostics ? { shutdownDiagnostics: error.shutdownDiagnostics } : {}),
+    ...(error.shutdownDiagnostics && typeof error.shutdownDiagnostics === "object" ? {
+      shutdownDiagnostics: {
+        strategyBlockerCount: Array.isArray(error.shutdownDiagnostics.strategyBlockers)
+          ? error.shutdownDiagnostics.strategyBlockers.length
+          : 0,
+        pendingOperationCount: Array.isArray(error.shutdownDiagnostics.pendingOperations)
+          ? error.shutdownDiagnostics.pendingOperations.length
+          : 0,
+      },
+    } : {}),
     ...(error.cause ? { cause: summarizeShutdownError(error.cause, depth + 1) } : {}),
   }
 }
@@ -658,13 +667,14 @@ async function runObservabilityCleanupSteps({
   })
 }
 
-function writeShutdownFallbackDiagnostic({ diagnosticEvent, phase, status, error } = {}) {
+function writeShutdownFallbackDiagnostic({ diagnosticEvent, phase, status, error, shutdownCorrelationId } = {}) {
   try {
     process.stderr.write(`${JSON.stringify({
       timestamp: new Date().toISOString(),
       level: "debug",
       diagnosticArea: "HARVESTER_PROCESS_SHUTDOWN",
       diagnosticEvent,
+      shutdownCorrelationId: shutdownCorrelationId ?? null,
       shutdownPhase: phase,
       phaseStatus: status,
       ...(error ? { error: summarizeShutdownError(error) } : {}),
@@ -680,8 +690,9 @@ async function runProcessLockReleaseStep({
   cleanupTimeoutMs,
   setTimeoutFn,
   clearTimeoutFn,
+  shutdownCorrelationId,
 }) {
-  writeShutdownFallbackDiagnostic({ diagnosticEvent: "STEP_STARTED", phase: "PROCESS_LOCK_RELEASE", status: "STARTED" })
+  writeShutdownFallbackDiagnostic({ diagnosticEvent: "STEP_STARTED", phase: "PROCESS_LOCK_RELEASE", status: "STARTED", shutdownCorrelationId })
   const completed = await runRequiredShutdownStep({
     shutdownState,
     key: "process-lock-release",
