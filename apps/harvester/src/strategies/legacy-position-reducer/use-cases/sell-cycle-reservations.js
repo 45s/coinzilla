@@ -413,18 +413,26 @@ function assertRejectedSellOwnershipMatchesRegisteredOrder({ registeredOwnership
   })
 }
 
+function hasRejectedSellAcknowledgementIdentity({ order, reservation, cycleState }) {
+  return order?.brokerOrderId != null ||
+    reservation?.brokerOrderId != null ||
+    cycleState?.sellOrderIdentity?.brokerOrderId != null
+}
+
+function isUnacknowledgedPendingSell({ order, reservation, cycleState }) {
+  return order?.side === "SELL" &&
+    order.status === "PENDING" &&
+    !hasRejectedSellAcknowledgementIdentity({ order, reservation, cycleState })
+}
+
 function assertRejectedSellWasNeverAcknowledged({ order, reservation, cycleState }) {
-  if (order?.side === "SELL" && order.status === "PENDING" &&
-      order.brokerOrderId == null && reservation?.brokerOrderId == null &&
-      cycleState?.sellOrderIdentity?.brokerOrderId == null) {
-    return
-  }
+  if (isUnacknowledgedPendingSell({ order, reservation, cycleState })) return
   throw new LegacyPositionReducerAccountingError({
     message: "Legacy Position Reducer definite SELL rejection cannot release an acknowledged or non-pending SELL order",
     code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
     context: {
       clientOrderId: order?.clientOrderId,
-      brokerOrderId: order?.brokerOrderId ?? reservation?.brokerOrderId ?? cycleState?.sellOrderIdentity?.brokerOrderId,
+      orderStatus: order?.status ?? "UNKNOWN",
     },
   })
 }
