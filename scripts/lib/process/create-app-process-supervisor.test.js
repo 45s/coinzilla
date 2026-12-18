@@ -45,6 +45,57 @@ test("Ctrl+C leaves foreground children alive to handle graceful shutdown themse
   )
 })
 
+test("successful child shutdown preserves the Ctrl+C exit status", () => {
+  const child = createChildProcessStub()
+  const children = new Map([["server", child]])
+  const processRef = { exitCode: undefined }
+  const supervisor = createAppProcessSupervisor({
+    children,
+    processRef,
+  })
+
+  supervisor.handleSignal("SIGINT")
+  children.delete("server")
+  supervisor.handleChildExit({
+    code: 0,
+    signal: null,
+  })
+
+  assert.equal(
+    processRef.exitCode,
+    130,
+    "A child that completes graceful shutdown successfully must not erase the launcher's Ctrl+C exit status.",
+  )
+  assert.deepEqual(
+    child.signals,
+    [],
+    "The launcher must not send any termination signal while the child is completing its own graceful shutdown.",
+  )
+})
+
+test("incomplete child shutdown failure overrides the Ctrl+C exit status", () => {
+  const child = createChildProcessStub()
+  const children = new Map([["server", child]])
+  const processRef = { exitCode: undefined }
+  const supervisor = createAppProcessSupervisor({
+    children,
+    processRef,
+  })
+
+  supervisor.handleSignal("SIGINT")
+  children.delete("server")
+  supervisor.handleChildExit({
+    code: 1,
+    signal: null,
+  })
+
+  assert.equal(
+    processRef.exitCode,
+    1,
+    "A child that reports incomplete graceful shutdown must propagate its failure instead of hiding it behind exit code 130.",
+  )
+})
+
 test("non-interactive SIGTERM still forwards termination to child processes", () => {
   const child = createChildProcessStub()
   const children = new Map([["server", child]])
@@ -81,7 +132,10 @@ test("child startup or runtime failure still terminates remaining sibling proces
     processRef,
   })
 
-  supervisor.stopChildren(1)
+  supervisor.handleChildExit({
+    code: 1,
+    signal: null,
+  })
 
   assert.deepEqual(
     serverChild.signals,
@@ -97,5 +151,41 @@ test("child startup or runtime failure still terminates remaining sibling proces
     processRef.exitCode,
     1,
     "The launcher must propagate a non-zero child failure status.",
+  )
+})
+
+test("a successful build child still stops a composite app when required", () => {
+  const serverChild = createChildProcessStub()
+  const clientBuildChild = createChildProcessStub()
+  const children = new Map([
+    ["server", serverChild],
+    ["client:prod", clientBuildChild],
+  ])
+  const processRef = { exitCode: undefined }
+  const supervisor = createAppProcessSupervisor({
+    children,
+    processRef,
+  })
+
+  supervisor.handleChildExit({
+    code: 0,
+    signal: null,
+    stopOnSuccessfulExit: true,
+  })
+
+  assert.deepEqual(
+    serverChild.signals,
+    ["SIGTERM"],
+    "A successful child that is required to remain alongside the server must still stop the composite app when it exits.",
+  )
+  assert.deepEqual(
+    clientBuildChild.signals,
+    ["SIGTERM"],
+    "Composite-app cleanup must preserve the existing child termination behavior.",
+  )
+  assert.equal(
+    processRef.exitCode,
+    0,
+    "A successful required child exit must retain the successful composite exit status.",
   )
 })
