@@ -251,7 +251,10 @@ test("sibling SIGTERM during failure cleanup does not mask the original child fa
     ["client", siblingChild],
   ])
   const processRef = { exitCode: undefined }
-  const supervisor = createAppProcessSupervisor({ children, processRef })
+  const supervisor = createAppProcessSupervisor({
+    children,
+    processRef,
+  })
 
   children.delete("server")
   supervisor.handleChildExit({
@@ -259,7 +262,10 @@ test("sibling SIGTERM during failure cleanup does not mask the original child fa
     signal: null,
   })
   children.delete("client")
-  supervisor.handleChildExit({ code: null, signal: "SIGTERM" })
+  supervisor.handleChildExit({
+    code: null,
+    signal: "SIGTERM",
+  })
 
   assert.equal(
     processRef.exitCode,
