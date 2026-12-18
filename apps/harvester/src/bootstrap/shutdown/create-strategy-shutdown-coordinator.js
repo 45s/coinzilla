@@ -33,6 +33,7 @@ function createStrategyShutdownDiagnosticRecord({
       } : {}),
       ...(safetySnapshot === undefined ? {} : { safetySnapshot }),
   }
+}
 
 function logStrategyShutdownDiagnostic(options = {}) {
   try {
