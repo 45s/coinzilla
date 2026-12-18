@@ -1958,9 +1958,19 @@ function createDefiniteFilterRejectionSafetyAssertions({ output, expected }) {
 function createDefiniteFilterRejectionRecoveryAssertions({ output, expected }) {
   const recovery = output.submissionRecovery ?? {}
   return [
-    ...createDefiniteFilterRejectionInitialAssertions({ recovery, expected }),
-    ...createDefiniteFilterRejectionRetryAssertions({ output, recovery, expected }),
-    ...createDefiniteFilterRejectionSafetyAssertions({ output, expected }),
+    ...createDefiniteFilterRejectionInitialAssertions({
+      recovery,
+      expected,
+    }),
+    ...createDefiniteFilterRejectionRetryAssertions({
+      output,
+      recovery,
+      expected,
+    }),
+    ...createDefiniteFilterRejectionSafetyAssertions({
+      output,
+      expected,
+    }),
   ]
 }
 
@@ -2799,7 +2809,7 @@ async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
   })
   const { cycleId } = initial.submittedAction ?? {}
   const initialReservation = runtime.seed.workflow.getReservedSellCycle({ cycleId })
-  const initialClientOrderId = runtime.getSubmittedClientOrderIds()[0]
+  const [initialClientOrderId] = runtime.getSubmittedClientOrderIds()
   const retryMarketPrice = "2.039"
   const retry = await executeRuntimeScenarioDispatch({
     runtime,
