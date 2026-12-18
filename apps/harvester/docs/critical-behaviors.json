@@ -91,7 +91,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.js",
         "src/use-cases/submission-failure-handling.js",
         "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js",
-        "src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js"
+        "src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.js"
       ],
       "integrationRequired": true,
       "tests": [
