@@ -549,11 +549,25 @@ export function createBitunixFuturesTradingConsole({
     logger,
   }),
 } = {}) {
-  const configuration = resolveConfiguration({ env })
+  let configuration
+  try {
+    configuration = resolveConfiguration({ env })
+  } catch (error) {
+    return createUnavailable(
+      `Bitunix Futures trading console configuration is invalid: ${safeMessage(error?.message)}`,
+    )
+  }
   if (!configuration.config) {
     return createUnavailable(configuration.reason)
   }
-  const broker = brokerFactory({ config: configuration.config })
+  let broker
+  try {
+    broker = brokerFactory({ config: configuration.config })
+  } catch (error) {
+    return createUnavailable(
+      `Bitunix Futures trading console could not be initialized: ${safeMessage(error?.message)}`,
+    )
+  }
   const state = createState()
   const ensurePrivateSession = createPrivateSession({
     broker,
