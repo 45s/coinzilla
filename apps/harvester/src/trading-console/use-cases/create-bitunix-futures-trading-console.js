@@ -420,11 +420,18 @@ function notSent(error) {
 function createOrderSubmitter({
     broker,
     state,
+    allowLiveOrderMutations,
   }) {
   return async function placeOrder(input) {
     const validationError = validateOrder(input)
     if (validationError) {
       return notSent(validationError)
+    }
+    if (!allowLiveOrderMutations) {
+      return notSent({
+        code: "BITUNIX_FUTURES_LIVE_ORDER_MUTATIONS_DISABLED",
+        message: "Live order mutations are disabled by the Harvester process configuration.",
+      })
     }
     if (!state.connected || broker.isUserDataReady !== true) {
       return notSent({
@@ -531,6 +538,7 @@ export function createBitunixFuturesTradingConsole({
   const placeOrder = createOrderSubmitter({
     broker,
     state,
+    allowLiveOrderMutations,
   })
   const lifecycle = createLifecycle({
     broker,
