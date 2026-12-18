@@ -8,7 +8,7 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises"
-import { basename, join, resolve } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 
 const BACKUP_FORMAT = "coinzilla-youtube-manager-encrypted-backup"
 const BACKUP_PREFIX = "youtube-manager-"
@@ -49,6 +49,49 @@ async function pruneBackups({ backupDirectory, retentionCount }) {
     .reverse()
   for (const filename of backups.slice(retentionCount)) {
     await rm(join(backupDirectory, filename), { force: true })
+  }
+}
+
+export async function restoreEncryptedDatabaseBackup({
+  backupFilename,
+  destinationFilename,
+  cipher,
+  restoreSqliteDatabase,
+}) {
+  if (!cipher || typeof cipher.decrypt !== "function") {
+    throw new TypeError("A deployment-managed backup encryption key ring is required.")
+  }
+  if (typeof restoreSqliteDatabase !== "function") {
+    throw new TypeError("The shared SQLite restore API is required.")
+  }
+  const sourcePath = resolve(backupFilename)
+  const destinationPath = resolve(destinationFilename)
+  const filename = basename(sourcePath)
+  const payload = JSON.parse(await readFile(sourcePath, "utf8"))
+  if (payload?.format !== BACKUP_FORMAT || payload?.version !== 1 || payload?.filename !== filename) {
+    throw new TypeError("The encrypted YouTube Manager backup format is invalid.")
+  }
+  const plaintext = cipher.decrypt({
+    envelope: payload,
+    associatedData: backupAssociatedData(filename),
+  })
+  const snapshot = Buffer.from(plaintext, "base64")
+  if (snapshot.subarray(0, 16).toString("binary") !== "SQLite format 3\\u0000") {
+    throw new TypeError("The decrypted backup is not a SQLite database.")
+  }
+  const restoreDirectory = join(dirname(destinationPath), `.youtube-manager-restore-${randomUUID()}`)
+  const temporarySnapshotPath = join(restoreDirectory, "restore.sqlite")
+  try {
+    await mkdir(restoreDirectory, { recursive: true, mode: 0o700 })
+    await chmod(restoreDirectory, 0o700)
+    await writeFile(temporarySnapshotPath, snapshot, { flag: "wx", mode: 0o600 })
+    await restoreSqliteDatabase({
+      backupFilename: temporarySnapshotPath,
+      filename: destinationPath,
+    })
+    return destinationPath
+  } finally {
+    await rm(restoreDirectory, { recursive: true, force: true })
   }
 }
 
@@ -139,39 +182,13 @@ export function createYoutubeManagerBackupService({
       if (activeBackup) await activeBackup
     },
 
-    async restore({ backupFilename, destinationFilename, restoreSqliteDatabase }) {
-      if (typeof restoreSqliteDatabase !== "function") {
-        throw new TypeError("The shared SQLite restore API is required.")
-      }
-      const sourcePath = resolve(backupFilename)
-      const destinationPath = resolve(destinationFilename)
-      const filename = basename(sourcePath)
-      const payload = JSON.parse(await readFile(sourcePath, "utf8"))
-      if (payload?.format !== BACKUP_FORMAT || payload?.version !== 1 || payload?.filename !== filename) {
-        throw new TypeError("The encrypted YouTube Manager backup format is invalid.")
-      }
-      const plaintext = cipher.decrypt({
-        envelope: payload,
-        associatedData: backupAssociatedData(filename),
+    restore({ backupFilename, destinationFilename, restoreSqliteDatabase }) {
+      return restoreEncryptedDatabaseBackup({
+        backupFilename,
+        destinationFilename,
+        cipher,
+        restoreSqliteDatabase,
       })
-      const snapshot = Buffer.from(plaintext, "base64")
-      if (snapshot.subarray(0, 16).toString("binary") !== "SQLite format 3\u0000") {
-        throw new TypeError("The decrypted backup is not a SQLite database.")
-      }
-      const restoreDirectory = join(directory, `.restore-${randomUUID()}`)
-      const temporarySnapshotPath = join(restoreDirectory, "restore.sqlite")
-      try {
-        await mkdir(restoreDirectory, { recursive: true, mode: 0o700 })
-        await chmod(restoreDirectory, 0o700)
-        await writeFile(temporarySnapshotPath, snapshot, { flag: "wx", mode: 0o600 })
-        await restoreSqliteDatabase({
-          backupFilename: temporarySnapshotPath,
-          filename: destinationPath,
-        })
-        return destinationPath
-      } finally {
-        await rm(restoreDirectory, { recursive: true, force: true })
-      }
     },
   })
 }
