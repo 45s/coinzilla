@@ -7,7 +7,8 @@ const DEFAULT_OBSERVABILITY_CLEANUP_TIMEOUT_MS = 30_000
 const DEFAULT_RUNTIME_STOP_TIMEOUT_MS = 720_000
 const DEFAULT_SHUTDOWN_PROCESS_HOLD_INTERVAL_MS = 60_000
 
-const logSystem = ({ logger, message } = {}) => {
+const logSystem = ({ logger,
+  message } = {}) => {
   const record = { message }
   if (typeof logger?.system === "function") {
     logger.system(record)
@@ -17,7 +18,8 @@ const logSystem = ({ logger, message } = {}) => {
 }
 
 function createShutdownProcessHold({
-  setIntervalFn = ({ callback, intervalMs }) => setInterval(callback, intervalMs),
+  setIntervalFn = ({ callback,
+    intervalMs }) => setInterval(callback, intervalMs),
   clearIntervalFn = clearInterval,
 } = {}) {
   const handle = setIntervalFn({
@@ -34,7 +36,8 @@ function createShutdownProcessHold({
   }
 }
 
-function createShutdownTimeoutError({ phase, timeoutMs } = {}) {
+function createShutdownTimeoutError({ phase,
+  timeoutMs } = {}) {
   const error = new Error(`Harvester shutdown ${phase} exceeded its ${timeoutMs}ms deadline`)
   error.code = "HARVESTER_SHUTDOWN_STEP_TIMEOUT"
   error.phase = phase
@@ -53,7 +56,11 @@ function assertShutdownTimeout({
   }
 }
 
-async function waitForShutdownStep({ promise, phase, timeoutMs, setTimeoutFn, clearTimeoutFn }) {
+async function waitForShutdownStep({ promise,
+  phase,
+  timeoutMs,
+  setTimeoutFn,
+  clearTimeoutFn }) {
   assertShutdownTimeout({
     phase,
     timeoutMs,
@@ -147,7 +154,16 @@ function summarizeShutdownError(error, depth = 0) {
   }
 }
 
-function logShutdownDebug({ logger, shutdownCorrelationId, diagnosticEvent, phase, status, startedAt, timeoutMs, pendingOperation, error, reason } = {}) {
+function logShutdownDebug({ logger,
+  shutdownCorrelationId,
+  diagnosticEvent,
+  phase,
+  status,
+  startedAt,
+  timeoutMs,
+  pendingOperation,
+  error,
+  reason } = {}) {
   try {
     logger?.debug?.({
       message: "Harvester process shutdown diagnostic",
@@ -183,14 +199,20 @@ async function runShutdownStep({
   const startedAt = Date.now()
   logShutdownDebug({ logger,
     shutdownCorrelationId,
-    diagnosticEvent: "STEP_STARTED", phase,
-    status: "STARTED", startedAt, timeoutMs })
+    diagnosticEvent: "STEP_STARTED",
+      phase,
+    status: "STARTED",
+      startedAt,
+      timeoutMs })
   const existing = state.get(key)
   if (existing?.status === "completed") {
     logShutdownDebug({ logger,
       shutdownCorrelationId,
-      diagnosticEvent: "STEP_ALREADY_COMPLETED", phase,
-      status: "COMPLETED", startedAt, timeoutMs })
+      diagnosticEvent: "STEP_ALREADY_COMPLETED",
+        phase,
+      status: "COMPLETED",
+        startedAt,
+        timeoutMs })
     return {
       ok: true,
       value: existing.value,
@@ -213,8 +235,11 @@ async function runShutdownStep({
   if (outcome.status === "timed_out") {
     logShutdownDebug({ logger,
       shutdownCorrelationId,
-      diagnosticEvent: "STEP_TIMED_OUT", phase,
-      status: "TIMED_OUT", startedAt, timeoutMs,
+      diagnosticEvent: "STEP_TIMED_OUT",
+        phase,
+      status: "TIMED_OUT",
+        startedAt,
+        timeoutMs,
       pendingOperation: true,
       error: outcome.error })
     trackedPromise.then((settlement) => logShutdownDebug({
@@ -234,22 +259,30 @@ async function runShutdownStep({
   if (outcome.status === "failed") {
     logShutdownDebug({ logger,
       shutdownCorrelationId,
-      diagnosticEvent: "STEP_FAILED", phase,
-      status: "FAILED", startedAt, timeoutMs,
+      diagnosticEvent: "STEP_FAILED",
+        phase,
+      status: "FAILED",
+        startedAt,
+        timeoutMs,
       error: outcome.error })
     return { ok: false,
       error: outcome.error }
   }
   logShutdownDebug({ logger,
     shutdownCorrelationId,
-    diagnosticEvent: "STEP_COMPLETED", phase,
-    status: "COMPLETED", startedAt, timeoutMs })
+    diagnosticEvent: "STEP_COMPLETED",
+      phase,
+    status: "COMPLETED",
+      startedAt,
+      timeoutMs })
   return {
     ok: true,
     value: outcome.value,
   }
 }
-function logShutdownFailure({ logger, phase, error } = {}) {
+function logShutdownFailure({ logger,
+  phase,
+  error } = {}) {
   process.exitCode = 1
   try {
     logger?.error?.({
@@ -263,7 +296,9 @@ function logShutdownFailure({ logger, phase, error } = {}) {
   }
 }
 
-async function stopRuntimeForShutdown({ runtime, logger, shutdownState } = {}) {
+async function stopRuntimeForShutdown({ runtime,
+  logger,
+  shutdownState } = {}) {
   let stopResult
   try {
     stopResult = await runtime.stop()
@@ -398,7 +433,8 @@ async function releaseProcessLock({ processLock } = {}) {
     return [error]
   }
 }
-function getFirstCleanupError({ errors, fallbackMessage }) {
+function getFirstCleanupError({ errors,
+  fallbackMessage }) {
   return errors?.[0] ?? new Error(fallbackMessage)
 }
 
@@ -456,7 +492,8 @@ function getStoppedEventPrerequisiteError({
   )
 }
 
-function publishStoppedEvent({ eventPublisher, reason }) {
+function publishStoppedEvent({ eventPublisher,
+  reason }) {
   try {
     return publishLifecycleEvent({
       eventPublisher,
@@ -697,7 +734,11 @@ async function runObservabilityCleanupSteps({
   })
 }
 
-function writeShutdownFallbackDiagnostic({ diagnosticEvent, phase, status, error, shutdownCorrelationId } = {}) {
+function writeShutdownFallbackDiagnostic({ diagnosticEvent,
+  phase,
+  status,
+  error,
+  shutdownCorrelationId } = {}) {
   try {
     process.stderr.write(`${JSON.stringify({
       timestamp: new Date().toISOString(),
@@ -927,7 +968,8 @@ function createShutdownProcessHoldController({ dependencies } = {}) {
       status: "COMPLETED",
     })
   }
-  return Object.freeze({ ensureActive, releaseAfterSuccessfulShutdown })
+  return Object.freeze({ ensureActive,
+    releaseAfterSuccessfulShutdown })
 }
 
 function logProcessShutdownDiagnostic(dependencies, options) {
@@ -954,7 +996,8 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
   return (reason) => {
     logProcessShutdownDiagnostic(dependencies, { diagnosticEvent: "SIGNAL_RECEIVED",
       phase: "PROCESS_SIGNAL",
-      status: "STARTED", reason })
+      status: "STARTED",
+        reason })
     if (shutdownPromise) {
       logProcessShutdownDiagnostic(dependencies, { diagnosticEvent: "DUPLICATE_SIGNAL_JOINED",
         phase: "PROCESS_SIGNAL",
@@ -974,7 +1017,8 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
       shutdownState,
       reason,
     })
-      .then(({ runtimeStopped, shutdownComplete }) => {
+      .then(({ runtimeStopped,
+        shutdownComplete }) => {
         logProcessShutdownDiagnostic(dependencies, { diagnosticEvent: "SHUTDOWN_ATTEMPT_SETTLED",
           phase: "PROCESS_SHUTDOWN",
           status: runtimeStopped && shutdownComplete ? "COMPLETED" : "FAILED" })
@@ -998,7 +1042,8 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
         shutdownFailureObserved = true
         logProcessShutdownDiagnostic(dependencies, { diagnosticEvent: "SHUTDOWN_ATTEMPT_REJECTED",
           phase: "PROCESS_SHUTDOWN",
-          status: "FAILED", error })
+          status: "FAILED",
+            error })
         process.exitCode = 1
         try {
           dependencies.logger?.error?.({
