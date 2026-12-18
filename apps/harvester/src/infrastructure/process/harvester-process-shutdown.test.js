@@ -1146,8 +1146,10 @@ test("joins duplicate shutdown signals to the same in-flight safety and cleanup 
     eventPublisher: { publish: () => ({ ok: true }) },
     eventBus: { flush: async () => ({ ok: true }) },
     processLock: {
-      release: async () => ({ ok: true,
-        released: true }),
+      release: async () => ({
+        ok: true,
+        released: true,
+      }),
     },
     closeObservability: async () => [],
     closeLogger: async () => ({ ok: true }),
