@@ -127,6 +127,7 @@ function createHarvesterStrategyShutdownParticipants({
         drainUserDataEvents: userDataEvents.drainUserDataEvents,
         getShutdownBlockers: () => getConservativeShutdownBlockers(resources.userDataState),
         logger: startup.logger,
+        shutdownCorrelationId: startup.runtimeSessionId,
       })]
       : []),
   ]
