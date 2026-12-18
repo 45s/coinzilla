@@ -753,7 +753,10 @@ function isSingleDefinitiveBrokerError({ errors } = {}) {
   return errors.length === 1 && errors[0]?.outcomeUnknown !== true
 }
 
-function isDefiniteBrokerRejection({ pendingOrder, errors } = {}) {
+function isDefiniteBrokerRejection({
+  pendingOrder,
+  errors,
+} = {}) {
   if (!isSingleDefinitiveBrokerError({ errors })) {
     return false
   }
@@ -781,7 +784,10 @@ function classifyBrokerSubmissionOutcome({
   return "REJECTED_OR_UNKNOWN"
 }
 
-function classifyBrokerSubmissionFailure({ pendingOrder, brokerResult } = {}) {
+function classifyBrokerSubmissionFailure({
+  pendingOrder,
+  brokerResult,
+} = {}) {
   const errors = getBrokerSubmissionErrors({ brokerResult })
   return {
     errors,
