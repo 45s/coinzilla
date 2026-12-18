@@ -6,7 +6,8 @@ Coinzilla is a monorepo with independently maintained application and package do
 | --- | --- | --- |
 | Harvester | `apps/harvester/` | Portfolio/position workflows, strategies, use cases and application composition |
 | Dashboard | `apps/dashboard/` | Angular web client, presentation state, typed API clients and dashboard documentation; no trading or persistence authority |
-| YouTube Manager | `apps/youtube-manager/` | Isolated Google OAuth and YouTube API integration, account-linking domain, integration persistence and service operations; no trading or Harvester ownership |
+| YouTube Manager | `apps/youtube-manager/` | YouTube account-linking domain, application-owned OAuth state/credential persistence, YouTube workflows and service operations; no trading or Harvester ownership |
+| Google Services | `packages/google-services/` | Reusable Google OAuth 2.0 transport and Google Sheets API adapters; no application identity, account ownership or credential persistence |
 | Entities | `packages/entities/` | Exchange-neutral domain entities, identity, exact value contracts, lifecycle/value semantics |
 | Brokers | `packages/brokers/` | Broker contracts/adapters, exchange API integration, normalization, market/account/order I/O |
 | Indicators | `packages/indicators/` | Exchange-neutral technical-indicator calculations over normalized caller-supplied market data |
@@ -29,6 +30,7 @@ This map records the actual top-level source layout at the S-1 audit baseline. I
 | Harvester | `apps/harvester/src` | `src/use-cases/execute-strategy-decision.js`; `src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js` |
 | Dashboard | `apps/dashboard/src` | `src/app/app.ts`; `src/app/features/overview/overview.ts` |
 | YouTube Manager | `apps/youtube-manager/src` | `src/index.js`; `src/infrastructure/http/create-youtube-manager-server.js` |
+| Google Services | `packages/google-services/src` | `src/index.js`; `src/oauth/create-google-oauth-provider.js`; `src/sheets/create-google-sheets-client.js` |
 | Brokers | `packages/brokers/src` plus public facade | `src/application/user-data-session.js`; `src/infrastructure/binance/spot/user-data-client-adapter.js`; `src/index.js` |
 | DB | `packages/db/src` plus provider entrypoints | `src/application/ports/database-provider.js`; `src/infrastructure/` adapters |
 | Entities | Feature folders under `packages/entities/src` (`assets`, `balances`, `canonical-orders`, `fills`, `markets`, `money`, `orders`, `quantity`, `trading-rules`, `values`) | `src/canonical-orders/`, `src/money/`, `src/index.js` |
@@ -48,7 +50,8 @@ The workspace dependency graph is intentionally one-way: the Harvester applicati
 | --- | --- |
 | `@coinzilla/harvester` | `@coinzilla/brokers`, `@coinzilla/db`, `@coinzilla/entities`, `@coinzilla/event-bus`, `@coinzilla/indicators`, `@coinzilla/journal`, `@coinzilla/notifiers`, `@coinzilla/utils` |
 | `@coinzilla/dashboard` | None |
-| `@coinzilla/youtube-manager` | `@coinzilla/db`, `@coinzilla/utils` |
+| `@coinzilla/youtube-manager` | `@coinzilla/db`, `@coinzilla/google-services`, `@coinzilla/utils` |
+| `@coinzilla/google-services` | None |
 | `@coinzilla/brokers` | `@coinzilla/entities`, `@coinzilla/utils` |
 | `@coinzilla/db` | `@coinzilla/utils` |
 | `@coinzilla/entities` | `@coinzilla/utils` |
