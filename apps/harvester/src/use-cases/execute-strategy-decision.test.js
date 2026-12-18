@@ -972,7 +972,10 @@ test("does not classify an explicitly unknown post-only outcome as a definite re
     onSubmissionFailure: async ({ outcome }) => failureOutcomes.push(outcome),
   })
 
-  const result = await execute({ decision, marketMetadata })
+  const result = await execute({
+    decision,
+    marketMetadata,
+  })
 
   assert.equal(result.ok, false,
     "An explicitly unknown post-only outcome must remain unresolved.")
