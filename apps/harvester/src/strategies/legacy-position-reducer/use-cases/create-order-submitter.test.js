@@ -1043,28 +1043,15 @@ test("emits visible warning traces across durable LPR SELL reservation and broke
 })
 
 
-function createDefiniteRejectedSellState({
-  corruptReservation = false,
-  corruptCycleState = false,
-  rejectionCode = "DEFINITE_EXCHANGE_FILTER_REJECTED",
-  rejectionMessage = "Filter failure: PERCENT_PRICE_BY_SIDE",
+function createDefiniteRejectedSellBroker({
+  workflow,
+  sharedState,
+  telemetry,
+  corruptReservation,
+  corruptCycleState,
+  rejection,
 } = {}) {
-  const sharedState = createSharedState()
-  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
-  const telemetry = {
-    unresolved: [],
-    warnings: [],
-    durableOutcomes: [],
-    durableOutcomeCalls: [],
-    filterRefreshCalls: [],
-    brokerErrors: [],
-    stopLatched: false,
-  }
-  const rejection = Object.assign(
-    new Error(rejectionMessage),
-    { code: rejectionCode },
-  )
-  const broker = {
+  return {
     ...createBroker(),
     placeOrder: async ({ order }) => {
       try {
@@ -1100,6 +1087,37 @@ function createDefiniteRejectedSellState({
       }
     },
   }
+}
+
+function createDefiniteRejectedSellState({
+  corruptReservation = false,
+  corruptCycleState = false,
+  rejectionCode = "DEFINITE_EXCHANGE_FILTER_REJECTED",
+  rejectionMessage = "Filter failure: PERCENT_PRICE_BY_SIDE",
+} = {}) {
+  const sharedState = createSharedState()
+  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
+  const telemetry = {
+    unresolved: [],
+    warnings: [],
+    durableOutcomes: [],
+    durableOutcomeCalls: [],
+    filterRefreshCalls: [],
+    brokerErrors: [],
+    stopLatched: false,
+  }
+  const rejection = Object.assign(
+    new Error(rejectionMessage),
+    { code: rejectionCode },
+  )
+  const broker = createDefiniteRejectedSellBroker({
+    workflow,
+    sharedState,
+    telemetry,
+    corruptReservation,
+    corruptCycleState,
+    rejection,
+  })
   return {
     sharedState,
     workflow,
