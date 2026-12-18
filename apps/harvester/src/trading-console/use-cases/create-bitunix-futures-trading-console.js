@@ -57,7 +57,10 @@ async function readAllPendingOrders(broker) {
       return failedRead("Bitunix Futures pending-order pages exceeded the reported account total.")
     }
     if (orders.length === expectedTotal) {
-      return { ok: true, data: orders }
+      return {
+        ok: true,
+        data: orders,
+      }
     }
     if (pageData.orders.length === 0) {
       return failedRead("Bitunix Futures pending-order pages ended before the reported account total.")
@@ -166,7 +169,7 @@ function resolveAvailableSymbol({ symbol, state }) {
   const normalizedSymbol = normalizeSymbol(symbol)
   if (!state.availableSymbols.includes(normalizedSymbol)) {
     throw new TypeError(
-      "Bitunix Futures market " + normalizedSymbol + " is not currently OPEN and API-tradable.",
+      `Bitunix Futures market ${normalizedSymbol} is not currently OPEN and API-tradable.`,
     )
   }
   return normalizedSymbol
@@ -283,68 +286,81 @@ function reconciliationFailure({ code, message }) {
   }
 }
 
-function createReconciliation({ broker, state, ensurePrivateSession }) {
-  async function reconcilePrivateSession({ symbol } = {}) {
-    if (state.orderMutationState === "SUBMITTING") {
-      return reconciliationFailure({
-        code: "BITUNIX_FUTURES_ORDER_SUBMISSION_IN_PROGRESS",
-        message: "Wait for the in-flight order submission to finish before reconciling the private session.",
-      })
+async function reconcilePrivateSession({
+  broker,
+  state,
+  ensurePrivateSession,
+  symbol,
+}) {
+  if (state.orderMutationState === "SUBMITTING") {
+    return reconciliationFailure({
+      code: "BITUNIX_FUTURES_ORDER_SUBMISSION_IN_PROGRESS",
+      message: "Wait for the in-flight order submission to finish before reconciling the private session.",
+    })
+  }
+  if (!state.connected) {
+    return reconciliationFailure({
+      code: "BITUNIX_FUTURES_NOT_CONNECTED",
+      message: "Bitunix Futures broker is not connected.",
+    })
+  }
+  try {
+    await ensurePrivateSession()
+    await loadMarketCatalog({
+      broker,
+      state,
+    })
+    const selectedSymbol = resolveAvailableSymbol({
+      symbol: symbol ?? state.selectedSymbol,
+      state,
+    })
+    if (state.selectedSymbol !== selectedSymbol) {
+      state.orderMutationState = "RECONCILIATION_REQUIRED"
     }
-    if (!state.connected) {
-      return reconciliationFailure({
-        code: "BITUNIX_FUTURES_NOT_CONNECTED",
-        message: "Bitunix Futures broker is not connected.",
-      })
+    await reconcileBrokerResources({ broker })
+    state.selectedSymbol = selectedSymbol
+    const orderResolution = await resolveUnresolvedOrder({
+      broker,
+      state,
+    })
+    if (!orderResolution.ok) {
+      state.startupError = orderResolution.error
+      return orderResolution
     }
-    try {
-      await ensurePrivateSession()
-      await loadMarketCatalog({ broker, state })
-      const selectedSymbol = resolveAvailableSymbol({
-        symbol: symbol ?? state.selectedSymbol,
-        state,
-      })
-      if (state.selectedSymbol !== selectedSymbol) {
-        state.orderMutationState = "RECONCILIATION_REQUIRED"
-      }
-      await reconcileBrokerResources({ broker })
-      state.selectedSymbol = selectedSymbol
-      const orderResolution = await resolveUnresolvedOrder({
-        broker,
-        state,
-      })
-      if (!orderResolution.ok) {
-        state.startupError = orderResolution.error
-        return orderResolution
-      }
-      state.startupError = null
-      state.orderMutationState = "READY"
-      return {
-        ok: true,
-        data: {
-          reconciled: true,
-          userDataReady: broker.isUserDataReady === true,
-          ...(orderResolution.data === undefined
-            ? {}
-            : { resolvedOrder: orderResolution.data }),
-          observedAt: new Date().toISOString(),
-        },
-      }
-    } catch (error) {
-      state.startupError = error
-      return {
-        ok: false,
-        error: {
-          code: error?.code ?? "BITUNIX_FUTURES_RECONCILIATION_FAILED",
-          message: safeMessage(error?.message ?? "Private account reconciliation failed."),
-        },
-      }
+    state.startupError = null
+    state.orderMutationState = "READY"
+    return {
+      ok: true,
+      data: {
+        reconciled: true,
+        userDataReady: broker.isUserDataReady === true,
+        ...(orderResolution.data === undefined
+          ? {}
+          : { resolvedOrder: orderResolution.data }),
+        observedAt: new Date().toISOString(),
+      },
+    }
+  } catch (error) {
+    state.startupError = error
+    return {
+      ok: false,
+      error: {
+        code: error?.code ?? "BITUNIX_FUTURES_RECONCILIATION_FAILED",
+        message: safeMessage(error?.message ?? "Private account reconciliation failed."),
+      },
     }
   }
+}
 
+function createReconciliation({ broker, state, ensurePrivateSession }) {
   return {
     reconcile: () => reconcileBrokerResources({ broker }),
-    reconcilePrivateSession,
+    reconcilePrivateSession: (input = {}) => reconcilePrivateSession({
+      broker,
+      state,
+      ensurePrivateSession,
+      symbol: input.symbol,
+    }),
   }
 }
 
@@ -423,6 +439,30 @@ async function readWorkspaceResource({ name, read, data, errors }) {
   }
 }
 
+async function readWorkspaceData({ broker, selectedSymbol, markets }) {
+  const reads = [
+    ["markets", async () => markets],
+    ["symbolFilters", () => broker.getSymbolFilters({ symbol: selectedSymbol })],
+    ["prices", () => broker.getPrices({ symbol: selectedSymbol })],
+    ...REQUIRED_RECONCILIATION_READS.map(([name, read]) => [
+      name,
+      () => read(broker),
+    ]),
+    ["tradingSettings", () => broker.getFuturesTradingSettings({ symbols: [selectedSymbol] })],
+  ]
+  const data = {}
+  const errors = []
+  for (const [name, read] of reads) {
+    await readWorkspaceResource({
+      name,
+      read,
+      data,
+      errors,
+    })
+  }
+  return { data, errors }
+}
+
 function createWorkspaceReader({
   broker,
   state,
@@ -436,7 +476,10 @@ function createWorkspaceReader({
     let markets
     let selectedSymbol
     try {
-      markets = await loadMarketCatalog({ broker, state })
+      markets = await loadMarketCatalog({
+        broker,
+        state,
+      })
       selectedSymbol = resolveAvailableSymbol({
         symbol: symbol ?? state.selectedSymbol,
         state,
@@ -454,22 +497,11 @@ function createWorkspaceReader({
       state.orderMutationState = "RECONCILIATION_REQUIRED"
     }
     state.selectedSymbol = selectedSymbol
-    const status = getStatus()
-    const reads = [
-      ["markets", async () => markets],
-      ["symbolFilters", () => broker.getSymbolFilters({ symbol: selectedSymbol })],
-      ["prices", () => broker.getPrices({ symbol: selectedSymbol })],
-      ...REQUIRED_RECONCILIATION_READS.map(([name, read]) => [
-        name,
-        () => read(broker),
-      ]),
-      ["tradingSettings", () => broker.getFuturesTradingSettings({ symbols: [selectedSymbol] })],
-    ]
-    const data = {}
-    const errors = []
-    for (const [name, read] of reads) {
-      await readWorkspaceResource({ name, read, data, errors })
-    }
+    const { data, errors } = await readWorkspaceData({
+      broker,
+      selectedSymbol,
+      markets,
+    })
     return {
       ok: true,
       data: {
@@ -486,7 +518,7 @@ function createWorkspaceReader({
         data,
         errors,
         observedAt: new Date().toISOString(),
-        status,
+        status: getStatus(),
       },
     }
   }
@@ -511,7 +543,10 @@ function hasValidOrderDetails(input) {
 }
 
 function hasValidOrderFields({ input, state }) {
-  return hasValidOrderIdentity({ input, state }) && hasValidOrderDetails(input)
+  return hasValidOrderIdentity({
+    input,
+    state,
+  }) && hasValidOrderDetails(input)
 }
 
 function hasValidLimitOrder(input) {
@@ -524,7 +559,10 @@ function hasValidLimitOrder(input) {
 }
 
 function validateOrder({ input, state }) {
-  if (!hasValidOrderFields({ input, state })) {
+  if (!hasValidOrderFields({
+    input,
+    state,
+  })) {
     return {
       code: "BITUNIX_FUTURES_ORDER_INPUT_INVALID",
       message: "Only the currently selected, exchange-tradable Futures market supports OPEN orders with valid side, type, exact quantity and client ID.",
@@ -572,7 +610,10 @@ function createOrderSubmitter({
     allowLiveOrderMutations,
   }) {
   return async function placeOrder(input) {
-    const validationError = validateOrder({ input, state })
+    const validationError = validateOrder({
+      input,
+      state,
+    })
     if (validationError) {
       return notSent(validationError)
     }
@@ -630,7 +671,10 @@ function createLifecycle({ broker, state, ensurePrivateSession, reconcile }) {
       try {
         await broker.connect()
         state.connected = true
-        await loadMarketCatalog({ broker, state })
+        await loadMarketCatalog({
+          broker,
+          state,
+        })
         if (state.availableSymbols.length === 0) {
           throw new TypeError("Bitunix Futures has no currently OPEN and API-tradable markets")
         }
