@@ -24,7 +24,7 @@ test("accepts explicitly configured listener and database settings", () => {
       YOUTUBE_MANAGER_DATABASE_TIMEOUT_MS: "12000",
     },
   }), {
-    host: "0.0.0.0",
+    host: "127.0.0.1",
     port: 4312,
     databaseFilename: "/var/lib/youtube-manager/manager.sqlite",
     databaseTimeout: 12_000,
