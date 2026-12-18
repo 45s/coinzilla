@@ -412,9 +412,7 @@ function createDurabilityFailureChildSource({
   `
 }
 
-test("durably closes accepted Journal writes before child exit and makes repeated shutdown idempotent", {
-  timeout: 10_000,
-}, async () => {
+async function verifyDurableJournalShutdown() {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-durable-journal-shutdown-"))
   const journalDirectory = path.join(directory, "journal")
   const lockPath = path.join(directory, ".harvester-trading.lock")
@@ -478,7 +476,11 @@ test("durably closes accepted Journal writes before child exit and makes repeate
       force: true,
     })
   }
-})
+}
+
+test("durably closes accepted Journal writes before child exit and makes repeated shutdown idempotent", {
+  timeout: 10_000,
+}, async () => verifyDurableJournalShutdown())
 
 test("retains the real process lock when durable PROCESS_STOPPED acknowledgement fails", {
   timeout: 10_000,
