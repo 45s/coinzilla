@@ -27,10 +27,14 @@ function createShutdownPhaseLogger({ logger, runtimeSessionId, shutdownRequested
     const write = typeof logger?.system === "function"
       ? logger.system.bind(logger)
       : logger?.info?.bind(logger)
-    write?.({
-      message: `Harvester shutdown phase ${status.toLowerCase()}`,
-      ...record,
-    })
+    try {
+      write?.({
+        message: `Harvester shutdown phase ${status.toLowerCase()}`,
+        ...record,
+      })
+    } catch {
+      // A failed lifecycle log must not change the shutdown outcome.
+    }
   }
 }
 
