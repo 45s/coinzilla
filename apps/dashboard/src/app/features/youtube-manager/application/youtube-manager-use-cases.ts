@@ -83,7 +83,6 @@ export function createYouTubeManagerUseCases(api: YouTubeManagerApiPort) {
       readonly draft: CommentDraft
       readonly accounts: readonly YouTubeAccount[]
       readonly submissions: readonly CommentSubmission[]
-      readonly saving: boolean
       readonly confirmed: boolean
       readonly submissionKey: string
     }) {
@@ -93,7 +92,6 @@ export function createYouTubeManagerUseCases(api: YouTubeManagerApiPort) {
         draft: input.draft,
         accounts: input.accounts,
         submissions: input.submissions,
-        saving: input.saving,
       })) {
         throw new Error("This draft is not eligible for another submission.")
       }
