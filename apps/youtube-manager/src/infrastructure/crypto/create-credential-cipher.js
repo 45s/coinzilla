@@ -39,7 +39,13 @@ export function createCredentialCipher({ keys, activeKeyVersion }) {
     throw new TypeError("An active credential encryption key version is required.")
   }
   const normalizedKeys = new Map(
-    Object.entries(keys).map(([version, key]) => [version, normalizeKey({ value: key, version })]),
+    Object.entries(keys).map(([version, key]) => [
+      version,
+      normalizeKey({
+        value: key,
+        version,
+      }),
+    ]),
   )
   if (!normalizedKeys.has(activeKeyVersion)) {
     throw new TypeError("The active credential encryption key version is not configured.")
