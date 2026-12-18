@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url"
 import { defaultLogger, SystemCustomError } from "@coinzilla/utils"
 import { createTradingHistoryQueryRepository } from "../../persistence/infrastructure/trading-history-query-repository.js"
 import { createBitunixFuturesMarketDataClient } from "./bitunix-futures-market-data.js"
+import { createBitunixFuturesTradingConsole } from "../../trading-console/use-cases/create-bitunix-futures-trading-console.js"
 import { createTradingHistoryQueries } from "../../use-cases/trading-history/queries.js"
 import { startTradingHistoryApiServer } from "./trading-history-api.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
@@ -370,6 +371,7 @@ async function openApiServer({
   marketData,
   runnerHost,
   ledger,
+  tradingConsole,
 }) {
   return startServer({
     queries,
@@ -382,6 +384,7 @@ async function openApiServer({
     exchangeAccounts,
     subscribeExchangeAccountUpdates,
     marketData,
+    tradingConsoles: { "bitunix:futures": tradingConsole },
     scenarioRunner: runnerHost.runner,
     scenarioRunnerCatalog: runnerHost.catalog,
     ledger,
@@ -392,18 +395,22 @@ async function openApiServer({
  * Start the local trading-history HTTP and WebSocket API inside the existing Harvester process.
  * The API owns neither Harvester's shared database nor its EventBus.
  */
-function createStartedApiService({ server, runnerHost, ledger, ledgerPersistence } = {}) {
+function createStartedApiService({ server, runnerHost, ledger, ledgerPersistence, tradingConsole } = {}) {
   return Object.freeze({
     address: server.address,
     close: async () => {
       try {
-        await runnerHost.runner.close()
+        await tradingConsole?.close?.()
       } finally {
         try {
-          await server.close()
+          await runnerHost.runner.close()
         } finally {
-          await ledger?.close?.()
-          await ledgerPersistence?.close?.()
+          try {
+            await server.close()
+          } finally {
+            await ledger?.close?.()
+            await ledgerPersistence?.close?.()
+          }
         }
       }
     },
@@ -442,9 +449,7 @@ function startStartupLedgerSynchronization({ startSynchronization, logger } = {}
     })
 }
 
-async function openConfiguredTradingHistoryApi({
-  configuration,
-  startServer,
+function createTradingHistoryApiContext({
   database,
   runtime,
   ledgerPersistence,
@@ -452,10 +457,6 @@ async function openConfiguredTradingHistoryApi({
   logger,
   env,
   platform,
-  operator,
-  exchangeAccounts,
-  subscribeExchangeAccountUpdates,
-  marketData,
 } = {}) {
   const queries = createQueryFacade({ database })
   const ledgerFacade = createLedgerFacade({
@@ -464,40 +465,67 @@ async function openConfiguredTradingHistoryApi({
     eventBus,
     logger,
   })
-  const {
-    startStartupSynchronization,
-    ...ledger
-  } = ledgerFacade
+  const { startStartupSynchronization, ...ledger } = ledgerFacade
   const runnerHost = createTradingHistoryScenarioRunnerHost({
     eventBus,
     env,
     platform,
   })
+  return {
+    queries,
+    ledger,
+    runnerHost,
+    startStartupSynchronization,
+  }
+}
+
+async function createStartedBitunixConsole({ env, logger }) {
+  const tradingConsole = createBitunixFuturesTradingConsole({
+    env,
+    logger,
+  })
+  await tradingConsole.start?.()
+  return tradingConsole
+}
+
+async function cleanupFailedApiStartup({ tradingConsole, runnerHost, ledger }) {
   try {
+    await tradingConsole?.close?.()
+  } finally {
+    try {
+      await runnerHost.runner.close()
+    } finally {
+      await ledger?.close?.()
+    }
+  }
+}
+
+async function openConfiguredTradingHistoryApi(options = {}) {
+  const context = createTradingHistoryApiContext(options)
+  let tradingConsole
+  try {
+    tradingConsole = await createStartedBitunixConsole(options)
     const server = await openApiServer({
-      startServer,
-      configuration,
-      queries,
-      logger,
-      eventBus,
-      operator,
-      exchangeAccounts,
-      subscribeExchangeAccountUpdates,
-      marketData,
-      runnerHost,
-      ledger,
+      ...options,
+      ...context,
+      tradingConsole,
     })
     startStartupLedgerSynchronization({
-      startSynchronization: startStartupSynchronization,
-      logger,
+      startSynchronization: context.startStartupSynchronization,
+      logger: options.logger,
     })
     return {
       server,
-      ledger,
-      runnerHost,
+      ledger: context.ledger,
+      runnerHost: context.runnerHost,
+      tradingConsole,
     }
   } catch (error) {
-    await ledger?.close?.()
+    await cleanupFailedApiStartup({
+      tradingConsole,
+      runnerHost: context.runnerHost,
+      ledger: context.ledger,
+    })
     throw error
   }
 }
@@ -530,6 +558,7 @@ export async function startTradingHistoryApi({
     server,
     ledger,
     runnerHost,
+    tradingConsole,
   } = await openConfiguredTradingHistoryApi({
     configuration,
     startServer,
@@ -550,5 +579,6 @@ export async function startTradingHistoryApi({
     runnerHost,
     ledger,
     ledgerPersistence,
+    tradingConsole,
   })
 }
