@@ -1586,6 +1586,7 @@ function createRuntimeScenarioOutput({
     terminalSell,
     stopAdmissionChecks,
     submissionRecovery,
+    filterRefreshCalls: runtime.getFilterRefreshCalls?.() ?? [],
     submittedOrders,
     reservedSellCycle,
     simulationFacts: runtime.operationalStateStore.getRecords().map((fact) => ({
@@ -1655,6 +1656,8 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     retrySubmitted: output.submissionRecovery?.retrySubmitted,
     retrySellPrice: output.submittedOrders.find(({ side }) => side === "SELL")?.price,
     retrySellQuantity: output.submittedOrders.find(({ side }) => side === "SELL")?.quantity,
+    filterRefreshCount: output.filterRefreshCalls.length,
+    filterRefreshSymbols: output.filterRefreshCalls.map(({ symbol }) => symbol),
   }
 }
 
@@ -1778,6 +1781,16 @@ function createDefiniteFilterRejectionRecoveryAssertions({ output, expected }) {
       name: "the retried SELL preserves the exact planned quantity",
       actual: output.submittedOrders.find(({ side }) => side === "SELL")?.quantity,
       expected: expected.retrySellQuantity,
+    }),
+    createAssertion({
+      name: "the definite rejection refreshes the rejected symbol's filters exactly once",
+      actual: output.filterRefreshCalls.length,
+      expected: expected.filterRefreshCount,
+    }),
+    createAssertion({
+      name: "the filter refresh is scoped to the rejected symbol",
+      actual: output.filterRefreshCalls.map(({ symbol }) => symbol),
+      expected: expected.filterRefreshSymbols,
     }),
     createAssertion({
       name: "the retry creates exactly one acknowledged SELL",
