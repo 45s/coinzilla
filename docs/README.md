@@ -66,6 +66,9 @@ Each active application/package owns its local README, agent instructions, roadm
 
 - [Harvester](../apps/harvester/README.md) — trading application guide
 - [Dashboard](../apps/dashboard/README.md) — Angular operational dashboard foundation
+- [YouTube Manager](../apps/youtube-manager/README.md) — isolated Google OAuth and YouTube API service (implementation in progress)
+- [YouTube Manager database](../apps/youtube-manager/DATABASE.md) — SQLite schema, ownership constraints and migration lifecycle
+- [YouTube Manager roadmap](../apps/youtube-manager/ROADMAP.md) — server, identity, OAuth, persistence and Dashboard integration phases
 - [Harvester documentation index](../apps/harvester/docs/README.md)
 - [Harvester Volatility Protection](../apps/harvester/docs/volatility-protection.md) — runtime protection implemented; historical threshold calibration remains open
 - [Harvester roadmap](../apps/harvester/ROADMAP.md)
@@ -81,6 +84,7 @@ Each active application/package owns its local README, agent instructions, roadm
 - [Indicators](../packages/indicators/README.md) — exchange-neutral technical indicator calculations
 - [Journal](../packages/journal/README.md) — durable event recording and replay
 - [Notifiers](../packages/notifiers/README.md) — optional operational notifications
+- [Google Services](../packages/google-services/README.md) — reusable Google OAuth and Sheets API clients
 - [Utils](../packages/utils/README.md) — shared domain-neutral helpers
 
 For other domains, start at the owning directory's README and AGENTS.md, then follow its ROADMAP.md and local docs index.

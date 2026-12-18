@@ -252,6 +252,20 @@ importers:
         specifier: workspace:*
         version: link:../../packages/utils
 
+  apps/youtube-manager:
+    dependencies:
+      '@coinzilla/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@coinzilla/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
+      '@coinzilla/google-services':
+        specifier: workspace:*
+        version: link:../../packages/google-services
+
+  packages/google-services: {}
+
   packages/brokers:
     dependencies:
       '@coinzilla/entities':

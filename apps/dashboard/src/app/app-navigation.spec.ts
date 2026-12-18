@@ -19,7 +19,7 @@ describe('workspace navigation shell', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const primaryLabels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.querySelector('span:not(.nav-icon)')?.textContent?.trim());
-    for (const label of ['Markets', 'Orders', 'History', 'Ledger']) expect(primaryLabels).toContain(label);
+    for (const label of ['Markets', 'Orders', 'History', 'Ledger', 'YouTube Manager']) expect(primaryLabels).toContain(label);
     expect(primaryLabels).not.toContain('Brokers');
 
     const marketsButton = Array.from(root.querySelectorAll('button.nav-item'))
@@ -82,7 +82,17 @@ describe('workspace navigation shell', () => {
     fixture.detectChanges();
     const labels = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
       .map((button) => button.querySelector('span:not(.nav-icon)')?.textContent?.trim());
-    expect(labels).toEqual(['Overview', 'GitHub']);
+    expect(labels).toEqual(['Overview', 'GitHub', 'YouTube Manager']);
+    const youtubeButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
+      .find((button) => button.textContent?.includes('YouTube Manager')) as HTMLButtonElement;
+    youtubeButton.click();
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('http://localhost:4300/api/v1/session')
+      .flush({ error: { code: 'UNAUTHENTICATED', message: 'Pair this Dashboard.' } }, { status: 401, statusText: 'Unauthorized' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Pair this local Dashboard');
     fixture.destroy();
   });
 });

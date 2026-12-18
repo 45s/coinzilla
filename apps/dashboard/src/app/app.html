@@ -57,6 +57,9 @@
         } @else if (activePage() === 'scenario-runner') {
           <span class="demo-pill persisted-pill"><span></span> SIMULATION ONLY</span>
           <span class="environment-pill">SCENARIO LAB</span>
+        } @else if (activePage() === 'youtube-manager') {
+          <span class="demo-pill persisted-pill"><span></span> EXPLICIT CONFIRMATION</span>
+          <span class="environment-pill">YOUTUBE API</span>
         } @else if (activePage() === 'github-prs') {
           <span class="demo-pill persisted-pill"><span></span> PUBLIC READ ONLY</span>
           <span class="environment-pill">GITHUB API</span>
@@ -115,7 +118,7 @@
       </nav>
     }
     </div>
-    <section class="page-content" [class.page-content-wide]="activePage() === 'scenario-runner' || activePage() === 'github-prs'">
+    <section class="page-content" [class.page-content-wide]="activePage() === 'scenario-runner' || activePage() === 'github-prs' || activePage() === 'youtube-manager'">
       @if (activePage() === 'overview') {
         <app-overview />
       } @else if (activePage() === 'operator') {
@@ -134,6 +137,8 @@
         <app-scenario-runner />
       } @else if (activePage() === 'github-prs') {
         <app-github-prs />
+      } @else if (activePage() === 'youtube-manager') {
+        <app-youtube-manager />
       } @else {
         <app-trading-history [resource]="historyResource()" />
       }
@@ -155,6 +160,8 @@
           <span>Broker execution history · Harvester-owned accounting · Read only</span>
         } @else if (activePage() === 'scenario-runner') {
           <span>Isolated simulation only · no live trading</span>
+        } @else if (activePage() === 'youtube-manager') {
+          <span>Individually assigned drafts · One explicit confirmation per comment · No bulk posting</span>
         } @else if (activePage() === 'github-prs') {
           <span>Public GitHub pull requests · Local-only labels · No GitHub mutations</span>
         } @else {

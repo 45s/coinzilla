@@ -28,6 +28,13 @@ Angular + TypeScript web client for the Coinzilla operational dashboard. The ini
 - Roadmap: [Dashboard roadmap](../apps/dashboard/ROADMAP.md)
 - Agent instructions: [Dashboard AGENTS](../apps/dashboard/AGENTS.md)
 
+### `apps/youtube-manager/` — `@coinzilla/youtube-manager`
+
+Isolated local YouTube account manager service. Owns the local Dashboard trust boundary, account ownership, encrypted credential persistence, OAuth transactions, individual draft/submission workflows and YouTube API policy. It consumes shared Google OAuth infrastructure without transferring account or credential ownership to that package.
+
+- README: [YouTube Manager service](../apps/youtube-manager/README.md)
+- Roadmap: [YouTube Manager roadmap](../apps/youtube-manager/ROADMAP.md)
+
 ## Shared packages
 
 ### `packages/brokers/` — `@coinzilla/brokers`
@@ -37,6 +44,13 @@ Exchange-facing broker implementations and normalized exchange adapters. Binance
 - Roadmap: [packages/brokers/ROADMAP.md](../packages/brokers/ROADMAP.md)
 - Unit tests: `pnpm --filter @coinzilla/brokers test`
 - Opt-in integration tests: `pnpm --filter @coinzilla/brokers test:integration`
+
+### `packages/google-services/` — `@coinzilla/google-services`
+
+Reusable Google OAuth 2.0 and Google Sheets API adapters. Consuming applications choose scopes and retain ownership of user identity, OAuth state, credential encryption/storage and business policy.
+
+- README: [Google Services package](../packages/google-services/README.md)
+- Roadmap: [Google Services roadmap](../packages/google-services/ROADMAP.md)
 
 ### `packages/db/` — `@coinzilla/db`
 
