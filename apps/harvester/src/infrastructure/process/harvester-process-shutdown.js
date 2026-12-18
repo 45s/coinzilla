@@ -188,6 +188,7 @@ async function runShutdownStep({
   const existing = state.get(key)
   if (existing?.status === "completed") {
     logShutdownDebug({ logger,
+      shutdownCorrelationId,
       diagnosticEvent: "STEP_ALREADY_COMPLETED", phase,
       status: "COMPLETED", startedAt, timeoutMs })
     return {
@@ -211,6 +212,7 @@ async function runShutdownStep({
   })
   if (outcome.status === "timed_out") {
     logShutdownDebug({ logger,
+      shutdownCorrelationId,
       diagnosticEvent: "STEP_TIMED_OUT", phase,
       status: "TIMED_OUT", startedAt, timeoutMs,
       pendingOperation: true,
@@ -231,6 +233,7 @@ async function runShutdownStep({
   }
   if (outcome.status === "failed") {
     logShutdownDebug({ logger,
+      shutdownCorrelationId,
       diagnosticEvent: "STEP_FAILED", phase,
       status: "FAILED", startedAt, timeoutMs,
       error: outcome.error })
@@ -238,6 +241,7 @@ async function runShutdownStep({
       error: outcome.error }
   }
   logShutdownDebug({ logger,
+    shutdownCorrelationId,
     diagnosticEvent: "STEP_COMPLETED", phase,
     status: "COMPLETED", startedAt, timeoutMs })
   return {
@@ -655,6 +659,7 @@ async function runObservabilityCleanupSteps({
 }) {
   const common = {
     shutdownState,
+    shutdownCorrelationId,
     logger,
     setTimeoutFn,
     clearTimeoutFn,
@@ -716,7 +721,6 @@ async function runProcessLockReleaseStep({
   cleanupTimeoutMs,
   setTimeoutFn,
   clearTimeoutFn,
-  shutdownCorrelationId,
 }) {
   writeShutdownFallbackDiagnostic({ diagnosticEvent: "STEP_STARTED",
     phase: "PROCESS_LOCK_RELEASE",
