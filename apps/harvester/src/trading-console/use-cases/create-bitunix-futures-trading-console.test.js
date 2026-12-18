@@ -162,6 +162,42 @@ test("does not acknowledge private user data when REST reconciliation fails", as
   await console.close()
 })
 
+test("requires explicit operator reconciliation after every process start before allowing a live order", async () => {
+  const fixture = createBroker()
+  const console = createBitunixFuturesTradingConsole({
+    env: {
+      ...credentials,
+      BITUNIX_FUTURES_ALLOW_LIVE_ORDER_MUTATIONS: "true",
+    },
+    brokerFactory: () => fixture.broker,
+  })
+  await console.start()
+
+  const order = {
+    symbol: "XAGUSDT",
+    side: "BUY",
+    orderType: "MARKET",
+    tradeSide: "OPEN",
+    qty: "1",
+    clientId: "manual-after-start",
+    reduceOnly: false,
+  }
+
+  assert.equal(console.getStatus().orderMutationState, "RECONCILIATION_REQUIRED")
+  const blocked = await console.placeOrder(order)
+  assert.equal(blocked.mutationOutcome, "NOT_SENT")
+  assert.equal(
+    fixture.calls.some((call) =>
+      Array.isArray(call) && call[0] === "createFuturesOrder"),
+    false,
+  )
+
+  assert.equal((await console.reconcile()).ok, true)
+  assert.equal(console.getStatus().orderMutationState, "READY")
+  assert.equal((await console.placeOrder(order)).ok, true)
+  await console.close()
+})
+
 test("blocks another order attempt until fresh REST reconciliation", async () => {
   const fixture = createBroker()
   const console = createBitunixFuturesTradingConsole({
