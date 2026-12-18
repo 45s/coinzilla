@@ -4,10 +4,10 @@ import { createCredentialCipher } from "../crypto/create-credential-cipher.js"
 import { createYoutubeManagerDatabase } from "./create-youtube-manager-database.js"
 import { createOAuthTransactionRepository } from "./create-oauth-transaction-repository.js"
 
-function createCipher() {
+function createCipher(activeKeyVersion = "v1") {
   return createCredentialCipher({
-    keys: { v1: Buffer.alloc(32, 3) },
-    activeKeyVersion: "v1",
+    keys: { v1: Buffer.alloc(32, 3), v2: Buffer.alloc(32, 4) },
+    activeKeyVersion,
   })
 }
 
@@ -85,4 +85,26 @@ test("rejects incomplete ownership context and keeps verifier encryption owner-b
     }))
     assert.ok(created.state)
   })
+})
+
+test("rotates pending encrypted PKCE verifiers to the active key version", async () => {
+  const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
+  try {
+    const oldRepository = createOAuthTransactionRepository({ database, cipher: createCipher("v1") })
+    const created = await oldRepository.create({
+      ownerId: "local-owner",
+      redirectUri: "http://localhost:4300/api/v1/oauth/callback",
+      dashboardOrigin: "http://127.0.0.1:4200",
+    })
+    const before = database.prepare("SELECT encryption_key_version FROM oauth_transactions").get()
+    assert.equal(before.encryption_key_version, "v1")
+
+    const newRepository = createOAuthTransactionRepository({ database, cipher: createCipher("v2") })
+    assert.equal(await newRepository.rotatePendingVerifiers(), 1)
+    const after = database.prepare("SELECT encryption_key_version FROM oauth_transactions").get()
+    assert.equal(after.encryption_key_version, "v2")
+    assert.equal((await newRepository.consume({ state: created.state })).codeVerifier.length, 43)
+  } finally {
+    await database.close()
+  }
 })
