@@ -43,7 +43,7 @@ function readRefreshToken({ database, cipher, ownerId, accountId }) {
   })
 }
 
-function clearRefreshToken({ database, ownerId, accountId, status }) {
+function clearRefreshToken({ database, ownerId, accountId, status = "reauthorization_required" }) {
   const allowed = ["reauthorization_required", "revoked", "disconnected"]
   if (!allowed.includes(status)) {
     throw new TypeError("Credential removal requires a terminal or reauthorization account status.")
