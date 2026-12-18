@@ -68,7 +68,10 @@ export function createAppProcessSupervisor({
       const expectedSignalExitCode = shutdownSignal === "SIGINT"
         ? 130
         : shutdownSignal === "SIGTERM" ? 143 : null
-      if (exitCode !== 0 && exitCode !== expectedSignalExitCode) {
+      const childReportedFailure = code !== null && code !== undefined && code !== 0
+      const childTerminatedUnexpectedly = shutdownSignal &&
+        exitCode !== 0 && exitCode !== expectedSignalExitCode
+      if (childReportedFailure || childTerminatedUnexpectedly) {
         processRef.exitCode = exitCode
       }
       return
