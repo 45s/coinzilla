@@ -1066,7 +1066,7 @@ function createDefiniteRejectedSellBroker({
           })
         }
         if (corruptCycleState) {
-          sharedState.legacyPositionReducerCycleStates.set(order.market.id, {
+          sharedState.legacyPositionReducerCycleStates.set(market.id, {
             status: "ACCUMULATING",
             cycleId: "mismatched-cycle-id",
             positionId: ownership.positionId,
@@ -1305,6 +1305,8 @@ test("retains the LPR SELL reservation and latches STOP when definite-rejection 
   const { durableOutcomes, unresolved, stopLatched } = fixture.telemetry
 
   assert.equal(result.ok, false, "A cycle-state mismatch must prevent definite rejection recovery.")
+  assert.deepEqual(fixture.telemetry.brokerErrors, [],
+    "The broker fixture must return a definite filter rejection instead of throwing.")
   assert.deepEqual(durableOutcomes, ["REJECTED"], `The exchange rejection must remain durably recorded. Calls: ${JSON.stringify(fixture.telemetry.durableOutcomeCalls)}; broker errors: ${JSON.stringify(fixture.telemetry.brokerErrors)}`)
   assert.equal(stopLatched, true, "A cycle-state mismatch must latch durable STOP.")
   assert.equal(unresolved.length, 1, "The mismatched cycle must be retained for reconciliation.")
