@@ -21,8 +21,14 @@ function createUnavailable(reason) {
       orderMutationState: "UNAVAILABLE",
       reason,
     }),
-    getWorkspace: async () => ({ ok: false, error }),
-    reconcile: async () => ({ ok: false, error }),
+    getWorkspace: async () => ({
+      ok: false,
+      error,
+    }),
+    reconcile: async () => ({
+      ok: false,
+      error,
+    }),
     placeOrder: async () => ({
       ok: false,
       mutationOutcome: "NOT_SENT",
@@ -86,7 +92,10 @@ export function createBitunixFuturesTradingConsoleAdapter({
   }
 
   try {
-    const broker = brokerFactory({ config: configuration.config, logger })
+    const broker = brokerFactory({
+      config: configuration.config,
+      logger,
+    })
     return createBitunixFuturesTradingConsole({
       broker,
       allowLiveOrderMutations: configuration.allowLiveOrderMutations,
