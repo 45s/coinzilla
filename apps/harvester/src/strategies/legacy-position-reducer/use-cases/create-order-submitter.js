@@ -421,7 +421,8 @@ function createSubmissionFailureCallback({
       callbackError = error
     }
     const recoverableLprSellRejection = isRecoverableLprSellFilterRejection(input) &&
-      callbackResult?.ok === true
+      callbackResult?.removed === true &&
+      callbackResult?.released === true
     if (!recoverableLprSellRejection || callbackError) {
       await latchUnresolvedSubmission({
         ...input,
