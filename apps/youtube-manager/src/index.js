@@ -10,6 +10,10 @@ import { createGoogleOAuthProvider } from "./infrastructure/google/create-google
 import { createGoogleAccountUseCases } from "./application/create-google-account-use-cases.js"
 import { createOAuthTransactionRepository } from "./infrastructure/persistence/create-oauth-transaction-repository.js"
 import { createYoutubeAccountRepository } from "./infrastructure/persistence/create-youtube-account-repository.js"
+import { createCommentDraftRepository } from "./infrastructure/persistence/create-comment-draft-repository.js"
+import { createCommentSubmissionRepository } from "./infrastructure/persistence/create-comment-submission-repository.js"
+import { createCommentSubmissionUseCases } from "./application/create-comment-submission-use-cases.js"
+import { createYoutubeDataApi } from "./infrastructure/youtube/create-youtube-data-api.js"
 import { createYoutubeManagerServer } from "./infrastructure/http/create-youtube-manager-server.js"
 
 const APPLICATION_ROOT = fileURLToPath(new URL("../", import.meta.url))
@@ -95,18 +99,28 @@ async function startServer() {
     await database.close()
     throw error
   }
-  const googleAccountUseCases = config.googleOAuth
+  const credentialCipher = config.credentialKeyRing
+    ? createCredentialCipher(config.credentialKeyRing)
+    : null
+  const accountRepository = credentialCipher
+    ? createYoutubeAccountRepository({ database, cipher: credentialCipher })
+    : null
+  const googleAccountUseCases = config.googleOAuth && credentialCipher && accountRepository
     ? createGoogleAccountUseCases({
-      oauthTransactions: createOAuthTransactionRepository({
-        database,
-        cipher: createCredentialCipher(config.credentialKeyRing),
-      }),
+      oauthTransactions: createOAuthTransactionRepository({ database, cipher: credentialCipher }),
       googleOAuth: createGoogleOAuthProvider(config.googleOAuth),
-      accounts: createYoutubeAccountRepository({
-        database,
-        cipher: createCredentialCipher(config.credentialKeyRing),
-      }),
+      accounts: accountRepository,
       redirectUri: config.googleOAuth.redirectUri,
+    })
+    : null
+  const draftRepository = createCommentDraftRepository({ database })
+  const submissionRepository = createCommentSubmissionRepository({ database })
+  submissionRepository.markInterruptedPendingUnknown()
+  const submissionUseCases = googleAccountUseCases
+    ? createCommentSubmissionUseCases({
+      submissions: submissionRepository,
+      googleAccounts: googleAccountUseCases,
+      youtubeApi: createYoutubeDataApi(),
     })
     : null
   const { server } = createYoutubeManagerServer({
@@ -126,6 +140,15 @@ async function startServer() {
     disconnectAccount: googleAccountUseCases
       ? (input) => googleAccountUseCases.disconnectAccount(input)
       : undefined,
+    createDraft: (input) => draftRepository.create(input),
+    listDrafts: (input) => draftRepository.list(input),
+    updateDraft: (input) => draftRepository.update(input),
+    markDraftReady: (input) => draftRepository.markReady(input),
+    cancelDraft: (input) => draftRepository.cancel(input),
+    submitComment: submissionUseCases
+      ? (input) => submissionUseCases.confirmAndSubmit(input)
+      : undefined,
+    listSubmissionHistory: (input) => submissionRepository.list(input),
     allowedDashboardOrigins: config.dashboardOrigins,
   })
   try {
