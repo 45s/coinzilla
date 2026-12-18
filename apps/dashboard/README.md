@@ -84,6 +84,12 @@ HSR uses isolated simulation ports with production Harvester application/domain 
 
 See the [DSR specification](docs/features/scenario-runner/SPEC.md) and [implementation roadmap](docs/features/scenario-runner/RUNNER_ROADMAP.md).
 
+## YouTube Manager workspace
+
+**YouTube Manager** is an independent local workspace and remains available when Harvester is offline. It talks only to the isolated local YouTube Manager service at `http://127.0.0.1:4300/api/v1`; it does not call Harvester, Brokers, exchanges or trading APIs. Open the Dashboard at `http://127.0.0.1:4200`, pair it with the one-time deployment-managed local pairing code, and connect Google accounts through the service-owned OAuth flow. Google access/refresh tokens and OAuth client secrets never enter browser storage or API responses.
+
+The page supports multiple connected accounts, individually assigned comment drafts, preparation, editing before submission, per-comment browser confirmation and durable outcome history. Every public comment requires its own explicit confirmation. The browser cannot submit batches, choose an account at send time, or override the stored draft body/video. An unknown YouTube outcome is shown as unknown and the draft remains locked; do not retry it. Dashboard domain rules and use cases are framework-independent TypeScript; Angular is only the presentation and HTTP/browser adapter. See the [YouTube Manager specification](../youtube-manager/SPEC.md), [architecture](../youtube-manager/ARCHITECTURE.md) and [domain scenarios](../youtube-manager/DOMAIN_SCENARIOS.md).
+
 ## Primary navigation
 
 The horizontal primary navigation exposes Overview, Bots, Markets, Orders, History, Ledger, GitHub and Scenario Runner directly. The Brokers grouping has been removed. Orders retains its Orders, Open Orders and Exchanges context tabs; History retains Fills and Commissions. Harvester-dependent destinations remain hidden and inaccessible while the local Harvester API is checking or unavailable. Bots keeps its own Operators, Orders, Positions and Portfolio section navigation.
