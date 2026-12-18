@@ -2764,7 +2764,11 @@ async function executeRuntimeScenario({ scenarioId, effectiveInput, signal }) {
     scenarioId,
     effectiveInput,
   })
-  const { execution, stopAdmissionChecks } = await executeRuntimeScenarioAdmission({
+  const {
+    execution,
+    stopAdmissionChecks,
+    submissionRecovery,
+  } = await executeRuntimeScenarioAdmission({
     runtime,
     scenarioId,
     effectiveInput,
@@ -2783,6 +2787,7 @@ async function executeRuntimeScenario({ scenarioId, effectiveInput, signal }) {
     execution,
     terminalSell,
     stopAdmissionChecks,
+    submissionRecovery,
   }
 }
 
@@ -2794,6 +2799,7 @@ function createRuntimeScenarioResult({
   runtime,
   terminalSell,
   stopAdmissionChecks,
+  submissionRecovery,
 }) {
   const output = createRuntimeScenarioOutput({
     runtime,
@@ -2802,6 +2808,7 @@ function createRuntimeScenarioResult({
     submissionRejected: execution.submissionRejected,
     terminalSell,
     stopAdmissionChecks,
+    submissionRecovery,
   })
   const expected = scenario.then
   const assertions = createRuntimeScenarioAssertions({
@@ -2847,7 +2854,13 @@ export async function executeLegacyPositionReducerRuntimeScenario({
     input,
     signal,
   })
-  const { runtime, execution, terminalSell, stopAdmissionChecks } = await executeRuntimeScenario({
+  const {
+    runtime,
+    execution,
+    terminalSell,
+    stopAdmissionChecks,
+    submissionRecovery,
+  } = await executeRuntimeScenario({
     runId,
     scenarioId,
     effectiveInput,
@@ -2861,6 +2874,7 @@ export async function executeLegacyPositionReducerRuntimeScenario({
     runtime,
     terminalSell,
     stopAdmissionChecks,
+    submissionRecovery,
   })
 }
 
