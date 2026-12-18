@@ -1150,6 +1150,14 @@ async function executePendingOrders({ context, pendingOrders } = {}) {
       candidate: prepared.data?.candidate ?? candidate,
     })
     if (!submitted.ok) {return submitted}
+    if (submitted.data?.rejected === true) {
+      return toResult({
+        data: {
+          ...submitted.data,
+          submittedOrders,
+        },
+      })
+    }
     if (submitted.data?.deferred) {
       return toResult({
         data: {
