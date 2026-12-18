@@ -1,6 +1,5 @@
 import { DOCUMENT, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { YouTubeManagerApi } from './api';
@@ -20,7 +19,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
 @Component({
   selector: 'app-youtube-manager',
   standalone: true,
-  imports: [FormsModule, DatePipe],
+  imports: [DatePipe],
   templateUrl: './page.html',
   styleUrl: './page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,6 +76,34 @@ export class YouTubeManagerComponent {
       this.pairingState.set('unavailable');
       this.errorMessage.set(getErrorMessage(error, 'The local YouTube Manager session could not be checked.'));
     }
+  }
+
+  updatePairingCode(event: Event): void {
+    this.pairingCode.set((event.target as HTMLInputElement).value);
+  }
+
+  updateSelectedAccount(event: Event): void {
+    this.selectedAccountId.set((event.target as HTMLSelectElement).value);
+  }
+
+  updateVideoUrl(event: Event): void {
+    this.videoUrl.set((event.target as HTMLInputElement).value);
+  }
+
+  updateCommentBody(event: Event): void {
+    this.commentBody.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  updateEditAccount(event: Event): void {
+    this.editAccountId.set((event.target as HTMLSelectElement).value);
+  }
+
+  updateEditVideoUrl(event: Event): void {
+    this.editVideoUrl.set((event.target as HTMLInputElement).value);
+  }
+
+  updateEditBody(event: Event): void {
+    this.editBody.set((event.target as HTMLTextAreaElement).value);
   }
 
   async pair(): Promise<void> {
