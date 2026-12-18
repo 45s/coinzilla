@@ -270,7 +270,7 @@ export const RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput
 
 export const RUNTIME_ARBUSDT_FILTER_REJECTION_INPUT = Object.freeze({
   ...RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT,
-  marketPrice: "0.1058",
+  marketPrice: "0.12",
   initialBuyPrice: "0.1058",
 })
 
