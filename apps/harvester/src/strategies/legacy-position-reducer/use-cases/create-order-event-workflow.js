@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { sanitizeOrderDiagnosticRecord } from "../../../domain/orders/sanitize-order-diagnostic.js"
+import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-order-diagnostic.js"
 import { isLegacyPositionReducerStrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   handleUnreconciledLegacyPositionReducerSell,
@@ -13,12 +13,15 @@ import {
 function createLprOrderEventTrace({ logger, order, symbol, enabled } = {}) {
   return (event) => {
     if (enabled === true) {
-      logger?.warn?.(sanitizeOrderDiagnosticRecord({
-        ...event,
-        message: `LPR_ORDER_TRACE order_event.${event.stage}`,
-        symbol,
-        order,
-      }))
+      emitSafeOrderDiagnostic({
+        logger,
+        record: {
+          ...event,
+          message: `LPR_ORDER_TRACE order_event.${event.stage}`,
+          symbol,
+          order,
+        },
+      })
     }
   }
 }
