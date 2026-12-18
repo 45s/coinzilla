@@ -5,12 +5,15 @@ const HEALTH_PATHS = new Set(["/health/live", "/health/ready"])
 const SESSION_PATH = "/api/v1/session"
 const PAIRING_PATH = "/api/v1/pairing"
 const ACCOUNTS_PATH = "/api/v1/accounts"
+const DRAFTS_PATH = "/api/v1/drafts"
+const SUBMISSIONS_PATH = "/api/v1/submissions"
 const OAUTH_START_PATH = "/api/v1/oauth/authorize"
 const OAUTH_CALLBACK_PATH = "/api/v1/oauth/callback"
 const SESSION_COOKIE = "youtube_manager_session"
 const CSRF_COOKIE = "youtube_manager_csrf"
 const HEALTH_ALLOWED_METHODS = "GET, HEAD"
 const MAX_PAIRING_BODY_BYTES = 4_096
+const MAX_API_BODY_BYTES = 16_384
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"])
 const DEFAULT_DASHBOARD_ORIGINS = Object.freeze([
   "http://127.0.0.1:4200",
@@ -222,12 +225,12 @@ function sendPreflight({ request, response, server, allowedOrigins }) {
   response.end()
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, maxBytes = MAX_PAIRING_BODY_BYTES) {
   const chunks = []
   let size = 0
   for await (const chunk of request) {
     size += chunk.length
-    if (size > MAX_PAIRING_BODY_BYTES) {
+    if (size > maxBytes) {
       const error = new Error("Request body is too large.")
       error.code = "BODY_TOO_LARGE"
       throw error
@@ -274,7 +277,7 @@ async function handlePairingRequest({ request, response, server, pairSession, al
   }
   let body
   try {
-    body = await readJsonBody(request)
+    body = await readJsonBody(request, MAX_PAIRING_BODY_BYTES)
   } catch (error) {
     sendError({
       request,
@@ -639,6 +642,205 @@ async function handleAccountDisconnect({
   }
 }
 
+
+async function requireMutationSession({ request, response, server, resolveSession, allowedOrigins }) {
+  if (!hasValidLocalRequestContext({ request, server, allowedOrigins })) {
+    sendError({
+      request,
+      response,
+      statusCode: 403,
+      code: "ORIGIN_REJECTED",
+      message: "The request origin is not allowed.",
+    })
+    return null
+  }
+  const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
+  if (!session) return null
+  if (!hasValidCsrfToken({ request, session })) {
+    sendError({
+      request,
+      response,
+      statusCode: 403,
+      code: "CSRF_REJECTED",
+      message: "The request could not be verified.",
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+    })
+    return null
+  }
+  return session
+}
+
+async function readApiJsonBody({ request, response, allowedOrigins }) {
+  if (request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+    sendError({
+      request,
+      response,
+      statusCode: 415,
+      code: "UNSUPPORTED_MEDIA_TYPE",
+      message: "A JSON request body is required.",
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+    })
+    return null
+  }
+  try {
+    return await readJsonBody(request, MAX_API_BODY_BYTES)
+  } catch (error) {
+    sendError({
+      request,
+      response,
+      statusCode: error.code === "BODY_TOO_LARGE" ? 413 : 400,
+      code: error.code === "BODY_TOO_LARGE" ? "BODY_TOO_LARGE" : "INVALID_REQUEST",
+      message: error.code === "BODY_TOO_LARGE" ? "The request body is too large." : "The request body is invalid.",
+      headers: corsHeaders(request.headers.origin, allowedOrigins),
+    })
+    return null
+  }
+}
+
+function sendUseCaseError({ request, response, error, allowedOrigins }) {
+  const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,64}$/.test(error.code)
+    ? error.code
+    : "REQUEST_FAILED"
+  const conflictCodes = new Set([
+    "ACCOUNT_NOT_CONNECTED",
+    "DRAFT_NOT_EDITABLE",
+    "DRAFT_HAS_SUBMISSION",
+    "DRAFT_NOT_READY",
+    "SUBMISSION_NOT_RETRYABLE",
+    "IDEMPOTENCY_CONFLICT",
+    "SUBMISSION_NOT_PENDING",
+  ])
+  const statusCode = code.startsWith("INVALID_") || code === "CONFIRMATION_REQUIRED"
+    ? 400
+    : code.endsWith("_NOT_FOUND")
+      ? 404
+      : conflictCodes.has(code)
+        ? 409
+        : 503
+  sendError({
+    request,
+    response,
+    statusCode,
+    code,
+    message: statusCode === 503 ? "The request could not be completed." : error.message,
+    headers: corsHeaders(request.headers.origin, allowedOrigins),
+  })
+}
+
+async function handleDraftsList({ request, response, resolveSession, listDrafts, allowedOrigins }) {
+  const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
+  if (!session) return
+  if (typeof listDrafts !== "function") {
+    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft management is not configured.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    return
+  }
+  try {
+    const drafts = await listDrafts({ ownerId: session.ownerId })
+    sendJson({ request, response, statusCode: 200, headers: corsHeaders(request.headers.origin, allowedOrigins), body: { drafts } })
+  } catch {
+    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft data is temporarily unavailable.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+  }
+}
+
+async function handleDraftCreate({ request, response, server, resolveSession, createDraft, allowedOrigins }) {
+  const session = await requireMutationSession({ request, response, server, resolveSession, allowedOrigins })
+  if (!session) return
+  if (typeof createDraft !== "function") {
+    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft management is not configured.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    return
+  }
+  const body = await readApiJsonBody({ request, response, allowedOrigins })
+  if (!body) return
+  if (Object.keys(body).sort().join(",") !== "accountId,body,videoUrl") {
+    sendError({ request, response, statusCode: 400, code: "INVALID_DRAFT", message: "The draft fields are invalid.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    return
+  }
+  try {
+    const draft = await createDraft({ ownerId: session.ownerId, ...body })
+    sendJson({ request, response, statusCode: 201, headers: corsHeaders(request.headers.origin, allowedOrigins), body: { draft } })
+  } catch (error) {
+    sendUseCaseError({ request, response, error, allowedOrigins })
+  }
+}
+
+async function handleDraftUpdate({ request, response, server, resolveSession, updateDraft, draftId, allowedOrigins }) {
+  const session = await requireMutationSession({ request, response, server, resolveSession, allowedOrigins })
+  if (!session) return
+  if (typeof updateDraft !== "function") {
+    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft management is not configured.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    return
+  }
+  const body = await readApiJsonBody({ request, response, allowedOrigins })
+  if (!body) return
+  if (Object.keys(body).sort().join(",") !== "accountId,body,videoUrl") {
+    sendError({ request, response, statusCode: 400, code: "INVALID_DRAFT", message: "The draft fields are invalid.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    return
+  }
+  try {
+    const draft = await updateDraft({ ownerId: session.ownerId, draftId, ...body })
+    sendJson({ request, response, statusCode: 200, headers: corsHeaders(request.headers.origin, allowedOrigins), body: { draft } })
+  } catch (error) {
+    sendUseCaseError({ request, response, error, allowedOrigins })
+  }
+}
+
+async function handleDraftAction({ request, response, server, resolveSession, action, draftId, allowedOrigins }) {
+  const session = await requireMutationSession({ request, response, server, resolveSession, allowedOrigins })
+  if (!session) return
+  if (typeof action !== "function") {
+    sendError({ request, response, statusCode: 503, code: "DRAFTS_UNAVAILABLE", message: "Draft management is not configured.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    return
+  }
+  try {
+    const draft = await action({ ownerId: session.ownerId, draftId })
+    sendJson({ request, response, statusCode: 200, headers: corsHeaders(request.headers.origin, allowedOrigins), body: { draft } })
+  } catch (error) {
+    sendUseCaseError({ request, response, error, allowedOrigins })
+  }
+}
+
+async function handleCommentSubmission({ request, response, server, resolveSession, submitComment, draftId, allowedOrigins }) {
+  const session = await requireMutationSession({ request, response, server, resolveSession, allowedOrigins })
+  if (!session) return
+  if (typeof submitComment !== "function") {
+    sendError({ request, response, statusCode: 503, code: "SUBMISSIONS_UNAVAILABLE", message: "Comment submission is not configured.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    return
+  }
+  const body = await readApiJsonBody({ request, response, allowedOrigins })
+  if (!body) return
+  if (Object.keys(body).sort().join(",") !== "confirmed,submissionKey" || body.confirmed !== true) {
+    sendError({ request, response, statusCode: 400, code: "CONFIRMATION_REQUIRED", message: "Confirm this individual comment before submitting it.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    return
+  }
+  try {
+    const submission = await submitComment({
+      ownerId: session.ownerId,
+      draftId,
+      submissionKey: body.submissionKey,
+      confirmed: body.confirmed,
+    })
+    sendJson({ request, response, statusCode: 200, headers: corsHeaders(request.headers.origin, allowedOrigins), body: { submission } })
+  } catch (error) {
+    sendUseCaseError({ request, response, error, allowedOrigins })
+  }
+}
+
+async function handleSubmissionHistory({ request, response, resolveSession, listSubmissionHistory, allowedOrigins }) {
+  const session = await resolveAuthenticatedSession({ request, response, resolveSession, allowedOrigins })
+  if (!session) return
+  if (typeof listSubmissionHistory !== "function") {
+    sendError({ request, response, statusCode: 503, code: "SUBMISSIONS_UNAVAILABLE", message: "Submission history is not configured.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+    return
+  }
+  try {
+    const draftId = new URL(request.url ?? "/", "http://localhost").searchParams.get("draftId") ?? undefined
+    const submissions = await listSubmissionHistory({ ownerId: session.ownerId, draftId })
+    sendJson({ request, response, statusCode: 200, headers: corsHeaders(request.headers.origin, allowedOrigins), body: { submissions } })
+  } catch {
+    sendError({ request, response, statusCode: 503, code: "SUBMISSIONS_UNAVAILABLE", message: "Submission history is temporarily unavailable.", headers: corsHeaders(request.headers.origin, allowedOrigins) })
+  }
+}
+
 function handleNotFound({ request, response }) {
   sendError({
     request,
@@ -672,6 +874,13 @@ async function handleRequest({
   completeOAuthAuthorization,
   listAccounts,
   disconnectAccount,
+  createDraft,
+  listDrafts,
+  updateDraft,
+  markDraftReady,
+  cancelDraft,
+  submitComment,
+  listSubmissionHistory,
   allowedOrigins,
 }) {
   let parsedRequestUrl
@@ -729,6 +938,53 @@ async function handleRequest({
     await handleOAuthCallback({ request, response, server, completeOAuthAuthorization, allowedOrigins })
     return
   }
+  if (pathname === DRAFTS_PATH) {
+    if (request.method === "GET" || request.method === "HEAD") {
+      await handleDraftsList({ request, response, resolveSession, listDrafts, allowedOrigins })
+      return
+    }
+    if (request.method === "POST") {
+      await handleDraftCreate({ request, response, server, resolveSession, createDraft, allowedOrigins })
+      return
+    }
+    handleMethodNotAllowed({ request, response, allow: "GET, HEAD, POST, OPTIONS" })
+    return
+  }
+  const draftActionMatch = pathname.match(/^\\/api\\/v1\\/drafts\\/([A-Za-z0-9-]{1,128})\\/(ready|cancel|submit)$/)
+  if (draftActionMatch) {
+    const [, draftId, actionName] = draftActionMatch
+    if (actionName === "submit" && request.method === "POST") {
+      await handleCommentSubmission({ request, response, server, resolveSession, submitComment, draftId, allowedOrigins })
+      return
+    }
+    if (actionName === "ready" && request.method === "POST") {
+      await handleDraftAction({ request, response, server, resolveSession, action: markDraftReady, draftId, allowedOrigins })
+      return
+    }
+    if (actionName === "cancel" && request.method === "POST") {
+      await handleDraftAction({ request, response, server, resolveSession, action: cancelDraft, draftId, allowedOrigins })
+      return
+    }
+    handleMethodNotAllowed({ request, response, allow: "POST, OPTIONS" })
+    return
+  }
+  const draftMatch = pathname.match(/^\\/api\\/v1\\/drafts\\/([A-Za-z0-9-]{1,128})$/)
+  if (draftMatch) {
+    if (request.method === "PATCH") {
+      await handleDraftUpdate({ request, response, server, resolveSession, updateDraft, draftId: draftMatch[1], allowedOrigins })
+      return
+    }
+    handleMethodNotAllowed({ request, response, allow: "PATCH, OPTIONS" })
+    return
+  }
+  if (pathname === SUBMISSIONS_PATH) {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      handleMethodNotAllowed({ request, response, allow: "GET, HEAD, OPTIONS" })
+      return
+    }
+    await handleSubmissionHistory({ request, response, resolveSession, listSubmissionHistory, allowedOrigins })
+    return
+  }
   if (pathname === ACCOUNTS_PATH) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       handleMethodNotAllowed({ request, response, allow: "GET, HEAD, OPTIONS" })
@@ -777,6 +1033,13 @@ async function handleRequest({
  *   completeOAuthAuthorization?: (input: { state: string | null, code: string | null, error: string | null }) => Promise<{ accountId: string }>,
  *   listAccounts?: (input: { ownerId: string }) => Promise<unknown[]>,
  *   disconnectAccount?: (input: { ownerId: string, accountId: string }) => Promise<boolean>,
+ *   createDraft?: (input: { ownerId: string, accountId: string, videoUrl: string, body: string }) => unknown,
+ *   listDrafts?: (input: { ownerId: string }) => unknown[],
+ *   updateDraft?: (input: { ownerId: string, draftId: string, accountId: string, videoUrl: string, body: string }) => unknown,
+ *   markDraftReady?: (input: { ownerId: string, draftId: string }) => unknown,
+ *   cancelDraft?: (input: { ownerId: string, draftId: string }) => unknown,
+ *   submitComment?: (input: { ownerId: string, draftId: string, submissionKey: string, confirmed: true }) => unknown,
+ *   listSubmissionHistory?: (input: { ownerId: string, draftId?: string }) => unknown[],
  *   allowedDashboardOrigins?: string[]
  * }} [options]
  * @returns {{ server: import("node:http").Server }}
@@ -790,6 +1053,13 @@ export function createYoutubeManagerServer({
   completeOAuthAuthorization,
   listAccounts,
   disconnectAccount,
+  createDraft,
+  listDrafts,
+  updateDraft,
+  markDraftReady,
+  cancelDraft,
+  submitComment,
+  listSubmissionHistory,
   allowedDashboardOrigins = DEFAULT_DASHBOARD_ORIGINS,
 } = {}) {
   if (typeof isReady !== "function") throw new TypeError("isReady must be a function.")
@@ -811,6 +1081,13 @@ export function createYoutubeManagerServer({
       completeOAuthAuthorization,
       listAccounts,
       disconnectAccount,
+      createDraft,
+      listDrafts,
+      updateDraft,
+      markDraftReady,
+      cancelDraft,
+      submitComment,
+      listSubmissionHistory,
       allowedOrigins,
     }).catch(() => {
       if (!response.headersSent) {
