@@ -113,10 +113,49 @@ async function reconcileBrokerResources({ broker }) {
   return results
 }
 
+async function resolveUnresolvedOrder({ broker, state }) {
+  const clientOrderId = state.unresolvedOrderClientId
+  if (!clientOrderId) {
+    return { ok: true, data: undefined }
+  }
+  const orderResult = await broker.getCanonicalOrder({
+    symbol: SYMBOL,
+    clientOrderId,
+  })
+  if (orderResult?.ok !== true) {
+    return {
+      ok: false,
+      error: {
+        code: "BITUNIX_FUTURES_ORDER_OUTCOME_UNRESOLVED",
+        message: safeMessage(
+          orderResult?.errors?.[0]?.message
+            ?? "The previous order outcome could not be verified by client ID.",
+        ),
+      },
+    }
+  }
+  const status = orderResult.data?.status
+  if (!TERMINAL_ORDER_STATUSES.has(status)) {
+    return {
+      ok: false,
+      error: {
+        code: "BITUNIX_FUTURES_ORDER_STILL_ACTIVE",
+        message: `The previous order remains ${status ?? "UNKNOWN"}; keep the order gate closed until its exchange status is terminal.`,
+      },
+    }
+  }
+  state.unresolvedOrderClientId = undefined
+  return {
+    ok: true,
+    data: { clientOrderId, status },
+  }
+}
+
 function createReconciliation({ broker, state, ensurePrivateSession }) {
   async function reconcile() {
     return reconcileBrokerResources({ broker })
   }
+
   async function reconcilePrivateSession() {
     if (state.orderMutationState === "SUBMITTING") {
       return {
@@ -139,35 +178,10 @@ function createReconciliation({ broker, state, ensurePrivateSession }) {
     try {
       await ensurePrivateSession()
       await reconcile()
-      let resolvedOrder
-      if (state.unresolvedOrderClientId) {
-        const clientOrderId = state.unresolvedOrderClientId
-        const orderResult = await broker.getCanonicalOrder({
-          symbol: SYMBOL,
-          clientOrderId,
-        })
-        if (orderResult?.ok !== true) {
-          const error = {
-            code: "BITUNIX_FUTURES_ORDER_OUTCOME_UNRESOLVED",
-            message: safeMessage(
-              orderResult?.errors?.[0]?.message
-                ?? "The previous order outcome could not be verified by client ID.",
-            ),
-          }
-          state.startupError = error
-          return { ok: false, error }
-        }
-        const orderStatus = orderResult.data?.status
-        if (!TERMINAL_ORDER_STATUSES.has(orderStatus)) {
-          const error = {
-            code: "BITUNIX_FUTURES_ORDER_STILL_ACTIVE",
-            message: `The previous order remains ${orderStatus ?? "UNKNOWN"}; keep the order gate closed until its exchange status is terminal.`,
-          }
-          state.startupError = error
-          return { ok: false, error }
-        }
-        resolvedOrder = { clientOrderId, status: orderStatus }
-        state.unresolvedOrderClientId = undefined
+      const orderResolution = await resolveUnresolvedOrder({ broker, state })
+      if (!orderResolution.ok) {
+        state.startupError = orderResolution.error
+        return orderResolution
       }
       state.startupError = null
       state.orderMutationState = "READY"
@@ -176,7 +190,9 @@ function createReconciliation({ broker, state, ensurePrivateSession }) {
         data: {
           reconciled: true,
           userDataReady: broker.isUserDataReady === true,
-          ...(resolvedOrder === undefined ? {} : { resolvedOrder }),
+          ...(orderResolution.data === undefined
+            ? {}
+            : { resolvedOrder: orderResolution.data }),
           observedAt: new Date().toISOString(),
         },
       }
@@ -191,6 +207,7 @@ function createReconciliation({ broker, state, ensurePrivateSession }) {
       }
     }
   }
+
   return {
     reconcile,
     reconcilePrivateSession,
@@ -498,7 +515,7 @@ export function createBitunixFuturesTradingConsole({
   const getStatus = createStatusReader({
     broker,
     state,
-    allowLiveOrderMutations: allowLiveOrderMutations,
+    allowLiveOrderMutations,
   })
   const getWorkspace = createWorkspaceReader({
     broker,
