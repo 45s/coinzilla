@@ -742,9 +742,11 @@ async function preparePendingSubmission({ context, candidate } = {}) {
 }
 
 function classifyBrokerSubmissionFailure({ pendingOrder, brokerResult } = {}) {
-  const errors = brokerResult?.errors ?? [
-    new TypeError("Broker did not return an acknowledged canonical order"),
-  ]
+  const errors = brokerResult?.errors ?? (
+    brokerResult?.error
+      ? [brokerResult.error]
+      : [new TypeError("Broker did not return an acknowledged canonical order")]
+  )
   const [submissionError] = errors
   const hasSingleDefinitiveError = errors.length === 1 && submissionError?.outcomeUnknown !== true
   const definitePostOnlyRejection = hasSingleDefinitiveError &&
@@ -752,7 +754,7 @@ function classifyBrokerSubmissionFailure({ pendingOrder, brokerResult } = {}) {
     submissionError?.code === "POST_ONLY_WOULD_TAKE"
   const definiteFilterRejection = hasSingleDefinitiveError &&
     submissionError?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED"
-  let outcome = "REJECTED_OR_UNKNOWN"
+  let outcome = brokerResult?.error ? "UNKNOWN" : "REJECTED_OR_UNKNOWN"
   if (definitePostOnlyRejection || definiteFilterRejection) {
     outcome = "REJECTED"
   } else if (brokerResult?.ok) {
