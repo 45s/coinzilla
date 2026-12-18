@@ -62,8 +62,7 @@ export class YouTubeManagerComponent {
     selectedAccountId: this.selectedAccountId(),
     videoUrl: this.videoUrl(),
     body: this.commentBody(),
-  }) && !this.saving();
-  }));
+  }) && !this.saving());
 
   constructor() {
     void this.initialize();
