@@ -107,13 +107,13 @@ test("returns a controlled bad-request response for an invalid request target", 
         const socket = connect(port, "127.0.0.1")
         const chunks = []
         socket.on("connect", () => {
-          socket.write("GET //[ HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n")
+          socket.write("GET //[ HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
         })
         socket.on("data", (chunk) => chunks.push(chunk))
         socket.on("error", reject)
         socket.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")))
       })
-      assert.match(response, /^HTTP\\/1\\.1 400 /, "Malformed request targets must receive HTTP 400 without terminating the service.")
+      assert.match(response, /^HTTP\/1\.1 400 /, "Malformed request targets must receive HTTP 400 without terminating the service.")
       assert.match(response, /"code":"BAD_REQUEST"/, "Malformed request targets must use the stable JSON bad-request error contract.")
     },
   })
