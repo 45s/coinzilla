@@ -30,6 +30,7 @@ async function withDatabase(run) {
 
 test("creates encrypted WAL-aware backups and restores them through the shared SQLite restore API", async () => {
   await withDatabase(async ({ directory, database }) => {
+    expect(database.prepare("PRAGMA journal_mode").get().journal_mode).toBe("wal")
     const backupDirectory = join(directory, "backups")
     const service = createYoutubeManagerBackupService({
       database,
