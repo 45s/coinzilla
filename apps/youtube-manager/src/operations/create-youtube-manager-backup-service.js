@@ -9,7 +9,7 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises"
-import { basename, dirname, join, resolve } from "node:path"
+import { basename, join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 
 const BACKUP_FORMAT = "coinzilla-youtube-manager-encrypted-backup"
