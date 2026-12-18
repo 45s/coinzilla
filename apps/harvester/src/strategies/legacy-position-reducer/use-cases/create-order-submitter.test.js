@@ -1202,7 +1202,7 @@ test("does not report a definite LPR SELL rejection as handled when exact cleanu
   fixture.submit = createDefiniteRejectedSellSubmitter(fixture)
 
   const result = await submitDefiniteRejectedSell(fixture)
-  const currentWorkflow = fixture.workflow
+  const { workflow: currentWorkflow } = fixture
   const { unresolved, warnings, stopLatched } = fixture.telemetry
   const [activeOrder] = currentWorkflow.getActiveOrders()
 
