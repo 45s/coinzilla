@@ -412,6 +412,45 @@ function createDurabilityFailureChildSource({
   `
 }
 
+async function assertDurableJournalShutdownOutput({ exit, output, lockPath, directory } = {}) {
+  assert.equal(exit.code, 0, `The child must exit successfully after durable Journal shutdown; stderr: ${output.stderr}`)
+  assert.equal(exit.signal,
+    null, "The child must exit naturally rather than being killed by a signal.")
+  const outputLines = output.stdout.trim().split(/\\r?\\n/)
+  assert.deepEqual(
+    outputLines.slice(0, 3),
+    ["EVENT_BUS_CLOSED", "LOGGER_CLOSED", "LOCK_RELEASED"],
+    "The Journal and EventBus must close before the process logger and real process lock are released.",
+  )
+  const journalFileLine = outputLines.find((line) => line.startsWith("JOURNAL_FILE="))
+  assert.ok(journalFileLine, "The child must report the real Journal session file for post-exit verification.")
+  const journalContents = await readFile(
+    journalFileLine.slice("JOURNAL_FILE=".length),
+    "utf8",
+  )
+  assert.match(journalContents, /shutdown\\.accepted/, "The accepted pre-shutdown EventBus event must be present in the closed Journal file.")
+  assert.match(journalContents, /accepted-before-process-exit/, "The durable Journal record must preserve the accepted write identity.")
+  assert.ok(
+    outputLines.includes("COUNTS=1,1,1"),
+    "Repeated shutdown requests must execute runtime stop, Journal close, and process-lock release exactly once.",
+  )
+  assert.equal(outputLines.at(-1), "SHUTDOWN_COMPLETE", "The child must report completion only after the lock-release boundary.")
+  await assert.rejects(
+    readFile(lockPath, "utf8"),
+    { code: "ENOENT" },
+    "The real process-lock file must be absent before child exit.",
+  )
+  const replacementLock = await acquireHarvesterProcessLock({
+    directory,
+    token: "parent-process-lock",
+  })
+  assert.equal(replacementLock.ok,
+    true, "A subsequent process must be able to acquire the released process lock.")
+  const release = await replacementLock.release()
+  assert.equal(release.ok,
+    true, "The parent must clean up the replacement lock.")
+}
+
 async function verifyDurableJournalShutdown() {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-durable-journal-shutdown-"))
   const journalDirectory = path.join(directory, "journal")
@@ -422,51 +461,19 @@ async function verifyDurableJournalShutdown() {
     shutdownModuleUrl: new URL("./harvester-process-shutdown.js", import.meta.url).href,
     lockModuleUrl: new URL("../process-lock/acquire-harvester-process-lock.js", import.meta.url).href,
   })
-  const { child,
-    closed,
-    getOutput } = startShutdownChild({
+  const { child, closed, getOutput } = startShutdownChild({
     directory,
     journalDirectory,
     source,
   })
 
   try {
-    const exit = await closed
-    const output = getOutput()
-    assert.equal(exit.code, 0, `The child must exit successfully after durable Journal shutdown; stderr: ${output.stderr}`)
-    assert.equal(exit.signal,
-      null, "The child must exit naturally rather than being killed by a signal.")
-    const outputLines = output.stdout.trim().split(/\r?\n/)
-    assert.deepEqual(
-      outputLines.slice(0, 3),
-      ["EVENT_BUS_CLOSED", "LOGGER_CLOSED", "LOCK_RELEASED"],
-      "The Journal and EventBus must close before the process logger and real process lock are released.",
-    )
-    const journalFileLine = outputLines.find((line) => line.startsWith("JOURNAL_FILE="))
-    assert.ok(journalFileLine, "The child must report the real Journal session file for post-exit verification.")
-    const journalFilePath = journalFileLine.slice("JOURNAL_FILE=".length)
-    const journalContents = await readFile(journalFilePath, "utf8")
-    assert.match(journalContents, /shutdown\.accepted/, "The accepted pre-shutdown EventBus event must be present in the closed Journal file.")
-    assert.match(journalContents, /accepted-before-process-exit/, "The durable Journal record must preserve the accepted write identity.")
-    assert.ok(
-      outputLines.includes("COUNTS=1,1,1"),
-      "Repeated shutdown requests must execute runtime stop, Journal close, and process-lock release exactly once.",
-    )
-    assert.equal(outputLines.at(-1), "SHUTDOWN_COMPLETE", "The child must report completion only after the lock-release boundary.")
-    await assert.rejects(
-      readFile(lockPath, "utf8"),
-      { code: "ENOENT" },
-      "The real process-lock file must be absent before child exit.",
-    )
-    const replacementLock = await acquireHarvesterProcessLock({
+    await assertDurableJournalShutdownOutput({
+      exit: await closed,
+      output: getOutput(),
+      lockPath,
       directory,
-      token: "parent-process-lock",
     })
-    assert.equal(replacementLock.ok,
-      true, "A subsequent process must be able to acquire the released process lock.")
-    const release = await replacementLock.release()
-    assert.equal(release.ok,
-      true, "The parent must clean up the replacement lock.")
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
       child.kill("SIGKILL")
@@ -477,7 +484,6 @@ async function verifyDurableJournalShutdown() {
     })
   }
 }
-
 test("durably closes accepted Journal writes before child exit and makes repeated shutdown idempotent", {
   timeout: 10_000,
 }, async () => verifyDurableJournalShutdown())
