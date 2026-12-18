@@ -207,16 +207,32 @@ function emitShutdownStepDiagnostic({ logger, fallbackDiagnostics, shutdownCorre
   })
 }
 
-function resolveTrackedShutdownStepOutcome({
-  outcome,
-  trackedPromise,
-  phase,
-  timeoutMs,
-  startedAt,
-  logger,
-  fallbackDiagnostics,
-  shutdownCorrelationId,
-} = {}) {
+function logPendingShutdownStepSettlement({ trackedPromise, phase, timeoutMs, startedAt, logger, fallbackDiagnostics, shutdownCorrelationId } = {}) {
+  trackedPromise.then((settlement) => emitShutdownStepDiagnostic({
+    logger,
+    fallbackDiagnostics,
+    shutdownCorrelationId,
+    diagnosticEvent: "STEP_PENDING_OPERATION_SETTLED",
+    phase,
+    status: settlement.status === "completed" ? "COMPLETED" : "FAILED",
+    startedAt,
+    timeoutMs,
+    pendingOperation: false,
+    error: settlement.error,
+  }))
+}
+
+function resolveTrackedShutdownStepOutcome(options = {}) {
+  const {
+    outcome,
+    trackedPromise,
+    phase,
+    timeoutMs,
+    startedAt,
+    logger,
+    fallbackDiagnostics,
+    shutdownCorrelationId,
+  } = options
   if (outcome.status === "timed_out") {
     emitShutdownStepDiagnostic({
       logger,
@@ -230,45 +246,24 @@ function resolveTrackedShutdownStepOutcome({
       pendingOperation: true,
       error: outcome.error,
     })
-    trackedPromise.then((settlement) => emitShutdownStepDiagnostic({
-      logger,
-      fallbackDiagnostics,
-      shutdownCorrelationId,
-      diagnosticEvent: "STEP_PENDING_OPERATION_SETTLED",
-      phase,
-      status: settlement.status === "completed" ? "COMPLETED" : "FAILED",
-      startedAt,
-      timeoutMs,
-      pendingOperation: false,
-      error: settlement.error,
-    }))
+    logPendingShutdownStepSettlement(options)
     return { ok: false, error: outcome.error }
   }
-  if (outcome.status === "failed") {
-    emitShutdownStepDiagnostic({
-      logger,
-      fallbackDiagnostics,
-      shutdownCorrelationId,
-      diagnosticEvent: "STEP_FAILED",
-      phase,
-      status: "FAILED",
-      startedAt,
-      timeoutMs,
-      error: outcome.error,
-    })
-    return { ok: false, error: outcome.error }
-  }
+  const failed = outcome.status === "failed"
   emitShutdownStepDiagnostic({
     logger,
     fallbackDiagnostics,
     shutdownCorrelationId,
-    diagnosticEvent: "STEP_COMPLETED",
+    diagnosticEvent: failed ? "STEP_FAILED" : "STEP_COMPLETED",
     phase,
-    status: "COMPLETED",
+    status: failed ? "FAILED" : "COMPLETED",
     startedAt,
     timeoutMs,
+    error: outcome.error,
   })
-  return { ok: true, value: outcome.value }
+  return failed
+    ? { ok: false, error: outcome.error }
+    : { ok: true, value: outcome.value }
 }
 
 async function awaitTrackedShutdownStep(options = {}) {
