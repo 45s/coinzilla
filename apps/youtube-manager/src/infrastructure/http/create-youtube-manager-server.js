@@ -39,10 +39,10 @@ function handleHealthRequest({ request, response, pathname, isReady }) {
   })
 }
 
-function handleSessionRequest({ request, response, resolveSession }) {
+async function handleSessionRequest({ request, response, resolveSession }) {
   let session
   try {
-    session = resolveSession(request)
+    session = await resolveSession(request)
   } catch {
     sendJson({
       request,
@@ -79,10 +79,7 @@ function handleSessionRequest({ request, response, resolveSession }) {
   })
 }
 
-function handleNotFound({
-    request,
-    response,
-  }) {
+function handleNotFound({ request, response }) {
   sendJson({
     request,
     response,
@@ -111,14 +108,11 @@ function handleMethodNotAllowed({ request, response }) {
   })
 }
 
-function handleRequest({ request, response, isReady, resolveSession }) {
+async function handleRequest({ request, response, isReady, resolveSession }) {
   const { method } = request
   const methodAllowed = method === "GET" || method === "HEAD"
   if (!methodAllowed) {
-    handleMethodNotAllowed({
-      request,
-      response,
-    })
+    handleMethodNotAllowed({ request, response })
     return
   }
   const { url } = request
@@ -141,32 +135,20 @@ function handleRequest({ request, response, isReady, resolveSession }) {
   }
   const { pathname } = parsedRequestUrl
   if (pathname === SESSION_PATH) {
-    handleSessionRequest({
-      request,
-      response,
-      resolveSession,
-    })
+    await handleSessionRequest({ request, response, resolveSession })
     return
   }
   if (HEALTH_PATHS.has(pathname)) {
-    handleHealthRequest({
-      request,
-      response,
-      pathname,
-      isReady,
-    })
+    handleHealthRequest({ request, response, pathname, isReady })
     return
   }
-  handleNotFound({
-    request,
-    response,
-  })
+  handleNotFound({ request, response })
 }
 
 /**
  * Create the isolated YouTube Manager HTTP server.
  *
- * @param {{ isReady?: () => boolean, resolveSession?: (request: import("node:http").IncomingMessage) => { ownerId: string } | null }} [options]
+ * @param {{ isReady?: () => boolean, resolveSession?: (request: import("node:http").IncomingMessage) => { ownerId: string } | null | Promise<{ ownerId: string } | null> }} [options]
  * @returns {{ server: import("node:http").Server }}
  */
 export function createYoutubeManagerServer({ isReady = () => true, resolveSession = () => null } = {}) {
@@ -177,13 +159,23 @@ export function createYoutubeManagerServer({ isReady = () => true, resolveSessio
     throw new TypeError("resolveSession must be a function.")
   }
   return Object.freeze({
-    server: createServer((...args) => {
-      const [request, response] = args
-      return handleRequest({
-        request,
-        response,
-        isReady,
-        resolveSession,
+    server: createServer((request, response) => {
+      handleRequest({ request, response, isReady, resolveSession }).catch(() => {
+        if (!response.headersSent) {
+          sendJson({
+            request,
+            response,
+            statusCode: 500,
+            body: {
+              error: {
+                code: "INTERNAL_ERROR",
+                message: "The request could not be completed.",
+              },
+            },
+          })
+          return
+        }
+        response.destroy()
       })
     }),
   })
