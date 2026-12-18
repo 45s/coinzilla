@@ -358,7 +358,7 @@
         },
         {
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
-          "name": "validates required and optional order-submitter callbacks before composing the executor",
+          "name": "validates optional order-submitter callbacks before composing the executor",
           "kind": "failure"
         },
         {
