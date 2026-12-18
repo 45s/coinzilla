@@ -73,3 +73,23 @@ it("rejects unsupported providers and non-canonical boolean values", () => {
     (error) => error.code === "HARVESTER_PERSISTENCE_PROVIDER_UNSUPPORTED",
   )
 })
+
+it("uses named component switches as defaults while preserving explicit environment overrides", () => {
+  const components = {
+    tradingHistorySQLite: { enabled: false },
+    ledgerMongoDB: { enabled: false },
+  }
+  const configured = resolveHarvesterPersistenceConfig({ env: {}, components })
+  assert.equal(configured.tradingHistory.enabled, false, "The named SQLite component must disable only trading-history persistence.")
+  assert.equal(configured.ledger.enabled, false, "The named MongoDB component must disable Ledger independently.")
+
+  const overridden = resolveHarvesterPersistenceConfig({
+    env: {
+      HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "true",
+      HARVESTER_LEDGER_PERSISTENCE_ENABLED: "true",
+    },
+    components,
+  })
+  assert.equal(overridden.tradingHistory.enabled, true, "An explicit environment override must take precedence over the static SQLite component default.")
+  assert.equal(overridden.ledger.enabled, true, "An explicit environment override must take precedence over the static Ledger component default.")
+})
