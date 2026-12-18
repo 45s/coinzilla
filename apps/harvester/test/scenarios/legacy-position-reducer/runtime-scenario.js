@@ -1719,8 +1719,7 @@ function createRuntimeScenarioBusinessState({ scenario, output, assertions }) {
   return Object.freeze(businessState)
 }
 
-function createDefiniteFilterRejectionRecoveryAssertions({ output, expected }) {
-  const recovery = output.submissionRecovery ?? {}
+function createDefiniteFilterRejectionInitialAssertions({ recovery, expected }) {
   return [
     createAssertion({
       name: "the first SELL submission is a definite exchange-filter rejection",
@@ -1752,14 +1751,20 @@ function createDefiniteFilterRejectionRecoveryAssertions({ output, expected }) {
       actual: recovery.retrySubmitted,
       expected: expected.retrySubmitted,
     }),
+  ]
+}
+
+function createDefiniteFilterRejectionRetryAssertions({ output, recovery, expected }) {
+  const retrySell = output.submittedOrders.find(({ side }) => side === "SELL")
+  return [
     createAssertion({
       name: "the retried SELL preserves the independently calculated profitable price",
-      actual: output.submittedOrders.find(({ side }) => side === "SELL")?.price,
+      actual: retrySell?.price,
       expected: expected.retrySellPrice,
     }),
     createAssertion({
       name: "the retried SELL preserves the exact planned quantity",
-      actual: output.submittedOrders.find(({ side }) => side === "SELL")?.quantity,
+      actual: retrySell?.quantity,
       expected: expected.retrySellQuantity,
     }),
     createAssertion({
@@ -1787,6 +1792,11 @@ function createDefiniteFilterRejectionRecoveryAssertions({ output, expected }) {
       actual: output.brokerSubmissionCallCount,
       expected: expected.brokerSubmissionCallCount,
     }),
+  ]
+}
+
+function createDefiniteFilterRejectionSafetyAssertions({ output, expected }) {
+  return [
     createAssertion({
       name: "a definite pre-acceptance filter rejection does not latch account STOP",
       actual: output.stopFactAppended,
@@ -1802,6 +1812,15 @@ function createDefiniteFilterRejectionRecoveryAssertions({ output, expected }) {
       actual: output.sellAdmissionBlocked,
       expected: expected.sellAdmissionBlocked,
     }),
+  ]
+}
+
+function createDefiniteFilterRejectionRecoveryAssertions({ output, expected }) {
+  const recovery = output.submissionRecovery ?? {}
+  return [
+    ...createDefiniteFilterRejectionInitialAssertions({ recovery, expected }),
+    ...createDefiniteFilterRejectionRetryAssertions({ output, recovery, expected }),
+    ...createDefiniteFilterRejectionSafetyAssertions({ output, expected }),
   ]
 }
 
