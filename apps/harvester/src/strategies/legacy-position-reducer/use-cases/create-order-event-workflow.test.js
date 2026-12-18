@@ -98,6 +98,7 @@ test("emits visible LPR order-event ownership diagnostics when tracing is enable
     const result = await handleLegacyPositionReducerOrderStatus({
       dependencies: {
         logger: { warn: (event) => warnings.push(event) },
+        debugLprSellOrder: process.env.DEBUG_LPR_SELL_ORDER === "enabled",
         state: {
           registry: {
             getOwnership: () => ({ strategyId: "CG_conservative" }),
