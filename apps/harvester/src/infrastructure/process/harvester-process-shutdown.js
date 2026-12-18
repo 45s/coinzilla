@@ -1022,9 +1022,11 @@ function createRuntimeStopOptions(dependencies = {}) {
     shutdownCorrelationId: dependencies.runtimeSessionId,
     runtime: dependencies.runtime,
     logger: dependencies.logger,
-    runtimeStopTimeoutMs: dependencies.runtimeStopTimeoutMs ?? DEFAULT_RUNTIME_STOP_TIMEOUT_MS,
-    setTimeoutFn: dependencies.setTimeoutFn ?? setTimeout,
-    clearTimeoutFn: dependencies.clearTimeoutFn ?? clearTimeout,
+    runtimeStopTimeoutMs: dependencies.runtimeStopTimeoutMs === undefined
+      ? DEFAULT_RUNTIME_STOP_TIMEOUT_MS
+      : dependencies.runtimeStopTimeoutMs,
+    setTimeoutFn: dependencies.setTimeoutFn === undefined ? setTimeout : dependencies.setTimeoutFn,
+    clearTimeoutFn: dependencies.clearTimeoutFn === undefined ? clearTimeout : dependencies.clearTimeoutFn,
     fallbackDiagnostics: dependencies.fallbackDiagnostics,
   }
 }
@@ -1043,9 +1045,12 @@ function createPostStopCleanupOptions(dependencies = {}) {
     closeLogger: dependencies.closeLogger,
     closeObservability: dependencies.closeObservability,
     logTelegramNotificationSummary: dependencies.logTelegramNotificationSummary,
-    cleanupTimeoutMs: dependencies.cleanupTimeoutMs ?? DEFAULT_SHUTDOWN_CLEANUP_TIMEOUT_MS,
-    observabilityCleanupTimeoutMs: dependencies.observabilityCleanupTimeoutMs ??
-      DEFAULT_OBSERVABILITY_CLEANUP_TIMEOUT_MS,
+    cleanupTimeoutMs: dependencies.cleanupTimeoutMs === undefined
+      ? DEFAULT_SHUTDOWN_CLEANUP_TIMEOUT_MS
+      : dependencies.cleanupTimeoutMs,
+    observabilityCleanupTimeoutMs: dependencies.observabilityCleanupTimeoutMs === undefined
+      ? DEFAULT_OBSERVABILITY_CLEANUP_TIMEOUT_MS
+      : dependencies.observabilityCleanupTimeoutMs,
     setTimeoutFn: dependencies.setTimeoutFn ?? setTimeout,
     clearTimeoutFn: dependencies.clearTimeoutFn ?? clearTimeout,
     fallbackDiagnostics: dependencies.fallbackDiagnostics,
