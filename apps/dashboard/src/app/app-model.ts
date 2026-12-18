@@ -98,7 +98,7 @@ export function getDashboardActiveLabel(input: { readonly section: DashboardSect
 export function getDashboardHistoryResource(page: DashboardPage): TradingHistoryResource {
   return page === 'overview' || page === 'operator' || page === 'bots' || page === 'markets'
     || page === 'exchanges' || page === 'open-orders' || page === 'github-prs'
-    || page === 'scenario-runner' || page === 'ledger' ? 'orders' : page;
+    || page === 'scenario-runner' || page === 'ledger' || page === 'youtube-manager' ? 'orders' : page;
 }
 
 export function selectDashboardSection(section: DashboardSection): { readonly section: DashboardSection; readonly page: DashboardPage } {
