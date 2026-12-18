@@ -50,7 +50,9 @@ function createFakeEngineState({ symbols = ["DOGEUSDT", "SOLUSDT"] } = {}) {
 }
 
 
-function getFakeOwnedStrategyIds({ engine, options, side } = {}) {
+function getFakeOwnedStrategyIds({ engine,
+  options,
+  side } = {}) {
   const orders = engine.getOrders().filter((order) =>
     (side === undefined || order.side === side) &&
     (options.symbol === undefined || order.market?.symbol === options.symbol) &&
@@ -63,7 +65,8 @@ function getFakeOwnedStrategyIds({ engine, options, side } = {}) {
     (options.strategyId === undefined || strategyId === options.strategyId)))]
 }
 
-async function runFakeOwnerOperations({ strategyIds, operation } = {}) {
+async function runFakeOwnerOperations({ strategyIds,
+  operation } = {}) {
   const results = []
   for (const strategyId of strategyIds) {
     results.push(await operation(strategyId))
@@ -77,7 +80,8 @@ async function runFakeOwnerOperations({ strategyIds, operation } = {}) {
 }
 
 
-function createFakeOwnedOrderCancellationOperations({ calls, orderOperationInputs } = {}) {
+function createFakeOwnedOrderCancellationOperations({ calls,
+  orderOperationInputs } = {}) {
   return {
     async cancelOwnedBuyOrdersForShutdown(options = {}) {
       orderOperationInputs.push({
@@ -874,7 +878,8 @@ test("waits for a fresh market-price event before retrying shutdown recovery inp
   assert.equal(recoveryAttempts.get("SOLUSDT"), 2, "Missing price must be re-evaluated once after fresh market evidence arrives.")
   assert.ok(calls.includes("wait-price:DOGEUSDT"), "The participant must wait for a source market event, not sleep.")
   assert.ok(calls.includes("wait-price:SOLUSDT"), "The participant must also wait when no market price exists.")
-  assert.equal(participant.isSafeToShutdown(), true, "The safety proof may pass only after recovery is re-evaluated.")
+  assert.equal(participant.isSafeToShutdown(),
+    true, "The safety proof may pass only after recovery is re-evaluated.")
 })
 
 test("keeps shutdown unsafe with an explicit blocker when fresh market price does not arrive", async () => {
@@ -978,16 +983,21 @@ test("rechecks recovery safety when the refreshed price becomes stale before rec
 
 
 
-function getShutdownDiagnosticMarket({ error, symbol } = {}) {
+function getShutdownDiagnosticMarket({ error,
+  symbol } = {}) {
   return error.shutdownDiagnostics.markets.find((market) => market.symbol === symbol)
 }
 
-function hasShutdownBlockerContaining({ market, text } = {}) {
+function hasShutdownBlockerContaining({ market,
+  text } = {}) {
   return market?.blockers.some((blocker) => blocker.includes(text)) === true
 }
 
-function createPreviouslySafeDrainFailureAudit({ calls, market } = {}) {
-  return async ({ symbol, reconciliationComplete, externalBlockers }) => {
+function createPreviouslySafeDrainFailureAudit({ calls,
+  market } = {}) {
+  return async ({ symbol,
+    reconciliationComplete,
+    externalBlockers }) => {
     calls.push(`audit:${symbol}`)
     const blockers = [...externalBlockers]
     if (!reconciliationComplete) {
@@ -1277,7 +1287,8 @@ test("does not advance to BUY cancellation or recovery proof after a participant
     snapshot: abortedSnapshot,
     calls,
   })
-  assert.equal(participant.isSafeToShutdown(), false, "An aborted participant must not publish successful safety.")
+  assert.equal(participant.isSafeToShutdown(),
+    false, "An aborted participant must not publish successful safety.")
 })
 
 
@@ -1367,7 +1378,9 @@ function createFailedInitialOwnedBuyCancellationFixture() {
 }
 
 test("does not lose a failed initial owned-BUY cancellation when the market safety snapshot was already safe", async () => {
-  const { calls, engine, participant } = createFailedInitialOwnedBuyCancellationFixture()
+  const { calls,
+    engine,
+    participant } = createFailedInitialOwnedBuyCancellationFixture()
   participant.beginShutdown()
   for (const symbol of ["DOGEUSDT", "SOLUSDT"]) {
     await engine.auditShutdownSafety({
@@ -1481,7 +1494,8 @@ test("retries a transient per-market owned-BUY cancellation failure within the b
   participant.beginShutdown()
   await participant.waitUntilSafe()
 
-  assert.equal(failedFirstDogecoinCancellation, true, "The first DOGEUSDT cancellation attempt must exercise the transient failure.")
+  assert.equal(failedFirstDogecoinCancellation,
+    true, "The first DOGEUSDT cancellation attempt must exercise the transient failure.")
   assert.ok(
     calls.indexOf("cancel-failed:DOGEUSDT") < calls.indexOf("cancel:DOGEUSDT"),
     "The successful DOGEUSDT cancellation must occur after the failed attempt in a later safety pass.",
@@ -1501,4 +1515,37 @@ test("retries a transient per-market owned-BUY cancellation failure within the b
     true,
     "A later authoritative reconciliation and safety audit may prove shutdown only after the transient cancellation failure is resolved.",
   )
+})
+
+
+test("records correlated DEBUG outcomes for every Conservative shutdown stage", async () => {
+  const records = []
+  const engine = createFakeEngine({ symbols: ["DOGEUSDT"] })
+  const participant = createConservativeShutdownParticipant({
+    engine,
+    eventPublisher: { flush: async () => ({ ok: true,
+      durable: true }) },
+    drainUserDataEvents: async () => {},
+    getShutdownBlockers: () => [],
+    logger: { debug: (record) => records.push(record) },
+    shutdownCorrelationId: "conservative-shutdown-debug-session",
+  })
+
+  participant.beginShutdown()
+  const result = await participant.waitUntilSafe()
+
+  assert.equal(result.ok, true)
+  assert.ok(records.length > 0, "Every executed Conservative shutdown stage must emit a DEBUG diagnostic.")
+  assert.ok(records.some(({ shutdownStage,
+    stageStatus }) =>
+    shutdownStage === "OWNED_ORDER_RECONCILIATION" && stageStatus === "STARTED"))
+  assert.ok(records.some(({ shutdownStage,
+    stageStatus }) =>
+    shutdownStage === "JOURNAL_FLUSH" && stageStatus === "COMPLETED"))
+  assert.ok(records.every(({ diagnosticArea,
+    shutdownCorrelationId,
+    symbol }) =>
+    diagnosticArea === "CONSERVATIVE_SHUTDOWN" &&
+    shutdownCorrelationId === "conservative-shutdown-debug-session" &&
+    typeof symbol === "string"))
 })
