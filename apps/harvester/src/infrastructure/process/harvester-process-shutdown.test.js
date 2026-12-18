@@ -1259,8 +1259,7 @@ test("records late logger-close settlement after the application logger is close
     await handler("SIGTERM")
     assert.equal(process.exitCode, 1, "A logger-close timeout must keep shutdown incomplete.")
     resolveClose({ ok: true })
-    await Promise.resolve()
-    await Promise.resolve()
+    await new Promise((resolve) => setImmediate(resolve))
 
     assert.ok(
       fallbackRecords.some(({ diagnosticEvent, phase, status }) =>
