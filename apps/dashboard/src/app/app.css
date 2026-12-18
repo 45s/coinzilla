@@ -127,9 +127,10 @@
 }
 
 .nav-icon-github {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 15px;
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
   color: #8b98ab;
 }
 
@@ -718,8 +719,7 @@
     font-size: 10px;
   }
 
-  .nav-icon,
-  .nav-icon-github {
+  .nav-icon {
     display: none;
   }
 
