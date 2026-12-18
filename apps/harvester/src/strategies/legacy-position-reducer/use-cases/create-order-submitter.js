@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-order-diagnostic.js"
+import { createLprOrderTraceLogger } from "../../../application/logging/create-lpr-order-trace-logger.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES,
@@ -8,12 +8,9 @@ import {
 import { makeExecuteStrategyDecision } from "../../../use-cases/execute-strategy-decision.js"
 
 function traceLprOrder({ logger, stage, ...details } = {}) {
-  emitSafeOrderDiagnostic({
-    logger,
-    record: {
-      ...details,
-      message: `LPR_ORDER_TRACE reservation.${stage}`,
-    },
+  logger?.warn?.({
+    ...details,
+    message: `LPR_ORDER_TRACE reservation.${stage}`,
   })
 }
 
@@ -454,6 +451,7 @@ function createLegacyPositionReducerExecutor({
   broker,
   logger,
   debugLprSellOrder = false,
+  diagnosticLogger = logger,
   legacyPositionReducerAccountingWorkflow,
   onDurableSubmissionIntent,
   onDurableSubmissionOutcome,
@@ -474,7 +472,8 @@ function createLegacyPositionReducerExecutor({
   })
   return makeExecuteStrategyDecision({
     broker,
-    logger,
+    logger: diagnosticLogger,
+    debugLprSellOrder: debugLprSellOrder === true,
     ...executionCallbacks,
     onPendingOrder: createPendingOrderCallback({
       executionCallbacks,
@@ -667,6 +666,7 @@ function createLegacyPositionReducerSubmissionHandler({ execute, onSellReserved,
 export function createLegacyPositionReducerOrderSubmitter({
   broker,
   logger,
+  debugLprSellOrder = false,
   legacyPositionReducerAccountingWorkflow,
   onDurableSubmissionIntent,
   onDurableSubmissionOutcome,
@@ -685,10 +685,12 @@ export function createLegacyPositionReducerOrderSubmitter({
     onSellReserved,
     createClientOrderId,
   })
-  const traceLogger = debugLprSellOrder === true ? logger : undefined
+  const traceLogger = createLprOrderTraceLogger({ logger, enabled: debugLprSellOrder })
   const execute = createLegacyPositionReducerExecutor({
     broker,
     logger: traceLogger,
+    diagnosticLogger: logger,
+    debugLprSellOrder,
     legacyPositionReducerAccountingWorkflow,
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
