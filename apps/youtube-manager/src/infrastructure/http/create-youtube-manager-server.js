@@ -478,7 +478,7 @@ async function handleOAuthStart({ request, response, server, resolveSession, beg
     return
   }
   try {
-    const result = await beginOAuthAuthorization({ ownerId: session.ownerId })
+    const result = await beginOAuthAuthorization({ ownerId: session.ownerId, dashboardOrigin: request.headers.origin })
     sendJson({
       request,
       response,
@@ -515,12 +515,15 @@ async function handleOAuthCallback({ request, response, server, completeOAuthAut
   }
   const url = new URL(request.url ?? "/", "http://localhost")
   try {
-    await completeOAuthAuthorization({
+    const result = await completeOAuthAuthorization({
       state: url.searchParams.get("state"),
       code: url.searchParams.get("code"),
       error: url.searchParams.get("error"),
     })
-    sendRedirect(response, `${allowedOrigins[0]}/?youtubeManager=connected`)
+    const dashboardOrigin = allowedOrigins.includes(result?.dashboardOrigin)
+      ? result.dashboardOrigin
+      : allowedOrigins[0]
+    sendRedirect(response, `${dashboardOrigin}/?youtubeManager=connected`)
   } catch {
     sendRedirect(response, `${allowedOrigins[0]}/?youtubeManager=authorization_failed`)
   }
