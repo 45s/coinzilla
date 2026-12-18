@@ -13,17 +13,18 @@ export class GoogleOAuthError extends Error {
   }
 }
 
-function requireString(value, name) {
+function requireString({ value, name }) {
   if (typeof value !== "string" || value.trim() === "") {
     throw new TypeError(`${name} is required.`)
   }
   return value
 }
 
-function validateScopes(scopes) {
-  if (!Array.isArray(scopes) || scopes.length === 0
+function validateScopes({ scopes }) {
+  const invalid = !Array.isArray(scopes) || scopes.length === 0
     || scopes.some((scope) => typeof scope !== "string" || scope.trim() === "")
-    || new Set(scopes).size !== scopes.length) {
+    || new Set(scopes).size !== scopes.length
+  if (invalid) {
     throw new TypeError("Google OAuth scopes must be a non-empty array of unique strings.")
   }
   return Object.freeze([...scopes])
@@ -40,6 +41,92 @@ function parseJsonResponse({ response, payload, errorCode }) {
   return payload
 }
 
+async function requestToken({ parameters, fallbackScopes = [], fetchImpl }) {
+  let response
+  try {
+    const request = new Request(TOKEN_ENDPOINT, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(parameters),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+    response = await fetchImpl(request)
+  } catch {
+    throw new GoogleOAuthError({ code: "google_network_unavailable" })
+  }
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    throw new GoogleOAuthError({ code: "invalid_google_response", status: response.status })
+  }
+  const result = parseJsonResponse({ response, payload, errorCode: "google_request_failed" })
+  if (typeof result.access_token !== "string" || result.access_token === "") {
+    throw new GoogleOAuthError({ code: "missing_access_token", status: response.status })
+  }
+  return Object.freeze({
+    accessToken: result.access_token,
+    refreshToken: typeof result.refresh_token === "string" ? result.refresh_token : null,
+    expiresIn: Number.isSafeInteger(result.expires_in) ? result.expires_in : null,
+    scope: typeof result.scope === "string" ? result.scope.split(" ") : [...fallbackScopes],
+    tokenType: result.token_type ?? null,
+  })
+}
+
+async function fetchIdentity({ accessToken, fetchImpl }) {
+  requireString({ value: accessToken, name: "Google access token" })
+  let response
+  try {
+    const request = new Request(USERINFO_ENDPOINT, {
+      headers: { authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+    response = await fetchImpl(request)
+  } catch {
+    throw new GoogleOAuthError({ code: "google_identity_unavailable" })
+  }
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    throw new GoogleOAuthError({ code: "invalid_google_identity_response", status: response.status })
+  }
+  const identity = parseJsonResponse({
+    response,
+    payload,
+    errorCode: "google_identity_request_failed",
+  })
+  if (typeof identity.sub !== "string" || identity.sub === "") {
+    throw new GoogleOAuthError({ code: "google_identity_missing_subject", status: response.status })
+  }
+  return Object.freeze({
+    subject: identity.sub,
+    email: typeof identity.email === "string" ? identity.email : null,
+    displayName: typeof identity.name === "string" ? identity.name : null,
+    emailVerified: identity.email_verified === true,
+  })
+}
+
+async function revokeToken({ token, fetchImpl }) {
+  requireString({ value: token, name: "Google token" })
+  let response
+  try {
+    const request = new Request(REVOCATION_ENDPOINT, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+    response = await fetchImpl(request)
+  } catch {
+    throw new GoogleOAuthError({ code: "google_revocation_unavailable" })
+  }
+  if (!response.ok) {
+    throw new GoogleOAuthError({ code: "google_revocation_failed", status: response.status })
+  }
+  return true
+}
+
 /**
  * Create a server-side Google OAuth 2.0 web application provider.
  * Scope selection belongs to the consuming application; tokens remain in the
@@ -48,47 +135,18 @@ function parseJsonResponse({ response, payload, errorCode }) {
  * @param {{clientId: string, clientSecret: string, redirectUri: string, scopes: string[], fetchImpl?: typeof fetch}} options
  */
 export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri, scopes, fetchImpl = fetch }) {
-  requireString(clientId, "Google OAuth client ID")
-  requireString(clientSecret, "Google OAuth client secret")
-  requireString(redirectUri, "Google OAuth redirect URI")
-  const requestedScopes = validateScopes(scopes)
-  if (typeof fetchImpl !== "function") throw new TypeError("fetchImpl must be a function.")
-
-  async function requestToken(parameters, fallbackScopes = []) {
-    let response
-    try {
-      response = await fetchImpl(TOKEN_ENDPOINT, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams(parameters),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      })
-    } catch {
-      throw new GoogleOAuthError({ code: "google_network_unavailable" })
-    }
-    let payload
-    try {
-      payload = await response.json()
-    } catch {
-      throw new GoogleOAuthError({ code: "invalid_google_response", status: response.status })
-    }
-    const result = parseJsonResponse({ response, payload, errorCode: "google_request_failed" })
-    if (typeof result.access_token !== "string" || result.access_token === "") {
-      throw new GoogleOAuthError({ code: "missing_access_token", status: response.status })
-    }
-    return Object.freeze({
-      accessToken: result.access_token,
-      refreshToken: typeof result.refresh_token === "string" ? result.refresh_token : null,
-      expiresIn: Number.isSafeInteger(result.expires_in) ? result.expires_in : null,
-      scope: typeof result.scope === "string" ? result.scope.split(" ") : [...fallbackScopes],
-      tokenType: result.token_type ?? null,
-    })
+  requireString({ value: clientId, name: "Google OAuth client ID" })
+  requireString({ value: clientSecret, name: "Google OAuth client secret" })
+  requireString({ value: redirectUri, name: "Google OAuth redirect URI" })
+  const requestedScopes = validateScopes({ scopes })
+  if (typeof fetchImpl !== "function") {
+    throw new TypeError("fetchImpl must be a function.")
   }
 
   return Object.freeze({
     createAuthorizationUrl({ state, codeChallenge }) {
-      requireString(state, "OAuth state")
-      requireString(codeChallenge, "OAuth PKCE challenge")
+      requireString({ value: state, name: "OAuth state" })
+      requireString({ value: codeChallenge, name: "OAuth PKCE challenge" })
       const url = new URL(AUTHORIZATION_ENDPOINT)
       url.search = new URLSearchParams({
         client_id: clientId,
@@ -105,76 +163,34 @@ export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri,
       return url.toString()
     },
 
-    exchangeAuthorizationCode({ code, codeVerifier }) {
+    async exchangeAuthorizationCode({ code, codeVerifier }) {
       return requestToken({
-        code: requireString(code, "Authorization code"),
-        code_verifier: requireString(codeVerifier, "PKCE verifier"),
-        client_id: clientId,
-        client_secret: clientSecret,
-        redirect_uri: redirectUri,
-        grant_type: "authorization_code",
-      }, requestedScopes)
+        parameters: {
+          code: requireString({ value: code, name: "Authorization code" }),
+          code_verifier: requireString({ value: codeVerifier, name: "PKCE verifier" }),
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: redirectUri,
+          grant_type: "authorization_code",
+        },
+        fallbackScopes: requestedScopes,
+        fetchImpl,
+      })
     },
 
-    refreshAccessToken({ refreshToken }) {
+    async refreshAccessToken({ refreshToken }) {
       return requestToken({
-        refresh_token: requireString(refreshToken, "Refresh token"),
-        client_id: clientId,
-        client_secret: clientSecret,
-        grant_type: "refresh_token",
+        parameters: {
+          refresh_token: requireString({ value: refreshToken, name: "Refresh token" }),
+          client_id: clientId,
+          client_secret: clientSecret,
+          grant_type: "refresh_token",
+        },
+        fetchImpl,
       })
     },
 
-    async fetchIdentity({ accessToken }) {
-      requireString(accessToken, "Google access token")
-      let response
-      try {
-        response = await fetchImpl(USERINFO_ENDPOINT, {
-          headers: { authorization: `Bearer ${accessToken}` },
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        })
-      } catch {
-        throw new GoogleOAuthError({ code: "google_identity_unavailable" })
-      }
-      let payload
-      try {
-        payload = await response.json()
-      } catch {
-        throw new GoogleOAuthError({ code: "invalid_google_identity_response", status: response.status })
-      }
-      const identity = parseJsonResponse({
-        response,
-        payload,
-        errorCode: "google_identity_request_failed",
-      })
-      if (typeof identity.sub !== "string" || identity.sub === "") {
-        throw new GoogleOAuthError({ code: "google_identity_missing_subject", status: response.status })
-      }
-      return Object.freeze({
-        subject: identity.sub,
-        email: typeof identity.email === "string" ? identity.email : null,
-        displayName: typeof identity.name === "string" ? identity.name : null,
-        emailVerified: identity.email_verified === true,
-      })
-    },
-
-    async revokeToken({ token }) {
-      requireString(token, "Google token")
-      let response
-      try {
-        response = await fetchImpl(REVOCATION_ENDPOINT, {
-          method: "POST",
-          headers: { "content-type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ token }),
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        })
-      } catch {
-        throw new GoogleOAuthError({ code: "google_revocation_unavailable" })
-      }
-      if (!response.ok) {
-        throw new GoogleOAuthError({ code: "google_revocation_failed", status: response.status })
-      }
-      return true
-    },
+    fetchIdentity: ({ accessToken }) => fetchIdentity({ accessToken, fetchImpl }),
+    revokeToken: ({ token }) => revokeToken({ token, fetchImpl }),
   })
 }
