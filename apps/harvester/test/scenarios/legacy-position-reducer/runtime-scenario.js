@@ -1764,8 +1764,8 @@ function createRuntimeScenarioDefiniteRejectionRetryBusinessFacts({
     retryMarketPrice: recovery?.retryMarketPrice,
     retryPreservedProfitableSellPrice: recovery?.retryPreservedProfitableSellPrice,
     retryPreservedPlannedSellQuantity: recovery?.retryPreservedPlannedSellQuantity,
-    retryMarketPriceMatchesProfitableSellFloor:
-      recovery?.retryMarketPriceMatchesProfitableSellFloor,
+    retryMarketPriceBelowProfitableSellFloor:
+      recovery?.retryMarketPriceBelowProfitableSellFloor,
   }
 }
 
@@ -1957,9 +1957,14 @@ function createDefiniteFilterRejectionRetryAssertions({ output, recovery, expect
       expected: expected.retryPreservedPlannedSellQuantity,
     }),
     createAssertion({
-      name: "the later market evaluation reaches the unchanged profitable SELL floor",
-      actual: recovery.retryMarketPriceMatchesProfitableSellFloor,
-      expected: expected.retryMarketPriceMatchesProfitableSellFloor,
+      name: "the retry preserves the original market price instead of moving it to the SELL limit",
+      actual: recovery.retryMarketPrice,
+      expected: expected.retryMarketPrice,
+    }),
+    createAssertion({
+      name: "the retry submits while market price remains below the profitable SELL floor",
+      actual: recovery.retryMarketPriceBelowProfitableSellFloor,
+      expected: expected.retryMarketPriceBelowProfitableSellFloor,
     }),
     createAssertion({
       name: "the definite rejection refreshes the rejected symbol's filters exactly once",
@@ -2897,8 +2902,9 @@ function createRuntimeScenarioDefiniteRejectionRetryFacts({
       retry.submittedAction?.price === initialSellPrice,
     retryPreservedPlannedSellQuantity: initialSellQuantity !== undefined &&
       retry.submittedAction?.quantity === initialSellQuantity,
-    retryMarketPriceMatchesProfitableSellFloor: retryMarketPrice !== undefined &&
-      retryMarketPrice === initialSellPrice,
+    retryMarketPriceBelowProfitableSellFloor: retryMarketPrice !== undefined &&
+      initialSellPrice !== undefined &&
+      compareDecimal({ left: retryMarketPrice, right: initialSellPrice }) < 0,
   }
 }
 
@@ -2916,12 +2922,11 @@ async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
   const initialClientOrderIds = runtime.getSubmittedClientOrderIds()
   const initialClientOrderId = initialClientOrderIds.at(-1)
   const initialSimulationFacts = runtime.operationalStateStore.getRecords()
-  const retryMarketPrice = initial.submittedAction?.price
+  const retryMarketPrice = effectiveInput.marketPrice
   const retry = await executeRuntimeScenarioDispatch({
     runtime,
     effectiveInput,
     marketPrice: retryMarketPrice,
-    expectBlocked: true,
   })
   const clientOrderIds = runtime.getSubmittedClientOrderIds()
   return {

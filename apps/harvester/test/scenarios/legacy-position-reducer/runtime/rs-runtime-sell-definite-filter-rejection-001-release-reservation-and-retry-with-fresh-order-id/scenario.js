@@ -63,7 +63,8 @@ export const scenario = defineScenario({
     retrySubmitted: true,
     retryPreservedProfitableSellPrice: true,
     retryPreservedPlannedSellQuantity: true,
-    retryMarketPriceMatchesProfitableSellFloor: true,
+    retryMarketPrice: "0.12",
+    retryMarketPriceBelowProfitableSellFloor: true,
     submittedOrderCount: 1,
     brokerSubmissionCallCount: 2,
     filterRefreshCount: 1,
@@ -74,6 +75,8 @@ export const scenario = defineScenario({
   },
   mustNot: [
     "lower the independently calculated profitable SELL floor to bypass PERCENT_PRICE_BY_SIDE",
+    "suppress the eligible SELL solely because current market price is below the profitable SELL floor",
+    "move the retry market price to the planned SELL limit to make the scenario pass",
     "retry the same rejected clientOrderId",
     "retain the never-accepted PENDING SELL or its cycle reservation after a durably recorded definite rejection",
     "convert a definite pre-acceptance SELL rejection into UNKNOWN or account STOP",

@@ -89,7 +89,9 @@
         "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
         "src/use-cases/execute-strategy-decision.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.js",
-        "src/use-cases/submission-failure-handling.js"
+        "src/use-cases/submission-failure-handling.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js",
+        "src/strategies/legacy-position-reducer/domain/evaluate-sell-decision.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -367,7 +369,8 @@
         "Release an LPR SELL reservation only after a single normalized, known-outcome exchange-filter rejection; multi-error, post-only, unknown and unclassified responses retain the original identity/reservation and follow STOP/reconciliation.",
         "A definite LPR SELL filter rejection is handled only after the callback confirms both exact pending-order removal and exact reservation release; missing cleanup acknowledgement latches STOP and propagates failure.",
         "Definite LPR SELL rejection cleanup requires a PENDING order with no brokerOrderId on the order, reservation, or cycle identity; acknowledgement evidence retains the reservation and follows STOP/reconciliation.",
-        "LPR submitter composition requires an order-validation failure handler; a definite filter rejection cannot be reported handled if refresh/pause orchestration is absent."
+        "LPR submitter composition requires an order-validation failure handler; a definite filter rejection cannot be reported handled if refresh/pause orchestration is absent.",
+        "After a definite LPR SELL filter rejection, the retry must preserve the original market price and submit the unchanged profitable SELL floor even when current market price is below that floor; never mutate market data to make the retry eligible."
       ]
     },
     {

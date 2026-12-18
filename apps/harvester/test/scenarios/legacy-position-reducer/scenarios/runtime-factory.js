@@ -268,6 +268,8 @@ export const RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput
   minQuantity: "0.1",
 })
 
+// Keep the current market at 0.12 while the profitable SELL floor is higher;
+// the retry must not mutate market data to the planned limit price.
 export const RUNTIME_ARBUSDT_FILTER_REJECTION_INPUT = Object.freeze({
   ...RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT,
   marketPrice: "0.12",

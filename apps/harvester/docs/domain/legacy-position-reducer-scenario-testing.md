@@ -3091,3 +3091,8 @@ The new canonical HSR scenario executes the production LPR runtime twice with a 
 
 The paired `scenario.js` / `execution.test.js` run through HSR and the production LPR runtime. The fake broker performs no LIVE/TESTNET calls. Binance remains authoritative for dynamic price bands; this scenario proves safe recovery from a definite non-acceptance, not that Harvester can locally predict or override Binance's weighted-average price band.
 
+
+
+## Definite filter-rejection retry must preserve below-floor market data
+
+The canonical ARBUSDT HSR scenario uses the real operator-maintained LPR pair configuration and a market price of `0.12` below its independently calculated profitable SELL floor. After the first definite Binance filter rejection, the retry must use the unchanged market price, submit a fresh SELL at the unchanged profitable floor, and preserve the exact planned quantity. Never replace the retry market price with the planned SELL limit; doing so hides the below-floor eligibility defect instead of proving it.
