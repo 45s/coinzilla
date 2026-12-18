@@ -103,3 +103,25 @@ test("rejects invalid comment requests before network access", async () => {
   }
   assert.equal(called, false)
 })
+
+test("classifies quota, authorization and validation reasons from YouTube responses", async () => {
+  for (const [status, reason, expected] of [
+    [429, "rateLimitExceeded", "quota_exceeded"],
+    [403, "userRateLimitExceeded", "quota_exceeded"],
+    [403, "insufficientPermissions", "reauthorization_required"],
+    [403, "commentTextTooLong", "youtube_request_rejected"],
+    [404, "videoNotFound", "youtube_request_rejected"],
+  ]) {
+    const api = createYoutubeDataApi({
+      fetchImpl: async () => new Response(JSON.stringify({
+        error: { errors: [{ reason }] },
+      }), { status }),
+    })
+    await assert.rejects(
+      api.insertTopLevelComment({ accessToken: "token", videoId: "video", commentText: "comment" }),
+      (error) => error instanceof YouTubeDataApiError
+        && error.code === expected
+        && error.outcome === "failed",
+    )
+  }
+})
