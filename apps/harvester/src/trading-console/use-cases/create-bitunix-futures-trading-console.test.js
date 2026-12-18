@@ -737,7 +737,10 @@ test("locks order entry when a workspace account snapshot is incomplete", async 
     "A partial account snapshot must close the order gate.",
   )
   assert.equal(
-    (await console.placeOrder(createMarketOrder())).mutationOutcome,
+    (await console.placeOrder({
+      ...createMarketOrder(),
+      symbol: "XAGUSDT",
+    })).mutationOutcome,
     "NOT_SENT",
     "The use case must refuse an order while account snapshots are incomplete.",
   )
