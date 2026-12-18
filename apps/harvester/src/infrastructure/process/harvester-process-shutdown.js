@@ -223,16 +223,20 @@ function emitShutdownStepDiagnostic({
     })
     return
   }
-  fallbackDiagnostics?.({
-    diagnosticEvent,
-    phase,
-    status,
-    error,
-    shutdownCorrelationId,
-    startedAt,
-    timeoutMs,
-    pendingOperation,
-  })
+  try {
+    fallbackDiagnostics?.({
+      diagnosticEvent,
+      phase,
+      status,
+      error,
+      shutdownCorrelationId,
+      startedAt,
+      timeoutMs,
+      pendingOperation,
+    })
+  } catch {
+    // Fallback diagnostics must not interrupt cleanup or late settlement handling.
+  }
 }
 
 function logPendingShutdownStepSettlement({
