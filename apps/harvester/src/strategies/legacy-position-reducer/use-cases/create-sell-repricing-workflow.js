@@ -1,5 +1,5 @@
 import { compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
-import { sanitizeOrderDiagnosticRecord } from "../../../domain/orders/sanitize-order-diagnostic.js"
+import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-order-diagnostic.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
 import {
@@ -17,10 +17,13 @@ import {
 
 function traceLprOrder({ dependencies, stage, ...details } = {}) {
   if (dependencies.debugLprSellOrder === true) {
-    dependencies.logger?.warn?.(sanitizeOrderDiagnosticRecord({
-      message: `LPR_ORDER_TRACE repricing.${stage}`,
-      ...details,
-    }))
+    emitSafeOrderDiagnostic({
+      logger: dependencies.logger,
+      record: {
+        ...details,
+        message: `LPR_ORDER_TRACE repricing.${stage}`,
+      },
+    })
   }
 }
 
