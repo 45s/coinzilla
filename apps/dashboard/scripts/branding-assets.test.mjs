@@ -263,7 +263,7 @@ describe("Dashboard header branding assets", () => {
     const brandImage = template.match(/<img[^>]*class="brand-mascot"[^>]*>/)?.[0];
 
     assert.ok(brandImage, "Dashboard header must render the mascot image.");
-    assert.match(brandImage, /src="\/coinzilla-mark\.png"/);
+    assert.match(brandImage, /src="\/coinzilla-mark\.svg"/);
     assert.match(brandImage, /width="38"/);
     assert.match(brandImage, /height="38"/);
   });
