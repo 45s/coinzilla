@@ -164,7 +164,10 @@ export function logShutdownStep(options = {}) {
     ...record,
     message: "Harvester shutdown step diagnostic",
     diagnosticEvent: "SHUTDOWN_STEP_TRANSITION",
-    ...(error ? { error, ...(error?.cause ? { cause: error.cause } : {}) } : {}),
+    ...(error ? {
+      error,
+      ...(error?.cause ? { cause: error.cause } : {}),
+    } : {}),
   })
 
   if (status === "STARTED") {
