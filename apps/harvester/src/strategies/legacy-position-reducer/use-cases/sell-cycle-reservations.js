@@ -466,7 +466,10 @@ function assertRejectedSellCycleMatchesOrder({ cycleState, normalizedOwnership, 
 }
 
 function releaseRejectedLegacyPositionReducerSellCycle({ state, order, ownership } = {}) {
-  const registeredOwnership = resolveLegacyPositionReducerSellReservationOwnership({ state, order })
+  const registeredOwnership = resolveLegacyPositionReducerSellReservationOwnership({
+    state,
+    order,
+  })
   const normalizedOwnership = validateLegacyPositionReducerSubmissionOwnership({
     order,
     purpose: "RECOVERY_SELL",
