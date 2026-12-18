@@ -1,11 +1,33 @@
-function logSystem({ logger, ...data }) {
-  if (typeof logger?.system === "function") {
-    logger.system(data)
-    return
+function logDebug({ logger, ...data }) {
+  try {
+    logger?.debug?.({
+      ...data,
+      diagnosticLevel: "DEBUG",
+      diagnosticArea: "HARVESTER_SHUTDOWN",
+    })
+  } catch {
+    // Diagnostics must never change shutdown behavior.
   }
-  logger?.info?.(data)
+}
+
+function logSystem({ logger, ...data }) {
+  try {
+    if (typeof logger?.system === "function") {
+      logger.system(data)
+      return
+    }
+    logger?.info?.(data)
+  } catch {
+    // Logging is observational and must not alter the shutdown result.
+  }
 }
 function logPhaseTransition({ logger, status, record }) {
+  logDebug({
+    logger,
+    ...record,
+    message: "Harvester shutdown phase diagnostic",
+    diagnosticEvent: "SHUTDOWN_PHASE_TRANSITION",
+  })
   if (status === "STARTED" || status === "COMPLETED") {
     logSystem({
       logger,
@@ -13,11 +35,15 @@ function logPhaseTransition({ logger, status, record }) {
     })
     return
   }
-  if (status === "PENDING" || status === "PENDING_OPERATION_SETTLED") {
-    logger?.warn?.(record)
-    return
+  try {
+    if (status === "PENDING" || status === "PENDING_OPERATION_SETTLED") {
+      logger?.warn?.(record)
+      return
+    }
+    logger?.error?.(record)
+  } catch {
+    // A failed diagnostic transport must not mask the original phase outcome.
   }
-  logger?.error?.(record)
 }
 
 function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelationId } = {}) {
@@ -113,6 +139,13 @@ export function logShutdownStep(options = {}) {
   const {
     record,
   } = createShutdownStepRecord(options)
+  logDebug({
+    logger,
+    ...record,
+    message: "Harvester shutdown step diagnostic",
+    diagnosticEvent: "SHUTDOWN_STEP_TRANSITION",
+    ...(error ? { error, ...(error?.cause ? { cause: error.cause } : {}) } : {}),
+  })
 
   if (status === "STARTED") {
     logSystem({
@@ -128,11 +161,15 @@ export function logShutdownStep(options = {}) {
     })
     return
   }
-  logger?.error?.({
-    ...record,
-    error,
-    ...(error?.cause ? { cause: error.cause } : {}),
-  })
+  try {
+    logger?.error?.({
+      ...record,
+      error,
+      ...(error?.cause ? { cause: error.cause } : {}),
+    })
+  } catch {
+    // Preserve the lifecycle failure when its diagnostic transport is unavailable.
+  }
 }
 
 export { createPhaseLogger }
