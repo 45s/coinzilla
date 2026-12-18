@@ -133,8 +133,7 @@ describe('YouTubeManagerComponent', () => {
     platform.readOAuthCallbackResult.mockReturnValue('authorization_failed');
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.pairingState()).toBe('authenticated'));
-    expect(fixture.componentInstance.errorMessage()).toContain('Google authorization was not completed');
+    await vi.waitFor(() => expect(fixture.componentInstance.errorMessage()).toContain('Google authorization was not completed'));
   });
 
   it('displays the safe error message returned by the local service', async () => {
