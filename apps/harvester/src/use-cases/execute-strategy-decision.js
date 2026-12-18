@@ -7,7 +7,7 @@ import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/or
 import { validateOrderAgainstTradingRules } from "../domain/orders/validate-order-against-trading-rules.js"
 
 function traceLprOrder({ context, stage, ...details } = {}) {
-  if (context.dependencies?.debugLprSellOrder === true &&
+  if (context.debugLprSellOrder === true &&
       details.ownership?.strategyId === "legacy-position-reducer") {
     context.logger?.warn?.(sanitizeOrderDiagnosticRecord({
       message: `LPR_ORDER_TRACE broker.${stage}`,
@@ -120,6 +120,7 @@ function createExecutionContext({ options } = {}) {
   const {
     broker,
     logger,
+    debugLprSellOrder = false,
     onPendingOrder,
     onAcknowledgedOrder,
     onSubmissionFailure,
@@ -160,6 +161,7 @@ function createExecutionContext({ options } = {}) {
   return {
     broker,
     logger,
+    debugLprSellOrder,
     providerIdentity,
     onPendingOrder,
     onAcknowledgedOrder,
