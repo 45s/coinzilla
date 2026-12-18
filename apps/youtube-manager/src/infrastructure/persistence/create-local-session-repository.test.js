@@ -5,10 +5,12 @@ import { createYoutubeManagerDatabase } from "./create-youtube-manager-database.
 
 async function withRepository({ pairingCode = "local-pairing-secret-0123456789-abcdef" , run }) {
   const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
-  const repository = createLocalSessionRepository({ database, pairingCode })
+  const repository = createLocalSessionRepository({ database,
+pairingCode })
   try {
     await repository.initialize()
-    await run({ database, repository })
+    await run({ database,
+repository })
   } finally {
     await database.close()
   }
@@ -77,7 +79,8 @@ test("rejects weak deployment pairing codes", async () => {
   const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
   try {
     assert.throws(
-      () => createLocalSessionRepository({ database, pairingCode: "too-short" }),
+      () => createLocalSessionRepository({ database,
+pairingCode: "too-short" }),
       /32–512 characters/,
     )
     assert.doesNotThrow(() => createLocalSessionRepository({ database }))

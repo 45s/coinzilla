@@ -36,8 +36,10 @@ async function main() {
       filename: destinationFilename,
       timeout: config.databaseTimeout,
     })
-    const credentials = createAccountCredentialRepository({ database, cipher })
-    const oauthTransactions = createOAuthTransactionRepository({ database, cipher })
+    const credentials = createAccountCredentialRepository({ database,
+cipher })
+    const oauthTransactions = createOAuthTransactionRepository({ database,
+cipher })
     createCommentSubmissionRepository({ database }).markInterruptedPendingUnknown()
     await credentials.rotateRefreshTokens()
     await oauthTransactions.rotatePendingVerifiers()

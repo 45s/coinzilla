@@ -31,7 +31,8 @@ function validateScopes({ scopes }) {
 }
 
 function validateAuthorizationCode({ code }) {
-  const authorizationCode = requireString({ value: code, name: "Authorization code" })
+  const authorizationCode = requireString({ value: code,
+name: "Authorization code" })
   if (authorizationCode.length > 4_096) {
     throw new TypeError("The authorization code must not exceed 4096 characters.")
   }
@@ -39,7 +40,8 @@ function validateAuthorizationCode({ code }) {
 }
 
 function validatePkceVerifier({ codeVerifier }) {
-  const verifier = requireString({ value: codeVerifier, name: "PKCE verifier" })
+  const verifier = requireString({ value: codeVerifier,
+name: "PKCE verifier" })
   if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) {
     throw new TypeError("The PKCE verifier must contain 43–128 unreserved characters.")
   }
@@ -47,7 +49,8 @@ function validatePkceVerifier({ codeVerifier }) {
 }
 
 function validatePkceChallenge({ codeChallenge }) {
-  const challenge = requireString({ value: codeChallenge, name: "OAuth PKCE challenge" })
+  const challenge = requireString({ value: codeChallenge,
+name: "OAuth PKCE challenge" })
   if (!/^[A-Za-z0-9_-]{43}$/.test(challenge)) {
     throw new TypeError("The S256 PKCE challenge must contain 43 base64url characters.")
   }
@@ -57,10 +60,12 @@ function validatePkceChallenge({ codeChallenge }) {
 function parseJsonResponse({ response, payload, errorCode }) {
   if (!response.ok) {
     const code = typeof payload?.error === "string" ? payload.error : errorCode
-    throw new GoogleOAuthError({ code, status: response.status })
+    throw new GoogleOAuthError({ code,
+status: response.status })
   }
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    throw new GoogleOAuthError({ code: "invalid_google_response", status: response.status })
+    throw new GoogleOAuthError({ code: "invalid_google_response",
+status: response.status })
   }
   return payload
 }
@@ -82,11 +87,15 @@ async function requestToken({ parameters, fallbackScopes = [], fetchImpl }) {
   try {
     payload = await response.json()
   } catch {
-    throw new GoogleOAuthError({ code: "invalid_google_response", status: response.status })
+    throw new GoogleOAuthError({ code: "invalid_google_response",
+status: response.status })
   }
-  const result = parseJsonResponse({ response, payload, errorCode: "google_request_failed" })
+  const result = parseJsonResponse({ response,
+payload,
+errorCode: "google_request_failed" })
   if (typeof result.access_token !== "string" || result.access_token === "") {
-    throw new GoogleOAuthError({ code: "missing_access_token", status: response.status })
+    throw new GoogleOAuthError({ code: "missing_access_token",
+status: response.status })
   }
   return Object.freeze({
     accessToken: result.access_token,
@@ -98,7 +107,8 @@ async function requestToken({ parameters, fallbackScopes = [], fetchImpl }) {
 }
 
 async function fetchIdentity({ accessToken, fetchImpl }) {
-  requireString({ value: accessToken, name: "Google access token" })
+  requireString({ value: accessToken,
+name: "Google access token" })
   let response
   try {
     const request = new Request(USERINFO_ENDPOINT, {
@@ -113,7 +123,8 @@ async function fetchIdentity({ accessToken, fetchImpl }) {
   try {
     payload = await response.json()
   } catch {
-    throw new GoogleOAuthError({ code: "invalid_google_identity_response", status: response.status })
+    throw new GoogleOAuthError({ code: "invalid_google_identity_response",
+status: response.status })
   }
   const identity = parseJsonResponse({
     response,
@@ -121,7 +132,8 @@ async function fetchIdentity({ accessToken, fetchImpl }) {
     errorCode: "google_identity_request_failed",
   })
   if (typeof identity.sub !== "string" || identity.sub === "") {
-    throw new GoogleOAuthError({ code: "google_identity_missing_subject", status: response.status })
+    throw new GoogleOAuthError({ code: "google_identity_missing_subject",
+status: response.status })
   }
   return Object.freeze({
     subject: identity.sub,
@@ -132,7 +144,8 @@ async function fetchIdentity({ accessToken, fetchImpl }) {
 }
 
 async function revokeToken({ token, fetchImpl }) {
-  requireString({ value: token, name: "Google token" })
+  requireString({ value: token,
+name: "Google token" })
   let response
   try {
     const request = new Request(REVOCATION_ENDPOINT, {
@@ -146,7 +159,8 @@ async function revokeToken({ token, fetchImpl }) {
     throw new GoogleOAuthError({ code: "google_revocation_unavailable" })
   }
   if (!response.ok) {
-    throw new GoogleOAuthError({ code: "google_revocation_failed", status: response.status })
+    throw new GoogleOAuthError({ code: "google_revocation_failed",
+status: response.status })
   }
   return true
 }
@@ -159,9 +173,12 @@ async function revokeToken({ token, fetchImpl }) {
  * @param {{clientId: string, clientSecret: string, redirectUri: string, scopes: string[], fetchImpl?: typeof fetch}} options
  */
 export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri, scopes, fetchImpl = fetch }) {
-  requireString({ value: clientId, name: "Google OAuth client ID" })
-  requireString({ value: clientSecret, name: "Google OAuth client secret" })
-  requireString({ value: redirectUri, name: "Google OAuth redirect URI" })
+  requireString({ value: clientId,
+name: "Google OAuth client ID" })
+  requireString({ value: clientSecret,
+name: "Google OAuth client secret" })
+  requireString({ value: redirectUri,
+name: "Google OAuth redirect URI" })
   const requestedScopes = validateScopes({ scopes })
   if (typeof fetchImpl !== "function") {
     throw new TypeError("fetchImpl must be a function.")
@@ -169,7 +186,8 @@ export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri,
 
   return Object.freeze({
     createAuthorizationUrl({ state, codeChallenge }) {
-      const validState = requireString({ value: state, name: "OAuth state" })
+      const validState = requireString({ value: state,
+name: "OAuth state" })
       if (validState.length < 16 || validState.length > 256) {
         throw new TypeError("OAuth state must contain 16–256 characters.")
       }
@@ -208,7 +226,8 @@ export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri,
     async refreshAccessToken({ refreshToken }) {
       return requestToken({
         parameters: {
-          refresh_token: requireString({ value: refreshToken, name: "Refresh token" }),
+          refresh_token: requireString({ value: refreshToken,
+name: "Refresh token" }),
           client_id: clientId,
           client_secret: clientSecret,
           grant_type: "refresh_token",
@@ -217,7 +236,9 @@ export function createGoogleOAuthProvider({ clientId, clientSecret, redirectUri,
       })
     },
 
-    fetchIdentity: ({ accessToken }) => fetchIdentity({ accessToken, fetchImpl }),
-    revokeToken: ({ token }) => revokeToken({ token, fetchImpl }),
+    fetchIdentity: ({ accessToken }) => fetchIdentity({ accessToken,
+fetchImpl }),
+    revokeToken: ({ token }) => revokeToken({ token,
+fetchImpl }),
   })
 }

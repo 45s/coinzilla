@@ -11,11 +11,22 @@ function createFakes(overrides = {}) {
       codeVerifier: "pkce-verifier",
     }],
   ])
-  const calls = { exchanges: [], identities: [], upserts: [], revoked: [], reauthorization: [], replacements: [] }
+  const calls = { exchanges: [],
+identities: [],
+upserts: [],
+revoked: [],
+reauthorization: [],
+replacements: [] }
   const oauthTransactions = {
     async create(input) {
-      const transaction = { state: "state-value-012345678901234567890123", codeChallenge: "pkce-challenge", redirectUri: input.redirectUri, dashboardOrigin: input.dashboardOrigin }
-      stateTransactions.set(transaction.state, { ownerId: input.ownerId, redirectUri: input.redirectUri, dashboardOrigin: input.dashboardOrigin, codeVerifier: "pkce-verifier" })
+      const transaction = { state: "state-value-012345678901234567890123",
+codeChallenge: "pkce-challenge",
+redirectUri: input.redirectUri,
+dashboardOrigin: input.dashboardOrigin }
+      stateTransactions.set(transaction.state, { ownerId: input.ownerId,
+redirectUri: input.redirectUri,
+dashboardOrigin: input.dashboardOrigin,
+codeVerifier: "pkce-verifier" })
       return transaction
     },
     async consume({ state }) {
@@ -26,17 +37,24 @@ function createFakes(overrides = {}) {
     ...overrides.oauthTransactions,
   }
   const googleOAuth = {
-    createAuthorizationUrl: (input) => "https://accounts.google.com/authorize?state=" + input.state,
+    createAuthorizationUrl: (input) => `https://accounts.google.com/authorize?state=${  input.state}`,
     async exchangeAuthorizationCode(input) {
       calls.exchanges.push(input)
-      return { accessToken: "access-token", refreshToken: "refresh-token", expiresIn: 3600, scope: ["openid", "https://www.googleapis.com/auth/youtube.force-ssl"] }
+      return { accessToken: "access-token",
+refreshToken: "refresh-token",
+expiresIn: 3600,
+scope: ["openid", "https://www.googleapis.com/auth/youtube.force-ssl"] }
     },
     async fetchIdentity(input) {
       calls.identities.push(input)
-      return { subject: "google-subject", email: "person@example.com", displayName: "Person" }
+      return { subject: "google-subject",
+email: "person@example.com",
+displayName: "Person" }
     },
     async refreshAccessToken() {
-      return { accessToken: "fresh-access-token", refreshToken: null, expiresIn: 3600 }
+      return { accessToken: "fresh-access-token",
+refreshToken: null,
+expiresIn: 3600 }
     },
     async revokeToken(input) {
       calls.revoked.push(input)
@@ -48,7 +66,8 @@ function createFakes(overrides = {}) {
       calls.upserts.push(input)
       return "account-id"
     },
-    list: ({ ownerId }) => [{ id: "account-id", ownerId }],
+    list: ({ ownerId }) => [{ id: "account-id",
+ownerId }],
     getRefreshToken: () => "stored-refresh-token",
     replaceRefreshToken: (input) => calls.replacements.push(input),
     markReauthorizationRequired: (input) => calls.reauthorization.push(input),
@@ -68,10 +87,12 @@ function createFakes(overrides = {}) {
 
 test("starts OAuth for the authenticated local owner with a one-time state and PKCE challenge", async () => {
   const { useCases } = createFakes()
-  const result = await useCases.beginAuthorization({ ownerId: "local-owner", dashboardOrigin: "http://127.0.0.1:4200" })
+  const result = await useCases.beginAuthorization({ ownerId: "local-owner",
+dashboardOrigin: "http://127.0.0.1:4200" })
   assert.match(result.authorizationUrl, /^https:\/\/accounts\.google\.com\/authorize\?state=/)
   await assert.rejects(
-    useCases.beginAuthorization({ ownerId: "", dashboardOrigin: "http://127.0.0.1:4200" }),
+    useCases.beginAuthorization({ ownerId: "",
+dashboardOrigin: "http://127.0.0.1:4200" }),
     (error) => error instanceof YouTubeManagerOAuthError && error.code === "UNAUTHENTICATED",
   )
 })
@@ -79,14 +100,18 @@ test("starts OAuth for the authenticated local owner with a one-time state and P
 test("completes the state-bound OAuth callback and persists only the account identity and refresh token port input", async () => {
   const { calls, useCases } = createFakes()
   const state = "state-value-012345678901234567890123"
-  const result = await useCases.completeAuthorization({ state, code: "google-code" })
-  assert.deepEqual(result, { accountId: "account-id", dashboardOrigin: "http://127.0.0.1:4200" })
-  assert.deepEqual(calls.exchanges, [{ code: "google-code", codeVerifier: "pkce-verifier" }])
+  const result = await useCases.completeAuthorization({ state,
+code: "google-code" })
+  assert.deepEqual(result, { accountId: "account-id",
+dashboardOrigin: "http://127.0.0.1:4200" })
+  assert.deepEqual(calls.exchanges, [{ code: "google-code",
+codeVerifier: "pkce-verifier" }])
   assert.deepEqual(calls.identities, [{ accessToken: "access-token" }])
   assert.equal(calls.upserts[0].ownerId, "local-owner")
   assert.equal(calls.upserts[0].refreshToken, "refresh-token")
   await assert.rejects(
-    useCases.completeAuthorization({ state, code: "replay" }),
+    useCases.completeAuthorization({ state,
+code: "replay" }),
     (error) => error.code === "OAUTH_STATE_INVALID",
   )
 })
@@ -114,7 +139,8 @@ test("consumes state on denial and rejects redirect mismatch or missing authoriz
     },
   })
   await assert.rejects(
-    mismatch.useCases.completeAuthorization({ state: "state-value-012345678901234567890123", code: "code" }),
+    mismatch.useCases.completeAuthorization({ state: "state-value-012345678901234567890123",
+code: "code" }),
     (error) => error.code === "OAUTH_REDIRECT_MISMATCH",
   )
 })
@@ -123,12 +149,16 @@ test("refreshes access tokens and persists replacement refresh tokens when Googl
   const { calls, useCases } = createFakes({
     googleOAuth: {
       async refreshAccessToken() {
-        return { accessToken: "fresh-access-token", refreshToken: "rotated-refresh-token", expiresIn: 3600 }
+        return { accessToken: "fresh-access-token",
+refreshToken: "rotated-refresh-token",
+expiresIn: 3600 }
       },
     },
   })
-  const token = await useCases.getAccessToken({ ownerId: "owner", accountId: "account-id" })
-  assert.deepEqual(token, { accessToken: "fresh-access-token", expiresIn: 3600 })
+  const token = await useCases.getAccessToken({ ownerId: "owner",
+accountId: "account-id" })
+  assert.deepEqual(token, { accessToken: "fresh-access-token",
+expiresIn: 3600 })
   assert.deepEqual(calls.replacements, [{
     ownerId: "owner",
     accountId: "account-id",
@@ -145,10 +175,12 @@ test("marks invalid_grant accounts for reauthorization but preserves credentials
     },
   })
   await assert.rejects(
-    revoked.useCases.getAccessToken({ ownerId: "owner", accountId: "account-id" }),
+    revoked.useCases.getAccessToken({ ownerId: "owner",
+accountId: "account-id" }),
     (error) => error.code === "REAUTHORIZATION_REQUIRED" && !error.message.includes("sensitive"),
   )
-  assert.deepEqual(revoked.calls.reauthorization, [{ ownerId: "owner", accountId: "account-id" }])
+  assert.deepEqual(revoked.calls.reauthorization, [{ ownerId: "owner",
+accountId: "account-id" }])
 
   const unavailable = createFakes({
     googleOAuth: {
@@ -158,7 +190,8 @@ test("marks invalid_grant accounts for reauthorization but preserves credentials
     },
   })
   await assert.rejects(
-    unavailable.useCases.getAccessToken({ ownerId: "owner", accountId: "account-id" }),
+    unavailable.useCases.getAccessToken({ ownerId: "owner",
+accountId: "account-id" }),
     (error) => error.code === "GOOGLE_TEMPORARILY_UNAVAILABLE",
   )
   assert.deepEqual(unavailable.calls.reauthorization, [])
@@ -166,7 +199,8 @@ test("marks invalid_grant accounts for reauthorization but preserves credentials
 
 test("revokes Google credentials before marking an account disconnected", async () => {
   const { calls, useCases } = createFakes()
-  assert.equal(await useCases.disconnectAccount({ ownerId: "owner", accountId: "account-id" }), true)
+  assert.equal(await useCases.disconnectAccount({ ownerId: "owner",
+accountId: "account-id" }), true)
   assert.deepEqual(calls.revoked, [{ token: "stored-refresh-token" }])
 
   const failed = createFakes({
@@ -177,7 +211,8 @@ test("revokes Google credentials before marking an account disconnected", async 
     },
   })
   await assert.rejects(
-    failed.useCases.disconnectAccount({ ownerId: "owner", accountId: "account-id" }),
+    failed.useCases.disconnectAccount({ ownerId: "owner",
+accountId: "account-id" }),
     (error) => error.code === "GOOGLE_REVOCATION_FAILED",
   )
 })

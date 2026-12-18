@@ -13,9 +13,11 @@ function createCipher() {
 
 async function withRepository(run) {
   const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
-  const repository = createYoutubeAccountRepository({ database, cipher: createCipher() })
+  const repository = createYoutubeAccountRepository({ database,
+cipher: createCipher() })
   try {
-    await run({ database, repository })
+    await run({ database,
+repository })
   } finally {
     await database.close()
   }
@@ -40,8 +42,10 @@ test("creates a safe owner-scoped account and stores only an encrypted refresh t
     assert.deepEqual(account.scopes, ["openid", "https://www.googleapis.com/auth/youtube.force-ssl"])
     assert.equal("refreshToken" in account, false)
     assert.deepEqual(repository.list({ ownerId: "owner-b" }), [])
-    assert.equal(repository.getRefreshToken({ ownerId: "owner-a", accountId }), "refresh-token-secret")
-    assert.equal(repository.getRefreshToken({ ownerId: "owner-b", accountId }), null)
+    assert.equal(repository.getRefreshToken({ ownerId: "owner-a",
+accountId }), "refresh-token-secret")
+    assert.equal(repository.getRefreshToken({ ownerId: "owner-b",
+accountId }), null)
 
     const stored = database.prepare(
       "SELECT refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version FROM youtube_accounts WHERE id = ?",
@@ -53,7 +57,9 @@ test("creates a safe owner-scoped account and stores only an encrypted refresh t
 
 test("reconnects an existing Google identity without duplicating the account or discarding its refresh token", async () => {
   await withRepository(async ({ repository }) => {
-    const identity = { subject: "google-subject-a", email: "old@example.com", displayName: "Old Name" }
+    const identity = { subject: "google-subject-a",
+email: "old@example.com",
+displayName: "Old Name" }
     const firstId = await repository.upsertAuthorizedAccount({
       ownerId: "owner-a",
       identity,
@@ -62,13 +68,16 @@ test("reconnects an existing Google identity without duplicating the account or 
     })
     const secondId = await repository.upsertAuthorizedAccount({
       ownerId: "owner-a",
-      identity: { ...identity, email: "new@example.com", displayName: "New Name" },
+      identity: { ...identity,
+email: "new@example.com",
+displayName: "New Name" },
       scopes: ["openid", "youtube.force-ssl"],
     })
     assert.equal(secondId, firstId)
     assert.equal(repository.list({ ownerId: "owner-a" }).length, 1)
     assert.equal(repository.list({ ownerId: "owner-a" })[0].email, "new@example.com")
-    assert.equal(repository.getRefreshToken({ ownerId: "owner-a", accountId: firstId }), "existing-refresh-token")
+    assert.equal(repository.getRefreshToken({ ownerId: "owner-a",
+accountId: firstId }), "existing-refresh-token")
   })
 })
 
@@ -76,11 +85,14 @@ test("does not mark an account connected if Google did not issue a refresh token
   await withRepository(async ({ repository }) => {
     const accountId = await repository.upsertAuthorizedAccount({
       ownerId: "owner-a",
-      identity: { subject: "google-subject-no-refresh", email: null, displayName: null },
+      identity: { subject: "google-subject-no-refresh",
+email: null,
+displayName: null },
       scopes: ["openid"],
     })
     assert.equal(repository.list({ ownerId: "owner-a" })[0].status, "reauthorization_required")
-    assert.equal(repository.getRefreshToken({ ownerId: "owner-a", accountId }), null)
+    assert.equal(repository.getRefreshToken({ ownerId: "owner-a",
+accountId }), null)
   })
 })
 
@@ -88,17 +100,26 @@ test("clears credentials on revoke/disconnect and supports owner-scoped deletion
   await withRepository(async ({ repository }) => {
     const accountId = await repository.upsertAuthorizedAccount({
       ownerId: "owner-a",
-      identity: { subject: "google-subject-a", email: null, displayName: null },
+      identity: { subject: "google-subject-a",
+email: null,
+displayName: null },
       scopes: ["openid"],
       refreshToken: "refresh-token",
     })
-    assert.equal(repository.disconnect({ ownerId: "owner-b", accountId }), false)
-    assert.equal(repository.markReauthorizationRequired({ ownerId: "owner-b", accountId }), false)
-    assert.equal(repository.disconnect({ ownerId: "owner-a", accountId, status: "revoked" }), true)
-    assert.equal(repository.getRefreshToken({ ownerId: "owner-a", accountId }), null)
+    assert.equal(repository.disconnect({ ownerId: "owner-b",
+accountId }), false)
+    assert.equal(repository.markReauthorizationRequired({ ownerId: "owner-b",
+accountId }), false)
+    assert.equal(repository.disconnect({ ownerId: "owner-a",
+accountId,
+status: "revoked" }), true)
+    assert.equal(repository.getRefreshToken({ ownerId: "owner-a",
+accountId }), null)
     assert.equal(repository.list({ ownerId: "owner-a" })[0].status, "revoked")
-    assert.equal(repository.delete({ ownerId: "owner-b", accountId }), false)
-    assert.equal(repository.delete({ ownerId: "owner-a", accountId }), true)
+    assert.equal(repository.delete({ ownerId: "owner-b",
+accountId }), false)
+    assert.equal(repository.delete({ ownerId: "owner-a",
+accountId }), true)
   })
 })
 
@@ -113,7 +134,9 @@ test("rejects invalid account ownership, scope and disconnect states", async () 
       /owner and granted scopes/,
     )
     assert.throws(
-      () => repository.disconnect({ ownerId: "owner-a", accountId: "a1", status: "connected" }),
+      () => repository.disconnect({ ownerId: "owner-a",
+accountId: "a1",
+status: "connected" }),
       /Disconnect status/,
     )
     assert.throws(() => repository.list({ ownerId: "" }), /Account owner/)

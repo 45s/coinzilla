@@ -6,16 +6,19 @@ import { createOAuthTransactionRepository } from "./create-oauth-transaction-rep
 
 function createCipher(activeKeyVersion = "v1") {
   return createCredentialCipher({
-    keys: { v1: Buffer.alloc(32, 3), v2: Buffer.alloc(32, 4) },
+    keys: { v1: Buffer.alloc(32, 3),
+v2: Buffer.alloc(32, 4) },
     activeKeyVersion,
   })
 }
 
 async function withRepository(run) {
   const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
-  const repository = createOAuthTransactionRepository({ database, cipher: createCipher() })
+  const repository = createOAuthTransactionRepository({ database,
+cipher: createCipher() })
   try {
-    await run({ database, repository })
+    await run({ database,
+repository })
   } finally {
     await database.close()
   }
@@ -64,7 +67,8 @@ test("rejects unknown, malformed and expired OAuth state", async () => {
 test("rejects incomplete ownership context and keeps verifier encryption owner-bound", async () => {
   await withRepository(async ({ database, repository }) => {
     await assert.rejects(
-      repository.create({ ownerId: "", redirectUri: "http://localhost/callback" }),
+      repository.create({ ownerId: "",
+redirectUri: "http://localhost/callback" }),
       /ownership and redirect URI/,
     )
     const created = await repository.create({
@@ -90,7 +94,8 @@ test("rejects incomplete ownership context and keeps verifier encryption owner-b
 test("rotates pending encrypted PKCE verifiers to the active key version", async () => {
   const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
   try {
-    const oldRepository = createOAuthTransactionRepository({ database, cipher: createCipher("v1") })
+    const oldRepository = createOAuthTransactionRepository({ database,
+cipher: createCipher("v1") })
     const created = await oldRepository.create({
       ownerId: "local-owner",
       redirectUri: "http://localhost:4300/api/v1/oauth/callback",
@@ -99,7 +104,8 @@ test("rotates pending encrypted PKCE verifiers to the active key version", async
     const before = database.prepare("SELECT encryption_key_version FROM oauth_transactions").get()
     assert.equal(before.encryption_key_version, "v1")
 
-    const newRepository = createOAuthTransactionRepository({ database, cipher: createCipher("v2") })
+    const newRepository = createOAuthTransactionRepository({ database,
+cipher: createCipher("v2") })
     assert.equal(await newRepository.rotatePendingVerifiers(), 1)
     const after = database.prepare("SELECT encryption_key_version FROM oauth_transactions").get()
     assert.equal(after.encryption_key_version, "v2")

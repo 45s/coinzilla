@@ -49,10 +49,10 @@ function printProcessIdentity() {
 
 function readCookie({ request, name }) {
   const cookieHeader = request.headers.cookie
-  if (typeof cookieHeader !== "string") return null
+  if (typeof cookieHeader !== "string") {return null}
   for (const entry of cookieHeader.split(";")) {
     const separator = entry.indexOf("=")
-    if (separator < 0 || entry.slice(0, separator).trim() !== name) continue
+    if (separator < 0 || entry.slice(0, separator).trim() !== name) {continue}
     try {
       return decodeURIComponent(entry.slice(separator + 1).trim())
     } catch {
@@ -77,7 +77,8 @@ async function initializeDatabase({ config }) {
     await database.close()
     throw error
   }
-  return { database, sessions }
+  return { database,
+sessions }
 }
 
 function createCredentialRepositories({ config, database }) {
@@ -86,9 +87,12 @@ function createCredentialRepositories({ config, database }) {
     : null
   return {
     cipher,
-    accounts: cipher ? createYoutubeAccountRepository({ database, cipher }) : null,
-    credentials: cipher ? createAccountCredentialRepository({ database, cipher }) : null,
-    oauthTransactions: cipher ? createOAuthTransactionRepository({ database, cipher }) : null,
+    accounts: cipher ? createYoutubeAccountRepository({ database,
+cipher }) : null,
+    credentials: cipher ? createAccountCredentialRepository({ database,
+cipher }) : null,
+    oauthTransactions: cipher ? createOAuthTransactionRepository({ database,
+cipher }) : null,
   }
 }
 
@@ -152,7 +156,11 @@ function createApplicationServices({ config, database, repositories }) {
       youtubeApi: createYoutubeDataApi(),
     })
     : null
-  return { googleAccountUseCases, drafts, submissions, backupService, submissionUseCases }
+  return { googleAccountUseCases,
+drafts,
+submissions,
+backupService,
+submissionUseCases }
 }
 
 function createServerDependencies({ config, database, sessions, application }) {
@@ -160,8 +168,10 @@ function createServerDependencies({ config, database, sessions, application }) {
   return {
     isReady: () => database.state === "connected",
     pairSession: (input) => sessions.pair(input),
-    resolveSession: (request) => sessions.resolve(readCookie({ request, name: "youtube_manager_session" })),
-    revokeSession: (request) => sessions.revoke(readCookie({ request, name: "youtube_manager_session" })),
+    resolveSession: (request) => sessions.resolve(readCookie({ request,
+name: "youtube_manager_session" })),
+    revokeSession: (request) => sessions.revoke(readCookie({ request,
+name: "youtube_manager_session" })),
     beginOAuthAuthorization: googleAccountUseCases
       ? (input) => googleAccountUseCases.beginAuthorization(input)
       : undefined,
@@ -190,7 +200,7 @@ function createServerDependencies({ config, database, sessions, application }) {
 function registerShutdown({ server, database, backupService }) {
   let shuttingDown = false
   const shutdown = (signal) => {
-    if (shuttingDown) return
+    if (shuttingDown) {return}
     shuttingDown = true
     process.stdout.write(`youtube-manager shutdown signal=${signal}\n`)
     void (async () => {
@@ -227,9 +237,13 @@ async function startServer() {
   const { database, sessions } = await initializeDatabase({ config })
   let application
   try {
-    const repositories = createCredentialRepositories({ config, database })
-    await initializeCredentialStorage({ database, ...repositories })
-    application = createApplicationServices({ config, database, repositories })
+    const repositories = createCredentialRepositories({ config,
+database })
+    await initializeCredentialStorage({ database,
+...repositories })
+    application = createApplicationServices({ config,
+database,
+repositories })
   } catch (error) {
     await database.close()
     throw error
@@ -237,7 +251,10 @@ async function startServer() {
   let server
   try {
     ({ server } = createYoutubeManagerServer(
-      createServerDependencies({ config, database, sessions, application }),
+      createServerDependencies({ config,
+database,
+sessions,
+application }),
     ))
     server.listen(config.port, config.host)
     await once(server, "listening")
@@ -247,7 +264,9 @@ async function startServer() {
   }
   const address = server.address()
   process.stdout.write(`youtube-manager listening host=${config.host} port=${address.port}\n`)
-  registerShutdown({ server, database, backupService: application.backupService })
+  registerShutdown({ server,
+database,
+backupService: application.backupService })
   if (application.backupService) {
     application.backupService.start()
     void application.backupService.backupNow().catch((error) => {

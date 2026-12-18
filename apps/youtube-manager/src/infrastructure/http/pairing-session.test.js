@@ -148,21 +148,24 @@ test("rejects malformed, oversized and non-JSON pairing requests", async () => {
       }
       const unsupported = await fetch(`http://127.0.0.1:${port}/api/v1/pairing`, {
         method: "POST",
-        headers: { ...base, "content-type": "text/plain" },
+        headers: { ...base,
+"content-type": "text/plain" },
         body: "no",
       })
       assert.equal(unsupported.status, 415)
 
       const malformed = await fetch(`http://127.0.0.1:${port}/api/v1/pairing`, {
         method: "POST",
-        headers: { ...base, "content-type": "application/json" },
+        headers: { ...base,
+"content-type": "application/json" },
         body: "{",
       })
       assert.equal(malformed.status, 400)
 
       const oversized = await fetch(`http://127.0.0.1:${port}/api/v1/pairing`, {
         method: "POST",
-        headers: { ...base, "content-type": "application/json" },
+        headers: { ...base,
+"content-type": "application/json" },
         body: JSON.stringify({ pairingCode: "x".repeat(5_000) }),
       })
       assert.equal(oversized.status, 413)

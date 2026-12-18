@@ -10,7 +10,8 @@ const csrfHash = createHash("sha256").update(csrfToken).digest("base64url")
 
 async function withServer({ serverOptions = {}, run }) {
   const { server } = createYoutubeManagerServer({
-    resolveSession: async () => ({ ownerId: "local-owner", csrfHash }),
+    resolveSession: async () => ({ ownerId: "local-owner",
+csrfHash }),
     ...serverOptions,
   })
   server.listen(0, "127.0.0.1")
@@ -49,10 +50,13 @@ test("fails closed when optional account, OAuth, draft and submission handlers a
 
       const postRoutes = [
         ["/api/v1/oauth/authorize", "{}"],
-        ["/api/v1/drafts", JSON.stringify({ accountId: "a", videoUrl: "https://youtu.be/abcdefghijk", body: "comment" })],
+        ["/api/v1/drafts", JSON.stringify({ accountId: "a",
+videoUrl: "https://youtu.be/abcdefghijk",
+body: "comment" })],
         ["/api/v1/drafts/draft-1/ready", "{}"],
         ["/api/v1/drafts/draft-1/cancel", "{}"],
-        ["/api/v1/drafts/draft-1/submit", JSON.stringify({ confirmed: true, submissionKey: "confirmation-key-0001" })],
+        ["/api/v1/drafts/draft-1/submit", JSON.stringify({ confirmed: true,
+submissionKey: "confirmation-key-0001" })],
       ]
       for (const [route, body] of postRoutes) {
         const response = await fetch(`http://127.0.0.1:${port}${route}`, {
@@ -66,7 +70,9 @@ test("fails closed when optional account, OAuth, draft and submission handlers a
       const update = await fetch(`http://127.0.0.1:${port}/api/v1/drafts/draft-1`, {
         method: "PATCH",
         headers: mutationHeaders(),
-        body: JSON.stringify({ accountId: "a", videoUrl: "https://youtu.be/abcdefghijk", body: "comment" }),
+        body: JSON.stringify({ accountId: "a",
+videoUrl: "https://youtu.be/abcdefghijk",
+body: "comment" }),
       })
       assert.equal(update.status, 503)
 

@@ -55,7 +55,8 @@ function persistAuthorizedAccount({
   const accountId = existing?.id ?? randomUUID()
   const envelope = refreshToken === null ? null : cipher.encrypt({
     plaintext: refreshToken,
-    associatedData: credentialAssociatedData({ ownerId, accountId }),
+    associatedData: credentialAssociatedData({ ownerId,
+accountId }),
   })
   const hasStoredCredential = Boolean(existing?.refresh_token_ciphertext)
   const status = envelope || hasStoredCredential ? "connected" : "reauthorization_required"
@@ -68,8 +69,10 @@ function persistAuthorizedAccount({
     envelope,
     timestamp: nowIso(),
   }
-  if (existing) updateAuthorizedAccount({ transaction, values })
-  else insertAuthorizedAccount({ transaction, values })
+  if (existing) {updateAuthorizedAccount({ transaction,
+values })}
+  else {insertAuthorizedAccount({ transaction,
+values })}
   return accountId
 }
 
@@ -114,7 +117,10 @@ function insertAuthorizedAccount({ transaction, values }) {
 }
 
 function upsertAuthorizedAccount({ database, cipher, ownerId, identity, scopes, refreshToken = null }) {
-  validateAccountInput({ ownerId, identity, scopes, refreshToken })
+  validateAccountInput({ ownerId,
+identity,
+scopes,
+refreshToken })
   return database.transaction((transaction) => persistAuthorizedAccount({
     transaction,
     cipher,
@@ -129,10 +135,11 @@ function getRefreshToken({ database, cipher, ownerId, accountId }) {
   const account = database.prepare(
     "SELECT refresh_token_ciphertext AS ciphertext, refresh_token_nonce AS nonce, refresh_token_tag AS tag, encryption_key_version AS keyVersion FROM youtube_accounts WHERE id = ? AND owner_id = ? AND refresh_token_ciphertext IS NOT NULL",
   ).get(accountId, ownerId)
-  if (!account) return null
+  if (!account) {return null}
   return cipher.decrypt({
     envelope: account,
-    associatedData: credentialAssociatedData({ ownerId, accountId }),
+    associatedData: credentialAssociatedData({ ownerId,
+accountId }),
   })
 }
 
@@ -142,7 +149,8 @@ function replaceRefreshToken({ database, cipher, ownerId, accountId, refreshToke
   }
   const envelope = cipher.encrypt({
     plaintext: refreshToken,
-    associatedData: credentialAssociatedData({ ownerId, accountId }),
+    associatedData: credentialAssociatedData({ ownerId,
+accountId }),
   })
   const result = database.prepare(
     "UPDATE youtube_accounts SET status = 'connected', refresh_token_ciphertext = ?, refresh_token_nonce = ?, refresh_token_tag = ?, encryption_key_version = ?, updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
@@ -197,12 +205,22 @@ export function createYoutubeAccountRepository({ database, cipher }) {
     throw new TypeError("A configured credential cipher is required.")
   }
   return Object.freeze({
-    list: (input) => listAccounts({ database, ...input }),
-    upsertAuthorizedAccount: (input) => upsertAuthorizedAccount({ database, cipher, ...input }),
-    getRefreshToken: (input) => getRefreshToken({ database, cipher, ...input }),
-    replaceRefreshToken: (input) => replaceRefreshToken({ database, cipher, ...input }),
-    markReauthorizationRequired: (input) => markReauthorizationRequired({ database, ...input }),
-    disconnect: (input) => disconnectAccount({ database, ...input }),
-    delete: (input) => deleteAccount({ database, ...input }),
+    list: (input) => listAccounts({ database,
+...input }),
+    upsertAuthorizedAccount: (input) => upsertAuthorizedAccount({ database,
+cipher,
+...input }),
+    getRefreshToken: (input) => getRefreshToken({ database,
+cipher,
+...input }),
+    replaceRefreshToken: (input) => replaceRefreshToken({ database,
+cipher,
+...input }),
+    markReauthorizationRequired: (input) => markReauthorizationRequired({ database,
+...input }),
+    disconnect: (input) => disconnectAccount({ database,
+...input }),
+    delete: (input) => deleteAccount({ database,
+...input }),
   })
 }

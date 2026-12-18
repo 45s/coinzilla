@@ -10,7 +10,8 @@ import { createYoutubeManagerBackupService, restoreEncryptedDatabaseBackup } fro
 
 function createCipher(activeKeyVersion = "v1") {
   return createCredentialCipher({
-    keys: { v1: Buffer.alloc(32, 11), v2: Buffer.alloc(32, 12) },
+    keys: { v1: Buffer.alloc(32, 11),
+v2: Buffer.alloc(32, 12) },
     activeKeyVersion,
   })
 }
@@ -21,10 +22,12 @@ async function withDatabase(run) {
   try {
     database.exec("CREATE TABLE backup_test (value TEXT NOT NULL)")
     database.prepare("INSERT INTO backup_test (value) VALUES (?)").run("sensitive-draft-content")
-    await run({ directory, database })
+    await run({ directory,
+database })
   } finally {
     await database.close()
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, { recursive: true,
+force: true })
   }
 }
 
@@ -124,7 +127,8 @@ test("requires the retained key version to decrypt a backup and rejects malforme
     )
 
     const malformed = join(backupDirectory, "youtube-manager-malformed.sqlite.enc")
-    await writeFile(malformed, JSON.stringify({ format: "wrong", version: 1 }), { mode: 0o600 })
+    await writeFile(malformed, JSON.stringify({ format: "wrong",
+version: 1 }), { mode: 0o600 })
     await assert.rejects(
       restoreEncryptedDatabaseBackup({
         backupFilename: malformed,

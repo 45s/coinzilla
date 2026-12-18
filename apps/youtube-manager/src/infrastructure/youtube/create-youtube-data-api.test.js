@@ -64,7 +64,9 @@ test("marks network, server and incomplete-success outcomes unknown", async () =
     },
   })
   await assert.rejects(
-    network.insertTopLevelComment({ accessToken: "token", videoId: "video", commentText: "comment" }),
+    network.insertTopLevelComment({ accessToken: "token",
+videoId: "video",
+commentText: "comment" }),
     (error) => error.code === "youtube_network_outcome_unknown" && error.outcome === "unknown",
   )
 
@@ -72,7 +74,9 @@ test("marks network, server and incomplete-success outcomes unknown", async () =
     fetchImpl: async () => new Response(JSON.stringify({ error: { message: "internal" } }), { status: 500 }),
   })
   await assert.rejects(
-    serverError.insertTopLevelComment({ accessToken: "token", videoId: "video", commentText: "comment" }),
+    serverError.insertTopLevelComment({ accessToken: "token",
+videoId: "video",
+commentText: "comment" }),
     (error) => error.code === "youtube_outcome_unknown" && error.outcome === "unknown",
   )
 
@@ -80,7 +84,9 @@ test("marks network, server and incomplete-success outcomes unknown", async () =
     fetchImpl: async () => new Response(JSON.stringify({ id: "thread-only" }), { status: 200 }),
   })
   await assert.rejects(
-    incomplete.insertTopLevelComment({ accessToken: "token", videoId: "video", commentText: "comment" }),
+    incomplete.insertTopLevelComment({ accessToken: "token",
+videoId: "video",
+commentText: "comment" }),
     (error) => error.code === "youtube_response_incomplete" && error.outcome === "unknown",
   )
 })
@@ -94,10 +100,18 @@ test("rejects invalid comment requests before network access", async () => {
     },
   })
   for (const input of [
-    { accessToken: "", videoId: "video", commentText: "comment" },
-    { accessToken: "token", videoId: "", commentText: "comment" },
-    { accessToken: "token", videoId: "video", commentText: "   " },
-    { accessToken: "token", videoId: "video", commentText: "x".repeat(10_001) },
+    { accessToken: "",
+videoId: "video",
+commentText: "comment" },
+    { accessToken: "token",
+videoId: "",
+commentText: "comment" },
+    { accessToken: "token",
+videoId: "video",
+commentText: "   " },
+    { accessToken: "token",
+videoId: "video",
+commentText: "x".repeat(10_001) },
   ]) {
     await assert.rejects(api.insertTopLevelComment(input), TypeError)
   }
@@ -118,7 +132,9 @@ test("classifies quota, authorization and validation reasons from YouTube respon
       }), { status }),
     })
     await assert.rejects(
-      api.insertTopLevelComment({ accessToken: "token", videoId: "video", commentText: "comment" }),
+      api.insertTopLevelComment({ accessToken: "token",
+videoId: "video",
+commentText: "comment" }),
       (error) => error instanceof YouTubeDataApiError
         && error.code === expected
         && error.outcome === "failed",

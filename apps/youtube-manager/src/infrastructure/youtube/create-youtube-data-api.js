@@ -49,16 +49,17 @@ function mapGoogleError({ payload, status }) {
   const quotaReasons = ["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"]
   const authReasons = ["authError", "insufficientPermissions"]
   const invalidReasons = ["commentTextTooLong", "invalidComment", "videoNotFound"]
-  if (status === 429 || reasons.some((reason) => quotaReasons.includes(reason))) return "quota_exceeded"
-  if (reasons.some((reason) => ["commentsDisabled", "disabledComments"].includes(reason))) return "comments_disabled"
-  if (status === 401 || reasons.some((reason) => authReasons.includes(reason))) return "reauthorization_required"
-  if (status === 400 || reasons.some((reason) => invalidReasons.includes(reason))) return "youtube_request_rejected"
-  if (status === 403) return "youtube_forbidden"
+  if (status === 429 || reasons.some((reason) => quotaReasons.includes(reason))) {return "quota_exceeded"}
+  if (reasons.some((reason) => ["commentsDisabled", "disabledComments"].includes(reason))) {return "comments_disabled"}
+  if (status === 401 || reasons.some((reason) => authReasons.includes(reason))) {return "reauthorization_required"}
+  if (status === 400 || reasons.some((reason) => invalidReasons.includes(reason))) {return "youtube_request_rejected"}
+  if (status === 403) {return "youtube_forbidden"}
   return "youtube_outcome_unknown"
 }
 
 function throwRejectedResponse({ payload, response }) {
-  const code = mapGoogleError({ payload, status: response.status })
+  const code = mapGoogleError({ payload,
+status: response.status })
   throw new YouTubeDataApiError({
     code,
     status: response.status,
@@ -89,7 +90,8 @@ function normalizeCommentResult({ payload, response }) {
       outcome: "unknown",
     })
   }
-  return Object.freeze({ threadId: payload.id, commentId })
+  return Object.freeze({ threadId: payload.id,
+commentId })
 }
 
 /**
@@ -106,10 +108,14 @@ export function createYoutubeDataApi({ fetchImpl = fetch } = {}) {
 
   return Object.freeze({
     async insertTopLevelComment({ accessToken, videoId, commentText }) {
-      validateCommentInput({ accessToken, videoId, commentText })
+      validateCommentInput({ accessToken,
+videoId,
+commentText })
       let response
       try {
-        response = await fetchImpl(createCommentRequest({ accessToken, videoId, commentText }))
+        response = await fetchImpl(createCommentRequest({ accessToken,
+videoId,
+commentText }))
       } catch {
         throw new YouTubeDataApiError({
           code: "youtube_network_outcome_unknown",
@@ -118,9 +124,11 @@ export function createYoutubeDataApi({ fetchImpl = fetch } = {}) {
       }
       const payload = await readResponsePayload({ response })
       if (!response.ok) {
-        throwRejectedResponse({ payload, response })
+        throwRejectedResponse({ payload,
+response })
       }
-      return normalizeCommentResult({ payload, response })
+      return normalizeCommentResult({ payload,
+response })
     },
   })
 }

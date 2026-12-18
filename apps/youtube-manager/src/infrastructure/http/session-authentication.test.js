@@ -72,7 +72,8 @@ test("requires a matching double-submit CSRF token before logout and revokes val
   let revoked = false
   await withServer({
     serverOptions: {
-      resolveSession: async () => ({ ownerId: "local-owner", csrfHash }),
+      resolveSession: async () => ({ ownerId: "local-owner",
+csrfHash }),
       revokeSession: async () => {
         revoked = true
         return true

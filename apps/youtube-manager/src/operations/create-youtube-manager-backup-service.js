@@ -33,7 +33,7 @@ function validateOptions({ database, cipher, backupDirectory, retentionCount, in
   if (!Number.isSafeInteger(intervalMs) || intervalMs < 60_000) {
     throw new TypeError("The backup interval must be at least one minute.")
   }
-  if (typeof onError !== "function") throw new TypeError("onError must be a function.")
+  if (typeof onError !== "function") {throw new TypeError("onError must be a function.")}
 }
 
 function backupAssociatedData({ filename }) {
@@ -73,12 +73,14 @@ async function writeEncryptedBackup({ database, cipher, directory, filename }) {
       createdAt: new Date().toISOString(),
       ...envelope,
     })
-    await writeFile(temporaryEnvelopePath, payload, { flag: "wx", mode: 0o600 })
+    await writeFile(temporaryEnvelopePath, payload, { flag: "wx",
+mode: 0o600 })
     await rename(temporaryEnvelopePath, destinationPath)
     await chmod(destinationPath, 0o600)
     return envelope
   } finally {
-    await rm(snapshotDirectory, { recursive: true, force: true })
+    await rm(snapshotDirectory, { recursive: true,
+force: true })
     await rm(temporaryEnvelopePath, { force: true })
   }
 }
@@ -86,14 +88,19 @@ async function writeEncryptedBackup({ database, cipher, directory, filename }) {
 function createBackupRunner({ database, cipher, directory, retentionCount }) {
   let backupSequence = 0
   return async function performBackup() {
-    await mkdir(directory, { recursive: true, mode: 0o700 })
+    await mkdir(directory, { recursive: true,
+mode: 0o700 })
     await chmod(directory, 0o700)
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-")
     backupSequence += 1
     const sequence = String(backupSequence).padStart(6, "0")
     const filename = `${BACKUP_PREFIX}${timestamp}-${sequence}-${randomUUID()}.sqlite.enc`
-    const envelope = await writeEncryptedBackup({ database, cipher, directory, filename })
-    await pruneBackups({ backupDirectory: directory, retentionCount })
+    const envelope = await writeEncryptedBackup({ database,
+cipher,
+directory,
+filename })
+    await pruneBackups({ backupDirectory: directory,
+retentionCount })
     return Object.freeze({
       filename,
       path: join(directory, filename),
@@ -130,19 +137,21 @@ export async function restoreEncryptedDatabaseBackup({
   const hasSqliteHeader = snapshot.length >= 16
     && snapshot.subarray(0, 15).toString("ascii") === "SQLite format 3"
     && snapshot[15] === 0
-  if (!hasSqliteHeader) throw new TypeError("The decrypted backup is not a SQLite database.")
+  if (!hasSqliteHeader) {throw new TypeError("The decrypted backup is not a SQLite database.")}
   const restoreDirectory = await mkdtemp(join(tmpdir(), "youtube-manager-restore-"))
   const temporarySnapshotPath = join(restoreDirectory, "restore.sqlite")
   try {
     await chmod(restoreDirectory, 0o700)
-    await writeFile(temporarySnapshotPath, snapshot, { flag: "wx", mode: 0o600 })
+    await writeFile(temporarySnapshotPath, snapshot, { flag: "wx",
+mode: 0o600 })
     await restoreSqliteDatabase({
       backupFilename: temporarySnapshotPath,
       filename: destinationPath,
     })
     return destinationPath
   } finally {
-    await rm(restoreDirectory, { recursive: true, force: true })
+    await rm(restoreDirectory, { recursive: true,
+force: true })
   }
 }
 
@@ -167,14 +176,22 @@ export function createYoutubeManagerBackupService({
   intervalMs = DEFAULT_INTERVAL_MS,
   onError = () => {},
 }) {
-  validateOptions({ database, cipher, backupDirectory, retentionCount, intervalMs, onError })
+  validateOptions({ database,
+cipher,
+backupDirectory,
+retentionCount,
+intervalMs,
+onError })
   const directory = resolve(backupDirectory)
-  const performBackup = createBackupRunner({ database, cipher, directory, retentionCount })
+  const performBackup = createBackupRunner({ database,
+cipher,
+directory,
+retentionCount })
   let timer = null
   let activeBackup = null
 
   function backupNow() {
-    if (activeBackup) return activeBackup
+    if (activeBackup) {return activeBackup}
     activeBackup = performBackup().finally(() => {
       activeBackup = null
     })
@@ -182,19 +199,22 @@ export function createYoutubeManagerBackupService({
   }
 
   function start() {
-    if (timer) return false
+    if (timer) {return false}
     timer = setInterval(() => {
-      void backupNow().catch((error) => reportBackupFailure({ onError, error }))
+      void backupNow().catch((error) => reportBackupFailure({ onError,
+error }))
     }, intervalMs)
     timer.unref?.()
     return true
   }
 
   async function stop() {
-    if (timer) clearInterval(timer)
+    if (timer) {clearInterval(timer)}
     timer = null
-    if (activeBackup) await activeBackup
+    if (activeBackup) {await activeBackup}
   }
 
-  return Object.freeze({ backupNow, start, stop })
+  return Object.freeze({ backupNow,
+start,
+stop })
 }

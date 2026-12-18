@@ -119,12 +119,14 @@ test("accepts a versioned deployment-managed credential key ring", () => {
   const key = Buffer.alloc(32, 7).toString("base64url")
   const config = resolveServerConfig({
     env: {
-      YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ "2026-12": key, "2026-11": key }),
+      YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ "2026-12": key,
+"2026-11": key }),
       YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "2026-12",
     },
   })
   assert.deepEqual(config.credentialKeyRing, {
-    keys: { "2026-12": key, "2026-11": key },
+    keys: { "2026-12": key,
+"2026-11": key },
     activeKeyVersion: "2026-12",
   })
 })
@@ -184,7 +186,8 @@ test("rejects Google OAuth without key management or with a nonlocal callback", 
     "http://localhost:4300/other",
   ]) {
     assert.throws(() => resolveServerConfig({
-      env: { ...shared, YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI: redirectUri },
+      env: { ...shared,
+YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI: redirectUri },
     }), /REDIRECT_URI/)
   }
 })

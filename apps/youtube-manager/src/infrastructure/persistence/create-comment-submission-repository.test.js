@@ -8,14 +8,18 @@ import { createYoutubeManagerDatabase } from "./create-youtube-manager-database.
 
 async function withReadyDraft(run) {
   const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
-  const cipher = createCredentialCipher({ keys: { v1: Buffer.alloc(32, 8) }, activeKeyVersion: "v1" })
-  const accounts = createYoutubeAccountRepository({ database, cipher })
+  const cipher = createCredentialCipher({ keys: { v1: Buffer.alloc(32, 8) },
+activeKeyVersion: "v1" })
+  const accounts = createYoutubeAccountRepository({ database,
+cipher })
   const drafts = createCommentDraftRepository({ database })
   const submissions = createCommentSubmissionRepository({ database })
   try {
     const accountId = await accounts.upsertAuthorizedAccount({
       ownerId: "owner-a",
-      identity: { subject: "google-subject", email: null, displayName: null },
+      identity: { subject: "google-subject",
+email: null,
+displayName: null },
       scopes: ["youtube.force-ssl"],
       refreshToken: "refresh-token",
     })
@@ -25,8 +29,14 @@ async function withReadyDraft(run) {
       videoUrl: "https://www.youtube.com/watch?v=abcdefghijk",
       body: "one confirmed comment",
     })
-    drafts.markReady({ ownerId: "owner-a", draftId: draft.id })
-    await run({ database, accounts, drafts, submissions, accountId, draftId: draft.id })
+    drafts.markReady({ ownerId: "owner-a",
+draftId: draft.id })
+    await run({ database,
+accounts,
+drafts,
+submissions,
+accountId,
+draftId: draft.id })
   } finally {
     await database.close()
   }
@@ -119,7 +129,8 @@ test("marks interrupted pending work unknown and never retries it automatically"
       submissionKey: "confirm-key-00000006",
     })
     assert.equal(submissions.markInterruptedPendingUnknown(), 1)
-    assert.equal(submissions.get({ ownerId: "owner-a", submissionId: pending.submission.id }).status, "unknown")
+    assert.equal(submissions.get({ ownerId: "owner-a",
+submissionId: pending.submission.id }).status, "unknown")
     await assert.rejects(
       Promise.resolve().then(() => submissions.begin({
         ownerId: "owner-a",
@@ -141,7 +152,8 @@ test("enforces owner, ready-draft and connected-account boundaries", async () =>
       })),
       (error) => error instanceof CommentSubmissionError && error.code === "DRAFT_NOT_READY",
     )
-    assert.equal(accounts.disconnect({ ownerId: "owner-a", accountId }), true)
+    assert.equal(accounts.disconnect({ ownerId: "owner-a",
+accountId }), true)
     await assert.rejects(
       Promise.resolve().then(() => submissions.begin({
         ownerId: "owner-a",
@@ -151,6 +163,7 @@ test("enforces owner, ready-draft and connected-account boundaries", async () =>
       (error) => error.code === "DRAFT_NOT_READY" || error.code === "ACCOUNT_NOT_CONNECTED",
     )
     assert.deepEqual(submissions.list({ ownerId: "owner-b" }), [])
-    assert.equal(drafts.get({ ownerId: "owner-b", draftId }), null)
+    assert.equal(drafts.get({ ownerId: "owner-b",
+draftId }), null)
   })
 })

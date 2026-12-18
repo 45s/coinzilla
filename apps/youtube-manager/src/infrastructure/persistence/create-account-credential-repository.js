@@ -16,7 +16,8 @@ function saveRefreshToken({ database, cipher, ownerId, accountId, refreshToken }
   }
   const envelope = cipher.encrypt({
     plaintext: refreshToken,
-    associatedData: associatedData({ ownerId, accountId }),
+    associatedData: associatedData({ ownerId,
+accountId }),
   })
   const result = database.prepare(
     "UPDATE youtube_accounts SET status = 'connected', refresh_token_ciphertext = ?, refresh_token_nonce = ?, refresh_token_tag = ?, encryption_key_version = ?, updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
@@ -36,10 +37,11 @@ function readRefreshToken({ database, cipher, ownerId, accountId }) {
   const account = database.prepare(
     "SELECT refresh_token_ciphertext AS ciphertext, refresh_token_nonce AS nonce, refresh_token_tag AS tag, encryption_key_version AS keyVersion FROM youtube_accounts WHERE id = ? AND owner_id = ? AND refresh_token_ciphertext IS NOT NULL",
   ).get(accountId, ownerId)
-  if (!account) return null
+  if (!account) {return null}
   return cipher.decrypt({
     envelope: account,
-    associatedData: associatedData({ ownerId, accountId }),
+    associatedData: associatedData({ ownerId,
+accountId }),
   })
 }
 
@@ -65,7 +67,8 @@ function rotateRefreshTokens({ database, cipher }) {
     )
     let rotated = 0
     for (const account of accounts) {
-      const context = { ownerId: account.owner_id, accountId: account.id }
+      const context = { ownerId: account.owner_id,
+accountId: account.id }
       const plaintext = cipher.decrypt({
         envelope: account,
         associatedData: associatedData(context),
@@ -109,9 +112,15 @@ export function createAccountCredentialRepository({ database, cipher }) {
   }
 
   return Object.freeze({
-    saveRefreshToken: (input) => saveRefreshToken({ database, cipher, ...input }),
-    readRefreshToken: (input) => readRefreshToken({ database, cipher, ...input }),
-    clearRefreshToken: (input) => clearRefreshToken({ database, ...input }),
-    rotateRefreshTokens: () => rotateRefreshTokens({ database, cipher }),
+    saveRefreshToken: (input) => saveRefreshToken({ database,
+cipher,
+...input }),
+    readRefreshToken: (input) => readRefreshToken({ database,
+cipher,
+...input }),
+    clearRefreshToken: (input) => clearRefreshToken({ database,
+...input }),
+    rotateRefreshTokens: () => rotateRefreshTokens({ database,
+cipher }),
   })
 }

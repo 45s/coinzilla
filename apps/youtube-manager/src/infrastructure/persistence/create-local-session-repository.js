@@ -23,7 +23,7 @@ function validatePairingCode({ value }) {
 }
 
 async function initializePairingState({ database, pairingCodeHash }) {
-  if (pairingCodeHash === null) return
+  if (pairingCodeHash === null) {return}
   const updatedAt = nowIso()
   await database.transaction((transaction) => {
     const current = transaction.prepare(
@@ -35,7 +35,8 @@ async function initializePairingState({ database, pairingCodeHash }) {
       ).run(pairingCodeHash, updatedAt)
       return
     }
-    if (!hashesEqual({ left: current.pairing_code_hash, right: pairingCodeHash })) {
+    if (!hashesEqual({ left: current.pairing_code_hash,
+right: pairingCodeHash })) {
       transaction.prepare(
         "UPDATE youtube_manager_pairing_state SET pairing_code_hash = ?, consumed_at = NULL, updated_at = ? WHERE singleton = 1",
       ).run(pairingCodeHash, updatedAt)
@@ -44,10 +45,11 @@ async function initializePairingState({ database, pairingCodeHash }) {
 }
 
 async function pairSession({ database, pairingCodeHash, submittedCode }) {
-  if (pairingCodeHash === null) return undefined
-  if (typeof submittedCode !== "string") return null
+  if (pairingCodeHash === null) {return undefined}
+  if (typeof submittedCode !== "string") {return null}
   const submittedHash = hash(submittedCode)
-  if (!hashesEqual({ left: submittedHash, right: pairingCodeHash })) return null
+  if (!hashesEqual({ left: submittedHash,
+right: pairingCodeHash })) {return null}
 
   const sessionId = randomBytes(32).toString("base64url")
   const csrfToken = randomBytes(32).toString("base64url")
@@ -62,7 +64,8 @@ async function pairSession({ database, pairingCodeHash, submittedCode }) {
       "SELECT pairing_code_hash, consumed_at FROM youtube_manager_pairing_state WHERE singleton = 1",
     ).get()
     if (!state || state.consumed_at !== null
-      || !hashesEqual({ left: state.pairing_code_hash, right: submittedHash })) {
+      || !hashesEqual({ left: state.pairing_code_hash,
+right: submittedHash })) {
       return null
     }
     transaction.prepare(
@@ -74,13 +77,13 @@ async function pairSession({ database, pairingCodeHash, submittedCode }) {
     const consumed = transaction.prepare(
       "UPDATE youtube_manager_pairing_state SET consumed_at = ?, updated_at = ? WHERE singleton = 1 AND consumed_at IS NULL AND pairing_code_hash = ?",
     ).run(createdAt, createdAt, submittedHash)
-    if (consumed.changes !== 1) return null
+    if (consumed.changes !== 1) {return null}
     transaction.prepare(
       "INSERT INTO youtube_manager_sessions (session_hash, owner_id, csrf_hash, created_at, expires_at, revoked_at) VALUES (?, ?, ?, ?, ?, NULL)",
     ).run(sessionHash, identity.owner_id, csrfHash, createdAt, expiresAt)
     return identity.owner_id
   })
-  if (!paired) return null
+  if (!paired) {return null}
   return Object.freeze({
     sessionId,
     csrfToken,
@@ -89,14 +92,14 @@ async function pairSession({ database, pairingCodeHash, submittedCode }) {
 }
 
 function resolveSession({ database, sessionId }) {
-  if (typeof sessionId !== "string" || sessionId.length < 32 || sessionId.length > 256) return null
+  if (typeof sessionId !== "string" || sessionId.length < 32 || sessionId.length > 256) {return null}
   return database.prepare(
     "SELECT owner_id AS ownerId, csrf_hash AS csrfHash FROM youtube_manager_sessions WHERE session_hash = ? AND revoked_at IS NULL AND expires_at > ?",
   ).get(hash(sessionId), nowIso()) ?? null
 }
 
 async function revokeSession({ database, sessionId }) {
-  if (typeof sessionId !== "string" || sessionId.length < 32 || sessionId.length > 256) return false
+  if (typeof sessionId !== "string" || sessionId.length < 32 || sessionId.length > 256) {return false}
   const result = await database.prepare(
     "UPDATE youtube_manager_sessions SET revoked_at = ? WHERE session_hash = ? AND revoked_at IS NULL",
   ).run(nowIso(), hash(sessionId))
@@ -110,13 +113,18 @@ async function revokeSession({ database, sessionId }) {
  * @param {{ database: import("@coinzilla/db").createSqliteDatabase, pairingCode?: string | null }} options
  */
 export function createLocalSessionRepository({ database, pairingCode = null }) {
-  if (pairingCode !== null) validatePairingCode({ value: pairingCode })
+  if (pairingCode !== null) {validatePairingCode({ value: pairingCode })}
   const pairingCodeHash = pairingCode === null ? null : hash(pairingCode)
 
   return Object.freeze({
-    initialize: () => initializePairingState({ database, pairingCodeHash }),
-    pair: ({ pairingCode: submittedCode }) => pairSession({ database, pairingCodeHash, submittedCode }),
-    resolve: (sessionId) => resolveSession({ database, sessionId }),
-    revoke: (sessionId) => revokeSession({ database, sessionId }),
+    initialize: () => initializePairingState({ database,
+pairingCodeHash }),
+    pair: ({ pairingCode: submittedCode }) => pairSession({ database,
+pairingCodeHash,
+submittedCode }),
+    resolve: (sessionId) => resolveSession({ database,
+sessionId }),
+    revoke: (sessionId) => revokeSession({ database,
+sessionId }),
   })
 }

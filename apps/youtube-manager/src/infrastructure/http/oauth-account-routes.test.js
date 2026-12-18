@@ -10,7 +10,8 @@ const csrfHash = createHash("sha256").update(csrfToken).digest("base64url")
 
 async function withServer({ serverOptions = {}, run }) {
   const { server } = createYoutubeManagerServer({
-    resolveSession: async () => ({ ownerId: "local-owner", csrfHash }),
+    resolveSession: async () => ({ ownerId: "local-owner",
+csrfHash }),
     ...serverOptions,
   })
   server.listen(0, "127.0.0.1")
@@ -43,7 +44,8 @@ test("starts OAuth only for the authenticated owner with a valid CSRF token", as
     run: async (port) => {
       const rejected = await fetch(`http://127.0.0.1:${port}/api/v1/oauth/authorize`, {
         method: "POST",
-        headers: { ...csrfHeaders(), "x-csrf-token": "wrong-token" },
+        headers: { ...csrfHeaders(),
+"x-csrf-token": "wrong-token" },
       })
       assert.equal(rejected.status, 403)
 
@@ -55,7 +57,8 @@ test("starts OAuth only for the authenticated owner with a valid CSRF token", as
       assert.deepEqual(await accepted.json(), {
         authorizationUrl: "https://accounts.google.com/o/oauth2/v2/auth?state=opaque",
       })
-      assert.deepEqual(received, { ownerId: "local-owner", dashboardOrigin: origin })
+      assert.deepEqual(received, { ownerId: "local-owner",
+dashboardOrigin: origin })
     },
   })
 })
@@ -66,7 +69,9 @@ test("lists only the authenticated owner's safe account metadata", async () => {
     serverOptions: {
       listAccounts: async (input) => {
         owner = input.ownerId
-        return [{ id: "account-1", email: "person@example.com", status: "connected" }]
+        return [{ id: "account-1",
+email: "person@example.com",
+status: "connected" }]
       },
     },
     run: async (port) => {
@@ -75,7 +80,9 @@ test("lists only the authenticated owner's safe account metadata", async () => {
       })
       assert.equal(response.status, 200)
       assert.deepEqual(await response.json(), {
-        accounts: [{ id: "account-1", email: "person@example.com", status: "connected" }],
+        accounts: [{ id: "account-1",
+email: "person@example.com",
+status: "connected" }],
       })
       assert.equal(owner, "local-owner")
     },
@@ -98,7 +105,8 @@ test("disconnects only an owner-scoped account after CSRF validation", async () 
       })
       assert.equal(response.status, 200)
       assert.deepEqual(await response.json(), { disconnected: true })
-      assert.deepEqual(received, { ownerId: "local-owner", accountId: "account-1" })
+      assert.deepEqual(received, { ownerId: "local-owner",
+accountId: "account-1" })
     },
   })
 })
@@ -109,7 +117,8 @@ test("returns OAuth callbacks only to the Dashboard origin bound to the consumed
     serverOptions: {
       completeOAuthAuthorization: async (input) => {
         received = input
-        return { accountId: "account-1", dashboardOrigin: "http://localhost:4200" }
+        return { accountId: "account-1",
+dashboardOrigin: "http://localhost:4200" }
       },
     },
     run: async (port) => {

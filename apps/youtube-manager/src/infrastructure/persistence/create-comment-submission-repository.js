@@ -10,12 +10,13 @@ export class CommentSubmissionError extends Error {
 
 function validateOwner({ ownerId }) {
   if (typeof ownerId !== "string" || ownerId.trim() === "") {
-    throw new CommentSubmissionError({ code: "UNAUTHENTICATED", message: "Authentication is required." })
+    throw new CommentSubmissionError({ code: "UNAUTHENTICATED",
+message: "Authentication is required." })
   }
 }
 
 function mapSubmission(row) {
-  if (!row) return null
+  if (!row) {return null}
   return Object.freeze({
     id: row.id,
     draftId: row.draftId,
@@ -46,14 +47,15 @@ function validateSubmissionInput({ ownerId, draftId, submissionKey }) {
 
 function findExistingSubmission({ transaction, ownerId, draftId, submissionKey }) {
   const existing = transaction.prepare(`${SUBMISSION_SELECT} WHERE submission_key = ?`).get(submissionKey)
-  if (!existing) return null
+  if (!existing) {return null}
   if (existing.ownerId !== ownerId || existing.draftId !== draftId) {
     throw new CommentSubmissionError({
       code: "IDEMPOTENCY_CONFLICT",
       message: "The confirmation key has already been used.",
     })
   }
-  return Object.freeze({ created: false, submission: mapSubmission(existing) })
+  return Object.freeze({ created: false,
+submission: mapSubmission(existing) })
 }
 
 function loadReadyDraft({ transaction, ownerId, draftId }) {
@@ -89,12 +91,21 @@ function assertRetryableSubmission({ transaction, ownerId, draftId }) {
 }
 
 function beginSubmission({ database, ownerId, draftId, submissionKey }) {
-  validateSubmissionInput({ ownerId, draftId, submissionKey })
+  validateSubmissionInput({ ownerId,
+draftId,
+submissionKey })
   return database.transaction((transaction) => {
-    const existing = findExistingSubmission({ transaction, ownerId, draftId, submissionKey })
-    if (existing) return existing
-    const draft = loadReadyDraft({ transaction, ownerId, draftId })
-    assertRetryableSubmission({ transaction, ownerId, draftId })
+    const existing = findExistingSubmission({ transaction,
+ownerId,
+draftId,
+submissionKey })
+    if (existing) {return existing}
+    const draft = loadReadyDraft({ transaction,
+ownerId,
+draftId })
+    assertRetryableSubmission({ transaction,
+ownerId,
+draftId })
     const attempt = transaction.prepare(
       "SELECT COALESCE(MAX(attempt_number), 0) + 1 AS nextAttempt FROM comment_submissions WHERE draft_id = ? AND owner_id = ?",
     ).get(draftId, ownerId)
@@ -141,7 +152,9 @@ function validateCompletion({ status, youtubeCommentId, errorCode }) {
 
 function completeSubmission({ database, ownerId, submissionId, status, youtubeCommentId = null, errorCode = null }) {
   validateOwner({ ownerId })
-  validateCompletion({ status, youtubeCommentId, errorCode })
+  validateCompletion({ status,
+youtubeCommentId,
+errorCode })
   const timestamp = new Date().toISOString()
   const result = database.prepare(
     "UPDATE comment_submissions SET status = ?, youtube_comment_id = ?, error_code = ?, completed_at = ? WHERE id = ? AND owner_id = ? AND status = 'pending'",
@@ -185,13 +198,16 @@ export function createCommentSubmissionRepository({ database }) {
     throw new TypeError("A connected SQLite database is required.")
   }
   return Object.freeze({
-    begin: (input) => beginSubmission({ database, ...input }),
-    complete: (input) => completeSubmission({ database, ...input }),
+    begin: (input) => beginSubmission({ database,
+...input }),
+    complete: (input) => completeSubmission({ database,
+...input }),
     get: ({ ownerId, submissionId }) => {
       validateOwner({ ownerId })
       return mapSubmission(database.prepare(`${SUBMISSION_SELECT} WHERE id = ? AND owner_id = ?`).get(submissionId, ownerId))
     },
-    list: (input) => listSubmissions({ database, ...input }),
+    list: (input) => listSubmissions({ database,
+...input }),
     markInterruptedPendingUnknown: () => markInterruptedPendingUnknown({ database }),
   })
 }

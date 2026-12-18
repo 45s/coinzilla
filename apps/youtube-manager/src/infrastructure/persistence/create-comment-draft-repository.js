@@ -11,7 +11,8 @@ export class CommentDraftError extends Error {
 
 function validateOwner({ ownerId }) {
   if (typeof ownerId !== "string" || ownerId.trim() === "") {
-    throw new CommentDraftError({ code: "UNAUTHENTICATED", message: "Authentication is required." })
+    throw new CommentDraftError({ code: "UNAUTHENTICATED",
+message: "Authentication is required." })
   }
 }
 
@@ -26,7 +27,7 @@ function validateBody({ body }) {
 }
 
 function mapDraft(row) {
-  if (!row) return null
+  if (!row) {return null}
   return Object.freeze({
     id: row.id,
     accountId: row.accountId,
@@ -65,7 +66,9 @@ function parseVideoId({ videoUrl }) {
 
 function createDraft({ database, ownerId, accountId, videoUrl, body }) {
   validateOwner({ ownerId })
-  requireConnectedAccount({ database, ownerId, accountId })
+  requireConnectedAccount({ database,
+ownerId,
+accountId })
   const videoId = parseVideoId({ videoUrl })
   const commentBody = validateBody({ body })
   const id = randomUUID()
@@ -89,7 +92,9 @@ function getDraft({ database, ownerId, draftId }) {
 
 function updateDraft({ database, ownerId, draftId, accountId, videoUrl, body }) {
   validateOwner({ ownerId })
-  requireConnectedAccount({ database, ownerId, accountId })
+  requireConnectedAccount({ database,
+ownerId,
+accountId })
   const videoId = parseVideoId({ videoUrl })
   const commentBody = validateBody({ body })
   const previousSubmission = database.prepare(
@@ -112,7 +117,9 @@ function updateDraft({ database, ownerId, draftId, accountId, videoUrl, body }) 
       message: "The draft was not found or can no longer be edited.",
     })
   }
-  return getDraft({ database, ownerId, draftId })
+  return getDraft({ database,
+ownerId,
+draftId })
 }
 
 function markDraftReady({ database, ownerId, draftId }) {
@@ -126,14 +133,19 @@ function markDraftReady({ database, ownerId, draftId }) {
       message: "The draft was not found or cannot be prepared.",
     })
   }
-  requireConnectedAccount({ database, ownerId, accountId: draft.accountId })
+  requireConnectedAccount({ database,
+ownerId,
+accountId: draft.accountId })
   const result = database.prepare(
     "UPDATE comment_drafts SET status = 'ready', updated_at = ? WHERE id = ? AND owner_id = ? AND status = 'draft'",
   ).run(new Date().toISOString(), draftId, ownerId)
   if (result.changes !== 1) {
-    throw new CommentDraftError({ code: "DRAFT_NOT_EDITABLE", message: "The draft could not be prepared." })
+    throw new CommentDraftError({ code: "DRAFT_NOT_EDITABLE",
+message: "The draft could not be prepared." })
   }
-  return getDraft({ database, ownerId, draftId })
+  return getDraft({ database,
+ownerId,
+draftId })
 }
 
 function cancelDraft({ database, ownerId, draftId }) {
@@ -156,7 +168,9 @@ function cancelDraft({ database, ownerId, draftId }) {
       message: "The draft was not found or cannot be cancelled.",
     })
   }
-  return getDraft({ database, ownerId, draftId })
+  return getDraft({ database,
+ownerId,
+draftId })
 }
 
 /**
@@ -169,11 +183,17 @@ export function createCommentDraftRepository({ database }) {
     throw new TypeError("A connected SQLite database is required.")
   }
   return Object.freeze({
-    create: (input) => createDraft({ database, ...input }),
-    list: (input) => listDrafts({ database, ...input }),
-    get: (input) => getDraft({ database, ...input }),
-    update: (input) => updateDraft({ database, ...input }),
-    markReady: (input) => markDraftReady({ database, ...input }),
-    cancel: (input) => cancelDraft({ database, ...input }),
+    create: (input) => createDraft({ database,
+...input }),
+    list: (input) => listDrafts({ database,
+...input }),
+    get: (input) => getDraft({ database,
+...input }),
+    update: (input) => updateDraft({ database,
+...input }),
+    markReady: (input) => markDraftReady({ database,
+...input }),
+    cancel: (input) => cancelDraft({ database,
+...input }),
   })
 }

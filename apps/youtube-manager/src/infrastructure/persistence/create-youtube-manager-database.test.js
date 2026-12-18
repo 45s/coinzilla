@@ -17,9 +17,12 @@ test("creates the versioned YouTube Manager relational schema", async () => {
       "SELECT version, name FROM schema_migrations ORDER BY version",
     ).all().map((row) => ({ ...row }))
     assert.deepEqual(migrations, [
-      { version: 1, name: "youtube-manager-initial-schema" },
-      { version: 2, name: "youtube-manager-local-session-identity" },
-      { version: 3, name: "oauth-dashboard-origin-binding" },
+      { version: 1,
+name: "youtube-manager-initial-schema" },
+      { version: 2,
+name: "youtube-manager-local-session-identity" },
+      { version: 3,
+name: "oauth-dashboard-origin-binding" },
     ],
       "A fresh database must record the initial schema and local identity/session migrations.")
   } finally {

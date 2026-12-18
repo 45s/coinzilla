@@ -3,7 +3,12 @@ import test from "node:test"
 import { createCommentSubmissionUseCases } from "./create-comment-submission-use-cases.js"
 
 function createFakes(overrides = {}) {
-  const calls = { begin: [], token: [], submit: [], complete: [], list: [], reauthorization: [] }
+  const calls = { begin: [],
+token: [],
+submit: [],
+complete: [],
+list: [],
+reauthorization: [] }
   const submissions = {
     async begin(input) {
       calls.begin.push(input)
@@ -37,8 +42,9 @@ function createFakes(overrides = {}) {
   const googleAccounts = {
     async getAccessToken(input) {
       calls.token.push(input)
-      if (overrides.tokenError) throw overrides.tokenError
-      return { accessToken: "ephemeral-access-token", expiresIn: 3600 }
+      if (overrides.tokenError) {throw overrides.tokenError}
+      return { accessToken: "ephemeral-access-token",
+expiresIn: 3600 }
     },
     async markAccountReauthorizationRequired(input) {
       calls.reauthorization.push(input)
@@ -47,13 +53,16 @@ function createFakes(overrides = {}) {
   const youtubeApi = {
     async insertTopLevelComment(input) {
       calls.submit.push(input)
-      if (overrides.apiError) throw overrides.apiError
-      return { threadId: "thread-id", commentId: "comment-id" }
+      if (overrides.apiError) {throw overrides.apiError}
+      return { threadId: "thread-id",
+commentId: "comment-id" }
     },
   }
   return {
     calls,
-    useCases: createCommentSubmissionUseCases({ submissions, googleAccounts, youtubeApi }),
+    useCases: createCommentSubmissionUseCases({ submissions,
+googleAccounts,
+youtubeApi }),
   }
 }
 
@@ -86,7 +95,8 @@ test("submits only the assigned draft account and records the confirmed result",
     youtubeCommentId: "comment-id",
     errorCode: null,
   })
-  assert.deepEqual(calls.token, [{ ownerId: "owner", accountId: "assigned-account" }])
+  assert.deepEqual(calls.token, [{ ownerId: "owner",
+accountId: "assigned-account" }])
   assert.deepEqual(calls.submit, [{
     accessToken: "ephemeral-access-token",
     videoId: "abcdefghijk",
@@ -104,7 +114,8 @@ test("does not repeat a submission when the same idempotency key already exists"
   const { calls, useCases } = createFakes({
     started: {
       created: false,
-      submission: { id: "existing", status: "unknown" },
+      submission: { id: "existing",
+status: "unknown" },
     },
   })
   const result = await useCases.confirmAndSubmit({
@@ -113,7 +124,8 @@ test("does not repeat a submission when the same idempotency key already exists"
     submissionKey: "confirmation-key-0003",
     confirmed: true,
   })
-  assert.deepEqual(result, { id: "existing", status: "unknown" })
+  assert.deepEqual(result, { id: "existing",
+status: "unknown" })
   assert.deepEqual(calls.token, [])
   assert.deepEqual(calls.submit, [])
   assert.deepEqual(calls.complete, [])
@@ -168,8 +180,10 @@ test("records authorization failures without sending a YouTube mutation", async 
 
 test("lists owner-scoped submission history", () => {
   const { calls, useCases } = createFakes()
-  useCases.listHistory({ ownerId: "owner", draftId: "draft-id" })
-  assert.deepEqual(calls.list, [{ ownerId: "owner", draftId: "draft-id" }])
+  useCases.listHistory({ ownerId: "owner",
+draftId: "draft-id" })
+  assert.deepEqual(calls.list, [{ ownerId: "owner",
+draftId: "draft-id" }])
 })
 
 test("clears account credentials after YouTube rejects the access token", async () => {

@@ -11,16 +11,22 @@ async function withDrafts(run) {
     keys: { v1: Buffer.alloc(32, 5) },
     activeKeyVersion: "v1",
   })
-  const accounts = createYoutubeAccountRepository({ database, cipher })
+  const accounts = createYoutubeAccountRepository({ database,
+cipher })
   const drafts = createCommentDraftRepository({ database })
   try {
     const accountId = await accounts.upsertAuthorizedAccount({
       ownerId: "owner-a",
-      identity: { subject: "google-subject", email: "person@example.com", displayName: "Person" },
+      identity: { subject: "google-subject",
+email: "person@example.com",
+displayName: "Person" },
       scopes: ["youtube.force-ssl"],
       refreshToken: "encrypted-refresh-token",
     })
-    await run({ database, accounts, drafts, accountId })
+    await run({ database,
+accounts,
+drafts,
+accountId })
   } finally {
     await database.close()
   }
@@ -42,7 +48,8 @@ test("creates owner-scoped drafts assigned to a connected account and stores onl
     assert.equal(draft.status, "draft")
     assert.equal(drafts.list({ ownerId: "owner-a" }).length, 1)
     assert.deepEqual(drafts.list({ ownerId: "owner-b" }), [])
-    assert.equal(drafts.get({ ownerId: "owner-b", draftId: draft.id }), null)
+    assert.equal(drafts.get({ ownerId: "owner-b",
+draftId: draft.id }), null)
   })
 })
 
@@ -73,7 +80,8 @@ test("requires an explicitly connected account and valid video URL/comment body"
         body,
       }), /comment must contain/)
     }
-    assert.equal(accounts.disconnect({ ownerId: "owner-a", accountId }), true)
+    assert.equal(accounts.disconnect({ ownerId: "owner-a",
+accountId }), true)
     assert.throws(() => drafts.create({
       ownerId: "owner-a",
       accountId,
@@ -91,7 +99,8 @@ test("prepares a draft explicitly and returns edits to draft state", async () =>
       videoUrl: VIDEO_URL,
       body: "first draft",
     })
-    assert.equal(drafts.markReady({ ownerId: "owner-a", draftId: draft.id }).status, "ready")
+    assert.equal(drafts.markReady({ ownerId: "owner-a",
+draftId: draft.id }).status, "ready")
     const edited = drafts.update({
       ownerId: "owner-a",
       draftId: draft.id,
@@ -117,7 +126,8 @@ test("prevents cancellation after any submission history exists", async () => {
       "INSERT INTO comment_submissions (id, owner_id, draft_id, account_id, submission_key, attempt_number, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     ).run("submission-1", "owner-a", draft.id, accountId, "idempotency-key-1", 1, "pending", new Date().toISOString())
     assert.throws(
-      () => drafts.cancel({ ownerId: "owner-a", draftId: draft.id }),
+      () => drafts.cancel({ ownerId: "owner-a",
+draftId: draft.id }),
       (error) => error.code === "DRAFT_HAS_SUBMISSION",
     )
   })
@@ -131,8 +141,10 @@ test("cancels drafts only for their owner and refuses edits after cancellation",
       videoUrl: VIDEO_URL,
       body: "comment",
     })
-    assert.throws(() => drafts.cancel({ ownerId: "owner-b", draftId: draft.id }), /cannot be cancelled/)
-    assert.equal(drafts.cancel({ ownerId: "owner-a", draftId: draft.id }).status, "cancelled")
+    assert.throws(() => drafts.cancel({ ownerId: "owner-b",
+draftId: draft.id }), /cannot be cancelled/)
+    assert.equal(drafts.cancel({ ownerId: "owner-a",
+draftId: draft.id }).status, "cancelled")
     assert.throws(() => drafts.update({
       ownerId: "owner-a",
       draftId: draft.id,

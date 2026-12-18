@@ -9,7 +9,7 @@ export class YouTubeManagerOAuthError extends Error {
 }
 
 async function revokeUnpersistedRefreshToken({ googleOAuth, refreshToken }) {
-  if (!refreshToken) return
+  if (!refreshToken) {return}
   try {
     await googleOAuth.revokeToken({ token: refreshToken })
   } catch {
@@ -56,7 +56,8 @@ async function completeAuthorization({
     codeVerifier: transaction.codeVerifier,
   })
   if (!Array.isArray(tokens.scope) || !tokens.scope.includes(REQUIRED_YOUTUBE_SCOPE)) {
-    await revokeUnpersistedRefreshToken({ googleOAuth, refreshToken: tokens.refreshToken })
+    await revokeUnpersistedRefreshToken({ googleOAuth,
+refreshToken: tokens.refreshToken })
     throw new YouTubeManagerOAuthError({
       code: "YOUTUBE_SCOPE_NOT_GRANTED",
       message: "The required YouTube comment permission was not granted.",
@@ -70,15 +71,18 @@ async function completeAuthorization({
       scopes: tokens.scope,
       refreshToken: tokens.refreshToken,
     })
-    return Object.freeze({ accountId, dashboardOrigin: transaction.dashboardOrigin })
+    return Object.freeze({ accountId,
+dashboardOrigin: transaction.dashboardOrigin })
   } catch (failure) {
-    await revokeUnpersistedRefreshToken({ googleOAuth, refreshToken: tokens.refreshToken })
+    await revokeUnpersistedRefreshToken({ googleOAuth,
+refreshToken: tokens.refreshToken })
     throw failure
   }
 }
 
 async function getAccessToken({ ownerId, accountId, googleOAuth, accounts }) {
-  const refreshToken = accounts.getRefreshToken({ ownerId, accountId })
+  const refreshToken = accounts.getRefreshToken({ ownerId,
+accountId })
   if (!refreshToken) {
     throw new YouTubeManagerOAuthError({
       code: "REAUTHORIZATION_REQUIRED",
@@ -90,7 +94,8 @@ async function getAccessToken({ ownerId, accountId, googleOAuth, accounts }) {
     tokens = await googleOAuth.refreshAccessToken({ refreshToken })
   } catch (failure) {
     if (failure?.code === "invalid_grant") {
-      accounts.markReauthorizationRequired({ ownerId, accountId })
+      accounts.markReauthorizationRequired({ ownerId,
+accountId })
       throw new YouTubeManagerOAuthError({
         code: "REAUTHORIZATION_REQUIRED",
         message: "This Google account must be reauthorized.",
@@ -102,7 +107,9 @@ async function getAccessToken({ ownerId, accountId, googleOAuth, accounts }) {
     })
   }
   if (tokens.refreshToken) {
-    accounts.replaceRefreshToken({ ownerId, accountId, refreshToken: tokens.refreshToken })
+    accounts.replaceRefreshToken({ ownerId,
+accountId,
+refreshToken: tokens.refreshToken })
   }
   return Object.freeze({
     accessToken: tokens.accessToken,
@@ -111,7 +118,8 @@ async function getAccessToken({ ownerId, accountId, googleOAuth, accounts }) {
 }
 
 async function disconnectAccount({ ownerId, accountId, googleOAuth, accounts }) {
-  const refreshToken = accounts.getRefreshToken({ ownerId, accountId })
+  const refreshToken = accounts.getRefreshToken({ ownerId,
+accountId })
   if (refreshToken) {
     try {
       await googleOAuth.revokeToken({ token: refreshToken })
@@ -122,7 +130,9 @@ async function disconnectAccount({ ownerId, accountId, googleOAuth, accounts }) 
       })
     }
   }
-  return accounts.disconnect({ ownerId, accountId, status: "revoked" })
+  return accounts.disconnect({ ownerId,
+accountId,
+status: "revoked" })
 }
 
 /**
@@ -148,7 +158,9 @@ export function createGoogleAccountUseCases({
           message: "Authentication is required.",
         })
       }
-      const transaction = await oauthTransactions.create({ ownerId, redirectUri, dashboardOrigin })
+      const transaction = await oauthTransactions.create({ ownerId,
+redirectUri,
+dashboardOrigin })
       return Object.freeze({
         authorizationUrl: googleOAuth.createAuthorizationUrl(transaction),
       })
@@ -165,7 +177,8 @@ export function createGoogleAccountUseCases({
     listAccounts: ({ ownerId }) => accounts.list({ ownerId }),
 
     markAccountReauthorizationRequired: ({ ownerId, accountId }) => (
-      accounts.markReauthorizationRequired({ ownerId, accountId })
+      accounts.markReauthorizationRequired({ ownerId,
+accountId })
     ),
 
     getAccessToken: ({ ownerId, accountId }) => getAccessToken({

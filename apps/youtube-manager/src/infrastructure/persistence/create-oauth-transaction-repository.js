@@ -32,14 +32,17 @@ function validateOAuthTransactionInput({ ownerId, redirectUri, dashboardOrigin }
 }
 
 async function createOAuthTransaction({ database, cipher, ownerId, redirectUri, dashboardOrigin }) {
-  validateOAuthTransactionInput({ ownerId, redirectUri, dashboardOrigin })
+  validateOAuthTransactionInput({ ownerId,
+redirectUri,
+dashboardOrigin })
   await deleteExpiredOAuthTransactions({ database })
   const state = randomBytes(32).toString("base64url")
   const verifier = randomBytes(32).toString("base64url")
   const stateHash = hash(state)
   const envelope = cipher.encrypt({
     plaintext: verifier,
-    associatedData: associatedData({ stateHash, ownerId }),
+    associatedData: associatedData({ stateHash,
+ownerId }),
   })
   const createdAt = nowIso()
   const expiresAt = new Date(Date.now() + TRANSACTION_LIFETIME_MS).toISOString()
@@ -57,25 +60,27 @@ async function createOAuthTransaction({ database, cipher, ownerId, redirectUri, 
     createdAt,
     dashboardOrigin,
   )
-  return Object.freeze({ state, codeChallenge: hash(verifier) })
+  return Object.freeze({ state,
+codeChallenge: hash(verifier) })
 }
 
 function consumeOAuthTransaction({ database, cipher, state }) {
-  if (typeof state !== "string" || state.length < 32 || state.length > 256) return null
+  if (typeof state !== "string" || state.length < 32 || state.length > 256) {return null}
   const stateHash = hash(state)
   const consumedAt = nowIso()
   return database.transaction((transaction) => {
     const row = transaction.prepare(
       "SELECT owner_id AS ownerId, redirect_uri AS redirectUri, pkce_verifier_ciphertext AS ciphertext, pkce_verifier_nonce AS nonce, pkce_verifier_tag AS tag, encryption_key_version AS keyVersion, expires_at AS expiresAt, consumed_at AS consumedAt, dashboard_origin AS dashboardOrigin FROM oauth_transactions WHERE state_hash = ?",
     ).get(stateHash)
-    if (!row || row.consumedAt !== null || row.expiresAt <= consumedAt) return null
+    if (!row || row.consumedAt !== null || row.expiresAt <= consumedAt) {return null}
     const updated = transaction.prepare(
       "UPDATE oauth_transactions SET consumed_at = ? WHERE state_hash = ? AND consumed_at IS NULL AND expires_at > ?",
     ).run(consumedAt, stateHash, consumedAt)
-    if (updated.changes !== 1) return null
+    if (updated.changes !== 1) {return null}
     const codeVerifier = cipher.decrypt({
       envelope: row,
-      associatedData: associatedData({ stateHash, ownerId: row.ownerId }),
+      associatedData: associatedData({ stateHash,
+ownerId: row.ownerId }),
     })
     return Object.freeze({
       ownerId: row.ownerId,
@@ -97,7 +102,8 @@ function rotatePendingVerifiers({ database, cipher }) {
     )
     let rotated = 0
     for (const row of rows) {
-      const context = { stateHash: row.stateHash, ownerId: row.ownerId }
+      const context = { stateHash: row.stateHash,
+ownerId: row.ownerId }
       const verifier = cipher.decrypt({
         envelope: row,
         associatedData: associatedData(context),
@@ -143,9 +149,14 @@ export function createOAuthTransactionRepository({ database, cipher }) {
     throw new TypeError("A configured credential cipher is required.")
   }
   return Object.freeze({
-    create: (input) => createOAuthTransaction({ database, cipher, ...input }),
-    consume: (input) => consumeOAuthTransaction({ database, cipher, ...input }),
-    rotatePendingVerifiers: () => rotatePendingVerifiers({ database, cipher }),
+    create: (input) => createOAuthTransaction({ database,
+cipher,
+...input }),
+    consume: (input) => consumeOAuthTransaction({ database,
+cipher,
+...input }),
+    rotatePendingVerifiers: () => rotatePendingVerifiers({ database,
+cipher }),
     deleteExpired: () => deleteExpiredOAuthTransactions({ database }),
   })
 }

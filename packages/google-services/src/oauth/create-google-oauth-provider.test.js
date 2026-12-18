@@ -18,7 +18,8 @@ test("creates an offline authorization URL using caller-owned scopes, state and 
   const provider = createProvider(async () => {
     throw new Error("Authorization URL creation must not perform network I/O.")
   })
-  const url = new URL(provider.createAuthorizationUrl({ state: "opaque-state-0123456789012345", codeChallenge: "A".repeat(43) }))
+  const url = new URL(provider.createAuthorizationUrl({ state: "opaque-state-0123456789012345",
+codeChallenge: "A".repeat(43) }))
   assert.equal(url.origin, "https://accounts.google.com", "Authorization must use Google's official OAuth endpoint.")
   assert.equal(url.searchParams.get("client_id"), "client-id", "The configured client ID must be sent.")
   assert.equal(url.searchParams.get("redirect_uri"), "http://localhost:4300/oauth/callback", "The exact redirect URI must be retained.")
@@ -26,9 +27,12 @@ test("creates an offline authorization URL using caller-owned scopes, state and 
   assert.equal(url.searchParams.get("state"), "opaque-state-0123456789012345", "The caller's one-time state must be returned unchanged.")
   assert.equal(url.searchParams.get("code_challenge_method"), "S256", "PKCE must use the S256 challenge method.")
   assert.deepEqual(url.searchParams.get("scope").split(" "), scopes, "The package must request only caller-selected scopes.")
-  assert.throws(() => provider.createAuthorizationUrl({ state: "", codeChallenge: "A".repeat(43) }), /state/, "An empty OAuth state must be rejected.")
-  assert.throws(() => provider.createAuthorizationUrl({ state: "short", codeChallenge: "A".repeat(43) }), /16–256/, "Short OAuth state must be rejected.")
-  assert.throws(() => provider.createAuthorizationUrl({ state: "valid-state-0123456789012345", codeChallenge: "" }), /challenge/, "An empty PKCE challenge must be rejected.")
+  assert.throws(() => provider.createAuthorizationUrl({ state: "",
+codeChallenge: "A".repeat(43) }), /state/, "An empty OAuth state must be rejected.")
+  assert.throws(() => provider.createAuthorizationUrl({ state: "short",
+codeChallenge: "A".repeat(43) }), /16–256/, "Short OAuth state must be rejected.")
+  assert.throws(() => provider.createAuthorizationUrl({ state: "valid-state-0123456789012345",
+codeChallenge: "" }), /challenge/, "An empty PKCE challenge must be rejected.")
 })
 
 test("exchanges authorization codes with PKCE and normalizes token responses", async () => {
@@ -43,7 +47,8 @@ test("exchanges authorization codes with PKCE and normalizes token responses", a
       token_type: "Bearer",
     }), { status: 200 })
   })
-  const tokens = await provider.exchangeAuthorizationCode({ code: "authorization-code", codeVerifier: "a".repeat(43) })
+  const tokens = await provider.exchangeAuthorizationCode({ code: "authorization-code",
+codeVerifier: "a".repeat(43) })
   const body = new URLSearchParams(await request.clone().text())
   assert.equal(request.url, "https://oauth2.googleapis.com/token", "Authorization codes must be exchanged at Google's token endpoint.")
   assert.equal(body.get("code_verifier"), "a".repeat(43), "The original PKCE verifier must accompany the code.")
@@ -51,10 +56,14 @@ test("exchanges authorization codes with PKCE and normalizes token responses", a
   assert.equal(tokens.accessToken, "access-token", "The provider must normalize the access token.")
   assert.equal(tokens.refreshToken, "refresh-token", "The provider must return the refresh token to its trusted caller.")
   assert.equal(tokens.expiresIn, 3600, "The provider must preserve the token lifetime.")
-  await assert.rejects(provider.exchangeAuthorizationCode({ code: "", codeVerifier: "a".repeat(43) }), /Authorization code/, "An empty authorization code must be rejected.")
-  await assert.rejects(provider.exchangeAuthorizationCode({ code: "code", codeVerifier: "" }), /PKCE verifier/, "An empty PKCE verifier must be rejected.")
-  await assert.rejects(provider.exchangeAuthorizationCode({ code: "code", codeVerifier: "short" }), /43–128/, "Short PKCE verifiers must be rejected.")
-  await assert.rejects(provider.exchangeAuthorizationCode({ code: "x".repeat(4_097), codeVerifier: "a".repeat(43) }), /4096/, "Oversized authorization codes must be rejected.")
+  await assert.rejects(provider.exchangeAuthorizationCode({ code: "",
+codeVerifier: "a".repeat(43) }), /Authorization code/, "An empty authorization code must be rejected.")
+  await assert.rejects(provider.exchangeAuthorizationCode({ code: "code",
+codeVerifier: "" }), /PKCE verifier/, "An empty PKCE verifier must be rejected.")
+  await assert.rejects(provider.exchangeAuthorizationCode({ code: "code",
+codeVerifier: "short" }), /43–128/, "Short PKCE verifiers must be rejected.")
+  await assert.rejects(provider.exchangeAuthorizationCode({ code: "x".repeat(4_097),
+codeVerifier: "a".repeat(43) }), /4096/, "Oversized authorization codes must be rejected.")
 })
 
 test("uses the requested scopes when an authorization response omits an unchanged scope value", async () => {
@@ -63,7 +72,8 @@ test("uses the requested scopes when an authorization response omits an unchange
     refresh_token: "refresh-token",
     expires_in: 3600,
   }), { status: 200 }))
-  const tokens = await provider.exchangeAuthorizationCode({ code: "code", codeVerifier: "a".repeat(43) })
+  const tokens = await provider.exchangeAuthorizationCode({ code: "code",
+codeVerifier: "a".repeat(43) })
   assert.deepEqual(tokens.scope, scopes, "OAuth 2.0 permits omitting scope when the granted scope is identical to the requested scope.")
 })
 
@@ -88,7 +98,9 @@ test("loads OpenID identity and revokes credentials without placing tokens in UR
   const provider = createProvider(async (request) => {
     calls.push(request)
     if (request.url.endsWith("/userinfo")) {
-      return new Response(JSON.stringify({ sub: "google-subject", email: "user@example.com", email_verified: true }), { status: 200 })
+      return new Response(JSON.stringify({ sub: "google-subject",
+email: "user@example.com",
+email_verified: true }), { status: 200 })
     }
     return new Response(null, { status: 200 })
   })
@@ -104,15 +116,26 @@ test("loads OpenID identity and revokes credentials without placing tokens in UR
 })
 
 test("rejects invalid configuration and scope lists", () => {
-  const base = { clientId: "client-id", clientSecret: "client-secret", redirectUri: "https://example.com/callback", scopes }
-  assert.throws(() => createGoogleOAuthProvider({ ...base, clientId: "" }), /client ID/, "A missing client ID must be rejected.")
-  assert.throws(() => createGoogleOAuthProvider({ ...base, clientSecret: "" }), /client secret/, "A missing client secret must be rejected.")
-  assert.throws(() => createGoogleOAuthProvider({ ...base, redirectUri: "" }), /redirect URI/, "A missing redirect URI must be rejected.")
-  assert.throws(() => createGoogleOAuthProvider({ ...base, scopes: [] }), /scopes/, "An empty scope list must be rejected.")
-  assert.throws(() => createGoogleOAuthProvider({ ...base, scopes: ["scope", "scope"] }), /scopes/, "Duplicate scopes must be rejected.")
-  assert.throws(() => createGoogleOAuthProvider({ ...base, scopes: [" "] }), /scopes/, "Blank scopes must be rejected.")
-  assert.throws(() => createGoogleOAuthProvider({ ...base, scopes: ["scope with spaces"] }), /scopes/, "Scopes containing whitespace must be rejected.")
-  assert.throws(() => createGoogleOAuthProvider({ ...base, fetchImpl: {} }), /fetchImpl/, "A non-function fetch adapter must be rejected.")
+  const base = { clientId: "client-id",
+clientSecret: "client-secret",
+redirectUri: "https://example.com/callback",
+scopes }
+  assert.throws(() => createGoogleOAuthProvider({ ...base,
+clientId: "" }), /client ID/, "A missing client ID must be rejected.")
+  assert.throws(() => createGoogleOAuthProvider({ ...base,
+clientSecret: "" }), /client secret/, "A missing client secret must be rejected.")
+  assert.throws(() => createGoogleOAuthProvider({ ...base,
+redirectUri: "" }), /redirect URI/, "A missing redirect URI must be rejected.")
+  assert.throws(() => createGoogleOAuthProvider({ ...base,
+scopes: [] }), /scopes/, "An empty scope list must be rejected.")
+  assert.throws(() => createGoogleOAuthProvider({ ...base,
+scopes: ["scope", "scope"] }), /scopes/, "Duplicate scopes must be rejected.")
+  assert.throws(() => createGoogleOAuthProvider({ ...base,
+scopes: [" "] }), /scopes/, "Blank scopes must be rejected.")
+  assert.throws(() => createGoogleOAuthProvider({ ...base,
+scopes: ["scope with spaces"] }), /scopes/, "Scopes containing whitespace must be rejected.")
+  assert.throws(() => createGoogleOAuthProvider({ ...base,
+fetchImpl: {} }), /fetchImpl/, "A non-function fetch adapter must be rejected.")
 })
 
 test("redacts provider failures and classifies token exchange transport and response failures", async () => {
@@ -144,8 +167,11 @@ test("redacts provider failures and classifies token exchange transport and resp
 })
 
 test("validates non-array scopes and malformed successful token payloads", async () => {
-  const base = { clientId: "client-id", clientSecret: "client-secret", redirectUri: "https://example.com/callback" }
-  assert.throws(() => createGoogleOAuthProvider({ ...base, scopes: "scope" }), /scopes/, "A non-array scope value must be rejected.")
+  const base = { clientId: "client-id",
+clientSecret: "client-secret",
+redirectUri: "https://example.com/callback" }
+  assert.throws(() => createGoogleOAuthProvider({ ...base,
+scopes: "scope" }), /scopes/, "A non-array scope value must be rejected.")
   const nullPayload = createProvider(async () => new Response("null", { status: 200 }))
   await assert.rejects(nullPayload.refreshAccessToken({ refreshToken: "token" }), (error) => (
     error instanceof GoogleOAuthError && error.code === "invalid_google_response"

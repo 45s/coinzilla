@@ -10,7 +10,8 @@ const csrfHash = createHash("sha256").update(csrfToken).digest("base64url")
 
 async function withServer({ serverOptions = {}, run }) {
   const { server } = createYoutubeManagerServer({
-    resolveSession: async () => ({ ownerId: "local-owner", csrfHash }),
+    resolveSession: async () => ({ ownerId: "local-owner",
+csrfHash }),
     ...serverOptions,
   })
   server.listen(0, "127.0.0.1")
@@ -39,11 +40,14 @@ test("creates and lists owner-scoped drafts through the authenticated API", asyn
     serverOptions: {
       createDraft: async (input) => {
         created = input
-        return { id: "draft-1", ...input, status: "draft" }
+        return { id: "draft-1",
+...input,
+status: "draft" }
       },
       listDrafts: async ({ ownerId }) => {
         listedOwner = ownerId
-        return [{ id: "draft-1", status: "draft" }]
+        return [{ id: "draft-1",
+status: "draft" }]
       },
     },
     run: async (port) => {
@@ -69,7 +73,8 @@ test("creates and lists owner-scoped drafts through the authenticated API", asyn
         headers: { origin },
       })
       assert.equal(list.status, 200)
-      assert.deepEqual(await list.json(), { drafts: [{ id: "draft-1", status: "draft" }] })
+      assert.deepEqual(await list.json(), { drafts: [{ id: "draft-1",
+status: "draft" }] })
       assert.equal(listedOwner, "local-owner")
     },
   })
@@ -81,13 +86,15 @@ test("rejects draft mutations without CSRF and prepares drafts through one expli
     serverOptions: {
       markDraftReady: async (input) => {
         prepared = input
-        return { id: input.draftId, status: "ready" }
+        return { id: input.draftId,
+status: "ready" }
       },
     },
     run: async (port) => {
       const rejected = await fetch(`http://127.0.0.1:${port}/api/v1/drafts/draft-1/ready`, {
         method: "POST",
-        headers: { origin, "sec-fetch-site": "same-site" },
+        headers: { origin,
+"sec-fetch-site": "same-site" },
       })
       assert.equal(rejected.status, 403)
 
@@ -96,8 +103,10 @@ test("rejects draft mutations without CSRF and prepares drafts through one expli
         headers: mutationHeaders(),
       })
       assert.equal(accepted.status, 200)
-      assert.deepEqual(await accepted.json(), { draft: { id: "draft-1", status: "ready" } })
-      assert.deepEqual(prepared, { ownerId: "local-owner", draftId: "draft-1" })
+      assert.deepEqual(await accepted.json(), { draft: { id: "draft-1",
+status: "ready" } })
+      assert.deepEqual(prepared, { ownerId: "local-owner",
+draftId: "draft-1" })
     },
   })
 })
@@ -109,11 +118,13 @@ test("updates and cancels only the selected owner's individual draft", async () 
     serverOptions: {
       updateDraft: async (input) => {
         updated = input
-        return { id: input.draftId, status: "draft" }
+        return { id: input.draftId,
+status: "draft" }
       },
       cancelDraft: async (input) => {
         cancelled = input
-        return { id: input.draftId, status: "cancelled" }
+        return { id: input.draftId,
+status: "cancelled" }
       },
     },
     run: async (port) => {
@@ -140,7 +151,8 @@ test("updates and cancels only the selected owner's individual draft", async () 
         headers: mutationHeaders(),
       })
       assert.equal(cancel.status, 200)
-      assert.deepEqual(cancelled, { ownerId: "local-owner", draftId: "draft-2" })
+      assert.deepEqual(cancelled, { ownerId: "local-owner",
+draftId: "draft-2" })
     },
   })
 })
@@ -152,29 +164,37 @@ test("submits only one explicitly confirmed draft and exposes durable history", 
     serverOptions: {
       submitComment: async (input) => {
         submission = input
-        return { id: "submission-1", status: "succeeded", youtubeCommentId: "comment-1" }
+        return { id: "submission-1",
+status: "succeeded",
+youtubeCommentId: "comment-1" }
       },
       listSubmissionHistory: async ({ ownerId, draftId }) => {
-        historyOwner = { ownerId, draftId }
-        return [{ id: "submission-1", status: "succeeded" }]
+        historyOwner = { ownerId,
+draftId }
+        return [{ id: "submission-1",
+status: "succeeded" }]
       },
     },
     run: async (port) => {
       const rejected = await fetch(`http://127.0.0.1:${port}/api/v1/drafts/draft-3/submit`, {
         method: "POST",
         headers: mutationHeaders(),
-        body: JSON.stringify({ confirmed: false, submissionKey: "submission-key-0001" }),
+        body: JSON.stringify({ confirmed: false,
+submissionKey: "submission-key-0001" }),
       })
       assert.equal(rejected.status, 400)
 
       const accepted = await fetch(`http://127.0.0.1:${port}/api/v1/drafts/draft-3/submit`, {
         method: "POST",
         headers: mutationHeaders(),
-        body: JSON.stringify({ confirmed: true, submissionKey: "submission-key-0001" }),
+        body: JSON.stringify({ confirmed: true,
+submissionKey: "submission-key-0001" }),
       })
       assert.equal(accepted.status, 200)
       assert.deepEqual(await accepted.json(), {
-        submission: { id: "submission-1", status: "succeeded", youtubeCommentId: "comment-1" },
+        submission: { id: "submission-1",
+status: "succeeded",
+youtubeCommentId: "comment-1" },
       })
       assert.deepEqual(submission, {
         ownerId: "local-owner",
@@ -187,8 +207,10 @@ test("submits only one explicitly confirmed draft and exposes durable history", 
         headers: { origin },
       })
       assert.equal(history.status, 200)
-      assert.deepEqual(await history.json(), { submissions: [{ id: "submission-1", status: "succeeded" }] })
-      assert.deepEqual(historyOwner, { ownerId: "local-owner", draftId: "draft-3" })
+      assert.deepEqual(await history.json(), { submissions: [{ id: "submission-1",
+status: "succeeded" }] })
+      assert.deepEqual(historyOwner, { ownerId: "local-owner",
+draftId: "draft-3" })
     },
   })
 })

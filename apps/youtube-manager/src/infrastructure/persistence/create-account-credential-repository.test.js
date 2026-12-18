@@ -29,14 +29,17 @@ function createCipher(activeKeyVersion = "v1") {
 test("stores refresh tokens only as authenticated envelopes bound to owner and account", async () => {
   await withAccount({
     run: async (database) => {
-      const repository = createAccountCredentialRepository({ database, cipher: createCipher() })
+      const repository = createAccountCredentialRepository({ database,
+cipher: createCipher() })
       assert.equal(repository.saveRefreshToken({
         ownerId: "local-owner",
         accountId: "account-1",
         refreshToken: "google-refresh-token-secret",
       }), true)
-      assert.equal(repository.readRefreshToken({ ownerId: "local-owner", accountId: "account-1" }), "google-refresh-token-secret")
-      assert.equal(repository.readRefreshToken({ ownerId: "other-owner", accountId: "account-1" }), null)
+      assert.equal(repository.readRefreshToken({ ownerId: "local-owner",
+accountId: "account-1" }), "google-refresh-token-secret")
+      assert.equal(repository.readRefreshToken({ ownerId: "other-owner",
+accountId: "account-1" }), null)
 
       const stored = database.prepare(
         "SELECT refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version FROM youtube_accounts WHERE id = ?",
@@ -56,7 +59,8 @@ test("stores refresh tokens only as authenticated envelopes bound to owner and a
 test("rotates old credential envelopes to the active key without changing plaintext", async () => {
   await withAccount({
     run: async (database) => {
-      const oldRepository = createAccountCredentialRepository({ database, cipher: createCipher("v1") })
+      const oldRepository = createAccountCredentialRepository({ database,
+cipher: createCipher("v1") })
       oldRepository.saveRefreshToken({
         ownerId: "local-owner",
         accountId: "account-1",
@@ -66,9 +70,11 @@ test("rotates old credential envelopes to the active key without changing plaint
         "SELECT refresh_token_ciphertext FROM youtube_accounts WHERE id = ?",
       ).get("account-1").refresh_token_ciphertext
 
-      const newRepository = createAccountCredentialRepository({ database, cipher: createCipher("v2") })
+      const newRepository = createAccountCredentialRepository({ database,
+cipher: createCipher("v2") })
       assert.equal(await newRepository.rotateRefreshTokens(), 1)
-      assert.equal(newRepository.readRefreshToken({ ownerId: "local-owner", accountId: "account-1" }), "preserve-this-refresh-token")
+      assert.equal(newRepository.readRefreshToken({ ownerId: "local-owner",
+accountId: "account-1" }), "preserve-this-refresh-token")
       const after = database.prepare(
         "SELECT refresh_token_ciphertext, encryption_key_version FROM youtube_accounts WHERE id = ?",
       ).get("account-1")
@@ -82,7 +88,8 @@ test("rotates old credential envelopes to the active key without changing plaint
 test("clears every encrypted field when a credential is revoked or disconnected", async () => {
   await withAccount({
     run: async (database) => {
-      const repository = createAccountCredentialRepository({ database, cipher: createCipher() })
+      const repository = createAccountCredentialRepository({ database,
+cipher: createCipher() })
       repository.saveRefreshToken({
         ownerId: "local-owner",
         accountId: "account-1",
@@ -101,7 +108,8 @@ test("clears every encrypted field when a credential is revoked or disconnected"
       assert.equal(account.refresh_token_nonce, null)
       assert.equal(account.refresh_token_tag, null)
       assert.equal(account.encryption_key_version, null)
-      assert.equal(repository.readRefreshToken({ ownerId: "local-owner", accountId: "account-1" }), null)
+      assert.equal(repository.readRefreshToken({ ownerId: "local-owner",
+accountId: "account-1" }), null)
     },
   })
 })
@@ -109,13 +117,18 @@ test("clears every encrypted field when a credential is revoked or disconnected"
 test("rejects invalid credential ownership and removal states", async () => {
   await withAccount({
     run: async (database) => {
-      const repository = createAccountCredentialRepository({ database, cipher: createCipher() })
+      const repository = createAccountCredentialRepository({ database,
+cipher: createCipher() })
       assert.throws(
-        () => repository.saveRefreshToken({ ownerId: "", accountId: "account-1", refreshToken: "token" }),
+        () => repository.saveRefreshToken({ ownerId: "",
+accountId: "account-1",
+refreshToken: "token" }),
         /ownership context/,
       )
       assert.throws(
-        () => repository.clearRefreshToken({ ownerId: "local-owner", accountId: "account-1", status: "connected" }),
+        () => repository.clearRefreshToken({ ownerId: "local-owner",
+accountId: "account-1",
+status: "connected" }),
         /Credential removal/,
       )
       assert.equal(repository.saveRefreshToken({

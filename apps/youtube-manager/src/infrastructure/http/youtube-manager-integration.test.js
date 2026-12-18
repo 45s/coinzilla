@@ -42,13 +42,16 @@ async function createPersistence() {
     keys: { v1: Buffer.alloc(32, 7) },
     activeKeyVersion: "v1",
   })
-  const sessions = createLocalSessionRepository({ database, pairingCode: PAIRING_CODE })
+  const sessions = createLocalSessionRepository({ database,
+pairingCode: PAIRING_CODE })
   await sessions.initialize()
   const persistence = {
     database,
     sessions,
-    oauthTransactions: createOAuthTransactionRepository({ database, cipher }),
-    accounts: createYoutubeAccountRepository({ database, cipher }),
+    oauthTransactions: createOAuthTransactionRepository({ database,
+cipher }),
+    accounts: createYoutubeAccountRepository({ database,
+cipher }),
     drafts: createCommentDraftRepository({ database }),
     submissions: createCommentSubmissionRepository({ database }),
   }
@@ -154,15 +157,18 @@ function createHttpServer({ persistence, application }) {
 
 async function createFixture() {
   const persistence = await createPersistence()
-  const application = { googleAccounts: null, submissionUseCases: null }
+  const application = { googleAccounts: null,
+submissionUseCases: null }
   const mutationCount = { value: 0 }
   const revokedToken = { value: null }
-  const { server } = createHttpServer({ persistence, application })
+  const { server } = createHttpServer({ persistence,
+application })
   server.listen(0, "127.0.0.1")
   await once(server, "listening")
-  const port = server.address().port
+  const {port} = server.address()
   const redirectUri = `http://127.0.0.1:${port}/api/v1/oauth/callback`
-  const googleOAuth = createGoogleOAuthMock({ redirectUri, revokedToken })
+  const googleOAuth = createGoogleOAuthMock({ redirectUri,
+revokedToken })
   application.googleAccounts = createGoogleAccountUseCases({
     oauthTransactions: persistence.oauthTransactions,
     googleOAuth,
@@ -208,7 +214,8 @@ async function pairDashboard({ baseUrl }) {
   const paired = cookiePair({ response })
   assert.equal((await response.json()).authenticated, true, "Successful pairing must authenticate the browser.")
   const session = await fetch(`${baseUrl}/session`, {
-    headers: { origin: DASHBOARD_ORIGIN, cookie: paired.cookie },
+    headers: { origin: DASHBOARD_ORIGIN,
+cookie: paired.cookie },
   })
   assert.equal(session.status, 200, "The paired session must authenticate subsequent requests.")
   return paired
@@ -236,7 +243,8 @@ async function linkGoogleAccount({ baseUrl, paired, redirectUri }) {
     "A successful account link must return to the paired Dashboard.",
   )
   const accountResponse = await fetch(`${baseUrl}/accounts`, {
-    headers: { origin: DASHBOARD_ORIGIN, cookie: paired.cookie },
+    headers: { origin: DASHBOARD_ORIGIN,
+cookie: paired.cookie },
   })
   assert.equal(accountResponse.status, 200, "The paired owner must be able to list linked accounts.")
   const accountBody = await accountResponse.json()
@@ -261,7 +269,7 @@ async function createReadyDraft({ baseUrl, paired, account }) {
     }),
   })
   assert.equal(created.status, 201, "The owner must be able to create an assigned draft.")
-  const draft = (await created.json()).draft
+  const {draft} = await created.json()
   assert.equal(draft.status, "draft", "A new comment must remain an unpublished draft.")
   const prepared = await fetch(`${baseUrl}/drafts/${draft.id}/ready`, {
     method: "POST",
@@ -275,7 +283,8 @@ async function createReadyDraft({ baseUrl, paired, account }) {
 
 async function submitOnceAndReplay({ baseUrl, paired, draft, mutationCount }) {
   const submissionUrl = `${baseUrl}/drafts/${draft.id}/submit`
-  const body = JSON.stringify({ confirmed: true, submissionKey: "integration-confirmation-0001" })
+  const body = JSON.stringify({ confirmed: true,
+submissionKey: "integration-confirmation-0001" })
   const first = await fetch(submissionUrl, {
     method: "POST",
     headers: mutationHeaders(paired),
@@ -296,7 +305,8 @@ async function submitOnceAndReplay({ baseUrl, paired, draft, mutationCount }) {
 
 async function verifyHistoryAndDisconnect({ fixture, paired, account, draft }) {
   const history = await fetch(`${fixture.baseUrl}/submissions?draftId=${draft.id}`, {
-    headers: { origin: DASHBOARD_ORIGIN, cookie: paired.cookie },
+    headers: { origin: DASHBOARD_ORIGIN,
+cookie: paired.cookie },
   })
   const historyBody = await history.json()
   assert.equal(history.status, 200, "The owner must be able to read submission history.")
@@ -309,14 +319,16 @@ async function verifyHistoryAndDisconnect({ fixture, paired, account, draft }) {
   assert.equal(disconnect.status, 200, "The owner must be able to revoke and disconnect an account.")
   assert.equal(fixture.revokedToken.value, "google-refresh-token-secret", "Google revocation must receive the stored refresh token.")
   const afterDisconnect = await (await fetch(`${fixture.baseUrl}/accounts`, {
-    headers: { origin: DASHBOARD_ORIGIN, cookie: paired.cookie },
+    headers: { origin: DASHBOARD_ORIGIN,
+cookie: paired.cookie },
   })).json()
   assert.equal(afterDisconnect.accounts[0].status, "revoked", "A revoked account must not remain connected.")
   const ownerId = fixture.database.prepare(
     "SELECT owner_id FROM youtube_manager_identity WHERE singleton = 1",
   ).get().owner_id
   assert.equal(
-    fixture.accounts.getRefreshToken({ ownerId, accountId: account.id }),
+    fixture.accounts.getRefreshToken({ ownerId,
+accountId: account.id }),
     null,
     "A disconnected account must no longer retain a local refresh token.",
   )
@@ -336,14 +348,19 @@ test("pairs, links, drafts, submits once, records history and revokes credential
       paired,
       redirectUri: fixture.redirectUri,
     })
-    const draft = await createReadyDraft({ baseUrl: fixture.baseUrl, paired, account })
+    const draft = await createReadyDraft({ baseUrl: fixture.baseUrl,
+paired,
+account })
     await submitOnceAndReplay({
       baseUrl: fixture.baseUrl,
       paired,
       draft,
       mutationCount: fixture.mutationCount,
     })
-    await verifyHistoryAndDisconnect({ fixture, paired, account, draft })
+    await verifyHistoryAndDisconnect({ fixture,
+paired,
+account,
+draft })
   } finally {
     await closeFixture({ fixture })
   }

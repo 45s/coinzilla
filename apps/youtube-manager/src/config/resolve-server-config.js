@@ -94,7 +94,8 @@ function parseCredentialKeys({ rawKeys }) {
     throw new TypeError("YOUTUBE_MANAGER_CREDENTIAL_KEYS must be a non-empty JSON object.")
   }
   for (const [version, value] of Object.entries(keys)) {
-    if (!isCredentialKeyValid({ version, value })) {
+    if (!isCredentialKeyValid({ version,
+value })) {
       throw new TypeError("Every credential key must have a valid version and a 32-byte base64url value.")
     }
   }
@@ -104,7 +105,7 @@ function parseCredentialKeys({ rawKeys }) {
 function resolveCredentialKeyRing(env) {
   const rawKeys = env.YOUTUBE_MANAGER_CREDENTIAL_KEYS
   const activeKeyVersion = env.YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION
-  if (rawKeys === undefined && activeKeyVersion === undefined) return null
+  if (rawKeys === undefined && activeKeyVersion === undefined) {return null}
   if (typeof rawKeys !== "string" || typeof activeKeyVersion !== "string" || activeKeyVersion.trim() === "") {
     throw new TypeError("Credential key ring and active key version must be configured together.")
   }
@@ -140,7 +141,7 @@ function resolveGoogleOAuthConfig({ env, port, credentialKeyRing }) {
   const clientSecret = env.YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET
   const configuredRedirectUri = env.YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI
   const configured = [clientId, clientSecret, configuredRedirectUri].some((value) => value !== undefined)
-  if (!configured) return null
+  if (!configured) {return null}
   const validCredentials = typeof clientId === "string" && clientId.trim() !== ""
     && typeof clientSecret === "string" && clientSecret.trim() !== ""
     && (configuredRedirectUri === undefined || typeof configuredRedirectUri === "string")
@@ -150,10 +151,13 @@ function resolveGoogleOAuthConfig({ env, port, credentialKeyRing }) {
   if (!credentialKeyRing) {
     throw new TypeError("Google OAuth requires a deployment-managed credential encryption key ring.")
   }
-  if (port === 0) throw new TypeError("Google OAuth requires a fixed listener port.")
+  if (port === 0) {throw new TypeError("Google OAuth requires a fixed listener port.")}
   const candidate = configuredRedirectUri ?? `http://127.0.0.1:${port}/api/v1/oauth/callback`
-  const redirectUri = validateGoogleRedirectUri({ redirectUri: candidate, port })
-  return Object.freeze({ clientId, clientSecret, redirectUri })
+  const redirectUri = validateGoogleRedirectUri({ redirectUri: candidate,
+port })
+  return Object.freeze({ clientId,
+clientSecret,
+redirectUri })
 }
 
 function isValidDashboardOrigin({ origin }) {
@@ -207,6 +211,8 @@ export function resolveServerConfig({ env = {} } = {}) {
     dashboardOrigins: resolveDashboardOrigins(env),
     credentialKeyRing,
     ...backupConfig,
-    googleOAuth: resolveGoogleOAuthConfig({ env, port, credentialKeyRing }),
+    googleOAuth: resolveGoogleOAuthConfig({ env,
+port,
+credentialKeyRing }),
   })
 }

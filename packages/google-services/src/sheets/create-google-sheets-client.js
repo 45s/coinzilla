@@ -58,16 +58,22 @@ function validateResponse({ payload, response, isMutation }) {
 
 async function requestGoogleSheets({ fetchImpl, input }) {
   const { accessToken, spreadsheetId, range, method, action, values, query } = input
-  requireString({ value: accessToken, name: "Google access token" })
-  requireString({ value: spreadsheetId, name: "Google spreadsheet ID" })
-  requireString({ value: range, name: "Google Sheets A1 range" })
+  requireString({ value: accessToken,
+name: "Google access token" })
+  requireString({ value: spreadsheetId,
+name: "Google spreadsheet ID" })
+  requireString({ value: range,
+name: "Google Sheets A1 range" })
   const isMutation = method !== "GET"
   if (isMutation) {
     validateValues({ values })
   }
   let response
   try {
-    const request = new Request(createValuesUrl({ spreadsheetId, range, action, query }), {
+    const request = new Request(createValuesUrl({ spreadsheetId,
+range,
+action,
+query }), {
       method,
       headers: {
         authorization: `Bearer ${accessToken}`,
@@ -93,7 +99,9 @@ async function requestGoogleSheets({ fetchImpl, input }) {
       outcome: isMutation ? "unknown" : "failed",
     })
   }
-  return validateResponse({ payload, response, isMutation })
+  return validateResponse({ payload,
+response,
+isMutation })
 }
 
 function normalizeRead({ payload, range }) {
@@ -106,7 +114,8 @@ function normalizeRead({ payload, range }) {
 
 function normalizeMutation({ payload }) {
   if (typeof payload.updatedRange !== "string") {
-    throw new GoogleSheetsApiError({ code: "google_sheets_response_invalid", outcome: "unknown" })
+    throw new GoogleSheetsApiError({ code: "google_sheets_response_invalid",
+outcome: "unknown" })
   }
   return Object.freeze({
     updatedRange: payload.updatedRange,
@@ -117,9 +126,10 @@ function normalizeMutation({ payload }) {
 }
 
 function normalizeAppend({ payload }) {
-  const updates = payload.updates
+  const {updates} = payload
   if (!updates || typeof updates.updatedRange !== "string") {
-    throw new GoogleSheetsApiError({ code: "google_sheets_response_invalid", outcome: "unknown" })
+    throw new GoogleSheetsApiError({ code: "google_sheets_response_invalid",
+outcome: "unknown" })
   }
   return Object.freeze({
     tableRange: typeof payload.tableRange === "string" ? payload.tableRange : null,
@@ -140,18 +150,26 @@ export function createGoogleSheetsClient({ fetchImpl = fetch } = {}) {
   if (typeof fetchImpl !== "function") {
     throw new TypeError("fetchImpl must be a function.")
   }
-  const request = (input) => requestGoogleSheets({ fetchImpl, input })
+  const request = (input) => requestGoogleSheets({ fetchImpl,
+input })
 
   return Object.freeze({
     async getValues({ accessToken, spreadsheetId, range }) {
       const payload = await request({
-        accessToken, spreadsheetId, range, method: "GET", action: "get", query: {},
+        accessToken,
+spreadsheetId,
+range,
+method: "GET",
+action: "get",
+query: {},
       })
-      return normalizeRead({ payload, range })
+      return normalizeRead({ payload,
+range })
     },
 
     async updateValues({ accessToken, spreadsheetId, range, values, valueInputOption = "USER_ENTERED" }) {
-      requireString({ value: valueInputOption, name: "Google Sheets value input option" })
+      requireString({ value: valueInputOption,
+name: "Google Sheets value input option" })
       const payload = await request({
         accessToken,
         spreadsheetId,
@@ -172,8 +190,10 @@ export function createGoogleSheetsClient({ fetchImpl = fetch } = {}) {
       valueInputOption = "USER_ENTERED",
       insertDataOption = "INSERT_ROWS",
     }) {
-      requireString({ value: valueInputOption, name: "Google Sheets value input option" })
-      requireString({ value: insertDataOption, name: "Google Sheets insert data option" })
+      requireString({ value: valueInputOption,
+name: "Google Sheets value input option" })
+      requireString({ value: insertDataOption,
+name: "Google Sheets insert data option" })
       const payload = await request({
         accessToken,
         spreadsheetId,
@@ -181,7 +201,8 @@ export function createGoogleSheetsClient({ fetchImpl = fetch } = {}) {
         method: "POST",
         action: "append",
         values,
-        query: { valueInputOption, insertDataOption },
+        query: { valueInputOption,
+insertDataOption },
       })
       return normalizeAppend({ payload })
     },

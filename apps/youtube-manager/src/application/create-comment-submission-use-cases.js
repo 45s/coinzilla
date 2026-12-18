@@ -23,8 +23,10 @@ export function createCommentSubmissionUseCases({ submissions, googleAccounts, y
           message: "Explicit confirmation is required for each comment.",
         })
       }
-      const started = await submissions.begin({ ownerId, draftId, submissionKey })
-      if (!started.created) return started.submission
+      const started = await submissions.begin({ ownerId,
+draftId,
+submissionKey })
+      if (!started.created) {return started.submission}
 
       let accessToken
       try {
@@ -71,7 +73,8 @@ export function createCommentSubmissionUseCases({ submissions, googleAccounts, y
     },
 
     listHistory({ ownerId, draftId }) {
-      return submissions.list({ ownerId, draftId })
+      return submissions.list({ ownerId,
+draftId })
     },
   })
 }
