@@ -35,14 +35,10 @@ export class TradingConsoleFacade {
     return this.controller.supportedSelection()
   })
   readonly workspace = computed(() => this.state().workspace)
-  readonly symbol = computed(() => {
-    const state = this.state()
-    return state.workspace?.symbol
-      ?? this.capabilities.get({
-        broker: state.broker,
-        marketType: state.marketType,
-      })?.symbol
-      ?? "Selected market"
+  readonly symbol = computed(() => this.state().symbol || "Select a market")
+  readonly availableSymbols = computed(() => {
+    this.state()
+    return this.controller.availableSymbols()
   })
   readonly loading = computed(() => this.state().loading)
   readonly submitting = computed(() => this.state().submitting)
@@ -66,6 +62,10 @@ export class TradingConsoleFacade {
 
   selectMarketType(value: TradingMarketType): void {
     this.controller.selectMarketType(value)
+  }
+
+  selectSymbol(value: string): void {
+    this.controller.selectSymbol(value)
   }
 
   setSide(value: TradingOrderSide): void {
