@@ -126,6 +126,17 @@
   color: var(--accent-blue);
 }
 
+.nav-icon-github {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  color: #8b98ab;
+}
+
+.nav-item.active .nav-icon-github {
+  color: var(--accent-blue);
+}
+
 .persisted-pill {
   border-color: var(--line);
   color: var(--success);
@@ -707,7 +718,8 @@
     font-size: 10px;
   }
 
-  .nav-icon {
+  .nav-icon,
+  .nav-icon-github {
     display: none;
   }
 
