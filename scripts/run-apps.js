@@ -39,15 +39,13 @@ for (const name of selected) {
     process.stderr.write(`Unable to start ${name}: ${error.message}\n`)
     supervisor.stopChildren(1)
   })
-  child.on('exit', (...exitArguments) => {
-    const [code, signal] = exitArguments
+  child.on('exit', (code, signal) => {
     children.delete(name)
-    if (!supervisor.isStopping()) {
-      const exitCode = code ?? (signal ? 1 : 0)
-      if (exitCode !== 0 || (selected.length > 1 && name !== 'client:prod')) {
-        supervisor.stopChildren(exitCode)
-      }
-    }
+    supervisor.handleChildExit({
+      code,
+      signal,
+      stopOnSuccessfulExit: selected.length > 1 && name !== 'client:prod',
+    })
   })
 }
 
