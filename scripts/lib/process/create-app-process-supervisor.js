@@ -36,11 +36,42 @@ function emitSupervisorDiagnostic({ onDiagnostic, diagnosticEvent, fields = {} }
   }
 }
 
+function terminateChildProcesses({ children, processRef, onDiagnostic } = {}) {
+  for (const [childName, child] of children.entries()) {
+    if (child.exitCode !== null || child.killed) {
+      continue
+    }
+    let sent = false
+    let failure
+    try {
+      sent = child.kill("SIGTERM")
+    } catch (error) {
+      failure = error
+      processRef.exitCode = 1
+    }
+    emitSupervisorDiagnostic({
+      onDiagnostic,
+      diagnosticEvent: failure ? "CHILD_TERMINATION_FAILED" : "CHILD_TERMINATION_REQUESTED",
+      fields: {
+        childName,
+        signal: "SIGTERM",
+        sent,
+        ...(failure ? {
+          failureName: failure.name ?? "Error",
+          failureMessage: failure.message ?? String(failure),
+        } : {}),
+      },
+    })
+  }
+}
+
 function createStopChildrenHandler({ children, processRef, state, onDiagnostic } = {}) {
   return ({ exitCode = 0, terminateChildren = true, signal } = {}) => {
     emitSupervisorDiagnostic({
       onDiagnostic,
-      diagnosticEvent: state.stopping ? "SUPERVISOR_STOP_ALREADY_ACTIVE" : "SUPERVISOR_STOP_REQUESTED",
+      diagnosticEvent: state.stopping
+        ? "SUPERVISOR_STOP_ALREADY_ACTIVE"
+        : "SUPERVISOR_STOP_REQUESTED",
       fields: {
         exitCode,
         terminateChildren,
@@ -56,32 +87,11 @@ function createStopChildrenHandler({ children, processRef, state, onDiagnostic }
     state.stopping = true
     state.shutdownSignal = signal
     if (terminateChildren) {
-      for (const [childName, child] of children.entries()) {
-        if (child.exitCode !== null || child.killed) {
-          continue
-        }
-        let sent = false
-        let failure
-        try {
-          sent = child.kill("SIGTERM")
-        } catch (error) {
-          failure = error
-          processRef.exitCode = 1
-        }
-        emitSupervisorDiagnostic({
-          onDiagnostic,
-          diagnosticEvent: failure ? "CHILD_TERMINATION_FAILED" : "CHILD_TERMINATION_REQUESTED",
-          fields: {
-            childName,
-            signal: "SIGTERM",
-            sent,
-            ...(failure ? {
-              failureName: failure.name ?? "Error",
-              failureMessage: failure.message ?? String(failure),
-            } : {}),
-          },
-        })
-      }
+      terminateChildProcesses({
+        children,
+        processRef,
+        onDiagnostic,
+      })
     }
     processRef.exitCode = processRef.exitCode === 1 ? 1 : exitCode
   }
@@ -105,7 +115,10 @@ function createSignalHandler({ children, onDiagnostic, stopChildren } = {}) {
   }
 }
 
-function createChildExitHandler({ onDiagnostic, processRef, state, stopChildren } = {}) {
+function createChildExitHandler({ onDiagnostic,
+  processRef,
+  state,
+  stopChildren } = {}) {
   return function handleChildExit({ childName, code, signal, stopOnSuccessfulExit = false } = {}) {
     const exitCode = resolveChildExitCode({ code, signal })
     emitSupervisorDiagnostic({
