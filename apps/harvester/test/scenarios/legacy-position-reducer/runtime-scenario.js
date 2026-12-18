@@ -870,6 +870,81 @@ function createRuntimeScenarioSubmissionPort({
   }
 }
 
+function createRuntimeScenarioAuthorizer({
+  workflow,
+  stopWorkflow,
+  accountSnapshot,
+  legacyPositionReducerPairs,
+}) {
+  const state = {
+    get registry() {
+      return workflow.getOrderRegistry()
+    },
+  }
+  return createLegacyPositionReducerActionAuthorizer({
+    state,
+    legacyPositionReducerPairs,
+    legacyPositionReducerStopWorkflow: stopWorkflow,
+    getPortfolio: () => workflow.getPortfolio(),
+    getAccountSnapshot: () => accountSnapshot,
+    getAdditionalTrackedBaseQuantity: (input) =>
+      workflow.getAdditionalTrackedBaseQuantity(input),
+    getAdditionalTrackedQuoteCashFlow: () =>
+      workflow.getAdditionalTrackedQuoteCashFlow(),
+    allocateOrderCommitments,
+  })
+}
+
+async function createRuntimeScenarioState({
+  market,
+  baseAsset,
+  quoteAsset,
+  pairConfig,
+  effectiveInput,
+  scenarioId,
+}) {
+  const operationalStateStore = createRuntimeScenarioStore({
+    failStopPersistence: scenarioId === "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001" ||
+      scenarioId === "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
+    failSubmissionIntentPersistence: scenarioId === "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001" ||
+      scenarioId === "RS-007-002",
+    failSubmissionOutcomePersistence: scenarioId === "RS-RUNTIME-SELL-OUTCOME-PERSISTENCE-FAILURE-001" ||
+      scenarioId === "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001" ||
+      scenarioId === "RS-007-003",
+    failTerminalReconciliationPersistence:
+      scenarioId === "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001",
+  })
+  const marketMetadata = createRuntimeScenarioMarketMetadata({
+    market,
+    baseAsset,
+    quoteAsset,
+    input: effectiveInput,
+  })
+  const seed = await createRuntimeScenarioWorkflow({
+    market,
+    baseAsset,
+    quoteAsset,
+    pairConfig,
+    initialBuyPrice: effectiveInput.initialBuyPrice,
+    buyCommissionPercent: effectiveInput.buyCommissionPercent ?? 0,
+    operationalStateStore,
+  })
+  const accountSnapshot = createRuntimeScenarioAccountSnapshot({
+    baseAsset,
+    quoteAsset,
+    buyQuantity: seed.netBuyQuantity,
+    legacyQuantity: seed.legacyQuantity,
+    buyQuoteQuantity: seed.buyQuoteQuantity,
+    quoteBalanceFree: effectiveInput.quoteBalanceFree,
+  })
+  return {
+    operationalStateStore,
+    marketMetadata,
+    seed,
+    accountSnapshot,
+  }
+}
+
 async function createRuntimeScenarioExecutionPorts({
   scenarioId,
   market,
@@ -1568,6 +1643,18 @@ async function reconcileRuntimeScenarioFilledSell({
     expectedTerminalReconciliationFailure: terminalReconciliationPersistenceFailure,
   })
 }
+function toScenarioOrder({ order }) {
+  return {
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    side: order.side,
+    type: order.type,
+    price: order.limitPrice.amount,
+    quantity: order.originalQuantity.amount,
+    status: order.status,
+  }
+}
+
 function createRuntimeScenarioOutput({
   runtime,
   data,
