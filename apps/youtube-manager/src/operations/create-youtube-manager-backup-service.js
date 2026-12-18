@@ -36,7 +36,7 @@ function validateOptions({ database, cipher, backupDirectory, retentionCount, in
   if (typeof onError !== "function") throw new TypeError("onError must be a function.")
 }
 
-function backupAssociatedData(filename) {
+function backupAssociatedData({ filename }) {
   return `youtube-manager:database-backup:${filename}`
 }
 
@@ -51,6 +51,55 @@ async function pruneBackups({ backupDirectory, retentionCount }) {
     .reverse()
   for (const filename of backups.slice(retentionCount)) {
     await rm(join(backupDirectory, filename), { force: true })
+  }
+}
+
+async function writeEncryptedBackup({ database, cipher, directory, filename }) {
+  const snapshotDirectory = await mkdtemp(join(tmpdir(), "youtube-manager-backup-"))
+  const snapshotPath = join(snapshotDirectory, "snapshot.sqlite")
+  const temporaryEnvelopePath = join(directory, `.${filename}.tmp`)
+  const destinationPath = join(directory, filename)
+  try {
+    await database.backup({ destination: snapshotPath })
+    const snapshot = await readFile(snapshotPath)
+    const envelope = cipher.encrypt({
+      plaintext: snapshot.toString("base64"),
+      associatedData: backupAssociatedData({ filename }),
+    })
+    const payload = JSON.stringify({
+      format: BACKUP_FORMAT,
+      version: 1,
+      filename,
+      createdAt: new Date().toISOString(),
+      ...envelope,
+    })
+    await writeFile(temporaryEnvelopePath, payload, { flag: "wx", mode: 0o600 })
+    await rename(temporaryEnvelopePath, destinationPath)
+    await chmod(destinationPath, 0o600)
+    return envelope
+  } finally {
+    await rm(snapshotDirectory, { recursive: true, force: true })
+    await rm(temporaryEnvelopePath, { force: true })
+  }
+}
+
+function createBackupRunner({ database, cipher, directory, retentionCount }) {
+  let backupSequence = 0
+  return async function performBackup() {
+    await mkdir(directory, { recursive: true, mode: 0o700 })
+    await chmod(directory, 0o700)
+    const timestamp = new Date().toISOString().replace(/[:.]/g, "-")
+    backupSequence += 1
+    const sequence = String(backupSequence).padStart(6, "0")
+    const filename = `${BACKUP_PREFIX}${timestamp}-${sequence}-${randomUUID()}.sqlite.enc`
+    const envelope = await writeEncryptedBackup({ database, cipher, directory, filename })
+    await pruneBackups({ backupDirectory: directory, retentionCount })
+    return Object.freeze({
+      filename,
+      path: join(directory, filename),
+      createdAt: new Date().toISOString(),
+      keyVersion: envelope.keyVersion,
+    })
   }
 }
 
@@ -75,12 +124,13 @@ export async function restoreEncryptedDatabaseBackup({
   }
   const plaintext = cipher.decrypt({
     envelope: payload,
-    associatedData: backupAssociatedData(filename),
+    associatedData: backupAssociatedData({ filename }),
   })
   const snapshot = Buffer.from(plaintext, "base64")
-  if (snapshot.length < 16 || snapshot.subarray(0, 15).toString("ascii") !== "SQLite format 3" || snapshot[15] !== 0) {
-    throw new TypeError("The decrypted backup is not a SQLite database.")
-  }
+  const hasSqliteHeader = snapshot.length >= 16
+    && snapshot.subarray(0, 15).toString("ascii") === "SQLite format 3"
+    && snapshot[15] === 0
+  if (!hasSqliteHeader) throw new TypeError("The decrypted backup is not a SQLite database.")
   const restoreDirectory = await mkdtemp(join(tmpdir(), "youtube-manager-restore-"))
   const temporarySnapshotPath = join(restoreDirectory, "restore.sqlite")
   try {
@@ -96,6 +146,19 @@ export async function restoreEncryptedDatabaseBackup({
   }
 }
 
+function reportBackupFailure({ onError, error }) {
+  try {
+    onError(error)
+  } catch {
+    // A reporting callback must not stop future scheduled backups.
+  }
+}
+
+/**
+ * Schedule encrypted, WAL-aware database backups with bounded retention.
+ *
+ * @param {{ database: object, cipher: object, backupDirectory: string, retentionCount?: number, intervalMs?: number, onError?: (error: unknown) => void }} options
+ */
 export function createYoutubeManagerBackupService({
   database,
   cipher,
@@ -106,82 +169,32 @@ export function createYoutubeManagerBackupService({
 }) {
   validateOptions({ database, cipher, backupDirectory, retentionCount, intervalMs, onError })
   const directory = resolve(backupDirectory)
+  const performBackup = createBackupRunner({ database, cipher, directory, retentionCount })
   let timer = null
   let activeBackup = null
-  let backupSequence = 0
 
-  async function performBackup() {
-    await mkdir(directory, { recursive: true, mode: 0o700 })
-    await chmod(directory, 0o700)
-    const timestamp = new Date().toISOString().replace(/[:.]/g, "-")
-    backupSequence += 1
-    const sequence = String(backupSequence).padStart(6, "0")
-    const filename = `${BACKUP_PREFIX}${timestamp}-${sequence}-${randomUUID()}.sqlite.enc`
-    const snapshotDirectory = await mkdtemp(join(tmpdir(), "youtube-manager-backup-"))
-    const snapshotPath = join(snapshotDirectory, "snapshot.sqlite")
-    const temporaryEnvelopePath = join(directory, `.${filename}.tmp`)
-    const destinationPath = join(directory, filename)
-
-    try {
-      // This is the shared @coinzilla/db online backup API. Never copy the live
-      // SQLite main file: doing so can omit uncheckpointed WAL transactions.
-      await database.backup({ destination: snapshotPath })
-      const snapshot = await readFile(snapshotPath)
-      const envelope = cipher.encrypt({
-        plaintext: snapshot.toString("base64"),
-        associatedData: backupAssociatedData(filename),
-      })
-      const payload = JSON.stringify({
-        format: BACKUP_FORMAT,
-        version: 1,
-        filename,
-        createdAt: new Date().toISOString(),
-        ...envelope,
-      })
-      await writeFile(temporaryEnvelopePath, payload, { flag: "wx", mode: 0o600 })
-      await rename(temporaryEnvelopePath, destinationPath)
-      await chmod(destinationPath, 0o600)
-      await pruneBackups({ backupDirectory: directory, retentionCount })
-      return Object.freeze({
-        filename,
-        path: destinationPath,
-        createdAt: new Date().toISOString(),
-        keyVersion: envelope.keyVersion,
-      })
-    } finally {
-      await rm(snapshotDirectory, { recursive: true, force: true })
-      await rm(temporaryEnvelopePath, { force: true })
-    }
+  function backupNow() {
+    if (activeBackup) return activeBackup
+    activeBackup = performBackup().finally(() => {
+      activeBackup = null
+    })
+    return activeBackup
   }
 
-  return Object.freeze({
-    backupNow() {
-      if (activeBackup) return activeBackup
-      activeBackup = performBackup().finally(() => {
-        activeBackup = null
-      })
-      return activeBackup
-    },
+  function start() {
+    if (timer) return false
+    timer = setInterval(() => {
+      void backupNow().catch((error) => reportBackupFailure({ onError, error }))
+    }, intervalMs)
+    timer.unref?.()
+    return true
+  }
 
-    start() {
-      if (timer) return false
-      timer = setInterval(() => {
-        void this.backupNow().catch((error) => {
-          try {
-            onError(error)
-          } catch {
-            // A reporting callback must not stop future scheduled backups.
-          }
-        })
-      }, intervalMs)
-      timer.unref?.()
-      return true
-    },
+  async function stop() {
+    if (timer) clearInterval(timer)
+    timer = null
+    if (activeBackup) await activeBackup
+  }
 
-    async stop() {
-      if (timer) clearInterval(timer)
-      timer = null
-      if (activeBackup) await activeBackup
-    },
-  })
+  return Object.freeze({ backupNow, start, stop })
 }
