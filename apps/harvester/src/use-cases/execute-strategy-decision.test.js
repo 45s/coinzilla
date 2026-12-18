@@ -1038,7 +1038,7 @@ function createOwnershipRecordingExecutor({ observed, setBrokerOrder } = {}) {
   })
 }
 
-function createLprSellBrokerTraceExecutor({ warnings, placeOrder, onSubmissionFailure, debugLprSellOrder = false } = {}) {
+function createLprSellBrokerTraceExecutor({ warnings, placeOrder, onSubmissionFailure, onDurableSubmissionOutcome, debugLprSellOrder = false } = {}) {
   return makeExecuteStrategyDecision({
     debugLprSellOrder,
     logger: {
@@ -1064,10 +1064,10 @@ function createLprSellBrokerTraceExecutor({ warnings, placeOrder, onSubmissionFa
       ok: true,
       data: { durable: true },
     }),
-    onDurableSubmissionOutcome: async () => ({
+    onDurableSubmissionOutcome: onDurableSubmissionOutcome ?? (async () => ({
       ok: true,
       data: { durable: true },
-    }),
+    })),
   })
 }
 
@@ -1141,6 +1141,7 @@ test("logs the complete LPR SELL broker request and acknowledgement lifecycle", 
 test("logs LPR SELL broker exceptions and durable UNKNOWN outcomes", async () => {
   const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
   const warnings = []
+  const durableOutcomes = []
   const ownership = {
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-broker-error",
@@ -1156,12 +1157,21 @@ test("logs LPR SELL broker exceptions and durable UNKNOWN outcomes", async () =>
         throw new Error("simulated broker transport failure")
       },
       onSubmissionFailure: async () => {},
+      onDurableSubmissionOutcome: async ({ outcome }) => {
+        durableOutcomes.push(outcome)
+        return {
+          ok: true,
+          data: { durable: true },
+        }
+      },
     })
     const result = await execute({
       decision: createLprSellTraceDecision({ ownership }),
       marketMetadata,
     })
     assert.equal(result.ok, false)
+    assert.deepEqual(durableOutcomes, ["UNKNOWN"],
+      "A thrown transport failure must remain durably UNKNOWN.")
     const messages = warnings.map((event) => event.message)
     for (const stage of [
       "place_order.request",
