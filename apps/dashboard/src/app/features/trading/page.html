@@ -1,0 +1,100 @@
+<section class="trading-page">
+  <header class="heading">
+    <div>
+      <div class="eyebrow">MANUAL EXECUTION / OPERATOR WORKSPACE</div>
+      <h1>Trading</h1>
+      <p>Broker diagnostics and individually confirmed order placement.</p>
+    </div>
+    <div class="heading-actions">
+      <button type="button" (click)="refresh()" [disabled]="loading() || !supportedSelection()">{{loading() ? 'Refreshing…' : 'Refresh account'}}</button>
+      <button type="button" (click)="reconcile()" [disabled]="reconciling() || !workspace()?.connected || !supportedSelection()">{{reconciling() ? 'Reconciling…' : 'Reconcile private session'}}</button>
+    </div>
+  </header>
+  @if (supportedSelection()) {
+    <div class="warning">
+      <strong>{{workspace()?.environment}} exchange environment</strong>
+      <span>Orders submitted in a LIVE environment are real. No automatic retries.</span>
+    </div>
+  }
+  <div class="selectors">
+    <label>Broker
+      <select [value]="broker()" (change)="selectBroker($any($event.target).value)">
+        <option value="bitunix">Bitunix</option>
+        <option value="binance">Binance — out of scope</option>
+      </select>
+    </label>
+    <label>Market type
+      <select [value]="marketType()" (change)="selectMarketType($any($event.target).value)">
+        <option value="futures">Futures</option>
+        <option value="spot">Spot — out of scope</option>
+      </select>
+    </label>
+    <span>Only configured broker and market adapters are enabled.</span>
+  </div>
+  @if (!supportedSelection()) {
+    <div class="error" role="status">OUT OF SCOPE — No adapter is configured for this broker and market. No exchange requests are sent for this selection.</div>
+  }
+  @if (error()) { <div class="error" role="alert">{{error()}}</div> }
+  @if (supportedSelection()) {
+    <section class="status">
+      <div><small>ENVIRONMENT</small><strong>{{workspace()?.environment ?? 'Unknown'}}</strong></div>
+      <div><small>PRIVATE USER DATA</small><strong [class.ready]="workspace()?.userDataReady">{{workspace()?.userDataReady ? 'RECONCILED' : 'NOT READY'}}</strong></div>
+      <div><small>LIVE ORDER MUTATIONS</small><strong [class.ready]="workspace()?.allowLiveOrderMutations">{{workspace()?.allowLiveOrderMutations ? 'ENABLED' : 'DISABLED'}}</strong></div>
+      <div><small>ORDER GATE</small><strong>{{workspace()?.orderMutationState ?? 'UNKNOWN'}}</strong></div>
+      <div><small>LAST REFRESH</small><strong>{{workspace()?.observedAt ?? '—'}}</strong></div>
+    </section>
+    <div class="grid">
+      <section class="panel order-panel">
+        <div class="panel-title"><div><small>MANUAL ORDER</small><h2>{{symbol()}} {{marketType()}}</h2></div><b class="live">LIVE</b></div>
+        <div class="segmented">
+          <button type="button" [class.selected]="side() === 'BUY'" (click)="setSide('BUY')">BUY / LONG</button>
+          <button type="button" [class.selected]="side() === 'SELL'" (click)="setSide('SELL')">SELL / SHORT</button>
+        </div>
+        <label>Order type
+          <select [value]="orderType()" (change)="setOrderType($any($event.target).value)">
+            <option value="MARKET">Market</option><option value="LIMIT">Limit</option>
+          </select>
+        </label>
+        <label>Quantity (contract units)
+          <input [value]="qty()" (input)="setQuantity($any($event.target).value)" inputmode="decimal" placeholder="Exact decimal, e.g. 1">
+        </label>
+        @if (orderType() === 'LIMIT') {
+          <label>Limit price (USDT)
+            <input [value]="price()" (input)="setPrice($any($event.target).value)" inputmode="decimal">
+          </label>
+          <label>Time in force
+            <select [value]="effect()" (change)="setEffect($any($event.target).value)">
+              <option>GTC</option><option>IOC</option><option>FOK</option><option>POST_ONLY</option>
+            </select>
+          </label>
+        }
+        <button class="prepare" type="button" (click)="reviewOrder()" [disabled]="!canReviewOrder()">Review live order</button>
+        @if (confirm()) {
+          <div class="confirm">
+            <strong>Confirm real exchange order?</strong>
+            <p>{{side()}} {{orderType()}} {{symbol()}} · {{qty()}} contracts{{orderType() === 'LIMIT' ? ' @ ' + price() + ' USDT' : ''}}. This submits a real LIVE order.</p>
+            <div>
+              <button type="button" (click)="cancelOrder()">Cancel</button>
+              <button type="button" class="danger" (click)="placeOrder()" [disabled]="submitting()">{{submitting() ? 'Submitting…' : 'PLACE LIVE ORDER'}}</button>
+            </div>
+          </div>
+        }
+        <p class="hint">Requires the backend live-mutation setting and a reconciled private user-data session. Reconcile uncertain outcomes before resubmitting.</p>
+      </section>
+      <section class="panel data-panel">
+        <div class="panel-title"><div><small>EXCHANGE SNAPSHOTS</small><h2>Actual broker responses</h2></div></div>
+        @for (key of ['markets', 'symbolFilters', 'prices', 'balances', 'positions', 'orders', 'tpSlOrders', 'tradingSettings']; track key) {
+          <details><summary>{{key}}</summary><pre>{{json(workspace()?.data?.[key])}}</pre></details>
+        }
+      </section>
+    </div>
+  }
+  <section class="panel debug">
+    <div class="panel-title">
+      <div><small>REQUEST / RESPONSE TRACE</small><h2>Debug console</h2><p>Request inputs, outputs, errors and elapsed time.</p></div>
+      <button type="button" (click)="copyAll()" [disabled]="!diagnostics().length">Copy all</button>
+    </div>
+    @for (entry of diagnostics(); track $index) { <article><pre>{{entry}}</pre><button type="button" (click)="copy(entry)">Copy</button></article> }
+    @if (!diagnostics().length) { <p class="hint">No requests recorded yet.</p> }
+  </section>
+</section>
