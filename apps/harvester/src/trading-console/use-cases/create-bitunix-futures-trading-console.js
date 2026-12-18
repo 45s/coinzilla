@@ -95,7 +95,7 @@ function resolveAvailableSymbol({ symbol, state }) {
   const normalizedSymbol = normalizeSymbol(symbol)
   if (!state.availableSymbols.includes(normalizedSymbol)) {
     throw new TypeError(
-      \`Bitunix Futures market \${normalizedSymbol} is not currently OPEN and API-tradable.\`,
+      "Bitunix Futures market " + normalizedSymbol + " is not currently OPEN and API-tradable.",
     )
   }
   return normalizedSymbol
