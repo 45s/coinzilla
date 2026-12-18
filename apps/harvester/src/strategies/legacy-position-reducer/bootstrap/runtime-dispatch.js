@@ -88,6 +88,7 @@ function createRuntimeEvaluatorFactory({ dependencies, getMarketPriceFreshness }
       evaluateBuyDecision,
       evaluateSellDecision,
       logger: dependencies.logger,
+    debugLprSellOrder: dependencies.debugLprSellOrder === true,
     })
   }
 }
