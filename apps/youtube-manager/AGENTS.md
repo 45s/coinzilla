@@ -15,6 +15,8 @@ These instructions apply to all work under `apps/youtube-manager/`. Follow the r
 
 ## Platform and user-safety constraints
 
+- Use the public `@coinzilla/google-services` package for Google OAuth transport; do not copy or reimplement Google OAuth endpoints inside this application.
+- Keep YouTube Data API v3 request policy and comment-submission semantics application-owned.
 - Use official Google OAuth 2.0 and YouTube Data API v3 contracts only.
 - Request the minimum scopes required for explicitly supported operations.
 - Require explicit human confirmation for every comment submission.
