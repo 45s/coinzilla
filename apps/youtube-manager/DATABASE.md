@@ -10,8 +10,28 @@ This document describes the actual application migration in `src/infrastructure/
 
 ```mermaid
 erDiagram
+    YOUTUBE_MANAGER_IDENTITY ||--o{ YOUTUBE_MANAGER_SESSIONS : authenticates
     YOUTUBE_ACCOUNTS ||--o{ COMMENT_DRAFTS : owns
     COMMENT_DRAFTS ||--o{ COMMENT_SUBMISSIONS : attempts
+    YOUTUBE_MANAGER_IDENTITY {
+        int singleton PK
+        text owner_id UK
+        text created_at
+    }
+    YOUTUBE_MANAGER_SESSIONS {
+        text session_hash PK
+        text owner_id FK
+        text csrf_hash
+        text created_at
+        text expires_at
+        text revoked_at
+    }
+    YOUTUBE_MANAGER_PAIRING_STATE {
+        int singleton PK
+        text pairing_code_hash
+        text consumed_at
+        text updated_at
+    }
     YOUTUBE_ACCOUNTS {
         text id PK
         text owner_id
@@ -54,7 +74,9 @@ erDiagram
     }
 ```
 
-`owner_id` is the future authenticated Coinzilla-user identifier supplied by the service's authentication boundary; this database does not create or authenticate users. Account identity is unique per owner, not globally. Composite foreign keys include `owner_id`, so a draft or submission cannot reference another owner's account even if an identifier is guessed.
+The local pairing migration creates one stable `owner_id` for this single-user installation. It does not claim to authenticate a remote Coinzilla account or support multiple human users. Account identity is unique per owner, not globally. Composite foreign keys include `owner_id`, so a draft or submission cannot reference another owner's account even if an identifier is guessed.
+
+The pairing state stores only a hash of the deployment-managed one-time pairing code and a consumption timestamp. Rotating the configured code resets the one-time gate. Session identifiers and CSRF tokens are generated with 256 bits of randomness; only their SHA-256 hashes are persisted. Sessions are owner-scoped, expire after 12 hours and can be revoked. The raw session ID exists only in an HttpOnly cookie; the CSRF token is delivered separately and protected by a Secure SameSite cookie plus double-submit header validation on logout.
 
 ## Credential and OAuth state safety
 
@@ -105,4 +127,4 @@ Migrations are immutable after application: `@coinzilla/db` stores a checksum of
 - WAL coordinates processes on the same host; do not use network filesystems or expect multi-host concurrent writers.
 - Use `createSqliteDatabase.backup()` from the `@coinzilla/db` API for consistent online backups. Do not copy only the main database file while the service is running.
 - Retention, backup rotation, filesystem permissions, encryption-at-rest of the database file, off-site copies and restore drills remain application/deployment responsibilities.
-- No HTTP route exposes database records in this phase. Authenticated identity and authorization must precede account data access.
+- Pairing/session routes expose only authentication state and never database rows or owner identifiers. Account/OAuth/comment data routes remain disabled until the complete application authorization and CSRF boundary is reviewed.
