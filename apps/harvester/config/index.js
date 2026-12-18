@@ -10,8 +10,14 @@ export const appConfig = {
     tradingHistoryApi: {
       enabled: true,
     },
-    recovery: {
+    recoveryOperationStore: {
       enabled: false,
+    },
+    tradingHistorySQLite: {
+      enabled: false,
+    },
+    ledgerMongoDB: {
+      enabled: true,
     },
   },
   notifications: {
