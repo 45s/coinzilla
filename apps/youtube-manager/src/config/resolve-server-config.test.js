@@ -8,6 +8,8 @@ test("uses loopback and persistent SQLite defaults", () => {
     port: 4300,
     databaseFilename: "./data/youtube-manager.sqlite",
     databaseTimeout: 5_000,
+    pairingCode: null,
+    dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
   }, "The service must default to a loopback listener and a durable local SQLite file.")
 })
 
@@ -24,6 +26,8 @@ test("accepts explicitly configured listener and database settings", () => {
     port: 4312,
     databaseFilename: "/var/lib/youtube-manager/manager.sqlite",
     databaseTimeout: 12_000,
+    pairingCode: null,
+    dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
   }, "The validated configuration must preserve explicit deployment listener and SQLite values.")
 })
 
@@ -68,6 +72,35 @@ test("rejects invalid SQLite lock timeouts", () => {
       () => resolveServerConfig({ env: { YOUTUBE_MANAGER_DATABASE_TIMEOUT_MS: timeout } }),
       /YOUTUBE_MANAGER_DATABASE_TIMEOUT_MS/,
       "The SQLite busy timeout must be a bounded non-negative integer.",
+    )
+  }
+})
+
+test("accepts a deployment-managed pairing code and explicit local Dashboard origins", () => {
+  const pairingCode = "deployment-managed-pairing-secret-0123456789"
+  assert.deepEqual(resolveServerConfig({
+    env: {
+      YOUTUBE_MANAGER_PAIRING_CODE: pairingCode,
+      YOUTUBE_MANAGER_DASHBOARD_ORIGINS: "http://127.0.0.1:4301,http://localhost:4301",
+    },
+  }).pairingCode, pairingCode)
+  assert.deepEqual(resolveServerConfig({
+    env: {
+      YOUTUBE_MANAGER_PAIRING_CODE: pairingCode,
+      YOUTUBE_MANAGER_DASHBOARD_ORIGINS: "http://127.0.0.1:4301,http://localhost:4301",
+    },
+  }).dashboardOrigins, ["http://127.0.0.1:4301", "http://localhost:4301"])
+})
+
+test("rejects weak pairing codes and non-loopback Dashboard origins", () => {
+  assert.throws(
+    () => resolveServerConfig({ env: { YOUTUBE_MANAGER_PAIRING_CODE: "short" } }),
+    /YOUTUBE_MANAGER_PAIRING_CODE/,
+  )
+  for (const origin of ["https://dashboard.example", "http://attacker.example", "http://127.0.0.1:4200/path"]) {
+    assert.throws(
+      () => resolveServerConfig({ env: { YOUTUBE_MANAGER_DASHBOARD_ORIGINS: origin } }),
+      /YOUTUBE_MANAGER_DASHBOARD_ORIGINS/,
     )
   }
 })
