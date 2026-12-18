@@ -128,6 +128,22 @@ function getOrStartShutdownStepPromise({
   return trackedPromise
 }
 
+function summarizeShutdownDiagnostics(diagnostics) {
+  if (!diagnostics || typeof diagnostics !== "object") {
+    return {}
+  }
+  return {
+    shutdownDiagnostics: {
+      strategyBlockerCount: Array.isArray(diagnostics.strategyBlockers)
+        ? diagnostics.strategyBlockers.length
+        : 0,
+      pendingOperationCount: Array.isArray(diagnostics.pendingOperations)
+        ? diagnostics.pendingOperations.length
+        : 0,
+    },
+  }
+}
+
 function summarizeShutdownError({ error, depth = 0 } = {}) {
   if (!error || depth > 3) {
     return undefined
@@ -140,17 +156,13 @@ function summarizeShutdownError({ error, depth = 0 } = {}) {
     pendingOperation: error.pendingOperation === true,
     ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
     ...(Number.isFinite(error.elapsedMs) ? { elapsedMs: error.elapsedMs } : {}),
-    ...(error.shutdownDiagnostics && typeof error.shutdownDiagnostics === "object" ? {
-      shutdownDiagnostics: {
-        strategyBlockerCount: Array.isArray(error.shutdownDiagnostics.strategyBlockers)
-          ? error.shutdownDiagnostics.strategyBlockers.length
-          : 0,
-        pendingOperationCount: Array.isArray(error.shutdownDiagnostics.pendingOperations)
-          ? error.shutdownDiagnostics.pendingOperations.length
-          : 0,
-      },
+    ...summarizeShutdownDiagnostics(error.shutdownDiagnostics),
+    ...(error.cause ? {
+      cause: summarizeShutdownError({
+        error: error.cause,
+        depth: depth + 1,
+      }),
     } : {}),
-    ...(error.cause ? { cause: summarizeShutdownError({ error: error.cause, depth: depth + 1 }) } : {}),
   }
 }
 
@@ -173,8 +185,8 @@ function logShutdownDebug({ logger,
       shutdownPhase: phase,
       phaseStatus: status,
       ...(startedAt === undefined ? {} : {
-      durationMs: Math.max(0, Date.now() - startedAt),
-    }),
+        durationMs: Math.max(0, Date.now() - startedAt),
+      }),
       ...(timeoutMs === undefined ? {} : { timeoutMs }),
       ...(pendingOperation === undefined ? {} : { pendingOperation }),
       ...(reason === undefined ? {} : { shutdownReason: reason }),
@@ -1044,10 +1056,10 @@ function createShutdownProcessHoldController({ dependencies } = {}) {
     releaseAfterSuccessfulShutdown })
 }
 
-function logProcessShutdownDiagnostic({ dependencies, ...options } = {}) {
+function logProcessShutdownDiagnostic(dependencies, options = {}) {
   logShutdownDebug({
-    logger: dependencies.logger,
-    shutdownCorrelationId: dependencies.runtimeSessionId,
+    logger: dependencies?.logger,
+    shutdownCorrelationId: dependencies?.runtimeSessionId,
     ...options,
   })
 }
@@ -1059,8 +1071,7 @@ function startRuntimeShutdownAttempt({ dependencies, shutdownState, processHold,
     reason,
   })
     .then(({ runtimeStopped, shutdownComplete }) => {
-      logProcessShutdownDiagnostic({
-        dependencies,
+      logProcessShutdownDiagnostic(dependencies, {
         diagnosticEvent: "SHUTDOWN_ATTEMPT_SETTLED",
         phase: "PROCESS_SHUTDOWN",
         status: runtimeStopped && shutdownComplete ? "COMPLETED" : "FAILED",
