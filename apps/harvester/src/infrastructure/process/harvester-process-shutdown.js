@@ -121,7 +121,24 @@ function getOrStartShutdownStepPromise({
   return trackedPromise
 }
 
-function logShutdownDebug({ logger, diagnosticEvent, phase, status, startedAt, timeoutMs, pendingOperation, error } = {}) {
+function summarizeShutdownError(error, depth = 0) {
+  if (!error || depth > 3) {
+    return undefined
+  }
+  return {
+    name: error.name ?? "Error",
+    code: typeof error.code === "string" ? error.code : null,
+    phase: typeof error.phase === "string" ? error.phase : null,
+    status: typeof error.status === "string" ? error.status : null,
+    pendingOperation: error.pendingOperation === true,
+    ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
+    ...(Number.isFinite(error.elapsedMs) ? { elapsedMs: error.elapsedMs } : {}),
+    ...(error.shutdownDiagnostics ? { shutdownDiagnostics: error.shutdownDiagnostics } : {}),
+    ...(error.cause ? { cause: summarizeShutdownError(error.cause, depth + 1) } : {}),
+  }
+}
+
+function logShutdownDebug({ logger, diagnosticEvent, phase, status, startedAt, timeoutMs, pendingOperation, error, reason } = {}) {
   try {
     logger?.debug?.({
       message: "Harvester process shutdown diagnostic",
@@ -132,13 +149,8 @@ function logShutdownDebug({ logger, diagnosticEvent, phase, status, startedAt, t
       ...(startedAt === undefined ? {} : { durationMs: Math.max(0, Date.now() - startedAt) }),
       ...(timeoutMs === undefined ? {} : { timeoutMs }),
       ...(pendingOperation === undefined ? {} : { pendingOperation }),
-      ...(error ? {
-        failureCode: error.code ?? null,
-        failureName: error.name ?? "Error",
-        failureMessage: error.message ?? String(error),
-        ...(error.cause ? { cause: error.cause } : {}),
-        ...(error.shutdownDiagnostics ? { shutdownDiagnostics: error.shutdownDiagnostics } : {}),
-      } : {}),
+      ...(reason === undefined ? {} : { shutdownReason: reason }),
+      ...(error ? { error: summarizeShutdownError(error) } : {}),
     })
   } catch {
     // A diagnostic failure must never change process cleanup or lock safety.
@@ -811,7 +823,7 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
     logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "PROCESS_HOLD_ACQUIRED", phase: "PROCESS_HOLD", status: "ACTIVE" })
   }
   return (reason) => {
-    logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SIGNAL_RECEIVED", phase: "PROCESS_SIGNAL", status: "STARTED", error: undefined })
+    logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SIGNAL_RECEIVED", phase: "PROCESS_SIGNAL", status: "STARTED", reason })
     if (shutdownPromise) {
       logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "DUPLICATE_SIGNAL_JOINED", phase: "PROCESS_SIGNAL", status: "PENDING" })
       return shutdownPromise
