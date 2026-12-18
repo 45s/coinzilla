@@ -1067,7 +1067,10 @@ function createDefiniteRejectedSellSubmitterFixture({ corruptReservation = false
       telemetry.durableOutcomes.push(outcome)
       return {
         ok: true,
-        data: { durable: true, outcome },
+        data: {
+          durable: true,
+          outcome,
+        },
       }
     },
     onUnresolvedSubmission: async (input) => {
@@ -1094,7 +1097,12 @@ function createDefiniteRejectedSellSubmitterFixture({ corruptReservation = false
       warn: (record) => telemetry.warnings.push(record),
     },
   })
-  return { submit, workflow, sharedState, telemetry }
+  return {
+    submit,
+    workflow,
+    sharedState,
+    telemetry,
+  }
 }
 
 function submitDefiniteRejectedSell({ submit }) {
