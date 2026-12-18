@@ -129,7 +129,7 @@ test("does not acknowledge private user data when REST reconciliation fails", as
     ok: false,
     errors: [new Error("reconciliation failed")],
   })
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
 
   assert.equal(await console.start(), false)
   assert.equal(fixture.broker.isUserDataReady, false)
@@ -170,7 +170,7 @@ test("requires explicit operator reconciliation after every process start before
 test("uses a structured operation error when a failed read omits provider error detail", async () => {
   const fixture = createBroker()
   fixture.broker.getFuturesPositions = async () => ({ ok: false })
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
 
   assert.equal(await console.start(), false)
   assert.equal(
@@ -279,7 +279,7 @@ test("workspace retains partial failures and redacts credential-shaped text", as
       message: "apiSecret=do-not-expose",
     }],
   })
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
   await console.start()
 
   const workspace = await console.getWorkspace()
@@ -354,7 +354,7 @@ test("releases the order gate for explicit NOT_SENT and REJECTED broker outcomes
 
 test("provider adapter rejects unsupported symbols and malformed exact decimals", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker })
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker, allowLiveOrderMutations: true })
   const result = await console.placeOrder({
     symbol: "BTCUSDT",
     side: "BUY",
