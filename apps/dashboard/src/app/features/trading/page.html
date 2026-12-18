@@ -29,6 +29,15 @@
         <option value="spot">Spot — out of scope</option>
       </select>
     </label>
+    @if (availableSymbols().length) {
+      <label>Futures market
+        <select [value]="symbol()" (change)="selectSymbol($any($event.target).value)">
+          @for (marketSymbol of availableSymbols(); track marketSymbol) {
+            <option [value]="marketSymbol">{{marketSymbol}}</option>
+          }
+        </select>
+      </label>
+    }
     <span>Only configured broker and market adapters are enabled.</span>
   </div>
   @if (!supportedSelection()) {
