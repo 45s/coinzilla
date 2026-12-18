@@ -126,10 +126,8 @@ describe('YouTubeManagerComponent', () => {
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Pair this local Dashboard');
   });
-});
 
-
-  it('preserves Google OAuth callback failures after loading authenticated data', async () => {
+it('preserves Google OAuth callback failures after loading authenticated data', async () => {
     fixture.destroy();
     platform.readOAuthCallbackResult.mockReturnValue('authorization_failed');
     fixture = TestBed.createComponent(YouTubeManagerComponent);
@@ -151,3 +149,4 @@ describe('YouTubeManagerComponent', () => {
     await fixture.componentInstance.refreshData();
     expect(fixture.componentInstance.errorMessage()).toBe('Google authorization is temporarily unavailable.');
   });
+});
