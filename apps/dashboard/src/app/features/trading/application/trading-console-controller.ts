@@ -175,12 +175,18 @@ function isSupportedSelection(
   }) !== null
 }
 
+function hasWorkspaceReadErrors(workspace: TradingConsoleWorkspace | null): boolean {
+  const errors = workspace?.data["errors"]
+  return Array.isArray(errors) && errors.length > 0
+}
+
 function canReviewOrder(
   state: TradingConsoleState,
   capabilities: TradingConsoleCapabilities,
 ): boolean {
   const workspace = state.workspace
   return isSupportedSelection(state, capabilities)
+    && !hasWorkspaceReadErrors(workspace)
     && workspace !== null
     && workspace.connected
     && workspace.userDataReady
@@ -305,7 +311,11 @@ function createWorkspaceRefresh({
         symbol: state.symbol || result.data.symbol || "",
       })
     } catch (error) {
-      stateManager.update({ error: errorMessage(error) })
+      stateManager.update({
+        workspace: null,
+        confirm: false,
+        error: errorMessage(error),
+      })
     } finally {
       stateManager.update({ loading: false })
     }
@@ -350,7 +360,11 @@ function createPrivateSessionReconciler({
       }
       await refresh()
     } catch (error) {
-      stateManager.update({ error: errorMessage(error) })
+      stateManager.update({
+        workspace: null,
+        confirm: false,
+        error: errorMessage(error),
+      })
     } finally {
       stateManager.update({ reconciling: false })
     }
