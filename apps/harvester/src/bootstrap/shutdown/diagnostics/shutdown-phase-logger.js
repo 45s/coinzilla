@@ -1,7 +1,4 @@
 function summarizeShutdownDiagnosticError(error) {
-  if (!error) {
-    return undefined
-  }
   return {
     name: error.name ?? "Error",
     code: typeof error.code === "string" ? error.code : null,
