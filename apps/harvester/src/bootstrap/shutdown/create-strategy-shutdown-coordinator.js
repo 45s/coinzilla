@@ -591,28 +591,10 @@ function logParticipantWaitStarted({ participant, startedAt, timeoutMs, now, log
 }
 
 // Keep the deadline, cancellation, and pending-operation cleanup in one auditable boundary.
-// eslint-disable-next-line max-lines-per-function
 async function waitForParticipantWithDeadline(options = {}) {
-  const {
-    participant,
-    signal,
-    timeoutMs,
-    setTimeoutFn,
-    clearTimeoutFn,
-    activeParticipantWaits,
-    now,
-    logger,
-    shutdownCorrelationId,
-  } = options
+  const { participant, signal, timeoutMs, setTimeoutFn, clearTimeoutFn, activeParticipantWaits, now } = options
   const startedAt = now()
-  logParticipantWaitStarted({
-    participant,
-    startedAt,
-    timeoutMs,
-    now,
-    logger,
-    shutdownCorrelationId,
-  })
+  logParticipantWaitStarted({ ...options, startedAt })
   let signals
   try {
     if (signal?.aborted) {
@@ -620,7 +602,11 @@ async function waitForParticipantWithDeadline(options = {}) {
     }
     const pending = activeParticipantWaits.get(participant.strategyId)
     if (pending) {
-      throw createPendingParticipantWaitError({ participant, pending, now })
+      throw createPendingParticipantWaitError({
+        participant,
+        pending,
+        now,
+      })
     }
     signals = createParticipantWaitSignals({
       participant,
@@ -642,14 +628,9 @@ async function waitForParticipantWithDeadline(options = {}) {
   } catch (error) {
     if (!signals) {
       logParticipantWaitFailure({
-        participant,
+        ...options,
         error,
         startedAt,
-        timeoutMs,
-        now,
-        logger,
-        shutdownCorrelationId,
-        activeParticipantWaits,
       })
     }
     throw error
