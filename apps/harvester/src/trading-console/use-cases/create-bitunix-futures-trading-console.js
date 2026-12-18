@@ -10,7 +10,6 @@ class BitunixFuturesTradingConsoleOperationError extends SystemCustomError {
   }
 }
 
-const DEFAULT_SYMBOL = "XAGUSDT"
 const SYMBOL_PATTERN = /^[A-Z0-9]{2,30}$/
 const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED"])
 const REQUIRED_RECONCILIATION_READS = Object.freeze([
@@ -103,7 +102,7 @@ function resolveAvailableSymbol({ symbol, state }) {
 }
 
 function defaultMarketSymbol({ symbols }) {
-  return symbols.includes(DEFAULT_SYMBOL) ? DEFAULT_SYMBOL : symbols[0]
+  return symbols[0]
 }
 
 function createPrivateSession({
