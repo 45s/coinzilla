@@ -190,36 +190,40 @@ function createCancelOrderHandler({ client }) {
   }
 }
 
+function createPlaceOrderHandler({ client } = {}) {
+  return async ({ order }) => {
+    try {
+      const result = typeof client.createCanonicalOrder === "function"
+        ? await client.createCanonicalOrder(order)
+        : await client.createOrder(order)
+      return normalizePlaceOrderResult({
+        result,
+        order,
+      })
+    } catch (error) {
+      if (error?.outcomeUnknown === true) {
+        throw error
+      }
+      const normalizedError = normalizePostOnlyError({
+        error,
+        order,
+      }) ?? normalizeExchangeFilterError({
+        error,
+      })
+      if (!normalizedError) {
+        throw error
+      }
+      return toResult({ error: normalizedError })
+    }
+  }
+}
+
 function createBrokerPort({ client, capabilities }) {
   const broker = {
     capabilities,
     connect: () => client.connect(),
     disconnect: () => client.disconnect(),
-    placeOrder: async ({ order }) => {
-      try {
-        const result = typeof client.createCanonicalOrder === "function"
-          ? await client.createCanonicalOrder(order)
-          : await client.createOrder(order)
-        return normalizePlaceOrderResult({
-          result,
-          order,
-        })
-      } catch (error) {
-        if (error?.outcomeUnknown === true) {
-          throw error
-        }
-        const normalizedError = normalizePostOnlyError({
-          error,
-          order,
-        }) ?? normalizeExchangeFilterError({
-          error,
-        })
-        if (!normalizedError) {
-          throw error
-        }
-        return toResult({ error: normalizedError })
-      }
-    },
+    placeOrder: createPlaceOrderHandler({ client }),
     cancelOrder: createCancelOrderHandler({ client }),
     getOpenOrders: (options = {}) => client.getOpenOrders(options),
     getFills: (input) => client.getFills(input),
