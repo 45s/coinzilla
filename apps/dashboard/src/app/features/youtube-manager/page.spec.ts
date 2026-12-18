@@ -100,9 +100,10 @@ describe('YouTubeManagerComponent', () => {
   });
 
   it('requires a separate browser confirmation for each individual public comment', async () => {
-    const confirm = vi.spyOn(window, 'confirm');
+    const confirm = platform.confirm;
     confirm.mockReturnValueOnce(false).mockReturnValueOnce(true);
-    const randomUUID = vi.spyOn(window.crypto, 'randomUUID').mockReturnValue('00000000-0000-4000-8000-000000000001');
+    const createSubmissionKey = platform.createSubmissionKey;
+    createSubmissionKey.mockReturnValue('00000000-0000-4000-8000-000000000001');
 
     await fixture.componentInstance.submitComment(draft);
     expect(api.submitDraft).not.toHaveBeenCalled();
@@ -110,7 +111,7 @@ describe('YouTubeManagerComponent', () => {
     api.listSubmissions.mockResolvedValue({ submissions: [unknownSubmission] });
     await fixture.componentInstance.submitComment(draft);
     expect(confirm).toHaveBeenCalledTimes(2);
-    expect(randomUUID).toHaveBeenCalledTimes(1);
+    expect(createSubmissionKey).toHaveBeenCalledTimes(1);
     expect(api.submitDraft).toHaveBeenCalledTimes(1);
     expect(api.submitDraft).toHaveBeenCalledWith('draft-1', '00000000-0000-4000-8000-000000000001');
     expect(fixture.componentInstance.noticeMessage()).toContain('outcome is unknown');
