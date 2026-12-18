@@ -165,3 +165,21 @@ test("provides fail-closed defaults for optional account and market capabilities
     "Missing market-book freshness must remain fail-closed.",
   )
 })
+
+test("resolves the LPR order trace flag only from the bootstrap environment", () => {
+  const enabled = createHarvesterTradingEngineDependencies({
+    options: {},
+    env: { DEBUG_LPR_SELL_ORDER: "enabled" },
+  })
+  assert.equal(enabled.debugLprSellOrder, true,
+    "The exact documented value must enable LPR order diagnostics.")
+
+  for (const value of [undefined, "", "true", "1", "ENABLED", "disabled"]) {
+    const disabled = createHarvesterTradingEngineDependencies({
+      options: {},
+      env: { DEBUG_LPR_SELL_ORDER: value },
+    })
+    assert.equal(disabled.debugLprSellOrder, false,
+      `Unexpected environment value ${String(value)} must leave diagnostics disabled.`)
+  }
+})
