@@ -21,7 +21,7 @@ describe("Dashboard header branding assets", () => {
       "The mascot PNG must declare a non-zero image height.",
     );
 
-    const colorType = mascot[25];
+    const [colorType] = mascot.subarray(25, 26);
     const hasAlphaChannel = colorType === 4 || colorType === 6;
     const hasPaletteTransparency = mascot.includes(Buffer.from("tRNS"));
 
