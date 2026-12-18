@@ -6,8 +6,8 @@ const DEFAULT_DASHBOARD_ORIGINS = Object.freeze(["http://127.0.0.1:4200"])
 
 function resolveHost(env) {
   const host = env.YOUTUBE_MANAGER_HOST ?? DEFAULT_HOST
-  if (typeof host !== "string" || host.trim() === "" || host !== host.trim()) {
-    throw new TypeError("YOUTUBE_MANAGER_HOST must be a non-empty host name or IP address.")
+  if (host !== "127.0.0.1") {
+    throw new TypeError("YOUTUBE_MANAGER_HOST must remain bound to 127.0.0.1 in this local-only release.")
   }
   return host
 }
