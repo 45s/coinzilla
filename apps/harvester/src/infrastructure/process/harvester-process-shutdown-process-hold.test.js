@@ -163,7 +163,9 @@ test("retries process-hold release when clearing the timer fails after the proce
     eventPublisher: {
       publish: () => ({ ok: true }),
     },
-    eventBus: { flush: async () => ({ ok: true }) },
+    eventBus: {
+      flush: async () => ({ ok: true }),
+    },
     processLock: {
       release: async () => {
         calls.push("process-lock-release")
@@ -229,8 +231,12 @@ test("restores a pre-existing nonzero process exit code after an incomplete shut
       system: () => {},
       error: () => {},
     },
-    eventPublisher: { publish: () => ({ ok: true }) },
-    eventBus: { flush: async () => ({ ok: true }) },
+    eventPublisher: {
+      publish: () => ({ ok: true }),
+    },
+    eventBus: {
+      flush: async () => ({ ok: true }),
+    },
     processLock: {
       release: async () => ({ ok: true, released: true }),
     },
