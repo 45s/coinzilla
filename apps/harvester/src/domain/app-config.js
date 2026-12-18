@@ -84,6 +84,12 @@ function validateStrategySettings(strategy) {
   requireRecord({ value: strategy.settings,
 path: "strategies.CG_coinGrabber.settings" })
   const settingsPath = "strategies.CG_coinGrabber.settings"
+  if (Object.hasOwn(strategy.settings, "recovery")) {
+    fail({
+      path: `${settingsPath}.recovery`,
+      expectation: "renamed to processRecovery",
+    })
+  }
   if (Object.hasOwn(strategy.settings, "minProfit")) {
     fail({ path: `${settingsPath}.minProfit`,
 expectation: "must be configured on each market pair" })
