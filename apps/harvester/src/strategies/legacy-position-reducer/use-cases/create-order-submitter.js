@@ -390,6 +390,19 @@ function createSubmissionDeferredCallback({
   }
 }
 
+function isRecoverableLprSellFilterRejection({
+  outcome,
+  order,
+  errors,
+} = {}) {
+  const [submissionError] = errors ?? []
+  return outcome === "REJECTED" &&
+    order?.side === "SELL" &&
+    errors?.length === 1 &&
+    submissionError?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
+    submissionError?.outcomeUnknown !== true
+}
+
 function createSubmissionFailureCallback({
   executionCallbacks,
   onUnresolvedSubmission,
@@ -407,14 +420,7 @@ function createSubmissionFailureCallback({
     } catch (error) {
       callbackError = error
     }
-    const [submissionError] = input.errors ?? []
-    const definiteFilterRejection = input.errors?.length === 1 &&
-      submissionError?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
-      submissionError?.outcomeUnknown !== true
-    const recoverableLprSellRejection = input.outcome === "REJECTED" &&
-      input.order?.side === "SELL" &&
-      definiteFilterRejection
-    if (!recoverableLprSellRejection || callbackError) {
+    if (!isRecoverableLprSellFilterRejection(input) || callbackError) {
       await latchUnresolvedSubmission({
         ...input,
         ...(callbackError
@@ -547,6 +553,14 @@ async function executeSubmissionAction({ execute, action, marketMetadata }) {
   })
 }
 
+function isDefiniteRejectedSellResult({ result, action } = {}) {
+  const [error] = result.errors ?? []
+  return action?.side === "SELL" &&
+    result.errors?.length === 1 &&
+    error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
+    error?.outcomeUnknown !== true
+}
+
 function createDefiniteRejectedSellResult({
   result,
   lifecycleDecision,
@@ -555,10 +569,7 @@ function createDefiniteRejectedSellResult({
   logger,
 }) {
   const [error] = result.errors ?? []
-  if (action?.side !== "SELL" ||
-      result.errors?.length !== 1 ||
-      error?.code !== "DEFINITE_EXCHANGE_FILTER_REJECTED" ||
-      error?.outcomeUnknown === true) {
+  if (!isDefiniteRejectedSellResult({ result, action })) {
     return undefined
   }
   const clientOrderId = action.clientOrderId ?? error.context?.clientOrderId
