@@ -390,8 +390,8 @@ describe('AppComponent', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     const labels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.replace(/\s+/g, ' ').trim());
-    expect(labels, 'offline navigation must retain only independent Overview and GitHub entry points').toEqual([
-      '◫Overview', 'GitHub',
+    expect(labels, 'offline navigation must retain independent Overview, GitHub and YouTube Manager entry points').toEqual([
+      '◫Overview', 'GitHub', 'YTYouTube Manager',
     ]);
 
     fixture.componentInstance.selectSubPage('orders');
@@ -433,8 +433,8 @@ describe('AppComponent', () => {
     expect(
       Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
         .map((button) => button.textContent?.replace(/\s+/g, ' ').trim()),
-      'offline primary navigation must hide all Harvester-dependent workspaces',
-    ).toEqual(['◫Overview', 'GitHub']);
+      'offline primary navigation must hide Harvester-dependent workspaces while retaining YouTube Manager',
+    ).toEqual(['◫Overview', 'GitHub', 'YTYouTube Manager']);
 
     state.set('available');
     fixture.detectChanges();
