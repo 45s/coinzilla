@@ -467,7 +467,10 @@ test("normalizes thrown definite Binance filter rejections without converting un
 
   const unknownFilterError = Object.assign(
     new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
-    { code: -1013, outcomeUnknown: true },
+    {
+      code: -1013,
+      outcomeUnknown: true,
+    },
   )
   client.createOrder = async () => {
     throw unknownFilterError
