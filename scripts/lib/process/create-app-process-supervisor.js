@@ -18,7 +18,7 @@ export function createAppProcessSupervisor({
 
   function stopChildren({ exitCode = 0, terminateChildren = true } = {}) {
     if (stopping) {
-      if (processRef.exitCode === 130 && exitCode !== 0) {
+      if (exitCode !== 0 && exitCode !== 130 && exitCode !== 143) {
         processRef.exitCode = exitCode
       }
       return
@@ -62,8 +62,8 @@ export function createAppProcessSupervisor({
       signal,
     })
     if (stopping) {
-      if (processRef.exitCode === 130 && exitCode !== 0) {
-        processRef.exitCode = exitCode
+      if (code !== null && code !== undefined && code !== 0) {
+        processRef.exitCode = code
       }
       return
     }
