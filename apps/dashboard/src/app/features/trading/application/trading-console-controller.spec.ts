@@ -13,13 +13,14 @@ import {
 const workspace: TradingConsoleWorkspace = {
   provider: "bitunix",
   marketType: "futures",
+  symbol: "XAGUSDT",
   environment: "live",
   connected: true,
   userDataReady: true,
   allowLiveOrderMutations: true,
   orderMutationState: "READY",
   observedAt: "2026-12-18T00:00:00.000Z",
-  data: {},
+  data: { markets: { ok: true, data: [{ symbol: "XAGUSDT" }] } },
 }
 
 function createFixture(input: {
