@@ -1,0 +1,283 @@
+.trading-page {
+  display: grid;
+  gap: 16px;
+  color: var(--text);
+}
+
+.heading,
+.panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.heading h1 {
+  margin: 5px 0;
+  font-size: 32px;
+}
+
+.heading p,
+.panel-title p,
+.hint {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.eyebrow,
+.panel-title small {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.heading button,
+.panel-title button,
+.prepare,
+.confirm button,
+.debug article button {
+  padding: 9px 13px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+
+.warning {
+  display: grid;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid #b65c4e;
+  border-radius: 9px;
+  background: #b65c4e18;
+  color: #d88e82;
+  font-size: 11px;
+}
+
+.selectors,
+.status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
+}
+
+.selectors label,
+.order-panel label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+select,
+input {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.selectors span,
+.hint {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.status {
+  justify-content: space-between;
+}
+
+.status div {
+  display: grid;
+  gap: 5px;
+}
+
+.status small {
+  color: var(--muted);
+  font-size: 8px;
+}
+
+.status strong {
+  font-size: 11px;
+}
+
+.ready {
+  color: #55bd91;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.85fr) minmax(360px, 1.15fr);
+  gap: 14px;
+}
+
+.panel {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.panel-title h2 {
+  margin: 4px 0;
+  font-size: 15px;
+}
+
+.live {
+  color: #d88e82;
+  font-size: 9px;
+}
+
+.order-panel {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.order-panel label {
+  margin-top: 3px;
+}
+
+.order-panel input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.segmented button {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.segmented .selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
+.prepare {
+  border: 0;
+  background: var(--accent);
+  color: white;
+}
+
+.confirm {
+  padding: 12px;
+  border: 1px solid #b65c4e;
+  border-radius: 8px;
+}
+
+.confirm p {
+  font-size: 11px;
+}
+
+.confirm div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirm .danger {
+  border-color: #a7473d;
+  background: #a7473d;
+  color: white;
+}
+
+.data-panel details {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.data-panel summary {
+  cursor: pointer;
+  font: 600 11px monospace;
+}
+
+.data-panel pre,
+.debug pre {
+  max-height: 260px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: 10px/1.5 monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.debug {
+  display: grid;
+  gap: 10px;
+}
+
+.debug article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.debug pre {
+  max-height: 200px;
+  margin: 0;
+}
+
+.error {
+  padding: 11px;
+  border: 1px solid #b65c4e;
+  border-radius: 8px;
+  background: #b65c4e12;
+  color: #d88e82;
+  font-size: 11px;
+}
+
+@media (max-width: 800px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .status {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .debug article {
+    grid-template-columns: 1fr;
+  }
+
+  .debug article button {
+    justify-self: end;
+  }
+}
