@@ -3,7 +3,14 @@ import test from "node:test"
 import { createGoogleAccountUseCases, YouTubeManagerOAuthError } from "./create-google-account-use-cases.js"
 
 function createFakes(overrides = {}) {
-  const stateTransactions = new Map()
+  const stateTransactions = new Map([
+    ["state-value-012345678901234567890123", {
+      ownerId: "local-owner",
+      redirectUri: "http://localhost:4300/api/v1/oauth/callback",
+      dashboardOrigin: "http://127.0.0.1:4200",
+      codeVerifier: "pkce-verifier",
+    }],
+  ])
   const calls = { exchanges: [], identities: [], upserts: [], revoked: [], reauthorization: [], replacements: [] }
   const oauthTransactions = {
     async create(input) {

@@ -20,16 +20,16 @@ test("inserts exactly one top-level video comment through the official API", asy
   }), {
     threadId: "thread-id",
     commentId: "comment-id",
-  })
-  assert.equal(request.url, "https://youtube.googleapis.com/youtube/v3/commentThreads?part=snippet")
-  assert.equal(request.options.method, "POST")
-  assert.equal(request.options.headers.authorization, "Bearer ephemeral-access-token")
-  assert.deepEqual(JSON.parse(request.options.body), {
+  }, "A successful API response must expose the YouTube thread and comment identifiers.")
+  assert.equal(request.url, "https://youtube.googleapis.com/youtube/v3/commentThreads?part=snippet", "The adapter must use the official commentThreads endpoint.")
+  assert.equal(request.method, "POST", "A top-level comment must be inserted with POST.")
+  assert.equal(request.headers.get("authorization"), "Bearer ephemeral-access-token", "The access token must be sent only as a bearer header.")
+  assert.deepEqual(JSON.parse(await request.clone().text()), {
     snippet: {
       videoId: "video-id",
       topLevelComment: { snippet: { textOriginal: "one explicitly confirmed comment" } },
     },
-  })
+  }, "The request must contain exactly the caller-confirmed top-level comment.")
 })
 
 test("maps definite YouTube rejections without treating them as success", async () => {

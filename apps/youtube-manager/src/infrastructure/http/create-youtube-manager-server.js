@@ -989,7 +989,7 @@ async function handleRequest({
     handleMethodNotAllowed({ request, response, allow: "POST, OPTIONS" })
     return
   }
-  const draftMatch = pathname.match(/^\\/api\\/v1\\/drafts\\/([A-Za-z0-9-]{1,128})$/)
+  const draftMatch = pathname.match(/^\/api\/v1\/drafts\/([A-Za-z0-9-]{1,128})$/)
   if (draftMatch) {
     if (request.method === "PATCH") {
       await handleDraftUpdate({ request, response, server, resolveSession, updateDraft, draftId: draftMatch[1], allowedOrigins })
