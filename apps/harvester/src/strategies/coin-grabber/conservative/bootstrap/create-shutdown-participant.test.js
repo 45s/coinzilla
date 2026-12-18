@@ -1509,7 +1509,8 @@ test("records correlated DEBUG outcomes for every Conservative shutdown stage", 
   const engine = createFakeEngine({ symbols: ["DOGEUSDT"] })
   const participant = createConservativeShutdownParticipant({
     engine,
-    eventPublisher: { flush: async () => ({ ok: true, durable: true }) },
+    eventPublisher: { flush: async () => ({ ok: true,
+      durable: true }) },
     drainUserDataEvents: async () => {},
     getShutdownBlockers: () => [],
     logger: { debug: (record) => records.push(record) },
