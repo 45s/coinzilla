@@ -27,6 +27,11 @@ The service starts an independently managed HTTP server and a persistent SQLite 
 | `YOUTUBE_MANAGER_DATABASE_TIMEOUT_MS` | `5000` | SQLite busy timeout, integer 0–60000 ms. |
 | `YOUTUBE_MANAGER_PAIRING_CODE` | unset | Optional deployment-managed one-time local pairing secret (32–512 characters). Pairing remains unavailable until configured. Rotate this value to reopen the one-time pairing gate. |
 | `YOUTUBE_MANAGER_DASHBOARD_ORIGINS` | `http://127.0.0.1:4200,http://localhost:4200` | Comma-separated exact HTTP loopback Dashboard origins. Non-loopback origins are rejected by this local-only release. |
+| `YOUTUBE_MANAGER_CREDENTIAL_KEYS` | unset | JSON object mapping key versions to 32-byte base64url AES-256 keys, supplied by a deployment secret manager. |
+| `YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION` | unset | Key version used for new encrypted credentials. Retain previous versions until stored envelopes have been rotated or deleted. |
+| `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` | unset | Google OAuth web application client ID. |
+| `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET` | unset | Google OAuth web application client secret. |
+| `YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI` | `http://localhost:<port>/api/v1/oauth/callback` | Exact loopback callback URI registered in Google Cloud; OAuth requires a fixed service port and a configured encryption key ring. |
 
 The service fails startup if SQLite cannot be opened or migrations fail. It never silently falls back to an in-memory database. No local environment file is required or read by this application. Configure secrets through the deployment environment/secret manager, not a committed file.
 
@@ -36,7 +41,7 @@ See [DATABASE.md](./DATABASE.md) for the application-owned relational schema, ow
 
 The schema enforces owner-scoped account and comment associations with composite foreign keys. The local identity/session migration creates one stable installation owner on first successful pairing, persists only hashes of pairing/session/CSRF secrets, and stores expiring/revocable sessions. This is a single-user local trust boundary; it does not invent a remote Coinzilla identity provider. The service still exposes no account, OAuth or comment data endpoints.
 
-The refresh-token columns accept only a complete encrypted envelope (ciphertext, nonce, authentication tag and key version). No plaintext token column exists. This phase does not yet implement token encryption/decryption or write tokens; those must be delivered with deployment-managed key management before OAuth is enabled. Never put Google credentials in browser storage, logs, traces, diagnostics or API responses.
+Refresh tokens and OAuth PKCE verifiers are encrypted with AES-256-GCM authenticated encryption. Each envelope records ciphertext, nonce, authentication tag and key version; owner/account or OAuth-state identity is authenticated as associated data. The application accepts a deployment-managed versioned key ring and supports refresh-token re-encryption to the active key. No plaintext token column exists. Keep old keys available until every envelope using them has been rotated or deleted. Never put Google credentials in browser storage, logs, traces, diagnostics or API responses.
 
 ## Local Dashboard pairing
 
@@ -46,21 +51,21 @@ The refresh-token columns accept only a complete encrypted envelope (ciphertext,
 - `GET /api/v1/session` returns authentication state only. `DELETE /api/v1/session` revokes the server-side session and clears both cookies after origin, Fetch Metadata and double-submit CSRF validation.
 - Credentialed CORS is limited to the exact configured loopback Dashboard origins. Host, origin and Fetch Metadata checks fail closed. Networked deployments are intentionally unsupported by this local-only pairing boundary.
 
-## Current delivery boundaries
+## Google OAuth and account API\n\n- `POST /api/v1/oauth/authorize` requires a paired session and CSRF token. It creates a 10-minute one-time OAuth state, encrypts the PKCE verifier, and returns a Google authorization URL using offline access and the minimum supported YouTube comment scope (`youtube.force-ssl`) plus OpenID identity scopes.\n- `GET /api/v1/oauth/callback` consumes state exactly once, validates the registered redirect URI, exchanges the authorization code with PKCE, and obtains the Google identity from the OpenID userinfo endpoint. The callback redirects only to the exact Dashboard origin captured when authorization began.\n- `GET /api/v1/accounts` returns owner-scoped safe metadata only. `DELETE /api/v1/accounts/:id` requires CSRF validation, revokes the Google refresh credential first, then clears the encrypted envelope and marks the account revoked.\n- Access tokens are short-lived and remain in process memory. Refresh tokens are encrypted at rest; Google may omit a replacement refresh token, in which case an existing credential is retained and a new account without one remains in `reauthorization_required`. `invalid_grant` clears the unusable credential and requires reauthorization.\n- Google OAuth is disabled unless both client credentials and a valid deployment-managed encryption key ring are configured.\n\n## Current delivery boundaries
 
 Implemented:
 
 - Independent workspace service, startup identity and graceful shutdown.
 - Validated HTTP and SQLite configuration.
 - Persistent SQLite startup, application-owned migrations and readiness gating.
-- Single-installation identity, one-time pairing secret, persistent hashed sessions, expiry, revocation, strict local origin/host checks, Fetch Metadata and CSRF-protected logout.
+- Single-installation identity, one-time pairing secret, persistent hashed sessions, expiry, revocation, strict local origin/host checks, Fetch Metadata and CSRF-protected logout.\n- AES-256-GCM credential envelopes, versioned deployment-managed key configuration and owner-bound refresh-token storage/rotation.\n- Google OAuth authorization-code/PKCE, state consumption, offline refresh, identity lookup, multi-account metadata and explicit revoke/disconnect APIs.
 - Owner-scoped account, OAuth transaction, draft and submission schema with relational constraints.
 - Deterministic offline tests for schema, persistence, constraints, invalid database startup and health readiness.
 
 Not yet implemented:
 
 - Multi-user/remote Coinzilla identity and networked deployment authentication (not invented by this local-only implementation).
-- OAuth authorization/callback/refresh/revoke flows and cryptographic key management.
+- Draft composition, account assignment, individually confirmed comment submission, durable outcome history and the Dashboard UI.
 - Account or comment CRUD/API routes.
 - YouTube Data API operations.
 
