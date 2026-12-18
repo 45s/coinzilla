@@ -14,94 +14,77 @@ import { createYoutubeAccountRepository } from "../persistence/create-youtube-ac
 import { createCommentDraftRepository } from "../persistence/create-comment-draft-repository.js"
 import { createCommentSubmissionRepository } from "../persistence/create-comment-submission-repository.js"
 
-const dashboardOrigin = "http://127.0.0.1:4200"
-const pairingCode = "integration-pairing-secret-0123456789-abcdef"
+const DASHBOARD_ORIGIN = "http://127.0.0.1:4200"
+const PAIRING_CODE = "integration-pairing-secret-0123456789-abcdef"
+const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
 
-function cookiePair(response) {
+function cookiePair({ response }) {
   const cookies = response.headers.getSetCookie()
   const session = cookies.find((cookie) => cookie.startsWith("youtube_manager_session="))
   const csrf = cookies.find((cookie) => cookie.startsWith("youtube_manager_csrf="))
-  assert.ok(session)
-  assert.ok(csrf)
+  assert.ok(session, "Pairing must set an opaque server session cookie.")
+  assert.ok(csrf, "Pairing must set a separate CSRF cookie.")
   return {
     cookie: [session.split(";")[0], csrf.split(";")[0]].join("; "),
     csrfToken: decodeURIComponent(csrf.split(";")[0].split("=")[1]),
   }
 }
 
-function sessionId(cookie) {
-  const entry = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("youtube_manager_session="))
+function sessionId({ cookie }) {
+  const entry = cookie.split(";").map((part) => part.trim())
+    .find((part) => part.startsWith("youtube_manager_session="))
   return entry?.slice("youtube_manager_session=".length) ?? null
 }
 
-test("pairs, links a Google account, drafts and submits one comment, records history and revokes credentials", async () => {
+async function createPersistence() {
   const database = await createYoutubeManagerDatabase({ filename: ":memory:" })
   const cipher = createCredentialCipher({
     keys: { v1: Buffer.alloc(32, 7) },
     activeKeyVersion: "v1",
   })
-  const sessions = createLocalSessionRepository({ database, pairingCode })
+  const sessions = createLocalSessionRepository({ database, pairingCode: PAIRING_CODE })
   await sessions.initialize()
-  const oauthTransactions = createOAuthTransactionRepository({ database, cipher })
-  const accounts = createYoutubeAccountRepository({ database, cipher })
-  const drafts = createCommentDraftRepository({ database })
-  const submissions = createCommentSubmissionRepository({ database })
-  submissions.markInterruptedPendingUnknown()
+  const persistence = {
+    database,
+    sessions,
+    oauthTransactions: createOAuthTransactionRepository({ database, cipher }),
+    accounts: createYoutubeAccountRepository({ database, cipher }),
+    drafts: createCommentDraftRepository({ database }),
+    submissions: createCommentSubmissionRepository({ database }),
+  }
+  persistence.submissions.markInterruptedPendingUnknown()
+  return persistence
+}
 
-  let youtubeMutationCount = 0
-  let revokedToken = null
-  let googleAccounts
-  let submissionUseCases
-  const { server } = createYoutubeManagerServer({
-    resolveSession: (request) => sessions.resolve(sessionId(request.headers.cookie ?? "")),
-    pairSession: (input) => sessions.pair(input),
-    revokeSession: (request) => sessions.revoke(sessionId(request.headers.cookie ?? "")),
-    beginOAuthAuthorization: (input) => googleAccounts.beginAuthorization(input),
-    completeOAuthAuthorization: (input) => googleAccounts.completeAuthorization(input),
-    listAccounts: (input) => googleAccounts.listAccounts(input),
-    disconnectAccount: (input) => googleAccounts.disconnectAccount(input),
-    createDraft: (input) => drafts.create(input),
-    listDrafts: (input) => drafts.list(input),
-    updateDraft: (input) => drafts.update(input),
-    markDraftReady: (input) => drafts.markReady(input),
-    cancelDraft: (input) => drafts.cancel(input),
-    submitComment: (input) => submissionUseCases.confirmAndSubmit(input),
-    listSubmissionHistory: (input) => submissions.list(input),
-    allowedDashboardOrigins: [dashboardOrigin],
-  })
-  server.listen(0, "127.0.0.1")
-  await once(server, "listening")
-  const port = server.address().port
-  const redirectUri = `http://127.0.0.1:${port}/api/v1/oauth/callback`
-
-  const googleOAuth = createGoogleOAuthProvider({
+function createGoogleOAuthMock({ redirectUri, revokedToken }) {
+  return createGoogleOAuthProvider({
     clientId: "test-client-id",
     clientSecret: "test-client-secret",
     redirectUri,
-    scopes: ["openid", "email", "profile", "https://www.googleapis.com/auth/youtube.force-ssl"],
-    fetchImpl: async (url, options = {}) => {
-      if (url === "https://oauth2.googleapis.com/token") {
-        const form = new URLSearchParams(options.body)
+    scopes: ["openid", "email", "profile", YOUTUBE_SCOPE],
+    fetchImpl: async (request) => {
+      if (request.url === "https://oauth2.googleapis.com/token") {
+        const form = new URLSearchParams(await request.clone().text())
         if (form.get("grant_type") === "authorization_code") {
-          assert.equal(form.get("code_verifier").length, 43)
+          assert.equal(form.get("code_verifier").length, 43, "The callback must exchange the stored PKCE verifier.")
           return new Response(JSON.stringify({
             access_token: "ephemeral-google-access-token",
             refresh_token: "google-refresh-token-secret",
             expires_in: 3600,
-            scope: "openid email profile https://www.googleapis.com/auth/youtube.force-ssl",
+            scope: `openid email profile ${YOUTUBE_SCOPE}`,
             token_type: "Bearer",
           }), { status: 200 })
         }
-        assert.equal(form.get("grant_type"), "refresh_token")
-        assert.equal(form.get("refresh_token"), "google-refresh-token-secret")
+        assert.equal(form.get("grant_type"), "refresh_token", "Submission must refresh the linked account.")
+        assert.equal(form.get("refresh_token"), "google-refresh-token-secret", "Refresh must use the encrypted stored token.")
         return new Response(JSON.stringify({
           access_token: "ephemeral-refreshed-access-token",
           expires_in: 3600,
           token_type: "Bearer",
         }), { status: 200 })
       }
-      if (url === "https://openidconnect.googleapis.com/v1/userinfo") {
-        assert.equal(options.headers.authorization, "Bearer ephemeral-google-access-token")
+      if (request.url === "https://openidconnect.googleapis.com/v1/userinfo") {
+        assert.equal(request.headers.get("authorization"), "Bearer ephemeral-google-access-token", "Identity lookup must use the new access token.")
         return new Response(JSON.stringify({
           sub: "google-subject-1",
           email: "channel@example.com",
@@ -109,156 +92,259 @@ test("pairs, links a Google account, drafts and submits one comment, records his
           email_verified: true,
         }), { status: 200 })
       }
-      if (url === "https://oauth2.googleapis.com/revoke") {
-        revokedToken = new URLSearchParams(options.body).get("token")
+      if (request.url === "https://oauth2.googleapis.com/revoke") {
+        const form = new URLSearchParams(await request.clone().text())
+        revokedToken.value = form.get("token")
         return new Response(null, { status: 200 })
       }
       throw new Error("Unexpected Google endpoint.")
     },
   })
-  googleAccounts = createGoogleAccountUseCases({
-    oauthTransactions,
-    googleOAuth,
-    accounts,
-    redirectUri,
-  })
-  const youtubeApi = createYoutubeDataApi({
-    fetchImpl: async (url, options) => {
-      youtubeMutationCount += 1
-      assert.equal(url.toString(), "https://youtube.googleapis.com/youtube/v3/commentThreads?part=snippet")
-      assert.equal(options.headers.authorization, "Bearer ephemeral-refreshed-access-token")
-      const body = JSON.parse(options.body)
-      assert.equal(body.snippet.videoId, "abcdefghijk")
-      assert.equal(body.snippet.topLevelComment.snippet.textOriginal, "A manually approved comment.")
+}
+
+function createYoutubeApiMock({ mutationCount }) {
+  return createYoutubeDataApi({
+    fetchImpl: async (request) => {
+      mutationCount.value += 1
+      assert.equal(
+        request.url,
+        "https://youtube.googleapis.com/youtube/v3/commentThreads?part=snippet",
+        "Submission must use the official top-level comment endpoint.",
+      )
+      assert.equal(
+        request.headers.get("authorization"),
+        "Bearer ephemeral-refreshed-access-token",
+        "The refreshed access token must authorize the YouTube mutation.",
+      )
+      const body = JSON.parse(await request.clone().text())
+      assert.equal(body.snippet.videoId, "abcdefghijk", "The server must use the video ID from the saved draft.")
+      assert.equal(
+        body.snippet.topLevelComment.snippet.textOriginal,
+        "A manually approved comment.",
+        "The server must submit the saved comment body without client overrides.",
+      )
       return new Response(JSON.stringify({
         id: "thread-1",
         snippet: { topLevelComment: { id: "youtube-comment-1" } },
       }), { status: 200 })
     },
   })
-  submissionUseCases = createCommentSubmissionUseCases({
-    submissions,
-    googleAccounts,
-    youtubeApi,
-  })
+}
 
-  const baseUrl = `http://127.0.0.1:${port}/api/v1`
-  const mutationHeaders = (cookie, csrfToken) => ({
-    origin: dashboardOrigin,
+function createHttpServer({ persistence, application }) {
+  const { sessions, drafts, submissions } = persistence
+  return createYoutubeManagerServer({
+    resolveSession: (request) => sessions.resolve(sessionId({ cookie: request.headers.cookie ?? "" })),
+    pairSession: (input) => sessions.pair(input),
+    revokeSession: (request) => sessions.revoke(sessionId({ cookie: request.headers.cookie ?? "" })),
+    beginOAuthAuthorization: (input) => application.googleAccounts.beginAuthorization(input),
+    completeOAuthAuthorization: (input) => application.googleAccounts.completeAuthorization(input),
+    listAccounts: (input) => application.googleAccounts.listAccounts(input),
+    disconnectAccount: (input) => application.googleAccounts.disconnectAccount(input),
+    createDraft: (input) => drafts.create(input),
+    listDrafts: (input) => drafts.list(input),
+    updateDraft: (input) => drafts.update(input),
+    markDraftReady: (input) => drafts.markReady(input),
+    cancelDraft: (input) => drafts.cancel(input),
+    submitComment: (input) => application.submissionUseCases.confirmAndSubmit(input),
+    listSubmissionHistory: (input) => submissions.list(input),
+    allowedDashboardOrigins: [DASHBOARD_ORIGIN],
+  })
+}
+
+async function createFixture() {
+  const persistence = await createPersistence()
+  const application = { googleAccounts: null, submissionUseCases: null }
+  const mutationCount = { value: 0 }
+  const revokedToken = { value: null }
+  const { server } = createHttpServer({ persistence, application })
+  server.listen(0, "127.0.0.1")
+  await once(server, "listening")
+  const port = server.address().port
+  const redirectUri = `http://127.0.0.1:${port}/api/v1/oauth/callback`
+  const googleOAuth = createGoogleOAuthMock({ redirectUri, revokedToken })
+  application.googleAccounts = createGoogleAccountUseCases({
+    oauthTransactions: persistence.oauthTransactions,
+    googleOAuth,
+    accounts: persistence.accounts,
+    redirectUri,
+  })
+  application.submissionUseCases = createCommentSubmissionUseCases({
+    submissions: persistence.submissions,
+    googleAccounts: application.googleAccounts,
+    youtubeApi: createYoutubeApiMock({ mutationCount }),
+  })
+  return {
+    ...persistence,
+    server,
+    baseUrl: `http://127.0.0.1:${port}/api/v1`,
+    redirectUri,
+    mutationCount,
+    revokedToken,
+  }
+}
+
+function mutationHeaders({ cookie, csrfToken }) {
+  return {
+    origin: DASHBOARD_ORIGIN,
     "sec-fetch-site": "same-site",
     cookie,
     "x-csrf-token": csrfToken,
     "content-type": "application/json",
+  }
+}
+
+async function pairDashboard({ baseUrl }) {
+  const response = await fetch(`${baseUrl}/pairing`, {
+    method: "POST",
+    headers: {
+      origin: DASHBOARD_ORIGIN,
+      "sec-fetch-site": "same-site",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ pairingCode: PAIRING_CODE }),
   })
+  assert.equal(response.status, 200, "The configured one-time pairing code must establish the local session.")
+  const paired = cookiePair({ response })
+  assert.equal((await response.json()).authenticated, true, "Successful pairing must authenticate the browser.")
+  const session = await fetch(`${baseUrl}/session`, {
+    headers: { origin: DASHBOARD_ORIGIN, cookie: paired.cookie },
+  })
+  assert.equal(session.status, 200, "The paired session must authenticate subsequent requests.")
+  return paired
+}
 
+async function linkGoogleAccount({ baseUrl, paired, redirectUri }) {
+  const authorization = await fetch(`${baseUrl}/oauth/authorize`, {
+    method: "POST",
+    headers: mutationHeaders(paired),
+    body: "{}",
+  })
+  assert.equal(authorization.status, 200, "An authenticated owner must be able to start Google OAuth.")
+  const authorizationUrl = new URL((await authorization.json()).authorizationUrl)
+  const state = authorizationUrl.searchParams.get("state")
+  assert.ok(state, "The authorization URL must contain one-time state.")
+  assert.equal(authorizationUrl.searchParams.get("redirect_uri"), redirectUri, "OAuth must use the exact local callback.")
+  const callback = await fetch(
+    `${baseUrl}/oauth/callback?state=${encodeURIComponent(state)}&code=google-authorization-code`,
+    { redirect: "manual" },
+  )
+  assert.equal(callback.status, 303, "A valid state-bound callback must redirect to the Dashboard.")
+  assert.equal(
+    callback.headers.get("location"),
+    `${DASHBOARD_ORIGIN}/?youtubeManager=connected`,
+    "A successful account link must return to the paired Dashboard.",
+  )
+  const accountResponse = await fetch(`${baseUrl}/accounts`, {
+    headers: { origin: DASHBOARD_ORIGIN, cookie: paired.cookie },
+  })
+  assert.equal(accountResponse.status, 200, "The paired owner must be able to list linked accounts.")
+  const accountBody = await accountResponse.json()
+  assert.equal(accountBody.accounts.length, 1, "The Google subject must be linked exactly once.")
+  const account = accountBody.accounts[0]
+  assert.equal(account.email, "channel@example.com", "The verified Google email must be shown.")
+  assert.equal(account.status, "connected", "A persisted refresh token must produce a connected account.")
+  const serialized = JSON.stringify(accountBody)
+  assert.equal(serialized.includes("google-refresh-token-secret"), false, "Refresh tokens must never reach API responses.")
+  assert.equal(serialized.includes("ephemeral-google-access-token"), false, "Access tokens must never reach API responses.")
+  return account
+}
+
+async function createReadyDraft({ baseUrl, paired, account }) {
+  const created = await fetch(`${baseUrl}/drafts`, {
+    method: "POST",
+    headers: mutationHeaders(paired),
+    body: JSON.stringify({
+      accountId: account.id,
+      videoUrl: "https://www.youtube.com/watch?v=abcdefghijk",
+      body: "A manually approved comment.",
+    }),
+  })
+  assert.equal(created.status, 201, "The owner must be able to create an assigned draft.")
+  const draft = (await created.json()).draft
+  assert.equal(draft.status, "draft", "A new comment must remain an unpublished draft.")
+  const prepared = await fetch(`${baseUrl}/drafts/${draft.id}/ready`, {
+    method: "POST",
+    headers: mutationHeaders(paired),
+    body: "{}",
+  })
+  assert.equal(prepared.status, 200, "A valid draft must be preparable.")
+  assert.equal((await prepared.json()).draft.status, "ready", "Preparing a draft must not publish it.")
+  return draft
+}
+
+async function submitOnceAndReplay({ baseUrl, paired, draft, mutationCount }) {
+  const submissionUrl = `${baseUrl}/drafts/${draft.id}/submit`
+  const body = JSON.stringify({ confirmed: true, submissionKey: "integration-confirmation-0001" })
+  const first = await fetch(submissionUrl, {
+    method: "POST",
+    headers: mutationHeaders(paired),
+    body,
+  })
+  assert.equal(first.status, 200, "An explicitly confirmed ready draft must be submitted.")
+  assert.equal((await first.json()).submission.status, "succeeded", "The durable result must record success.")
+  assert.equal(mutationCount.value, 1, "The first confirmation must make exactly one YouTube mutation.")
+  const duplicate = await fetch(submissionUrl, {
+    method: "POST",
+    headers: mutationHeaders(paired),
+    body,
+  })
+  assert.equal(duplicate.status, 200, "An idempotent replay must return the existing submission.")
+  assert.equal((await duplicate.json()).submission.status, "succeeded", "A replay must preserve the original result.")
+  assert.equal(mutationCount.value, 1, "Replaying a confirmation must never repeat the YouTube mutation.")
+}
+
+async function verifyHistoryAndDisconnect({ fixture, paired, account, draft }) {
+  const history = await fetch(`${fixture.baseUrl}/submissions?draftId=${draft.id}`, {
+    headers: { origin: DASHBOARD_ORIGIN, cookie: paired.cookie },
+  })
+  const historyBody = await history.json()
+  assert.equal(history.status, 200, "The owner must be able to read submission history.")
+  assert.equal(historyBody.submissions.length, 1, "Only one durable attempt must exist.")
+  assert.equal(historyBody.submissions[0].youtubeCommentId, "youtube-comment-1", "History must retain the YouTube comment ID.")
+  const disconnect = await fetch(`${fixture.baseUrl}/accounts/${account.id}`, {
+    method: "DELETE",
+    headers: mutationHeaders(paired),
+  })
+  assert.equal(disconnect.status, 200, "The owner must be able to revoke and disconnect an account.")
+  assert.equal(fixture.revokedToken.value, "google-refresh-token-secret", "Google revocation must receive the stored refresh token.")
+  const afterDisconnect = await (await fetch(`${fixture.baseUrl}/accounts`, {
+    headers: { origin: DASHBOARD_ORIGIN, cookie: paired.cookie },
+  })).json()
+  assert.equal(afterDisconnect.accounts[0].status, "revoked", "A revoked account must not remain connected.")
+  const ownerId = fixture.database.prepare(
+    "SELECT owner_id FROM youtube_manager_identity WHERE singleton = 1",
+  ).get().owner_id
+  assert.equal(
+    fixture.accounts.getRefreshToken({ ownerId, accountId: account.id }),
+    null,
+    "A disconnected account must no longer retain a local refresh token.",
+  )
+}
+
+async function closeFixture({ fixture }) {
+  await new Promise((resolve) => fixture.server.close(resolve))
+  await fixture.database.close()
+}
+
+test("pairs, links, drafts, submits once, records history and revokes credentials", async () => {
+  const fixture = await createFixture()
   try {
-    const pairing = await fetch(`${baseUrl}/pairing`, {
-      method: "POST",
-      headers: {
-        origin: dashboardOrigin,
-        "sec-fetch-site": "same-site",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ pairingCode }),
+    const paired = await pairDashboard({ baseUrl: fixture.baseUrl })
+    const account = await linkGoogleAccount({
+      baseUrl: fixture.baseUrl,
+      paired,
+      redirectUri: fixture.redirectUri,
     })
-    assert.equal(pairing.status, 200)
-    const paired = cookiePair(pairing)
-    assert.equal((await pairing.json()).authenticated, true)
-    assert.equal((await fetch(`${baseUrl}/session`, {
-      headers: { origin: dashboardOrigin, cookie: paired.cookie },
-    })).status, 200)
-
-    const authorization = await fetch(`${baseUrl}/oauth/authorize`, {
-      method: "POST",
-      headers: mutationHeaders(paired.cookie, paired.csrfToken),
-      body: "{}",
+    const draft = await createReadyDraft({ baseUrl: fixture.baseUrl, paired, account })
+    await submitOnceAndReplay({
+      baseUrl: fixture.baseUrl,
+      paired,
+      draft,
+      mutationCount: fixture.mutationCount,
     })
-    assert.equal(authorization.status, 200)
-    const authorizationUrl = new URL((await authorization.json()).authorizationUrl)
-    const state = authorizationUrl.searchParams.get("state")
-    assert.ok(state)
-    assert.equal(authorizationUrl.searchParams.get("redirect_uri"), redirectUri)
-
-    const callback = await fetch(
-      `${baseUrl}/oauth/callback?state=${encodeURIComponent(state)}&code=google-authorization-code`,
-      { redirect: "manual" },
-    )
-    assert.equal(callback.status, 303)
-    assert.equal(callback.headers.get("location"), `${dashboardOrigin}/?youtubeManager=connected`)
-
-    const accountResponse = await fetch(`${baseUrl}/accounts`, {
-      headers: { origin: dashboardOrigin, cookie: paired.cookie },
-    })
-    assert.equal(accountResponse.status, 200)
-    const accountBody = await accountResponse.json()
-    assert.equal(accountBody.accounts.length, 1)
-    const account = accountBody.accounts[0]
-    assert.equal(account.email, "channel@example.com")
-    assert.equal(account.status, "connected")
-    assert.equal(JSON.stringify(accountBody).includes("google-refresh-token-secret"), false)
-    assert.equal(JSON.stringify(accountBody).includes("ephemeral-google-access-token"), false)
-
-    const created = await fetch(`${baseUrl}/drafts`, {
-      method: "POST",
-      headers: mutationHeaders(paired.cookie, paired.csrfToken),
-      body: JSON.stringify({
-        accountId: account.id,
-        videoUrl: "https://www.youtube.com/watch?v=abcdefghijk",
-        body: "A manually approved comment.",
-      }),
-    })
-    assert.equal(created.status, 201)
-    const draft = (await created.json()).draft
-    assert.equal(draft.status, "draft")
-
-    const prepared = await fetch(`${baseUrl}/drafts/${draft.id}/ready`, {
-      method: "POST",
-      headers: mutationHeaders(paired.cookie, paired.csrfToken),
-      body: "{}",
-    })
-    assert.equal(prepared.status, 200)
-    assert.equal((await prepared.json()).draft.status, "ready")
-
-    const submitted = await fetch(`${baseUrl}/drafts/${draft.id}/submit`, {
-      method: "POST",
-      headers: mutationHeaders(paired.cookie, paired.csrfToken),
-      body: JSON.stringify({ confirmed: true, submissionKey: "integration-confirmation-0001" }),
-    })
-    assert.equal(submitted.status, 200)
-    assert.equal((await submitted.json()).submission.status, "succeeded")
-    assert.equal(youtubeMutationCount, 1)
-
-    const duplicate = await fetch(`${baseUrl}/drafts/${draft.id}/submit`, {
-      method: "POST",
-      headers: mutationHeaders(paired.cookie, paired.csrfToken),
-      body: JSON.stringify({ confirmed: true, submissionKey: "integration-confirmation-0001" }),
-    })
-    assert.equal(duplicate.status, 200)
-    assert.equal((await duplicate.json()).submission.status, "succeeded")
-    assert.equal(youtubeMutationCount, 1, "Replaying the same confirmation must not repeat the YouTube mutation.")
-
-    const history = await fetch(`${baseUrl}/submissions?draftId=${draft.id}`, {
-      headers: { origin: dashboardOrigin, cookie: paired.cookie },
-    })
-    const historyBody = await history.json()
-    assert.equal(history.status, 200)
-    assert.equal(historyBody.submissions.length, 1)
-    assert.equal(historyBody.submissions[0].youtubeCommentId, "youtube-comment-1")
-
-    const disconnect = await fetch(`${baseUrl}/accounts/${account.id}`, {
-      method: "DELETE",
-      headers: mutationHeaders(paired.cookie, paired.csrfToken),
-    })
-    assert.equal(disconnect.status, 200)
-    assert.equal(revokedToken, "google-refresh-token-secret")
-    const afterDisconnect = await (await fetch(`${baseUrl}/accounts`, {
-      headers: { origin: dashboardOrigin, cookie: paired.cookie },
-    })).json()
-    assert.equal(afterDisconnect.accounts[0].status, "revoked")
-    const ownerId = database.prepare("SELECT owner_id FROM youtube_manager_identity WHERE singleton = 1").get().owner_id
-    assert.equal(accounts.getRefreshToken({ ownerId, accountId: account.id }), null)
+    await verifyHistoryAndDisconnect({ fixture, paired, account, draft })
   } finally {
-    await new Promise((resolve) => server.close(resolve))
-    await database.close()
+    await closeFixture({ fixture })
   }
 })
