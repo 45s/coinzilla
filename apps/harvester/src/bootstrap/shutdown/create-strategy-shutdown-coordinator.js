@@ -678,8 +678,6 @@ function createBeginShutdownHandler({ participants, state, now } = {}) {
       activeParticipantWaits: state.activeParticipantWaits,
       shutdownRequestedAt: state.shutdownRequestedAt,
       now,
-      logger,
-      shutdownCorrelationId,
     })
     state.beginPromise = operation.promise
     state.beginCompleted = operation.completed
@@ -736,6 +734,8 @@ function createWaitUntilSafeHandler({ participants, state, timeoutMs, setTimeout
       activeParticipantWaits: state.activeParticipantWaits,
       shutdownRequestedAt: state.shutdownRequestedAt,
       now,
+      logger,
+      shutdownCorrelationId,
     })
   }
 }
