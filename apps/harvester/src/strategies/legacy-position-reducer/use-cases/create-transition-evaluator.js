@@ -4,8 +4,8 @@ import {
   roundDecimalToIncrement,
   toResult,
 } from "@coinzilla/utils"
-import { sanitizeOrderDiagnosticRecord } from "../../../domain/orders/sanitize-order-diagnostic.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-order-diagnostic.js"
 import { evaluateLegacyPositionReducerBuyDecision } from "../domain/evaluate-buy-decision.js"
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
 
@@ -700,7 +700,7 @@ export function createLegacyPositionReducerTransitionEvaluator({
     }
   }
   const traceLogger = debugLprSellOrder === true && logger
-    ? { warn: (record) => logger.warn?.(sanitizeOrderDiagnosticRecord(record)) }
+    ? { warn: (record) => emitSafeOrderDiagnostic({ logger, record }) }
     : undefined
   return (input = {}) => evaluateLegacyPositionReducerTransition({
     logger: traceLogger,
