@@ -407,8 +407,16 @@ function createSubmissionFailureCallback({
     } catch (error) {
       callbackError = error
     }
-    if (input.outcome !== "REJECTED" || input.order?.side === "SELL") {
-      await latchUnresolvedSubmission(input)
+    if (input.outcome !== "REJECTED" || callbackError) {
+      await latchUnresolvedSubmission({
+        ...input,
+        ...(callbackError
+          ? {
+              reason: "SUBMISSION_FAILURE_CLEANUP_FAILED",
+              error: callbackError,
+            }
+          : {}),
+      })
     }
     if (callbackError) {
       throw callbackError
@@ -532,9 +540,42 @@ async function executeSubmissionAction({ execute, action, marketMetadata }) {
   })
 }
 
-function createSubmissionHandlerResult({ result, lifecycleDecision }) {
+function createSubmissionHandlerResult({
+  result,
+  lifecycleDecision,
+  action,
+  marketMetadata,
+  logger,
+}) {
   if (!result.ok) {
-    return result
+    const [error] = result.errors ?? []
+    const isDefiniteRejectedSell = action?.side === "SELL" &&
+      result.errors?.length === 1 &&
+      error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
+      error?.outcomeUnknown !== true
+    if (!isDefiniteRejectedSell) {
+      return result
+    }
+    logger?.warn?.({
+      message: "Legacy Position Reducer SELL was definitely rejected by an exchange filter; its exact pending order and cycle reservation were released. A later eligible market evaluation may submit a fresh SELL.",
+      symbol: marketMetadata?.market?.symbol ?? marketMetadata?.symbol,
+      side: action.side,
+      price: action.price,
+      quantity: action.quantity,
+      positionId: action.positionId,
+      cycleId: action.cycleId,
+      reasonCode: error.code,
+      errorMessage: error.message,
+    })
+    return toResult({
+      data: {
+        submitted: false,
+        rejected: true,
+        reasonCode: error.code,
+        decision: lifecycleDecision,
+        submittedOrders: [],
+      },
+    })
   }
   return toResult({
     data: {
@@ -603,6 +644,9 @@ async function executeLegacyPositionReducerSubmission({
   return createSubmissionHandlerResult({
     result,
     lifecycleDecision,
+    action: ownedAction,
+    marketMetadata,
+    logger,
   })
 }
 
