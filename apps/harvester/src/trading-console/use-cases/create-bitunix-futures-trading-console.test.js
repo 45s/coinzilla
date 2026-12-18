@@ -13,7 +13,13 @@ function createBrokerReadMethods({ calls, setReconciled }) {
   return {
     getBalances: read("balances"),
     getFuturesPositions: read("positions"),
-    getFuturesPendingOrders: read("orders"),
+    getFuturesPendingOrders({ limit = 10, skip = 0 } = {}) {
+      calls.push(["orders", { limit, skip }])
+      return {
+        ok: true,
+        data: { orders: [], total: 0, skip, limit },
+      }
+    },
     getFuturesPendingTpSlOrders: read("tpSlOrders"),
     getExchangeMarkets() {
       calls.push("markets")
@@ -544,16 +550,16 @@ test("supports every currently tradable Futures market and scopes reads to the s
     marketReads.push(["prices", symbol])
     return { ok: true, data: { symbol, price: "100" } }
   }
-  fixture.broker.getFuturesPositions = async ({ symbol }) => {
-    marketReads.push(["positions", symbol])
+  fixture.broker.getFuturesPositions = async () => {
+    marketReads.push(["positions"])
     return { ok: true, data: [] }
   }
-  fixture.broker.getFuturesPendingOrders = async ({ symbol }) => {
-    marketReads.push(["orders", symbol])
-    return { ok: true, data: [] }
+  fixture.broker.getFuturesPendingOrders = async ({ limit, skip }) => {
+    marketReads.push(["orders", skip])
+    return { ok: true, data: { orders: [], total: 0, skip, limit } }
   }
-  fixture.broker.getFuturesPendingTpSlOrders = async ({ symbol }) => {
-    marketReads.push(["tpSlOrders", symbol])
+  fixture.broker.getFuturesPendingTpSlOrders = async ({ skip }) => {
+    marketReads.push(["tpSlOrders", skip])
     return { ok: true, data: [] }
   }
   fixture.broker.getFuturesTradingSettings = async ({ symbols }) => {
