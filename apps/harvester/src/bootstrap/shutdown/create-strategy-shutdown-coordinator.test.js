@@ -869,10 +869,13 @@ test("aborts participant safety when the external signal aborts during setup", a
     }],
   })
 
-  await assert.rejects(
-    coordinator.waitUntilSafe({ signal }),
-    /Strategy shutdown safety was aborted/,
-  )
+  await assert.rejects(coordinator.waitUntilSafe({ signal }), (error) => {
+    assert.equal(error.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN")
+    const [blocker] = error.shutdownDiagnostics.strategyBlockers
+    assert.equal(blocker.reason, "Strategy shutdown safety was aborted")
+    assert.equal(blocker.status, "FAILED")
+    return true
+  })
   assert.equal(abortedReads, 2)
 })
 
@@ -893,10 +896,13 @@ test("rejects an already-aborted external signal before starting participant wor
     }],
   })
 
-  await assert.rejects(
-    coordinator.waitUntilSafe({ signal: controller.signal }),
-    (error) => error === reason,
-  )
+  await assert.rejects(coordinator.waitUntilSafe({ signal: controller.signal }), (error) => {
+    assert.equal(error.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN")
+    const [blocker] = error.shutdownDiagnostics.strategyBlockers
+    assert.equal(blocker.reason, reason.message)
+    assert.equal(blocker.status, "FAILED")
+    return true
+  })
   assert.equal(waitStarted, false)
 })
 
@@ -915,10 +921,10 @@ test("fails closed when a strategy safety predicate throws", async () => {
 
   assert.equal(coordinator.isSafeToShutdown(), false)
   await assert.rejects(coordinator.waitUntilSafe(), (error) => {
-    assert.equal(error, failure)
-    assert.equal(error.code, "STRATEGY_SHUTDOWN_SAFETY_CHECK_FAILED")
-    assert.equal(error.status, "FAILED")
-    assert.equal(error.operation, "isSafeToShutdown")
+    assert.equal(error.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN")
+    const [blocker] = error.shutdownDiagnostics.strategyBlockers
+    assert.equal(blocker.message, failure.message)
+    assert.equal(blocker.operation, "isSafeToShutdown")
     return true
   })
 })
@@ -982,10 +988,13 @@ test("guards against reentrant safety waits before the participant operation is 
     }],
   })
 
-  await assert.rejects(
-    coordinator.waitUntilSafe(),
-    (error) => error.code === "STRATEGY_SHUTDOWN_PARTICIPANT_STILL_RUNNING",
-  )
+  await assert.rejects(coordinator.waitUntilSafe(), (error) => {
+    assert.equal(error.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN")
+    const [blocker] = error.shutdownDiagnostics.strategyBlockers
+    assert.equal(blocker.reason, "STRATEGY_SHUTDOWN_PARTICIPANT_STILL_RUNNING")
+    assert.equal(blocker.status, "PENDING")
+    return true
+  })
   assert.equal((await nestedWait).ok, true)
   assert.equal(timeoutCalls, 2)
 })
