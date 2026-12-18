@@ -32,8 +32,8 @@ test("creates an offline authorization URL using caller-owned scopes, state and 
 
 test("exchanges authorization codes with PKCE and normalizes token responses", async () => {
   let request
-  const provider = createProvider(async (url, options) => {
-    request = { url, options }
+  const provider = createProvider(async (incomingRequest) => {
+    request = incomingRequest
     return new Response(JSON.stringify({
       access_token: "access-token",
       refresh_token: "refresh-token",
@@ -43,7 +43,7 @@ test("exchanges authorization codes with PKCE and normalizes token responses", a
     }), { status: 200 })
   })
   const tokens = await provider.exchangeAuthorizationCode({ code: "authorization-code", codeVerifier: "pkce-verifier" })
-  const body = new URLSearchParams(request.options.body)
+  const body = new URLSearchParams(await request.clone().text())
   assert.equal(request.url, "https://oauth2.googleapis.com/token", "Authorization codes must be exchanged at Google's token endpoint.")
   assert.equal(body.get("code_verifier"), "pkce-verifier", "The original PKCE verifier must accompany the code.")
   assert.equal(body.get("client_secret"), "client-secret", "The client secret must remain in the server-side request.")
@@ -65,8 +65,8 @@ test("uses the requested scopes when an authorization response omits an unchange
 })
 
 test("refreshes access tokens when Google omits a replacement refresh token", async () => {
-  const provider = createProvider(async (_url, options) => {
-    const body = new URLSearchParams(options.body)
+  const provider = createProvider(async (request) => {
+    const body = new URLSearchParams(await request.clone().text())
     assert.equal(body.get("grant_type"), "refresh_token", "Refresh requests must use the refresh-token grant.")
     assert.equal(body.get("refresh_token"), "stored-refresh-token", "Refresh requests must use the caller's stored token.")
     return new Response(JSON.stringify({ access_token: "refreshed-token" }), { status: 200 })
@@ -82,9 +82,9 @@ test("refreshes access tokens when Google omits a replacement refresh token", as
 
 test("loads OpenID identity and revokes credentials without placing tokens in URLs", async () => {
   const calls = []
-  const provider = createProvider(async (url, options) => {
-    calls.push({ url, options })
-    if (url.endsWith("/userinfo")) {
+  const provider = createProvider(async (request) => {
+    calls.push(request)
+    if (request.url.endsWith("/userinfo")) {
       return new Response(JSON.stringify({ sub: "google-subject", email: "user@example.com", email_verified: true }), { status: 200 })
     }
     return new Response(null, { status: 200 })
@@ -95,7 +95,7 @@ test("loads OpenID identity and revokes credentials without placing tokens in UR
   assert.equal(identity.emailVerified, true, "Google's email verification result must be preserved.")
   assert.equal(await provider.revokeToken({ token: "refresh-token" }), true, "Successful revocation must return true.")
   assert.equal(new URL(calls[1].url).search, "", "Revocation credentials must never be placed in a URL.")
-  assert.equal(new URLSearchParams(calls[1].options.body).get("token"), "refresh-token", "Revocation must send the token in the request body.")
+  assert.equal(new URLSearchParams(await calls[1].clone().text()).get("token"), "refresh-token", "Revocation must send the token in the request body.")
   await assert.rejects(provider.fetchIdentity({ accessToken: "" }), /access token/, "An empty access token must be rejected.")
   await assert.rejects(provider.revokeToken({ token: "" }), /Google token/, "An empty revocation token must be rejected.")
 })
