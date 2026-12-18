@@ -459,7 +459,7 @@ nodeTest("refreshes only the rejected LPR symbol after a definite filter rejecti
   assert.equal(refreshCalls.length, 1)
   assert.equal(refreshCalls[0].symbol, "ADAUSDT")
   assert.equal(refreshCalls[0].force, true)
-  assert.equal(refreshCalls[0].pairConfig, fixture.context.pairs.ADAUSDT)
+  assert.equal(refreshCalls[0].pairConfig, fixture.context.dependencies.legacyPositionReducerPairs.ADAUSDT)
   assert.equal(latches.length, 0,
     "A broker-confirmed definite filter rejection must refresh the symbol instead of latching strategy STOP.")
   assert.equal(pauses.length, 0)
