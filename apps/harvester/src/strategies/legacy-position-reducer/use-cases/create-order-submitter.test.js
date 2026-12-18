@@ -891,6 +891,9 @@ test("latches a registered SELL when the post-registration submission gate defer
         data: { durable: true },
       }
     },
+    onOrderValidationFailure: async () => {
+      throw new Error("The gate-deferral test must not enter the definite-filter recovery path.")
+    },
     canSubmit: () => {
       gateCalls += 1
       return gateCalls === 1
