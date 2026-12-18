@@ -862,6 +862,7 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
         submitted: false,
         rejected: true,
         reasonCode: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+        errorMessage: definiteFilterRejection.message,
       },
     })
   }
