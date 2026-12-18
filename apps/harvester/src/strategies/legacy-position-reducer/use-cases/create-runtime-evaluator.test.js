@@ -100,6 +100,7 @@ function createRuntimeEvaluator({
   hasBlockingOpenOrdersForSymbol,
   legacyPositionReducerPairs,
   logger,
+  debugLprSellOrder = false,
   portfolio,
   getPortfolio,
   getLegacyPositionReducerMarketMetadata = async () => marketMetadata,
@@ -136,6 +137,7 @@ function createRuntimeEvaluator({
       data: Object.freeze({ submitted: true }),
     }),
     logger,
+    debugLprSellOrder,
     getPortfolio,
     evaluateBuyDecision: evaluateBuyDecision ?? ((input) => {
       capture.buyDecisionInput = input
@@ -161,6 +163,7 @@ function createRuntime({
   hasBlockingOpenOrdersForSymbol = () => false,
   legacyPositionReducerPairs = { [symbol]: pairConfig },
   logger,
+  debugLprSellOrder = false,
   getLegacyPositionReducerMarketMetadata,
   getAccountSnapshot,
   evaluateSellDecision,
@@ -190,6 +193,7 @@ function createRuntime({
     hasBlockingOpenOrdersForSymbol,
     legacyPositionReducerPairs,
     logger,
+    debugLprSellOrder,
     portfolio,
     getPortfolio: () => portfolio,
     getLegacyPositionReducerMarketMetadata,
@@ -214,19 +218,20 @@ function createRuntime({
 test("logs the production Legacy Position Reducer snapshot before policy evaluation", async () => {
   const records = []
   const runtime = createRuntime({
-    logger: {
-      debug: (record) => records.push(record),
-    },
+    logger: { warn: (record) => records.push(record) },
+    debugLprSellOrder: true,
   })
   await runtime.evaluate(runtime.input)
   const diagnostic = records.find((record) =>
-    record.message === "Harvester Legacy Position Reducer runtime snapshot")
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
 
   assert.ok(diagnostic, "The runtime must emit a structured snapshot diagnostic.")
   assert.equal(diagnostic.symbol, symbol)
   assert.equal(diagnostic.cycleState.status, "ACCUMULATING")
   assert.equal(diagnostic.recoveryPosition, null)
   assert.equal(diagnostic.portfolioStateShared, true)
+  assert.equal(diagnostic.portfolioPositionCount, 0)
+  assert.equal(diagnostic.canonicalPortfolioPositionCount, 0)
   assert.equal(diagnostic.activeOrders.length, 0)
   assert.equal(diagnostic.marketPaused, false)
   assert.equal(diagnostic.reconciliationComplete, true)
@@ -278,7 +283,8 @@ test("logs populated portfolio and active-order diagnostics", async () => {
   const records = []
   const fixture = createPopulatedRuntimeDiagnosticsFixture()
   const runtime = createRuntime({
-    logger: { debug: (record) => records.push(record) },
+    logger: { warn: (record) => records.push(record) },
+    debugLprSellOrder: true,
     portfolioOverride: fixture.portfolio,
     activeOrders: fixture.activeOrders,
     recoveryPosition: fixture.recoveryPosition,
@@ -287,7 +293,7 @@ test("logs populated portfolio and active-order diagnostics", async () => {
   await runtime.evaluate(runtime.input)
 
   const diagnostic = records.find((record) =>
-    record.message === "Harvester Legacy Position Reducer runtime snapshot")
+    record.message === "LPR_ORDER_TRACE runtime.snapshot")
   assert.deepEqual(diagnostic.recoveryPosition, {
     quantity: "3",
     spent: "12",
@@ -313,8 +319,11 @@ test("logs populated portfolio and active-order diagnostics", async () => {
       executedQuantity: null,
     },
   ])
-  assert.deepEqual(diagnostic.portfolioPositions, fixture.portfolio.positions.map((position) => position.value))
-  assert.deepEqual(diagnostic.canonicalPortfolioPositions, fixture.portfolio.positions.map((position) => position.value))
+  assert.equal(diagnostic.portfolioPositionCount, 1)
+  assert.equal(diagnostic.canonicalPortfolioPositionCount, 1)
+  assert.equal(diagnostic.activeOrderCount, 3)
+  assert.equal(diagnostic.portfolioPositions, undefined)
+  assert.equal(diagnostic.canonicalPortfolioPositions, undefined)
 })
 
 test("recognizes local, durable and operator market pause sources", async () => {
