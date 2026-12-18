@@ -807,6 +807,27 @@ function hasConfirmedLprSellRejectionCleanup({ order, cleanup } = {}) {
     result?.released === true
 }
 
+function createHandledLprFilterRejectionResult({
+  definiteFilterRejection,
+  pendingOrder,
+  failureHandlingResult,
+} = {}) {
+  if (!definiteFilterRejection || !hasConfirmedLprSellRejectionCleanup({
+    order: pendingOrder,
+    cleanup: failureHandlingResult,
+  })) {
+    return undefined
+  }
+  return toResult({
+    data: {
+      submitted: false,
+      rejected: true,
+      reasonCode: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+      errorMessage: definiteFilterRejection.message,
+    },
+  })
+}
+
 async function handleBrokerFailureResult({ context, candidate, brokerResult } = {}) {
   const { pendingOrder, purpose, ownership } = candidate
   const { errors, outcome } = classifyBrokerSubmissionFailure({
@@ -853,20 +874,12 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
       return refreshResult
     }
   }
-  if (definiteFilterRejection && hasConfirmedLprSellRejectionCleanup({
-    order: pendingOrder,
-    cleanup: failureHandlingResult,
-  })) {
-    return toResult({
-      data: {
-        submitted: false,
-        rejected: true,
-        reasonCode: "DEFINITE_EXCHANGE_FILTER_REJECTED",
-        errorMessage: definiteFilterRejection.message,
-      },
-    })
-  }
-  return toResult({ errors })
+  const handledRejection = createHandledLprFilterRejectionResult({
+    definiteFilterRejection,
+    pendingOrder,
+    failureHandlingResult,
+  })
+  return handledRejection ?? toResult({ errors })
 }
 
 async function handleMismatchedAcknowledgement({ context, candidate } = {}) {
