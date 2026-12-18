@@ -214,6 +214,13 @@ function responseError<T>(response: TradingConsoleEnvelope<T>, fallback: string)
   return response.error?.message ?? fallback
 }
 
+function isFailedResponse(response: unknown): boolean {
+  return typeof response === "object"
+    && response !== null
+    && "ok" in response
+    && response.ok === false
+}
+
 function createRecorder({
   runtime,
   stateManager,
@@ -237,7 +244,7 @@ function createRecorder({
       Object.assign(entry, {
         response: redact(response),
         durationMs: Math.round(runtime.now() - started),
-        status: "SUCCESS",
+        status: isFailedResponse(response) ? "FAILED" : "SUCCESS",
       })
       return response
     } catch (error) {
