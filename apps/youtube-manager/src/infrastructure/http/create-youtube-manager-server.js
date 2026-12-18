@@ -81,7 +81,23 @@ function handleRequest({ request, response, isReady }) {
     return
   }
   const { url } = request
-  const { pathname } = new URL(url ?? "/", "http://localhost")
+  let pathname
+  try {
+    pathname = new URL(url ?? "/", "http://localhost").pathname
+  } catch {
+    sendJson({
+      request,
+      response,
+      statusCode: 400,
+      body: {
+        error: {
+          code: "BAD_REQUEST",
+          message: "The request target is invalid.",
+        },
+      },
+    })
+    return
+  }
   if (HEALTH_PATHS.has(pathname)) {
     handleHealthRequest({
       request,
