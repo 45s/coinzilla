@@ -9,8 +9,9 @@ import { createOAuthTransactionRepository } from "../infrastructure/persistence/
 import { restoreEncryptedDatabaseBackup } from "./create-youtube-manager-backup-service.js"
 
 async function main() {
-  const [backupArgument, destinationArgument] = process.argv.slice(2)
-  if (!backupArgument || !destinationArgument || process.argv.length > 4) {
+  const argumentsList = process.argv.slice(2).filter((argument) => argument !== "--")
+  const [backupArgument, destinationArgument] = argumentsList
+  if (!backupArgument || !destinationArgument || argumentsList.length !== 2) {
     throw new Error("Usage: pnpm --filter @coinzilla/youtube-manager restore -- <encrypted-backup> <new-database-path>")
   }
   const config = resolveServerConfig()
