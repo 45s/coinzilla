@@ -43,6 +43,7 @@ export function createOAuthTransactionRepository({ database, cipher }) {
         || !["localhost", "127.0.0.1", "[::1]"].includes(parsedDashboardOrigin.hostname)) {
         throw new TypeError("A canonical loopback Dashboard origin is required.")
       }
+      await this.deleteExpired()
       const state = randomBytes(32).toString("base64url")
       const verifier = randomBytes(32).toString("base64url")
       const stateHash = hash(state)
@@ -93,6 +94,40 @@ export function createOAuthTransactionRepository({ database, cipher }) {
           dashboardOrigin: row.dashboardOrigin,
           codeVerifier,
         })
+      })
+    },
+
+    rotatePendingVerifiers() {
+      return database.transaction((transaction) => {
+        const now = nowIso()
+        const rows = transaction.prepare(
+          "SELECT state_hash AS stateHash, owner_id AS ownerId, pkce_verifier_ciphertext AS ciphertext, pkce_verifier_nonce AS nonce, pkce_verifier_tag AS tag, encryption_key_version AS keyVersion FROM oauth_transactions WHERE consumed_at IS NULL AND expires_at > ? AND encryption_key_version != ?",
+        ).all(now, cipher.activeKeyVersion)
+        const update = transaction.prepare(
+          "UPDATE oauth_transactions SET pkce_verifier_ciphertext = ?, pkce_verifier_nonce = ?, pkce_verifier_tag = ?, encryption_key_version = ? WHERE state_hash = ? AND consumed_at IS NULL AND encryption_key_version = ?",
+        )
+        let rotated = 0
+        for (const row of rows) {
+          const verifier = cipher.decrypt({
+            envelope: row,
+            associatedData: associatedData({ stateHash: row.stateHash, ownerId: row.ownerId }),
+          })
+          const envelope = cipher.encrypt({
+            plaintext: verifier,
+            associatedData: associatedData({ stateHash: row.stateHash, ownerId: row.ownerId }),
+          })
+          const result = update.run(
+            envelope.ciphertext,
+            envelope.nonce,
+            envelope.tag,
+            envelope.keyVersion,
+            row.stateHash,
+            row.keyVersion,
+          )
+          if (result.changes !== 1) throw new Error("OAuth verifier rotation lost its state precondition.")
+          rotated += 1
+        }
+        return rotated
       })
     },
 
