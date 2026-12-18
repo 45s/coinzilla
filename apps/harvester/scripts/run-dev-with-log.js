@@ -160,7 +160,8 @@ if (cliArguments.length === 1 && cliArguments[0] === "--version") {
   ]
   const [, sessionLogStream] = logStreams
   const childProcess = { current: undefined }
-  const writeRunnerDiagnostic = (diagnosticEvent, fields = {}) => {
+  const writeRunnerDiagnostic = (...args) => {
+    const [diagnosticEvent, fields = {}] = args
     const record = JSON.stringify({
       timestamp: new Date().toISOString(),
       level: "debug",
@@ -278,8 +279,11 @@ if (cliArguments.length === 1 && cliArguments[0] === "--version") {
     } else if (process.platform === "win32") {
       writeRunnerDiagnostic("RUNNER_SIGNAL_DELIVERED_BY_CONSOLE", { signal })
     } else {
-      writeRunnerDiagnostic("RUNNER_SIGNAL_NOT_FORWARDED", { signal, childClosed,
-        childKilled: childProcess.current.killed })
+      writeRunnerDiagnostic("RUNNER_SIGNAL_NOT_FORWARDED", {
+        signal,
+        childClosed,
+        childKilled: childProcess.current.killed,
+      })
     }
   }
 
@@ -332,7 +336,13 @@ if (cliArguments.length === 1 && cliArguments[0] === "--version") {
   childProcess.current.on("close", async (...closeArguments) => {
     const [code, signal] = closeArguments
     childClosed = true
-    writeRunnerDiagnostic("HARVESTER_CHILD_CLOSED", { code, signal, childStarted, logStreamFailed, outputForwardingFailed })
+    writeRunnerDiagnostic("HARVESTER_CHILD_CLOSED", {
+      code,
+      signal,
+      childStarted,
+      logStreamFailed,
+      outputForwardingFailed,
+    })
     process.removeListener("SIGINT", onSigint)
     process.removeListener("SIGTERM", onSigterm)
     const outputChunkCounts = await Promise.all(outputForwarding)
