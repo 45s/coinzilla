@@ -64,7 +64,7 @@ export function createAccountCredentialRepository({ database, cipher }) {
       }
       const timestamp = nowIso()
       const result = database.prepare(
-        "UPDATE youtube_accounts SET status = ?, refresh_token_ciphertext = NULL, refresh_token_nonce = NULL, refresh_token_tag = NULL, encryption_key_version = NULL, updated_at = ?, disconnected_at = CASE WHEN ? = 'disconnected' THEN ? ELSE disconnected_at END WHERE id = ? AND owner_id = ?",
+        "UPDATE youtube_accounts SET status = ?, refresh_token_ciphertext = NULL, refresh_token_nonce = NULL, refresh_token_tag = NULL, encryption_key_version = NULL, updated_at = ?, disconnected_at = CASE WHEN ? = 'disconnected' THEN ? ELSE NULL END WHERE id = ? AND owner_id = ?",
       ).run(status, timestamp, status, timestamp, accountId, ownerId)
       return result.changes === 1
     },
