@@ -160,7 +160,9 @@ test("retries process-hold release when clearing the timer fails after the proce
         data: { durableProcessStopAcknowledged: true },
       }),
     },
-    eventPublisher: { publish: () => ({ ok: true }) },
+    eventPublisher: {
+      publish: () => ({ ok: true }),
+    },
     eventBus: { flush: async () => ({ ok: true }) },
     processLock: {
       release: async () => {
