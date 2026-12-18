@@ -27,7 +27,7 @@ const OBJECT_FIELDS = {
   decision: ["outcome", "reason", "code", "side", "purpose", "symbol", "price", "quantity", "targetPrice", "currentPrice"],
   lifecycleDecision: ["outcome", "reason", "code", "side", "purpose", "symbol", "price", "quantity", "targetPrice", "currentPrice"],
   sellPlan: ["symbol", "side", "price", "quantity", "targetPrice", "minPrice", "expectedQuote", "expectedProfit", "profit", "profitPercent", "reason", "code", "outcome", "priceSource"],
-  planInput: ["quantity", "spent", "quoteNetCashFlow", "averageBuyPrice", "currentPrice", "targetPrice", "minPrice", "expectedQuote", "expectedProfit", "profit", "profitPercent"],
+  planInput: ["quantity", "spent", "quoteNetCashFlow", "averageBuyPrice", "currentPrice", "targetPrice", "minPrice", "expectedQuote", "expectedProfit", "profit", "profitPercent", "recoveryQuantity", "configuredLegacyQuantity", "legacyRemainingQuantity", "verifiedUnreservedLegacyQuantity", "recoveryCostBasis", "legacyAverageCost", "thirdAssetFeeQuoteValue", "cumulativeNetSellProceeds", "pendingBuyCommitment"],
   recoveryPosition: ["positionId", "asset", "quantity", "spent", "quoteNetCashFlow", "averageBuyPrice"],
   position: ["positionId", "asset", "quantity", "spent", "quoteNetCashFlow", "averageBuyPrice"],
   cycleState: ["status", "positionId", "cycleId", "sellOrderClientOrderId", "sellOrderBrokerOrderId", "profitabilityEligible"],
