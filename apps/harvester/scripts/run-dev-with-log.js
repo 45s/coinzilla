@@ -160,6 +160,27 @@ if (cliArguments.length === 1 && cliArguments[0] === "--version") {
   ]
   const [, sessionLogStream] = logStreams
   const childProcess = { current: undefined }
+  const writeRunnerDiagnostic = (diagnosticEvent, fields = {}) => {
+    const record = JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level: "debug",
+      diagnosticArea: "HARVESTER_DEV_RUNNER_SHUTDOWN",
+      diagnosticEvent,
+      runtimeSessionId,
+      ...(childProcess.current?.pid ? { childPid: childProcess.current.pid } : {}),
+      ...fields,
+    })
+    try {
+      process.stderr.write(`${record}\\n`)
+      for (const stream of logStreams) {
+        if (!stream.destroyed && !stream.writableEnded) {
+          stream.write(`${record}\\n`)
+        }
+      }
+    } catch {
+      // Runner diagnostics must not prevent signal forwarding or child cleanup.
+    }
+  }
   let childStarted = false
   let childClosed = false
   let logStreamFailed = false
@@ -245,8 +266,19 @@ if (cliArguments.length === 1 && cliArguments[0] === "--version") {
   const handleSignal = (signal) => {
     // The child has its own process group on POSIX, so it needs an explicit
     // signal. On Windows, Ctrl+C is delivered to both console processes.
+    writeRunnerDiagnostic("RUNNER_SIGNAL_RECEIVED", {
+      signal,
+      platform: process.platform,
+      childClosed,
+      childKilled: childProcess.current.killed,
+    })
     if (process.platform !== "win32" && !childClosed && !childProcess.current.killed) {
-      childProcess.current.kill(signal)
+      const forwarded = childProcess.current.kill(signal)
+      writeRunnerDiagnostic("RUNNER_SIGNAL_FORWARDED", { signal, forwarded })
+    } else if (process.platform === "win32") {
+      writeRunnerDiagnostic("RUNNER_SIGNAL_DELIVERED_BY_CONSOLE", { signal })
+    } else {
+      writeRunnerDiagnostic("RUNNER_SIGNAL_NOT_FORWARDED", { signal, childClosed, childKilled: childProcess.current.killed })
     }
   }
 
@@ -299,6 +331,7 @@ if (cliArguments.length === 1 && cliArguments[0] === "--version") {
   childProcess.current.on("close", async (...closeArguments) => {
     const [code, signal] = closeArguments
     childClosed = true
+    writeRunnerDiagnostic("HARVESTER_CHILD_CLOSED", { code, signal, childStarted, logStreamFailed, outputForwardingFailed })
     process.removeListener("SIGINT", onSigint)
     process.removeListener("SIGTERM", onSigterm)
     const outputChunkCounts = await Promise.all(outputForwarding)
@@ -327,6 +360,13 @@ if (cliArguments.length === 1 && cliArguments[0] === "--version") {
       droppedChunks,
       logPath,
       sessionLogStream,
+    })
+    writeRunnerDiagnostic("RUNNER_COMPLETION_EVIDENCE", {
+      code,
+      signal,
+      logStreamsClosed,
+      completionPersistFailed,
+      logStreamsComplete: completionEvidence?.logStreamsComplete === true,
     })
     resolveDevRunnerExitCode({
       code,
