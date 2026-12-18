@@ -18,7 +18,7 @@ test("uses loopback and persistent SQLite defaults", () => {
 test("accepts explicitly configured listener and database settings", () => {
   assert.deepEqual(resolveServerConfig({
     env: {
-      YOUTUBE_MANAGER_HOST: "0.0.0.0",
+      YOUTUBE_MANAGER_HOST: "127.0.0.1",
       YOUTUBE_MANAGER_PORT: "4312",
       YOUTUBE_MANAGER_DATABASE_PATH: "/var/lib/youtube-manager/manager.sqlite",
       YOUTUBE_MANAGER_DATABASE_TIMEOUT_MS: "12000",
@@ -41,11 +41,11 @@ test("rejects a non-object environment", () => {
 })
 
 test("rejects malformed, empty and whitespace-padded hosts", () => {
-  for (const host of ["", " 127.0.0.1 ", 4300]) {
+  for (const host of ["", " 127.0.0.1 ", "0.0.0.0", "192.168.1.20", "localhost", 4300]) {
     assert.throws(
       () => resolveServerConfig({ env: { YOUTUBE_MANAGER_HOST: host } }),
       /YOUTUBE_MANAGER_HOST/,
-      "An invalid listener host must fail rather than silently select the loopback default.",
+      "An invalid or non-loopback listener host must fail rather than expose the local service to a network interface.",
     )
   }
 })
