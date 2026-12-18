@@ -208,7 +208,7 @@ function createLegacyPositionReducerStartupConfig({
         ...appConfig.strategies.CG_coinGrabber,
         settings: {
           ...appConfig.strategies.CG_coinGrabber.settings,
-          recovery: { enabled: processRecoveryEnabled },
+          processRecovery: { enabled: processRecoveryEnabled },
         },
       },
       "legacy-position-reducer": {
