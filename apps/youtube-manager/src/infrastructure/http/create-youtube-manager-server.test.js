@@ -103,16 +103,16 @@ test("rejects a non-function readiness probe", () => {
 test("returns a controlled bad-request response for an invalid request target", async () => {
   await withServer({
     run: async (port) => {
-      const response = await new Promise((resolve, reject) => {
-        const socket = connect(port, "127.0.0.1")
-        const chunks = []
-        socket.on("connect", () => {
-          socket.write("GET //[ HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
-        })
-        socket.on("data", (chunk) => chunks.push(chunk))
-        socket.on("error", reject)
-        socket.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")))
+      const responsePromise = Promise.withResolvers()
+      const socket = connect(port, "127.0.0.1")
+      const chunks = []
+      socket.on("connect", () => {
+        socket.write("GET //[ HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n")
       })
+      socket.on("data", (chunk) => chunks.push(chunk))
+      socket.on("error", responsePromise.reject)
+      socket.on("end", () => responsePromise.resolve(Buffer.concat(chunks).toString("utf8")))
+      const response = await responsePromise.promise
       assert.match(response, /^HTTP\/1\.1 400 /, "Malformed request targets must receive HTTP 400 without terminating the service.")
       assert.match(response, /"code":"BAD_REQUEST"/, "Malformed request targets must use the stable JSON bad-request error contract.")
       const health = await fetch(`http://127.0.0.1:${port}/health/live`)
