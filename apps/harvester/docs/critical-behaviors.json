@@ -360,6 +360,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
           "name": "validates required and optional order-submitter callbacks before composing the executor",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.test.js",
+          "name": "submits the profitable recovery SELL limit immediately while the market is below its target",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",

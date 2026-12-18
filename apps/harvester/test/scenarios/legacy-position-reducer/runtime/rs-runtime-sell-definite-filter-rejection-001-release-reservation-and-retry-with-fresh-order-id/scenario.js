@@ -8,7 +8,7 @@ import {
 export const scenario = defineScenario({
   id: "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001",
   family: "RS-RUNTIME",
-  name: "A definite Binance SELL filter rejection releases only its unacknowledged LPR reservation and permits a fresh profitable SELL below the market-price floor",
+  name: "A definite Binance SELL filter rejection releases only its unacknowledged LPR reservation and permits a fresh profitable SELL while the market remains below its floor",
   priority: "P0",
   authority: [
     "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
