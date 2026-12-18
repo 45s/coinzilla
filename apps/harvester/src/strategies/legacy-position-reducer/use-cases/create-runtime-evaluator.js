@@ -1,10 +1,10 @@
 import { toResult } from "@coinzilla/utils"
-import { sanitizeOrderDiagnosticRecord } from "../../../domain/orders/sanitize-order-diagnostic.js"
+import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-order-diagnostic.js"
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
 import { createLegacyPositionReducerTransitionEvaluator } from "./create-transition-evaluator.js"
 
 function traceLprOrder({ logger, event } = {}) {
-  logger?.warn?.(sanitizeOrderDiagnosticRecord(event))
+  emitSafeOrderDiagnostic({ logger, record: event })
 }
 
 function assertRuntimeDependencies({
