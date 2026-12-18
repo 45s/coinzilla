@@ -3007,7 +3007,7 @@ The consolidated PR #2149 fills those mappings:
 - RS-007 runtime unknown/rejected outcomes map durable intent/outcome, no blind retry, reservation retention and STOP admission.
 - RS-008 maps cross-market quote reservation and shared-market volatility configuration agreement.
 - RS-009 maps sticky STOP investment-only admission while reconciliation and eligible SELL remain available.
-- All 15 RS-RUNTIME scenarios and all 9 runtime graph scenarios now declare their applicable domain rule, decision, state, transition and invariant mappings.
+- All 16 RS-RUNTIME scenarios and all 9 runtime graph scenarios now declare their applicable domain rule, decision, state, transition and invariant mappings.
 
 This is coverage traceability, not a blanket VERIFIED claim. The 102 scenario definitions and their 102 execution tests must still prove each mapped contract with independent expected values and production composition where required. Scenarios marked PARTIAL/BLOCKED/UNSUPPORTED retain those statuses until the exact evidence in #1780 is satisfied. In particular, do not infer that a rule is tested merely because it appears in a `covers` array.
 
