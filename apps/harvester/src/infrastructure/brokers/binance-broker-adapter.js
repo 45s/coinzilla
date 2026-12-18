@@ -64,7 +64,10 @@ function normalizePlaceOrderResult({ result, order } = {}) {
     error,
     order,
   }) ??
-    normalizeExchangeFilterError({ error, order })
+    normalizeExchangeFilterError({
+      error,
+      order,
+    })
   if (!normalizedError) {
     return result
   }
