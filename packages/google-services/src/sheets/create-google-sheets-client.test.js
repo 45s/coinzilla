@@ -93,6 +93,28 @@ test("maps definite rejections, server ambiguity and malformed JSON responses", 
   ), "Malformed successful responses must not be reported as valid Sheets data.")
 })
 
+test("normalizes successful mutation metadata when Google omits optional counts", async () => {
+  const client = createGoogleSheetsClient({
+    fetchImpl: async (_url, options) => new Response(JSON.stringify(
+      options.method === "POST"
+        ? { updates: { updatedRange: "Sheet1!A2:A2" } }
+        : { updatedRange: "Sheet1!A1:A1" },
+    ), { status: 200 }),
+  })
+  assert.deepEqual(await client.updateValues({ accessToken: "token", spreadsheetId: "sheet", range: "A1", values: [["x"]] }), {
+    updatedRange: "Sheet1!A1:A1", updatedRows: 0, updatedColumns: 0, updatedCells: 0,
+  }, "Missing update counts must normalize to zero.")
+  assert.deepEqual(await client.appendValues({ accessToken: "token", spreadsheetId: "sheet", range: "A:A", values: [["x"]] }), {
+    tableRange: null, updatedRange: "Sheet1!A2:A2", updatedRows: 0, updatedColumns: 0, updatedCells: 0,
+  }, "Missing append metadata must normalize without inventing a table range or counts.")
+  const nullPayload = createGoogleSheetsClient({
+    fetchImpl: async () => new Response("null", { status: 200 }),
+  })
+  await assert.rejects(nullPayload.getValues({ accessToken: "token", spreadsheetId: "sheet", range: "A1" }), (error) => (
+    error instanceof GoogleSheetsApiError && error.code === "google_sheets_response_invalid"
+  ), "A null response payload must be rejected.")
+})
+
 test("normalizes empty reads and rejects malformed mutation responses", async () => {
   const empty = createGoogleSheetsClient({
     fetchImpl: async () => new Response(JSON.stringify({}), { status: 200 }),
