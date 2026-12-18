@@ -58,7 +58,12 @@ export function createCommentDraftRepository({ database }) {
     create({ ownerId, accountId, videoUrl, body }) {
       validateOwner(ownerId)
       requireConnectedAccount(ownerId, accountId)
-      const videoId = parseYoutubeVideoId(videoUrl)
+      let videoId
+      try {
+        videoId = parseYoutubeVideoId(videoUrl)
+      } catch {
+        throw new CommentDraftError("INVALID_VIDEO_URL", "A supported HTTPS YouTube video URL is required.")
+      }
       const commentBody = validateBody(body)
       const id = randomUUID()
       const timestamp = new Date().toISOString()
@@ -81,8 +86,19 @@ export function createCommentDraftRepository({ database }) {
     update({ ownerId, draftId, accountId, videoUrl, body }) {
       validateOwner(ownerId)
       requireConnectedAccount(ownerId, accountId)
-      const videoId = parseYoutubeVideoId(videoUrl)
+      let videoId
+      try {
+        videoId = parseYoutubeVideoId(videoUrl)
+      } catch {
+        throw new CommentDraftError("INVALID_VIDEO_URL", "A supported HTTPS YouTube video URL is required.")
+      }
       const commentBody = validateBody(body)
+      const previousSubmission = database.prepare(
+        "SELECT status FROM comment_submissions WHERE draft_id = ? AND owner_id = ? ORDER BY attempt_number DESC LIMIT 1",
+      ).get(draftId, ownerId)
+      if (previousSubmission && ["pending", "unknown", "succeeded"].includes(previousSubmission.status)) {
+        throw new CommentDraftError("DRAFT_HAS_SUBMISSION", "A draft with a pending, uncertain or successful submission cannot be edited.")
+      }
       const timestamp = new Date().toISOString()
       const result = database.prepare(
         "UPDATE comment_drafts SET account_id = ?, video_id = ?, body = ?, status = 'draft', updated_at = ? WHERE id = ? AND owner_id = ? AND status IN ('draft', 'ready')",
