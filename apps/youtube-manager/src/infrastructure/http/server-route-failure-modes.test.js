@@ -235,58 +235,21 @@ function createFailingRouteOptions() {
   }
 }
 
-function createFailingRequests() {
-  const draftBody = JSON.stringify({
-    accountId: "account-1",
-    videoUrl: "https://youtu.be/abcdefghijk",
-    body: "one confirmed comment",
-  })
+function createAccountAndListFailureRequests() {
   return [
-    {
-      path: "/api/v1/oauth/authorize",
-      method: "POST",
-      body: "{}",
-      expected: 503,
-    },
-    {
-      path: "/api/v1/accounts",
-      method: "GET",
-      expected: 503,
-    },
-    {
-      path: "/api/v1/accounts/account-1",
-      method: "DELETE",
-      expected: 503,
-    },
-    {
-      path: "/api/v1/drafts",
-      method: "GET",
-      expected: 503,
-    },
-    {
-      path: "/api/v1/drafts",
-      method: "POST",
-      body: draftBody,
-      expected: 503,
-    },
-    {
-      path: "/api/v1/drafts/draft-1",
-      method: "PATCH",
-      body: draftBody,
-      expected: 503,
-    },
-    {
-      path: "/api/v1/drafts/draft-1/ready",
-      method: "POST",
-      body: "{}",
-      expected: 503,
-    },
-    {
-      path: "/api/v1/drafts/draft-1/cancel",
-      method: "POST",
-      body: "{}",
-      expected: 503,
-    },
+    { path: "/api/v1/accounts", method: "GET", expected: 503 },
+    { path: "/api/v1/accounts/account-1", method: "DELETE", expected: 503 },
+    { path: "/api/v1/drafts", method: "GET", expected: 503 },
+    { path: "/api/v1/submissions", method: "GET", expected: 503 },
+  ]
+}
+
+function createDraftFailureRequests({ draftBody }) {
+  return [
+    { path: "/api/v1/drafts", method: "POST", body: draftBody, expected: 503 },
+    { path: "/api/v1/drafts/draft-1", method: "PATCH", body: draftBody, expected: 503 },
+    { path: "/api/v1/drafts/draft-1/ready", method: "POST", body: "{}", expected: 503 },
+    { path: "/api/v1/drafts/draft-1/cancel", method: "POST", body: "{}", expected: 503 },
     {
       path: "/api/v1/drafts/draft-1/submit",
       method: "POST",
@@ -296,14 +259,21 @@ function createFailingRequests() {
       }),
       expected: 503,
     },
-    {
-      path: "/api/v1/submissions",
-      method: "GET",
-      expected: 503,
-    },
   ]
 }
 
+function createFailingRequests() {
+  const draftBody = JSON.stringify({
+    accountId: "account-1",
+    videoUrl: "https://youtu.be/abcdefghijk",
+    body: "one confirmed comment",
+  })
+  return [
+    { path: "/api/v1/oauth/authorize", method: "POST", body: "{}", expected: 503 },
+    ...createAccountAndListFailureRequests(),
+    ...createDraftFailureRequests({ draftBody }),
+  ]
+}
 async function assertFailingRoutes({ port }) {
   for (const item of createFailingRequests()) {
     const response = await fetch(`http://127.0.0.1:${port}${item.path}`, {
