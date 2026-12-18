@@ -220,9 +220,10 @@ function createAction({ side = "BUY" } = {}) {
     ...(side === "SELL"
       ? {
           plan: {
-            price: "1.999",
-            legacyQuantity: "0",
-            recoveryQuantity: "5",
+            quantity: "5",
+            recoverySellQuantity: "5",
+            legacySellQuantity: "0",
+            minProfit: "0.01",
           },
         }
       : {}),
