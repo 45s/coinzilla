@@ -547,3 +547,36 @@ test("registers and validates the canonical Legacy Position Reducer configuratio
     "Canonical LPR configuration must pass the same strict application validation.",
   )
 })
+
+
+test("validates explicit persistence component names independently", () => {
+  assert.equal(appConfig.components.recoveryOperationStore.enabled, false, "The ADR-0001 recovery store must remain disabled by default.")
+  assert.equal(appConfig.components.tradingHistorySQLite.enabled, false, "SQLite trading history must be paused by default.")
+  assert.equal(appConfig.components.ledgerMongoDB.enabled, true, "MongoDB Ledger must remain independently enabled by default.")
+
+  const config = createAppConfig()
+  config.components = {
+    recoveryOperationStore: { enabled: false },
+    tradingHistorySQLite: { enabled: false },
+    ledgerMongoDB: { enabled: true },
+  }
+  assert.equal(validateAppConfig(config), config, "Each explicitly named persistence component must be accepted independently.")
+
+  config.components.tradingHistorySQLite.enabled = "false"
+  assert.throws(
+    () => validateAppConfig(config),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === "components.tradingHistorySQLite.enabled" &&
+      error.expected === "a boolean",
+    "SQLite persistence component selection must reject string booleans.",
+  )
+
+  config.components = { recovery: { enabled: false } }
+  assert.throws(
+    () => validateAppConfig(config),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === "components.recovery" &&
+      error.expected === "a supported component",
+    "The ambiguous legacy recovery component name must not remain accepted.",
+  )
+})
