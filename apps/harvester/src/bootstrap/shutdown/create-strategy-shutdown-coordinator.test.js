@@ -8,6 +8,19 @@ const test = (...args) => {
   return nodeTest(`[create-strategy-shutdown-coordinator.test.js] ${name}`, ...testArgs)
 }
 
+function createSafeSnapshotParticipant({ strategyId, getSafetySnapshot } = {}) {
+  const participant = {
+    strategyId,
+    beginShutdown() {},
+    waitUntilSafe: async () => ({ ok: true }),
+    isSafeToShutdown: () => true,
+  }
+  if (getSafetySnapshot) {
+    participant.getSafetySnapshot = getSafetySnapshot
+  }
+  return participant
+}
+
 function deferred() {
   let resolve
   const promise = new Promise((resolvePromise) => {
@@ -656,11 +669,8 @@ test("bounds strategy safety snapshots before writing correlated DEBUG diagnosti
 test("normalizes primitive and structured safety snapshot values before diagnostics", async () => {
   const records = []
   const participants = [
-    {
+    createSafeSnapshotParticipant({
       strategyId: "SNAPSHOT_ARRAY",
-      beginShutdown() {},
-      waitUntilSafe: async () => ({ ok: true }),
-      isSafeToShutdown: () => true,
       getSafetySnapshot: () => [
         null,
         {
@@ -672,35 +682,26 @@ test("normalizes primitive and structured safety snapshot values before diagnost
           nestedError: "snapshot serialization failed",
         },
       ],
-    },
-    {
+    }),
+    createSafeSnapshotParticipant({
       strategyId: "SNAPSHOT_PRIMITIVE",
-      beginShutdown() {},
-      waitUntilSafe: async () => ({ ok: true }),
-      isSafeToShutdown: () => true,
       getSafetySnapshot: () => "snapshot unavailable",
-    },
-    {
+    }),
+    createSafeSnapshotParticipant({
       strategyId: "SNAPSHOT_OBJECT_ERROR",
-      beginShutdown() {},
-      waitUntilSafe: async () => ({ ok: true }),
-      isSafeToShutdown: () => true,
       getSafetySnapshot: () => ({
         status: "UNKNOWN",
         revision: 4,
         error: "snapshot provider returned invalid data",
         markets: [],
       }),
-    },
-    {
-      strategyId: "SNAPSHOT_MISSING",
-      beginShutdown() {},
-      waitUntilSafe: async () => ({ ok: true }),
-      isSafeToShutdown: () => true,
-    },
+    }),
+    createSafeSnapshotParticipant({ strategyId: "SNAPSHOT_MISSING" }),
   ]
   const coordinator = createStrategyShutdownCoordinator({
-    logger: { debug: (record) => records.push(record) },
+    logger: {
+      debug: (record) => records.push(record),
+    },
     participants,
   })
 
@@ -956,10 +957,9 @@ test("rejects invalid participant containers, participant contracts and requeste
 })
 
 test("guards against reentrant safety waits before the participant operation is registered", async () => {
-  let coordinator
   let nestedWait
   let timeoutCalls = 0
-  coordinator = createStrategyShutdownCoordinator({
+  const coordinator = createStrategyShutdownCoordinator({
     setTimeoutFn: () => {
       timeoutCalls += 1
       if (timeoutCalls === 1) {
