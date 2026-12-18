@@ -191,6 +191,128 @@ apiSecret: "secret" } }),
   )
 })
 
+test("rejects invalid adapter configuration before constructing the broker", () => {
+  assert.throws(() => createBinanceBrokerAdapter(), /config must be an object/)
+  assert.throws(
+    () => createBinanceBrokerAdapter({
+      config: {
+        ...config,
+        apiSecret: "",
+      },
+    }),
+    /apiSecret/,
+  )
+  assert.throws(
+    () => createBinanceBrokerAdapter({
+      config: {
+        ...config,
+        tradingMode: "sandbox",
+      },
+    }),
+    /tradingMode/,
+  )
+  assert.throws(
+    () => createBinanceBrokerAdapter({
+      config,
+      brokerFactory: null,
+    }),
+    /brokerFactory/,
+  )
+})
+
+test("constructs the default Binance broker client without connecting", () => {
+  const broker = createBinanceBrokerAdapter({ config })
+
+  assert.equal(typeof broker.connect, "function")
+  assert.equal(typeof broker.disconnect, "function")
+  assert.equal(typeof broker.placeOrder, "function")
+})
+
+test("returns explicit failures for unavailable or mismatched Binance market metadata", async () => {
+  const { client } = createClient()
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
+  const metadataError = new Error("exchange metadata endpoint unavailable")
+  client.getSymbolFilters = async () => ({
+    ok: false,
+    errors: [metadataError],
+  })
+
+  const unavailable = await broker.getSymbolFilters({ symbol: "BTCUSDT" })
+  assert.equal(unavailable.ok, false)
+  assert.match(unavailable.errors[0].message, /Unable to load Binance market metadata for BTCUSDT/)
+  assert.match(unavailable.errors[0].message, /exchange metadata endpoint unavailable/)
+
+  client.getSymbolFilters = async () => ({
+    ok: true,
+    data: undefined,
+  })
+  const missing = await broker.getSymbolFilters({ symbol: "BTCUSDT" })
+  assert.equal(missing.ok, false)
+  assert.match(missing.errors[0].message, /Unable to load Binance market metadata for BTCUSDT/)
+
+  client.getSymbolFilters = async () => ({
+    ok: true,
+    data: { symbol: "ETHUSDT" },
+  })
+  const mismatched = await broker.getSymbolFilters({ symbol: "BTCUSDT" })
+  assert.equal(mismatched.ok, false)
+  assert.match(mismatched.errors[0].message, /metadata symbol does not match BTCUSDT/)
+})
+
+test("requires canonical order history to confirm acknowledged cancellations", async () => {
+  const { client } = createClient()
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
+  const order = {
+    status: "OPEN",
+    brokerOrderId: "12345",
+    clientOrderId: "client-12345",
+    market: { symbol: "BTCUSDT" },
+  }
+  client.cancelOrder = async () => ({
+    ok: true,
+    data: {},
+  })
+  client.getCanonicalOrderHistory = undefined
+
+  const unavailable = await broker.cancelOrder({ order })
+  assert.equal(unavailable.ok, false)
+  assert.match(unavailable.errors[0].message, /Canonical order history is required/)
+
+  const historyError = new Error("canonical history unavailable")
+  client.getCanonicalOrderHistory = async () => ({
+    ok: false,
+    errors: [historyError],
+  })
+  const failedHistory = await broker.cancelOrder({ order })
+  assert.equal(failedHistory.ok, false)
+  assert.equal(failedHistory.errors[0], historyError)
+
+  client.getCanonicalOrderHistory = async () => ({
+    ok: true,
+    data: [],
+  })
+  const missingOrder = await broker.cancelOrder({ order })
+  assert.equal(missingOrder.ok, false)
+  assert.match(missingOrder.errors[0].message, /not found in canonical order history/)
+
+  client.getCanonicalOrderHistory = async () => ({
+    ok: true,
+    data: [{
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    }],
+  })
+  const confirmed = await broker.cancelOrder({ order })
+  assert.equal(confirmed.ok, true)
+  assert.equal(confirmed.data.clientOrderId, order.clientOrderId)
+})
+
 test("forwards broker-normalized user-data events without reinterpreting them", async () => {
   const { calls, client } = createClient()
   const event = Object.freeze({ eventType: "normalized",
@@ -312,6 +434,27 @@ brokerFactory: () => client })
 })
 
 
+test("preserves failed broker cancellation results without querying canonical history", async () => {
+  const { client } = createClient()
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
+  const order = {
+    status: "OPEN",
+    brokerOrderId: "12345",
+    clientOrderId: "client-12345",
+    market: { symbol: "BTCUSDT" },
+  }
+  const notCancelled = {
+    ok: false,
+    errors: [new Error("cancel request was not acknowledged")],
+  }
+  client.cancelOrder = async () => notCancelled
+
+  assert.equal(await broker.cancelOrder({ order }), notCancelled)
+})
+
 test("preserves the broker NOT_SENT cancellation outcome for Harvester", async () => {
   const { calls, client } = createClient()
   const brokerNotSentResult = {
@@ -376,4 +519,114 @@ test("supports account-wide open-order reads without symbol options", async () =
 
   assert.equal(await broker.getOpenOrders(), result, "An omitted options object must still perform an account-wide open-order read.")
   assert.deepEqual(calls, [["getOpenOrders", {}]], "The underlying broker must receive an empty options object rather than an undefined argument.")
+})
+
+
+test("normalizes returned definite Binance filter rejections without converting unknown outcomes", async () => {
+  const { client } = createClient()
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
+  const returnedFilterRejection = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    { code: -1013 },
+  )
+  client.createOrder = async () => ({
+    ok: false,
+    errors: [returnedFilterRejection],
+  })
+  const returnedRejection = await broker.placeOrder({
+    order: {
+      symbol: "ARBUSDT",
+      type: "LIMIT",
+      clientOrderId: "lpr-rejected-order-001",
+    },
+  })
+
+  assert.equal(returnedRejection.ok, false,
+    "A returned Binance -1013 filter rejection must remain a failed broker result.")
+  assert.equal(returnedRejection.errors[0].code, "DEFINITE_EXCHANGE_FILTER_REJECTED",
+    "A returned PERCENT_PRICE_BY_SIDE rejection must use the definite filter classification.")
+  assert.equal(returnedRejection.errors[0].cause, returnedFilterRejection,
+    "The normalized returned rejection must preserve the original Binance error as its cause.")
+  assert.deepEqual(returnedRejection.errors[0].context, {
+    clientOrderId: "lpr-rejected-order-001",
+    symbol: "ARBUSDT",
+  }, "The normalized rejection must retain the exact unacknowledged order identity and market for operator diagnostics.")
+
+  const unknownFilterError = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    {
+      code: -1013,
+      outcomeUnknown: true,
+    },
+  )
+  client.createOrder = async () => ({
+    ok: false,
+    errors: [unknownFilterError],
+  })
+  const unknown = await broker.placeOrder({
+    order: {
+      symbol: "ARBUSDT",
+      type: "LIMIT",
+    },
+  })
+  assert.equal(unknown.errors[0], unknownFilterError,
+    "An explicitly unknown returned filter outcome must not be normalized as definite.")
+})
+
+test("normalizes thrown definite Binance filter rejections without converting unknown outcomes", async () => {
+  const { client } = createClient()
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => client,
+  })
+  const filterRejection = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    { code: -1013 },
+  )
+  client.createOrder = async () => {
+    throw filterRejection
+  }
+
+  const rejected = await broker.placeOrder({
+    order: {
+      symbol: "ARBUSDT",
+      type: "LIMIT",
+      clientOrderId: "lpr-thrown-rejection-001",
+    },
+  })
+  assert.equal(rejected.ok, false,
+    "A thrown Binance -1013 filter rejection must be converted into a definite failed broker result.")
+  assert.equal(rejected.errors[0].code, "DEFINITE_EXCHANGE_FILTER_REJECTED",
+    "A thrown PERCENT_PRICE_BY_SIDE rejection must use the same classification as a returned filter error.")
+  assert.equal(rejected.errors[0].cause, filterRejection,
+    "The normalized rejection must preserve the original Binance exception as its cause.")
+  assert.deepEqual(rejected.errors[0].context, {
+    clientOrderId: "lpr-thrown-rejection-001",
+    symbol: "ARBUSDT",
+  }, "The thrown-error normalization path must retain the exact rejected order identity and symbol.")
+
+  const unknownFilterError = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    {
+      code: -1013,
+      outcomeUnknown: true,
+    },
+  )
+  client.createOrder = async () => {
+    throw unknownFilterError
+  }
+
+  await assert.rejects(
+    () => broker.placeOrder({
+      order: {
+        symbol: "ARBUSDT",
+        type: "LIMIT",
+      },
+    }),
+    (error) => error === unknownFilterError,
+    "An explicitly unknown Binance submission outcome must remain unknown and must not be normalized as a definite rejection.",
+  )
 })

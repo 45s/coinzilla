@@ -367,28 +367,8 @@ async function runBuyBudgetIsolationScenario({ input }) {
   }
 }
 
-async function createUnknownBuySubmitterContext() {
-  const sharedState = createSubmitterSharedState()
-  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
-  const operationalStateStore = createOperationalStateStore()
-  const stopResult = await createLegacyPositionReducerStopWorkflow({
-    operationalStateStore,
-  })
-  const durableFacts = []
-  const unresolved = []
-  let brokerCallCount = 0
-  const submit = createLegacyPositionReducerOrderSubmitter({
-    canSubmit: () => ({ allowed: true }),
-    broker: {
-      providerInstanceId: "binance-testnet-primary",
-      providerType: "binance",
-      accountId: "harvester-testnet",
-      placeOrder: async () => {
-        brokerCallCount += 1
-        throw new Error("broker acknowledgement timed out")
-      },
-    },
-    legacyPositionReducerAccountingWorkflow: workflow,
+function createUnknownBuySubmitterCallbacks({ stopResult, durableFacts, unresolved }) {
+  return {
     onDurableSubmissionIntent: async (fact) => {
       durableFacts.push(fact)
       return {
@@ -415,6 +395,40 @@ async function createUnknownBuySubmitterContext() {
         },
       })
     },
+    onOrderValidationFailure: async ({ order, error }) => stopResult.data.latch({
+      explanation: `RS BUY order validation failed: ${error?.message ?? "unknown validation failure"}`,
+      orderIdentity: {
+        clientOrderId: order.clientOrderId,
+      },
+    }),
+  }
+}
+
+async function createUnknownBuySubmitterContext() {
+  const sharedState = createSubmitterSharedState()
+  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
+  const operationalStateStore = createOperationalStateStore()
+  const stopResult = await createLegacyPositionReducerStopWorkflow({ operationalStateStore })
+  const durableFacts = []
+  const unresolved = []
+  let brokerCallCount = 0
+  const submit = createLegacyPositionReducerOrderSubmitter({
+    canSubmit: () => ({ allowed: true }),
+    broker: {
+      providerInstanceId: "binance-testnet-primary",
+      providerType: "binance",
+      accountId: "harvester-testnet",
+      placeOrder: async () => {
+        brokerCallCount += 1
+        throw new Error("broker acknowledgement timed out")
+      },
+    },
+    legacyPositionReducerAccountingWorkflow: workflow,
+    ...createUnknownBuySubmitterCallbacks({
+      stopResult,
+      durableFacts,
+      unresolved,
+    }),
   })
   return {
     workflow,
@@ -425,7 +439,6 @@ async function createUnknownBuySubmitterContext() {
     getBrokerCallCount: () => brokerCallCount,
   }
 }
-
 async function runUnknownBuySubmissionScenario() {
   const runtime = await createUnknownBuySubmitterContext()
   const result = await runtime.submit({

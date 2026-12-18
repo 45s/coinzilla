@@ -195,6 +195,10 @@ function createSubmitter({
       }
     }),
     onSellReserved,
+    onOrderValidationFailure: async () => ({
+      ok: true,
+      data: { refreshed: true },
+    }),
     canSubmit,
   })
   return {
@@ -216,9 +220,10 @@ function createAction({ side = "BUY" } = {}) {
     ...(side === "SELL"
       ? {
           plan: {
-            price: "1.999",
-            legacyQuantity: "0",
-            recoveryQuantity: "5",
+            quantity: "5",
+            recoverySellQuantity: "5",
+            legacySellQuantity: "0",
+            minProfit: "0.01",
           },
         }
       : {}),
@@ -857,11 +862,8 @@ test("latches a durable STOP when the sole-SELL reservation acknowledgement is n
     "The unresolved STOP must identify the failed cycle-reservation boundary.")
 })
 
-test("latches a registered SELL when the post-registration submission gate defers it", async () => {
-  const sharedState = createSharedState()
-  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
+function createRegisteredSellDeferralSubmitter({ workflow, deferredError, unresolved }) {
   const callbacks = workflow.getExecutionCallbacks()
-  const deferredError = new Error("submission deferral callback failed")
   const workflowWithCallbacks = {
     ...workflow,
     getExecutionCallbacks: () => ({
@@ -871,9 +873,8 @@ test("latches a registered SELL when the post-registration submission gate defer
       },
     }),
   }
-  const unresolved = []
   let gateCalls = 0
-  const submit = createLegacyPositionReducerOrderSubmitter({
+  return createLegacyPositionReducerOrderSubmitter({
     broker: createBroker(),
     legacyPositionReducerAccountingWorkflow: workflowWithCallbacks,
     onDurableSubmissionIntent: async () => ({
@@ -891,6 +892,9 @@ test("latches a registered SELL when the post-registration submission gate defer
         data: { durable: true },
       }
     },
+    onOrderValidationFailure: async () => {
+      throw new Error("The gate-deferral test must not enter the definite-filter recovery path.")
+    },
     canSubmit: () => {
       gateCalls += 1
       return gateCalls === 1
@@ -904,6 +908,18 @@ test("latches a registered SELL when the post-registration submission gate defer
       ok: true,
       data: { durable: true },
     }),
+  })
+}
+
+test("latches a registered SELL when the post-registration submission gate defers it", async () => {
+  const sharedState = createSharedState()
+  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
+  const deferredError = new Error("submission deferral callback failed")
+  const unresolved = []
+  const submit = createRegisteredSellDeferralSubmitter({
+    workflow,
+    deferredError,
+    unresolved,
   })
 
   const result = await submit({
@@ -951,6 +967,10 @@ test("latches unresolved SELL submission when the failure callback throws", asyn
         data: { durable: true },
       }
     },
+    onOrderValidationFailure: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
     canSubmit: () => true,
   })
 
@@ -1020,4 +1040,297 @@ test("emits visible warning traces across durable LPR SELL reservation and broke
       process.env.DEBUG_LPR_SELL_ORDER = previousFlag
     }
   }
+})
+
+
+function createDefiniteRejectedSellBroker({
+  workflow,
+  sharedState,
+  telemetry,
+  corruptReservation,
+  corruptCycleState,
+  rejection,
+} = {}) {
+  return {
+    ...createBroker(),
+    placeOrder: async ({ order }) => {
+      try {
+        const ownership = workflow.getOrderRegistry().getOwnership({
+          clientOrderId: order.clientOrderId,
+        })
+        if (corruptReservation) {
+          const reservation = sharedState.legacyPositionReducerSellReservations.get(ownership.cycleId)
+          sharedState.legacyPositionReducerSellReservations.set(ownership.cycleId, {
+            ...reservation,
+            clientOrderId: "mismatched-client-order-id",
+          })
+        }
+        if (corruptCycleState) {
+          sharedState.legacyPositionReducerCycleStates.set(market.id, {
+            status: "ACCUMULATING",
+            cycleId: "mismatched-cycle-id",
+            positionId: ownership.positionId,
+          })
+        }
+        rejection.context = { clientOrderId: order.clientOrderId }
+        return {
+          ok: false,
+          errors: [rejection],
+        }
+      } catch (error) {
+        telemetry.brokerErrors.push({
+          name: error?.name,
+          message: error?.message,
+          stack: error?.stack,
+        })
+        throw error
+      }
+    },
+  }
+}
+
+function createDefiniteRejectedSellState({
+  corruptReservation = false,
+  corruptCycleState = false,
+  rejectionCode = "DEFINITE_EXCHANGE_FILTER_REJECTED",
+  rejectionMessage = "Filter failure: PERCENT_PRICE_BY_SIDE",
+} = {}) {
+  const sharedState = createSharedState()
+  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
+  const telemetry = {
+    unresolved: [],
+    warnings: [],
+    durableOutcomes: [],
+    durableOutcomeCalls: [],
+    filterRefreshCalls: [],
+    brokerErrors: [],
+    stopLatched: false,
+  }
+  const rejection = Object.assign(
+    new Error(rejectionMessage),
+    { code: rejectionCode },
+  )
+  const broker = createDefiniteRejectedSellBroker({
+    workflow,
+    sharedState,
+    telemetry,
+    corruptReservation,
+    corruptCycleState,
+    rejection,
+  })
+  return {
+    sharedState,
+    workflow,
+    telemetry,
+    broker,
+  }
+}
+
+function createDefiniteRejectedSellSubmitter({ workflow, telemetry, broker }) {
+  return createLegacyPositionReducerOrderSubmitter({
+    broker,
+    legacyPositionReducerAccountingWorkflow: workflow,
+    onDurableSubmissionIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onDurableSubmissionOutcome: async ({ outcome }) => {
+      telemetry.durableOutcomes.push(outcome)
+      telemetry.durableOutcomeCalls.push({
+        outcome,
+        stack: new Error("Durable outcome callback invocation").stack,
+      })
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          outcome,
+        },
+      }
+    },
+    onUnresolvedSubmission: async (input) => {
+      telemetry.stopLatched = true
+      telemetry.unresolved.push(input)
+      return {
+        ok: true,
+        data: { durable: true },
+      }
+    },
+    onSellReserved: (input) => workflow.reserveSellCycle(input),
+    onOrderValidationFailure: async ({ order, error }) => {
+      if (order.side === "SELL") {
+        telemetry.filterRefreshCalls.push({
+          symbol: order.market.symbol,
+          reasonCode: error.code,
+        })
+      }
+      return {
+        ok: true,
+        data: { refreshed: true },
+      }
+    },
+    canSubmit: () => true,
+    logger: {
+      warn: (record) => telemetry.warnings.push(record),
+    },
+  })
+}
+
+function createDefiniteRejectedSellSubmitterFixture(options = {}) {
+  const state = createDefiniteRejectedSellState(options)
+  return {
+    ...state,
+    submit: createDefiniteRejectedSellSubmitter(state),
+  }
+}
+
+function submitDefiniteRejectedSell({ submit, side = "SELL" }) {
+  return submit({
+    lifecycleDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
+    },
+    action: createAction({ side }),
+    marketMetadata,
+  })
+}
+
+test("releases the exact LPR SELL reservation after a definite Binance filter rejection without latching STOP", async () => {
+  const fixture = createDefiniteRejectedSellSubmitterFixture()
+  const result = await submitDefiniteRejectedSell(fixture)
+  const { workflow } = fixture
+  const { durableOutcomes, warnings, filterRefreshCalls, unresolved } = fixture.telemetry
+
+  assert.equal(result.ok, true, "A single definite filter rejection is handled only after exact SELL cleanup succeeds.")
+  assert.equal(result.data.submitted, false, "The rejected SELL must not be reported as submitted.")
+  assert.equal(result.data.rejected, true, "The returned result must explicitly identify the definite rejection.")
+  assert.equal(result.data.reasonCode, "DEFINITE_EXCHANGE_FILTER_REJECTED", "The handled result must preserve the exchange-filter reason code.")
+  assert.deepEqual(durableOutcomes, ["REJECTED"], "The exact never-accepted SELL must have a durable REJECTED outcome before cleanup.")
+  assert.equal(warnings.length, 1, "A confirmed definite rejection must emit exactly one operator-visible warning.")
+  assert.equal(warnings[0].reasonCode, "DEFINITE_EXCHANGE_FILTER_REJECTED", "The warning must identify the exact rejection class.")
+  assert.equal(typeof warnings[0].clientOrderId, "string",
+    "The handled rejection warning must identify the exact rejected clientOrderId.")
+  assert.equal(warnings[0].errorMessage, "Filter failure: PERCENT_PRICE_BY_SIDE",
+    "The handled rejection warning must preserve Binance's actionable filter diagnostic.")
+  assert.deepEqual(filterRefreshCalls, [{
+    symbol: marketMetadata.market.symbol,
+    reasonCode: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+  }], "Only the rejected symbol may be refreshed after a definite filter rejection.")
+  assert.equal(warnings[0].price, "1.999", "The warning must retain the original profitable SELL price.")
+  assert.equal(unresolved.length, 0, "A confirmed known rejection must not enter the unresolved-submission STOP path.")
+  assert.equal(workflow.getReservedSellCycleForMarket({ marketId: market.id }), undefined, "The exact never-accepted SELL reservation must be released.")
+  assert.equal(workflow.getCycleStateForMarket({ marketId: market.id }).status, "ACCUMULATING", "The cycle must return to ACCUMULATING only after exact reservation release.")
+  assert.equal(workflow.getActiveOrders().length, 0, "The rejected pending SELL must be removed from the active order registry.")
+})
+
+test("does not report a definite LPR SELL rejection as handled when exact cleanup is not acknowledged", async () => {
+  const fixture = createDefiniteRejectedSellSubmitterFixture()
+  const { workflow } = fixture
+  fixture.workflow = {
+    ...workflow,
+    getExecutionCallbacks: () => ({
+      ...workflow.getExecutionCallbacks(),
+      onSubmissionFailure: async () => ({
+        removed: false,
+        released: false,
+      }),
+    }),
+  }
+  fixture.submit = createDefiniteRejectedSellSubmitter(fixture)
+
+  const result = await submitDefiniteRejectedSell(fixture)
+  const { workflow: currentWorkflow } = fixture
+  const { unresolved, warnings, stopLatched } = fixture.telemetry
+  const [activeOrder] = currentWorkflow.getActiveOrders()
+
+  assert.equal(result.ok, false,
+    "A definite filter error cannot become a handled warning unless both cleanup operations are confirmed.")
+  assert.equal(stopLatched, true, "Missing cleanup acknowledgement must latch the durable LPR STOP path.")
+  assert.equal(unresolved.length, 1, "The unconfirmed cleanup must be recorded as one unresolved submission.")
+  assert.equal(unresolved[0].reason, "SUBMISSION_FAILURE_CLEANUP_FAILED", "The STOP diagnostic must identify the failed cleanup acknowledgement.")
+  assert.equal(warnings.length, 0, "A failed cleanup must never be reported as a handled rejection warning.")
+  assert.ok(activeOrder, "The original pending SELL must remain registered when cleanup is not acknowledged.")
+  assert.equal(activeOrder.status, "PENDING", "The original pending order identity must remain intact when cleanup is unconfirmed.")
+  assert.ok(workflow.getReservedSellCycleForMarket({ marketId: market.id }), "The original reservation must remain held when its release is not confirmed.")
+})
+
+test("retains the LPR SELL reservation and latches STOP for a definite non-filter rejection", async () => {
+  const fixture = createDefiniteRejectedSellSubmitterFixture({
+    rejectionCode: "POST_ONLY_WOULD_TAKE",
+    rejectionMessage: "Post-only order would immediately take liquidity",
+  })
+  const result = await submitDefiniteRejectedSell(fixture)
+  const { workflow } = fixture
+  const { durableOutcomes, unresolved, warnings, filterRefreshCalls, stopLatched } = fixture.telemetry
+  const [activeOrder] = workflow.getActiveOrders()
+
+  assert.equal(result.ok, false, "A definite non-filter SELL rejection must remain a failed submission.")
+  assert.deepEqual(durableOutcomes, ["REJECTED"], "The post-only rejection must retain its known REJECTED outcome.")
+  assert.equal(stopLatched, true, "A non-filter SELL rejection must use the existing durable STOP path.")
+  assert.equal(unresolved.length, 1, "The non-filter rejection must be recorded for reconciliation.")
+  assert.equal(warnings.length, 0, "Only definite exchange-filter rejections may emit the handled warning.")
+  assert.equal(filterRefreshCalls.length, 0, "A post-only rejection must not trigger exchange-filter refresh.")
+  assert.ok(activeOrder,
+    "A definite non-filter rejection must retain the original LPR SELL order for reconciliation.")
+  assert.equal(activeOrder.status, "UNKNOWN", "The original SELL identity must remain active for reconciliation.")
+  assert.ok(workflow.getReservedSellCycleForMarket({ marketId: market.id }), "The non-filter rejection must retain its SELL cycle reservation.")
+  assert.equal(workflow.getCycleStateForMarket({ marketId: market.id }).status, "SELL_SUBMITTED", "The SELL cycle must not reset for a non-filter rejection.")
+})
+
+test("retains the LPR SELL reservation and latches STOP when definite-rejection cleanup cannot match its exact identity", async () => {
+  const fixture = createDefiniteRejectedSellSubmitterFixture({ corruptReservation: true })
+  const result = await submitDefiniteRejectedSell(fixture)
+  const { workflow } = fixture
+  const { durableOutcomes, unresolved, stopLatched } = fixture.telemetry
+
+  assert.equal(result.ok, false, "An identity mismatch must prevent definite rejection recovery.")
+  assert.deepEqual(durableOutcomes, ["REJECTED"], "The known rejection outcome must still be durably recorded.")
+  assert.equal(stopLatched, true, "A reservation identity mismatch must latch durable STOP.")
+  assert.equal(unresolved.length, 1, "The mismatched reservation must be retained for reconciliation.")
+  assert.equal(unresolved[0].reason, "SUBMISSION_FAILURE_CLEANUP_FAILED", "The unresolved reason must identify failed exact cleanup.")
+  assert.equal(workflow.getActiveOrders().length, 1, "The original pending SELL must remain registered when reservation identity differs.")
+  assert.equal(
+    workflow.getReservedSellCycleForMarket({ marketId: market.id }).clientOrderId,
+    "mismatched-client-order-id",
+    "The mismatched reservation must not be removed.",
+  )
+  assert.equal(workflow.getCycleStateForMarket({ marketId: market.id }).status, "SELL_SUBMITTED", "The cycle must remain submitted when exact reservation cleanup fails.")
+})
+
+
+test("retains the LPR SELL reservation and latches STOP when definite-rejection cycle state does not match", async () => {
+  const fixture = createDefiniteRejectedSellSubmitterFixture({ corruptCycleState: true })
+  const result = await submitDefiniteRejectedSell(fixture)
+  const { workflow } = fixture
+  const { durableOutcomes, unresolved, stopLatched } = fixture.telemetry
+
+  assert.equal(result.ok, false, "A cycle-state mismatch must prevent definite rejection recovery.")
+  assert.deepEqual(fixture.telemetry.brokerErrors, [],
+    "The broker fixture must return a definite filter rejection instead of throwing.")
+  assert.deepEqual(durableOutcomes, ["REJECTED"], `The exchange rejection must remain durably recorded. Calls: ${JSON.stringify(fixture.telemetry.durableOutcomeCalls)}; broker errors: ${JSON.stringify(fixture.telemetry.brokerErrors)}`)
+  assert.equal(stopLatched, true, "A cycle-state mismatch must latch durable STOP.")
+  assert.equal(unresolved.length, 1, "The mismatched cycle must be retained for reconciliation.")
+  assert.equal(unresolved[0].reason, "SUBMISSION_FAILURE_CLEANUP_FAILED", "The unresolved reason must identify failed cycle cleanup.")
+  assert.equal(workflow.getActiveOrders().length, 1, "The original SELL must remain active when cycle state does not match.")
+  assert.ok(workflow.getReservedSellCycleForMarket({ marketId: market.id }), "The original reservation must remain held after cycle-state mismatch.")
+  assert.equal(workflow.getCycleStateForMarket({ marketId: market.id }).status, "ACCUMULATING", "A mismatched cycle must not be transitioned as though the rejection cleanup succeeded.")
+})
+
+
+test("keeps a definite LPR BUY filter rejection on STOP instead of SELL-cycle recovery", async () => {
+  const fixture = createDefiniteRejectedSellSubmitterFixture()
+  const result = await submitDefiniteRejectedSell({
+    submit: fixture.submit,
+    side: "BUY",
+  })
+  const { workflow } = fixture
+  const { durableOutcomes, unresolved, warnings, filterRefreshCalls, stopLatched } = fixture.telemetry
+
+  assert.equal(result.ok, false, "A definite BUY filter rejection must remain a failed submission.")
+  assert.deepEqual(durableOutcomes, ["REJECTED"], "The BUY rejection must be durably recorded as known rejected.")
+  assert.equal(stopLatched, true, "A BUY filter rejection must keep the existing STOP behavior.")
+  assert.equal(unresolved.length, 1, "The BUY rejection must be escalated to the unresolved-submission path.")
+  assert.equal(warnings.length, 0, "The LPR SELL-only handled warning must not be emitted for a BUY rejection.")
+  assert.equal(filterRefreshCalls.length, 0, "A BUY filter rejection must not use the LPR SELL filter-refresh recovery path.")
+  assert.equal(workflow.getActiveOrders().length, 0, "The definitely rejected BUY must not remain as a pending broker order.")
 })

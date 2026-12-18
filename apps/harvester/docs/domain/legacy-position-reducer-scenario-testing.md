@@ -1771,6 +1771,12 @@ Required cases:
 15. Durable outcome failure after external submission preserves uncertainty and blocks duplicate submission.
 16. Unknown submission followed by active, terminal, not-found or failed lookup has exact expected reservation and broker-call behavior.
 
+The executor may classify a submission as definite only when the broker returns exactly one error and that error is not marked unknown. Only a single normalized definite exchange-filter error is eligible for LPR SELL cleanup. The LPR submitter factory must reject composition without an order-validation failure handler, so this path cannot silently skip refresh/pause. The registered order must still be `PENDING`, and the order, reservation, and cycle identity must contain no broker order ID. The failure callback must explicitly confirm both `removed=true` and `released=true`. If either confirmation is missing, the result must remain failed, durable LPR STOP must be latched, and the warning/handled result must not be emitted. Multi-error responses, explicitly unknown errors, and other definite rejection classes must retain the original SELL identity/reservation and follow STOP/reconciliation. A definite exchange-filter rejection is a known pre-acceptance outcome, not an UNKNOWN case. Its canonical HSR scenario must capture the initial `ORDER_SUBMISSION_OUTCOME=REJECTED` fact for the exact rejected `clientOrderId` before attempting the later retry. It must also preserve the original exchange error message, prove exact pending-order/reservation release and `ACCUMULATING` cycle restoration, force-refresh only the rejected symbol, and prove that returned or thrown refresh failures are followed by a successfully acknowledged market pause; a thrown refresh must not bypass the market-scoped pause attempt.
+
+A false or thrown pause result must escalate to durable LPR STOP and return a failed submission result even when STOP persistence succeeds; it must never be treated as a completed pause or handled rejection. The later eligible evaluation must use a fresh client order ID while retaining the original profitable SELL price and quantity.
+
+The Binance adapter's normalized definite-filter error carries the unacknowledged `clientOrderId` and market symbol in safe error context, while retaining the native Binance exception as its cause. The operator-facing handled-rejection warning must preserve those identifiers and the original exchange message; logging is diagnostic only and never authorizes cleanup or retry. Every assertion in the LPR rejection unit tests carries a behavior-specific failure message, and HSR failure output includes the initial durable outcome snapshot needed to identify a missing rejection fact or identity mismatch. The mismatch tests must also assert the exact retained reservation identity and cycle state without weakening their original expected values.
+
 Core source ownership: order submitter, lifecycle decision, order callbacks, accounting workflow, order registry and persistence.
 
 ### RS-008 — CG/LPR shared account resources and concurrency (P0)
@@ -2986,7 +2992,7 @@ The runtime scenario now maps the confirmed-fill, actual quote-cost, one-SELL li
 
 ### RS-RUNTIME business-rule traceability audit — 2026-12-15
 
-The 15 existing `RS-RUNTIME` scenario definitions previously declared empty `covers.rules/decisions/states/transitions/invariants` arrays. This made runtime scenarios executable but disconnected from the domain business-rule inventory. The consolidated PR now populates those mappings for concurrent account ownership, custom market/quantity configuration, SELL dispatch and profitability, broker unknown/rejected outcomes, durable intent/outcome and reservation failures, partial cancellation, terminal reconciliation, STOP admission, and the profitable resting SELL.
+The 16 existing `RS-RUNTIME` scenario definitions previously declared empty `covers.rules/decisions/states/transitions/invariants` arrays. This made runtime scenarios executable but disconnected from the domain business-rule inventory. The consolidated PR now populates those mappings for concurrent account ownership, custom market/quantity configuration, SELL dispatch and profitability, broker unknown/rejected outcomes, durable intent/outcome and reservation failures, partial cancellation, terminal reconciliation, STOP admission, and the profitable resting SELL.
 
 These mappings improve traceability and allow the registry to detect unknown rule identifiers; they are not proof of behavior. The 15 scenarios remain PARTIAL until each mapped assertion is shown to execute the intended production path with independent expected values and exact-head evidence. Unsupported/deferred capabilities remain explicitly blocked rather than being assigned false coverage.
 
@@ -3007,7 +3013,7 @@ The consolidated PR #2149 fills those mappings:
 - RS-007 runtime unknown/rejected outcomes map durable intent/outcome, no blind retry, reservation retention and STOP admission.
 - RS-008 maps cross-market quote reservation and shared-market volatility configuration agreement.
 - RS-009 maps sticky STOP investment-only admission while reconciliation and eligible SELL remain available.
-- All 15 RS-RUNTIME scenarios and all 9 runtime graph scenarios now declare their applicable domain rule, decision, state, transition and invariant mappings.
+- All 16 RS-RUNTIME scenarios and all 9 runtime graph scenarios now declare their applicable domain rule, decision, state, transition and invariant mappings.
 
 This is coverage traceability, not a blanket VERIFIED claim. The 102 scenario definitions and their 102 execution tests must still prove each mapped contract with independent expected values and production composition where required. Scenarios marked PARTIAL/BLOCKED/UNSUPPORTED retain those statuses until the exact evidence in #1780 is satisfied. In particular, do not infer that a rule is tested merely because it appears in a `covers` array.
 
@@ -3072,3 +3078,22 @@ The object-property and prefer-destructuring corrections are committed at `c77b8
 The exact-head Harvester unit run found one registry-contract failure: several new RS-006/RS-008 scenario subcase IDs referenced earlier matrix rows instead of using the required parent-scenario-plus-letter identity; the original matrix row is now preserved separately as `matrixRowId`. The shared-market volatility scenario no longer classifies the ownership invariant as a rule, and two implementation references now point to the existing production Harvester trading-engine composition. These are registry/documentation identity corrections; the expected business assertions are unchanged.
 
 Registry-contract corrections are committed at `237afcf0952420eb9b7cd11d88d07c0776d38910`. This exact head supersedes the failed registry-validation run; rerun the full required workflow set before claiming completion.
+
+## 2026-12-18 — RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001
+
+The production ARBUSDT trace records a confirmed LPR BUY fill followed by Binance `PERCENT_PRICE_BY_SIDE` rejection on the profitable SELL. This case is distinct from the existing generic/unclassified SELL rejection scenario: the broker explicitly confirms the order was not accepted (`DEFINITE_EXCHANGE_FILTER_REJECTED`), so it must not be promoted to UNKNOWN or retain a phantom PENDING order.
+
+The new canonical HSR scenario executes the production LPR runtime twice with a deterministic fake broker. Its input is based on the operator-maintained ARBUSDT production pair configuration, seeded legacy inventory, the incident's 0.1058 BUY fill price, and a deterministic 0.12 market quote that keeps the profitable SELL plan eligible for submission:
+
+- The first SELL attempt is definitively rejected at the original market price. The durable `REJECTED` outcome is recorded, the exact pending SELL and matching unacknowledged cycle reservation are removed atomically, and the cycle returns to `ACCUMULATING`.
+- The affected symbol's exchange filters are force-refreshed. A refresh failure remains fail-closed and prevents the rejection from being treated as a successful handled outcome.
+- A later market evaluation uses the original SELL plan's profitable floor as its market price. It creates a fresh `clientOrderId` and proves that both the independently calculated SELL price and exact planned quantity remain unchanged; it does not latch STOP.
+- Recovery is SELL-only. A definite LPR BUY filter rejection remains on the existing STOP path. The existing generic/unclassified rejection and UNKNOWN scenarios also remain unchanged: they retain the original reservation/identity and latch STOP. A broker-acknowledged terminal SELL still requires full fill/fee reconciliation before releasing its active slot.
+
+The paired `scenario.js` / `execution.test.js` run through HSR and the production LPR runtime. The fake broker performs no LIVE/TESTNET calls. Binance remains authoritative for dynamic price bands; this scenario proves safe recovery from a definite non-acceptance, not that Harvester can locally predict or override Binance's weighted-average price band.
+
+## Definite filter-rejection retry must preserve below-floor market data
+
+The canonical ARBUSDT HSR scenario uses the real operator-maintained LPR pair configuration and a market price of `0.1058` below its independently calculated profitable SELL floor. After the first definite Binance filter rejection, the retry must use the unchanged market price, submit a fresh SELL at the unchanged profitable floor, and preserve the exact planned quantity. Never replace the retry market price with the planned SELL limit; doing so hides the below-floor eligibility defect instead of proving it.
+
+A STOP response is accepted as latched only when the workflow returns both `ok: true` and `data.durable: true`. An in-memory or otherwise unacknowledged STOP must never be reported as a successful durable latch.

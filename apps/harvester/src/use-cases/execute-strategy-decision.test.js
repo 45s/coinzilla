@@ -901,6 +901,142 @@ data: { durable: true } }
 })
 
 
+test("classifies a thrown definite exchange filter rejection as durably REJECTED", async () => {
+  const durableOutcomes = []
+  const validationFailures = []
+  const filterError = Object.assign(
+    new Error("Filter failure: LOT_SIZE"),
+    { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+  )
+  const execute = makeExecuteStrategyDecision({
+    broker: {
+      providerInstanceId: "binanceTestnet",
+      providerType: "binance",
+      accountId: "binance-primary",
+      placeOrder: async () => {
+        throw filterError
+      },
+    },
+    onDurableSubmissionIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onDurableSubmissionOutcome: async ({ outcome }) => {
+      durableOutcomes.push(outcome)
+      return {
+        ok: true,
+        data: { durable: true },
+      }
+    },
+    onPendingOrder: async () => {},
+    onAcknowledgedOrder: async () => {},
+    onSubmissionFailure: async ({ outcome }) => {
+      assert.equal(outcome, "REJECTED")
+    },
+    onOrderValidationFailure: async ({ error }) => {
+      validationFailures.push(error.code)
+      return {
+        ok: true,
+        data: { refreshed: true },
+      }
+    },
+  })
+
+  const result = await execute({
+    decision,
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false)
+  assert.deepEqual(durableOutcomes, ["REJECTED"])
+  assert.deepEqual(validationFailures, ["DEFINITE_EXCHANGE_FILTER_REJECTED"])
+})
+
+test("does not classify a multi-error broker response as a definite rejection", async () => {
+  const durableOutcomes = []
+  const failureOutcomes = []
+  const definiteFilterRejection = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+  )
+  const uncertainError = Object.assign(new Error("Broker response is incomplete"), {
+    outcomeUnknown: true,
+  })
+  const execute = makeExecuteStrategyDecision({
+    broker: {
+      providerInstanceId: "binanceTestnet",
+      providerType: "binance",
+      accountId: "binance-primary",
+      placeOrder: async () => ({ ok: false,
+      errors: [definiteFilterRejection, uncertainError] }),
+    },
+    onDurableSubmissionIntent: async () => ({ ok: true,
+    data: { durable: true } }),
+    onDurableSubmissionOutcome: async ({ outcome }) => {
+      durableOutcomes.push(outcome)
+      return { ok: true,
+      data: { durable: true } }
+    },
+    onPendingOrder: async () => {},
+    onAcknowledgedOrder: async () => {},
+    onSubmissionFailure: async ({ outcome }) => failureOutcomes.push(outcome),
+  })
+
+  const result = await execute({
+    decision,
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false,
+    "A multi-error broker response must not be treated as a single definite filter rejection.")
+  assert.deepEqual(durableOutcomes, ["REJECTED_OR_UNKNOWN"],
+    "Ambiguous multi-error evidence must be durably recorded as unresolved.")
+  assert.deepEqual(failureOutcomes, ["REJECTED_OR_UNKNOWN"],
+    "The failure callback must retain the unknown-outcome safety path.")
+})
+
+test("does not classify an explicitly unknown post-only outcome as a definite rejection", async () => {
+  const durableOutcomes = []
+  const failureOutcomes = []
+  const unknownPostOnlyError = Object.assign(
+    new Error("Post-only order would immediately take liquidity"),
+    { code: "POST_ONLY_WOULD_TAKE",
+    outcomeUnknown: true },
+  )
+  const execute = makeExecuteStrategyDecision({
+    broker: {
+      providerInstanceId: "binanceTestnet",
+      providerType: "binance",
+      accountId: "binance-primary",
+      placeOrder: async () => ({ ok: false,
+      errors: [unknownPostOnlyError] }),
+    },
+    onDurableSubmissionIntent: async () => ({ ok: true,
+    data: { durable: true } }),
+    onDurableSubmissionOutcome: async ({ outcome }) => {
+      durableOutcomes.push(outcome)
+      return { ok: true,
+      data: { durable: true } }
+    },
+    onPendingOrder: async () => {},
+    onAcknowledgedOrder: async () => {},
+    onSubmissionFailure: async ({ outcome }) => failureOutcomes.push(outcome),
+  })
+
+  const result = await execute({
+    decision,
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false,
+    "An explicitly unknown post-only outcome must remain unresolved.")
+  assert.deepEqual(durableOutcomes, ["REJECTED_OR_UNKNOWN"],
+    "An unknown post-only outcome must never be persisted as REJECTED.")
+  assert.deepEqual(failureOutcomes, ["REJECTED_OR_UNKNOWN"],
+    "The failure callback must receive the unresolved outcome.")
+})
+
+
 function createOwnedDecision({ ownership } = {}) {
   return {
     actions: [{
@@ -953,7 +1089,7 @@ function createOwnershipRecordingExecutor({ observed, setBrokerOrder } = {}) {
   })
 }
 
-function createLprSellBrokerTraceExecutor({ warnings, placeOrder, onSubmissionFailure, debugLprSellOrder = false } = {}) {
+function createLprSellBrokerTraceExecutor({ warnings, placeOrder, onSubmissionFailure, onDurableSubmissionOutcome, debugLprSellOrder = false } = {}) {
   return makeExecuteStrategyDecision({
     debugLprSellOrder,
     logger: {
@@ -979,10 +1115,10 @@ function createLprSellBrokerTraceExecutor({ warnings, placeOrder, onSubmissionFa
       ok: true,
       data: { durable: true },
     }),
-    onDurableSubmissionOutcome: async () => ({
+    onDurableSubmissionOutcome: onDurableSubmissionOutcome ?? (async () => ({
       ok: true,
       data: { durable: true },
-    }),
+    })),
   })
 }
 
@@ -1056,6 +1192,7 @@ test("logs the complete LPR SELL broker request and acknowledgement lifecycle", 
 test("logs LPR SELL broker exceptions and durable UNKNOWN outcomes", async () => {
   const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
   const warnings = []
+  const durableOutcomes = []
   const ownership = {
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-broker-error",
@@ -1071,12 +1208,21 @@ test("logs LPR SELL broker exceptions and durable UNKNOWN outcomes", async () =>
         throw new Error("simulated broker transport failure")
       },
       onSubmissionFailure: async () => {},
+      onDurableSubmissionOutcome: async ({ outcome }) => {
+        durableOutcomes.push(outcome)
+        return {
+          ok: true,
+          data: { durable: true },
+        }
+      },
     })
     const result = await execute({
       decision: createLprSellTraceDecision({ ownership }),
       marketMetadata,
     })
     assert.equal(result.ok, false)
+    assert.deepEqual(durableOutcomes, ["UNKNOWN"],
+      "A thrown transport failure must remain durably UNKNOWN.")
     const messages = warnings.map((event) => event.message)
     for (const stage of [
       "place_order.request",

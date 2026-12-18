@@ -621,56 +621,137 @@ async function createRuntimeScenarioStopWorkflow({ operationalStateStore }) {
   return result.data
 }
 
-function createRuntimeScenarioBroker({ market, baseAsset, quoteAsset, scenarioId, rejectSellSubmission = false, throwSellSubmission = false }) {
-  let submissionCallCount = 0
+function createRuntimeScenarioRejectionResult({
+  state,
+  order,
+  rejectSellSubmission,
+  rejectSellSubmissionOnce,
+}) {
+  if (rejectSellSubmissionOnce &&
+      order.side === "SELL" &&
+      state.rejectedSellSubmissionCount === 0) {
+    state.rejectedSellSubmissionCount += 1
+    return {
+      ok: false,
+      errors: [Object.assign(
+        new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+        { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+      )],
+    }
+  }
+  if (rejectSellSubmission && order.side === "SELL") {
+    return {
+      ok: false,
+      errors: [new Error("Simulated exchange rejection of Legacy Position Reducer SELL")],
+    }
+  }
+  return undefined
+}
+
+function createRuntimeScenarioAcknowledgedOrder({
+  order,
+  market,
+  baseAsset,
+  quoteAsset,
+  scenarioId,
+}) {
+  return new CanonicalOrder({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: `sim-${order.clientOrderId}`,
+    providerInstanceId: "scenario-runner-simulation",
+    providerType: "simulation",
+    accountId: `scenario-${scenarioId}`,
+    market,
+    side: order.side,
+    type: order.type,
+    limitPrice: new Money({
+      amount: order.price,
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: order.quantity,
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
+    status: "OPEN",
+    createdAt: 1,
+    acknowledgedAt: 2,
+    updatedAt: 2,
+  })
+}
+
+function createRuntimeScenarioPlaceOrderHandler({
+  state,
+  market,
+  baseAsset,
+  quoteAsset,
+  scenarioId,
+  rejectSellSubmission,
+  rejectSellSubmissionOnce,
+  throwSellSubmission,
+}) {
+  return async ({ order }) => {
+    state.submissionCallCount += 1
+    state.submittedClientOrderIds.push(order.clientOrderId)
+    const rejection = createRuntimeScenarioRejectionResult({
+      state,
+      order,
+      rejectSellSubmission,
+      rejectSellSubmissionOnce,
+    })
+    if (rejection) {
+      return rejection
+    }
+    if (throwSellSubmission && order.side === "SELL") {
+      throw new Error("Simulated broker transport failure after SELL placement attempt")
+    }
+    return {
+      ok: true,
+      data: createRuntimeScenarioAcknowledgedOrder({
+        order,
+        market,
+        baseAsset,
+        quoteAsset,
+        scenarioId,
+      }),
+    }
+  }
+}
+
+function createRuntimeScenarioBroker({
+  market,
+  baseAsset,
+  quoteAsset,
+  scenarioId,
+  rejectSellSubmission = false,
+  rejectSellSubmissionOnce = false,
+  throwSellSubmission = false,
+}) {
+  const state = {
+    submissionCallCount: 0,
+    rejectedSellSubmissionCount: 0,
+    submittedClientOrderIds: [],
+  }
   return {
-    getSubmissionCallCount: () => submissionCallCount,
+    getSubmissionCallCount: () => state.submissionCallCount,
+    getSubmittedClientOrderIds: () => [...state.submittedClientOrderIds],
     broker: {
       providerInstanceId: "scenario-runner-simulation",
       providerType: "simulation",
       accountId: `scenario-${scenarioId}`,
-      placeOrder: async ({ order }) => {
-        submissionCallCount += 1
-        if (rejectSellSubmission && order.side === "SELL") {
-          return {
-            ok: false,
-            errors: [new Error("Simulated exchange rejection of Legacy Position Reducer SELL")],
-          }
-        }
-        if (throwSellSubmission && order.side === "SELL") {
-          throw new Error("Simulated broker transport failure after SELL placement attempt")
-        }
-        const acknowledgedOrder = new CanonicalOrder({
-          clientOrderId: order.clientOrderId,
-          brokerOrderId: `sim-${order.clientOrderId}`,
-          providerInstanceId: "scenario-runner-simulation",
-          providerType: "simulation",
-          accountId: `scenario-${scenarioId}`,
-          market,
-          side: order.side,
-          type: order.type,
-          limitPrice: new Money({
-            amount: order.price,
-            asset: quoteAsset,
-          }),
-          originalQuantity: new Quantity({
-            amount: order.quantity,
-            asset: baseAsset,
-          }),
-          executedQuantity: new Quantity({
-            amount: "0",
-            asset: baseAsset,
-          }),
-          status: "OPEN",
-          createdAt: 1,
-          acknowledgedAt: 2,
-          updatedAt: 2,
-        })
-        return {
-          ok: true,
-          data: acknowledgedOrder,
-        }
-      },
+      placeOrder: createRuntimeScenarioPlaceOrderHandler({
+        state,
+        market,
+        baseAsset,
+        quoteAsset,
+        scenarioId,
+        rejectSellSubmission,
+        rejectSellSubmissionOnce,
+        throwSellSubmission,
+      }),
     },
   }
 }
@@ -686,12 +767,56 @@ function createRuntimeScenarioClientOrderIdGenerator({ scenarioId }) {
   return () => `${prefix}${(++sequence).toString(16).padStart(SCENARIO_CLIENT_ORDER_ID_SEQUENCE_LENGTH, "0")}`
 }
 
+function createRuntimeScenarioFilterRefreshHandler({ filterRefreshCalls } = {}) {
+  return async ({ order, error }) => {
+    if (error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED") {
+      filterRefreshCalls.push({
+        symbol: order.market.symbol,
+        reasonCode: error.code,
+        force: true,
+      })
+    }
+    return {
+      ok: true,
+      data: { refreshed: true },
+    }
+  }
+}
+
+function createRuntimeScenarioSellReservationHandler({ workflow, scenarioId } = {}) {
+  return async ({ order, ownership, durableIntent, sellPlan }) => {
+    if (scenarioId === "RS-RUNTIME-SELL-RESERVATION-FAILURE-001" ||
+        scenarioId === "RS-007-004") {
+      return toResult({
+        error: new Error("Simulated sole-SELL reservation callback failure"),
+      })
+    }
+    const reserved = await workflow.reserveSellCycle({
+      order,
+      ownership,
+      durableIntent,
+      sellPlan,
+    })
+    if (reserved?.ok !== true) {
+      return reserved
+    }
+    return {
+      ok: true,
+      data: {
+        durable: true,
+        reservation: reserved.data,
+      },
+    }
+  }
+}
+
 function createRuntimeScenarioSubmitter({
   broker,
   workflow,
   stopWorkflow,
   operationalStateStore,
   scenarioId,
+  filterRefreshCalls,
 }) {
   return createLegacyPositionReducerOrderSubmitter({
     broker,
@@ -713,33 +838,37 @@ function createRuntimeScenarioSubmitter({
         ...(order.brokerOrderId ? { brokerOrderId: order.brokerOrderId } : {}),
       },
     }),
-    onOrderValidationFailure: async () => {},
+    onOrderValidationFailure: createRuntimeScenarioFilterRefreshHandler({
+      filterRefreshCalls,
+    }),
     canSubmit: () => true,
     createClientOrderId: createRuntimeScenarioClientOrderIdGenerator({ scenarioId }),
-    onSellReserved: async ({ order, ownership, durableIntent }) => {
-      if (scenarioId === "RS-RUNTIME-SELL-RESERVATION-FAILURE-001" ||
-          scenarioId === "RS-007-004") {
-        return toResult({
-          error: new Error("Simulated sole-SELL reservation callback failure"),
-        })
-      }
-      const reserved = await workflow.reserveSellCycle({
-        order,
-        ownership,
-        durableIntent,
-      })
-      if (reserved?.ok !== true) {
-        return reserved
-      }
-      return {
-        ok: true,
-        data: {
-          durable: true,
-          reservation: reserved.data,
-        },
-      }
-    },
+    onSellReserved: createRuntimeScenarioSellReservationHandler({
+      workflow,
+      scenarioId,
+    }),
   })
+}
+
+function createRuntimeScenarioSubmissionPort({
+  broker,
+  workflow,
+  stopWorkflow,
+  operationalStateStore,
+  scenarioId,
+}) {
+  const filterRefreshCalls = []
+  return {
+    submitter: createRuntimeScenarioSubmitter({
+      broker,
+      workflow,
+      stopWorkflow,
+      operationalStateStore,
+      scenarioId,
+      filterRefreshCalls,
+    }),
+    getFilterRefreshCalls: () => [...filterRefreshCalls],
+  }
 }
 
 function createRuntimeScenarioAuthorizer({
@@ -765,18 +894,6 @@ function createRuntimeScenarioAuthorizer({
       workflow.getAdditionalTrackedQuoteCashFlow(),
     allocateOrderCommitments,
   })
-}
-
-function toScenarioOrder({ order }) {
-  return {
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: order.brokerOrderId,
-    side: order.side,
-    type: order.type,
-    price: order.limitPrice.amount,
-    quantity: order.originalQuantity.amount,
-    status: order.status,
-  }
 }
 
 async function createRuntimeScenarioState({
@@ -843,16 +960,21 @@ async function createRuntimeScenarioExecutionPorts({
   const stopWorkflow = await createRuntimeScenarioStopWorkflow({
     operationalStateStore,
   })
-  const { broker, getSubmissionCallCount } = createRuntimeScenarioBroker({
+  const {
+    broker,
+    getSubmissionCallCount,
+    getSubmittedClientOrderIds,
+  } = createRuntimeScenarioBroker({
     market,
     baseAsset,
     quoteAsset,
     scenarioId,
     rejectSellSubmission: scenarioId === "RS-RUNTIME-SELL-REJECTION-001",
+    rejectSellSubmissionOnce: scenarioId === "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001",
     throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001" ||
       scenarioId === "RS-007-001",
   })
-  const submitter = createRuntimeScenarioSubmitter({
+  const submissionPort = createRuntimeScenarioSubmissionPort({
     broker,
     workflow: seed.workflow,
     stopWorkflow,
@@ -874,10 +996,12 @@ async function createRuntimeScenarioExecutionPorts({
   })
   return {
     stopWorkflow,
-    submitter,
+    submitter: submissionPort.submitter,
     authorize,
     dispatch,
     getSubmissionCallCount,
+    getSubmittedClientOrderIds,
+    getFilterRefreshCalls: submissionPort.getFilterRefreshCalls,
   }
 }
 
@@ -918,9 +1042,37 @@ async function createRuntimeScenarioContext({ scenarioId, effectiveInput }) {
   }
 }
 
+function assertRuntimeScenarioDispatchResult({
+  dispatchResult,
+  expectRejection,
+  expectBlocked,
+}) {
+  if (dispatchResult?.ok === true || expectRejection || expectBlocked) {
+    return
+  }
+  throw dispatchResult?.errors?.[0] ??
+    new Error("Production Legacy Position Reducer runtime evaluation failed")
+}
+
+function createRuntimeScenarioDispatchOutcome({ dispatchResult, submittedAction }) {
+  const rejectionHandled = dispatchResult?.ok === true &&
+    dispatchResult.data?.rejected === true
+  return {
+    data: dispatchResult?.data ?? {},
+    errors: (dispatchResult?.errors ?? []).map((error) => ({
+      code: error?.code ?? null,
+      message: error?.message ?? String(error),
+    })),
+    submittedAction,
+    submissionRejected: dispatchResult?.ok !== true || rejectionHandled,
+    rejectionHandled,
+  }
+}
+
 async function executeRuntimeScenarioDispatch({
   runtime,
   effectiveInput,
+  marketPrice = effectiveInput.marketPrice,
   expectRejection = false,
   expectBlocked = false,
 }) {
@@ -930,7 +1082,7 @@ async function executeRuntimeScenarioDispatch({
     state: {
       prices: new Map([[runtime.market.symbol, {
         symbol: runtime.market.symbol,
-        price: effectiveInput.marketPrice,
+        price: marketPrice,
       }]]),
       paused: new Set(),
       durablePausedMarkets: new Set(),
@@ -946,14 +1098,15 @@ async function executeRuntimeScenarioDispatch({
       return runtime.submitter(submission)
     },
   })
-  if (dispatchResult?.ok !== true && !expectRejection && !expectBlocked) {
-    throw dispatchResult?.errors?.[0] ?? new Error("Production Legacy Position Reducer runtime evaluation failed")
-  }
-  return {
-    data: dispatchResult?.data ?? {},
+  assertRuntimeScenarioDispatchResult({
+    dispatchResult,
+    expectRejection,
+    expectBlocked,
+  })
+  return createRuntimeScenarioDispatchOutcome({
+    dispatchResult,
     submittedAction,
-    submissionRejected: dispatchResult?.ok !== true,
-  }
+  })
 }
 
 function createRuntimeScenarioPartialSellOrder({ runtime, openOrder, partialQuantity }) {
@@ -1495,6 +1648,18 @@ async function reconcileRuntimeScenarioFilledSell({
     expectedTerminalReconciliationFailure: terminalReconciliationPersistenceFailure,
   })
 }
+function toScenarioOrder({ order }) {
+  return {
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    side: order.side,
+    type: order.type,
+    price: order.limitPrice.amount,
+    quantity: order.originalQuantity.amount,
+    status: order.status,
+  }
+}
+
 function createRuntimeScenarioOutput({
   runtime,
   data,
@@ -1502,6 +1667,7 @@ function createRuntimeScenarioOutput({
   submissionRejected = false,
   terminalSell = null,
   stopAdmissionChecks = null,
+  submissionRecovery = null,
 }) {
   const action = submittedAction ? {
     side: submittedAction.side,
@@ -1535,6 +1701,8 @@ function createRuntimeScenarioOutput({
     brokerSubmissionCallCount: runtime.getSubmissionCallCount(),
     terminalSell,
     stopAdmissionChecks,
+    submissionRecovery,
+    filterRefreshCalls: runtime.getFilterRefreshCalls?.() ?? [],
     submittedOrders,
     reservedSellCycle,
     simulationFacts: runtime.operationalStateStore.getRecords().map((fact) => ({
@@ -1569,6 +1737,54 @@ function createRuntimeScenarioSubmissionOutcomeBusinessFacts({
   }
 }
 
+function createRuntimeScenarioDefiniteRejectionInitialBusinessFacts({ recovery }) {
+  return {
+    initialSubmissionRejected: recovery?.initialSubmissionRejected,
+    initialRejectionHandled: recovery?.initialRejectionHandled,
+    initialRejectionReasonCode: recovery?.initialRejectionReasonCode,
+    initialErrorCode: recovery?.initialErrorCode,
+    initialErrorMessage: recovery?.initialErrorMessage,
+    initialSubmittedActionSide: recovery?.initialSubmittedActionSide,
+    initialRejectionOutcomePersisted: recovery?.initialRejectionOutcomePersisted,
+    initialSellPrice: recovery?.initialSellPrice,
+    initialSellQuantity: recovery?.initialSellQuantity,
+    reservationReleasedAfterRejection: recovery?.reservationReleasedAfterRejection,
+  }
+}
+
+function createRuntimeScenarioDefiniteRejectionRetryBusinessFacts({
+  recovery,
+  retrySell,
+}) {
+  return {
+    retryUsedNewClientOrderId: recovery?.retryUsedNewClientOrderId,
+    retrySubmitted: recovery?.retrySubmitted,
+    retrySellPrice: retrySell?.price,
+    retrySellQuantity: retrySell?.quantity,
+    retryMarketPrice: recovery?.retryMarketPrice,
+    retryPreservedProfitableSellPrice: recovery?.retryPreservedProfitableSellPrice,
+    retryPreservedPlannedSellQuantity: recovery?.retryPreservedPlannedSellQuantity,
+    retryMarketPriceBelowProfitableSellFloor:
+      recovery?.retryMarketPriceBelowProfitableSellFloor,
+  }
+}
+
+function createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }) {
+  const recovery = output.submissionRecovery
+  const retrySell = output.submittedOrders.find(({ side }) => side === "SELL")
+  return {
+    ...createRuntimeScenarioDefiniteRejectionInitialBusinessFacts({
+      recovery,
+    }),
+    ...createRuntimeScenarioDefiniteRejectionRetryBusinessFacts({
+      recovery,
+      retrySell,
+    }),
+    filterRefreshCount: output.filterRefreshCalls.length,
+    filterRefreshSymbols: output.filterRefreshCalls.map(({ symbol }) => symbol),
+  }
+}
+
 function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
   const hasSubmissionIntent = output.simulationFacts.some((fact) =>
     fact.factType === "ORDER_SUBMISSION_INTENT")
@@ -1596,6 +1812,7 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     stopFactAppended: output.stopFactAppended,
     buyAdmissionBlocked: output.terminalSell?.buyAdmissionBlocked ?? output.buyAdmissionBlocked,
     sellAdmissionBlocked: output.terminalSell?.sellAdmissionBlocked ?? output.sellAdmissionBlocked,
+    ...createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }),
   }
 }
 
@@ -1675,6 +1892,140 @@ function createRuntimeScenarioBusinessState({ scenario, output, assertions }) {
     businessState[key] = businessFacts[key]
   }
   return Object.freeze(businessState)
+}
+
+function createDefiniteFilterRejectionInitialAssertions({ recovery, expected }) {
+  return [
+    createAssertion({
+      name: "the first SELL submission is a definite exchange-filter rejection",
+      actual: recovery.initialSubmissionRejected,
+      expected: expected.initialSubmissionRejected,
+    }),
+    createAssertion({
+      name: "the definite rejection is handled without entering unresolved STOP",
+      actual: recovery.initialRejectionHandled,
+      expected: expected.initialRejectionHandled,
+    }),
+    createAssertion({
+      name: "the normalized rejection reason is preserved",
+      actual: recovery.initialRejectionReasonCode,
+      expected: expected.initialRejectionReasonCode,
+    }),
+    createAssertion({
+      name: "the initial attempted action is the expected LPR SELL",
+      actual: recovery.initialSubmittedActionSide,
+      expected: expected.initialSubmittedActionSide,
+    }),
+    createAssertion({
+      name: "the initial Binance filter rejection is preserved in diagnostics",
+      actual: recovery.initialErrorMessage,
+      expected: expected.initialErrorMessage,
+    }),
+    createAssertion({
+      name: "the definite REJECTED submission outcome is durably recorded",
+      actual: recovery.initialRejectionOutcomePersisted,
+      expected: expected.initialRejectionOutcomePersisted,
+    }),
+    createAssertion({
+      name: "the exact unacknowledged SELL reservation is released",
+      actual: recovery.reservationReleasedAfterRejection,
+      expected: expected.reservationReleasedAfterRejection,
+    }),
+    createAssertion({
+      name: "the later evaluation uses a fresh client order identity",
+      actual: recovery.retryUsedNewClientOrderId,
+      expected: expected.retryUsedNewClientOrderId,
+    }),
+    createAssertion({
+      name: "the later eligible evaluation submits the SELL",
+      actual: recovery.retrySubmitted,
+      expected: expected.retrySubmitted,
+    }),
+  ]
+}
+
+function createDefiniteFilterRejectionRetryAssertions({ output, recovery, expected }) {
+  return [
+    createAssertion({
+      name: "the retried SELL preserves the independently calculated profitable price",
+      actual: recovery.retryPreservedProfitableSellPrice,
+      expected: expected.retryPreservedProfitableSellPrice,
+    }),
+    createAssertion({
+      name: "the retried SELL preserves the exact planned quantity",
+      actual: recovery.retryPreservedPlannedSellQuantity,
+      expected: expected.retryPreservedPlannedSellQuantity,
+    }),
+    createAssertion({
+      name: "the retry preserves the original market price instead of moving it to the SELL limit",
+      actual: recovery.retryMarketPrice,
+      expected: expected.retryMarketPrice,
+    }),
+    createAssertion({
+      name: "the retry submits while market price remains below the profitable SELL floor",
+      actual: recovery.retryMarketPriceBelowProfitableSellFloor,
+      expected: expected.retryMarketPriceBelowProfitableSellFloor,
+    }),
+    createAssertion({
+      name: "the definite rejection refreshes the rejected symbol's filters exactly once",
+      actual: output.filterRefreshCalls.length,
+      expected: expected.filterRefreshCount,
+    }),
+    createAssertion({
+      name: "the filter refresh is scoped to the rejected symbol",
+      actual: output.filterRefreshCalls.map(({ symbol }) => symbol),
+      expected: expected.filterRefreshSymbols,
+    }),
+    createAssertion({
+      name: "the retry creates exactly one acknowledged SELL",
+      actual: output.submittedOrders.filter(({ side }) => side === "SELL").length,
+      expected: expected.submittedOrderCount,
+    }),
+    createAssertion({
+      name: "the broker sees one rejected attempt and one fresh accepted attempt",
+      actual: output.brokerSubmissionCallCount,
+      expected: expected.brokerSubmissionCallCount,
+    }),
+  ]
+}
+
+function createDefiniteFilterRejectionSafetyAssertions({ output, expected }) {
+  return [
+    createAssertion({
+      name: "a definite pre-acceptance filter rejection does not latch account STOP",
+      actual: output.stopFactAppended,
+      expected: expected.stopFactAppended,
+    }),
+    createAssertion({
+      name: "BUY admission remains available because no STOP was required",
+      actual: output.buyAdmissionBlocked,
+      expected: expected.buyAdmissionBlocked,
+    }),
+    createAssertion({
+      name: "SELL admission remains available after the fresh SELL acknowledgement",
+      actual: output.sellAdmissionBlocked,
+      expected: expected.sellAdmissionBlocked,
+    }),
+  ]
+}
+
+function createDefiniteFilterRejectionRecoveryAssertions({ output, expected }) {
+  const recovery = output.submissionRecovery ?? {}
+  return [
+    ...createDefiniteFilterRejectionInitialAssertions({
+      recovery,
+      expected,
+    }),
+    ...createDefiniteFilterRejectionRetryAssertions({
+      output,
+      recovery,
+      expected,
+    }),
+    ...createDefiniteFilterRejectionSafetyAssertions({
+      output,
+      expected,
+    }),
+  ]
 }
 
 function createRejectedSellAssertions({
@@ -2260,6 +2611,11 @@ function createRuntimeScenarioAssertions({ output, expected }) {
       output,
       expected,
     })
+  } else if (expected.initialRejectionHandled === true) {
+    assertions = createDefiniteFilterRejectionRecoveryAssertions({
+      output,
+      expected,
+    })
   } else if (expected.submissionRejected === true) {
     assertions = createRejectedSellAssertions({
       output,
@@ -2425,7 +2781,16 @@ function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertion
       source: "createLegacyPositionReducerOrderSubmitter",
     },
   ]
-  if (output.submissionRejected) {
+  if (output.submissionRecovery) {
+    steps.push({
+      id: "definite-rejection-recovery-1",
+      kind: "order-lifecycle",
+      label: "Release the exact never-accepted SELL reservation and retry only with a fresh client order ID",
+      outputs: output.submissionRecovery,
+      source: "createLegacyPositionReducerOrderSubmitter → createLegacyPositionReducerAccountingWorkflow",
+    })
+  }
+  if (output.submissionRejected && !output.submissionRecovery) {
     steps.push(createRuntimeScenarioStopTraceStep({ output }))
   }
   if (output.terminalSell?.orderStatus) {
@@ -2487,25 +2852,126 @@ function isRuntimeScenarioExpectedSubmissionFailure({ scenarioId }) {
   ].includes(scenarioId)
 }
 
-async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveInput }) {
-  if (scenarioId !== "RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001") {
-    const execution = await executeRuntimeScenarioDispatch({
-      runtime,
-      effectiveInput,
-      expectRejection: isRuntimeScenarioExpectedSubmissionFailure({
-        scenarioId,
-      }),
-    })
-    return {
-      execution,
-      stopAdmissionChecks: null,
-    }
+function createRuntimeScenarioDefiniteRejectionInitialFacts({
+  initial,
+  initialReservation,
+  initialClientOrderId,
+  initialSimulationFacts,
+}) {
+  const initialRejectionOutcomeFacts = initialSimulationFacts
+    .filter((fact) => fact.factType === "ORDER_SUBMISSION_OUTCOME")
+    .map((fact) => ({
+      clientOrderId: fact.data?.clientOrderId,
+      outcome: fact.data?.outcome,
+    }))
+  return {
+    initialSubmissionRejected: initial.submissionRejected,
+    initialRejectionHandled: initial.rejectionHandled,
+    initialRejectionReasonCode: initial.data.reasonCode ?? initial.errors[0]?.code ?? null,
+    initialErrorCode: initial.data.reasonCode ?? initial.errors[0]?.code ?? null,
+    initialErrorMessage: initial.data.errorMessage ?? initial.errors[0]?.message ?? null,
+    initialSubmittedActionSide: initial.submittedAction?.side ?? null,
+    initialRejectionOutcomePersisted: initialRejectionOutcomeFacts.some((fact) =>
+      fact.clientOrderId === initialClientOrderId && fact.outcome === "REJECTED"),
+    initialRejectionOutcomeFacts,
+    initialSellPrice: initial.submittedAction?.price,
+    initialSellQuantity: initial.submittedAction?.quantity,
+    reservationReleasedAfterRejection: initialReservation === undefined,
   }
+}
+
+function createRuntimeScenarioDefiniteRejectionRetryFacts({
+  initial,
+  retry,
+  initialClientOrderIds,
+  clientOrderIds,
+  retryMarketPrice,
+}) {
+  const initialSellPrice = initial.submittedAction?.price
+  const initialSellQuantity = initial.submittedAction?.quantity
+  return {
+    retryUsedNewClientOrderId: initialClientOrderIds.length > 0 &&
+      clientOrderIds.length === initialClientOrderIds.length + 1 &&
+      clientOrderIds.at(-1) !== initialClientOrderIds.at(-1),
+    retrySubmitted: retry.data.submitted === true &&
+      retry.submittedAction?.side === "SELL",
+    retryMarketPrice,
+    retrySellPrice: retry.submittedAction?.price,
+    retrySellQuantity: retry.submittedAction?.quantity,
+    retryPreservedProfitableSellPrice: initialSellPrice !== undefined &&
+      retry.submittedAction?.price === initialSellPrice,
+    retryPreservedPlannedSellQuantity: initialSellQuantity !== undefined &&
+      retry.submittedAction?.quantity === initialSellQuantity,
+    retryMarketPriceBelowProfitableSellFloor: retryMarketPrice !== undefined &&
+      initialSellPrice !== undefined &&
+      compareDecimal({ left: retryMarketPrice,
+      right: initialSellPrice }) < 0,
+  }
+}
+
+async function executeRuntimeScenarioDefiniteFilterRejectionRecovery({
+  runtime,
+  effectiveInput,
+}) {
+  const initial = await executeRuntimeScenarioDispatch({
+    runtime,
+    effectiveInput,
+    expectRejection: true,
+  })
+  const { cycleId } = initial.submittedAction ?? {}
+  const initialReservation = runtime.seed.workflow.getReservedSellCycle({ cycleId })
+  const initialClientOrderIds = runtime.getSubmittedClientOrderIds()
+  const initialClientOrderId = initialClientOrderIds.at(-1)
+  const initialSimulationFacts = runtime.operationalStateStore.getRecords()
+  const retryMarketPrice = effectiveInput.marketPrice
+  const retry = await executeRuntimeScenarioDispatch({
+    runtime,
+    effectiveInput,
+    marketPrice: retryMarketPrice,
+  })
+  const clientOrderIds = runtime.getSubmittedClientOrderIds()
+  return {
+    execution: retry,
+    stopAdmissionChecks: null,
+    submissionRecovery: {
+      ...createRuntimeScenarioDefiniteRejectionInitialFacts({
+        initial,
+        initialReservation,
+        initialClientOrderId,
+        initialSimulationFacts,
+      }),
+      ...createRuntimeScenarioDefiniteRejectionRetryFacts({
+        initial,
+        retry,
+        initialClientOrderIds,
+        clientOrderIds,
+        retryMarketPrice,
+      }),
+    },
+  }
+}
+
+async function executeRuntimeScenarioDefaultAdmission({ runtime, scenarioId, effectiveInput }) {
+  const execution = await executeRuntimeScenarioDispatch({
+    runtime,
+    effectiveInput,
+    expectRejection: isRuntimeScenarioExpectedSubmissionFailure({
+      scenarioId,
+    }),
+  })
+  return {
+    execution,
+    stopAdmissionChecks: null,
+  }
+}
+
+async function executeRuntimeScenarioStopAdmission({ runtime, effectiveInput }) {
   const stopResult = await runtime.stopWorkflow.latch({
     explanation: "Scenario verifies that STOP blocks new BUY spending but permits an eligible first recovery SELL.",
   })
   if (stopResult?.ok !== true || stopResult.data?.durable !== true) {
-    throw stopResult?.errors?.[0] ?? new Error("Scenario STOP could not be persisted in the run-local store")
+    throw stopResult?.errors?.[0] ??
+      new Error("Scenario STOP could not be persisted in the run-local store")
   }
   const execution = await executeRuntimeScenarioDispatch({
     runtime,
@@ -2521,6 +2987,26 @@ async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveI
     execution,
     stopAdmissionChecks,
   }
+}
+
+async function executeRuntimeScenarioAdmission({ runtime, scenarioId, effectiveInput }) {
+  if (scenarioId === "RS-RUNTIME-SELL-DEFINITE-FILTER-REJECTION-001") {
+    return executeRuntimeScenarioDefiniteFilterRejectionRecovery({
+      runtime,
+      effectiveInput,
+    })
+  }
+  if (scenarioId !== "RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001") {
+    return executeRuntimeScenarioDefaultAdmission({
+      runtime,
+      scenarioId,
+      effectiveInput,
+    })
+  }
+  return executeRuntimeScenarioStopAdmission({
+    runtime,
+    effectiveInput,
+  })
 }
 
 async function executeRuntimeScenarioRetryAttempt({
@@ -2614,7 +3100,11 @@ async function executeRuntimeScenario({ scenarioId, effectiveInput, signal }) {
     scenarioId,
     effectiveInput,
   })
-  const { execution, stopAdmissionChecks } = await executeRuntimeScenarioAdmission({
+  const {
+    execution,
+    stopAdmissionChecks,
+    submissionRecovery,
+  } = await executeRuntimeScenarioAdmission({
     runtime,
     scenarioId,
     effectiveInput,
@@ -2633,6 +3123,7 @@ async function executeRuntimeScenario({ scenarioId, effectiveInput, signal }) {
     execution,
     terminalSell,
     stopAdmissionChecks,
+    submissionRecovery,
   }
 }
 
@@ -2644,6 +3135,7 @@ function createRuntimeScenarioResult({
   runtime,
   terminalSell,
   stopAdmissionChecks,
+  submissionRecovery,
 }) {
   const output = createRuntimeScenarioOutput({
     runtime,
@@ -2652,6 +3144,7 @@ function createRuntimeScenarioResult({
     submissionRejected: execution.submissionRejected,
     terminalSell,
     stopAdmissionChecks,
+    submissionRecovery,
   })
   const expected = scenario.then
   const assertions = createRuntimeScenarioAssertions({
@@ -2697,7 +3190,13 @@ export async function executeLegacyPositionReducerRuntimeScenario({
     input,
     signal,
   })
-  const { runtime, execution, terminalSell, stopAdmissionChecks } = await executeRuntimeScenario({
+  const {
+    runtime,
+    execution,
+    terminalSell,
+    stopAdmissionChecks,
+    submissionRecovery,
+  } = await executeRuntimeScenario({
     runId,
     scenarioId,
     effectiveInput,
@@ -2711,6 +3210,7 @@ export async function executeLegacyPositionReducerRuntimeScenario({
     runtime,
     terminalSell,
     stopAdmissionChecks,
+    submissionRecovery,
   })
 }
 

@@ -3,6 +3,7 @@ import nodeTest from "node:test"
 import {
   createConservativeEngineCancellationContext,
   createConservativeEngineSubmissionContext,
+  createLegacyPositionReducerOrderValidationFailureHandler,
   createLegacyPositionReducerStopAdmissionCallbacks,
   createMarketVolatilityRuntime,
   createRecoverySellerStopAdmissionCallbacks,
@@ -341,6 +342,24 @@ function createLegacyPositionReducerSubmissionContextFixture() {
   }
 }
 
+nodeTest("rejects LPR submission composition without the injected strategy submission policy", () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  fixture.context.dependencies.legacyPositionReducerSubmissionPolicy = undefined
+
+  assert.throws(
+    () => createConservativeEngineSubmissionContext({
+      context: fixture.context,
+      isPostOnlyOrderCrossing: () => false,
+      latchLegacyPositionReducerSubmissionFailure: async () => ({
+        ok: true,
+        data: { durable: true },
+      }),
+    }),
+    /must inject the public Legacy Position Reducer submission policy/,
+    "LPR order submission must not compose without its strategy-owned admission policy.",
+  )
+})
+
 nodeTest("rejects LPR submission composition without a durable STOP workflow", () => {
   const fixture = createLegacyPositionReducerSubmissionContextFixture()
   fixture.context.dependencies.legacyPositionReducerStopWorkflow = {}
@@ -417,4 +436,390 @@ nodeTest("composes the durable LPR submitter and latches the supplied STOP workf
   assert.ok(latched.length >= 1, "The durable STOP failure callback must run after reservation failure.")
   assert.equal(latched[0].legacyPositionReducerStopWorkflow, fixture.stopWorkflow)
   assert.equal(fixture.brokerCalls.length, 0, "The broker must not receive a SELL without a durable cycle reservation.")
+})
+
+
+nodeTest("refreshes only the rejected LPR symbol after a definite filter rejection without latching STOP", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshCalls = []
+  const pauses = []
+  const latches = []
+  fixture.context.refreshMarketMetadata = async (input) => {
+    refreshCalls.push(input)
+    return {
+      ok: true,
+      data: { refreshed: true },
+    }
+  }
+  fixture.context.pause = async (input) => {
+    pauses.push(input)
+    return { ok: true }
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async (input) => {
+      latches.push(input)
+      return { ok: true }
+    },
+  })
+  const order = {
+    market: {
+      symbol: "ADAUSDT",
+    },
+    side: "SELL",
+    type: "LIMIT_MAKER",
+  }
+  const error = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+  )
+
+  const result = await handleValidationFailure({
+    order,
+    error,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(refreshCalls.length, 1)
+  assert.equal(refreshCalls[0].symbol, "ADAUSDT")
+  assert.equal(refreshCalls[0].force, true)
+  assert.equal(refreshCalls[0].pairConfig, fixture.context.dependencies.legacyPositionReducerPairs.ADAUSDT)
+  assert.equal(latches.length, 0,
+    "A broker-confirmed definite filter rejection must refresh the symbol instead of latching strategy STOP.")
+  assert.equal(pauses.length, 0)
+})
+
+nodeTest("keeps an explicitly unknown filter rejection on the fail-closed LPR STOP path", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshCalls = []
+  const latches = []
+  fixture.context.refreshMarketMetadata = async (input) => {
+    refreshCalls.push(input)
+    return { ok: true }
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async (input) => {
+      latches.push(input)
+      return { ok: true }
+    },
+  })
+  const order = {
+    market: {
+      symbol: "ADAUSDT",
+    },
+    side: "SELL",
+    type: "LIMIT_MAKER",
+  }
+  const error = Object.assign(
+    new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+    {
+      code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+      outcomeUnknown: true,
+    },
+  )
+
+  await handleValidationFailure({
+    order,
+    error,
+  })
+
+  assert.equal(refreshCalls.length, 0,
+    "An explicitly unknown outcome must never authorize a filter refresh or a replacement submission.")
+  assert.equal(latches.length, 1)
+  assert.equal(latches[0].order, order)
+  assert.equal(latches[0].error, error)
+})
+
+nodeTest("pauses only the rejected LPR market when the definite filter refresh fails", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshError = new Error("Exchange filter refresh failed")
+  const pauses = []
+  const latches = []
+  fixture.context.refreshMarketMetadata = async () => ({
+    ok: false,
+    errors: [refreshError],
+  })
+  fixture.context.pause = async (input) => {
+    pauses.push(input)
+    return { ok: true }
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async (input) => {
+      latches.push(input)
+      return { ok: true }
+    },
+  })
+
+  const result = await handleValidationFailure({
+    order: {
+      market: {
+        symbol: "ADAUSDT",
+      },
+      side: "SELL",
+      type: "LIMIT_MAKER",
+    },
+    error: Object.assign(
+      new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+      { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+    ),
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(pauses.length, 1)
+  assert.equal(pauses[0].symbol, "ADAUSDT")
+  assert.equal(pauses[0].reason, "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED")
+  assert.equal(pauses[0].error, refreshError)
+  assert.equal(latches.length, 0)
+})
+
+
+nodeTest("latches durable LPR STOP when the market pause fails after filter refresh failure", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshError = new Error("Exchange filter refresh failed")
+  const pauseError = new Error("Durable market pause failed")
+  const latches = []
+  fixture.context.refreshMarketMetadata = async () => ({
+    ok: false,
+    errors: [refreshError],
+  })
+  fixture.context.pause = async () => ({
+    ok: false,
+    errors: [pauseError],
+  })
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async (input) => {
+      latches.push(input)
+      return { ok: true,
+      data: { durable: true,
+      blockerId: "lpr-stop-blocker-1" } }
+    },
+  })
+
+  const result = await handleValidationFailure({
+    order: {
+      market: {
+        symbol: "ADAUSDT",
+      },
+      side: "SELL",
+      type: "LIMIT_MAKER",
+    },
+    error: Object.assign(
+      new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+      { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+    ),
+  })
+
+  assert.equal(result.ok, false,
+    "A successful durable STOP latch must not turn the failed filter-refresh/pause path into a handled rejection.")
+  assert.equal(result.data.stopLatched, true,
+    "The failed result must report that durable STOP was successfully latched.")
+  assert.equal(result.data.durable, true,
+    "The handler must require and expose the durable STOP acknowledgement.")
+  assert.equal(result.data.blockerId, "lpr-stop-blocker-1",
+    "The failure result must preserve the durable blocker identity.")
+  assert.equal(result.errors[0], pauseError,
+    "The failed result must preserve the original market-pause error.")
+  assert.equal(latches.length, 1,
+    "A failed market pause must invoke the durable LPR STOP latch exactly once.")
+  assert.equal(latches[0].error, pauseError,
+    "The durable STOP fact must retain the market-pause failure as its cause.")
+  assert.equal(latches[0].reason, "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
+    "The durable STOP fact must identify the failed filter-refresh recovery path.")
+})
+
+
+nodeTest("latches durable LPR STOP and returns failure when the market pause throws after filter refresh failure", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshError = new Error("Exchange filter refresh failed")
+  const pauseError = new Error("Market pause threw")
+  const latches = []
+  fixture.context.refreshMarketMetadata = async () => ({
+    ok: false,
+    errors: [refreshError],
+  })
+  fixture.context.pause = async () => {
+    throw pauseError
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async (input) => {
+      latches.push(input)
+      return { ok: true,
+      data: { durable: true,
+      blockerId: "lpr-stop-blocker-1" } }
+    },
+  })
+
+  const result = await handleValidationFailure({
+    order: {
+      market: { symbol: "ADAUSDT" },
+      side: "SELL",
+      type: "LIMIT_MAKER",
+    },
+    error: Object.assign(
+      new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+      { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+    ),
+  })
+
+  assert.equal(result.ok, false,
+    "A thrown market-pause error must keep the LPR rejection result failed after STOP is latched.")
+  assert.equal(result.data.stopLatched, true,
+    "The failed result must expose the acknowledged durable STOP latch.")
+  assert.equal(result.data.durable, true,
+    "A thrown pause path must preserve the durable STOP acknowledgement.")
+  assert.equal(result.data.blockerId, "lpr-stop-blocker-1",
+    "The thrown pause path must preserve the durable blocker identity.")
+  assert.equal(result.errors[0], pauseError,
+    "The thrown market-pause error must remain the primary failure diagnostic.")
+  assert.equal(latches.length, 1,
+    "A thrown market-pause error must trigger exactly one durable LPR STOP latch.")
+  assert.equal(latches[0].error, pauseError,
+    "The STOP fact must retain the thrown pause error.")
+})
+
+nodeTest("does not claim LPR STOP is latched when durable persistence is not acknowledged", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshError = new Error("Exchange filter refresh failed")
+  const pauseError = new Error("Market pause failed")
+  fixture.context.refreshMarketMetadata = async () => ({
+    ok: false,
+    errors: [refreshError],
+  })
+  fixture.context.pause = async () => {
+    throw pauseError
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async () => ({
+      ok: true,
+      data: { durable: false },
+    }),
+  })
+
+  const result = await handleValidationFailure({
+    order: {
+      market: { symbol: "ADAUSDT" },
+      side: "SELL",
+      type: "LIMIT_MAKER",
+    },
+    error: Object.assign(
+      new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+      { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+    ),
+  })
+
+  assert.equal(result.ok, false,
+    "An unacknowledged durable STOP must remain a failed recovery result.")
+  assert.equal(result.data.stopLatched, false,
+    "A non-durable STOP response must never be reported as a successful latch.")
+  assert.match(result.errors[0].message, /Durable LPR STOP latch was not acknowledged/)
+  assert.equal(result.errors[0].cause, pauseError,
+    "The durable STOP failure must retain the market-pause error as its cause.")
+})
+
+nodeTest("does not apply LPR SELL filter refresh to a definite BUY rejection", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  const refreshCalls = []
+  const latches = []
+  fixture.context.refreshMarketMetadata = async (input) => {
+    refreshCalls.push(input)
+    return { ok: true }
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async (input) => {
+      latches.push(input)
+      return { ok: true }
+    },
+  })
+
+  const result = await handleValidationFailure({
+    order: {
+      side: "BUY",
+      market: {
+        symbol: "ADAUSDT",
+      },
+      type: "LIMIT_MAKER",
+    },
+    error: Object.assign(
+      new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+      { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+    ),
+  })
+
+  assert.equal(result, undefined)
+  assert.equal(refreshCalls.length, 0)
+  assert.equal(latches.length, 0,
+    "The durable submission-failure callback owns STOP for BUY; this SELL-only refresh handler must not latch a duplicate fact.")
+})
+
+
+nodeTest("rejects LPR submission composition without the injected order-submitter factory", () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  fixture.context.dependencies.createLegacyPositionReducerOrderSubmitter = undefined
+
+  assert.throws(
+    () => createConservativeEngineSubmissionContext({
+      context: fixture.context,
+      isPostOnlyOrderCrossing: () => false,
+      latchLegacyPositionReducerSubmissionFailure: async () => ({
+        ok: true,
+        data: { durable: true },
+      }),
+    }),
+    /must inject the public Legacy Position Reducer order-submitter factory/,
+    "Shared bootstrap must fail closed when the public LPR order-submitter factory is absent.",
+  )
+})
+
+
+nodeTest("skips LPR submission composition when no LPR markets are configured", () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  fixture.context.dependencies.legacyPositionReducerPairs = {}
+
+  createConservativeEngineSubmissionContext({
+    context: fixture.context,
+    isPostOnlyOrderCrossing: () => false,
+    latchLegacyPositionReducerSubmissionFailure: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+  })
+
+  assert.equal(fixture.context.submitLegacyPositionReducerOrder, undefined,
+    "The LPR submitter must not be composed when the strategy has no configured markets.")
+})
+
+nodeTest("uses the Conservative market configuration when LPR-specific pairs are absent", async () => {
+  const fixture = createLegacyPositionReducerSubmissionContextFixture()
+  fixture.context.dependencies.legacyPositionReducerPairs = undefined
+  const refreshCalls = []
+  fixture.context.refreshMarketMetadata = async (input) => {
+    refreshCalls.push(input)
+    return { ok: true }
+  }
+  const handleValidationFailure = createLegacyPositionReducerOrderValidationFailureHandler({
+    context: fixture.context,
+    latchStrategySubmissionFailure: async () => ({ ok: true }),
+  })
+
+  await handleValidationFailure({
+    order: {
+      market: { symbol: "ADAUSDT" },
+      side: "SELL",
+      type: "LIMIT_MAKER",
+    },
+    error: Object.assign(
+      new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
+      { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
+    ),
+  })
+
+  assert.equal(refreshCalls.length, 1)
+  assert.equal(refreshCalls[0].pairConfig, fixture.context.pairs.ADAUSDT,
+    "Filter refresh must fall back to the Conservative market configuration.")
 })

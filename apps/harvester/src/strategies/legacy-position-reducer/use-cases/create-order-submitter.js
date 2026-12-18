@@ -390,6 +390,27 @@ function createSubmissionDeferredCallback({
   }
 }
 
+function isRecoverableLprSellFilterRejection({
+  outcome,
+  order,
+  errors,
+} = {}) {
+  const [submissionError] = errors ?? []
+  return outcome === "REJECTED" &&
+    order?.side === "SELL" &&
+    errors?.length === 1 &&
+    submissionError?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
+    submissionError?.outcomeUnknown !== true
+}
+
+function hasConfirmedLprSellRejectionCleanup({ outcome, input, callbackResult } = {}) {
+  const cleanup = callbackResult?.data ?? callbackResult
+  return isRecoverableLprSellFilterRejection(input) &&
+    outcome === "REJECTED" &&
+    cleanup?.removed === true &&
+    cleanup?.released === true
+}
+
 function createSubmissionFailureCallback({
   executionCallbacks,
   onUnresolvedSubmission,
@@ -407,11 +428,28 @@ function createSubmissionFailureCallback({
     } catch (error) {
       callbackError = error
     }
-    if (input.outcome !== "REJECTED" || input.order?.side === "SELL") {
-      await latchUnresolvedSubmission(input)
+    const definiteLprSellFilterRejection = isRecoverableLprSellFilterRejection(input)
+    const recoverableLprSellRejection = hasConfirmedLprSellRejectionCleanup({
+      outcome: input.outcome,
+      input,
+      callbackResult,
+    })
+    const cleanupError = definiteLprSellFilterRejection && !recoverableLprSellRejection
+      ? callbackError ?? new Error("Definite LPR SELL rejection cleanup was not durably confirmed")
+      : callbackError
+    if (!recoverableLprSellRejection || cleanupError) {
+      await latchUnresolvedSubmission({
+        ...input,
+        ...(cleanupError
+          ? {
+              reason: "SUBMISSION_FAILURE_CLEANUP_FAILED",
+              error: cleanupError,
+            }
+          : {}),
+      })
     }
-    if (callbackError) {
-      throw callbackError
+    if (cleanupError) {
+      throw cleanupError
     }
     return callbackResult
   }
@@ -422,6 +460,7 @@ function validateSubmitterOptions({
   onDurableSubmissionIntent,
   onDurableSubmissionOutcome,
   onUnresolvedSubmission,
+  onOrderValidationFailure,
   canSubmit,
   onSellReserved,
   createClientOrderId,
@@ -439,6 +478,7 @@ function validateSubmitterOptions({
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
     onUnresolvedSubmission,
+    onOrderValidationFailure,
     canSubmit,
   })) {
     if (typeof callback !== "function") {
@@ -532,17 +572,141 @@ async function executeSubmissionAction({ execute, action, marketMetadata }) {
   })
 }
 
-function createSubmissionHandlerResult({ result, lifecycleDecision }) {
-  if (!result.ok) {
-    return result
+function isDefiniteRejectedSellResult({ result, action } = {}) {
+  const [error] = result.errors ?? []
+  return action?.side === "SELL" &&
+    result.errors?.length === 1 &&
+    error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
+    error?.outcomeUnknown !== true
+}
+
+function resolveRejectedClientOrderId({ error, action }) {
+  if (typeof error.context?.clientOrderId === "string") {
+    return error.context.clientOrderId
   }
+  return typeof action.clientOrderId === "string"
+    ? action.clientOrderId
+    : null
+}
+
+function logDefiniteRejectedSell({ error, action, marketMetadata, logger }) {
+  logger?.warn?.({
+    message: "Legacy Position Reducer SELL was definitely rejected by an exchange filter; its exact pending order and cycle reservation were released. A later eligible market evaluation may submit a fresh SELL.",
+    symbol: marketMetadata?.market?.symbol ?? marketMetadata?.symbol,
+    clientOrderId: resolveRejectedClientOrderId({
+      error,
+      action,
+    }),
+    side: action.side,
+    price: action.price,
+    quantity: action.quantity,
+    positionId: action.positionId,
+    cycleId: action.cycleId,
+    reasonCode: error.code,
+    errorMessage: error.message,
+  })
+}
+
+function createHandledDefiniteRejectedSellResult({
+  result,
+  lifecycleDecision,
+  action,
+  marketMetadata,
+  logger,
+}) {
+  if (result.data?.rejected !== true ||
+      result.data?.reasonCode !== "DEFINITE_EXCHANGE_FILTER_REJECTED") {
+    return undefined
+  }
+  const error = {
+    code: result.data.reasonCode,
+    message: result.data.errorMessage ?? "Binance rejected the SELL with a definite exchange filter failure",
+    context: {
+      clientOrderId: result.data.clientOrderId,
+    },
+  }
+  logDefiniteRejectedSell({
+    error,
+    action,
+    marketMetadata,
+    logger,
+  })
   return toResult({
     data: {
-      submitted: true,
+      ...result.data,
+      submitted: false,
+      rejected: true,
       decision: lifecycleDecision,
-      submittedOrders: result.data.submittedOrders,
+      submittedOrders: [],
     },
   })
+}
+
+function createDefiniteRejectedSellResult({
+  result,
+  lifecycleDecision,
+  action,
+  marketMetadata,
+  logger,
+}) {
+  const [error] = result.errors ?? []
+  if (!isDefiniteRejectedSellResult({
+    result,
+    action,
+  })) {
+    return undefined
+  }
+  const clientOrderId = error.context?.clientOrderId ?? action.clientOrderId
+  logDefiniteRejectedSell({
+    error,
+    action: {
+      ...action,
+      clientOrderId,
+    },
+    marketMetadata,
+    logger,
+  })
+  return toResult({
+    data: {
+      submitted: false,
+      rejected: true,
+      reasonCode: error.code,
+      errorMessage: error.message,
+      decision: lifecycleDecision,
+      submittedOrders: [],
+    },
+  })
+}
+
+function createSubmissionHandlerResult({
+  result,
+  lifecycleDecision,
+  action,
+  marketMetadata,
+  logger,
+}) {
+  if (result.ok) {
+    return createHandledDefiniteRejectedSellResult({
+      result,
+      lifecycleDecision,
+      action,
+      marketMetadata,
+      logger,
+    }) ?? toResult({
+      data: {
+        submitted: true,
+        decision: lifecycleDecision,
+        submittedOrders: result.data.submittedOrders,
+      },
+    })
+  }
+  return createDefiniteRejectedSellResult({
+    result,
+    lifecycleDecision,
+    action,
+    marketMetadata,
+    logger,
+  }) ?? result
 }
 
 function traceSubmissionExecutionResult({ logger, marketMetadata, action, result }) {
@@ -603,6 +767,9 @@ async function executeLegacyPositionReducerSubmission({
   return createSubmissionHandlerResult({
     result,
     lifecycleDecision,
+    action: ownedAction,
+    marketMetadata,
+    logger,
   })
 }
 
@@ -681,6 +848,7 @@ export function createLegacyPositionReducerOrderSubmitter({
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
     onUnresolvedSubmission,
+    onOrderValidationFailure,
     canSubmit,
     onSellReserved,
     createClientOrderId,

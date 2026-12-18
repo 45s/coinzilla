@@ -142,6 +142,31 @@ function createLegacyPositionReducerWorkflowState({
 }
 
 
+function createRejectPendingSellSubmissionOperation({ state, reservationOperations } = {}) {
+  return createSerializedWorkflowOperation({
+    state,
+    transition: ({ state: currentState, order, ownership }) => {
+      const result = currentState.orderRegistry.removePending({
+        clientOrderId: order.clientOrderId,
+      })
+      if (!result.removed) {
+        throw new Error("Legacy Position Reducer rejected SELL submission was not a removable pending order")
+      }
+      const reservation = reservationOperations.releaseRejectedSellCycle({
+        state: currentState,
+        order,
+        ownership,
+      })
+      currentState.orderRegistry = result.registry
+      return Object.freeze({
+        ...result,
+        ...reservation,
+        ownership,
+      })
+    },
+  })
+}
+
 function createLegacyPositionReducerAccountingOperations({
   state,
   reservationOperations,
@@ -185,6 +210,10 @@ function createLegacyPositionReducerAccountingOperations({
       state,
       transition: (input) => reservationOperations.reserveSellCycle(input),
     }),
+    rejectPendingSellSubmission: createRejectPendingSellSubmissionOperation({
+      state,
+      reservationOperations,
+    }),
     initializeLegacyPositions: createSerializedWorkflowOperation({
       state,
       transition: initializeLegacyPositionsTransition,
@@ -208,7 +237,10 @@ function createLegacyPositionReducerAccountingWorkflowApi({
         reservationOperations,
         ...input,
       }),
-    getExecutionCallbacks: () => createLegacyPositionReducerExecutionCallbacks({ state }),
+    getExecutionCallbacks: () => createLegacyPositionReducerExecutionCallbacks({
+      state,
+      rejectPendingSellSubmission: operations.rejectPendingSellSubmission,
+    }),
     getBuyExecutionQuantity: ({ cycleId } = {}) =>
       state.legacyPositionReducerBuyExecutionByCycle.get(cycleId)?.quantity,
     getBuyExecutionVwap: ({ cycleId } = {}) =>

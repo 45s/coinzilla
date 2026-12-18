@@ -15,6 +15,10 @@ import { validateCancellationEligibility } from "../../../../domain/orders/valid
 import { createSubmissionGate } from "../../../../shared/application/create-submission-gate.js"
 import { createConservativeSubmissionPolicy } from "./create-submission-policy.js"
 import { makeExecuteStrategyDecision } from "../../../../use-cases/execute-strategy-decision.js"
+import {
+  classifySubmissionFailure,
+  refreshFiltersAfterDefiniteBrokerRejection,
+} from "../../../../use-cases/submission-failure-handling.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-order-submission-lifecycle.js"
 
 function createSerializedTransitionQueue() {
@@ -220,6 +224,62 @@ function createLegacyPositionReducerSubmissionGate({
   })
 }
 
+export function createLegacyPositionReducerOrderValidationFailureHandler({
+  context,
+  latchStrategySubmissionFailure,
+} = {}) {
+  return async ({ order, error } = {}) => {
+    const { definiteFilterRejection } = classifySubmissionFailure({
+      order,
+      error,
+    })
+    if (definiteFilterRejection && order?.side !== "SELL") {
+      return undefined
+    }
+    if (definiteFilterRejection) {
+      try {
+        return await refreshFiltersAfterDefiniteBrokerRejection({
+          order,
+          pairs: context.dependencies.legacyPositionReducerPairs ?? context.pairs,
+          getCurrentMarketMetadata: context.getCurrentMarketMetadata,
+          refreshMarketMetadata: context.refreshMarketMetadata,
+          pause: context.pause,
+        })
+      } catch (refreshError) {
+        const stopResult = await latchStrategySubmissionFailure({
+          order,
+          error: refreshError,
+          reason: "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
+        })
+        if (stopResult?.ok !== true || stopResult.data?.durable !== true) {
+          return stopResult?.ok === false
+            ? stopResult
+            : {
+                ok: false,
+                errors: [new Error("Durable LPR STOP latch was not acknowledged after exchange-filter refresh failure", {
+                  cause: refreshError,
+                })],
+                data: { stopLatched: false },
+              }
+        }
+        return {
+          ok: false,
+          errors: [refreshError],
+          data: {
+            stopLatched: true,
+            durable: true,
+            blockerId: stopResult.data.blockerId ?? null,
+          },
+        }
+      }
+    }
+    return latchStrategySubmissionFailure({
+      order,
+      error,
+    })
+  }
+}
+
 function createLegacyPositionReducerSubmission({ context, dependencies, latchSubmissionFailure, isPostOnlyOrderCrossing } = {}) {
   if (Object.keys(dependencies.legacyPositionReducerPairs ?? {}).length === 0) {
     return
@@ -244,7 +304,10 @@ function createLegacyPositionReducerSubmission({ context, dependencies, latchSub
     onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
     onDurableSubmissionOutcome: dependencies.onOperationalStateSubmissionOutcome,
     onUnresolvedSubmission: latchStrategySubmissionFailure,
-    onOrderValidationFailure: latchStrategySubmissionFailure,
+    onOrderValidationFailure: createLegacyPositionReducerOrderValidationFailureHandler({
+      context,
+      latchStrategySubmissionFailure,
+    }),
     canSubmit: createLegacyPositionReducerSubmissionGate({
       context,
       dependencies,

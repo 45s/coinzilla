@@ -268,6 +268,14 @@ export const RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput
   minQuantity: "0.1",
 })
 
+// Keep the current market at 0.1058 while the profitable SELL floor is higher;
+// the retry must not mutate market data to the planned limit price.
+export const RUNTIME_ARBUSDT_FILTER_REJECTION_INPUT = Object.freeze({
+  ...RUNTIME_ARBUSDT_PRODUCTION_CONFIG_INPUT,
+  marketPrice: "0.1058",
+  initialBuyPrice: "0.1058",
+})
+
 export const RUNTIME_LINEAUSDT_PRODUCTION_CONFIG_INPUT = createProductionPairInput({
   symbol: "LINEAUSDT",
   baseAssetCode: "LINEA",

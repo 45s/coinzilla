@@ -8,7 +8,8 @@ function normalizePostOnlyError({
     error,
     order,
   }) {
-  const isPostOnlyRejection = order?.type === "LIMIT_MAKER" &&
+  const isPostOnlyRejection = error?.outcomeUnknown !== true &&
+    order?.type === "LIMIT_MAKER" &&
     error?.code === -2010 &&
     error.message === "Order would immediately match and take."
   if (!isPostOnlyRejection) {
@@ -19,17 +20,35 @@ function normalizePostOnlyError({
   return normalizedError
 }
 
-function normalizeExchangeFilterError({
-      error,
-    }) {
-  const isFilterRejection = error?.code === -1013 &&
-    typeof error.message === "string" &&
+function isDefiniteExchangeFilterError({ error } = {}) {
+  if (error?.outcomeUnknown === true || error?.code !== -1013) {
+    return false
+  }
+  return typeof error.message === "string" &&
     error.message.startsWith("Filter failure:")
-  if (!isFilterRejection) {
+}
+
+function createExchangeFilterRejectionContext({ order } = {}) {
+  return {
+    ...(typeof order?.clientOrderId === "string"
+      ? { clientOrderId: order.clientOrderId }
+      : {}),
+    ...(typeof (order?.market?.symbol ?? order?.symbol) === "string"
+      ? { symbol: order.market?.symbol ?? order.symbol }
+      : {}),
+  }
+}
+
+function normalizeExchangeFilterError({ error, order } = {}) {
+  if (!isDefiniteExchangeFilterError({ error })) {
     return undefined
   }
   const normalizedError = new Error(error.message, { cause: error })
   normalizedError.code = "DEFINITE_EXCHANGE_FILTER_REJECTED"
+  const context = createExchangeFilterRejectionContext({ order })
+  if (Object.keys(context).length > 0) {
+    normalizedError.context = Object.freeze(context)
+  }
   return normalizedError
 }
 
@@ -45,7 +64,10 @@ function normalizePlaceOrderResult({ result, order } = {}) {
     error,
     order,
   }) ??
-    normalizeExchangeFilterError({ error })
+    normalizeExchangeFilterError({
+      error,
+      order,
+    })
   if (!normalizedError) {
     return result
   }
@@ -188,12 +210,9 @@ function createCancelOrderHandler({ client }) {
   }
 }
 
-function createBrokerPort({ client, capabilities }) {
-  const broker = {
-    capabilities,
-    connect: () => client.connect(),
-    disconnect: () => client.disconnect(),
-    placeOrder: async ({ order }) => {
+function createPlaceOrderHandler({ client } = {}) {
+  return async ({ order }) => {
+    try {
       const result = typeof client.createCanonicalOrder === "function"
         ? await client.createCanonicalOrder(order)
         : await client.createOrder(order)
@@ -201,7 +220,31 @@ function createBrokerPort({ client, capabilities }) {
         result,
         order,
       })
-    },
+    } catch (error) {
+      if (error?.outcomeUnknown === true) {
+        throw error
+      }
+      const normalizedError = normalizePostOnlyError({
+        error,
+        order,
+      }) ?? normalizeExchangeFilterError({
+        error,
+        order,
+      })
+      if (!normalizedError) {
+        throw error
+      }
+      return toResult({ error: normalizedError })
+    }
+  }
+}
+
+function createBrokerPort({ client, capabilities }) {
+  const broker = {
+    capabilities,
+    connect: () => client.connect(),
+    disconnect: () => client.disconnect(),
+    placeOrder: createPlaceOrderHandler({ client }),
     cancelOrder: createCancelOrderHandler({ client }),
     getOpenOrders: (options = {}) => client.getOpenOrders(options),
     getFills: (input) => client.getFills(input),

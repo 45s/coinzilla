@@ -741,52 +741,115 @@ async function preparePendingSubmission({ context, candidate } = {}) {
   })
 }
 
-function classifyBrokerSubmissionFailure({ pendingOrder, brokerResult } = {}) {
-  const errors = brokerResult?.errors ?? [
-    new TypeError("Broker did not return an acknowledged canonical order"),
+function getBrokerSubmissionErrors({ brokerResult } = {}) {
+  return brokerResult?.errors ?? [
+    brokerResult?.error ?? new TypeError(
+      "Broker did not return an acknowledged canonical order",
+    ),
   ]
-  const [submissionError] = errors
-  const definitePostOnlyRejection = pendingOrder.type === "LIMIT_MAKER" &&
-    submissionError?.code === "POST_ONLY_WOULD_TAKE"
-  const definiteFilterRejection = submissionError?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
-    submissionError?.outcomeUnknown !== true
-  let outcome = "REJECTED_OR_UNKNOWN"
-  if (definitePostOnlyRejection || definiteFilterRejection) {
-    outcome = "REJECTED"
-  } else if (brokerResult?.ok) {
-    outcome = "UNKNOWN"
+}
+
+function isSingleDefinitiveBrokerError({ errors } = {}) {
+  return errors.length === 1 && errors[0]?.outcomeUnknown !== true
+}
+
+function isDefiniteBrokerRejection({
+  pendingOrder,
+  errors,
+} = {}) {
+  if (!isSingleDefinitiveBrokerError({ errors })) {
+    return false
   }
+  const [error] = errors
+  return (
+    error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" ||
+    (
+      pendingOrder.type === "LIMIT_MAKER" &&
+      error?.code === "POST_ONLY_WOULD_TAKE"
+    )
+  )
+}
+
+function classifyBrokerSubmissionOutcome({
+  brokerResult,
+  errors,
+  pendingOrder,
+} = {}) {
+  if (isDefiniteBrokerRejection({
+    pendingOrder,
+    errors,
+  })) {
+    return "REJECTED"
+  }
+  if (brokerResult?.thrown === true || brokerResult?.ok === true) {
+    return "UNKNOWN"
+  }
+  return "REJECTED_OR_UNKNOWN"
+}
+
+function classifyBrokerSubmissionFailure({
+  pendingOrder,
+  brokerResult,
+} = {}) {
+  const errors = getBrokerSubmissionErrors({ brokerResult })
   return {
     errors,
-    outcome,
+    outcome: classifyBrokerSubmissionOutcome({
+      brokerResult,
+      errors,
+      pendingOrder,
+    }),
   }
 }
 
 async function handleBrokerPlacementException({ context, candidate, error } = {}) {
-  const { pendingOrder, purpose, ownership } = candidate
-  const durableOutcome = await persistDurableSubmissionOutcome({
+  return handleBrokerFailureResult({
     context,
-    order: pendingOrder,
-    outcome: "UNKNOWN",
-    purpose,
-    ownership,
+    candidate,
+    brokerResult: {
+      ok: false,
+      thrown: true,
+      errors: [error],
+    },
   })
-  if (!durableOutcome.ok) {
-    await context.onSubmissionFailure({
-      order: pendingOrder,
-      errors: durableOutcome.errors,
-      outcome: "UNKNOWN",
-      ...getOwnershipMetadata({ ownership }),
-    })
-    return durableOutcome
+}
+
+function findDefiniteFilterRejection({ errors, outcome } = {}) {
+  if (outcome !== "REJECTED") {
+    return undefined
   }
-  await context.onSubmissionFailure({
+  return errors.find((error) =>
+    error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
+    error?.outcomeUnknown !== true)
+}
+
+function hasConfirmedLprSellRejectionCleanup({ order, cleanup } = {}) {
+  const result = cleanup?.data ?? cleanup
+  return order?.side === "SELL" &&
+    result?.removed === true &&
+    result?.released === true
+}
+
+function createHandledLprFilterRejectionResult({
+  definiteFilterRejection,
+  pendingOrder,
+  failureHandlingResult,
+} = {}) {
+  if (!definiteFilterRejection || !hasConfirmedLprSellRejectionCleanup({
     order: pendingOrder,
-    error,
-    outcome: "UNKNOWN",
-    ...getOwnershipMetadata({ ownership }),
+    cleanup: failureHandlingResult,
+  })) {
+    return undefined
+  }
+  return toResult({
+    data: {
+      submitted: false,
+      rejected: true,
+      reasonCode: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+      errorMessage: definiteFilterRejection.message,
+      clientOrderId: pendingOrder.clientOrderId,
+    },
   })
-  return toResult({ error })
 }
 
 async function handleBrokerFailureResult({ context, candidate, brokerResult } = {}) {
@@ -811,13 +874,36 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
     })
     return durableOutcome
   }
-  await context.onSubmissionFailure({
-    order: pendingOrder,
+  const failureHandlingResult = await Promise.resolve()
+    .then(() => context.onSubmissionFailure({
+      order: pendingOrder,
+      errors,
+      outcome,
+      ...getOwnershipMetadata({ ownership }),
+    }))
+    .catch((failureHandlingError) => toResult({ error: failureHandlingError }))
+  if (failureHandlingResult?.ok === false) {
+    return failureHandlingResult
+  }
+  const definiteFilterRejection = findDefiniteFilterRejection({
     errors,
     outcome,
-    ...getOwnershipMetadata({ ownership }),
   })
-  return toResult({ errors })
+  if (definiteFilterRejection && typeof context.onOrderValidationFailure === "function") {
+    const refreshResult = await context.onOrderValidationFailure({
+      order: pendingOrder,
+      error: definiteFilterRejection,
+    })
+    if (refreshResult?.ok === false) {
+      return refreshResult
+    }
+  }
+  const handledRejection = createHandledLprFilterRejectionResult({
+    definiteFilterRejection,
+    pendingOrder,
+    failureHandlingResult,
+  })
+  return handledRejection ?? toResult({ errors })
 }
 
 async function handleMismatchedAcknowledgement({ context, candidate } = {}) {
@@ -1088,6 +1174,14 @@ async function executePendingOrders({ context, pendingOrders } = {}) {
       candidate: prepared.data?.candidate ?? candidate,
     })
     if (!submitted.ok) {return submitted}
+    if (submitted.data?.rejected === true) {
+      return toResult({
+        data: {
+          ...submitted.data,
+          submittedOrders,
+        },
+      })
+    }
     if (submitted.data?.deferred) {
       return toResult({
         data: {

@@ -4,7 +4,8 @@
  * metadata refresh or a replacement order.
  */
 export function classifySubmissionFailure({ order, error } = {}) {
-  const definitePostOnlyRejection = order?.type === "LIMIT_MAKER" &&
+  const definitePostOnlyRejection = error?.outcomeUnknown !== true &&
+    order?.type === "LIMIT_MAKER" &&
     error?.code === "POST_ONLY_WOULD_TAKE"
   const definiteFilterRejection = error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
     error?.outcomeUnknown !== true
@@ -12,6 +13,67 @@ export function classifySubmissionFailure({ order, error } = {}) {
     definitePostOnlyRejection,
     definiteFilterRejection,
     definiteRejection: definitePostOnlyRejection || definiteFilterRejection,
+  }
+}
+
+function assertFilterRefreshDependencies({
+  order,
+  getCurrentMarketMetadata,
+  refreshMarketMetadata,
+  pause,
+} = {}) {
+  if (!order?.market?.symbol ||
+      typeof getCurrentMarketMetadata !== "function" ||
+      typeof refreshMarketMetadata !== "function" ||
+      typeof pause !== "function") {
+    throw new TypeError("Definite rejection filter refresh requires an order, cache and pause handler")
+  }
+}
+
+async function requestRejectedMarketFilterRefresh({
+  symbol,
+  pairs,
+  getCurrentMarketMetadata,
+  refreshMarketMetadata,
+} = {}) {
+  try {
+    return await refreshMarketMetadata({
+      symbol,
+      pairConfig: pairs[symbol],
+      metadata: getCurrentMarketMetadata({ symbol }),
+      force: true,
+    })
+  } catch (refreshError) {
+    return {
+      ok: false,
+      errors: [refreshError],
+    }
+  }
+}
+
+async function pauseAfterRejectedMarketFilterRefresh({
+  symbol,
+  refreshed,
+  pause,
+} = {}) {
+  const pauseResult = await pause({
+    symbol,
+    reason: "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
+    error: refreshed?.errors?.[0],
+  })
+  if (pauseResult?.ok !== true) {
+    throw pauseResult?.errors?.[0] ??
+      new Error("Market pause was not acknowledged after exchange-filter refresh failure")
+  }
+}
+
+function createFailedFilterRefreshResult({ refreshed, symbol } = {}) {
+  return {
+    ...refreshed,
+    ok: false,
+    errors: refreshed?.errors?.length > 0
+      ? refreshed.errors
+      : [new Error(`Exchange filter refresh was not acknowledged for ${symbol}`)],
   }
 }
 
@@ -26,23 +88,29 @@ export async function refreshFiltersAfterDefiniteBrokerRejection({
   refreshMarketMetadata,
   pause,
 } = {}) {
-  if (!order?.market?.symbol || typeof getCurrentMarketMetadata !== "function" ||
-      typeof refreshMarketMetadata !== "function" || typeof pause !== "function") {
-    throw new TypeError("Definite rejection filter refresh requires an order, cache and pause handler")
-  }
-  const { symbol } = order.market
-  const refreshed = await refreshMarketMetadata({
-    symbol,
-    pairConfig: pairs[symbol],
-    metadata: getCurrentMarketMetadata({ symbol }),
-    force: true,
+  assertFilterRefreshDependencies({
+    order,
+    getCurrentMarketMetadata,
+    refreshMarketMetadata,
+    pause,
   })
-  if (!refreshed?.ok) {
-    await pause({
-      symbol,
-      reason: "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
-      error: refreshed?.errors?.[0],
-    })
+  const { symbol } = order.market
+  const refreshed = await requestRejectedMarketFilterRefresh({
+    symbol,
+    pairs,
+    getCurrentMarketMetadata,
+    refreshMarketMetadata,
+  })
+  if (refreshed?.ok === true) {
+    return refreshed
   }
-  return refreshed
+  await pauseAfterRejectedMarketFilterRefresh({
+    symbol,
+    refreshed,
+    pause,
+  })
+  return createFailedFilterRefreshResult({
+    refreshed,
+    symbol,
+  })
 }
