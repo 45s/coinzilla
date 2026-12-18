@@ -10,6 +10,7 @@ test("uses loopback and persistent SQLite defaults", () => {
     databaseTimeout: 5_000,
     pairingCode: null,
     dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
+    credentialKeyRing: null,
   }, "The service must default to a loopback listener and a durable local SQLite file.")
 })
 
@@ -102,5 +103,37 @@ test("rejects weak pairing codes and non-loopback Dashboard origins", () => {
       () => resolveServerConfig({ env: { YOUTUBE_MANAGER_DASHBOARD_ORIGINS: origin } }),
       /YOUTUBE_MANAGER_DASHBOARD_ORIGINS/,
     )
+  }
+})
+
+test("accepts a versioned deployment-managed credential key ring", () => {
+  const key = Buffer.alloc(32, 7).toString("base64url")
+  const config = resolveServerConfig({
+    env: {
+      YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ "2026-12": key, "2026-11": key }),
+      YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "2026-12",
+    },
+  })
+  assert.deepEqual(config.credentialKeyRing, {
+    keys: { "2026-12": key, "2026-11": key },
+    activeKeyVersion: "2026-12",
+  })
+})
+
+test("rejects incomplete, malformed and unknown active credential key rings", () => {
+  const key = Buffer.alloc(32, 7).toString("base64url")
+  for (const env of [
+    { YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ v1: key }) },
+    { YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v1" },
+    {
+      YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ v1: "not-a-key" }),
+      YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v1",
+    },
+    {
+      YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ v1: key }),
+      YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v2",
+    },
+  ]) {
+    assert.throws(() => resolveServerConfig({ env }), /credential key|Credential key|YOUTUBE_MANAGER_CREDENTIAL_KEYS|YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION/i)
   }
 })
