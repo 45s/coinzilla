@@ -50,10 +50,34 @@ test("pairs, links a Google account, drafts and submits one comment, records his
 
   let youtubeMutationCount = 0
   let revokedToken = null
+  let googleAccounts
+  let submissionUseCases
+  const { server } = createYoutubeManagerServer({
+    resolveSession: (request) => sessions.resolve(sessionId(request.headers.cookie ?? "")),
+    pairSession: (input) => sessions.pair(input),
+    revokeSession: (request) => sessions.revoke(sessionId(request.headers.cookie ?? "")),
+    beginOAuthAuthorization: (input) => googleAccounts.beginAuthorization(input),
+    completeOAuthAuthorization: (input) => googleAccounts.completeAuthorization(input),
+    listAccounts: (input) => googleAccounts.listAccounts(input),
+    disconnectAccount: (input) => googleAccounts.disconnectAccount(input),
+    createDraft: (input) => drafts.create(input),
+    listDrafts: (input) => drafts.list(input),
+    updateDraft: (input) => drafts.update(input),
+    markDraftReady: (input) => drafts.markReady(input),
+    cancelDraft: (input) => drafts.cancel(input),
+    submitComment: (input) => submissionUseCases.confirmAndSubmit(input),
+    listSubmissionHistory: (input) => submissions.list(input),
+    allowedDashboardOrigins: [dashboardOrigin],
+  })
+  server.listen(0, "127.0.0.1")
+  await once(server, "listening")
+  const port = server.address().port
+  const redirectUri = `http://localhost:${port}/api/v1/oauth/callback`
+
   const googleOAuth = createGoogleOAuthProvider({
     clientId: "test-client-id",
     clientSecret: "test-client-secret",
-    redirectUri: "http://localhost:4300/api/v1/oauth/callback",
+    redirectUri,
     fetchImpl: async (url, options = {}) => {
       if (url === "https://oauth2.googleapis.com/token") {
         const form = new URLSearchParams(options.body)
@@ -91,11 +115,11 @@ test("pairs, links a Google account, drafts and submits one comment, records his
       throw new Error("Unexpected Google endpoint.")
     },
   })
-  const googleAccounts = createGoogleAccountUseCases({
+  googleAccounts = createGoogleAccountUseCases({
     oauthTransactions,
     googleOAuth,
     accounts,
-    redirectUri: "http://localhost:4300/api/v1/oauth/callback",
+    redirectUri,
   })
   const youtubeApi = createYoutubeDataApi({
     fetchImpl: async (url, options) => {
@@ -111,33 +135,11 @@ test("pairs, links a Google account, drafts and submits one comment, records his
       }), { status: 200 })
     },
   })
-  const submissionUseCases = createCommentSubmissionUseCases({
+  submissionUseCases = createCommentSubmissionUseCases({
     submissions,
     googleAccounts,
     youtubeApi,
   })
-
-  let port = 0
-  let { server } = createYoutubeManagerServer({
-    resolveSession: (request) => sessions.resolve(sessionId(request.headers.cookie ?? "")),
-    pairSession: (input) => sessions.pair(input),
-    revokeSession: (request) => sessions.revoke(sessionId(request.headers.cookie ?? "")),
-    beginOAuthAuthorization: (input) => googleAccounts.beginAuthorization(input),
-    completeOAuthAuthorization: (input) => googleAccounts.completeAuthorization(input),
-    listAccounts: (input) => googleAccounts.listAccounts(input),
-    disconnectAccount: (input) => googleAccounts.disconnectAccount(input),
-    createDraft: (input) => drafts.create(input),
-    listDrafts: (input) => drafts.list(input),
-    updateDraft: (input) => drafts.update(input),
-    markDraftReady: (input) => drafts.markReady(input),
-    cancelDraft: (input) => drafts.cancel(input),
-    submitComment: (input) => submissionUseCases.confirmAndSubmit(input),
-    listSubmissionHistory: (input) => submissions.list(input),
-    allowedDashboardOrigins: [dashboardOrigin],
-  })
-  server.listen(0, "127.0.0.1")
-  await once(server, "listening")
-  port = server.address().port
 
   const baseUrl = `http://127.0.0.1:${port}/api/v1`
   const mutationHeaders = (cookie, csrfToken) => ({
@@ -174,6 +176,7 @@ test("pairs, links a Google account, drafts and submits one comment, records his
     const authorizationUrl = new URL((await authorization.json()).authorizationUrl)
     const state = authorizationUrl.searchParams.get("state")
     assert.ok(state)
+    assert.equal(authorizationUrl.searchParams.get("redirect_uri"), redirectUri)
 
     const callback = await fetch(
       `${baseUrl}/oauth/callback?state=${encodeURIComponent(state)}&code=google-authorization-code`,
@@ -251,7 +254,7 @@ test("pairs, links a Google account, drafts and submits one comment, records his
       headers: { origin: dashboardOrigin, cookie: paired.cookie },
     })).json()
     assert.equal(afterDisconnect.accounts[0].status, "revoked")
-    assert.equal(accounts.getRefreshToken({ ownerId: "unused", accountId: account.id }), null)
+    assert.equal(accounts.getRefreshToken({ ownerId: "local-owner", accountId: account.id }), null)
   } finally {
     await new Promise((resolve) => server.close(resolve))
     await database.close()
