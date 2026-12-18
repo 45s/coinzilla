@@ -116,7 +116,7 @@ describe('AppComponent', () => {
     expect(
       brandMark?.getAttribute('src'),
       'The approved mascot must load from a same-origin static asset rather than a remote embedded image.',
-    ).toBe('/coinzilla-mark.png');
+    ).toBe('/coinzilla-mark.svg');
 
     expect(renderedRoot.querySelector('.sidebar'), 'the dashboard must not reserve a fixed left sidebar for primary navigation').toBeNull();
     expect(renderedRoot.querySelector('.topbar .primary-nav'), 'primary workspace navigation must live in the horizontal top bar').not.toBeNull();
