@@ -119,7 +119,7 @@ describe('TradingComponent', () => {
     });
 
     await flushApplicationWorkflows();
-    http.expectOne(`${BASE}/workspace`).flush({
+    http.expectOne(`${BASE}/workspace?symbol=XAGUSDT`).flush({
       ok: true,
       data: { ...workspace, orderMutationState: 'RECONCILIATION_REQUIRED' },
     });
@@ -144,7 +144,7 @@ describe('TradingComponent', () => {
       data: { reconciled: true },
     });
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    http.expectOne(`${BASE}/workspace`).flush({ ok: true, data: workspace });
+    http.expectOne(`${BASE}/workspace?symbol=XAGUSDT`).flush({ ok: true, data: workspace });
     await flushApplicationWorkflows();
     fixture.detectChanges();
 
