@@ -20,61 +20,65 @@ function crc32(bytes) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-function decodePng(mascot) {
+function readPngChunk({ png, offset }) {
   assert.ok(
-    mascot.subarray(0, 8).equals(PNG_SIGNATURE),
-    "The local mascot asset must start with the complete PNG signature.",
+    offset + 12 <= png.length,
+    "Every PNG chunk must include its length, type, and CRC fields.",
   );
 
+  const length = png.readUInt32BE(offset);
+  const type = png.toString("ascii", offset + 4, offset + 8);
+  const nextOffset = offset + 12 + length;
+
+  assert.ok(
+    nextOffset <= png.length,
+    `PNG ${type} chunk must not extend beyond the end of the mascot asset.`,
+  );
+
+  const data = png.subarray(offset + 8, offset + 8 + length);
+  const expectedCrc = png.readUInt32BE(offset + 8 + length);
+  const actualCrc = crc32(png.subarray(offset + 4, offset + 8 + length));
+
+  assert.equal(
+    actualCrc,
+    expectedCrc,
+    `PNG ${type} chunk must have a valid CRC so browsers can decode the mascot reliably.`,
+  );
+
+  return { type, data, length, nextOffset };
+}
+
+function readPngChunks({ png }) {
   const chunks = [];
   const imageData = [];
   let offset = PNG_SIGNATURE.length;
   let ended = false;
 
-  while (offset < mascot.length) {
-    assert.ok(
-      offset + 12 <= mascot.length,
-      "Every PNG chunk must include its length, type, and CRC fields.",
-    );
+  while (offset < png.length) {
+    const chunk = readPngChunk({ png, offset });
+    chunks.push(chunk);
 
-    const length = mascot.readUInt32BE(offset);
-    const type = mascot.toString("ascii", offset + 4, offset + 8);
-    const chunkEnd = offset + 12 + length;
-
-    assert.ok(
-      chunkEnd <= mascot.length,
-      `PNG ${type} chunk must not extend beyond the end of the mascot asset.`,
-    );
-
-    const data = mascot.subarray(offset + 8, offset + 8 + length);
-    const expectedCrc = mascot.readUInt32BE(offset + 8 + length);
-    const actualCrc = crc32(mascot.subarray(offset + 4, offset + 8 + length));
-
-    assert.equal(
-      actualCrc,
-      expectedCrc,
-      `PNG ${type} chunk must have a valid CRC so browsers can decode the mascot reliably.`,
-    );
-
-    chunks.push({ type, data });
-
-    if (type === "IDAT") {
-      imageData.push(data);
+    if (chunk.type === "IDAT") {
+      imageData.push(chunk.data);
     }
 
-    offset = chunkEnd;
+    offset = chunk.nextOffset;
 
-    if (type === "IEND") {
-      assert.equal(length, 0, "The PNG IEND chunk must have an empty payload.");
+    if (chunk.type === "IEND") {
+      assert.equal(chunk.length, 0, "The PNG IEND chunk must have an empty payload.");
       ended = true;
       break;
     }
   }
 
   assert.ok(ended, "The mascot PNG must contain a complete IEND chunk.");
-  assert.equal(offset, mascot.length, "The mascot PNG must not contain truncated or trailing bytes.");
+  assert.equal(offset, png.length, "The mascot PNG must not contain truncated or trailing bytes.");
 
-  const header = chunks[0];
+  return { chunks, imageData };
+}
+
+function readPngHeader({ chunks, imageData }) {
+  const [header] = chunks;
 
   assert.equal(header?.type, "IHDR", "The first PNG chunk must define the image header.");
   assert.equal(header.data.length, 13, "The PNG IHDR chunk must contain all 13 required bytes.");
@@ -82,75 +86,124 @@ function decodePng(mascot) {
 
   const width = header.data.readUInt32BE(0);
   const height = header.data.readUInt32BE(4);
-  const bitDepth = header.data[8];
-  const colorType = header.data[9];
-  const interlaceMethod = header.data[12];
+  const [bitDepth, colorType] = header.data.subarray(8, 10);
+  const interlaceMethod = header.data.at(12);
+  const palette = chunks.find((chunk) => chunk.type === "PLTE")?.data;
+  const transparency = chunks.find((chunk) => chunk.type === "tRNS")?.data;
 
   assert.ok(width > 0 && height > 0, "The mascot PNG must declare non-zero image dimensions.");
   assert.equal(bitDepth, 8, "The mascot PNG must use the supported 8-bit channel depth.");
   assert.equal(colorType, 3, "The optimized mascot PNG must use indexed-color pixels.");
   assert.equal(interlaceMethod, 0, "The mascot PNG must use the supported non-interlaced layout.");
-
-  const palette = chunks.find((chunk) => chunk.type === "PLTE")?.data;
-  const transparency = chunks.find((chunk) => chunk.type === "tRNS")?.data;
-
-  assert.ok(palette && palette.length > 0 && palette.length % 3 === 0, "The indexed PNG must contain a complete RGB palette.");
-  assert.ok(transparency && transparency.includes(0), "The mascot PNG palette must retain fully transparent background pixels.");
-
-  const paletteEntries = palette.length / 3;
-  const decodedPixels = inflateSync(Buffer.concat(imageData));
-  const expectedScanlineBytes = height * (1 + width);
-
-  assert.equal(
-    decodedPixels.length,
-    expectedScanlineBytes,
-    "The complete PNG image-data stream must decompress to every RGBA scanline.",
+  assert.ok(
+    palette && palette.length > 0 && palette.length % 3 === 0,
+    "The indexed PNG must contain a complete RGB palette.",
+  );
+  assert.ok(
+    transparency && transparency.includes(0),
+    "The mascot PNG palette must retain fully transparent background pixels.",
   );
 
+  return { width, height, paletteEntries: palette.length / 3 };
+}
+
+function paethPredictor({ left, up, upperLeft }) {
+  const estimate = left + up - upperLeft;
+  const leftDistance = Math.abs(estimate - left);
+  const upDistance = Math.abs(estimate - up);
+  const upperLeftDistance = Math.abs(estimate - upperLeft);
+
+  if (leftDistance <= upDistance && leftDistance <= upperLeftDistance) {
+    return left;
+  }
+
+  if (upDistance <= upperLeftDistance) {
+    return up;
+  }
+
+  return upperLeft;
+}
+
+function filterPredictor({ filter, left, up, upperLeft }) {
+  if (filter === 1) {
+    return left;
+  }
+
+  if (filter === 2) {
+    return up;
+  }
+
+  if (filter === 3) {
+    return Math.floor((left + up) / 2);
+  }
+
+  if (filter === 4) {
+    return paethPredictor({ left, up, upperLeft });
+  }
+
+  return 0;
+}
+
+function unfilterIndexedRow({ filter, filteredRow, previousRow, paletteEntries, rowNumber }) {
+  const currentRow = new Uint8Array(filteredRow.length);
+
+  for (let column = 0; column < filteredRow.length; column += 1) {
+    const left = column > 0 ? currentRow.at(column - 1) : 0;
+    const up = previousRow.at(column);
+    const upperLeft = column > 0 ? previousRow.at(column - 1) : 0;
+    const predictor = filterPredictor({ filter, left, up, upperLeft });
+    currentRow[column] = (filteredRow.at(column) + predictor) & 0xff;
+
+    assert.ok(
+      currentRow[column] < paletteEntries,
+      `PNG scanline ${rowNumber} pixel ${column + 1} must reference an existing palette entry.`,
+    );
+  }
+
+  return currentRow;
+}
+
+function validateIndexedScanlines({ decodedPixels, width, height, paletteEntries }) {
   let previousRow = new Uint8Array(width);
 
   for (let row = 0; row < height; row += 1) {
     const rowOffset = row * (1 + width);
-    const filter = decodedPixels[rowOffset];
-    const currentRow = new Uint8Array(width);
+    const filter = decodedPixels.at(rowOffset);
 
     assert.ok(
       filter <= 4,
       `PNG scanline ${row + 1} must use a valid filter type from 0 through 4.`,
     );
 
-    for (let column = 0; column < width; column += 1) {
-      const filtered = decodedPixels[rowOffset + column + 1];
-      const left = column > 0 ? currentRow[column - 1] : 0;
-      const up = previousRow[column];
-      const upperLeft = column > 0 ? previousRow[column - 1] : 0;
-      let predictor = 0;
-
-      if (filter === 1) {
-        predictor = left;
-      } else if (filter === 2) {
-        predictor = up;
-      } else if (filter === 3) {
-        predictor = Math.floor((left + up) / 2);
-      } else if (filter === 4) {
-        const estimate = left + up - upperLeft;
-        const leftDistance = Math.abs(estimate - left);
-        const upDistance = Math.abs(estimate - up);
-        const upperLeftDistance = Math.abs(estimate - upperLeft);
-        predictor = leftDistance <= upDistance && leftDistance <= upperLeftDistance
-          ? left
-          : upDistance <= upperLeftDistance ? up : upperLeft;
-      }
-
-      currentRow[column] = (filtered + predictor) & 0xff;
-      assert.ok(
-        currentRow[column] < paletteEntries,
-        `PNG scanline ${row + 1} pixel ${column + 1} must reference an existing palette entry.`,
-      );
-    }
-
-    previousRow = currentRow;
+    const filteredRow = decodedPixels.subarray(rowOffset + 1, rowOffset + 1 + width);
+    previousRow = unfilterIndexedRow({
+      filter,
+      filteredRow,
+      previousRow,
+      paletteEntries,
+      rowNumber: row + 1,
+    });
   }
+}
+
+function decodePng({ mascot }) {
+  assert.ok(
+    mascot.subarray(0, 8).equals(PNG_SIGNATURE),
+    "The local mascot asset must start with the complete PNG signature.",
+  );
+
+  const { chunks, imageData } = readPngChunks({ png: mascot });
+  const { width, height, paletteEntries } = readPngHeader({ chunks, imageData });
+  const decodedPixels = inflateSync(Buffer.concat(imageData));
+  const expectedScanlineBytes = height * (1 + width);
+
+  assert.equal(
+    decodedPixels.length,
+    expectedScanlineBytes,
+    "The complete PNG image-data stream must decompress to every indexed-color scanline.",
+  );
+
+  validateIndexedScanlines({ decodedPixels, width, height, paletteEntries });
 
   return { width, height };
 }
@@ -158,7 +211,7 @@ function decodePng(mascot) {
 describe("Dashboard header branding assets", () => {
   it("bundles the approved mascot as a complete, decodable transparent PNG", async () => {
     const mascot = await readFile(new URL("../public/coinzilla-mark.png", import.meta.url));
-    const { width, height } = decodePng(mascot);
+    const { width, height } = decodePng({ mascot });
 
     assert.equal(width, 128, "The optimized header mascot must be exported at 128px wide.");
     assert.equal(height, 128, "The optimized header mascot must be exported at 128px high.");
