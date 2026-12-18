@@ -40,27 +40,30 @@ test("records correlated start and completion for a shutdown phase", async () =>
   })
 
   assert.deepEqual(result, { ok: true }, "The phase runner must preserve the operation result.")
+  const operationalRecords = records.filter(({ diagnosticEvent }) => diagnosticEvent === undefined)
+  const debugRecords = records.filter(({ diagnosticEvent }) => diagnosticEvent === "SHUTDOWN_PHASE_TRANSITION")
+  assert.equal(debugRecords.length, 2, "Each phase transition must also emit one DEBUG diagnostic.")
   assert.deepEqual(
-    records.map(({ phaseStatus }) => phaseStatus),
+    operationalRecords.map(({ phaseStatus }) => phaseStatus),
     ["STARTED", "COMPLETED"],
     "The phase runner must log the start and successful completion exactly once.",
   )
   assert.deepEqual(
-    records.map(({ level }) => level),
+    operationalRecords.map(({ level }) => level),
     ["system", "system"],
     "A phase start must be diagnostic DEBUG and completion must be operational INFO.",
   )
-  assert.equal(records[0].startedAt, 10, "The STARTED record must include the phase start timestamp.")
-  assert.equal(records[0].timeoutMs, 30_000, "The STARTED record must include the bounded phase timeout.")
-  assert.equal(records[0].pendingOperationId, "TEST_PHASE", "The STARTED record must identify the pending operation.")
-  assert.equal(records[0].pendingOperation, true, "The STARTED record must expose that the operation is running.")
-  assert.equal(records[0].pendingOperationStatus, "RUNNING", "The STARTED record must expose the pending status.")
-  assert.equal(records[1].endedAt, 17, "The COMPLETED record must include the phase end timestamp.")
-  assert.equal(records[1].pendingOperation, false, "The COMPLETED record must confirm the operation settled.")
-  assert.equal(records[1].pendingOperationStatus, "SETTLED", "The COMPLETED record must expose the settled status.")
-  assert.equal(records[1].durationMs, 7, "The completion record must report the measured phase duration.")
+  assert.equal(operationalRecords[0].startedAt, 10, "The STARTED record must include the phase start timestamp.")
+  assert.equal(operationalRecords[0].timeoutMs, 30_000, "The STARTED record must include the bounded phase timeout.")
+  assert.equal(operationalRecords[0].pendingOperationId, "TEST_PHASE", "The STARTED record must identify the pending operation.")
+  assert.equal(operationalRecords[0].pendingOperation, true, "The STARTED record must expose that the operation is running.")
+  assert.equal(operationalRecords[0].pendingOperationStatus, "RUNNING", "The STARTED record must expose the pending status.")
+  assert.equal(operationalRecords[1].endedAt, 17, "The COMPLETED record must include the phase end timestamp.")
+  assert.equal(operationalRecords[1].pendingOperation, false, "The COMPLETED record must confirm the operation settled.")
+  assert.equal(operationalRecords[1].pendingOperationStatus, "SETTLED", "The COMPLETED record must expose the settled status.")
+  assert.equal(operationalRecords[1].durationMs, 7, "The completion record must report the measured phase duration.")
   assert.equal(
-    records[1].shutdownCorrelationId,
+    operationalRecords[1].shutdownCorrelationId,
     "runtime-session-test",
     "Every phase record must carry the shutdown correlation identity.",
   )
@@ -102,15 +105,16 @@ test("records the failure reason and preserves the original shutdown phase error
     "The phase runner must reject with the original operation error.",
   )
 
-  assert.equal(records.at(-1).phaseStatus, "FAILED", "A rejected phase must be logged as failed.")
-  assert.equal(records.at(-1).level, "error", "A failed bounded phase must be visible at ERROR severity.")
+  const failureRecord = records.findLast(({ phaseStatus }) => phaseStatus === "FAILED")
+  assert.equal(failureRecord.phaseStatus, "FAILED", "A rejected phase must be logged as failed.")
+  assert.equal(failureRecord.level, "error", "A failed bounded phase must be visible at ERROR severity.")
   assert.equal(
-    records.at(-1).failureReason,
+    failureRecord.failureReason,
     "JOURNAL_NOT_DURABLE",
     "A failed phase must expose its stable error code.",
   )
-  assert.equal(records.at(-1).failureCode, "JOURNAL_NOT_DURABLE", "A failed phase must expose its stable machine-readable code.")
-  assert.equal(records.at(-1).error, failure, "A failed phase record must preserve the original error object.")
+  assert.equal(failureRecord.failureCode, "JOURNAL_NOT_DURABLE", "A failed phase must expose its stable machine-readable code.")
+  assert.equal(failureRecord.error, failure, "A failed phase record must preserve the original error object.")
 })
 
 test("uses a stable failure code when a bounded phase throws an uncoded native error", async () => {
@@ -146,7 +150,7 @@ test("uses a stable failure code when a bounded phase throws an uncoded native e
     "The phase runner must propagate the original native failure.",
   )
 
-  assert.equal(records.at(-1).phaseStatus, "FAILED", "The failed phase must emit a terminal FAILED transition.")
+  assert.equal(failureRecord.phaseStatus, "FAILED", "The failed phase must emit a terminal FAILED transition.")
   assert.equal(records.at(-1).failureReason, "SHUTDOWN_PHASE_FAILED", "An uncoded phase failure must use the stable fallback code.")
   assert.equal(records.at(-1).level, "error", "An uncoded phase failure must remain visible at ERROR severity.")
 })
