@@ -1170,6 +1170,34 @@ test("releases the exact LPR SELL reservation after a definite Binance filter re
   assert.equal(workflow.getActiveOrders().length, 0)
 })
 
+test("does not report a definite LPR SELL rejection as handled when exact cleanup is not acknowledged", async () => {
+  const fixture = createDefiniteRejectedSellSubmitterFixture()
+  const getExecutionCallbacks = fixture.workflow.getExecutionCallbacks.bind(fixture.workflow)
+  fixture.workflow.getExecutionCallbacks = () => ({
+    ...getExecutionCallbacks(),
+    onSubmissionFailure: async () => ({
+      removed: false,
+      released: false,
+    }),
+  })
+  fixture.submit = createDefiniteRejectedSellSubmitter(fixture)
+
+  const result = await submitDefiniteRejectedSell(fixture)
+  const { workflow } = fixture
+  const { unresolved, warnings, stopLatched } = fixture.telemetry
+  const [activeOrder] = workflow.getActiveOrders()
+
+  assert.equal(result.ok, false,
+    "A definite filter error cannot become a handled warning unless both cleanup operations are confirmed.")
+  assert.equal(stopLatched, true)
+  assert.equal(unresolved.length, 1)
+  assert.equal(unresolved[0].reason, "SUBMISSION_FAILURE_CLEANUP_FAILED")
+  assert.equal(warnings.length, 0)
+  assert.ok(activeOrder)
+  assert.equal(activeOrder.status, "PENDING")
+  assert.ok(workflow.getReservedSellCycleForMarket({ marketId: market.id }))
+})
+
 test("retains the LPR SELL reservation and latches STOP for a definite non-filter rejection", async () => {
   const fixture = createDefiniteRejectedSellSubmitterFixture({
     rejectionCode: "POST_ONLY_WOULD_TAKE",

@@ -117,6 +117,9 @@ export function createLegacyPositionReducerSubmissionFailureCallback({
           throw result?.errors?.[0] ??
             new Error("Legacy Position Reducer definite SELL rejection could not release its exact reservation")
         }
+        if (result.data?.removed !== true || result.data?.released !== true) {
+          throw new Error("Legacy Position Reducer definite SELL rejection cleanup did not confirm exact pending-order removal and reservation release")
+        }
         return Object.freeze({
           ...result.data,
           ownership,

@@ -420,22 +420,26 @@ function createSubmissionFailureCallback({
     } catch (error) {
       callbackError = error
     }
-    const recoverableLprSellRejection = isRecoverableLprSellFilterRejection(input) &&
+    const definiteLprSellFilterRejection = isRecoverableLprSellFilterRejection(input)
+    const recoverableLprSellRejection = definiteLprSellFilterRejection &&
       callbackResult?.removed === true &&
       callbackResult?.released === true
-    if (!recoverableLprSellRejection || callbackError) {
+    const cleanupError = definiteLprSellFilterRejection && !recoverableLprSellRejection
+      ? callbackError ?? new Error("Definite LPR SELL rejection cleanup was not durably confirmed")
+      : callbackError
+    if (!recoverableLprSellRejection || cleanupError) {
       await latchUnresolvedSubmission({
         ...input,
-        ...(callbackError
+        ...(cleanupError
           ? {
               reason: "SUBMISSION_FAILURE_CLEANUP_FAILED",
-              error: callbackError,
+              error: cleanupError,
             }
           : {}),
       })
     }
-    if (callbackError) {
-      throw callbackError
+    if (cleanupError) {
+      throw cleanupError
     }
     return callbackResult
   }
