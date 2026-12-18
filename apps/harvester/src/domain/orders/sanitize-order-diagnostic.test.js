@@ -2,89 +2,94 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { sanitizeOrderDiagnosticRecord } from "./sanitize-order-diagnostic.js"
 
-test("keeps only bounded order, ownership and result facts in diagnostic records", () => {
-  const sanitized = sanitizeOrderDiagnosticRecord({
-    message: "LPR_ORDER_TRACE broker.submission.result",
-    symbol: "ADAUSDT",
-    order: {
-      clientOrderId: "client-123",
-      brokerOrderId: 456,
-      side: "SELL",
-      status: "NEW",
-      price: "0.4567",
-      quantity: "12.34",
-      apiKey: "must-not-appear",
-      request: {
-        signature: "must-not-appear",
-      },
+const sensitiveRecord = {
+  message: "LPR_ORDER_TRACE broker.submission.result",
+  symbol: "ADAUSDT",
+  order: {
+    clientOrderId: "client-123",
+    brokerOrderId: 456,
+    side: "SELL",
+    status: "NEW",
+    price: "0.4567",
+    quantity: "12.34",
+    apiKey: "must-not-appear",
+    request: {
+      signature: "must-not-appear",
     },
-    ownership: {
-      strategyId: "legacy-position-reducer",
-      positionId: "position-123",
-      accountId: "must-not-appear",
-      raw: {
+  },
+  ownership: {
+    strategyId: "legacy-position-reducer",
+    positionId: "position-123",
+    accountId: "must-not-appear",
+    raw: {
+      token: "must-not-appear",
+    },
+  },
+  result: {
+    ok: false,
+    errors: [
+      {
+        name: "BrokerError",
+        code: "BROKER_REJECTED",
+        message: "private provider response must-not-appear",
+        response: {
+          apiSecret: "must-not-appear",
+        },
+      },
+    ],
+    data: {
+      durable: true,
+      submittedOrders: [
+        {
+          brokerOrderId: 456,
+          apiKey: "must-not-appear",
+        },
+      ],
+      brokerPayload: {
         token: "must-not-appear",
       },
     },
-    result: {
-      ok: false,
-      errors: [
-        {
-          name: "BrokerError",
-          code: "BROKER_REJECTED",
-          message: "private provider response must-not-appear",
-          response: {
-            apiSecret: "must-not-appear",
-          },
-        },
-      ],
-      data: {
-        durable: true,
-        submittedOrders: [
-          {
-            brokerOrderId: 456,
-            apiKey: "must-not-appear",
-          },
-        ],
-        brokerPayload: {
-          token: "must-not-appear",
-        },
-      },
-    },
-    brokerRequest: {
-      apiKey: "must-not-appear",
-    },
-  })
+  },
+  brokerRequest: {
+    apiKey: "must-not-appear",
+  },
+}
 
-  assert.deepEqual(sanitized, {
-    message: "LPR_ORDER_TRACE broker.submission.result",
-    symbol: "ADAUSDT",
-    order: {
-      clientOrderId: "client-123",
-      brokerOrderId: 456,
-      side: "SELL",
-      status: "NEW",
-      price: "0.4567",
-      quantity: "12.34",
-    },
-    ownership: {
-      strategyId: "legacy-position-reducer",
-      positionId: "position-123",
-    },
-    result: {
-      ok: false,
-      errors: [
-        {
-          name: "BrokerError",
-          code: "BROKER_REJECTED",
-        },
-      ],
-      data: {
-        durable: true,
+const expectedSafeRecord = {
+  message: "LPR_ORDER_TRACE broker.submission.result",
+  symbol: "ADAUSDT",
+  order: {
+    clientOrderId: "client-123",
+    brokerOrderId: 456,
+    side: "SELL",
+    status: "NEW",
+    price: "0.4567",
+    quantity: "12.34",
+  },
+  ownership: {
+    strategyId: "legacy-position-reducer",
+    positionId: "position-123",
+  },
+  result: {
+    ok: false,
+    errors: [
+      {
+        name: "BrokerError",
+        code: "BROKER_REJECTED",
       },
-      submittedOrdersCount: 1,
+    ],
+    data: {
+      durable: true,
     },
-  }, "Diagnostic records must retain actionable order identity while excluding arbitrary provider, ownership and result payloads.")
+    submittedOrdersCount: 1,
+  },
+}
+
+test("keeps only bounded order, ownership and result facts", () => {
+  const sanitized = sanitizeOrderDiagnosticRecord(sensitiveRecord)
+
+  assert.deepEqual(sanitized, expectedSafeRecord,
+    "Diagnostics retain actionable order identity but exclude arbitrary provider and account payloads.")
 })
 
 test("bounds diagnostic arrays and rejects free-form reason text", () => {
