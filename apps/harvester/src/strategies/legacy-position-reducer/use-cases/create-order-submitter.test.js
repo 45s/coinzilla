@@ -1056,7 +1056,12 @@ function createDefiniteRejectedSellState({ corruptReservation = false } = {}) {
       }
     },
   }
-  return { sharedState, workflow, telemetry, broker }
+  return {
+    sharedState,
+    workflow,
+    telemetry,
+    broker,
+  }
 }
 
 function createDefiniteRejectedSellSubmitter({ workflow, telemetry, broker }) {
