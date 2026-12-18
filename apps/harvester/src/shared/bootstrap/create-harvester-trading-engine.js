@@ -33,6 +33,7 @@ function createLegacyPositionReducerEvaluator({
   canonicalOptions,
   historicalEvaluateRecoverySellerTransition,
   logger,
+  debugLprSellOrder = false,
 } = {}) {
   const suppliedEvaluator = resolveLegacyPositionReducerTransitionEvaluator({
     canonical: canonicalOptions.evaluateLegacyPositionReducerTransition,
@@ -53,6 +54,7 @@ function createLegacyPositionReducerEvaluator({
     getAccountSnapshot: canonicalOptions.getAccountSnapshot,
     getPortfolio: canonicalOptions.getPortfolio,
     logger: canonicalOptions.legacyPositionReducerLogger ?? logger,
+    debugLprSellOrder,
   })
 }
 
@@ -98,7 +100,7 @@ export function validateLegacyPositionReducerCancellationScope({
  * @param {object} input Composition options.
  * @returns {object} Dependencies for the account-wide trading engine.
  */
-export function createHarvesterTradingEngineDependencies({ options = {} } = {}) {
+export function createHarvesterTradingEngineDependencies({ options = {}, env = process.env } = {}) {
   const {
     evaluateRecoverySellerTransition: historicalEvaluateRecoverySellerTransition,
     ...canonicalOptions
@@ -112,10 +114,12 @@ export function createHarvesterTradingEngineDependencies({ options = {} } = {}) 
     logger,
     initialState = {},
   } = canonicalOptions
+  const debugLprSellOrder = env?.DEBUG_LPR_SELL_ORDER === "enabled"
   const evaluateLegacyPositionReducerTransition = createLegacyPositionReducerEvaluator({
     canonicalOptions,
     historicalEvaluateRecoverySellerTransition,
     logger,
+    debugLprSellOrder,
   })
   const getLegacyPositionReducerSellPlan =
     canonicalOptions.getLegacyPositionReducerSellPlan ??
@@ -123,6 +127,7 @@ export function createHarvesterTradingEngineDependencies({ options = {} } = {}) 
 
   return {
     ...canonicalOptions,
+    debugLprSellOrder,
     evaluateLegacyPositionReducerTransition,
     getLegacyPositionReducerSellPlan,
     latchLegacyPositionReducerSubmissionFailure,
@@ -133,6 +138,7 @@ export function createHarvesterTradingEngineDependencies({ options = {} } = {}) 
       createLegacyPositionReducerOrderSubmitter({
         ...submitterOptions,
         logger: canonicalOptions.legacyPositionReducerLogger ?? logger,
+        debugLprSellOrder,
       }),
     createLegacyPositionReducerActionAuthorizer,
     validateRecoverySellCancellationScope: validateLegacyPositionReducerCancellationScope,
