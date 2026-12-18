@@ -37,7 +37,7 @@ function createHistoryFixture({ recoveryEnabled = true, providerType = "binance"
     startup: {
       appConfig: {
         components: {
-          recovery: {
+          processRecovery: {
             enabled: recoveryEnabled,
           },
         },
