@@ -1100,7 +1100,10 @@ test("emits per-step DEBUG outcomes and ignores diagnostic logger failures", asy
       released: true }) },
     closeObservability: async () => [],
     closeLogger: async () => ({ ok: true }),
-    fallbackDiagnostics: (record) => fallbackRecords.push(record),
+    fallbackDiagnostics: (record) => {
+      fallbackRecords.push(record)
+      throw new Error("fallback diagnostic transport unavailable")
+    },
     logTelegramNotificationSummary: () => {},
   })
 
