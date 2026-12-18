@@ -11,16 +11,85 @@ export class YouTubeDataApiError extends Error {
   }
 }
 
-function mapGoogleError(payload, status) {
+function validateCommentInput({ accessToken, videoId, commentText }) {
+  const validToken = typeof accessToken === "string" && accessToken !== ""
+  const validVideo = typeof videoId === "string" && videoId !== ""
+  const validComment = typeof commentText === "string"
+    && commentText.trim() !== "" && commentText.trim().length <= 10_000
+  if (!validToken || !validVideo || !validComment) {
+    throw new TypeError("A valid access token, video ID and comment are required.")
+  }
+}
+
+function createCommentRequest({ accessToken, videoId, commentText }) {
+  const url = new URL(COMMENT_THREADS_ENDPOINT)
+  url.searchParams.set("part", "snippet")
+  return new Request(url, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      snippet: {
+        videoId,
+        topLevelComment: {
+          snippet: { textOriginal: commentText.trim() },
+        },
+      },
+    }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+}
+
+function mapGoogleError({ payload, status }) {
   const reasons = Array.isArray(payload?.error?.errors)
     ? payload.error.errors.map((item) => item?.reason).filter((value) => typeof value === "string")
     : []
-  if (reasons.some((reason) => ["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"].includes(reason)) || status === 429) return "quota_exceeded"
+  const quotaReasons = ["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"]
+  const authReasons = ["authError", "insufficientPermissions"]
+  const invalidReasons = ["commentTextTooLong", "invalidComment", "videoNotFound"]
+  if (status === 429 || reasons.some((reason) => quotaReasons.includes(reason))) return "quota_exceeded"
   if (reasons.some((reason) => ["commentsDisabled", "disabledComments"].includes(reason))) return "comments_disabled"
-  if (status === 401 || reasons.some((reason) => ["authError", "insufficientPermissions"].includes(reason))) return "reauthorization_required"
-  if (status === 400 || reasons.some((reason) => ["commentTextTooLong", "invalidComment", "videoNotFound"].includes(reason))) return "youtube_request_rejected"
+  if (status === 401 || reasons.some((reason) => authReasons.includes(reason))) return "reauthorization_required"
+  if (status === 400 || reasons.some((reason) => invalidReasons.includes(reason))) return "youtube_request_rejected"
   if (status === 403) return "youtube_forbidden"
   return "youtube_outcome_unknown"
+}
+
+function throwRejectedResponse({ payload, response }) {
+  const code = mapGoogleError({ payload, status: response.status })
+  throw new YouTubeDataApiError({
+    code,
+    status: response.status,
+    outcome: code === "youtube_outcome_unknown" ? "unknown" : "failed",
+  })
+}
+
+async function readResponsePayload({ response }) {
+  try {
+    return await response.json()
+  } catch {
+    const code = response.ok ? "youtube_response_invalid" : "youtube_outcome_unknown"
+    throw new YouTubeDataApiError({
+      code,
+      status: response.status,
+      outcome: "unknown",
+    })
+  }
+}
+
+function normalizeCommentResult({ payload, response }) {
+  const commentId = payload?.snippet?.topLevelComment?.id
+  if (typeof payload?.id !== "string" || payload.id === ""
+    || typeof commentId !== "string" || commentId === "") {
+    throw new YouTubeDataApiError({
+      code: "youtube_response_incomplete",
+      status: response.status,
+      outcome: "unknown",
+    })
+  }
+  return Object.freeze({ threadId: payload.id, commentId })
 }
 
 /**
@@ -31,80 +100,27 @@ function mapGoogleError(payload, status) {
  * @param {{ fetchImpl?: typeof fetch }} [options]
  */
 export function createYoutubeDataApi({ fetchImpl = fetch } = {}) {
-  if (typeof fetchImpl !== "function") throw new TypeError("fetchImpl must be a function.")
+  if (typeof fetchImpl !== "function") {
+    throw new TypeError("fetchImpl must be a function.")
+  }
 
   return Object.freeze({
     async insertTopLevelComment({ accessToken, videoId, commentText }) {
-      if (typeof accessToken !== "string" || accessToken === ""
-        || typeof videoId !== "string" || videoId === ""
-        || typeof commentText !== "string" || commentText.trim() === ""
-        || commentText.trim().length > 10_000) {
-        throw new TypeError("A valid access token, video ID and comment are required.")
-      }
+      validateCommentInput({ accessToken, videoId, commentText })
       let response
       try {
-        const url = new URL(COMMENT_THREADS_ENDPOINT)
-        url.searchParams.set("part", "snippet")
-        response = await fetchImpl(url, {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${accessToken}`,
-            "content-type": "application/json",
-          },
-          body: JSON.stringify({
-            snippet: {
-              videoId,
-              topLevelComment: {
-                snippet: { textOriginal: commentText.trim() },
-              },
-            },
-          }),
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        })
+        response = await fetchImpl(createCommentRequest({ accessToken, videoId, commentText }))
       } catch {
         throw new YouTubeDataApiError({
           code: "youtube_network_outcome_unknown",
           outcome: "unknown",
         })
       }
-      let payload
-      try {
-        payload = await response.json()
-      } catch {
-        if (!response.ok) {
-          throw new YouTubeDataApiError({
-            code: "youtube_outcome_unknown",
-            status: response.status,
-            outcome: "unknown",
-          })
-        }
-        throw new YouTubeDataApiError({
-          code: "youtube_response_invalid",
-          status: response.status,
-          outcome: "unknown",
-        })
-      }
+      const payload = await readResponsePayload({ response })
       if (!response.ok) {
-        const code = mapGoogleError(payload, response.status)
-        throw new YouTubeDataApiError({
-          code,
-          status: response.status,
-          outcome: code === "youtube_outcome_unknown" ? "unknown" : "failed",
-        })
+        throwRejectedResponse({ payload, response })
       }
-      const commentId = payload?.snippet?.topLevelComment?.id
-      if (typeof payload?.id !== "string" || payload.id === ""
-        || typeof commentId !== "string" || commentId === "") {
-        throw new YouTubeDataApiError({
-          code: "youtube_response_incomplete",
-          status: response.status,
-          outcome: "unknown",
-        })
-      }
-      return Object.freeze({
-        threadId: payload.id,
-        commentId,
-      })
+      return normalizeCommentResult({ payload, response })
     },
   })
 }
