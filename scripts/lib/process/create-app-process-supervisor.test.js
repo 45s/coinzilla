@@ -49,7 +49,9 @@ test("Ctrl+C leaves foreground children alive to handle graceful shutdown themse
 
 test("successful child shutdown preserves the Ctrl+C exit status", () => {
   const child = createChildProcessStub()
-  const children = new Map([["server", child]])
+  const children = new Map([
+    ["server", child],
+  ])
   const processRef = { exitCode: undefined }
   const supervisor = createAppProcessSupervisor({
     children,
@@ -221,11 +223,17 @@ test("unexpected child signal termination overrides Ctrl+C when it differs from 
   const child = createChildProcessStub()
   const children = new Map([["server", child]])
   const processRef = { exitCode: undefined }
-  const supervisor = createAppProcessSupervisor({ children, processRef })
+  const supervisor = createAppProcessSupervisor({
+    children,
+    processRef,
+  })
 
   supervisor.handleSignal("SIGINT")
   children.delete("server")
-  supervisor.handleChildExit({ code: null, signal: "SIGTERM" })
+  supervisor.handleChildExit({
+    code: null,
+    signal: "SIGTERM",
+  })
 
   assert.equal(
     processRef.exitCode,
@@ -246,7 +254,10 @@ test("sibling SIGTERM during failure cleanup does not mask the original child fa
   const supervisor = createAppProcessSupervisor({ children, processRef })
 
   children.delete("server")
-  supervisor.handleChildExit({ code: 1, signal: null })
+  supervisor.handleChildExit({
+    code: 1,
+    signal: null,
+  })
   children.delete("client")
   supervisor.handleChildExit({ code: null, signal: "SIGTERM" })
 
