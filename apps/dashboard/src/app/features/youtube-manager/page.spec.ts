@@ -48,7 +48,7 @@ describe('YouTubeManagerComponent', () => {
           id: 'submission-1',
           draftId: 'draft-1',
           accountId: 'account-1',
-          submissionKey: 'confirmation-key-0001',
+          submissionKey: '00000000-0000-4000-8000-000000000001',
           attemptNumber: 1,
           status: 'unknown',
           youtubeCommentId: null,
