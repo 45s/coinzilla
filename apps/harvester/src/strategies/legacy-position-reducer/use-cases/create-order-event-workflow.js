@@ -137,9 +137,6 @@ export async function handleLegacyPositionReducerOrderStatus({
     stage: "received",
     recoveryMode: recoveryMode === true,
   })
-  const eventDependencies = createLegacyPositionReducerOrderEventDependencies({
-    dependencies,
-  })
   const ownership = state.registry.getOwnership?.({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
@@ -160,7 +157,9 @@ export async function handleLegacyPositionReducerOrderStatus({
   const handled = await handleOwnedLegacyPositionReducerOrderEvent({
     state,
     pause,
-    dependencies: eventDependencies,
+    dependencies: createLegacyPositionReducerOrderEventDependencies({
+      dependencies,
+    }),
     recoveryMode,
     eventContext,
   })
