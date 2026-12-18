@@ -49,5 +49,13 @@ export async function refreshFiltersAfterDefiniteBrokerRejection({
         new Error("Market pause was not acknowledged after exchange-filter refresh failure")
     }
   }
-  return refreshed
+  return refreshed?.ok === true
+    ? refreshed
+    : {
+        ...refreshed,
+        ok: false,
+        errors: refreshed?.errors?.length > 0
+          ? refreshed.errors
+          : [new Error(`Exchange filter refresh was not acknowledged for ${symbol}`)],
+      }
 }

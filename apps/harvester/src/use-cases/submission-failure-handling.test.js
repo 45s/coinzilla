@@ -175,6 +175,51 @@ test("a failed rejection-triggered refresh pauses the affected market", async ()
 })
 
 
+test("pauses the rejected market when the exchange-filter refresh throws", async () => {
+  const refreshError = new Error("Exchange metadata request threw")
+  const pauses = []
+  const result = await refreshFiltersAfterDefiniteBrokerRejection({
+    order: { market: { symbol: "ADAUSDT" } },
+    pairs: { ADAUSDT: { baseAsset: "ADA", quoteAsset: "USDT" } },
+    getCurrentMarketMetadata: () => ({ market: { symbol: "ADAUSDT" } }),
+    refreshMarketMetadata: async () => {
+      throw refreshError
+    },
+    pause: async (input) => {
+      pauses.push(input)
+      return { ok: true, data: { status: "COMPLETE" } }
+    },
+  })
+
+  assert.equal(result.ok, false,
+    "A thrown filter refresh must remain a failed refresh even when the market pause succeeds.")
+  assert.equal(result.errors[0], refreshError,
+    "The original thrown filter-refresh error must remain available for diagnostics.")
+  assert.deepEqual(pauses, [{
+    symbol: "ADAUSDT",
+    reason: "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
+    error: refreshError,
+  }], "A thrown refresh must pause only the rejected market before returning failure.")
+})
+
+test("fails closed when market pause is not acknowledged after a thrown filter refresh", async () => {
+  const refreshError = new Error("Exchange metadata request threw")
+  const pauseError = new Error("Market pause was not acknowledged")
+  await assert.rejects(
+    refreshFiltersAfterDefiniteBrokerRejection({
+      order: { market: { symbol: "ADAUSDT" } },
+      pairs: { ADAUSDT: { baseAsset: "ADA", quoteAsset: "USDT" } },
+      getCurrentMarketMetadata: () => ({ market: { symbol: "ADAUSDT" } }),
+      refreshMarketMetadata: async () => {
+        throw refreshError
+      },
+      pause: async () => ({ ok: false, errors: [pauseError] }),
+    }),
+    (error) => error === pauseError,
+    "A thrown refresh followed by an unacknowledged pause must propagate the pause error for durable STOP.",
+  )
+})
+
 test("fails closed when the affected market pause is not acknowledged after filter refresh failure", async () => {
   const pauseError = new Error("Durable market pause failed")
   await assert.rejects(
