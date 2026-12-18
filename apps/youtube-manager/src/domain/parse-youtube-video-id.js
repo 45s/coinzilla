@@ -8,6 +8,26 @@ const YOUTUBE_HOSTS = new Set([
   "www.youtube-nocookie.com",
 ])
 
+function isSupportedYoutubeUrl(url) {
+  return url.protocol === "https:"
+    && url.username === ""
+    && url.password === ""
+    && YOUTUBE_HOSTS.has(url.hostname.toLowerCase())
+}
+
+function extractVideoId(url) {
+  const hostname = url.hostname.toLowerCase()
+  if (hostname === "youtu.be") {
+    return url.pathname.split("/").filter(Boolean)[0]
+  }
+  if (url.pathname === "/watch") {
+    return url.searchParams.get("v")
+  }
+  const segments = url.pathname.split("/").filter(Boolean)
+  const supportedPath = ["shorts", "live", "embed", "v"].includes(segments[0])
+  return segments.length === 2 && supportedPath ? segments[1] : undefined
+}
+
 /**
  * Resolve a YouTube video identifier from a supported canonical URL.
  * Bare IDs are deliberately rejected so callers must confirm the target URL.
@@ -25,20 +45,10 @@ export function parseYoutubeVideoId(input) {
   } catch {
     throw new TypeError("The video URL is invalid.")
   }
-  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || !YOUTUBE_HOSTS.has(url.hostname.toLowerCase())) {
+  if (!isSupportedYoutubeUrl(url)) {
     throw new TypeError("The video URL must use a supported HTTPS YouTube host.")
   }
-  let candidate
-  if (url.hostname.toLowerCase() === "youtu.be" || url.hostname.toLowerCase() === "www.youtu.be") {
-    [candidate] = url.pathname.split("/").filter(Boolean)
-  } else if (url.pathname === "/watch") {
-    candidate = url.searchParams.get("v")
-  } else {
-    const segments = url.pathname.split("/").filter(Boolean)
-    if (segments.length === 2 && ["shorts", "live", "embed", "v"].includes(segments[0])) {
-      [, candidate] = segments
-    }
-  }
+  const candidate = extractVideoId(url)
   if (typeof candidate !== "string" || !VIDEO_ID_PATTERN.test(candidate)) {
     throw new TypeError("The URL does not identify a valid YouTube video.")
   }
