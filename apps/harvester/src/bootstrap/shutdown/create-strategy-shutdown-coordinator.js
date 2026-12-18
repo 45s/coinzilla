@@ -567,6 +567,19 @@ async function executeParticipantWaitWithCleanup({ options, startedAt, signals }
   }
 }
 
+function logParticipantWaitStarted({ participant, startedAt, timeoutMs, now, logger, shutdownCorrelationId } = {}) {
+  logStrategyShutdownDiagnostic({
+    logger,
+    shutdownCorrelationId,
+    diagnosticEvent: "PARTICIPANT_WAIT_STARTED",
+    participant,
+    status: "STARTED",
+    startedAt,
+    timeoutMs,
+    now,
+  })
+}
+
 async function waitForParticipantWithDeadline(options = {}) {
   const {
     participant,
@@ -580,16 +593,7 @@ async function waitForParticipantWithDeadline(options = {}) {
     shutdownCorrelationId,
   } = options
   const startedAt = now()
-  logStrategyShutdownDiagnostic({
-    logger,
-    shutdownCorrelationId,
-    diagnosticEvent: "PARTICIPANT_WAIT_STARTED",
-    participant,
-    status: "STARTED",
-    startedAt,
-    timeoutMs,
-    now,
-  })
+  logParticipantWaitStarted({ participant, startedAt, timeoutMs, now, logger, shutdownCorrelationId })
   let signals
   try {
     if (signal?.aborted) {
