@@ -592,7 +592,15 @@ function logParticipantWaitStarted({ participant, startedAt, timeoutMs, now, log
 
 // Keep the deadline, cancellation, and pending-operation cleanup in one auditable boundary.
 async function waitForParticipantWithDeadline(options = {}) {
-  const { participant, signal, timeoutMs, setTimeoutFn, clearTimeoutFn, activeParticipantWaits, now } = options
+  const {
+    participant,
+    signal,
+    timeoutMs,
+    setTimeoutFn,
+    clearTimeoutFn,
+    activeParticipantWaits,
+    now,
+  } = options
   const startedAt = now()
   logParticipantWaitStarted({ ...options, startedAt })
   let signals
