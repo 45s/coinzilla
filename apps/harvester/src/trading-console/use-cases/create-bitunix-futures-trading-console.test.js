@@ -714,3 +714,55 @@ test("reconciliation exhausts bounded account-wide pending order and TP/SL pages
     "Pending TP/SL reconciliation and workspace reads must exhaust both pages.")
   await console.close()
 })
+
+
+test("locks order entry when a workspace account snapshot is incomplete", async () => {
+  const fixture = createBroker()
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
+  assert.equal(await console.start(), true)
+  assert.equal((await console.reconcile()).ok, true)
+  fixture.broker.getFuturesPositions = async () => ({
+    ok: false,
+    errors: [new Error("positions unavailable")],
+  })
+
+  const workspace = await console.getWorkspace()
+  assert.equal(workspace.ok, true)
+  assert.equal(
+    workspace.data.orderMutationState,
+    "RECONCILIATION_REQUIRED",
+    "A partial account snapshot must close the order gate.",
+  )
+  assert.equal(
+    (await console.placeOrder(createMarketOrder())).mutationOutcome,
+    "NOT_SENT",
+    "The use case must refuse an order while account snapshots are incomplete.",
+  )
+  await console.close()
+})
+
+test("keeps the order gate closed when explicit account reconciliation fails", async () => {
+  const fixture = createBroker()
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
+  assert.equal(await console.start(), true)
+  assert.equal((await console.reconcile()).ok, true)
+  fixture.broker.getFuturesPendingOrders = async () => ({
+    ok: false,
+    errors: [new Error("pending orders unavailable")],
+  })
+
+  const result = await console.reconcile()
+  assert.equal(result.ok, false)
+  assert.equal(
+    console.getStatus().orderMutationState,
+    "RECONCILIATION_REQUIRED",
+    "Failed reconciliation must never leave a previously READY order gate open.",
+  )
+  await console.close()
+})
