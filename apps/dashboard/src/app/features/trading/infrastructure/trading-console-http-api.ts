@@ -41,12 +41,14 @@ export class TradingConsoleHttpApi implements TradingConsoleApi {
 
   getWorkspace(
     selection: TradingConsoleSelection,
+    symbol?: string,
   ): Promise<TradingConsoleEnvelope<TradingConsoleWorkspace>> {
-    return this.get<TradingConsoleWorkspace>(selectedRoute(selection), "/workspace")
+    const query = symbol ? `?symbol=${encodeURIComponent(symbol)}` : ""
+    return this.get<TradingConsoleWorkspace>(selectedRoute(selection), `/workspace${query}`)
   }
 
-  reconcile(selection: TradingConsoleSelection): Promise<TradingConsoleEnvelope<unknown>> {
-    return this.post<unknown>(selectedRoute(selection), "/reconcile", {})
+  reconcile(selection: TradingConsoleSelection, symbol?: string): Promise<TradingConsoleEnvelope<unknown>> {
+    return this.post<unknown>(selectedRoute(selection), "/reconcile", { symbol })
   }
 
   placeOrder(
