@@ -44,7 +44,7 @@ test("pairs a local Dashboard origin and issues an opaque HttpOnly session with 
         authenticated: true,
         csrfToken: "csrf-token-value-12345678901234567890",
       }, "Pairing must return only the CSRF token and authentication state, never the session identifier.")
-      const cookie = response.headers.get("set-cookie") ?? ""
+      const cookie = response.headers.getSetCookie?.().join(",") ?? response.headers.get("set-cookie") ?? ""
       assert.match(cookie, /youtube_manager_session=opaque-session-secret-0123456789abcdef/, "Pairing must issue the opaque session cookie.")
       assert.match(cookie, /HttpOnly/i, "The session cookie must be inaccessible to browser JavaScript.")
       assert.match(cookie, /SameSite=Strict/i, "The session cookie must reject cross-site requests.")
@@ -89,6 +89,143 @@ test("rejects a foreign origin before invoking the local pairing use case", asyn
       assert.equal(response.status, 403, "A pairing request from a foreign origin must be rejected.")
       assert.equal(pairingAttempted, false, "The pairing use case must not receive a request rejected by the HTTP trust boundary.")
       assert.equal(response.headers.get("set-cookie"), null, "A rejected origin must never receive a session cookie.")
+    },
+  })
+})
+
+test("preflights only an allowed local Dashboard origin and requested API headers", async () => {
+  await withServer({
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/pairing`, {
+        method: "OPTIONS",
+        headers: {
+          origin: "http://127.0.0.1:4200",
+          "sec-fetch-site": "same-site",
+          "access-control-request-method": "POST",
+          "access-control-request-headers": "content-type",
+        },
+      })
+      assert.equal(response.status, 204)
+      assert.equal(response.headers.get("access-control-allow-origin"), "http://127.0.0.1:4200")
+      assert.equal(response.headers.get("access-control-allow-credentials"), "true")
+      assert.equal(response.headers.get("access-control-allow-headers"), "content-type, x-csrf-token")
+    },
+  })
+})
+
+test("rejects an invalid Fetch Metadata context before reading the pairing code", async () => {
+  let attempted = false
+  await withServer({
+    serverOptions: {
+      pairSession: async () => {
+        attempted = true
+        return null
+      },
+    },
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/pairing`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://127.0.0.1:4200",
+          "sec-fetch-site": "cross-site",
+        },
+        body: JSON.stringify({ pairingCode: "local-pairing-secret-0123456789-abcdef" }),
+      })
+      assert.equal(response.status, 403)
+      assert.equal(attempted, false)
+    },
+  })
+})
+
+test("rejects malformed, oversized and non-JSON pairing requests", async () => {
+  await withServer({
+    serverOptions: { pairSession: async () => null },
+    run: async (port) => {
+      const base = {
+        origin: "http://127.0.0.1:4200",
+        "sec-fetch-site": "same-site",
+      }
+      const unsupported = await fetch(`http://127.0.0.1:${port}/api/v1/pairing`, {
+        method: "POST",
+        headers: { ...base, "content-type": "text/plain" },
+        body: "no",
+      })
+      assert.equal(unsupported.status, 415)
+
+      const malformed = await fetch(`http://127.0.0.1:${port}/api/v1/pairing`, {
+        method: "POST",
+        headers: { ...base, "content-type": "application/json" },
+        body: "{",
+      })
+      assert.equal(malformed.status, 400)
+
+      const oversized = await fetch(`http://127.0.0.1:${port}/api/v1/pairing`, {
+        method: "POST",
+        headers: { ...base, "content-type": "application/json" },
+        body: JSON.stringify({ pairingCode: "x".repeat(5_000) }),
+      })
+      assert.equal(oversized.status, 413)
+    },
+  })
+})
+
+test("fails closed when pairing is disabled, rejects bad codes and hides use-case failures", async () => {
+  await withServer({
+    run: async (port) => {
+      const headers = {
+        "content-type": "application/json",
+        origin: "http://127.0.0.1:4200",
+        "sec-fetch-site": "same-site",
+      }
+      const disabled = await fetch(`http://127.0.0.1:${port}/api/v1/pairing`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ pairingCode: "local-pairing-secret-0123456789-abcdef" }),
+      })
+      assert.equal(disabled.status, 503)
+    },
+  })
+  await withServer({
+    serverOptions: { pairSession: async () => null },
+    run: async (port) => {
+      const headers = {
+        "content-type": "application/json",
+        origin: "http://127.0.0.1:4200",
+        "sec-fetch-site": "same-site",
+      }
+      const invalidCode = await fetch(`http://127.0.0.1:${port}/api/v1/pairing`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ pairingCode: "short" }),
+      })
+      assert.equal(invalidCode.status, 400)
+      const rejectedCode = await fetch(`http://127.0.0.1:${port}/api/v1/pairing`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ pairingCode: "local-pairing-secret-0123456789-abcdef" }),
+      })
+      assert.equal(rejectedCode.status, 401)
+    },
+  })
+  await withServer({
+    serverOptions: {
+      pairSession: async () => {
+        throw new Error("private pairing failure")
+      },
+    },
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/pairing`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://127.0.0.1:4200",
+          "sec-fetch-site": "same-site",
+        },
+        body: JSON.stringify({ pairingCode: "local-pairing-secret-0123456789-abcdef" }),
+      })
+      assert.equal(response.status, 503)
+      assert.equal((await response.text()).includes("private pairing failure"), false)
     },
   })
 })
