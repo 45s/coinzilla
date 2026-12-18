@@ -815,6 +815,53 @@ async function runRuntimeShutdown(dependencies = {}) {
     shutdownComplete,
   }
 }
+function createShutdownProcessHoldController({ dependencies } = {}) {
+  let release
+  function ensureActive() {
+    if (release) {
+      logShutdownDebug({
+        logger: dependencies.logger,
+        shutdownCorrelationId: dependencies.runtimeSessionId,
+        diagnosticEvent: "PROCESS_HOLD_ALREADY_ACTIVE",
+        phase: "PROCESS_HOLD",
+        status: "ACTIVE",
+      })
+      return
+    }
+    release = createShutdownProcessHold({
+      setIntervalFn: dependencies.setIntervalFn,
+      clearIntervalFn: dependencies.clearIntervalFn,
+    })
+    logShutdownDebug({
+      logger: dependencies.logger,
+      shutdownCorrelationId: dependencies.runtimeSessionId,
+      diagnosticEvent: "PROCESS_HOLD_ACQUIRED",
+      phase: "PROCESS_HOLD",
+      status: "ACTIVE",
+    })
+  }
+  function releaseAfterSuccessfulShutdown() {
+    release?.()
+    release = undefined
+    logShutdownDebug({
+      logger: dependencies.logger,
+      shutdownCorrelationId: dependencies.runtimeSessionId,
+      diagnosticEvent: "PROCESS_HOLD_RELEASED",
+      phase: "PROCESS_HOLD",
+      status: "COMPLETED",
+    })
+  }
+  return Object.freeze({ ensureActive, releaseAfterSuccessfulShutdown })
+}
+
+function logProcessShutdownDiagnostic(dependencies, options) {
+  logShutdownDebug({
+    logger: dependencies.logger,
+    shutdownCorrelationId: dependencies.runtimeSessionId,
+    ...options,
+  })
+}
+
 /**
  * Create an idempotent signal-shutdown handler for a started Harvester runtime.
  *
@@ -823,24 +870,13 @@ async function runRuntimeShutdown(dependencies = {}) {
  */
 export function createRuntimeShutdownHandler(dependencies = {}) {
   let shutdownPromise
-  let releaseShutdownProcessHold
   let shutdownFailureObserved = false
   let shutdownInitialExitCode
   let shutdownStarted = false
   const shutdownState = new Map()
-  const ensureShutdownProcessHold = () => {
-    if (releaseShutdownProcessHold) {
-      logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "PROCESS_HOLD_ALREADY_ACTIVE", phase: "PROCESS_HOLD", status: "ACTIVE" })
-      return
-    }
-    releaseShutdownProcessHold = createShutdownProcessHold({
-      setIntervalFn: dependencies.setIntervalFn,
-      clearIntervalFn: dependencies.clearIntervalFn,
-    })
-    logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "PROCESS_HOLD_ACQUIRED", phase: "PROCESS_HOLD", status: "ACTIVE" })
-  }
+  const processHold = createShutdownProcessHoldController({ dependencies })
   return (reason) => {
-    logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SIGNAL_RECEIVED", phase: "PROCESS_SIGNAL", status: "STARTED", reason })
+    logProcessShutdownDiagnostic(dependencies, { diagnosticEvent: "SIGNAL_RECEIVED", phase: "PROCESS_SIGNAL", status: "STARTED", reason })
     if (shutdownPromise) {
       logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "DUPLICATE_SIGNAL_JOINED", phase: "PROCESS_SIGNAL", status: "PENDING" })
       return shutdownPromise
@@ -850,7 +886,7 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
       shutdownInitialExitCode = process.exitCode
     }
     logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "SHUTDOWN_ATTEMPT_STARTED", phase: "PROCESS_SHUTDOWN", status: "STARTED" })
-    ensureShutdownProcessHold()
+    processHold.ensureActive()
     shutdownPromise = runRuntimeShutdown({
       ...dependencies,
       shutdownState,
@@ -865,9 +901,7 @@ export function createRuntimeShutdownHandler(dependencies = {}) {
           shutdownPromise = undefined
           return
         }
-        releaseShutdownProcessHold?.()
-        releaseShutdownProcessHold = undefined
-        logShutdownDebug({ logger: dependencies.logger, diagnosticEvent: "PROCESS_HOLD_RELEASED", phase: "PROCESS_HOLD", status: "COMPLETED" })
+        processHold.releaseAfterSuccessfulShutdown()
         if (shutdownFailureObserved && process.exitCode === 1) {
           process.exitCode = shutdownInitialExitCode
         }
