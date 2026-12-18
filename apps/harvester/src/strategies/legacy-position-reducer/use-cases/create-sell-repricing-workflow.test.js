@@ -126,6 +126,7 @@ function makeDependencies({ activeSell, stopping = false, logger } = {}) {
       calls,
       stopping,
       logger,
+      debugLprSellOrder: process.env.DEBUG_LPR_SELL_ORDER === "enabled",
     }),
   }
 }
