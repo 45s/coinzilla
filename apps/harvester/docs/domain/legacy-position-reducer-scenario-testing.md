@@ -2986,7 +2986,7 @@ The runtime scenario now maps the confirmed-fill, actual quote-cost, one-SELL li
 
 ### RS-RUNTIME business-rule traceability audit — 2026-12-15
 
-The 15 existing `RS-RUNTIME` scenario definitions previously declared empty `covers.rules/decisions/states/transitions/invariants` arrays. This made runtime scenarios executable but disconnected from the domain business-rule inventory. The consolidated PR now populates those mappings for concurrent account ownership, custom market/quantity configuration, SELL dispatch and profitability, broker unknown/rejected outcomes, durable intent/outcome and reservation failures, partial cancellation, terminal reconciliation, STOP admission, and the profitable resting SELL.
+The 16 existing `RS-RUNTIME` scenario definitions previously declared empty `covers.rules/decisions/states/transitions/invariants` arrays. This made runtime scenarios executable but disconnected from the domain business-rule inventory. The consolidated PR now populates those mappings for concurrent account ownership, custom market/quantity configuration, SELL dispatch and profitability, broker unknown/rejected outcomes, durable intent/outcome and reservation failures, partial cancellation, terminal reconciliation, STOP admission, and the profitable resting SELL.
 
 These mappings improve traceability and allow the registry to detect unknown rule identifiers; they are not proof of behavior. The 15 scenarios remain PARTIAL until each mapped assertion is shown to execute the intended production path with independent expected values and exact-head evidence. Unsupported/deferred capabilities remain explicitly blocked rather than being assigned false coverage.
 
