@@ -3,6 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { InjectionToken, Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import type { YouTubeManagerApiPort } from './application/youtube-manager-use-cases';
 import type { CommentDraft, CommentSubmission, YouTubeAccount } from './contracts';
 
 export const YOUTUBE_MANAGER_API_BASE_URL = new InjectionToken<string>(
@@ -32,7 +33,7 @@ interface SubmissionResponse { readonly submission: CommentSubmission; }
 interface AuthorizationResponse { readonly authorizationUrl: string; }
 
 @Injectable({ providedIn: 'root' })
-export class YouTubeManagerApi {
+export class YouTubeManagerApi implements YouTubeManagerApiPort {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
   private readonly baseUrl = inject(YOUTUBE_MANAGER_API_BASE_URL);
