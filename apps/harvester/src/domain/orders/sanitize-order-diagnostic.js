@@ -21,9 +21,9 @@ const SCALAR_FIELDS = new Set([
 const OBJECT_FIELDS = {
   order: ["clientOrderId", "brokerOrderId", "symbol", "marketId", "side", "status", "type", "purpose", "price", "quantity", "executedQuantity", "executedQuoteQuantity"],
   pendingOrder: ["clientOrderId", "brokerOrderId", "symbol", "marketId", "side", "status", "type", "purpose", "price", "quantity", "executedQuantity"],
-  ownership: ["strategyId", "positionId", "cycleId", "clientOrderId", "brokerOrderId", "symbol", "marketId", "ownerId"],
-  action: ["strategyId", "symbol", "side", "purpose", "type", "price", "quantity", "clientOrderId", "outcome", "reason", "code"],
-  ownedAction: ["strategyId", "symbol", "side", "purpose", "type", "price", "quantity", "clientOrderId", "outcome", "reason", "code"],
+  ownership: ["strategyId", "positionId", "cycleId", "purpose", "clientOrderId", "brokerOrderId", "symbol", "marketId", "ownerId"],
+  action: ["strategyId", "positionId", "cycleId", "symbol", "side", "purpose", "type", "price", "quantity", "clientOrderId", "outcome", "reason", "code"],
+  ownedAction: ["strategyId", "positionId", "cycleId", "symbol", "side", "purpose", "type", "price", "quantity", "clientOrderId", "outcome", "reason", "code"],
   decision: ["outcome", "reason", "code", "side", "purpose", "symbol", "price", "quantity", "targetPrice", "currentPrice"],
   lifecycleDecision: ["outcome", "reason", "code", "side", "purpose", "symbol", "price", "quantity", "targetPrice", "currentPrice"],
   sellPlan: ["symbol", "side", "price", "quantity", "targetPrice", "minPrice", "expectedQuote", "expectedProfit", "profit", "profitPercent", "reason", "code", "outcome", "priceSource"],
