@@ -580,6 +580,54 @@ function isDefiniteRejectedSellResult({ result, action } = {}) {
     error?.outcomeUnknown !== true
 }
 
+function logDefiniteRejectedSell({ error, action, marketMetadata, logger }) {
+  logger?.warn?.({
+    message: "Legacy Position Reducer SELL was definitely rejected by an exchange filter; its exact pending order and cycle reservation were released. A later eligible market evaluation may submit a fresh SELL.",
+    symbol: marketMetadata?.market?.symbol ?? marketMetadata?.symbol,
+    clientOrderId: action.clientOrderId ?? error.context?.clientOrderId ?? null,
+    side: action.side,
+    price: action.price,
+    quantity: action.quantity,
+    positionId: action.positionId,
+    cycleId: action.cycleId,
+    reasonCode: error.code,
+    errorMessage: error.message,
+  })
+}
+
+function createHandledDefiniteRejectedSellResult({
+  result,
+  lifecycleDecision,
+  action,
+  marketMetadata,
+  logger,
+}) {
+  if (result.data?.rejected !== true ||
+      result.data?.reasonCode !== "DEFINITE_EXCHANGE_FILTER_REJECTED") {
+    return undefined
+  }
+  const error = {
+    code: result.data.reasonCode,
+    message: result.data.errorMessage ?? "Binance rejected the SELL with a definite exchange filter failure",
+    context: {},
+  }
+  logDefiniteRejectedSell({
+    error,
+    action,
+    marketMetadata,
+    logger,
+  })
+  return toResult({
+    data: {
+      ...result.data,
+      submitted: false,
+      rejected: true,
+      decision: lifecycleDecision,
+      submittedOrders: [],
+    },
+  })
+}
+
 function createDefiniteRejectedSellResult({
   result,
   lifecycleDecision,
@@ -595,17 +643,14 @@ function createDefiniteRejectedSellResult({
     return undefined
   }
   const clientOrderId = action.clientOrderId ?? error.context?.clientOrderId
-  logger?.warn?.({
-    message: "Legacy Position Reducer SELL was definitely rejected by an exchange filter; its exact pending order and cycle reservation were released. A later eligible market evaluation may submit a fresh SELL.",
-    symbol: marketMetadata?.market?.symbol ?? marketMetadata?.symbol,
-    clientOrderId: clientOrderId ?? null,
-    side: action.side,
-    price: action.price,
-    quantity: action.quantity,
-    positionId: action.positionId,
-    cycleId: action.cycleId,
-    reasonCode: error.code,
-    errorMessage: error.message,
+  logDefiniteRejectedSell({
+    error,
+    action: {
+      ...action,
+      clientOrderId,
+    },
+    marketMetadata,
+    logger,
   })
   return toResult({
     data: {
@@ -626,16 +671,95 @@ function createSubmissionHandlerResult({
   marketMetadata,
   logger,
 }) {
-  if (!result.ok) {
-    return createDefiniteRejectedSellResult({
+  if (result.ok) {
+    return createHandledDefiniteRejectedSellResult({
       result,
       lifecycleDecision,
       action,
       marketMetadata,
       logger,
-    }) ?? result
+    }) ?? toResult({
+      data: {
+        submitted: true,
+        decision: lifecycleDecision,
+        submittedOrders: result.data.submittedOrders,
+      },
+    })
   }
-  return toResult({
+  return createDefiniteRejectedSellResult({
+    result,
+    lifecycleDecision,
+    action,
+    marketMetadata,
+    logger,
+  }) ?? result
+}
+
+function traceSubmissionExecutionResult({ logger, marketMetadata, action, result }) {
+  traceLprOrder({
+    logger,
+    stage: "decision.execution_result",
+    symbol: marketMetadata?.market?.symbol,
+    action,
+    ok: result?.ok === true,
+    submittedOrders: result?.data?.submittedOrders?.length ?? 0,
+    deferred: result?.data?.deferred === true,
+  })
+}
+
+function traceSubmissionExecutionError({ logger, marketMetadata, action, error }) {
+  traceLprOrder({
+    logger,
+    stage: "decision.execution_error",
+    symbol: marketMetadata?.market?.symbol,
+    action,
+    error: {
+      name: error?.name,
+      code: error?.code,
+    },
+  })
+}
+
+async function executeLegacyPositionReducerSubmission({
+  execute,
+  onSellReserved,
+  logger,
+  action,
+  marketMetadata,
+  lifecycleDecision,
+}) {
+  const ownedAction = createSubmissionAction({
+    action,
+    marketMetadata,
+    onSellReserved,
+  })
+  traceLprOrder({
+    logger,
+    stage: "decision.authorized_for_execution",
+    symbol: marketMetadata?.market?.symbol,
+    action: ownedAction,
+  })
+  const result = await executeSubmissionAction({
+    execute,
+    action: ownedAction,
+    marketMetadata,
+  })
+  traceSubmissionExecutionResult({
+    logger,
+    marketMetadata,
+    action: ownedAction,
+    result,
+  })
+  return createSubmissionHandlerResult({
+    result,
+    lifecycleDecision,
+    action: ownedAction,
+    marketMetadata,
+    logger,
+  })
+}
+
+
     data: {
       submitted: true,
       decision: lifecycleDecision,
