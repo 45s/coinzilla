@@ -407,7 +407,7 @@ function createSubmissionFailureCallback({
     } catch (error) {
       callbackError = error
     }
-    if (input.outcome !== "REJECTED" || callbackError) {
+    if (input.outcome !== "REJECTED" || callbackError || input.order?.side !== "SELL") {
       await latchUnresolvedSubmission({
         ...input,
         ...(callbackError
