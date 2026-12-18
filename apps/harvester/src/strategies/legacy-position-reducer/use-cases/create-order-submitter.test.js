@@ -1027,6 +1027,8 @@ test("releases the exact LPR SELL reservation after a definite Binance filter re
   const sharedState = createSharedState()
   const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
   const unresolved = []
+  const warnings = []
+  const durableOutcomes = []
   const rejection = Object.assign(
     new Error("Filter failure: PERCENT_PRICE_BY_SIDE"),
     { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" },
@@ -1045,13 +1047,16 @@ test("releases the exact LPR SELL reservation after a definite Binance filter re
       ok: true,
       data: { durable: true },
     }),
-    onDurableSubmissionOutcome: async ({ outcome }) => ({
-      ok: true,
-      data: {
-        durable: true,
-        outcome,
-      },
-    }),
+    onDurableSubmissionOutcome: async ({ outcome }) => {
+      durableOutcomes.push(outcome)
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          outcome,
+        },
+      }
+    },
     onUnresolvedSubmission: async (input) => {
       unresolved.push(input)
       return {
@@ -1061,6 +1066,9 @@ test("releases the exact LPR SELL reservation after a definite Binance filter re
     },
     onSellReserved: (input) => workflow.reserveSellCycle(input),
     canSubmit: () => true,
+    logger: {
+      warn: (record) => warnings.push(record),
+    },
   })
 
   const result = await submit({
@@ -1072,10 +1080,19 @@ test("releases the exact LPR SELL reservation after a definite Binance filter re
     marketMetadata,
   })
 
-  assert.equal(result.ok, false,
-    "The rejected SELL attempt must remain visible as a failed submission result.")
-  assert.equal(result.errors[0].code, "DEFINITE_EXCHANGE_FILTER_REJECTED",
-    "The original definite exchange-filter classification must reach the LPR caller.")
+  assert.equal(result.ok, true,
+    "A confirmed definite SELL rejection must be handled without failing the market evaluation.")
+  assert.equal(result.data.submitted, false)
+  assert.equal(result.data.rejected, true)
+  assert.equal(result.data.reasonCode, "DEFINITE_EXCHANGE_FILTER_REJECTED",
+    "The handled result must preserve the definite exchange-filter classification.")
+  assert.deepEqual(durableOutcomes, ["REJECTED"],
+    "The definite rejection must be durably recorded before its pending order and cycle reservation are released.")
+  assert.equal(warnings.length, 1,
+    "The handled exchange rejection must produce one visible operational warning.")
+  assert.equal(warnings[0].reasonCode, "DEFINITE_EXCHANGE_FILTER_REJECTED")
+  assert.equal(warnings[0].price, "1.999",
+    "The rejected profitable limit must remain unchanged; it must not be repriced to bypass the filter.")
   assert.equal(unresolved.length, 0,
     "A confirmed never-accepted SELL must not be treated as an unresolved broker outcome.")
   assert.equal(workflow.getReservedSellCycleForMarket({ marketId: market.id }), undefined,
