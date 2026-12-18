@@ -4,6 +4,7 @@ import {
   roundDecimalToIncrement,
   toResult,
 } from "@coinzilla/utils"
+import { sanitizeOrderDiagnosticRecord } from "../../../domain/orders/sanitize-order-diagnostic.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { evaluateLegacyPositionReducerBuyDecision } from "../domain/evaluate-buy-decision.js"
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
