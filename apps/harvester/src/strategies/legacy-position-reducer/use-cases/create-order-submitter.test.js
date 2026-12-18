@@ -195,6 +195,10 @@ function createSubmitter({
       }
     }),
     onSellReserved,
+    onOrderValidationFailure: async () => ({
+      ok: true,
+      data: { refreshed: true },
+    }),
     canSubmit,
   })
   return {
