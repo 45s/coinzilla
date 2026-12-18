@@ -753,24 +753,43 @@ test("preserves nested aggregate participant failures and their market identity"
     [nestedFailure],
     "multiple strategy recovery failures",
   )
+  const rootCause = Object.assign(new Error("underlying LINK recovery cause"), {
+    symbol: "LINKUSDT",
+    blockers: ["ORDER_RECONCILIATION_PENDING"],
+  })
+  const causeCarrier = new Error("LINK recovery failed", { cause: rootCause })
   const coordinator = createStrategyShutdownCoordinator({
-    participants: [{
-      strategyId: "CONSERVATIVE",
-      beginShutdown() {},
-      waitUntilSafe: async () => ({
-        ok: false,
-        errors: [aggregateFailure],
-      }),
-      isSafeToShutdown: () => false,
-    }],
+    participants: [
+      {
+        strategyId: "CONSERVATIVE",
+        beginShutdown() {},
+        waitUntilSafe: async () => ({
+          ok: false,
+          errors: [aggregateFailure],
+        }),
+        isSafeToShutdown: () => false,
+      },
+      {
+        strategyId: "LEGACY_POSITION_REDUCER",
+        beginShutdown() {},
+        waitUntilSafe: async () => ({
+          ok: false,
+          errors: [causeCarrier],
+        }),
+        isSafeToShutdown: () => false,
+      },
+    ],
   })
 
   await assert.rejects(coordinator.waitUntilSafe(), (error) => {
-    const [blocker] = error.shutdownDiagnostics.strategyBlockers
-    assert.equal(blocker.cause.name, "AggregateError")
-    assert.equal(blocker.cause.errors[0].message, nestedFailure.message)
-    assert.equal(blocker.cause.errors[0].symbol, "DOGEUSDT")
-    assert.deepEqual(blocker.cause.errors[0].blockers, ["SELL_COVERAGE_UNKNOWN"])
+    const [aggregateBlocker, causeBlocker] = error.shutdownDiagnostics.strategyBlockers
+    assert.equal(aggregateBlocker.cause.name, "AggregateError")
+    assert.equal(aggregateBlocker.cause.errors[0].message, nestedFailure.message)
+    assert.equal(aggregateBlocker.cause.errors[0].symbol, "DOGEUSDT")
+    assert.deepEqual(aggregateBlocker.cause.errors[0].blockers, ["SELL_COVERAGE_UNKNOWN"])
+    assert.equal(causeBlocker.cause.errors[0].message, rootCause.message)
+    assert.equal(causeBlocker.cause.errors[0].symbol, "LINKUSDT")
+    assert.deepEqual(causeBlocker.cause.errors[0].blockers, ["ORDER_RECONCILIATION_PENDING"])
     return true
   })
 })
@@ -779,27 +798,42 @@ test("isolates synchronous participant failures and strategy diagnostic transpor
   const failure = Object.assign(new Error("synchronous participant failure"), {
     code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
   })
+  const reevaluationFailure = Object.assign(new Error("safety proof remained invalidated"), {
+    code: "SHUTDOWN_SAFETY_REEVALUATION_LIMIT_EXCEEDED:2",
+  })
   const coordinator = createStrategyShutdownCoordinator({
     logger: {
       debug() {
         throw new Error("strategy diagnostic transport unavailable")
       },
     },
-    participants: [{
-      strategyId: "CONSERVATIVE",
-      beginShutdown() {},
-      waitUntilSafe() {
-        throw failure
+    participants: [
+      {
+        strategyId: "CONSERVATIVE",
+        beginShutdown() {},
+        waitUntilSafe() {
+          throw failure
+        },
+        isSafeToShutdown: () => true,
       },
-      isSafeToShutdown: () => true,
-    }],
+      {
+        strategyId: "LEGACY_POSITION_REDUCER",
+        beginShutdown() {},
+        waitUntilSafe() {
+          throw reevaluationFailure
+        },
+        isSafeToShutdown: () => true,
+      },
+    ],
   })
 
   await assert.rejects(coordinator.waitUntilSafe(), (error) => {
     assert.equal(error.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN")
-    const [blocker] = error.shutdownDiagnostics.strategyBlockers
+    const [blocker, reevaluationBlocker] = error.shutdownDiagnostics.strategyBlockers
     assert.equal(blocker.status, "BLOCKED")
     assert.equal(blocker.reason, failure.code)
+    assert.equal(reevaluationBlocker.status, "BLOCKED")
+    assert.equal(reevaluationBlocker.reason, reevaluationFailure.code)
     return true
   })
 })
