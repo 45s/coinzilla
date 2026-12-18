@@ -600,7 +600,7 @@ test("records late settlement after a strategy participant safety deadline", asy
 test("bounds strategy safety snapshots before writing correlated DEBUG diagnostics", async () => {
   const records = []
   const longDiagnosticText = "x".repeat(600)
-  const markets = Array.from({ length: 52 }, (_, index) => ({
+  const markets = [...Array(52).keys()].map((index) => ({
     symbol: `MARKET${index}USDT`,
     status: "BLOCKED",
     blockers: Array.from({ length: 12 }, () => longDiagnosticText),
