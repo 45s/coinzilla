@@ -34,5 +34,6 @@ export function createAppProcessSupervisor({
   return Object.freeze({
     stopChildren,
     handleSignal,
+    isStopping: () => stopping,
   })
 }
