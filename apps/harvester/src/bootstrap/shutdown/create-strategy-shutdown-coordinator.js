@@ -128,9 +128,6 @@ function summarizeDiagnosticMarket(market) {
 }
 
 function summarizeStrategySafetySnapshot(snapshot) {
-  if (snapshot === undefined) {
-    return undefined
-  }
   if (!snapshot || typeof snapshot !== "object") {
     return summarizeDiagnosticText(snapshot)
   }
@@ -305,11 +302,7 @@ function createStrategyShutdownError({
 }
 
 function resolveStrategyBlockerStatus({ error,
-  reason,
-  status } = {}) {
-  if (status) {
-    return status
-  }
+  reason } = {}) {
   if (error?.status) {
     return error.status
   }
@@ -372,7 +365,6 @@ function createStrategyBlocker({
   participant,
   error,
   reason,
-  status,
 } = {}) {
   const strategyId = getStrategyBlockerIdentity(participant)
   const blockerReason = getStrategyBlockerReason({
@@ -386,7 +378,6 @@ function createStrategyBlocker({
     status: resolveStrategyBlockerStatus({
       error,
       reason: blockerReason,
-      status,
     }),
     reason: blockerReason,
     ...errorDetails,
