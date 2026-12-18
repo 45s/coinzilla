@@ -186,6 +186,7 @@ function createRejectedSellReleaseFixture({
   const ownership = {
     strategyId: "legacy-position-reducer",
     positionId: "position-rejection",
+    purpose: "RECOVERY_SELL",
     cycleId: "cycle-rejection",
   }
   const reservation = {
