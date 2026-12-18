@@ -1,3 +1,15 @@
+function logDebug({ logger, ...data }) {
+  try {
+    logger?.debug?.({
+      ...data,
+      diagnosticLevel: "DEBUG",
+      diagnosticArea: "HARVESTER_SHUTDOWN",
+    })
+  } catch {
+    // Diagnostics must never change shutdown behavior.
+  }
+}
+
 function logSystem({ logger, ...data }) {
   if (typeof logger?.system === "function") {
     logger.system(data)
@@ -6,6 +18,12 @@ function logSystem({ logger, ...data }) {
   logger?.info?.(data)
 }
 function logPhaseTransition({ logger, status, record }) {
+  logDebug({
+    logger,
+    ...record,
+    message: "Harvester shutdown phase diagnostic",
+    diagnosticEvent: "SHUTDOWN_PHASE_TRANSITION",
+  })
   if (status === "STARTED" || status === "COMPLETED") {
     logSystem({
       logger,
