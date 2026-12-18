@@ -813,7 +813,7 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
     })
     return durableOutcome
   }
-  await context.onSubmissionFailure({
+  const failureHandlingResult = await context.onSubmissionFailure({
     order: pendingOrder,
     errors,
     outcome,
@@ -832,6 +832,19 @@ async function handleBrokerFailureResult({ context, candidate, brokerResult } = 
     if (refreshResult?.ok === false) {
       return refreshResult
     }
+  }
+  const exactLprSellCleanupConfirmed = ownership?.strategyId === "legacy-position-reducer" &&
+    pendingOrder.side === "SELL" &&
+    failureHandlingResult?.removed === true &&
+    failureHandlingResult?.released === true
+  if (definiteFilterRejection && exactLprSellCleanupConfirmed) {
+    return toResult({
+      data: {
+        submitted: false,
+        rejected: true,
+        reasonCode: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+      },
+    })
   }
   return toResult({ errors })
 }
