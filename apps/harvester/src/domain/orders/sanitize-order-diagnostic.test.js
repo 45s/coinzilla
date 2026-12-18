@@ -1,0 +1,242 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { sanitizeOrderDiagnosticRecord } from "./sanitize-order-diagnostic.js"
+
+const sensitiveRecord = {
+  message: "LPR_ORDER_TRACE broker.submission.result",
+  symbol: "ADAUSDT",
+  order: {
+    clientOrderId: "client-123",
+    brokerOrderId: 456,
+    side: "SELL",
+    status: "NEW",
+    price: "0.4567",
+    quantity: "12.34",
+    apiKey: "must-not-appear",
+    request: {
+      signature: "must-not-appear",
+    },
+  },
+  ownership: {
+    strategyId: "legacy-position-reducer",
+    positionId: "position-123",
+    accountId: "must-not-appear",
+    raw: {
+      token: "must-not-appear",
+    },
+  },
+  result: {
+    ok: false,
+    errors: [
+      {
+        name: "BrokerError",
+        code: "BROKER_REJECTED",
+        message: "private provider response must-not-appear",
+        response: {
+          apiSecret: "must-not-appear",
+        },
+      },
+    ],
+    data: {
+      durable: true,
+      submittedOrders: [
+        {
+          brokerOrderId: 456,
+          apiKey: "must-not-appear",
+        },
+      ],
+      brokerPayload: {
+        token: "must-not-appear",
+      },
+    },
+  },
+  brokerRequest: {
+    apiKey: "must-not-appear",
+  },
+}
+
+const expectedSafeRecord = {
+  message: "LPR_ORDER_TRACE broker.submission.result",
+  symbol: "ADAUSDT",
+  order: {
+    clientOrderId: "client-123",
+    brokerOrderId: 456,
+    side: "SELL",
+    status: "NEW",
+    price: "0.4567",
+    quantity: "12.34",
+  },
+  ownership: {
+    strategyId: "legacy-position-reducer",
+    positionId: "position-123",
+  },
+  result: {
+    ok: false,
+    errors: [
+      {
+        name: "BrokerError",
+        code: "BROKER_REJECTED",
+      },
+    ],
+    data: {
+      durable: true,
+    },
+    submittedOrdersCount: 1,
+  },
+}
+
+test("keeps only bounded order, ownership and result facts", () => {
+  const sanitized = sanitizeOrderDiagnosticRecord(sensitiveRecord)
+
+  assert.deepEqual(sanitized, expectedSafeRecord,
+    "Diagnostics retain actionable order identity but exclude arbitrary provider and account payloads.")
+})
+
+test("bounds diagnostic arrays and rejects free-form reason text", () => {
+  const sanitized = sanitizeOrderDiagnosticRecord({
+    message: "LPR_ORDER_TRACE order_event.received",
+    reason: "provider response contains private details",
+    errors: [
+      {
+        name: "RangeError",
+        code: "INVALID_MARKET_PRICE",
+        message: "free-form error text must not be copied",
+      },
+    ],
+    activeOrders: Array(12).fill({
+      clientOrderId: "client",
+      side: "SELL",
+      status: "NEW",
+      rawPayload: {
+        token: "must-not-appear",
+      },
+    }),
+    errorCodes: Array(12).fill("ERROR_CODE"),
+  })
+
+  assert.equal(sanitized.reason, undefined,
+    "Free-form reason strings must not be copied into operator diagnostics.")
+  assert.deepEqual(sanitized.errors, [
+    {
+      name: "RangeError",
+      code: "INVALID_MARKET_PRICE",
+    },
+  ], "Top-level error summaries retain only stable error identity and code.")
+  assert.equal(sanitized.activeOrderCount, 12,
+    "The diagnostic must preserve the total active-order count.")
+  assert.equal(sanitized.activeOrders.length, 10,
+    "Nested order details must be bounded to ten entries.")
+  assert.equal(sanitized.errorCodes.length, 10,
+    "Error-code arrays must be bounded to ten entries.")
+  assert.equal(sanitized.activeOrders[0].rawPayload, undefined,
+    "Nested broker payloads must be excluded from active-order diagnostics.")
+
+  const unsafe = sanitizeOrderDiagnosticRecord({
+    message: "provider returned private account details",
+    price: "not-a-decimal",
+  })
+  assert.equal(unsafe.message, undefined,
+    "Only stable LPR trace message identifiers may be emitted.")
+  assert.equal(unsafe.price, undefined,
+    "Malformed decimal values must not be emitted as financial facts.")
+})
+
+const nestedDiagnosticRecord = {
+  message: "LPR_ORDER_TRACE sell_decision.input",
+  decision: "SELL",
+  marketPrice: {
+    symbol: "ADAUSDT",
+    price: "0.4567",
+    apiKey: "must-not-appear",
+  },
+  pairConfig: {
+    minProfit: "0.03",
+    privateSetting: "must-not-appear",
+  },
+  marketMetadata: {
+    symbol: "ADAUSDT",
+    marketId: "binance:ADAUSDT",
+    tickSize: "0.0001",
+    apiKey: "must-not-appear",
+  },
+  sellDecision: {
+    outcome: "SUBMIT",
+    reasonCode: "PROFITABLE",
+    explanation: "free-form text must not be emitted",
+  },
+  orderIntent: {
+    side: "SELL",
+    type: "LIMIT",
+    quantity: "1.25",
+    plannedPrice: "0.5",
+    apiKey: "must-not-appear",
+  },
+  plan: {
+    price: "0.5",
+    quantity: "1.25",
+    minProfit: "0.03",
+    privateField: "must-not-appear",
+  },
+  classification: {
+    kind: "BUY_FILL",
+    reasonCode: "FILLED",
+    executedQuantity: "1.25",
+    rawPayload: "must-not-appear",
+  },
+  gates: {
+    hasBlockingActiveOrders: false,
+    partiallyFilledRecoveryBuyCount: 1,
+    cycleAccumulating: true,
+    secret: "must-not-appear",
+  },
+}
+
+const expectedNestedDiagnosticRecord = {
+  message: "LPR_ORDER_TRACE sell_decision.input",
+  decision: "SELL",
+  marketPrice: {
+    symbol: "ADAUSDT",
+    price: "0.4567",
+  },
+  pairConfig: {
+    minProfit: "0.03",
+  },
+  marketMetadata: {
+    symbol: "ADAUSDT",
+    marketId: "binance:ADAUSDT",
+    tickSize: "0.0001",
+  },
+  sellDecision: {
+    outcome: "SUBMIT",
+    reasonCode: "PROFITABLE",
+  },
+  orderIntent: {
+    side: "SELL",
+    type: "LIMIT",
+    quantity: "1.25",
+    plannedPrice: "0.5",
+  },
+  plan: {
+    price: "0.5",
+    quantity: "1.25",
+    minProfit: "0.03",
+  },
+  classification: {
+    kind: "BUY_FILL",
+    reasonCode: "FILLED",
+    executedQuantity: "1.25",
+  },
+  gates: {
+    hasBlockingActiveOrders: false,
+    partiallyFilledRecoveryBuyCount: 1,
+    cycleAccumulating: true,
+  },
+}
+
+test("retains bounded decision, market and fill summaries", () => {
+  assert.deepEqual(
+    sanitizeOrderDiagnosticRecord(nestedDiagnosticRecord),
+    expectedNestedDiagnosticRecord,
+    "Safe policy inputs and decisions remain visible without arbitrary nested payloads.",
+  )
+})

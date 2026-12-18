@@ -52,7 +52,6 @@ const snapshot = Object.freeze({
     verifiedUnreservedLegacyQuantity: "0",
     recoveryCostBasis: "10",
     legacyAverageCost: "0",
-    thirdAssetFeeQuoteValue: "0",
   }),
   cumulativeNetSellProceeds: "0",
   pendingBuyCommitment: "0",
@@ -112,9 +111,13 @@ function createEvaluator({
   sellDecision = createSellDecision(),
   buyDecision = createBuyDecision(),
   onSubmit = () => undefined,
+  logger,
+  debugLprSellOrder = process.env.DEBUG_LPR_SELL_ORDER === "enabled",
 } = {}) {
   return createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => state,
+    logger,
+    debugLprSellOrder,
     evaluateSellDecision: () => sellDecision,
     evaluateBuyDecision: () => buyDecision,
     submitOrder: async (input) => {
@@ -404,4 +407,471 @@ test("does not evaluate a first recovery SELL while STOP persistence is unverifi
     "The SELL policy must not run before the STOP fact is durably acknowledged.")
   assert.equal(submitted, false,
     "No order may be submitted while STOP persistence is unverified.")
+})
+
+
+test("emits visible LPR SELL decision and authorization warnings when tracing is enabled", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const evaluate = createEvaluator({
+      logger: {
+        warn: (event) => warnings.push(event),
+      },
+    })
+    const result = await evaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+
+    assert.equal(result.ok, true, "An eligible SELL should still submit when tracing is enabled.")
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE sell_decision.input"), "The trace should record SELL policy inputs.")
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE sell_decision.output"), "The trace should record the SELL policy result.")
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE authorization.input"), "The trace should record the authorization request.")
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE submission.invoke"), "The trace should record the submission boundary.")
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
+})
+
+test("does not emit LPR warning traces when tracing is disabled", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  delete process.env.DEBUG_LPR_SELL_ORDER
+  try {
+    const evaluate = createEvaluator({
+      logger: {
+        warn: (event) => warnings.push(event),
+      },
+    })
+    const result = await evaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+
+    assert.equal(result.ok, true, "Disabling diagnostics must not change a successful SELL submission.")
+    assert.equal(warnings.length, 0, "Disabled LPR tracing must emit no warning records.")
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
+})
+
+
+async function assertTransitionRejected({ input, state = snapshot }) {
+  let submitted = false
+  const evaluate = createEvaluator({
+    state,
+    onSubmit: () => {
+      submitted = true
+    },
+  })
+  const result = await evaluate(input)
+  assert.equal(result.ok, false, "Invalid transition input must return a failure result.")
+  assert.equal(submitted, false, "Invalid transition input must not submit an order.")
+}
+
+test("rejects invalid transition input facts before submitting orders", async () => {
+  const invalidInputs = [
+    {
+      symbol: "",
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    },
+    {
+      symbol: marketPrice.symbol,
+      marketPrice: null,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    },
+    {
+      symbol: marketPrice.symbol,
+      marketPrice: {
+        ...marketPrice,
+        price: "0",
+      },
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    },
+    {
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata: {},
+      pairConfig: { minProfit: "0" },
+    },
+    {
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: [],
+    },
+  ]
+  for (const input of invalidInputs) {
+    await assertTransitionRejected({ input })
+  }
+})
+
+test("rejects malformed runtime snapshots before submitting orders", async () => {
+  const input = {
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  }
+  const invalidSnapshots = [
+    null,
+    {
+      ...snapshot,
+      activeOrders: undefined,
+    },
+    {
+      ...snapshot,
+      strategyStopped: undefined,
+    },
+  ]
+  for (const state of invalidSnapshots) {
+    await assertTransitionRejected({
+      input,
+      state,
+    })
+  }
+})
+
+test("fails closed when recovery inventory or normalized SELL price filters are invalid", async () => {
+  const invalidInventoryEvaluator = createEvaluator({
+    state: {
+      ...snapshot,
+      recoveryPosition: { quantity: "not-a-decimal" },
+    },
+  })
+  const invalidInventoryResult = await invalidInventoryEvaluator({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(invalidInventoryResult.ok, false, "Malformed recovery inventory must fail closed.")
+
+  const invalidFilterMetadata = {
+    ...marketMetadata,
+    tradingRules: { constraints: [] },
+  }
+  const invalidFilterEvaluator = createEvaluator()
+  const invalidFilterResult = await invalidFilterEvaluator({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata: invalidFilterMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(invalidFilterResult.ok, false, "Unsupported SELL price filters must fail closed.")
+
+  const missingRulesResult = await createEvaluator()({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata: {
+      ...marketMetadata,
+      tradingRules: undefined,
+    },
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(missingRulesResult.ok, false, "Missing market trading rules must fail closed.")
+
+  const zeroTickResult = await createEvaluator()({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata: {
+      ...marketMetadata,
+      tradingRules: {
+        constraints: [{
+          type: "PRICE_INCREMENT",
+          status: "SUPPORTED",
+          value: { amount: "0" },
+        }],
+      },
+    },
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(zeroTickResult.ok, false, "A zero price increment must fail closed.")
+})
+
+test("does not submit when authorization denies or returns an invalid result", async () => {
+  for (const authorization of [
+    {
+      ok: true,
+      data: { allowed: false },
+    },
+    { unexpected: true },
+  ]) {
+    let submitCalls = 0
+    const evaluate = createLegacyPositionReducerTransitionEvaluator({
+      getSnapshot: async () => snapshot,
+      authorizeAction: async () => authorization,
+      evaluateSellDecision: () => createSellDecision(),
+      evaluateBuyDecision: () => createBuyDecision({ outcome: "WAIT" }),
+      submitOrder: async () => {
+        submitCalls += 1
+        return {
+          ok: true,
+          data: { submitted: true },
+        }
+      },
+    })
+    const result = await evaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+    assert.equal(submitCalls, 0, "Denied or malformed authorization must never invoke the submitter.")
+    if (authorization.ok === true) {
+      assert.equal(result.data.allowed, false, "A denied authorization result must be returned unchanged.")
+    } else {
+      assert.equal(result.ok, false, "An invalid authorization result must become a failure.")
+      assert.match(result.errors[0].message, /authorization returned an invalid result/, "Invalid authorization must expose its contract error.")
+    }
+  }
+})
+
+test("reports incomplete policy actions and failed snapshot reads without placing orders", async () => {
+  const invalidSellIntent = createLegacyPositionReducerTransitionEvaluator({
+    getSnapshot: async () => snapshot,
+    evaluateSellDecision: () => ({
+      decision: { outcome: "SUBMIT" },
+      orderIntent: {
+        side: "BUY",
+        plan: {},
+      },
+    }),
+    submitOrder: async () => {
+      throw new Error("incomplete SELL intent must not be submitted")
+    },
+  })
+  const invalidSellResult = await invalidSellIntent({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(invalidSellResult.ok, false, "An incomplete SELL intent must fail validation.")
+  assert.match(invalidSellResult.errors[0].message, /incomplete order intent/, "The failure must identify the incomplete SELL intent.")
+
+  const invalidBuyAction = createLegacyPositionReducerTransitionEvaluator({
+    getSnapshot: async () => ({
+      ...snapshot,
+      sellAdmissionBlocked: true,
+    }),
+    evaluateBuyDecision: () => ({
+      decision: { outcome: "SUBMIT" },
+      action: { side: "SELL" },
+    }),
+    submitOrder: async () => {
+      throw new Error("incomplete BUY action must not be submitted")
+    },
+  })
+  const invalidBuyResult = await invalidBuyAction({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(invalidBuyResult.ok, false, "An incomplete BUY action must fail validation.")
+  assert.match(invalidBuyResult.errors[0].message, /incomplete order action/, "The failure must identify the incomplete BUY action.")
+
+  const failedSnapshot = createLegacyPositionReducerTransitionEvaluator({
+    getSnapshot: async () => {
+      throw new Error("snapshot read failed")
+    },
+    submitOrder: async () => {
+      throw new Error("snapshot failure must not submit")
+    },
+  })
+  const failedSnapshotResult = await failedSnapshot({
+    symbol: marketPrice.symbol,
+    marketPrice,
+    marketMetadata,
+    pairConfig: { minProfit: "0" },
+  })
+  assert.equal(failedSnapshotResult.ok, false, "A failed snapshot read must return a failure result.")
+  assert.match(failedSnapshotResult.errors[0].message, /snapshot read failed/, "The original snapshot error must be preserved.")
+})
+
+test("traces a blocked SELL decision and preserves the policy result", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const evaluate = createEvaluator({
+      sellDecision: createSellDecision({ outcome: "WAIT" }),
+      logger: { warn: (event) => warnings.push(event) },
+    })
+    const result = await evaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+
+    assert.equal(result.decision.outcome, "WAIT",
+      "A blocked SELL policy decision must be returned unchanged.")
+    const blockedDecision = warnings.find((event) =>
+      event.message === "LPR_ORDER_TRACE sell_decision.blocked")
+    assert.equal(blockedDecision.reason, "SELL_POLICY_RESULT",
+      "The warning trace must preserve the policy reason that blocked the SELL.")
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
+})
+
+test("traces BUY fallback inputs, policy output and blocked decision when SELL admission is closed", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const evaluate = createEvaluator({
+      state: {
+        ...snapshot,
+        sellAdmissionBlocked: true,
+      },
+      buyDecision: createBuyDecision({ outcome: "WAIT" }),
+      logger: { warn: (event) => warnings.push(event) },
+    })
+    const result = await evaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+    const messages = warnings.map((event) => event.message)
+
+    assert.equal(result.decision.outcome, "WAIT",
+      "When SELL admission is closed, the BUY policy result must remain authoritative.")
+    assert.ok(messages.includes("LPR_ORDER_TRACE sell_path.skipped"),
+      "The trace must explain why SELL evaluation was skipped.")
+    assert.ok(messages.includes("LPR_ORDER_TRACE buy_decision.input"),
+      "The trace must record the BUY policy inputs after SELL eligibility fails.")
+    assert.ok(messages.includes("LPR_ORDER_TRACE buy_decision.output"),
+      "The trace must record the BUY policy output.")
+    assert.ok(messages.includes("LPR_ORDER_TRACE buy_decision.blocked"),
+      "The trace must explain why the BUY policy did not submit an order.")
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
+})
+
+test("keeps enabled LPR traces bounded instead of logging full snapshots and callback payloads", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  const privateDiagnosticSentinel = "must-not-be-logged"
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const evaluate = createLegacyPositionReducerTransitionEvaluator({
+      getSnapshot: async () => ({
+        ...snapshot,
+        accountSnapshot: { privateDiagnosticSentinel },
+      }),
+      logger: { warn: (event) => warnings.push(event) },
+      authorizeAction: async () => ({
+        ok: true,
+        data: {
+          allowed: true,
+          privateDiagnosticSentinel,
+        },
+      }),
+      evaluateSellDecision: () => createSellDecision(),
+      submitOrder: async () => ({
+        ok: true,
+        data: {
+          submitted: true,
+          privateDiagnosticSentinel,
+        },
+      }),
+    })
+    const result = await evaluate({
+      symbol: marketPrice.symbol,
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+    const serializedWarnings = JSON.stringify(warnings)
+
+    assert.equal(result.ok, true,
+      "Diagnostic projection must not change an authorized successful SELL submission.")
+    assert.equal(serializedWarnings.includes(privateDiagnosticSentinel), false,
+      "LPR warning traces must not serialize arbitrary snapshot or callback payload fields.")
+    const snapshotTrace = warnings.find((event) =>
+      event.message === "LPR_ORDER_TRACE snapshot.output")
+    assert.equal(Object.hasOwn(snapshotTrace, "snapshot"), false,
+      "The snapshot trace must expose bounded gate facts rather than the full runtime snapshot.")
+    const authorizationTrace = warnings.find((event) =>
+      event.message === "LPR_ORDER_TRACE authorization.output")
+    assert.equal(Object.hasOwn(authorizationTrace, "authorization"), false,
+      "The authorization trace must expose a safe result summary, not the callback payload.")
+    const submissionTrace = warnings.find((event) =>
+      event.message === "LPR_ORDER_TRACE submission.result")
+    assert.equal(Object.hasOwn(submissionTrace, "submission"), false,
+      "The submission trace must expose a safe result summary, not the callback payload.")
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
+})
+
+
+test("traces transition validation errors without changing the returned failure", async () => {
+  const previousFlag = process.env.DEBUG_LPR_SELL_ORDER
+  const warnings = []
+  process.env.DEBUG_LPR_SELL_ORDER = "enabled"
+  try {
+    const evaluate = createLegacyPositionReducerTransitionEvaluator({
+      getSnapshot: async () => snapshot,
+      logger: { warn: (event) => warnings.push(event) },
+      debugLprSellOrder: true,
+    })
+    const result = await evaluate({
+      marketPrice,
+      marketMetadata,
+      pairConfig: { minProfit: "0" },
+    })
+    const errorTrace = warnings.find((event) =>
+      event.message === "LPR_ORDER_TRACE transition.error")
+
+    assert.equal(result.ok, false,
+      "Invalid transition input must remain a failed result.")
+    assert.match(result.errors[0].message, /market symbol/,
+      "The original transition validation error must be preserved.")
+    assert.equal(errorTrace.error.name, "TypeError",
+      "The trace must identify the validation error type.")
+    assert.match(errorTrace.error.message, /market symbol/,
+      "The trace must expose the validation failure reason.")
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.DEBUG_LPR_SELL_ORDER
+    } else {
+      process.env.DEBUG_LPR_SELL_ORDER = previousFlag
+    }
+  }
 })

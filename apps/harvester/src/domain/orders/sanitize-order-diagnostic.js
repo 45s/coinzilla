@@ -1,0 +1,315 @@
+const MAX_TEXT_LENGTH = 128
+const MAX_ITEMS = 10
+
+const DECIMAL_FIELDS = new Set([
+  "price", "quantity", "executedQuantity", "executedQuoteQuantity", "marketPrice",
+  "targetPrice", "currentPrice", "minPrice", "expectedQuote", "expectedProfit",
+  "profit", "profitPercent", "spent", "quoteNetCashFlow", "averageBuyPrice",
+  "recoveryQuantity", "configuredLegacyQuantity", "legacyRemainingQuantity",
+  "verifiedUnreservedLegacyQuantity", "recoveryCostBasis", "legacyAverageCost",
+  "thirdAssetFeeQuoteValue", "cumulativeNetSellProceeds", "pendingBuyCommitment",
+  "minProfit", "gridStep", "priceStep", "minQty", "minNotional", "tickSize", "stepSize",
+  "plannedPrice", "commission", "commissionQuoteValue", "feeQuantity", "feeQuoteValue",
+])
+
+const ENUM_FIELDS = new Set([
+  "reason", "reasonCode", "code", "name", "outcome", "status", "side", "purpose",
+  "type", "stage", "decision", "kind",
+])
+
+const SCALAR_FIELDS = new Set([
+  "message", "stage", "symbol", "marketId", "side", "status", "type", "purpose",
+  "price", "quantity", "executedQuantity", "executedQuoteQuantity", "clientOrderId",
+  "brokerOrderId", "orderId", "strategyId", "positionId", "cycleId", "outcome",
+  "reason", "reasonCode", "code", "name", "ok", "durable", "submitted", "deferred",
+  "submittedOrders", "submittedOrdersCount", "durableIntentAttempted",
+  "durableIntentCommitted", "registrationAttempted", "portfolioReaderAvailable",
+  "canonicalPortfolioReaderAvailable", "portfolioStateShared", "marketPrice",
+  "marketPaused", "reconciliationComplete", "strategyStopped", "buyAdmissionBlocked",
+  "sellAdmissionBlocked", "recoveryMode", "terminalOrder", "waitingForTerminalState",
+  "portfolioPositionCount", "canonicalPortfolioPositionCount", "activeOrderCount",
+  "marketMetadataAvailable", "authorized", "allowed", "reservationStatus",
+  "currentStatus", "newStatus", "priceSource", "submissionStatus", "targetPrice",
+  "currentPrice", "minPrice", "expectedQuote", "expectedProfit", "profit",
+  "profitPercent", "spent", "quoteNetCashFlow", "averageBuyPrice", "asset", "decision",
+  "registered", "activeSellCount", "failed", "allowTerminalPartialFill",
+  "accountSnapshotRefreshed", "hasAccountRefresh", "hasSellPlanner", "sellEligibility",
+  "acknowledgedClientOrderId", "hasBlockingActiveOrders",
+  "partiallyFilledRecoveryBuyCount", "cycleAccumulating", "strategyRunning",
+  "sellAdmissionOpen", "marketUnpaused", "recoveryInventoryPresent",
+  "submittedOrderCount", "retryable", "terminal", "partial", "unknownOutcome", "definitive",
+])
+
+const OBJECT_FIELDS = {
+  order: [
+    "clientOrderId", "brokerOrderId", "symbol", "marketId", "side", "status",
+    "type", "purpose", "price", "quantity", "executedQuantity", "executedQuoteQuantity",
+  ],
+  pendingOrder: [
+    "clientOrderId", "brokerOrderId", "symbol", "marketId", "side", "status",
+    "type", "purpose", "price", "quantity", "executedQuantity",
+  ],
+  ownership: [
+    "strategyId", "positionId", "cycleId", "purpose", "clientOrderId",
+    "brokerOrderId", "symbol", "marketId", "ownerId",
+  ],
+  action: [
+    "strategyId", "positionId", "cycleId", "symbol", "side", "purpose", "type",
+    "price", "plannedPrice", "quantity", "clientOrderId", "outcome", "reason", "code",
+  ],
+  ownedAction: [
+    "strategyId", "positionId", "cycleId", "symbol", "side", "purpose", "type",
+    "price", "quantity", "clientOrderId", "outcome", "reason", "code",
+  ],
+  decision: [
+    "outcome", "reason", "code", "side", "purpose", "symbol", "price",
+    "quantity", "targetPrice", "currentPrice",
+  ],
+  lifecycleDecision: [
+    "outcome", "reason", "code", "side", "purpose", "symbol", "price",
+    "quantity", "targetPrice", "currentPrice",
+  ],
+  sellPlan: [
+    "symbol", "side", "price", "quantity", "targetPrice", "minPrice",
+    "expectedQuote", "expectedProfit", "profit", "profitPercent", "reason",
+    "code", "outcome", "priceSource", "minProfit", "plannedPrice",
+  ],
+  planInput: [
+    "quantity", "spent", "quoteNetCashFlow", "averageBuyPrice", "currentPrice",
+    "targetPrice", "minPrice", "expectedQuote", "expectedProfit", "profit",
+    "profitPercent", "recoveryQuantity", "configuredLegacyQuantity",
+    "legacyRemainingQuantity", "verifiedUnreservedLegacyQuantity",
+    "recoveryCostBasis", "legacyAverageCost", "thirdAssetFeeQuoteValue",
+    "cumulativeNetSellProceeds", "pendingBuyCommitment",
+  ],
+  recoveryPosition: [
+    "positionId", "asset", "quantity", "spent", "quoteNetCashFlow", "averageBuyPrice",
+  ],
+  position: [
+    "positionId", "asset", "quantity", "spent", "quoteNetCashFlow", "averageBuyPrice",
+  ],
+  cycleState: [
+    "status", "positionId", "cycleId", "sellOrderClientOrderId",
+    "sellOrderBrokerOrderId", "profitabilityEligible",
+  ],
+  authorization: [
+    "allowed", "authorized", "reason", "code", "strategyId", "side", "purpose",
+  ],
+  error: ["name", "code"],
+  snapshot: [
+    "marketId", "cycleState", "recoveryPosition", "activeOrderCount",
+    "marketPaused", "reconciliationComplete", "strategyStopped",
+    "buyAdmissionBlocked", "sellAdmissionBlocked",
+  ],
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+}
+
+function isSafeToken(value) {
+  return typeof value === "string" && /^[A-Za-z0-9_.:-]{1,128}$/.test(value)
+}
+
+function isSafeDecimal(value) {
+  return value.length <= 64 && /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(value)
+}
+
+function isSafeTraceMessage(value) {
+  return /^LPR_ORDER_TRACE [A-Za-z0-9_.:-]{1,96}$/.test(value)
+}
+
+function isSafeSymbol(value) {
+  return /^[A-Z0-9]{1,32}$/.test(value)
+}
+
+function safeStringValue({ key, value }) {
+  if (key === "message") {
+    return isSafeTraceMessage(value) ? value : undefined
+  }
+  if (DECIMAL_FIELDS.has(key)) {
+    return isSafeDecimal(value) ? value : undefined
+  }
+  if (ENUM_FIELDS.has(key)) {
+    return isSafeToken(value) ? value : undefined
+  }
+  if (key === "symbol" || key === "asset") {
+    return isSafeSymbol(value) ? value : undefined
+  }
+  return isSafeToken(value) ? value : undefined
+}
+
+function safeScalar({ key, value }) {
+  if (value === null || typeof value === "boolean") {
+    return value
+  }
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : undefined
+  }
+  if (typeof value !== "string" || value.length > MAX_TEXT_LENGTH) {
+    return undefined
+  }
+  return safeStringValue({
+    key,
+    value,
+  })
+}
+
+function pickFields({ value, fields }) {
+  if (!isRecord(value)) {
+    return undefined
+  }
+  const result = {}
+  for (const field of fields) {
+    if (!Object.hasOwn(value, field)) {
+      continue
+    }
+    const safe = safeScalar({
+      key: field,
+      value: value[field],
+    })
+    if (safe !== undefined) {
+      result[field] = safe
+    }
+  }
+  return Object.keys(result).length > 0 ? result : undefined
+}
+
+function sanitizeErrors({ errors }) {
+  if (!Array.isArray(errors)) {
+    return undefined
+  }
+  return errors.slice(0, MAX_ITEMS)
+    .map((error) => pickFields({
+      value: error,
+      fields: OBJECT_FIELDS.error,
+    }))
+    .filter(Boolean)
+}
+
+function sanitizeResult({ result }) {
+  if (!isRecord(result)) {
+    return undefined
+  }
+  const sanitized = {}
+  if (typeof result.ok === "boolean") {
+    sanitized.ok = result.ok
+  }
+  const errors = sanitizeErrors({
+    errors: result.errors,
+  })
+  if (errors?.length) {
+    sanitized.errors = errors
+  }
+  const data = pickFields({
+    value: result.data,
+    fields: ["durable", "deferred", "submitted", "submittedOrderCount", "reason", "outcome", "status"],
+  })
+  if (data) {
+    sanitized.data = data
+  }
+  if (Array.isArray(result.data?.submittedOrders)) {
+    sanitized.submittedOrdersCount = result.data.submittedOrders.length
+  }
+  return sanitized
+}
+
+function sanitizeErrorCodes({ value }) {
+  if (!Array.isArray(value)) {
+    return undefined
+  }
+  return value.slice(0, MAX_ITEMS).filter(isSafeToken)
+}
+
+function sanitizeActiveOrders({ orders }) {
+  if (!Array.isArray(orders)) {
+    return undefined
+  }
+  return {
+    activeOrders: orders.slice(0, MAX_ITEMS)
+      .map((order) => pickFields({
+        value: order,
+        fields: OBJECT_FIELDS.order,
+      }))
+      .filter(Boolean),
+    activeOrderCount: orders.length,
+  }
+}
+
+function sanitizeScalarEntry({ key, value }) {
+  const safe = safeScalar({
+    key,
+    value,
+  })
+  return safe === undefined ? [] : [[key, safe]]
+}
+
+function sanitizeObjectEntry({ key, value, fields }) {
+  const safe = pickFields({
+    value,
+    fields,
+  })
+  return safe ? [[key, safe]] : []
+}
+
+function sanitizeSpecialEntry({ key, value }) {
+  if (key === "result") {
+    const safe = sanitizeResult({ result: value })
+    return safe ? [[key, safe]] : []
+  }
+  if (key === "errors") {
+    const safe = sanitizeErrors({
+      errors: value,
+    })
+    return safe?.length ? [[key, safe]] : []
+  }
+  if (key === "errorCodes") {
+    const safe = sanitizeErrorCodes({ value })
+    return safe ? [[key, safe]] : []
+  }
+  if (key === "activeOrders") {
+    const safe = sanitizeActiveOrders({ orders: value })
+    return safe ? Object.entries(safe) : []
+  }
+  return []
+}
+
+function sanitizeEntry({ key, value }) {
+  if (SCALAR_FIELDS.has(key)) {
+    return sanitizeScalarEntry({
+      key,
+      value,
+    })
+  }
+  const fields = OBJECT_FIELDS[key]
+  if (fields) {
+    return sanitizeObjectEntry({
+      key,
+      value,
+      fields,
+    })
+  }
+  return sanitizeSpecialEntry({
+    key,
+    value,
+  })
+}
+
+/**
+ * Return a bounded, allowlisted diagnostic record without retaining arbitrary
+ * order, ownership, result, or broker objects.
+ *
+ * @param {object} record - Candidate structured diagnostic record.
+ * @returns {object} Safe structured diagnostic fields.
+ */
+export function sanitizeOrderDiagnosticRecord(record = {}) {
+  if (!isRecord(record)) {
+    return {}
+  }
+  return Object.fromEntries(
+    Object.entries(record).flatMap(([key, value]) => sanitizeEntry({
+      key,
+      value,
+    })),
+  )
+}

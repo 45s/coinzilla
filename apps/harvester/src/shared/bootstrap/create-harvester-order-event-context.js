@@ -32,6 +32,7 @@ export function createHarvesterOrderEventContext({ context, createOwnedOrderMana
     broker: dependencies.broker,
     eventPublisher: dependencies.eventPublisher,
     logger: dependencies.logger,
+    debugLprSellOrder: dependencies.debugLprSellOrder === true,
     pairs: context.pairs,
     strategyOrderEventAdapters: strategyAdapters.byStrategyId,
     defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
