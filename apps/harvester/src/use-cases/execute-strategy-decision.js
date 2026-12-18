@@ -824,6 +824,7 @@ function createHandledLprFilterRejectionResult({
       rejected: true,
       reasonCode: "DEFINITE_EXCHANGE_FILTER_REJECTED",
       errorMessage: definiteFilterRejection.message,
+      clientOrderId: pendingOrder.clientOrderId,
     },
   })
 }
