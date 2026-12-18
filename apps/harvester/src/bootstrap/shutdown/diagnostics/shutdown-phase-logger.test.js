@@ -215,9 +215,18 @@ test("isolates failures from every shutdown diagnostic transport", () => {
     shutdownCorrelationId: "shutdown-transport-failure-session",
   })
 
-  assert.doesNotThrow(() => phaseLogger({ phase: "RUNTIME_STOP", status: "STARTED" }))
-  assert.doesNotThrow(() => phaseLogger({ phase: "RUNTIME_STOP", status: "PENDING" }))
-  assert.doesNotThrow(() => phaseLogger({ phase: "RUNTIME_STOP", status: "FAILED" }))
+  assert.doesNotThrow(() => phaseLogger({
+    phase: "RUNTIME_STOP",
+    status: "STARTED",
+  }))
+  assert.doesNotThrow(() => phaseLogger({
+    phase: "RUNTIME_STOP",
+    status: "PENDING",
+  }))
+  assert.doesNotThrow(() => phaseLogger({
+    phase: "RUNTIME_STOP",
+    status: "FAILED",
+  }))
 })
 
 test("does not let a failed lifecycle ERROR transport replace the original shutdown outcome", () => {
