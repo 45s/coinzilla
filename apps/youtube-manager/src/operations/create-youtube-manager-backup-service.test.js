@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises"
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
@@ -124,7 +124,6 @@ test("requires the retained key version to decrypt a backup and rejects malforme
     )
 
     const malformed = join(backupDirectory, "youtube-manager-malformed.sqlite.enc")
-    const { writeFile } = await import("node:fs/promises")
     await writeFile(malformed, JSON.stringify({ format: "wrong", version: 1 }), { mode: 0o600 })
     await assert.rejects(
       service.restore({
