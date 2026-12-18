@@ -450,6 +450,7 @@ function validateSubmitterOptions({
   onDurableSubmissionIntent,
   onDurableSubmissionOutcome,
   onUnresolvedSubmission,
+  onOrderValidationFailure,
   canSubmit,
   onSellReserved,
   createClientOrderId,
@@ -467,6 +468,7 @@ function validateSubmitterOptions({
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
     onUnresolvedSubmission,
+    onOrderValidationFailure,
     canSubmit,
   })) {
     if (typeof callback !== "function") {
@@ -771,6 +773,7 @@ export function createLegacyPositionReducerOrderSubmitter({
     onDurableSubmissionIntent,
     onDurableSubmissionOutcome,
     onUnresolvedSubmission,
+    onOrderValidationFailure,
     canSubmit,
     onSellReserved,
     createClientOrderId,
