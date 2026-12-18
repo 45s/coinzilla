@@ -741,7 +741,9 @@ function sendUseCaseError({ request, response, error, allowedOrigins }) {
     response,
     statusCode,
     code,
-    message: SAFE_USE_CASE_MESSAGES[code] ?? "The request could not be completed.",
+    message: Object.hasOwn(SAFE_USE_CASE_MESSAGES, code)
+      ? SAFE_USE_CASE_MESSAGES[code]
+      : "The request could not be completed.",
     headers: corsHeaders(request.headers.origin, allowedOrigins),
   })
 }
