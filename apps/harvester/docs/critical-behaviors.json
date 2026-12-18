@@ -307,6 +307,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
           "name": "retains the LPR SELL reservation and latches STOP when definite-rejection cleanup cannot match its exact identity",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
+          "name": "retains the LPR SELL reservation and latches STOP when definite-rejection cycle state does not match",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
