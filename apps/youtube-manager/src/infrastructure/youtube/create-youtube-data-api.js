@@ -15,11 +15,11 @@ function mapGoogleError(payload, status) {
   const reasons = Array.isArray(payload?.error?.errors)
     ? payload.error.errors.map((item) => item?.reason).filter((value) => typeof value === "string")
     : []
-  if (reasons.some((reason) => ["quotaExceeded", "dailyLimitExceeded"].includes(reason))) return "quota_exceeded"
+  if (reasons.some((reason) => ["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"].includes(reason)) || status === 429) return "quota_exceeded"
   if (reasons.some((reason) => ["commentsDisabled", "disabledComments"].includes(reason))) return "comments_disabled"
-  if (status === 401 || reasons.includes("authError")) return "reauthorization_required"
+  if (status === 401 || reasons.some((reason) => ["authError", "insufficientPermissions"].includes(reason))) return "reauthorization_required"
   if (status === 403) return "youtube_forbidden"
-  if (status === 400) return "youtube_request_rejected"
+  if (status === 400 || reasons.some((reason) => ["commentTextTooLong", "invalidComment", "videoNotFound"].includes(reason))) return "youtube_request_rejected"
   return "youtube_outcome_unknown"
 }
 
