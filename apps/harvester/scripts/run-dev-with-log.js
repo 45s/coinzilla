@@ -171,10 +171,10 @@ if (cliArguments.length === 1 && cliArguments[0] === "--version") {
       ...fields,
     })
     try {
-      process.stderr.write(`${record}\\n`)
+      process.stderr.write(`${record}\n`)
       for (const stream of logStreams) {
         if (!stream.destroyed && !stream.writableEnded) {
-          stream.write(`${record}\\n`)
+          stream.write(`${record}\n`)
         }
       }
     } catch {
