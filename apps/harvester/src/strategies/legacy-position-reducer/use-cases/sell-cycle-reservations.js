@@ -422,11 +422,21 @@ function hasRejectedSellAcknowledgementIdentity({ order, reservation, cycleState
 function isUnacknowledgedPendingSell({ order, reservation, cycleState }) {
   return order?.side === "SELL" &&
     order.status === "PENDING" &&
-    !hasRejectedSellAcknowledgementIdentity({ order, reservation, cycleState })
+    !hasRejectedSellAcknowledgementIdentity({
+      order,
+      reservation,
+      cycleState,
+    })
 }
 
 function assertRejectedSellWasNeverAcknowledged({ order, reservation, cycleState }) {
-  if (isUnacknowledgedPendingSell({ order, reservation, cycleState })) return
+  if (isUnacknowledgedPendingSell({
+    order,
+    reservation,
+    cycleState,
+  })) {
+    return
+  }
   throw new LegacyPositionReducerAccountingError({
     message: "Legacy Position Reducer definite SELL rejection cannot release an acknowledged or non-pending SELL order",
     code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
