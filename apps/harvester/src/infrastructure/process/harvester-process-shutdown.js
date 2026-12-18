@@ -219,24 +219,31 @@ async function runShutdownStep({
   setTimeoutFn,
   clearTimeoutFn,
   logger,
+  fallbackDiagnostics,
 }) {
   const startedAt = Date.now()
-  logShutdownDebug({ logger,
+  emitShutdownStepDiagnostic({
+    logger,
+    fallbackDiagnostics,
     shutdownCorrelationId,
     diagnosticEvent: "STEP_STARTED",
-      phase,
+    phase,
     status: "STARTED",
-      startedAt,
-      timeoutMs })
+    startedAt,
+    timeoutMs,
+  })
   const existing = state.get(key)
   if (existing?.status === "completed") {
-    logShutdownDebug({ logger,
+    emitShutdownStepDiagnostic({
+      logger,
+      fallbackDiagnostics,
       shutdownCorrelationId,
       diagnosticEvent: "STEP_ALREADY_COMPLETED",
-        phase,
+      phase,
       status: "COMPLETED",
-        startedAt,
-        timeoutMs })
+      startedAt,
+      timeoutMs,
+    })
     return {
       ok: true,
       value: existing.value,
@@ -257,15 +264,18 @@ async function runShutdownStep({
     clearTimeoutFn,
   })
   if (outcome.status === "timed_out") {
-    logShutdownDebug({ logger,
+    emitShutdownStepDiagnostic({
+      logger,
+      fallbackDiagnostics,
       shutdownCorrelationId,
       diagnosticEvent: "STEP_TIMED_OUT",
-        phase,
+      phase,
       status: "TIMED_OUT",
-        startedAt,
-        timeoutMs,
+      startedAt,
+      timeoutMs,
       pendingOperation: true,
-      error: outcome.error })
+      error: outcome.error,
+    })
     trackedPromise.then((settlement) => emitShutdownStepDiagnostic({
       logger,
       fallbackDiagnostics,
@@ -278,33 +288,44 @@ async function runShutdownStep({
       pendingOperation: false,
       error: settlement.error,
     }))
-    return { ok: false,
-      error: outcome.error }
+    return {
+      ok: false,
+      error: outcome.error,
+    }
   }
   if (outcome.status === "failed") {
-    logShutdownDebug({ logger,
+    emitShutdownStepDiagnostic({
+      logger,
+      fallbackDiagnostics,
       shutdownCorrelationId,
       diagnosticEvent: "STEP_FAILED",
-        phase,
+      phase,
       status: "FAILED",
-        startedAt,
-        timeoutMs,
-      error: outcome.error })
-    return { ok: false,
-      error: outcome.error }
+      startedAt,
+      timeoutMs,
+      error: outcome.error,
+    })
+    return {
+      ok: false,
+      error: outcome.error,
+    }
   }
-  logShutdownDebug({ logger,
+  emitShutdownStepDiagnostic({
+    logger,
+    fallbackDiagnostics,
     shutdownCorrelationId,
     diagnosticEvent: "STEP_COMPLETED",
-      phase,
+    phase,
     status: "COMPLETED",
-      startedAt,
-      timeoutMs })
+    startedAt,
+    timeoutMs,
+  })
   return {
     ok: true,
     value: outcome.value,
   }
 }
+
 function logShutdownFailure({ logger,
   phase,
   error } = {}) {
@@ -647,6 +668,7 @@ async function runRequiredShutdownStep({
     setTimeoutFn,
     clearTimeoutFn,
     logger,
+    fallbackDiagnostics,
   })
   if (!result.ok) {
     process.exitCode = 1
