@@ -155,7 +155,7 @@ test("prepares the LPR safety store when process-restart recovery is disabled", 
   const actual = await prepareProcessOperationalStateStore({
     appConfig: {
       ...config({ recoverySeller: true }),
-      components: { recovery: { enabled: false } },
+      components: { recoveryOperationStore: { enabled: false } },
     },
     env: {},
     runtimeSessionId: "process-recovery-disabled-lpr-enabled",
@@ -175,7 +175,7 @@ test("does not create the Operational State Store when restart recovery and LPR 
   const actual = await prepareProcessOperationalStateStore({
     appConfig: {
       ...config({ recoverySeller: false }),
-      components: { recovery: { enabled: false } },
+      components: { recoveryOperationStore: { enabled: false } },
     },
     runtimeSessionId: "no-recovery-dependencies",
     createOperationalStateStore: () => { calls += 1; return store() },
@@ -550,7 +550,7 @@ test("fails closed without verification when an existing partial ledger cannot b
 test("skips operational-state access when process recovery and RS are disabled", async () => {
   let calls = 0
   const appConfig = config({ recoverySeller: false })
-  appConfig.components = { recovery: { enabled: false } }
+  appConfig.components = { recoveryOperationStore: { enabled: false } }
 
   const result = await prepareProcessOperationalStateStore({
     appConfig,
