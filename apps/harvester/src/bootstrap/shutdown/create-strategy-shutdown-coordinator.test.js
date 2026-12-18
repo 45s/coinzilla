@@ -595,3 +595,57 @@ test("records late settlement after a strategy participant safety deadline", asy
     status }) =>
     diagnosticEvent === "PARTICIPANT_PENDING_OPERATION_SETTLED" && status === "SETTLED"))
 })
+
+
+test("bounds strategy safety snapshots before writing correlated DEBUG diagnostics", async () => {
+  const records = []
+  const longDiagnosticText = "x".repeat(600)
+  const markets = Array.from({ length: 52 }, (_, index) => ({
+    symbol: `MARKET${index}USDT`,
+    status: "BLOCKED",
+    blockers: Array.from({ length: 12 }, () => longDiagnosticText),
+    pendingOrders: Array.from({ length: 12 }, () => ({
+      clientOrderId: longDiagnosticText,
+      brokerOrderId: longDiagnosticText,
+      side: "SELL",
+      status: "OPEN",
+      remainingQuantity: longDiagnosticText,
+    })),
+    nestedError: {
+      name: "Error",
+      code: longDiagnosticText,
+      message: longDiagnosticText,
+    },
+  }))
+  const coordinator = createStrategyShutdownCoordinator({
+    shutdownCorrelationId: "bounded-shutdown-diagnostics",
+    logger: { debug: (record) => records.push(record) },
+    participants: [{
+      strategyId: "CONSERVATIVE",
+      beginShutdown() {},
+      waitUntilSafe: async () => ({ ok: true }),
+      isSafeToShutdown: () => true,
+      getSafetySnapshot: () => ({
+        status: "BLOCKED",
+        revision: 7,
+        markets,
+      }),
+    }],
+  })
+
+  await coordinator.waitUntilSafe()
+
+  const completedRecord = records.find(({ diagnosticEvent }) =>
+    diagnosticEvent === "PARTICIPANT_WAIT_COMPLETED")
+  const snapshot = completedRecord.safetySnapshot
+  assert.equal(snapshot.marketCount, 52, "The diagnostic must preserve the total market count.")
+  assert.equal(snapshot.markets.length, 50, "The diagnostic must cap the number of serialized markets.")
+  assert.equal(snapshot.marketsTruncated, true, "The diagnostic must identify omitted markets.")
+  assert.equal(snapshot.markets[0].blockers.length, 10, "The diagnostic must cap blockers per market.")
+  assert.equal(snapshot.markets[0].blockersTruncated, true, "The diagnostic must identify omitted blockers.")
+  assert.equal(snapshot.markets[0].pendingOrders.length, 10, "The diagnostic must cap pending orders per market.")
+  assert.equal(snapshot.markets[0].pendingOrdersTruncated, true, "The diagnostic must identify omitted pending orders.")
+  assert.equal(snapshot.markets[0].blockers[0].length, 240, "Diagnostic blocker text must be bounded.")
+  assert.equal(snapshot.markets[0].pendingOrders[0].clientOrderId.length, 100, "Diagnostic order identifiers must be bounded.")
+  assert.equal(snapshot.markets[0].nestedError.message.length, 240, "Nested diagnostic error messages must be bounded.")
+})
