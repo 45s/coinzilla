@@ -208,7 +208,10 @@ test("marks the assigned account for reauthorization after an authorization fail
 test("returns an existing idempotent submission without calling Google or YouTube again", async () => {
   const existing = {
     created: false,
-    submission: { id: "existing", status: "unknown" },
+    submission: {
+      id: "existing",
+      status: "unknown",
+    },
   }
   const { calls, useCases } = createFakes({ started: existing })
   const result = await useCases.confirmAndSubmit({
