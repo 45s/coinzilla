@@ -119,6 +119,30 @@ test("non-interactive SIGTERM still forwards termination to child processes", ()
   )
 })
 
+
+test("incomplete child shutdown failure overrides the parent SIGTERM exit status", () => {
+  const child = createChildProcessStub()
+  const children = new Map([["server", child]])
+  const processRef = { exitCode: undefined }
+  const supervisor = createAppProcessSupervisor({
+    children,
+    processRef,
+  })
+
+  supervisor.handleSignal("SIGTERM")
+  children.delete("server")
+  supervisor.handleChildExit({
+    code: 1,
+    signal: null,
+  })
+
+  assert.equal(
+    processRef.exitCode,
+    1,
+    "A child that reports incomplete shutdown must propagate its failure instead of hiding it behind the parent's SIGTERM status.",
+  )
+})
+
 test("child startup or runtime failure still terminates remaining sibling processes", () => {
   const serverChild = createChildProcessStub()
   const clientChild = createChildProcessStub()
