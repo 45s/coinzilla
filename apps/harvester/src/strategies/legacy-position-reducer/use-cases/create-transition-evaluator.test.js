@@ -425,11 +425,11 @@ test("emits visible LPR SELL decision and authorization warnings when tracing is
       pairConfig: { minProfit: "0" },
     })
 
-    assert.equal(result.ok, true)
-    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE sell_decision.input"))
-    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE sell_decision.output"))
-    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE authorization.input"))
-    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE submission.invoke"))
+    assert.equal(result.ok, true, "An eligible SELL should still submit when tracing is enabled.")
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE sell_decision.input"), "The trace should record SELL policy inputs.")
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE sell_decision.output"), "The trace should record the SELL policy result.")
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE authorization.input"), "The trace should record the authorization request.")
+    assert.ok(warnings.some((event) => event.message === "LPR_ORDER_TRACE submission.invoke"), "The trace should record the submission boundary.")
   } finally {
     if (previousFlag === undefined) {
       delete process.env.DEBUG_LPR_SELL_ORDER
@@ -456,8 +456,8 @@ test("does not emit LPR warning traces when tracing is disabled", async () => {
       pairConfig: { minProfit: "0" },
     })
 
-    assert.equal(result.ok, true)
-    assert.equal(warnings.length, 0)
+    assert.equal(result.ok, true, "Disabling diagnostics must not change a successful SELL submission.")
+    assert.equal(warnings.length, 0, "Disabled LPR tracing must emit no warning records.")
   } finally {
     if (previousFlag === undefined) {
       delete process.env.DEBUG_LPR_SELL_ORDER
@@ -477,8 +477,8 @@ async function assertTransitionRejected({ input, state = snapshot }) {
     },
   })
   const result = await evaluate(input)
-  assert.equal(result.ok, false)
-  assert.equal(submitted, false)
+  assert.equal(result.ok, false, "Invalid transition input must return a failure result.")
+  assert.equal(submitted, false, "Invalid transition input must not submit an order.")
 }
 
 test("rejects invalid transition input facts before submitting orders", async () => {
@@ -561,7 +561,7 @@ test("fails closed when recovery inventory or normalized SELL price filters are 
     marketMetadata,
     pairConfig: { minProfit: "0" },
   })
-  assert.equal(invalidInventoryResult.ok, false)
+  assert.equal(invalidInventoryResult.ok, false, "Malformed recovery inventory must fail closed.")
 
   const invalidFilterMetadata = {
     ...marketMetadata,
@@ -574,7 +574,7 @@ test("fails closed when recovery inventory or normalized SELL price filters are 
     marketMetadata: invalidFilterMetadata,
     pairConfig: { minProfit: "0" },
   })
-  assert.equal(invalidFilterResult.ok, false)
+  assert.equal(invalidFilterResult.ok, false, "Unsupported SELL price filters must fail closed.")
 
   const missingRulesResult = await createEvaluator()({
     symbol: marketPrice.symbol,
@@ -585,7 +585,7 @@ test("fails closed when recovery inventory or normalized SELL price filters are 
     },
     pairConfig: { minProfit: "0" },
   })
-  assert.equal(missingRulesResult.ok, false)
+  assert.equal(missingRulesResult.ok, false, "Missing market trading rules must fail closed.")
 
   const zeroTickResult = await createEvaluator()({
     symbol: marketPrice.symbol,
@@ -602,7 +602,7 @@ test("fails closed when recovery inventory or normalized SELL price filters are 
     },
     pairConfig: { minProfit: "0" },
   })
-  assert.equal(zeroTickResult.ok, false)
+  assert.equal(zeroTickResult.ok, false, "A zero price increment must fail closed.")
 })
 
 test("does not submit when authorization denies or returns an invalid result", async () => {
@@ -633,12 +633,12 @@ test("does not submit when authorization denies or returns an invalid result", a
       marketMetadata,
       pairConfig: { minProfit: "0" },
     })
-    assert.equal(submitCalls, 0)
+    assert.equal(submitCalls, 0, "Denied or malformed authorization must never invoke the submitter.")
     if (authorization.ok === true) {
-      assert.equal(result.data.allowed, false)
+      assert.equal(result.data.allowed, false, "A denied authorization result must be returned unchanged.")
     } else {
-      assert.equal(result.ok, false)
-      assert.match(result.errors[0].message, /authorization returned an invalid result/)
+      assert.equal(result.ok, false, "An invalid authorization result must become a failure.")
+      assert.match(result.errors[0].message, /authorization returned an invalid result/, "Invalid authorization must expose its contract error.")
     }
   }
 })
@@ -663,8 +663,8 @@ test("reports incomplete policy actions and failed snapshot reads without placin
     marketMetadata,
     pairConfig: { minProfit: "0" },
   })
-  assert.equal(invalidSellResult.ok, false)
-  assert.match(invalidSellResult.errors[0].message, /incomplete order intent/)
+  assert.equal(invalidSellResult.ok, false, "An incomplete SELL intent must fail validation.")
+  assert.match(invalidSellResult.errors[0].message, /incomplete order intent/, "The failure must identify the incomplete SELL intent.")
 
   const invalidBuyAction = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => ({
@@ -685,8 +685,8 @@ test("reports incomplete policy actions and failed snapshot reads without placin
     marketMetadata,
     pairConfig: { minProfit: "0" },
   })
-  assert.equal(invalidBuyResult.ok, false)
-  assert.match(invalidBuyResult.errors[0].message, /incomplete order action/)
+  assert.equal(invalidBuyResult.ok, false, "An incomplete BUY action must fail validation.")
+  assert.match(invalidBuyResult.errors[0].message, /incomplete order action/, "The failure must identify the incomplete BUY action.")
 
   const failedSnapshot = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => {
@@ -702,8 +702,8 @@ test("reports incomplete policy actions and failed snapshot reads without placin
     marketMetadata,
     pairConfig: { minProfit: "0" },
   })
-  assert.equal(failedSnapshotResult.ok, false)
-  assert.match(failedSnapshotResult.errors[0].message, /snapshot read failed/)
+  assert.equal(failedSnapshotResult.ok, false, "A failed snapshot read must return a failure result.")
+  assert.match(failedSnapshotResult.errors[0].message, /snapshot read failed/, "The original snapshot error must be preserved.")
 })
 
 test("traces a blocked SELL decision and preserves the policy result", async () => {
@@ -791,12 +791,18 @@ test("keeps enabled LPR traces bounded instead of logging full snapshots and cal
       logger: { warn: (event) => warnings.push(event) },
       authorizeAction: async () => ({
         ok: true,
-        data: { allowed: true, privateDiagnosticSentinel },
+        data: {
+          allowed: true,
+          privateDiagnosticSentinel,
+        },
       }),
       evaluateSellDecision: () => createSellDecision(),
       submitOrder: async () => ({
         ok: true,
-        data: { submitted: true, privateDiagnosticSentinel },
+        data: {
+          submitted: true,
+          privateDiagnosticSentinel,
+        },
       }),
     })
     const result = await evaluate({
