@@ -128,25 +128,25 @@ describe('YouTubeManagerComponent', () => {
   });
 
   it('preserves Google OAuth callback failures after loading authenticated data', async () => {
-      fixture.destroy();
-      platform.readOAuthCallbackResult.mockReturnValue('authorization_failed');
-      fixture = TestBed.createComponent(YouTubeManagerComponent);
-      fixture.detectChanges();
-      await vi.waitFor(() => expect(fixture.componentInstance.pairingState()).toBe('authenticated'));
-      expect(fixture.componentInstance.errorMessage()).toContain('Google authorization was not completed');
-    });
+    fixture.destroy();
+    platform.readOAuthCallbackResult.mockReturnValue('authorization_failed');
+    fixture = TestBed.createComponent(YouTubeManagerComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(fixture.componentInstance.pairingState()).toBe('authenticated'));
+    expect(fixture.componentInstance.errorMessage()).toContain('Google authorization was not completed');
+  });
 
-    it('displays the safe error message returned by the local service', async () => {
-      api.listAccounts.mockRejectedValue(new HttpErrorResponse({
-        status: 503,
+  it('displays the safe error message returned by the local service', async () => {
+    api.listAccounts.mockRejectedValue(new HttpErrorResponse({
+      status: 503,
+      error: {
         error: {
-          error: {
-            code: 'OAUTH_UNAVAILABLE',
-            message: 'Google authorization is temporarily unavailable.',
-          },
+          code: 'OAUTH_UNAVAILABLE',
+          message: 'Google authorization is temporarily unavailable.',
         },
-      }));
-      await fixture.componentInstance.refreshData();
-      expect(fixture.componentInstance.errorMessage()).toBe('Google authorization is temporarily unavailable.');
-    });
+      },
+    }));
+    await fixture.componentInstance.refreshData();
+    expect(fixture.componentInstance.errorMessage()).toBe('Google authorization is temporarily unavailable.');
+  });
 });
