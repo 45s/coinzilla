@@ -1,4 +1,15 @@
 import { BitunixFuturesBroker, BitunixFuturesConfig } from "@coinzilla/brokers"
+import { SystemCustomError } from "@coinzilla/utils"
+
+class BitunixFuturesTradingConsoleOperationError extends SystemCustomError {
+  constructor({ operation, cause } = {}) {
+    super(`Bitunix Futures ${operation} did not complete successfully`, {
+      code: "HARVESTER_BITUNIX_FUTURES_CONSOLE_OPERATION_FAILED",
+      ...(cause === undefined ? {} : { cause }),
+      context: { operation },
+    })
+  }
+}
 
 const SYMBOL = "XAGUSDT"
 const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED"])
@@ -32,7 +43,10 @@ function sanitizeResult(result) {
 
 function resultError({ result, operation }) {
   return result?.errors?.[0]
-    ?? new Error(`Bitunix Futures ${operation} did not complete successfully`)
+    ?? new BitunixFuturesTradingConsoleOperationError({
+      operation,
+      cause: result?.error,
+    })
 }
 
 function createUnavailable(reason) {
