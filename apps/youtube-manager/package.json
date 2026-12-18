@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@coinzilla/db": "workspace:*",
-    "@coinzilla/utils": "workspace:*"
+    "@coinzilla/utils": "workspace:*",
+    "@coinzilla/google-services": "workspace:*"
   }
 }
