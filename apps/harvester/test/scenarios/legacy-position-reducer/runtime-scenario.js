@@ -1592,6 +1592,24 @@ function createRuntimeScenarioSubmissionOutcomeBusinessFacts({
   }
 }
 
+function createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }) {
+  const recovery = output.submissionRecovery
+  const retrySell = output.submittedOrders.find(({ side }) => side === "SELL")
+  return {
+    initialSubmissionRejected: recovery?.initialSubmissionRejected,
+    initialRejectionHandled: recovery?.initialRejectionHandled,
+    initialRejectionReasonCode: recovery?.initialRejectionReasonCode,
+    reservationReleasedAfterRejection: recovery?.reservationReleasedAfterRejection,
+    retryUsedNewClientOrderId: recovery?.retryUsedNewClientOrderId,
+    retrySubmitted: recovery?.retrySubmitted,
+    retrySellPrice: retrySell?.price,
+    retrySellQuantity: retrySell?.quantity,
+    retryMarketPrice: recovery?.retryMarketPrice,
+    filterRefreshCount: output.filterRefreshCalls.length,
+    filterRefreshSymbols: output.filterRefreshCalls.map(({ symbol }) => symbol),
+  }
+}
+
 function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
   const hasSubmissionIntent = output.simulationFacts.some((fact) =>
     fact.factType === "ORDER_SUBMISSION_INTENT")
@@ -1619,17 +1637,7 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     stopFactAppended: output.stopFactAppended,
     buyAdmissionBlocked: output.terminalSell?.buyAdmissionBlocked ?? output.buyAdmissionBlocked,
     sellAdmissionBlocked: output.terminalSell?.sellAdmissionBlocked ?? output.sellAdmissionBlocked,
-    initialSubmissionRejected: output.submissionRecovery?.initialSubmissionRejected,
-    initialRejectionHandled: output.submissionRecovery?.initialRejectionHandled,
-    initialRejectionReasonCode: output.submissionRecovery?.initialRejectionReasonCode,
-    reservationReleasedAfterRejection: output.submissionRecovery?.reservationReleasedAfterRejection,
-    retryUsedNewClientOrderId: output.submissionRecovery?.retryUsedNewClientOrderId,
-    retrySubmitted: output.submissionRecovery?.retrySubmitted,
-    retrySellPrice: output.submittedOrders.find(({ side }) => side === "SELL")?.price,
-    retrySellQuantity: output.submittedOrders.find(({ side }) => side === "SELL")?.quantity,
-    retryMarketPrice: output.submissionRecovery?.retryMarketPrice,
-    filterRefreshCount: output.filterRefreshCalls.length,
-    filterRefreshSymbols: output.filterRefreshCalls.map(({ symbol }) => symbol),
+    ...createRuntimeScenarioDefiniteRejectionBusinessFacts({ output }),
   }
 }
 
