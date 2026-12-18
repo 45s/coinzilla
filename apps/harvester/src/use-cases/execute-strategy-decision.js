@@ -7,12 +7,12 @@ import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/or
 import { validateOrderAgainstTradingRules } from "../domain/orders/validate-order-against-trading-rules.js"
 
 function traceLprOrder({ context, stage, ...details } = {}) {
-  if (process.env.DEBUG_LPR_SELL_ORDER === "enabled" &&
+  if (context.dependencies?.debugLprSellOrder === true &&
       details.ownership?.strategyId === "legacy-position-reducer") {
-    context.logger?.warn?.({
+    context.logger?.warn?.(sanitizeOrderDiagnosticRecord({
       message: `LPR_ORDER_TRACE broker.${stage}`,
       ...details,
-    })
+    }))
   }
 }
 
@@ -1107,14 +1107,14 @@ function traceStrategyDecisionExecutionError({
       marketMetadata,
       error,
     }) {
-  if (process.env.DEBUG_LPR_SELL_ORDER !== "enabled") {
+  if (context.dependencies?.debugLprSellOrder !== true) {
     return
   }
   const lprAction = findLegacyPositionReducerSellAction({ decision })
   if (!lprAction) {
     return
   }
-  context.logger?.warn?.({
+  context.logger?.warn?.(sanitizeOrderDiagnosticRecord({
     message: "LPR_ORDER_TRACE broker.decision_execution.error",
     symbol: marketMetadata?.market?.symbol,
     action: lprAction,
@@ -1122,7 +1122,7 @@ function traceStrategyDecisionExecutionError({
       name: error?.name,
       code: error?.code,
     },
-  })
+  }))
 }
 
 async function executeStrategyDecision({ context, decision, marketMetadata } = {}) {
