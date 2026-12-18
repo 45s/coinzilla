@@ -219,83 +219,103 @@ function createOrderActionDiagnostic({ action } = {}) {
     return null
   }
   return {
-    strategyId: action.strategyId ?? null,
-    side: action.side ?? null,
-    purpose: action.purpose ?? null,
-    symbol: action.market?.symbol ?? action.symbol ?? null,
-    type: action.type ?? null,
-    quantity: action.quantity ?? null,
-    price: action.price ?? null,
-    plannedPrice: action.plan?.price ?? null,
-    positionId: action.positionId ?? null,
-    cycleId: action.cycleId ?? null,
+    strategyId: action.strategyId,
+    side: action.side,
+    purpose: action.purpose,
+    type: action.type,
+    quantity: action.quantity,
+    price: action.price,
+    plannedPrice: action.plan?.price,
+    positionId: action.positionId,
+    cycleId: action.cycleId,
+  }
+}
+
+function createOrderIntentDiagnostic({ orderIntent } = {}) {
+  if (!orderIntent) {
+    return null
+  }
+  return {
+    side: orderIntent.side,
+    type: orderIntent.type,
+    quantity: orderIntent.quantity,
+    plannedPrice: orderIntent.plan?.price,
   }
 }
 
 function createPolicyDecisionDiagnostic({ decision } = {}) {
-  const policyDecision = decision?.decision ?? decision
-  const orderIntent = decision?.orderIntent
+  const policyDecision = decision?.decision ?? decision ?? {}
+  const orderIntent = createOrderIntentDiagnostic({ orderIntent: decision?.orderIntent })
+  const action = createOrderActionDiagnostic({ action: decision?.action })
   return {
-    outcome: policyDecision?.outcome ?? null,
-    reasonCode: policyDecision?.reasonCode ?? null,
-    explanation: policyDecision?.explanation ?? null,
-    ...(orderIntent ? {
-      orderIntent: {
-        side: orderIntent.side ?? null,
-        type: orderIntent.type ?? null,
-        quantity: orderIntent.quantity ?? null,
-        plannedPrice: orderIntent.plan?.price ?? null,
-      },
-    } : {}),
-    ...(decision?.action ? {
-      action: createOrderActionDiagnostic({ action: decision.action }),
-    } : {}),
+    outcome: policyDecision.outcome,
+    reasonCode: policyDecision.reasonCode,
+    explanation: policyDecision.explanation,
+    ...(orderIntent ? { orderIntent } : {}),
+    ...(action ? { action } : {}),
   }
+}
+
+function createDiagnosticErrorCodes({ errors } = {}) {
+  return Array.isArray(errors)
+    ? errors.map((error) => error?.code ?? error?.name ?? "UNKNOWN")
+    : []
 }
 
 function createAuthorizationDiagnostic({ authorization } = {}) {
   return {
     ok: authorization?.ok === true,
     allowed: authorization?.data?.allowed === true,
-    reasonCode: authorization?.data?.reasonCode ?? authorization?.reasonCode ?? null,
-    errorCodes: authorization?.errors?.map((error) =>
-      error?.code ?? error?.name ?? "UNKNOWN") ?? [],
+    reasonCode: authorization?.data?.reasonCode ?? authorization?.reasonCode,
+    errorCodes: createDiagnosticErrorCodes({ errors: authorization?.errors }),
+  }
+}
+
+function createSubmittedOrderDiagnostic({ order } = {}) {
+  if (!order) {
+    return null
+  }
+  return {
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    symbol: order.market?.symbol,
+    side: order.side,
+    status: order.status,
   }
 }
 
 function createSubmissionDiagnostic({ submission } = {}) {
-  const submittedOrders = submission?.data?.submittedOrders
-  const order = submission?.data?.order
+  const data = submission?.data ?? {}
+  const submittedOrders = Array.isArray(data.submittedOrders) ? data.submittedOrders : []
   return {
     ok: submission?.ok === true,
-    submitted: submission?.data?.submitted === true,
-    deferred: submission?.data?.deferred === true,
-    submittedOrderCount: Array.isArray(submittedOrders) ? submittedOrders.length : null,
-    order: order ? {
-      clientOrderId: order.clientOrderId ?? null,
-      brokerOrderId: order.brokerOrderId ?? null,
-      symbol: order.market?.symbol ?? null,
-      side: order.side ?? null,
-      status: order.status ?? null,
-    } : null,
-    errorCodes: submission?.errors?.map((error) =>
-      error?.code ?? error?.name ?? "UNKNOWN") ?? [],
+    submitted: data.submitted === true,
+    deferred: data.deferred === true,
+    submittedOrderCount: submittedOrders.length,
+    order: createSubmittedOrderDiagnostic({ order: data.order }),
+    errorCodes: createDiagnosticErrorCodes({ errors: submission?.errors }),
   }
 }
 
 function createCycleStateDiagnostic({ cycleState } = {}) {
-  return cycleState ? {
-    cycleId: cycleState.cycleId ?? null,
-    positionId: cycleState.positionId ?? null,
-    status: cycleState.status ?? null,
-  } : null
+  if (!cycleState) {
+    return null
+  }
+  return {
+    cycleId: cycleState.cycleId,
+    positionId: cycleState.positionId,
+    status: cycleState.status,
+  }
 }
 
 function createRecoveryPositionDiagnostic({ recoveryPosition } = {}) {
-  return recoveryPosition ? {
-    quantity: recoveryPosition.quantity ?? null,
-    spent: recoveryPosition.spent ?? null,
-  } : null
+  if (!recoveryPosition) {
+    return null
+  }
+  return {
+    quantity: recoveryPosition.quantity,
+    spent: recoveryPosition.spent,
+  }
 }
 
 function createPlanInputDiagnostic({ planInput } = {}) {
@@ -303,12 +323,12 @@ function createPlanInputDiagnostic({ planInput } = {}) {
     return null
   }
   return {
-    recoveryQuantity: planInput.recoveryQuantity ?? null,
-    configuredLegacyQuantity: planInput.configuredLegacyQuantity ?? null,
-    legacyRemainingQuantity: planInput.legacyRemainingQuantity ?? null,
-    verifiedUnreservedLegacyQuantity: planInput.verifiedUnreservedLegacyQuantity ?? null,
-    recoveryCostBasis: planInput.recoveryCostBasis ?? null,
-    legacyAverageCost: planInput.legacyAverageCost ?? null,
+    recoveryQuantity: planInput.recoveryQuantity,
+    configuredLegacyQuantity: planInput.configuredLegacyQuantity,
+    legacyRemainingQuantity: planInput.legacyRemainingQuantity,
+    verifiedUnreservedLegacyQuantity: planInput.verifiedUnreservedLegacyQuantity,
+    recoveryCostBasis: planInput.recoveryCostBasis,
+    legacyAverageCost: planInput.legacyAverageCost,
   }
 }
 
@@ -467,7 +487,10 @@ async function evaluateLegacyPositionReducerBuyTransition({
     symbol: input.symbol,
     cycleState: createCycleStateDiagnostic({ cycleState: snapshot.cycleState }),
     recoveryPosition: createRecoveryPositionDiagnostic({ recoveryPosition: snapshot.recoveryPosition }),
-    marketPrice: { symbol: input.marketPrice.symbol, price: input.marketPrice.price },
+    marketPrice: {
+      symbol: input.marketPrice.symbol,
+      price: input.marketPrice.price,
+    },
   })
   const buyDecision = evaluateBuy({
     evaluateBuyDecision,
@@ -583,15 +606,36 @@ async function evaluateTransitionSnapshot(options) {
   })
 }
 
+function traceTransitionStart({ logger, input }) {
+  logger?.warn?.({
+    message: "LPR_ORDER_TRACE transition.start",
+    symbol: input.symbol,
+    marketPrice: {
+      symbol: input.marketPrice?.symbol ?? null,
+      price: input.marketPrice?.price ?? null,
+    },
+    pairConfig: {
+      minProfit: input.pairConfig?.minProfit ?? null,
+    },
+  })
+}
+
+function traceTransitionError({ logger, input, error }) {
+  logger?.warn?.({
+    message: "LPR_ORDER_TRACE transition.error",
+    symbol: input?.symbol,
+    error: {
+      name: error?.name,
+      message: error?.message,
+      code: error?.code,
+    },
+  })
+}
+
 async function evaluateLegacyPositionReducerTransition(options) {
   const { logger, input } = options
   try {
-    logger?.warn?.({
-      message: "LPR_ORDER_TRACE transition.start",
-      symbol: input.symbol,
-      marketPrice: { symbol: input.marketPrice?.symbol ?? null, price: input.marketPrice?.price ?? null },
-      pairConfig: { minProfit: input.pairConfig?.minProfit ?? null },
-    })
+    traceTransitionStart({ logger, input })
     validateTransitionInput(input)
     const transitionSnapshot = await getAndTraceTransitionSnapshot({
       logger,
@@ -603,15 +647,7 @@ async function evaluateLegacyPositionReducerTransition(options) {
       ...transitionSnapshot,
     })
   } catch (error) {
-    logger?.warn?.({
-      message: "LPR_ORDER_TRACE transition.error",
-      symbol: input?.symbol,
-      error: {
-        name: error?.name,
-        message: error?.message,
-        code: error?.code,
-      },
-    })
+    traceTransitionError({ logger, input, error })
     return toResult({ error })
   }
 }
