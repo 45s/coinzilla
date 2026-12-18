@@ -445,7 +445,9 @@ nodeTest("refreshes only the rejected LPR symbol after a definite filter rejecti
     },
   })
   const order = {
-    market: { symbol: "ADAUSDT" },
+    market: {
+      symbol: "ADAUSDT",
+    },
     type: "LIMIT_MAKER",
   }
   const error = Object.assign(
@@ -481,7 +483,9 @@ nodeTest("keeps an explicitly unknown filter rejection on the fail-closed LPR ST
     },
   })
   const order = {
-    market: { symbol: "ADAUSDT" },
+    market: {
+      symbol: "ADAUSDT",
+    },
     type: "LIMIT_MAKER",
   }
   const error = Object.assign(
@@ -524,7 +528,9 @@ nodeTest("pauses only the rejected LPR market when the definite filter refresh f
 
   const result = await handleValidationFailure({
     order: {
-      market: { symbol: "ADAUSDT" },
+      market: {
+      symbol: "ADAUSDT",
+    },
       type: "LIMIT_MAKER",
     },
     error: Object.assign(
@@ -564,7 +570,9 @@ nodeTest("latches durable LPR STOP when the market pause fails after filter refr
 
   const result = await handleValidationFailure({
     order: {
-      market: { symbol: "ADAUSDT" },
+      market: {
+      symbol: "ADAUSDT",
+    },
       type: "LIMIT_MAKER",
     },
     error: Object.assign(
