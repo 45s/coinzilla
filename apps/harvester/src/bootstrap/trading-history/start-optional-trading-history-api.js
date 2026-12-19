@@ -139,7 +139,7 @@ function logMissingRelationalHistory({ database, options, environment } = {}) {
     logger: options.logger,
     level: "warn",
     details: {
-      message: "Relational trading-history persistence is unavailable; the local runtime API will start with persisted-history routes returning HTTP 503.",
+      message: "Legacy relational order/fill history is unavailable; compact Ledger stores are health-checked independently.",
       environment: environment ?? "unknown",
     },
   })

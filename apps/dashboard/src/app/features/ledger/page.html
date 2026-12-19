@@ -28,7 +28,7 @@
     <div class="panel-heading">
       <div>
         <h2>Database health</h2>
-        <p>SQLite Trading History and MongoDB Ledger are independent stores. Every broker-history page is projected to every enabled store.</p>
+        <p>SQLite Trading History and MongoDB Ledger are independent stores. Healthy enabled stores continue syncing during a peer outage; the run is marked partial until projections converge.</p>
       </div>
       <span class="status-tag"
         [class.connected]="storageStatus()?.state === 'connected'"
