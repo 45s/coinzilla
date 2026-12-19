@@ -138,7 +138,10 @@ test("composes paired OAuth and owner-scoped YouTube services on the Harvester d
   t.after(async () => {
     await feature.current?.close()
     await database.close()
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   })
   feature.current = await createYoutubeManagerFeature({
     database,
