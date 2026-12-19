@@ -39,29 +39,19 @@ function validateCursorMap({ values, field } = {}) {
   }
 }
 
-function validateFetchOptions({
-  broker,
-  markets,
-  startTime,
-  limit,
-  requestDelayMs,
-  sleep,
-  marketUniverseComplete,
-  fromIdBySymbol,
-  lastExecutedAtBySymbol,
-  onPage,
-  onRequest,
-  collectFills,
-}) {
+function validateBrokerAndMarketOptions({ broker, markets, marketUniverseComplete } = {}) {
   if (!broker || typeof broker.getFills !== "function") {
     throw new TypeError("fetchAccountTradeHistory requires broker.getFills")
   }
   validateMarketCatalog({ markets })
-  if (!Number.isSafeInteger(startTime) || startTime < 0) {
-    throw new TypeError("Account trade-history startTime must be a non-negative safe integer")
-  }
   if (marketUniverseComplete === true) {
     throw new Error("fetchAccountTradeHistory cannot certify the historical market universe from a caller-supplied boolean")
+  }
+}
+
+function validatePageTimingOptions({ startTime, limit, requestDelayMs, sleep } = {}) {
+  if (!Number.isSafeInteger(startTime) || startTime < 0) {
+    throw new TypeError("Account trade-history startTime must be a non-negative safe integer")
   }
   if (!Number.isInteger(limit) || limit < 1 || limit > DEFAULT_PAGE_SIZE) {
     throw new TypeError("Account trade-history limit must be between 1 and 1000")
@@ -72,6 +62,9 @@ function validateFetchOptions({
   if (typeof sleep !== "function") {
     throw new TypeError("Account trade-history sleep must be a function")
   }
+}
+
+function validateStreamingOptions({ collectFills, onPage, onRequest, fromIdBySymbol, lastExecutedAtBySymbol } = {}) {
   if (collectFills !== true && collectFills !== false) {
     throw new TypeError("Account trade-history collectFills must be a boolean")
   }
@@ -89,6 +82,12 @@ function validateFetchOptions({
     values: lastExecutedAtBySymbol,
     field: "lastExecutedAtBySymbol",
   })
+}
+
+function validateFetchOptions(input) {
+  validateBrokerAndMarketOptions(input)
+  validatePageTimingOptions(input)
+  validateStreamingOptions(input)
 }
 
 function resolveInitialTradeId({ value, symbol } = {}) {
@@ -152,6 +151,74 @@ function validateMarketFill({ fill, market, startTime, lastTradeId, lastExecuted
   return numericTradeId
 }
 
+function createTradeHistoryQuery({ market, startTime, nextFromId, firstPage, limit } = {}) {
+  const query = {
+    symbol: market.symbol,
+    limit,
+  }
+  if (firstPage && nextFromId === null) {
+    query.startTime = startTime
+  } else {
+    query.fromId = nextFromId
+  }
+  return query
+}
+
+async function fetchTradeHistoryPage({ broker, market, query, onRequest, pageIndex, state, limit } = {}) {
+  await onRequest?.({
+    market,
+    fromId: query.fromId ?? null,
+    startTime: query.startTime ?? null,
+    pageIndex,
+  })
+  const result = await broker.getFills(query)
+  state.requestCount += 1
+  state.pagesChecked += 1
+  return validateTradeHistoryPage({
+    result,
+    market,
+    limit,
+  })
+}
+
+function advanceTradeHistoryCursor({ page, market, startTime, lastTradeId, lastExecutedAt } = {}) {
+  let nextTradeId = lastTradeId
+  let nextExecutedAt = lastExecutedAt
+  for (const fill of page) {
+    nextTradeId = validateMarketFill({
+      fill,
+      market,
+      startTime,
+      lastTradeId: nextTradeId,
+      lastExecutedAt: nextExecutedAt,
+    })
+    nextExecutedAt = fill.executedAt
+  }
+  return {
+    lastTradeId: nextTradeId,
+    lastExecutedAt: nextExecutedAt,
+  }
+}
+
+async function consumeTradeHistoryPage({ page, market, cursor, pageIndex, onPage, collectFills, marketFills, state } = {}) {
+  if (page.length === 0) {
+    return
+  }
+  state.fillsObserved += page.length
+  if (typeof onPage === "function") {
+    await onPage({
+      market,
+      fills: page,
+      lastTradeId: String(cursor.lastTradeId),
+      lastExecutedAt: cursor.lastExecutedAt,
+      pageIndex,
+    })
+  }
+  if (collectFills) {
+    marketFills.push(...page)
+  }
+}
+
 async function fetchMarketTradeHistory({
   broker,
   market,
@@ -177,51 +244,42 @@ async function fetchMarketTradeHistory({
     if (state.requestCount > 0 && requestDelayMs > 0) {
       await sleep({ durationMs: requestDelayMs })
     }
-    const query = {
-      symbol: market.symbol,
-      limit,
-      ...(firstPage && nextFromId === null
-        ? { startTime }
-        : { fromId: firstPage ? nextFromId : nextFromId }),
-    }
-    await onRequest?.({
+    const query = createTradeHistoryQuery({
       market,
-      fromId: query.fromId ?? null,
-      startTime: query.startTime ?? null,
+      startTime,
+      nextFromId,
+      firstPage,
+      limit,
+    })
+    const page = await fetchTradeHistoryPage({
+      broker,
+      market,
+      query,
+      onRequest,
       pageIndex,
-    })
-    const result = await broker.getFills(query)
-    state.requestCount += 1
-    state.pagesChecked += 1
-    const page = validateTradeHistoryPage({
-      result,
-      market,
+      state,
       limit,
     })
-    for (const fill of page) {
-      lastTradeId = validateMarketFill({
-        fill,
-        market,
-        startTime,
-        lastTradeId,
-        lastExecutedAt: lastFillExecutedAt,
-      })
-      lastFillExecutedAt = fill.executedAt
-    }
+    const cursor = advanceTradeHistoryCursor({
+      page,
+      market,
+      startTime,
+      lastTradeId,
+      lastExecutedAt: lastFillExecutedAt,
+    })
+    lastTradeId = cursor.lastTradeId
+    lastFillExecutedAt = cursor.lastExecutedAt
+    await consumeTradeHistoryPage({
+      page,
+      market,
+      cursor,
+      pageIndex,
+      onPage,
+      collectFills,
+      marketFills,
+      state,
+    })
     if (page.length > 0) {
-      state.fillsObserved += page.length
-      if (typeof onPage === "function") {
-        await onPage({
-          market,
-          fills: page,
-          lastTradeId: String(lastTradeId),
-          lastExecutedAt: lastFillExecutedAt,
-          pageIndex,
-        })
-      }
-      if (collectFills) {
-        marketFills.push(...page)
-      }
       pageIndex += 1
     }
     if (page.length < limit) {
@@ -249,6 +307,77 @@ async function fetchMarketTradeHistory({
  * Exhausting pages proves only the supplied symbols were queried. The broker
  * does not expose a verifiable historical market universe or retention horizon.
  */
+async function fetchConfiguredMarkets({
+  broker,
+  markets,
+  startTime,
+  fromIdBySymbol,
+  lastExecutedAtBySymbol,
+  limit,
+  requestDelayMs,
+  sleep,
+  onPage,
+  onRequest,
+  collectFills,
+  state,
+} = {}) {
+  const lastTradeIdBySymbol = {}
+  const lastExecutedAtBySymbolResult = {}
+  for (const market of markets) {
+    const fromId = resolveInitialTradeId({
+      value: fromIdBySymbol?.[market.symbol],
+      symbol: market.symbol,
+    })
+    const lastExecutedAt = resolveInitialExecutedAt({
+      value: lastExecutedAtBySymbol?.[market.symbol],
+      symbol: market.symbol,
+    })
+    const result = await fetchMarketTradeHistory({
+      broker,
+      market,
+      startTime,
+      fromId,
+      lastExecutedAt,
+      limit,
+      requestDelayMs,
+      sleep,
+      onPage,
+      onRequest,
+      collectFills,
+      state,
+    })
+    state.fills.push(...result.fills)
+    if (result.lastTradeId !== null) {
+      lastTradeIdBySymbol[market.symbol] = result.lastTradeId
+      lastExecutedAtBySymbolResult[market.symbol] = result.lastExecutedAt
+    }
+  }
+  return {
+    lastTradeIdBySymbol,
+    lastExecutedAtBySymbol: lastExecutedAtBySymbolResult,
+  }
+}
+
+function createTradeHistoryResult({ state, markets, startTime, cursors } = {}) {
+  return toResult({
+    data: Object.freeze({
+      fills: Object.freeze(state.fills),
+      fillsObserved: state.fillsObserved,
+      marketsChecked: markets.length,
+      pagesChecked: state.pagesChecked,
+      historyPagesComplete: true,
+      marketHistoryPagesComplete: true,
+      historyScope: markets.length === 1 ? "MARKET" : "MARKETS",
+      marketsQueried: Object.freeze(markets.map((market) => market.symbol)),
+      historyStartTime: startTime,
+      lastTradeIdBySymbol: Object.freeze(cursors.lastTradeIdBySymbol),
+      lastExecutedAtBySymbol: Object.freeze(cursors.lastExecutedAtBySymbol),
+      marketUniverseComplete: false,
+      complete: false,
+    }),
+  })
+}
+
 export async function fetchAccountTradeHistory({
   broker,
   markets,
@@ -264,7 +393,7 @@ export async function fetchAccountTradeHistory({
   onRequest,
 } = {}) {
   try {
-    validateFetchOptions({
+    const options = {
       broker,
       markets,
       startTime,
@@ -277,60 +406,33 @@ export async function fetchAccountTradeHistory({
       onPage,
       onRequest,
       collectFills,
-    })
+    }
+    validateFetchOptions(options)
     const state = {
       fills: [],
       fillsObserved: 0,
       pagesChecked: 0,
       requestCount: 0,
     }
-    const lastTradeIdBySymbol = {}
-    const lastExecutedAtBySymbolResult = {}
-    for (const market of markets) {
-      const fromId = resolveInitialTradeId({
-        value: fromIdBySymbol?.[market.symbol],
-        symbol: market.symbol,
-      })
-      const lastExecutedAt = resolveInitialExecutedAt({
-        value: lastExecutedAtBySymbol?.[market.symbol],
-        symbol: market.symbol,
-      })
-      const result = await fetchMarketTradeHistory({
-        broker,
-        market,
-        startTime,
-        fromId,
-        lastExecutedAt,
-        limit,
-        requestDelayMs,
-        sleep,
-        onPage,
-        onRequest,
-        collectFills,
-        state,
-      })
-      state.fills.push(...result.fills)
-      if (result.lastTradeId !== null) {
-        lastTradeIdBySymbol[market.symbol] = result.lastTradeId
-        lastExecutedAtBySymbolResult[market.symbol] = result.lastExecutedAt
-      }
-    }
-    return toResult({
-      data: Object.freeze({
-        fills: Object.freeze(state.fills),
-        fillsObserved: state.fillsObserved,
-        marketsChecked: markets.length,
-        pagesChecked: state.pagesChecked,
-        historyPagesComplete: true,
-        marketHistoryPagesComplete: true,
-        historyScope: markets.length === 1 ? "MARKET" : "MARKETS",
-        marketsQueried: Object.freeze(markets.map((market) => market.symbol)),
-        historyStartTime: startTime,
-        lastTradeIdBySymbol: Object.freeze(lastTradeIdBySymbol),
-        lastExecutedAtBySymbol: Object.freeze(lastExecutedAtBySymbolResult),
-        marketUniverseComplete: false,
-        complete: false,
-      }),
+    const cursors = await fetchConfiguredMarkets({
+      broker,
+      markets,
+      startTime,
+      fromIdBySymbol,
+      lastExecutedAtBySymbol,
+      limit,
+      requestDelayMs,
+      sleep,
+      onPage,
+      onRequest,
+      collectFills,
+      state,
+    })
+    return createTradeHistoryResult({
+      state,
+      markets,
+      startTime,
+      cursors,
     })
   } catch (error) {
     return toResult({ error })
