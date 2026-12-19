@@ -4,7 +4,7 @@ import { createHarvesterPersistenceComposition } from "./persistence-composition
 import { assertRequiredPersistenceReady } from "./persistence-health.js"
 
 it("resolves profiles once and reports a full persistence operating profile", () => {
-  const composition = createHarvesterPersistenceComposition({ env: {} })
+  const composition = createHarvesterPersistenceComposition({ env: { HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true" } })
   assert.equal(composition.profiles.tradingHistory.provider, "sqlite")
   assert.equal(composition.profiles.ledger.provider, "mongodb")
   assert.equal(composition.profiles.operationalState.required, false)
@@ -19,7 +19,7 @@ it("resolves profiles once and reports a full persistence operating profile", ()
 })
 
 it("distinguishes optional persistence degradation from required persistence failure", () => {
-  const optional = createHarvesterPersistenceComposition({ env: {} })
+  const optional = createHarvesterPersistenceComposition({ env: { HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true" } })
   optional.reportHealth("tradingHistory", { state: "connected" })
   optional.reportHealth("ledger", {
     state: "not_configured",
@@ -73,7 +73,7 @@ it("reports explicitly disabled optional persistence separately from unavailable
 })
 
 it("reports a misconfigured optional provider without treating it as connected", () => {
-  const composition = createHarvesterPersistenceComposition({ env: {} })
+  const composition = createHarvesterPersistenceComposition({ env: { HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true" } })
   composition.reportHealth("tradingHistory", { state: "connected" })
   composition.reportHealth("ledger", {
     state: "misconfigured",
@@ -101,7 +101,7 @@ it("keeps the ADR-0001 Operational State Store outside database provider constru
 })
 
 it("reports provider initialization failure separately from a connected or misconfigured profile", () => {
-  const composition = createHarvesterPersistenceComposition({ env: {} })
+  const composition = createHarvesterPersistenceComposition({ env: { HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true" } })
   composition.reportHealth("tradingHistory", { state: "connected" })
   composition.reportHealth("ledger", {
     state: "initialization_failed",
