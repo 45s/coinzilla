@@ -559,7 +559,7 @@ test("registers and validates the canonical Legacy Position Reducer configuratio
 
 
 test("validates explicit persistence component names independently", () => {
-  assert.equal(appConfig.components.recoveryOperationStore.enabled, false, "Process-restart recovery workflows must remain disabled by default.")
+  assert.equal(appConfig.components.recoveryOperationStore.enabled, false, "The Operational State Store component must remain independently disabled by default.")
   assert.equal(appConfig.components.localTradingHistory.enabled, false, "SQLite trading history must be paused by default.")
   assert.equal(appConfig.components.ledger.enabled, true, "MongoDB Ledger must remain independently enabled by default.")
 
