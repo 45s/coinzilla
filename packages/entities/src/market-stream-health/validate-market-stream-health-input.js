@@ -11,7 +11,10 @@ function validateInputShape({ input }) {
   }
 }
 
-function validateCoreFields({ input, supportedStatuses }) {
+function validateCoreFields({
+    input,
+    supportedStatuses,
+  }) {
   if (typeof input.symbol !== "string" || !input.symbol.trim()) {
     throw new TypeError("MarketStreamHealth.symbol should be a non-empty string")
   }
