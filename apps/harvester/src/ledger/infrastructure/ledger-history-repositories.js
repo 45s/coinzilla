@@ -248,6 +248,27 @@ function compareBrokerOrderIds(records) {
   return 0
 }
 
+async function listPendingOrders({ database, providerIdentity, environment } = {}) {
+  const identity = resolveAccountIdentity({
+    providerIdentity,
+    environment,
+  })
+  const records = await database.readMany({
+    collection: ORDER_COLLECTION,
+    query: {
+      filter: identity,
+    },
+  })
+  return records.sort((left, right) => {
+    const leftOrderId = BigInt(left.brokerOrderId)
+    const rightOrderId = BigInt(right.brokerOrderId)
+    if (leftOrderId !== rightOrderId) {
+      return leftOrderId < rightOrderId ? -1 : 1
+    }
+    return left.symbol.localeCompare(right.symbol)
+  })
+}
+
 async function getOldestPendingOrderId({ database, providerIdentity, environment, symbol } = {}) {
   const identity = resolveIdentity({
     providerIdentity,
@@ -261,8 +282,7 @@ async function getOldestPendingOrderId({ database, providerIdentity, environment
     },
   })
   const pending = records.filter((record) =>
-    PENDING_ORDER_STATUSES.has(record.status)
-      && typeof record.brokerOrderId === "string"
+    typeof record.brokerOrderId === "string"
       && record.symbol === identity.symbol)
   if (pending.length === 0) {
     return null
@@ -606,6 +626,10 @@ export function createLedgerHistoryRepositories({ database } = {}) {
         ...input,
       }),
       getOldestPendingOrderId: (input) => getOldestPendingOrderId({
+        database,
+        ...input,
+      }),
+      listPendingOrders: (input) => listPendingOrders({
         database,
         ...input,
       }),
