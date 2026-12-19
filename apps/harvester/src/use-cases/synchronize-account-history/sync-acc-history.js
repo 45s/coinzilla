@@ -55,6 +55,7 @@ function createInitialState({ symbols, onProgress, startedAt } = {}) {
     currentClientOrderId: null,
     currentTradeId: null,
     currentConflictDetails: null,
+    failures: [],
   }
 }
 
@@ -79,7 +80,7 @@ function createFailureSnapshot({ state, error, startedAt, completedAt } = {}) {
     status: "failed",
     startedAt: new Date(startedAt).toISOString(),
     completedAt: new Date(completedAt).toISOString(),
-    errorCode: error?.code ?? "ACCOUNT_HISTORY_SYNC_FAILED",
+    errorCode: error?.code ?? "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED",
     errorMessage: error?.message ?? String(error),
   })
 }
@@ -247,14 +248,44 @@ export async function synchronizeAccountHistory(options = {}) {
   })
   try {
     validateOptions(input)
+    const marketErrors = []
     for (const symbol of input.symbols) {
       state.marketsAttempted.push(symbol)
       state.currentMarket = symbol
-      await synchronizeMarket({
-        input,
-        symbol,
-        state,
+      try {
+        await synchronizeMarket({
+          input,
+          symbol,
+          state,
+        })
+      } catch (error) {
+        state.marketsFailed.push(symbol)
+        marketErrors.push(error)
+        state.failures.push({
+          market: symbol,
+          historyType: state.currentHistoryType ?? "orders",
+          failureStage: state.currentOperation ?? "MARKET_HISTORY_SYNC",
+          pageCursor: state.currentPageCursor ?? undefined,
+          brokerOrderId: state.currentBrokerOrderId ?? undefined,
+          clientOrderId: state.currentClientOrderId ?? undefined,
+          tradeId: state.currentTradeId ?? undefined,
+          ...(state.currentConflictDetails ?? {}),
+          errorName: error?.name ?? "Error",
+          errorCode: error?.code ?? undefined,
+        })
+      }
+      resetCurrentMarketContext(state)
+    }
+    if (marketErrors.length > 0) {
+      const cause = new AggregateError(
+        marketErrors,
+        "One or more configured markets failed broker-history synchronization",
+      )
+      const error = new Error("Account history synchronization failed for one or more markets", {
+        cause,
       })
+      error.code = "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED"
+      throw error
     }
     return toResult({
       data: Object.freeze({
