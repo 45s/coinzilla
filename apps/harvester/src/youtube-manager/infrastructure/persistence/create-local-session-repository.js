@@ -44,6 +44,16 @@ right: pairingCodeHash })) {
   })
 }
 
+async function resetPairingState({ database, pairingCodeHash }) {
+  if (pairingCodeHash === null) {
+    return false
+  }
+  const result = await database.prepare(
+    "UPDATE youtube_manager_pairing_state SET consumed_at = NULL, updated_at = ? WHERE singleton = 1 AND pairing_code_hash = ?",
+  ).run(nowIso(), pairingCodeHash)
+  return result.changes === 1
+}
+
 async function pairSession({ database, pairingCodeHash, submittedCode }) {
   if (pairingCodeHash === null) {return undefined}
   if (typeof submittedCode !== "string") {return null}
@@ -126,5 +136,7 @@ submittedCode }),
 sessionId }),
     revoke: (sessionId) => revokeSession({ database,
 sessionId }),
+    resetPairing: () => resetPairingState({ database,
+pairingCodeHash }),
   })
 }
