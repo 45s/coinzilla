@@ -363,6 +363,15 @@ function createBrokerOrderPorts({ calls }) {
     ...createBrokerOrderQueryPorts({ calls }),
   }
 }
+function publishSimulationMarketHealth({ symbol, onHealth }) {
+  onHealth?.(new MarketStreamHealth({
+    symbol,
+    status: "OBSERVING",
+    observedAt: 0,
+    recoveryAttempts: 0,
+  }))
+}
+
 function createBrokerMarketDataPorts({
   calls,
 }) {
@@ -388,12 +397,7 @@ function createBrokerMarketDataPorts({
   onPrice,
   onHealth }) => {
       calls.push(`subscribe:${symbol}`)
-      onHealth?.(new MarketStreamHealth({
-        symbol,
-        status: "OBSERVING",
-        observedAt: 0,
-        recoveryAttempts: 0,
-      }))
+      publishSimulationMarketHealth({ symbol, onHealth })
       calls.priceHandlers.set(symbol, onPrice)
       return {
         ok: true,
