@@ -1317,7 +1317,10 @@ test("automatically synchronizes MongoDB Ledger history during API startup and s
       fixture.running,
       delay(2_000).then(async () => {
         const statuses = await fixture.serverInput.ledger.getSynchronizationStatuses()
-        throw new Error(`Startup did not begin the configured account's Ledger history synchronization: ${JSON.stringify({ statuses, persistedStatuses: fixture.persistence.getTestStatuses() })}`)
+        throw new Error(`Startup did not begin the configured account's Ledger history synchronization: ${JSON.stringify({
+          statuses,
+          persistedStatuses: fixture.persistence.getTestStatuses(),
+        })}`)
       }),
     ])
     assert.equal(fixture.fillRequests(), 1, "Harvester startup must automatically start one broker trade-history scan for the configured account.")
