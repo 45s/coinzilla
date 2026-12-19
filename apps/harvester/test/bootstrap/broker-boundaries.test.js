@@ -4,7 +4,7 @@ import { MarketStreamHealth } from "@coinzilla/entities"
 import * as shared from "./start-harvester-test-support.js"
 import { createBinanceBrokerAdapter } from "../../src/infrastructure/brokers/binance-broker-adapter.js"
 
-const { appConfig, createBroker, binanceEnv, startHarvesterForTest, createBinanceCapabilities, createMarketMetadata } = shared
+const { appConfig, createBroker, binanceEnv, startHarvesterForTest, createBinanceBrokerCapabilities, createMarketMetadata } = shared
 const test = (...args) => nodeTest(`[broker-boundaries.test.js] ${args[0]}`, ...args.slice(1))
 
 function configureStartupHistoryBroker({ broker, calls }) {
@@ -49,7 +49,7 @@ function createStartupHistoryPersistence({ persistedOrders, persistedFills }) {
 
 function createPostOnlyAdapterClient() {
   return {
-    capabilities: createBinanceCapabilities(),
+    capabilities: createBinanceBrokerCapabilities(),
     connect: async () => {},
     disconnect: async () => {},
     createOrder: async () => ({
