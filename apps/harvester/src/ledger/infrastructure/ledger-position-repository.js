@@ -547,60 +547,54 @@ async function promoteRebuild({ database, stage, record } = {}) {
 }
 
 async function completeRebuild({ database, input } = {}) {
-  const scope = resolveScope({
-    scope: input.scope,
-  })
-  const symbol = assertString({
-    value: input.symbol,
-    field: "symbol",
-  })
-  const id = createRebuildId({
-    scope,
-    symbol,
-  })
-  const stage = await database.readOne({
-    collection: REBUILD_COLLECTION,
-    id,
-  })
-  if (!stage) {
-    return {
-      promoted: false,
-      reason: "no_rebuild",
+  const scope = resolveScope({ scope: input.scope })
+  const symbol = assertString({ value: input.symbol, field: "symbol" })
+  const id = createRebuildId({ scope, symbol })
+  const stage = await database.readOne({ collection: REBUILD_COLLECTION, id })
+  const preservedPosition = input.preservedPosition ?? null
+  if (preservedPosition) {
+    for (const field of ["environment", "providerType", "providerInstanceId", "accountId", "symbol"]) {
+      const expected = field === "environment" ? scope.environment
+        : field === "providerType" ? scope.providerIdentity.providerType
+          : field === "providerInstanceId" ? scope.providerIdentity.providerInstanceId
+            : field === "accountId" ? scope.providerIdentity.accountId : symbol
+      if (preservedPosition[field] !== expected) {
+        throw new TypeError("Ledger rebuild preserved position does not match its account and market scope")
+      }
+    }
+    if (stage?.marketId && preservedPosition.marketId !== stage.marketId) {
+      throw new TypeError("Ledger rebuild preserved position market identity conflicts with broker history")
+    }
+    const preservedId = createPositionId({ scope, marketId: preservedPosition.marketId })
+    const active = await database.readOne({ collection: POSITION_COLLECTION, id: preservedId })
+    if (!active) {
+      await persistPositionRecord({
+        database,
+        collection: POSITION_COLLECTION,
+        record: { ...preservedPosition, id: preservedId },
+        existing: null,
+      })
     }
   }
+  if (!stage) {
+    return { promoted: false, reason: "no_rebuild" }
+  }
   if (!stage.summary || !stage.market) {
-    await database.delete({
-      collection: REBUILD_COLLECTION,
-      id,
-    })
-    await updateActiveCoverage({
-      database,
-      scope,
-      symbol,
-      input,
-    })
-    return {
-      promoted: false,
-      reason: "no_reconciled_fills",
-    }
+    await database.delete({ collection: REBUILD_COLLECTION, id })
+    await updateActiveCoverage({ database, scope, symbol, input })
+    return { promoted: false, reason: "no_reconciled_fills" }
   }
   const positionId = createPositionId({ scope, marketId: stage.marketId })
   const existingActive = await database.readOne({ collection: POSITION_COLLECTION, id: positionId })
-  if (existingActive && input.coverage?.complete !== true) {
+  const coverage = normalizeCoverage({ coverage: input.coverage })
+  if (existingActive && !coverage.complete) {
     await database.delete({ collection: REBUILD_COLLECTION, id })
     await updateActiveCoverage({ database, scope, symbol, input })
     return { promoted: false, reason: "coverage_unverified_preserved_existing_position" }
   }
   const record = createPromotedPositionRecord({ stage, scope, input })
-  await promoteRebuild({
-    database,
-    stage,
-    record,
-  })
-  return {
-    promoted: true,
-    summary: record.summary,
-  }
+  await promoteRebuild({ database, stage, record })
+  return { promoted: true, summary: record.summary }
 }
 
 async function getPosition({ database, input } = {}) {
