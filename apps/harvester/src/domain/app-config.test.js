@@ -560,22 +560,22 @@ test("registers and validates the canonical Legacy Position Reducer configuratio
 
 test("validates explicit persistence component names independently", () => {
   assert.equal(appConfig.components.processRecovery.enabled, false, "Process-restart recovery workflows must remain disabled by default.")
-  assert.equal(appConfig.components.tradingHistorySQLite.enabled, false, "SQLite trading history must be paused by default.")
-  assert.equal(appConfig.components.ledgerMongoDB.enabled, true, "MongoDB Ledger must remain independently enabled by default.")
+  assert.equal(appConfig.components.localTradingHistory.enabled, false, "SQLite trading history must be paused by default.")
+  assert.equal(appConfig.components.ledger.enabled, true, "MongoDB Ledger must remain independently enabled by default.")
 
   const config = createAppConfig()
   config.components = {
     processRecovery: { enabled: false },
-    tradingHistorySQLite: { enabled: false },
-    ledgerMongoDB: { enabled: true },
+    localTradingHistory: { enabled: false },
+    ledger: { enabled: true },
   }
   assert.equal(validateAppConfig(config), config, "Each explicitly named persistence component must be accepted independently.")
 
-  config.components.tradingHistorySQLite.enabled = "false"
+  config.components.localTradingHistory.enabled = "false"
   assert.throws(
     () => validateAppConfig(config),
     (error) => error instanceof ConfigValidationError &&
-      error.path === "components.tradingHistorySQLite.enabled" &&
+      error.path === "components.localTradingHistory.enabled" &&
       error.expected === "a boolean",
     "SQLite persistence component selection must reject string booleans.",
   )
