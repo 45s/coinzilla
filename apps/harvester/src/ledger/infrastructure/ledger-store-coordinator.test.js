@@ -129,10 +129,10 @@ function createDualStoreCoordinatorFixture() {
     type: "LIMIT",
     status: "NEW",
     quantity: "5",
+    originalQuantity: "5",
     executedQuantity: "0",
     remainingQuantity: "5",
     brokerOrderId: "77",
-    price: "10",
     createdAt: Date.parse("2026-12-19T02:56:00.000Z"),
   }
   const pendingOrder = createOrderHistoryRecord({
