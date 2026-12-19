@@ -36,9 +36,13 @@ function createHistoryFixture({ recoveryEnabled = true, providerType = "binance"
     logs,
     startup: {
       appConfig: {
-        components: {
-          processRecovery: {
-            enabled: recoveryEnabled,
+        strategies: {
+          CG_coinGrabber: {
+            settings: {
+              processRecovery: {
+                enabled: recoveryEnabled,
+              },
+            },
           },
         },
       },
@@ -78,10 +82,10 @@ test("skips history synchronization when recovery is disabled", async () => {
 
   await synchronize(fixture)
 
-  assert.equal(calls, 0, "Disabled recovery must not invoke exchange history synchronization")
+  assert.equal(calls, 0, "Disabled CG process-restart recovery must not invoke exchange history synchronization")
   assert.equal(
     fixture.logs.info[0].reason,
-    "PROCESS_RECOVERY_COMPONENT_DISABLED",
+    "CG_PROCESS_RECOVERY_STRATEGY_DISABLED",
     "The disabled-recovery path must log its stable skip reason",
   )
 })
