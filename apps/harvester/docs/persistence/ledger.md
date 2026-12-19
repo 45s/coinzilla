@@ -51,6 +51,10 @@ After the trading workflow has successfully applied a broker-confirmed fill, Har
 
 This consumer runs outside the trading accounting call stack. Selected-provider latency or failure cannot block fill application, change order lifecycle outcomes, or gate trading readiness. Failures are logged with provider/account/environment/market/trade identity and a stable error code; the historical Sync history operation remains the reconciliation path for missed events or outages. During shutdown the API unsubscribes the consumer, drains queued EventBus deliveries and waits for in-flight Ledger writes before closing the selected Ledger provider. Only successfully applied `execution.fill_applied` events are ingested; duplicate/invalid/unowned fill events do not create a second Ledger execution.
 
+## Compact projection target — issue #2207
+
+The active runtime still stores immutable executions in MongoDB and relational order/fill history in SQLite. The compact target is one broker/account/environment/market summary plus unresolved pending orders and bounded synchronization metadata; it must not add permanent per-fill records. The target summary must retain exact cumulative fees grouped by asset, with third-asset quote valuation represented explicitly. This section remains a target contract until the issue's implementation and exact-head verification are complete.
+
 ## Accounting read model
 
 Market summaries and positions are projections calculated from persisted executions when the API is read; they are not separate authoritative writes. The projection uses exact decimal arithmetic and weighted-average cost basis. It accounts for quote fees, base-asset inventory fees and third-asset fees only when a validated quote valuation is present. Invalid or incomplete execution/fee facts mark the affected market accounting unavailable. No floating-point financial arithmetic or cross-quote-asset P&L aggregation is permitted.

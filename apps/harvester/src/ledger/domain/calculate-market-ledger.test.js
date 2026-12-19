@@ -419,3 +419,55 @@ it("rejects a same-timestamp SELL whose numeric Binance trade ID precedes the BU
     "A lexically later BUY must not be moved ahead of an earlier numeric SELL when both share the same exchange millisecond.",
   )
 })
+
+
+it("preserves exact cumulative commission totals by asset in a compact market summary", () => {
+  const summary = calculateMarketLedger({
+    market,
+    fills: [
+      makeFill({
+        tradeId: "trade-1",
+        quantity: "10",
+        quoteQuantity: "100",
+        commissions: [
+          makeCommission({ amount: "0.25", asset: baseAsset }),
+          makeCommission({ amount: "0.5", asset: quoteAsset }),
+          makeCommission({ amount: "0.1", asset: thirdAsset, quoteValueAmount: "2" }),
+        ],
+      }),
+      makeFill({
+        tradeId: "trade-2",
+        side: "SELL",
+        quantity: "1",
+        quoteQuantity: "12",
+        commissions: [
+          makeCommission({ amount: "0.05", asset: thirdAsset, quoteValueAmount: "1" }),
+        ],
+      }),
+    ],
+  })
+
+  assert.deepEqual(summary.feesByAsset, [
+    {
+      assetId: "asset:BNB",
+      assetCode: "BNB",
+      amount: "0.15",
+      quoteValueAmount: "3",
+      valuationStatus: "complete",
+    },
+    {
+      assetId: "asset:DOGE",
+      assetCode: "DOGE",
+      amount: "0.25",
+      quoteValueAmount: null,
+      valuationStatus: "not_required",
+    },
+    {
+      assetId: "asset:USDT",
+      assetCode: "USDT",
+      amount: "0.5",
+      quoteValueAmount: "0.5",
+      valuationStatus: "complete",
+    },
+  ], "Compact market summaries must retain exact per-asset fee totals and distinguish inventory fees from quote-valued fees.");
+});
