@@ -160,3 +160,53 @@ test("creates a stable readiness-blocked error with only safe blocker codes", ()
   assert.equal(error.context.blockerCount, 1, "Only validated blocker codes may be included in error context")
   assert.equal(error.context.blockerCodes, "BROKER_NOT_CONNECTED", "The error must expose only the safe blocker vocabulary")
 })
+
+test("logs per-strategy and strategy-market status with account-wide scope", async () => {
+  const fixture = createReadinessFixture()
+  fixture.report.strategies = [{
+    strategyId: "legacy-position-reducer",
+    configured: "ENABLED",
+    runtime: "INITIALIZED",
+    status: "IDLE",
+    effectiveStatus: "BLOCKED",
+    marketCount: 1,
+    blockers: [],
+    warnings: [],
+    markets: [{
+      strategyId: "legacy-position-reducer",
+      symbol: "BTCUSDT",
+      status: "IDLE",
+      effectiveStatus: "BLOCKED",
+      eventDelivery: {
+        receivedCount: 8,
+        reasonCode: null,
+      },
+      evaluation: {
+        count: 2,
+        reasonCode: null,
+      },
+      decision: {
+        action: "NO_ACTION",
+        reasonCode: "NO_REDUCIBLE_POSITION",
+      },
+      accountReadiness: {
+        status: "BLOCKED",
+        blockers: ["ACCOUNT_SAFETY_HALT_REQUIRED"],
+        warnings: [],
+      },
+    }],
+  }]
+
+  await runHarvesterStartupReadinessAudit(fixture)
+
+  const strategyLog = fixture.logs.system.find((record) =>
+    record.message === "[HEALTH] Strategy legacy-position-reducer: IDLE")
+  const marketLog = fixture.logs.system.find((record) =>
+    record.message === "[HEALTH] [BLOCKED] legacy-position-reducer/BTCUSDT")
+  assert.ok(strategyLog, "The operator summary must identify the strategy and its idle status.")
+  assert.ok(marketLog, "The operator summary must identify the strategy/market effective status.")
+  assert.equal(marketLog.reasonCode, "NO_REDUCIBLE_POSITION")
+  assert.equal(marketLog.accountScope, "BLOCKED")
+  assert.deepEqual(marketLog.accountBlockers, ["ACCOUNT_SAFETY_HALT_REQUIRED"])
+})
+

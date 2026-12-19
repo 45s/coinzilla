@@ -16,6 +16,8 @@ function createHistoryPersistence() {
       get() {},
       saveOrderCursor() {},
       saveTradeCursor() {},
+      beginHistoryReconciliation() {},
+      markHistoryReconciled() {},
     },
   }
 }
@@ -131,6 +133,31 @@ test("warns and skips when required relational history repositories are incomple
     fixture.logs.warn[0].providerInstanceId,
     fixture.identity.providerInstanceId,
     "The persistence warning must identify the affected provider account",
+  )
+})
+
+test("skips history synchronization when cursor reconciliation methods are missing", async () => {
+  let calls = 0
+  const persistence = createHistoryPersistence()
+  delete persistence.historySyncCursorRepository.beginHistoryReconciliation
+  const fixture = createHistoryFixture({ persistence })
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    synchronizeAccountHistory: async () => {
+      calls += 1
+      return {
+        ok: true,
+        data: {},
+      }
+    },
+  })
+
+  await synchronize(fixture)
+
+  assert.equal(calls, 0, "The synchronizer must reject a cursor adapter that cannot perform required reconciliation.")
+  assert.match(
+    fixture.logs.warn[0].message,
+    /relational history persistence is unavailable/,
+    "The missing repository capability must be explained before synchronization starts.",
   )
 })
 

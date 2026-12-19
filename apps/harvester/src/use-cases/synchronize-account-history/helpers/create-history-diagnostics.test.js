@@ -91,3 +91,41 @@ test("returns immutable per-market progress and safe failure details without cla
   assert.equal(Object.isFrozen(diagnostics.marketsAttempted), true, "Market progress arrays must be immutable snapshots.")
   assert.equal(Object.isFrozen(diagnostics.failures[0]), true, "Failure records must be immutable snapshots.")
 })
+
+test("preserves bounded failure cause, stack location, retryability and duration", () => {
+  const diagnostics = createHistoryDiagnostics({
+    state: {
+      failures: [{
+        market: "DOGEUSDT",
+        historyType: "orders",
+        failureStage: "ORDER_RECORD_PERSIST",
+        errorName: "OrderHistoryPersistenceError",
+        errorCode: "HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED",
+        causeName: "TypeError",
+        causeCode: null,
+        stackLocation: "order-history-repository.js:123:45",
+        durationMs: 17,
+        retryable: false,
+        marketDurationMs: 29,
+        message: "private payload must not be retained",
+        stack: "private stack",
+      }],
+    },
+    historyPagesComplete: false,
+  })
+
+  assert.deepEqual(diagnostics.failures[0], {
+    market: "DOGEUSDT",
+    historyType: "orders",
+    failureStage: "ORDER_RECORD_PERSIST",
+    errorName: "OrderHistoryPersistenceError",
+    errorCode: "HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED",
+    causeName: "TypeError",
+    stackLocation: "order-history-repository.js:123:45",
+    durationMs: 17,
+    retryable: false,
+    marketDurationMs: 29,
+  })
+  assert.doesNotMatch(JSON.stringify(diagnostics.failures), /private payload|private stack/)
+})
+

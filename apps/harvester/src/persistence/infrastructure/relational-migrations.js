@@ -501,6 +501,14 @@ function migrateRuntimeErrors(transaction) {
   `)
 }
 
+function migrateHistorySyncCursorReconciliation(transaction) {
+  transaction.exec(`
+    ALTER TABLE history_sync_cursors
+      ADD COLUMN reconciliation_version INTEGER NOT NULL DEFAULT 0
+      CHECK (reconciliation_version >= 0);
+  `)
+}
+
 export const HARVESTER_RELATIONAL_MIGRATIONS = Object.freeze([
   Object.freeze({
     version: 1,
@@ -526,5 +534,10 @@ export const HARVESTER_RELATIONAL_MIGRATIONS = Object.freeze([
     version: 5,
     name: "use_market_scoped_exchange_order_identity",
     up: migrateMarketScopedExchangeOrderIdentity,
+  }),
+  Object.freeze({
+    version: 6,
+    name: "harvester-history-sync-cursor-reconciliation",
+    up: migrateHistorySyncCursorReconciliation,
   }),
 ])

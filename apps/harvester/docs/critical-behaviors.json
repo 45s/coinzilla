@@ -63,7 +63,17 @@
     "src/shared/domain/",
     "src/ledger/use-cases/",
     "src/ledger/infrastructure/logging/",
-    "src/ledger/infrastructure/ledger-history-repositories.js"
+    "src/ledger/infrastructure/ledger-history-repositories.js",
+    "src/application/operator/create-harvester-readiness-report.js",
+    "src/application/operator/create-strategy-health-report.js",
+    "src/bootstrap/start-harvester/readiness.js",
+    "src/bootstrap/readiness/startup-readiness-audit.js",
+    "src/bootstrap/subscriptions/subscribe-to-market-data.js",
+    "src/bootstrap/user-data/subscribe-to-user-data.js",
+    "src/bootstrap/history/create-startup-exchange-history-synchronizer.js",
+    "src/persistence/infrastructure/history-sync-cursor-repository.js",
+    "src/persistence/infrastructure/relational-migrations.js",
+    "src/use-cases/synchronize-account-history/"
   ],
   "behaviors": [
     {
@@ -5556,6 +5566,101 @@
         {
           "path": "src/domain/orders/sanitize-order-diagnostic.test.js",
           "name": "bounds diagnostic arrays and rejects free-form reason text",
+          "kind": "failure"
+        }
+      ]
+    },
+    {
+      "id": "STRATEGY_MARKET_READINESS_OBSERVABILITY",
+      "title": "Strategy/market event delivery, evaluation and effective readiness",
+      "sourceModules": [
+        "src/application/operator/create-harvester-readiness-report.js",
+        "src/application/operator/create-strategy-health-report.js",
+        "src/bootstrap/start-harvester/readiness.js",
+        "src/bootstrap/readiness/startup-readiness-audit.js",
+        "src/bootstrap/subscriptions/subscribe-to-market-data.js",
+        "src/bootstrap/user-data/subscribe-to-user-data.js",
+        "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js"
+      ],
+      "runtimeStatus": "active",
+      "integrationRequired": true,
+      "invariants": [
+        "Every configured executable strategy/market route is represented; a missing required Conservative engine snapshot is explicit and cannot silently disappear.",
+        "Account-wide open-order and safety readiness retain ACCOUNT scope and are reflected in effective market/strategy readiness without being mislabeled as market-local blockers.",
+        "A completed no-action decision is IDLE with its stable reason code; waiting, skipped, blocked and failed evaluations remain distinguishable.",
+        "Event and evaluation counters, durations and status-transition logs are observational only and cannot change trading decisions, authorization, submission, accounting, recovery or safety behavior.",
+        "Strategy health projections use allowlisted fields and never copy credentials, raw broker payloads or arbitrary diagnostic objects."
+      ],
+      "tests": [
+        {
+          "path": "src/application/operator/create-strategy-health-report.test.js",
+          "name": "includes every configured strategy and enabled market with explicit health evidence",
+          "kind": "integration"
+        },
+        {
+          "path": "src/application/operator/create-strategy-health-report.test.js",
+          "name": "shows account-wide blockers separately from market-local readiness",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester/readiness.test.js",
+          "name": "reports every strategy route and preserves market-scoped external-order blockers",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/readiness/startup-readiness-audit.test.js",
+          "name": "logs per-strategy and strategy-market status with account-wide scope",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/subscribe-to-market-data.test.js",
+          "name": "records per-strategy market evaluation state and logs no-action transitions",
+          "kind": "integration"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.test.js",
+          "name": "preserves skipped LPR decisions and correlates them to the market event",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/user-data/subscribe-to-user-data.test.js",
+          "name": "LIVE startup logs LIVE status from the resolved trading mode",
+          "kind": "normal"
+        }
+      ]
+    },
+    {
+      "id": "HISTORY_SYNC_CURSOR_RECONCILIATION",
+      "title": "Durable startup order/trade history cursor reconciliation",
+      "sourceModules": [
+        "src/persistence/infrastructure/history-sync-cursor-repository.js",
+        "src/persistence/infrastructure/relational-migrations.js",
+        "src/bootstrap/history/create-startup-exchange-history-synchronizer.js",
+        "src/use-cases/synchronize-account-history/sync-orders.js",
+        "src/use-cases/synchronize-account-history/sync-acc-history.js"
+      ],
+      "runtimeStatus": "active",
+      "integrationRequired": true,
+      "invariants": [
+        "The production cursor adapter implements get, saveOrderCursor, saveTradeCursor, beginHistoryReconciliation and markHistoryReconciled before startup synchronization is admitted.",
+        "The reconciliation version remains zero until all required order and trade history pages complete; partial, failed or unmapped history cannot advance it.",
+        "Cursor identity is scoped by provider instance, provider type, account, environment and symbol.",
+        "The reconciliation metadata migration preserves existing order/trade cursors and does not change trading decisions or broker operations."
+      ],
+      "tests": [
+        {
+          "path": "src/persistence/infrastructure/relational-trading-history.test.js",
+          "name": "persists history cursor reconciliation state without losing existing cursors",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "skips history synchronization when cursor reconciliation methods are missing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "replays a page after an order write failure without advancing its durable cursor",
           "kind": "failure"
         }
       ]

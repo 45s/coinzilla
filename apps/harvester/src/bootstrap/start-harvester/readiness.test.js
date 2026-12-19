@@ -4,6 +4,7 @@ import {
   createHarvesterBrokerCapabilitySnapshot,
   createHarvesterReadinessConfiguration,
   createHarvesterRuntimeResources,
+  createHarvesterStrategyReadinessInputs,
   getSafeStartupErrorCode,
 } from "./readiness.js"
 
@@ -92,3 +93,60 @@ nodeTest("uses a safe fallback startup code when an error code is not canonical"
     fallbackCode: "BROKER_CONNECTION_FAILED",
   }), "BROKER_TIMEOUT")
 })
+
+nodeTest("reports every strategy route and preserves market-scoped external-order blockers", () => {
+  const resources = createHarvesterRuntimeResources()
+  resources.tradingEngine = {}
+  resources.userDataState = {
+    ready: true,
+    requiresReconciliation: false,
+  }
+  resources.marketPriceIntake.set("ADAUSDT", {
+    marketPriceSubscriptionReady: true,
+    hasFreshWebSocketPrice: true,
+    hasFreshWebSocketBook: true,
+    strategyHealth: {
+      "CG_coinGrabber": {
+        eventDelivery: {
+          status: "RECEIVED",
+          receivedCount: 4,
+          lastReceivedAt: 1_700_000_000_000,
+        },
+        evaluation: {
+          status: "COMPLETED",
+          count: 2,
+          lastEvaluatedAt: 1_700_000_000_001,
+          durationMs: 3,
+        },
+        decision: {
+          status: "IDLE",
+          action: "NO_ACTION",
+          reasonCode: "NO_EXECUTABLE_INTENT",
+        },
+      },
+    },
+  }
+
+  const strategies = createHarvesterStrategyReadinessInputs({
+    startup: {
+      executionRoutes: [
+        { symbol: "ADAUSDT", strategyId: "CG_coinGrabber" },
+        { symbol: "DOGEUSDT", strategyId: "legacy-position-reducer" },
+      ],
+    },
+    resources,
+    marketReadinessInputs: {
+      DOGEUSDT: {
+        externalOrdersPolicy: "BLOCK",
+        unownedOrderObserved: true,
+      },
+    },
+  })
+
+  assert.equal(strategies.length, 2)
+  assert.equal(strategies[0].markets[0].evaluation.count, 2)
+  assert.equal(strategies[0].markets[0].decision.reasonCode, "NO_EXECUTABLE_INTENT")
+  assert.equal(strategies[1].markets[0].status, "BLOCKED")
+  assert.equal(strategies[1].markets[0].decision.reasonCode, "EXTERNAL_ORDERS_POLICY_BLOCK")
+})
+

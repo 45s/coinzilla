@@ -1280,3 +1280,41 @@ test("continues independent markets after a trade-history failure", async () => 
   assert.equal(diagnostics.failures[0].pageCursor, "order:10/trade:0", "The failure record must preserve the failed order-scoped trade-page cursor.")
   assert.equal(repositories.cursors.get("BTCUSDT")?.lastOrderId, null, "A failed market must not advance its order checkpoint.")
 })
+
+test("reports reconciliation adapter TypeErrors with a safe source location and market duration", async () => {
+  const repositories = createRepositories()
+  repositories.cursorRepository.beginHistoryReconciliation = async () => {
+    throw new TypeError("Cannot read properties of undefined (reading 'beginHistoryReconciliation')")
+  }
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const broker = createPagedBroker({
+    orders: [createOrder()],
+    fills: [],
+    calls,
+  })
+
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    limit: 10,
+    requestDelayMs: 0,
+    now: () => 300,
+  })
+
+  assert.equal(result.ok, false)
+  const [failure] = result.errors[0].historyDiagnostics.failures
+  assert.equal(failure.failureStage, "ORDER_RECONCILIATION_BEGIN")
+  assert.equal(failure.errorName, "TypeError")
+  assert.match(failure.stackLocation, /sync-acc-history\.test\.js:\\d+:\\d+$/)
+  assert.equal(Number.isSafeInteger(failure.marketDurationMs), true)
+  assert.equal(failure.retryable, false)
+})
+

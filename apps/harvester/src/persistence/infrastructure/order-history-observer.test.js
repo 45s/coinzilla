@@ -359,3 +359,76 @@ test("retains safe database provider operation context in order-history failure 
   assert.equal(JSON.stringify(logEntries[0]).includes("private"), false,
     "Database paths and arbitrary provider error messages must never leak into logs.")
 })
+
+test("includes safe lifecycle correlation, cause location and write duration on persistence failure", async (t) => {
+  const eventBus = new EventBus()
+  const logEntries = []
+  const failure = new TypeError("Cannot read properties of undefined (reading 'status')")
+  failure.stack = [
+    "TypeError: Cannot read properties of undefined (reading 'status')",
+    "    at upsertOrderHistoryRecord (apps/harvester/src/persistence/infrastructure/order-history-repository.js:123:45)",
+  ].join("\n")
+  const observer = createOrderHistoryObserver({
+    eventBus,
+    repository: {
+      upsert: async () => {
+        throw failure
+      },
+    },
+    environment: "testnet",
+    logger: {
+      error: (entry) => logEntries.push(entry),
+    },
+  })
+  t.after(async () => {
+    await observer.close()
+    await eventBus.close()
+  })
+
+  const orderData = createOrderHistoryEventData()
+  eventBus.publish({
+    name: HARVESTER_EVENT_NAMES.ORDER_UPDATED,
+    source: "harvester",
+    data: {
+      ...orderData,
+      strategyId: "legacy-position-reducer",
+      sessionId: "session-safe-001",
+      runId: "run-safe-001",
+      marketEventId: "market-event-safe-001",
+      evaluationId: "evaluation-safe-001",
+      decisionId: "decision-safe-001",
+      intentId: "intent-safe-001",
+      executionId: "execution-safe-001",
+      tradeId: "trade-safe-001",
+      side: "SELL",
+      quantity: "0.0100",
+      price: "0.12345678",
+    },
+  })
+  await eventBus.flush()
+  await observer.flush()
+
+  const diagnostic = logEntries[0]
+  assert.equal(diagnostic.strategyId, "legacy-position-reducer")
+  assert.equal(diagnostic.sessionId, "session-safe-001")
+  assert.equal(diagnostic.runId, "run-safe-001")
+  assert.equal(diagnostic.marketEventId, "market-event-safe-001")
+  assert.equal(diagnostic.evaluationId, "evaluation-safe-001")
+  assert.equal(diagnostic.decisionId, "decision-safe-001")
+  assert.equal(diagnostic.intentId, "intent-safe-001")
+  assert.equal(diagnostic.executionId, "execution-safe-001")
+  assert.equal(diagnostic.tradeId, "trade-safe-001")
+  assert.equal(diagnostic.side, "SELL")
+  assert.equal(diagnostic.quantity, "0.0100")
+  assert.equal(diagnostic.price, "0.12345678")
+  assert.equal(diagnostic.causeName, "TypeError")
+  assert.equal(
+    diagnostic.stackLocation,
+    "order-history-repository.js:123:45",
+    "The first safe application stack frame must identify the failing source location.",
+  )
+  assert.equal(Number.isFinite(diagnostic.durationMs), true)
+  assert.equal(diagnostic.retryable, false)
+  assert.equal(JSON.stringify(diagnostic).includes("C:/"), false)
+})
+

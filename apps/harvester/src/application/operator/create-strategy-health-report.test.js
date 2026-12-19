@@ -1,0 +1,195 @@
+import nodeTest from "node:test"
+import assert from "node:assert/strict"
+import { createHarvesterReadinessReport } from "./create-harvester-readiness-report.js"
+
+const test = (...args) => nodeTest(`[create-strategy-health-report.test.js] ${args[0]}`, ...args.slice(1))
+
+function createMarketRecord({
+  symbol,
+  status,
+  receivedCount,
+  evaluationCount,
+  reasonCode,
+  includeUnsafeDiagnostic = false,
+} = {}) {
+  const record = {
+    symbol,
+    eventDelivery: {
+      status,
+      receivedCount,
+      lastReceivedAt: receivedCount > 0 ? 49_999 : null,
+      ...(receivedCount === 0 ? { reasonCode: "NO_MARKET_EVENT_RECEIVED" } : {}),
+    },
+    evaluation: {
+      status,
+      count: evaluationCount,
+      lastEvaluatedAt: evaluationCount > 0 ? 49_998 : null,
+      ...(evaluationCount > 0 ? { durationMs: 2 } : {}),
+    },
+    decision: {
+      status,
+      action: status === "IDLE" ? "NO_ACTION" : null,
+      reasonCode,
+    },
+  }
+  if (includeUnsafeDiagnostic) {
+    record.diagnostic = {
+      apiKey: "must-not-appear",
+      rawPayload: "must-not-appear",
+    }
+  }
+  return record
+}
+
+function createStrategyMarketRecords({ includeUnsafeDiagnostic = false } = {}) {
+  const coinGrabberBtc = createMarketRecord({
+    symbol: "BTCUSDT",
+    status: "IDLE",
+    receivedCount: 12,
+    evaluationCount: 4,
+    reasonCode: "NO_EXECUTABLE_INTENT",
+  })
+  const waitingEth = createMarketRecord({
+    symbol: "ETHUSDT",
+    status: "WAITING",
+    receivedCount: 0,
+    evaluationCount: 0,
+    reasonCode: "EVALUATION_NOT_STARTED",
+  })
+  const lprBtc = createMarketRecord({
+    symbol: "BTCUSDT",
+    status: "IDLE",
+    receivedCount: 8,
+    evaluationCount: 2,
+    reasonCode: "NO_REDUCIBLE_POSITION",
+    includeUnsafeDiagnostic,
+  })
+  return {
+    coinGrabber: [coinGrabberBtc, waitingEth],
+    legacyPositionReducer: [lprBtc, waitingEth],
+  }
+}
+
+function createStrategyHealthReport({
+  includeUnsafeDiagnostic = false,
+  includeEthMarketSnapshot = true,
+  includeAccountBlocker = false,
+} = {}) {
+  const strategyMarkets = createStrategyMarketRecords({ includeUnsafeDiagnostic })
+  return createHarvesterReadinessReport({
+    observedAt: 50_000,
+    runtime: {
+      runtimeState: "RUNNING",
+      tradingEnabled: true,
+      userData: { ready: true },
+    },
+    markets: [
+      {
+        symbol: "BTCUSDT",
+        enabled: true,
+        marketMetadataReady: true,
+        priceFresh: true,
+        priceTimestamp: 49_999,
+        bookFresh: true,
+        bookTimestamp: 49_999,
+        blockers: [],
+      },
+      ...(includeEthMarketSnapshot ? [{
+        symbol: "ETHUSDT",
+        enabled: true,
+        marketMetadataReady: true,
+        priceFresh: true,
+        priceTimestamp: 49_999,
+        bookFresh: true,
+        bookTimestamp: 49_999,
+        blockers: [],
+      }] : []),
+    ],
+    readinessInputs: {
+      configuration: {
+        validated: true,
+        enabledMarkets: ["BTCUSDT", "ETHUSDT"],
+        marketSnapshotRequired: true,
+      },
+      accountSafety: includeAccountBlocker
+        ? { blocker: { scope: "ACCOUNT", reason: "ACCOUNT_WIDE_SAFETY_HALT" } }
+        : undefined,
+      strategies: [
+        {
+          strategyId: "coin-grabber",
+          configured: "ENABLED",
+          runtime: "INITIALIZED",
+          markets: strategyMarkets.coinGrabber,
+        },
+        {
+          strategyId: "legacy-position-reducer",
+          configured: "ENABLED",
+          runtime: "INITIALIZED",
+          markets: strategyMarkets.legacyPositionReducer,
+        },
+      ],
+    },
+  })
+}
+
+test("includes every configured strategy and enabled market with explicit health evidence", () => {
+  const report = createStrategyHealthReport()
+  const [coinGrabber, lpr] = report.strategies
+  assert.deepEqual(
+    report.strategies.map(({ strategyId }) => strategyId),
+    ["coin-grabber", "legacy-position-reducer"],
+    "Every configured strategy must appear, including LPR when it has no executable action.",
+  )
+  for (const strategy of report.strategies) {
+    assert.deepEqual(
+      strategy.markets.map(({ symbol }) => symbol),
+      ["BTCUSDT", "ETHUSDT"],
+      `Every enabled market must be accounted for under ${strategy.strategyId}.`,
+    )
+  }
+  const [coinGrabberBtc, coinGrabberEth] = coinGrabber.markets
+  assert.equal(coinGrabberBtc.status, "IDLE", "A successful no-action evaluation must be IDLE.")
+  assert.equal(coinGrabberBtc.decision.reasonCode, "NO_EXECUTABLE_INTENT", "The no-action reason must be visible.")
+  const [, lprEth] = lpr.markets
+  assert.equal(lprEth.status, "WAITING", "A strategy-market route awaiting events must be WAITING.")
+  assert.equal(lprEth.eventDelivery.reasonCode, "NO_MARKET_EVENT_RECEIVED", "Waiting must explain the missing event.")
+  assert.equal(coinGrabberEth.status, "WAITING")
+})
+
+test("redacts unsafe strategy diagnostic values and freezes strategy health", () => {
+  const report = createStrategyHealthReport({ includeUnsafeDiagnostic: true })
+  assert.equal(
+    JSON.stringify(report).includes("must-not-appear"),
+    false,
+    "Strategy health must not copy arbitrary diagnostics or secret-bearing payloads.",
+  )
+  assert.equal(Object.isFrozen(report.strategies), true, "The strategy collection must be immutable.")
+  const [coinGrabber] = report.strategies
+  const [btc] = coinGrabber.markets
+  assert.equal(Object.isFrozen(btc), true, "Each strategy-market health record must be immutable.")
+})
+
+test("accounts for configured enabled markets missing from engine snapshots", () => {
+  const report = createStrategyHealthReport({ includeEthMarketSnapshot: false })
+  const [, eth] = report.markets
+  assert.equal(eth.symbol, "ETHUSDT", "A configured enabled market must not disappear from the report.")
+  assert.equal(eth.readiness, "BLOCKED", "A missing required market snapshot must be visible as blocked.")
+  assert.ok(
+    eth.blockers.includes("MARKET_SNAPSHOT_UNAVAILABLE"),
+    "The missing market must expose an explicit snapshot-evidence blocker.",
+  )
+})
+
+test("shows account-wide blockers separately from market-local readiness", () => {
+  const report = createStrategyHealthReport({ includeAccountBlocker: true })
+  const market = report.markets[0]
+  const [strategy] = report.strategies
+
+  assert.equal(market.readiness, "READY", "Market-local evidence must remain independently visible.")
+  assert.equal(market.accountReadiness.scope, "ACCOUNT")
+  assert.equal(market.accountReadiness.status, "BLOCKED")
+  assert.equal(market.effectiveReadiness, "BLOCKED")
+  assert.equal(strategy.effectiveStatus, "BLOCKED")
+  assert.deepEqual(market.accountReadiness.blockers, ["ACCOUNT_WIDE_SAFETY_HALT"])
+})
+
