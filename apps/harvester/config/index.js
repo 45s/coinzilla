@@ -14,7 +14,7 @@ export const appConfig = {
       enabled: false,
     },
     localTradingHistory: {
-      enabled: false,
+      enabled: true,
     },
     ledger: {
       enabled: true,
