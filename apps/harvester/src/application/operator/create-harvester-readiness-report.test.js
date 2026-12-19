@@ -395,3 +395,17 @@ test("marks market-data health not applicable in observation-only mode", () => {
   assert.equal(health.blocksTrading, false, "Observation-only health diagnostics must never affect trading admission.")
   assert.equal(report.markets[0].readiness, "OBSERVATION_ONLY", "The aggregate health check must preserve the existing observation-only market state.")
 })
+
+test("marks market-data health not applicable when external-order policy suppresses the market route", () => {
+  const inputs = createInputs()
+  inputs.readinessInputs.markets.BTCUSDT.route.required = false
+  inputs.readinessInputs.markets.BTCUSDT.externalOrdersPolicy = "BLOCK"
+  inputs.readinessInputs.markets.BTCUSDT.unownedOrderObserved = true
+  const report = createHarvesterReadinessReport(inputs)
+  const [market] = report.markets
+  const health = market.checks.find(({ id }) => id === "market.data-health")
+
+  assert.equal(health.status, "NOT_APPLICABLE", "An intentionally suppressed market-data route must not be reported as unhealthy.")
+  assert.equal(health.blocksTrading, false, "A suppressed route must not create a new health-based trading gate.")
+  assert.equal(health.observed.routeRequired, false, "The health summary must expose that the route was intentionally suppressed.")
+})
