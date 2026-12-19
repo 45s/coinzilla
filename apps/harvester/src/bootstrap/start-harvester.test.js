@@ -199,7 +199,7 @@ function createLegacyPositionReducerStartupConfig({
   }
   return {
     ...appConfig,
-    // Keep the application recovery master switch ON so LPR remains enabled.
+    // Keep the Operational State Store available for the enabled LPR durable STOP facts.
     // This fixture option controls only CG process/session recovery.
     components: { recoveryOperationStore: { enabled: true } },
     strategies: {
