@@ -151,6 +151,18 @@ function assertFreshRelationalSchema(database) {
   }
   assert.ok(!tables.includes("sessions"), "Runtime error correlation must not require a sessions table.")
   assert.ok(!tables.includes("errors"), "Operational diagnostics must use the explicit runtime_errors table, not a generic errors table.")
+  for (const table of [
+    "youtube_accounts",
+    "oauth_transactions",
+    "comment_drafts",
+    "comment_submissions",
+    "youtube_manager_identity",
+    "youtube_manager_pairing_state",
+    "youtube_manager_sessions",
+    "youtube_manager_schema_migrations",
+  ]) {
+    assert.ok(!tables.includes(table), `Trading-history persistence must not own optional YouTube table: ${table}.`)
+  }
   assertColumnsPresent({
     database,
     table: "orders",

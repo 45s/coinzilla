@@ -82,17 +82,11 @@ describe('workspace navigation shell', () => {
     fixture.detectChanges();
     const labels = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
       .map((button) => button.querySelector('span:not(.nav-icon)')?.textContent?.trim());
-    expect(labels).toEqual(['Overview', 'GitHub', 'YouTube Manager']);
-    const youtubeButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('YouTube Manager')) as HTMLButtonElement;
-    youtubeButton.click();
+    expect(labels).toEqual(['Overview', 'GitHub']);
+    fixture.componentInstance.selectSection('youtube-manager');
     fixture.detectChanges();
-    const http = TestBed.inject(HttpTestingController);
-    http.expectOne('http://localhost:4300/api/v1/session')
-      .flush({ error: { code: 'UNAUTHENTICATED', message: 'Pair this Dashboard.' } }, { status: 401, statusText: 'Unauthorized' });
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Pair this local Dashboard');
+    expect(fixture.componentInstance.activePage()).toBe('overview');
+    TestBed.inject(HttpTestingController).expectNone((request) => request.url.includes('/youtube-manager/'));
     fixture.destroy();
   });
 });
