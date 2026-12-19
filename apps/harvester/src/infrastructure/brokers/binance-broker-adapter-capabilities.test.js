@@ -1,5 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { BrokerCapabilities } from "@coinzilla/entities"
 import { createBinanceBrokerAdapter } from "./binance-broker-adapter.js"
 
 const CLIENT_METHODS = [
@@ -28,16 +29,21 @@ const config = Object.freeze({
   tradingMode: "testnet",
 })
 
-const createCapabilities = () => Object.freeze({
-  contractVersion: 1,
+const createCapabilities = () => new BrokerCapabilities({
   provider: "binance",
   product: "spot",
-  environment: Object.freeze({
+  environment: {
     selector: "tradingMode",
-    supportedModes: Object.freeze(["testnet", "live"]),
+    supportedModes: ["testnet", "live"],
     selectedMode: "testnet",
     nodeEnvSelectsEndpoint: false,
-  }),
+  },
+  capabilities: [{
+    type: "OBSERVE_MARKET_STREAM_HEALTH",
+    status: "SUPPORTED",
+    method: "subscribeForPrices",
+    guarantee: "Publishes normalized exchange-neutral market-stream health.",
+  }],
 })
 
 function createClient({ capabilities } = {}) {
@@ -64,12 +70,13 @@ test("[binance-broker-adapter-capabilities.test.js] forwards the immutable #1366
     "The adapter must preserve the broker package's immutable capability contract.")
 })
 
-test("[binance-broker-adapter-capabilities.test.js] does not fabricate a capability declaration when the client omits it", () => {
-  const broker = createBinanceBrokerAdapter({
-    config,
-    brokerFactory: () => createClient(),
-  })
-
-  assert.equal(broker.capabilities, undefined,
-    "The adapter must leave a missing capability declaration absent so the provider registry can fail closed.")
+test("[binance-broker-adapter-capabilities.test.js] rejects a client without an explicit market-health capability", () => {
+  assert.throws(
+    () => createBinanceBrokerAdapter({
+      config,
+      brokerFactory: () => createClient(),
+    }),
+    /OBSERVE_MARKET_STREAM_HEALTH/,
+    "The adapter must reject a missing capability declaration rather than silently bypass the market-health contract.",
+  )
 })
