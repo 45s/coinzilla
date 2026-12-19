@@ -89,14 +89,6 @@ function logHistorySyncSuccess({ startup, identity, result } = {}) {
 
 export function createStartupExchangeHistorySynchronizer({ synchronizeAccountHistory }) {
   return async function synchronizeStartupExchangeHistory({ startup, portfolio, resources } = {}) {
-    if (startup.appConfig.strategies?.CG_coinGrabber?.settings?.processRecovery?.enabled !== true) {
-      startup.logger.info?.({
-        message: "Startup exchange history synchronization skipped because CG process-restart recovery is disabled",
-        component: "synchronize-account-history",
-        reason: "CG_PROCESS_RECOVERY_STRATEGY_DISABLED",
-      })
-      return
-    }
     const identity = startup.providerIdentity ?? portfolio.accountRuntime.identity
     const persistence = startup.orderHistoryPersistence
     if (!shouldSynchronizeStartupHistory({
