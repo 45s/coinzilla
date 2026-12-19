@@ -1283,6 +1283,35 @@ function createMarketEngineSafetyCheck({ market, engineBlockers, observedAt } = 
   })
 }
 
+function resolveMarketDataHealthState({ notApplicable, blocked, warning } = {}) {
+  if (notApplicable) {
+    return {
+      status: "NOT_APPLICABLE",
+      code: "MARKET_DATA_HEALTH_NOT_REQUIRED",
+      message: "Market-data health is not required while trading is disabled or this route is suppressed.",
+    }
+  }
+  if (blocked) {
+    return {
+      status: "BLOCKED",
+      code: "MARKET_DATA_STREAMS_UNHEALTHY",
+      message: "One or more required market-data streams failed their existing Harvester readiness checks.",
+    }
+  }
+  if (warning) {
+    return {
+      status: "WARNING",
+      code: "MARKET_DATA_STREAMS_DEGRADED",
+      message: "Market-data streams are available with a non-blocking readiness warning.",
+    }
+  }
+  return {
+    status: "PASS",
+    code: "MARKET_DATA_STREAMS_HEALTHY",
+    message: "The configured market-data route and all required price, book and volatility inputs are healthy.",
+  }
+}
+
 function createMarketDataHealthCheck({ checks, routeRequired, runtime, observedAt } = {}) {
   const streamChecks = checks.filter((check) =>
     ["market.route", "market.price", "market.book", "market.volatility"].includes(check.id))
@@ -1290,30 +1319,14 @@ function createMarketDataHealthCheck({ checks, routeRequired, runtime, observedA
     status: check.status,
     code: check.code,
   }]))
-  const notApplicable = runtime.tradingEnabled !== true || !routeRequired
-  const blocked = streamChecks.some((check) => check.status === "BLOCKED")
-  const warning = streamChecks.some((check) => check.status === "WARNING")
-  let status = "PASS"
-  let code = "MARKET_DATA_STREAMS_HEALTHY"
-  let message = "The configured market-data route and all required price, book and volatility inputs are healthy."
-  if (notApplicable) {
-    status = "NOT_APPLICABLE"
-    code = "MARKET_DATA_HEALTH_NOT_REQUIRED"
-    message = "Market-data health is not required while trading is disabled or this route is suppressed."
-  } else if (blocked) {
-    status = "BLOCKED"
-    code = "MARKET_DATA_STREAMS_UNHEALTHY"
-    message = "One or more required market-data streams failed their existing Harvester readiness checks."
-  } else if (warning) {
-    status = "WARNING"
-    code = "MARKET_DATA_STREAMS_DEGRADED"
-    message = "Market-data streams are available with a non-blocking readiness warning."
-  }
+  const healthState = resolveMarketDataHealthState({
+    notApplicable: runtime.tradingEnabled !== true || !routeRequired,
+    blocked: streamChecks.some((check) => check.status === "BLOCKED"),
+    warning: streamChecks.some((check) => check.status === "WARNING"),
+  })
   return createMarketCheck({
     id: "market.data-health",
-    status,
-    code,
-    message,
+    ...healthState,
     expected: "The existing Harvester route, accepted price, required book and enabled volatility checks all pass.",
     remediation: "Inspect the individual route, price, book and volatility checks; this summary does not create a separate broker contract or trading gate.",
     observedAt,
