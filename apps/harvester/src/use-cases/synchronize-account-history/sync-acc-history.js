@@ -176,7 +176,7 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
     requestDelayMs: input.requestDelayMs,
     sleep: input.sleep,
     collectFills: false,
-    onRequest: ({ fromId, startTime, pageIndex }) => {
+    onRequest: ({ fromId }) => {
       state.requestCount += 1
       state.fillPagesChecked += 1
       state.currentHistoryType = "fills"

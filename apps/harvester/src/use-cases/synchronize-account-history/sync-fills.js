@@ -22,6 +22,14 @@ async function resolveClientOrderId({
   return clientOrderId ?? null
 }
 
+function resolveFillPageCheckpoint({ fills, lastTradeId, lastExecutedAt } = {}) {
+  const lastFill = fills.at(-1)
+  return {
+    lastTradeId: lastTradeId ?? lastFill.tradeId,
+    lastExecutedAt: lastExecutedAt ?? lastFill.executedAt,
+  }
+}
+
 /**
  * Enriches one broker trade-history page and projects it into compact
  * per-market position summaries. The cache is page-scoped so account history
@@ -67,26 +75,29 @@ export async function persistMarketFillPage({
       clientOrderId,
     }))
   }
-  const pageLastTradeId = lastTradeId ?? canonicalFills.at(-1).tradeId
-  const pageLastExecutedAt = lastExecutedAt ?? canonicalFills.at(-1).executedAt
+  const checkpoint = resolveFillPageCheckpoint({
+    fills: canonicalFills,
+    lastTradeId,
+    lastExecutedAt,
+  })
   state.currentOperation = "FILL_PAGE_PERSIST"
   await repositories.fillRepository.upsertPage({
     canonicalFills,
     environment,
-    lastTradeId: pageLastTradeId,
-    lastExecutedAt: pageLastExecutedAt,
+    lastTradeId: checkpoint.lastTradeId,
+    lastExecutedAt: checkpoint.lastExecutedAt,
     updatedAt: new Date(now()).toISOString(),
   })
   state.fillsPersisted += canonicalFills.length
-  state.lastPersistedTradeId = pageLastTradeId
-  state.lastExecutedAt = pageLastExecutedAt
+  state.lastPersistedTradeId = checkpoint.lastTradeId
+  state.lastExecutedAt = checkpoint.lastExecutedAt
   state.currentOperation = null
   state.currentRecordIndex = null
   state.currentBrokerOrderId = null
   state.currentTradeId = null
   return {
     persisted: canonicalFills.length,
-    lastTradeId: pageLastTradeId,
-    lastExecutedAt: pageLastExecutedAt,
+    lastTradeId: checkpoint.lastTradeId,
+    lastExecutedAt: checkpoint.lastExecutedAt,
   }
 }

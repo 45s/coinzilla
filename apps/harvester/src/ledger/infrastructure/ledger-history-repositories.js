@@ -226,7 +226,7 @@ async function applyOrderFillPage({ database, fills } = {}) {
         brokerOrderId: group.brokerOrderId,
       })
     }
-    const current = matches[0]
+    const [current] = matches
     if (!current) {
       continue
     }
@@ -405,14 +405,7 @@ async function listPendingOrders({ database, providerIdentity, environment } = {
     reconciliationState: PENDING_ORDER_STATUSES.has(record.status)
       ? "pending"
       : "awaiting_fill_reconciliation",
-  })).sort((left, right) => {
-    const leftOrderId = BigInt(left.brokerOrderId)
-    const rightOrderId = BigInt(right.brokerOrderId)
-    if (leftOrderId !== rightOrderId) {
-      return leftOrderId < rightOrderId ? -1 : 1
-    }
-    return left.symbol.localeCompare(right.symbol)
-  })
+  })).sort((...orders) => compareBrokerOrderIds(orders))
 }
 
 async function getOldestPendingOrderId({ database, providerIdentity, environment, symbol } = {}) {

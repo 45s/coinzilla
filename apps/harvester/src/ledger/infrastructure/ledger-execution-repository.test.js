@@ -3,6 +3,19 @@ import { it } from "node:test"
 import { DatabaseConflictError } from "@coinzilla/db"
 import { createLedgerExecutionRepository } from "./ledger-execution-repository.js"
 
+function compareRecordsByField({ records, sort } = {}) {
+  const [left, right] = records
+  const leftValue = left[sort.field]
+  const rightValue = right[sort.field]
+  let comparison = 0
+  if (leftValue < rightValue) {
+    comparison = -1
+  } else if (leftValue > rightValue) {
+    comparison = 1
+  }
+  return sort.direction === "desc" ? -comparison : comparison
+}
+
 function createFakeDatabase() {
   const collections = new Map()
   function getCollection(name) {
@@ -27,10 +40,10 @@ function createFakeDatabase() {
         records = records.filter((record) => record[field] === value)
       }
       for (const sort of [...(query.sort ?? [])].reverse()) {
-        records.sort((left, right) => {
-          const comparison = left[sort.field] < right[sort.field] ? -1 : left[sort.field] > right[sort.field] ? 1 : 0
-          return sort.direction === "desc" ? -comparison : comparison
-        })
+        records.sort((...pair) => compareRecordsByField({
+          records: pair,
+          sort,
+        }))
       }
       const offset = query.offset ?? 0
       return records.slice(offset, query.limit === undefined ? undefined : offset + query.limit)

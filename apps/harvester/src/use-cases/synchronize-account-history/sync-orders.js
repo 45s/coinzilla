@@ -67,7 +67,7 @@ async function persistCanonicalOrder({ order, repositories, providerIdentity, en
     observedAt,
   })
   if (record === null) {
-    return
+    return null
   }
   try {
     await repositories.orderRepository.upsertHistorical(record)
@@ -101,11 +101,10 @@ async function resolveStoredOrderAnchor({ repositories, providerIdentity, enviro
       field: "pending or unresolved order ID",
       symbol,
     })
-  const anchorOrderId = storedOrderId === null
-    ? pendingOrderId
-    : pendingOrderId === null
-      ? storedOrderId
-      : Math.min(storedOrderId, pendingOrderId)
+  let anchorOrderId = storedOrderId
+  if (anchorOrderId === null || (pendingOrderId !== null && pendingOrderId < anchorOrderId)) {
+    anchorOrderId = pendingOrderId
+  }
   if (anchorOrderId === null) {
     return {
       orderId: 0,
