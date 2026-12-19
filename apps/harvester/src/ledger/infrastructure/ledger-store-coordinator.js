@@ -315,9 +315,10 @@ function createProjectionConvergenceReader({ stores } = {}) {
   }
 }
 
-function createStores({ ledgerPersistence, orderHistoryPersistence, logger } = {}) {
+function createStores({ ledgerPersistence, orderHistoryPersistence, logger, requiredStores } = {}) {
   const stores = []
-  if (ledgerPersistence?.available === true
+  if (requiredStores.includes("mongodb")
+    && ledgerPersistence?.available === true
     && ledgerPersistence.positionRepository
     && ledgerPersistence.orderRepository
     && ledgerPersistence.cursorRepository
@@ -327,7 +328,7 @@ function createStores({ ledgerPersistence, orderHistoryPersistence, logger } = {
       ...ledgerPersistence,
     })
   }
-  const database = orderHistoryPersistence?.database
+  const database = requiredStores.includes("sqlite") ? orderHistoryPersistence?.database : null
   if (database && database.state !== "closed" && typeof database.create === "function") {
     const repositories = createLedgerHistoryRepositories({ database })
     const sqliteExecutionRepository = createLedgerExecutionRepository({ database })
@@ -351,25 +352,54 @@ function createStores({ ledgerPersistence, orderHistoryPersistence, logger } = {
   return stores
 }
 
-export function createLedgerStoreCoordinator({ ledgerPersistence, orderHistoryPersistence, logger } = {}) {
+export function createLedgerStoreCoordinator({
+  ledgerPersistence,
+  orderHistoryPersistence,
+  requiredStores = ["mongodb", "sqlite"],
+  logger,
+} = {}) {
+  if (!Array.isArray(requiredStores)
+    || requiredStores.some((name) => !["mongodb", "sqlite"].includes(name))
+    || new Set(requiredStores).size !== requiredStores.length) {
+    throw new TypeError("Ledger store requirements must contain unique mongodb/sqlite store names")
+  }
   const stores = createStores({
     ledgerPersistence,
     orderHistoryPersistence,
+    requiredStores,
     logger,
   })
-  if (stores.length === 0) {
+  const missingRequiredStores = requiredStores.filter((name) =>
+    !stores.some((store) => store.name === name))
+  const baseStatusReader = createStoreStatusReader({
+    ledgerPersistence,
+    orderHistoryPersistence,
+    sqliteStatusReader: stores.find((store) => store.name === "sqlite")?.getStorageStatus,
+  })
+  const getStorageStatus = async (input) => {
+    const status = await baseStatusReader(input)
+    return Object.freeze({
+      ...status,
+      requiredStores: Object.freeze([...requiredStores]),
+      missingRequiredStores: Object.freeze([...missingRequiredStores]),
+      state: missingRequiredStores.length > 0 ? "unavailable" : status.state,
+    })
+  }
+  if (missingRequiredStores.length > 0 || stores.length === 0) {
     return Object.freeze({
       available: false,
-      getStorageStatus: createStoreStatusReader({
-        ledgerPersistence,
-      }),
+      code: missingRequiredStores.length > 0
+        ? "LEDGER_REQUIRED_STORE_UNAVAILABLE"
+        : "LEDGER_STORES_DISABLED",
+      missingRequiredStores: Object.freeze(missingRequiredStores),
+      getStorageStatus,
     })
   }
   const primary = stores.find((store) => store.name === "mongodb") ?? stores[0]
-  const sqliteStatusReader = stores.find((store) => store.name === "sqlite")?.getStorageStatus
   return Object.freeze({
     available: true,
     stores: Object.freeze(stores),
+    requiredStores: Object.freeze([...requiredStores]),
     positionRepositories: Object.freeze(stores.map((store) => store.positionRepository)),
     positionRepository: primary.positionRepository,
     executionRepository: createCompositeExecutionRepository({
@@ -378,11 +408,7 @@ export function createLedgerStoreCoordinator({ ledgerPersistence, orderHistoryPe
     }),
     orderRepository: createCompositeOrderRepository({ stores }),
     cursorRepository: createCompositeCursorRepository({ stores }),
-    getStorageStatus: createStoreStatusReader({
-      ledgerPersistence,
-      orderHistoryPersistence,
-      sqliteStatusReader,
-    }),
+    getStorageStatus,
     getProjectionConvergence: createProjectionConvergenceReader({ stores }),
   })
 }
