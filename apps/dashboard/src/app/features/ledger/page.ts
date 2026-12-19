@@ -30,12 +30,10 @@ type BinancePositionState = Record<string, {
 import {
   formatLedgerAccount,
   formatLedgerBroker,
-  formatLedgerCommissionSummary,
   formatLedgerEnvironment,
   formatLedgerMoney,
   formatLedgerPositionValue,
   formatLedgerSyncStatus,
-  formatLedgerTimestamp,
 } from './view-model';
 
 @Component({
@@ -75,15 +73,21 @@ export class LedgerComponent implements OnInit, OnDestroy {
   readonly exchangeErrorMessage = this.exchangesApi.errorMessage;
   readonly marketSummaries = computed(() => this.snapshot()?.marketSummaries ?? []);
   readonly positions = computed(() => this.snapshot()?.positions ?? []);
-  readonly executions = computed(() => this.snapshot()?.executions ?? []);
+  readonly pendingOrders = computed(() => this.snapshot()?.pendingOrders ?? []);
   readonly syncStatuses = computed(() => this.state().syncStatuses);
   readonly storageStatus = computed(() => this.state().storageStatus);
-  readonly totalExecutions = computed(() => this.marketSummaries()
-    .reduce((total, summary) => total + summary.executionCount, 0));
-  readonly buyExecutions = computed(() => this.marketSummaries()
-    .reduce((total, summary) => total + summary.buyExecutionCount, 0));
-  readonly sellExecutions = computed(() => this.marketSummaries()
-    .reduce((total, summary) => total + summary.sellExecutionCount, 0));
+  readonly projectionConvergence = computed(() => this.snapshot()?.projectionConvergence ?? []);
+  readonly storageStores = computed(() => {
+    const stores = this.storageStatus()?.stores;
+    if (!stores) {
+      return [];
+    }
+    return [
+      { name: 'MongoDB Ledger', key: 'mongodb', status: stores.mongodb },
+      { name: 'SQLite Trading History', key: 'sqlite', status: stores.sqlite },
+    ];
+  });
+  readonly marketsWithHistory = computed(() => this.marketSummaries().length);
   readonly syncRunning = computed(() => isLedgerSynchronizationRunning(
     this.syncStatuses(),
     this.state().syncResults,
@@ -157,20 +161,12 @@ export class LedgerComponent implements OnInit, OnDestroy {
     await this.controller.synchronize();
   }
 
-  formatCommissionSummary(execution: import('./contracts').LedgerExecution): string {
-    return formatLedgerCommissionSummary(execution);
-  }
-
   formatMoney(amount: string | null, assetCode?: string): string {
     return formatLedgerMoney(amount, assetCode);
   }
 
   formatPositionValue(value: string | null): string {
     return formatLedgerPositionValue(value);
-  }
-
-  formatTimestamp(timestamp: number | null): string {
-    return formatLedgerTimestamp(timestamp);
   }
 
   formatEnvironment(environment: 'testnet' | 'live'): string {
@@ -191,6 +187,32 @@ export class LedgerComponent implements OnInit, OnDestroy {
     return 'Accounting unavailable';
   }
 
+  formatCoverageStatus(coverage: import('./contracts').LedgerHistoryCoverage | null | undefined): string {
+    if (!coverage) {
+      return 'Coverage unavailable';
+    }
+    if (coverage.complete && coverage.retentionVerified) {
+      return 'Complete · broker retention verified';
+    }
+    if (coverage.status === 'rebuilding') {
+      return 'Rebuilding from broker history';
+    }
+    return 'Available broker history only · retention unverified';
+  }
+
+  formatConvergenceStatus(status: string | null | undefined): string {
+    if (status === 'converged') return 'Converged';
+    if (status === 'diverged') return 'Diverged';
+    if (status === 'single_store') return 'Single store';
+    return 'Unknown';
+  }
+
+  formatReconciliationState(state: string): string {
+    return state === 'awaiting_fill_reconciliation'
+      ? 'Awaiting fill reconciliation'
+      : 'Pending';
+  }
+
   formatCollectionPresence(hasRecords: boolean | null | undefined): string {
     if (hasRecords === true) {
       return 'Present';
@@ -207,7 +229,7 @@ export class LedgerComponent implements OnInit, OnDestroy {
       label = 'Connected';
     } else if (status === 'not_configured') {
       label = 'Not configured';
-    } else if (status === 'unavailable' || status === 'initialization_failed') {
+    } else if (status === 'unavailable' || status === 'initialization_failed' || status === 'degraded') {
       label = 'Unavailable';
     } else if (status === 'misconfigured') {
       label = 'Misconfigured';
