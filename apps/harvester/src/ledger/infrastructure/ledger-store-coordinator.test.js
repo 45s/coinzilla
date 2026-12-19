@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { it } from "node:test"
 import { createHash } from "node:crypto"
+import { createOrderHistoryRecord } from "../../domain/order-history/order-history-record.js"
 import { createLedgerExecutionRepository } from "./ledger-execution-repository.js"
 import { createLedgerHistoryRepositories } from "./ledger-history-repositories.js"
 import { createLedgerStoreCoordinator } from "./ledger-store-coordinator.js"
@@ -117,31 +118,34 @@ function createMongoExecutionRepository() {
 function createDualStoreCoordinatorFixture() {
   const database = createDatabase()
   const mongoPositionRepository = createMongoPositionRepository()
-  await mongoDatabase.create({
-    collection: "ledger_orders",
-    record: {
-      id: "pending-order-77",
-      environment: "testnet",
+  const pendingOrder = createOrderHistoryRecord({
+    order: {
       providerType: "binance",
       providerInstanceId: "binance-primary",
       accountId: "account-one",
-      market,
-      marketId: market.id,
-      symbol: market.symbol,
-      brokerOrderId: "77",
       clientOrderId: "client-77",
+      market,
+      symbol: "DOGEUSDT",
       side: "BUY",
+      type: "LIMIT",
       status: "NEW",
-      price: "10",
       quantity: "5",
       executedQuantity: "0",
-      reconciledFillQuantity: "0",
-      lastReconciledTradeId: null,
       remainingQuantity: "5",
-      createdAt: "2026-12-19T02:58:00.000Z",
-      updatedAt: "2026-12-19T02:58:00.000Z",
+      brokerOrderId: "77",
+      price: "10",
+      createdAt: Date.parse("2026-12-19T02:58:00.000Z"),
     },
+    sourceEvent: {
+      id: "event-77",
+      name: "order.updated",
+      source: "broker-history",
+      timestamp: "2026-12-19T02:58:00.000Z",
+    },
+    environment: "testnet",
+    includeUnfilled: true,
   })
+  await mongoRepositories.orderRepository.upsertHistorical({ record: pendingOrder })
   const sqliteId = id
   await sqliteDatabase.create({
     collection: "ledger_positions",
