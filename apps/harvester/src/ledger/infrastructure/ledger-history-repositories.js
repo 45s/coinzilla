@@ -1,4 +1,9 @@
 import { DatabaseConflictError } from "@coinzilla/db"
+import {
+  addDecimal,
+  assertDecimalString,
+  compareDecimal,
+} from "@coinzilla/utils"
 import { OrderHistoryIntegrityError } from "../../domain/order-history/order-history-errors.js"
 import { mergeOrderHistoryRecords } from "../../domain/order-history/order-history-transition.js"
 import { createLedgerPositionRepository } from "./ledger-position-repository.js"
@@ -7,6 +12,16 @@ const ORDER_COLLECTION = "ledger_orders"
 const CURSOR_COLLECTION = "ledger_history_sync_cursors"
 const PENDING_ORDER_STATUSES = new Set(["NEW", "OPEN", "PENDING", "PARTIALLY_FILLED", "UNKNOWN"])
 const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "CANCELLED", "EXPIRED", "REJECTED", "EXPIRED_IN_MATCH"])
+
+function compareBrokerOrderIds(orders = []) {
+  const [left, right] = orders
+  const leftId = BigInt(left.brokerOrderId)
+  const rightId = BigInt(right.brokerOrderId)
+  if (leftId === rightId) {
+    return left.symbol.localeCompare(right.symbol)
+  }
+  return leftId < rightId ? -1 : 1
+}
 
 function requireString({ value, field }) {
   if (typeof value !== "string" || value.trim() === "" || value !== value.trim()) {
