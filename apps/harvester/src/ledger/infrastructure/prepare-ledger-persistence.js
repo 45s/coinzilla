@@ -16,7 +16,6 @@ import { createPersistenceHealthStatus } from "../../persistence/infrastructure/
 const HEALTH_COLLECTION = "ledger_health_probes"
 const HEALTH_CLEANUP_TIMEOUT_MS = 4_000
 const LEDGER_COLLECTIONS = Object.freeze([
-  ["executions", "ledger_executions"],
   ["orders", "ledger_orders"],
   ["positions", "ledger_positions"],
   ["positionRebuilds", "ledger_position_rebuilds"],

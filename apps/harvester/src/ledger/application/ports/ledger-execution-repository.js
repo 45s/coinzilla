@@ -1,5 +1,4 @@
 const METHODS = Object.freeze([
-  "upsertExecution",
   "listExecutions",
   "saveSyncStatus",
   "getSyncStatus",

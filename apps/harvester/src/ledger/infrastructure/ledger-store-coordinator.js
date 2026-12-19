@@ -200,7 +200,6 @@ function createCompositeOrderRepository({ stores } = {}) {
 function createCompositeExecutionRepository({ stores, primary } = {}) {
   const repositories = stores.map((store) => store.executionRepository)
   return Object.freeze({
-    upsertExecution: (input) => primary.executionRepository.upsertExecution(input),
     listExecutions: (input) => primary.executionRepository.listExecutions(input),
     saveSyncStatus: (input) => writeToAllStores({
       stores: repositories,
