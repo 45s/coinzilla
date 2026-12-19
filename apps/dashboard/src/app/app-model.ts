@@ -7,6 +7,7 @@ export type DashboardPage =
   | 'operator'
   | 'bots'
   | 'markets'
+  | 'trading'
   | 'exchanges'
   | 'open-orders'
   | 'github-prs'
@@ -15,7 +16,7 @@ export type DashboardPage =
   | TradingHistoryResource;
 
 export type DashboardSection =
-  | 'overview' | 'bots' | 'markets' | 'orders' | 'history' | 'ledger' | 'github' | 'scenario-runner' | 'youtube-manager';
+  | 'overview' | 'bots' | 'markets' | 'trading' | 'orders' | 'history' | 'ledger' | 'github' | 'scenario-runner' | 'youtube-manager';
 export type DashboardTheme = 'light' | 'dark';
 
 export interface DashboardThemeStorageReader { getItem(key: string): string | null; }
@@ -30,6 +31,7 @@ export const DASHBOARD_NAVIGATION_ITEMS = [
   { label: 'Overview', icon: '◫', section: 'overview', page: 'overview' },
   { label: 'Bots', icon: '◉', section: 'bots', page: 'bots' },
   { label: 'Markets', icon: '◈', section: 'markets', page: 'markets' },
+  { label: 'Trading', icon: '⇧', section: 'trading', page: 'trading' },
   { label: 'Orders', icon: '⇄', section: 'orders', page: 'orders' },
   { label: 'History', icon: '◷', section: 'history', page: 'fills' },
   { label: 'Ledger', icon: '▤', section: 'ledger', page: 'ledger' },
@@ -99,13 +101,13 @@ export function getDashboardHistoryResource(page: DashboardPage): TradingHistory
   if (page === 'youtube-manager') return null
   return page === 'overview' || page === 'operator' || page === 'bots' || page === 'markets'
     || page === 'exchanges' || page === 'open-orders' || page === 'github-prs'
-    || page === 'scenario-runner' || page === 'ledger' ? 'orders' : page;
+    || page === 'scenario-runner' || page === 'ledger' || page === 'trading' ? 'orders' : page;
 }
 
 export function selectDashboardSection(section: DashboardSection): { readonly section: DashboardSection; readonly page: DashboardPage } {
   const pageBySection: Record<DashboardSection, DashboardPage> = {
     overview: 'overview', bots: 'bots', markets: 'markets', orders: 'orders', history: 'fills',
-    ledger: 'ledger', github: 'github-prs', 'scenario-runner': 'scenario-runner', 'youtube-manager': 'youtube-manager',
+    trading: 'trading', ledger: 'ledger', github: 'github-prs', 'scenario-runner': 'scenario-runner', 'youtube-manager': 'youtube-manager',
   };
   return { section, page: pageBySection[section] };
 }

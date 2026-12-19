@@ -9,7 +9,7 @@ import {
 describe('Dashboard navigation policies', () => {
   it('defines direct primary destinations and context-specific secondary tabs', () => {
     expect(DASHBOARD_NAVIGATION_ITEMS.map((item) => item.page)).toEqual([
-      'overview', 'bots', 'markets', 'orders', 'fills', 'ledger', 'github-prs', 'scenario-runner', 'youtube-manager',
+      'overview', 'bots', 'markets', 'trading', 'orders', 'fills', 'ledger', 'github-prs', 'scenario-runner', 'youtube-manager',
     ]);
     expect(DASHBOARD_NAVIGATION_ITEMS.map((item) => item.label)).not.toContain('Brokers');
     expect(getDashboardSectionNavigationItems('bots').map((item) => item.label))
@@ -31,6 +31,7 @@ describe('Dashboard navigation policies', () => {
     expect(getDashboardActiveLabel({ section: 'overview', page: 'overview' })).toBe('Overview');
     expect(getDashboardActiveLabel({ section: 'ledger', page: 'ledger' })).toBe('Ledger');
     expect(getDashboardHistoryResource('scenario-runner')).toBe('orders');
+    expect(getDashboardHistoryResource('trading')).toBe('orders');
     expect(getDashboardHistoryResource('youtube-manager')).toBeNull();
     expect(getDashboardHistoryResource('ledger')).toBe('orders');
     expect(getDashboardHistoryResource('fills')).toBe('fills');
@@ -38,6 +39,7 @@ describe('Dashboard navigation policies', () => {
   });
 
   it('maps each primary section to its landing page and keeps order-tab activation', () => {
+    expect(selectDashboardSection('trading')).toEqual({ section: 'trading', page: 'trading' });
     expect(selectDashboardSection('orders')).toEqual({ section: 'orders', page: 'orders' });
     expect(selectDashboardSection('history')).toEqual({ section: 'history', page: 'fills' });
     expect(selectDashboardSection('ledger')).toEqual({ section: 'ledger', page: 'ledger' });
