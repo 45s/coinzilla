@@ -45,6 +45,10 @@ Merged [PR #1969](https://github.com/45s/coinzilla/pull/1969) replaces ID-shape 
 
 The P0 gate is resolved; secondary work may proceed according to its owning issue and explicit priority. Existing safeguards remain mandatory: do not weaken order ownership or fill accounting to make tests pass.
 
+### P1 — strategy/market health and startup history diagnostics (issue #2202)
+
+[PR #2208](https://github.com/45s/coinzilla/pull/2208) adds a strategy-agnostic readiness projection for every configured executable strategy/market route, explicit account-versus-market scope, missing required Conservative market-snapshot records, event/evaluation counters and durations, no-action/skip reasons, and compact INFO status-transition logs. It also preserves skipped LPR evaluation evidence with market-event correlation. The startup history TypeError was traced to a production cursor adapter that exposed only three of the five methods required by the synchronizer; migration 6 and the complete cursor reconciliation contract are included. Existing best-effort progress writes and final durability boundaries from #2166/#2174 are preserved. Trading decisions, authorization, sizing, prices, accounting, recovery, safety and exchange operations are unchanged. Exact-head tests and CI remain the delivery gate.
+
 ### Secondary backlog — not current execution priority
 
 | Priority / area | Canonical issue | Current status |
