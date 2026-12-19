@@ -577,7 +577,7 @@ export async function startTradingHistoryApi({
   database,
   ledgerPersistence,
   orderHistoryPersistence,
-  requiredStores = ["mongodb", "sqlite"],
+  requiredStores = ["mongodb"],
   runtime,
   env = process.env,
   environment,

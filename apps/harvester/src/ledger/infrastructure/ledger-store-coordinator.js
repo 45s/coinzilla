@@ -357,7 +357,7 @@ function createStores({ ledgerPersistence, orderHistoryPersistence, logger, requ
 export function createLedgerStoreCoordinator({
   ledgerPersistence,
   orderHistoryPersistence,
-  requiredStores = ["mongodb", "sqlite"],
+  requiredStores = ["mongodb"],
   logger,
 } = {}) {
   if (!Array.isArray(requiredStores)

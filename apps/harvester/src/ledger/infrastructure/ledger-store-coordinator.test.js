@@ -116,6 +116,7 @@ it("composes independent MongoDB and SQLite repositories and exposes their conve
       database,
       databaseName: "harvester.db",
     },
+    requiredStores: ["mongodb", "sqlite"],
   })
 
   assert.equal(coordinator.available, true)
