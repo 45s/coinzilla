@@ -4,59 +4,74 @@ import { createHarvesterReadinessReport } from "./create-harvester-readiness-rep
 
 const test = (...args) => nodeTest(`[create-strategy-health-report.test.js] ${args[0]}`, ...args.slice(1))
 
-function createStrategyHealthReport({ includeUnsafeDiagnostic = false } = {}) {
-  const coinGrabberBtc = {
-    symbol: "BTCUSDT",
+function createMarketRecord({
+  symbol,
+  status,
+  receivedCount,
+  evaluationCount,
+  reasonCode,
+  includeUnsafeDiagnostic = false,
+} = {}) {
+  const record = {
+    symbol,
     eventDelivery: {
-      status: "RECEIVED",
-      receivedCount: 12,
-      lastReceivedAt: 49_999,
+      status,
+      receivedCount,
+      lastReceivedAt: receivedCount > 0 ? 49_999 : null,
+      ...(receivedCount === 0 ? { reasonCode: "NO_MARKET_EVENT_RECEIVED" } : {}),
     },
     evaluation: {
-      status: "COMPLETED",
-      count: 4,
-      lastEvaluatedAt: 49_998,
-      durationMs: 2,
+      status,
+      count: evaluationCount,
+      lastEvaluatedAt: evaluationCount > 0 ? 49_998 : null,
+      ...(evaluationCount > 0 ? { durationMs: 2 } : {}),
     },
     decision: {
-      status: "IDLE",
-      action: "NO_ACTION",
-      reasonCode: "NO_EXECUTABLE_INTENT",
-    },
-  }
-  const waitingMarket = {
-    symbol: "ETHUSDT",
-    eventDelivery: {
-      status: "WAITING",
-      receivedCount: 0,
-      lastReceivedAt: null,
-      reasonCode: "NO_MARKET_EVENT_RECEIVED",
-    },
-    evaluation: {
-      status: "WAITING",
-      count: 0,
-      lastEvaluatedAt: null,
-    },
-    decision: {
-      status: "WAITING",
-      action: null,
-      reasonCode: "EVALUATION_NOT_STARTED",
-    },
-  }
-  const lprBtc = {
-    ...coinGrabberBtc,
-    decision: {
-      status: "IDLE",
-      action: "NO_ACTION",
-      reasonCode: "NO_REDUCIBLE_POSITION",
+      status,
+      action: status === "IDLE" ? "NO_ACTION" : null,
+      reasonCode,
     },
   }
   if (includeUnsafeDiagnostic) {
-    lprBtc.diagnostic = {
+    record.diagnostic = {
       apiKey: "must-not-appear",
       rawPayload: "must-not-appear",
     }
   }
+  return record
+}
+
+function createStrategyMarketRecords({ includeUnsafeDiagnostic = false } = {}) {
+  const coinGrabberBtc = createMarketRecord({
+    symbol: "BTCUSDT",
+    status: "IDLE",
+    receivedCount: 12,
+    evaluationCount: 4,
+    reasonCode: "NO_EXECUTABLE_INTENT",
+  })
+  const waitingEth = createMarketRecord({
+    symbol: "ETHUSDT",
+    status: "WAITING",
+    receivedCount: 0,
+    evaluationCount: 0,
+    reasonCode: "EVALUATION_NOT_STARTED",
+  })
+  const lprBtc = createMarketRecord({
+    symbol: "BTCUSDT",
+    status: "IDLE",
+    receivedCount: 8,
+    evaluationCount: 2,
+    reasonCode: "NO_REDUCIBLE_POSITION",
+    includeUnsafeDiagnostic,
+  })
+  return {
+    coinGrabber: [coinGrabberBtc, waitingEth],
+    legacyPositionReducer: [lprBtc, waitingEth],
+  }
+}
+
+function createStrategyHealthReport({ includeUnsafeDiagnostic = false } = {}) {
+  const strategyMarkets = createStrategyMarketRecords({ includeUnsafeDiagnostic })
   return createHarvesterReadinessReport({
     observedAt: 50_000,
     runtime: {
@@ -97,13 +112,13 @@ function createStrategyHealthReport({ includeUnsafeDiagnostic = false } = {}) {
           strategyId: "coin-grabber",
           configured: "ENABLED",
           runtime: "INITIALIZED",
-          markets: [coinGrabberBtc, waitingMarket],
+          markets: strategyMarkets.coinGrabber,
         },
         {
           strategyId: "legacy-position-reducer",
           configured: "ENABLED",
           runtime: "INITIALIZED",
-          markets: [lprBtc, waitingMarket],
+          markets: strategyMarkets.legacyPositionReducer,
         },
       ],
     },
@@ -112,6 +127,7 @@ function createStrategyHealthReport({ includeUnsafeDiagnostic = false } = {}) {
 
 test("includes every configured strategy and enabled market with explicit health evidence", () => {
   const report = createStrategyHealthReport()
+  const [coinGrabber, lpr] = report.strategies
   assert.deepEqual(
     report.strategies.map(({ strategyId }) => strategyId),
     ["coin-grabber", "legacy-position-reducer"],
@@ -124,12 +140,13 @@ test("includes every configured strategy and enabled market with explicit health
       `Every enabled market must be accounted for under ${strategy.strategyId}.`,
     )
   }
-  const coinGrabberBtc = report.strategies[0].markets[0]
+  const [coinGrabberBtc, coinGrabberEth] = coinGrabber.markets
   assert.equal(coinGrabberBtc.status, "IDLE", "A successful no-action evaluation must be IDLE.")
   assert.equal(coinGrabberBtc.decision.reasonCode, "NO_EXECUTABLE_INTENT", "The no-action reason must be visible.")
-  const lprEth = report.strategies[1].markets[1]
+  const [, lprEth] = lpr.markets
   assert.equal(lprEth.status, "WAITING", "A strategy-market route awaiting events must be WAITING.")
   assert.equal(lprEth.eventDelivery.reasonCode, "NO_MARKET_EVENT_RECEIVED", "Waiting must explain the missing event.")
+  assert.equal(coinGrabberEth.status, "WAITING")
 })
 
 test("redacts unsafe strategy diagnostic values and freezes strategy health", () => {
@@ -140,9 +157,7 @@ test("redacts unsafe strategy diagnostic values and freezes strategy health", ()
     "Strategy health must not copy arbitrary diagnostics or secret-bearing payloads.",
   )
   assert.equal(Object.isFrozen(report.strategies), true, "The strategy collection must be immutable.")
-  assert.equal(
-    Object.isFrozen(report.strategies[0].markets[0]),
-    true,
-    "Each strategy-market health record must be immutable.",
-  )
+  const [coinGrabber] = report.strategies
+  const [btc] = coinGrabber.markets
+  assert.equal(Object.isFrozen(btc), true, "Each strategy-market health record must be immutable.")
 })
