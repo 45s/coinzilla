@@ -798,7 +798,7 @@ it("keeps only one exact-decimal market position and applies broker fill pages i
   assert.equal(database.collections.get("ledger_executions")?.size ?? 0, 0, "Compact synchronization must not persist per-fill execution records.")
 })
 
-it("removes a terminal order only after explicit fill reconciliation and never removes pending orders", async () => {
+async function createTerminalOrderFixture() {
   const database = createFakeDatabase()
   const repositories = createLedgerHistoryRepositories({ database })
   const terminal = createHistoryRecord({
@@ -816,14 +816,21 @@ it("removes a terminal order only after explicit fill reconciliation and never r
   })
   await repositories.orderRepository.upsertHistorical(terminal)
   await repositories.orderRepository.upsertHistorical(pending)
-  assert.equal(
-    await repositories.orderRepository.removeReconciledTerminalOrder({
-      record: terminal,
-      fillsReconciled: true,
-    }),
-    false,
-    "A terminal broker status alone must not remove an order whose executed quantity is not reconciled against trade history.",
-  )
+  return {
+    database,
+    repositories,
+    terminal,
+    pending,
+  }
+}
+
+it("keeps terminal orders until their executed quantity is reconciled against broker fills", async () => {
+  const { database, repositories, terminal } = await createTerminalOrderFixture()
+  assert.equal(await repositories.orderRepository.removeReconciledTerminalOrder({
+    record: terminal,
+    fillsReconciled: true,
+  }), false, "A terminal broker status alone must not remove an order before trade history is reconciled.")
+
   await repositories.orderRepository.applyFillPage({
     fills: [{
       environment: "testnet",
@@ -836,24 +843,27 @@ it("removes a terminal order only after explicit fill reconciliation and never r
       quantity: { amount: "1" },
     }],
   })
-
-  assert.equal(await database.readOne({
+  assert.notEqual(await database.readOne({
     collection: "ledger_orders",
     id: terminal.id,
-  }) !== null, true, "Terminal orders remain unresolved until their broker fills have been reconciled.")
-  assert.equal(await repositories.orderRepository.removeReconciledTerminalOrder({
-    record: pending,
-    fillsReconciled: true,
-  }), false)
+  }), null, "A terminal order remains until the reconciliation operation confirms the exact fill quantity.")
+
   await repositories.orderRepository.removeReconciledTerminalOrder({
     record: terminal,
     fillsReconciled: true,
   })
-
   assert.equal(await database.readOne({
     collection: "ledger_orders",
     id: terminal.id,
   }), null)
+})
+
+it("never removes a pending order even when a caller requests terminal cleanup", async () => {
+  const { database, repositories, pending } = await createTerminalOrderFixture()
+  assert.equal(await repositories.orderRepository.removeReconciledTerminalOrder({
+    record: pending,
+    fillsReconciled: true,
+  }), false)
   const storedPending = await database.readOne({
     collection: "ledger_orders",
     id: pending.id,
