@@ -522,7 +522,7 @@ function createProductionBinanceBrokerClient({ calls, tradingMode }) {
     capabilities: REQUIRED_BINANCE_CAPABILITY_TYPES.map((type) => ({
       type,
       status: "SUPPORTED",
-      method: type.toLowerCase(),
+      method: type === "OBSERVE_MARKET_STREAM_HEALTH" ? "subscribeForPrices" : type.toLowerCase(),
       guarantee: "The offline production-adapter fixture implements this capability.",
     })),
   })
