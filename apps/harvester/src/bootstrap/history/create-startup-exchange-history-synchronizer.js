@@ -19,7 +19,9 @@ function hasHistoryCursorRepository({ persistence } = {}) {
   const repository = persistence?.historySyncCursorRepository
   return typeof repository?.get === "function" &&
     typeof repository?.saveOrderCursor === "function" &&
-    typeof repository?.saveTradeCursor === "function"
+    typeof repository?.saveTradeCursor === "function" &&
+    typeof repository?.beginHistoryReconciliation === "function" &&
+    typeof repository?.markHistoryReconciled === "function"
 }
 
 function hasHistoryPersistence({ persistence } = {}) {
