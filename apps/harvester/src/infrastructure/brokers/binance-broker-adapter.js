@@ -109,6 +109,12 @@ function assertRequiredBrokerCapabilities({ capabilities }) {
   if (typeof capabilities?.getStatus !== "function") {
     throw new TypeError("Binance broker implementation must expose the shared BrokerCapabilities declaration")
   }
+  const healthStatus = capabilities.getStatus({ type: "OBSERVE_MARKET_STREAM_HEALTH" })
+  if (healthStatus !== "SUPPORTED") {
+    throw new TypeError(
+      `Binance broker must declare OBSERVE_MARKET_STREAM_HEALTH as SUPPORTED; received ${healthStatus}`,
+    )
+  }
 }
 
 function assertRequiredBrokerMethods({ client }) {
