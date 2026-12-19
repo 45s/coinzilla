@@ -85,91 +85,151 @@ function createFill({ tradeId = "1", orderId = "10", fillMarket = market, client
   })
 }
 
-function createOrderRepository({ orders, orderIdentities }) {
-  function findOrder(record) {
-    return orders.find((candidate) => candidate.id === record.id)
+function findStoredOrder({ orders, record } = {}) {
+  return orders.find((candidate) => candidate.id === record.id) ?? null
+}
+
+function canRemoveStoredOrder({ orders, record, fillsReconciled } = {}) {
+  const current = findStoredOrder({
+    orders,
+    record,
+  })
+  if (!current) {
+    return true
   }
-  function canRemove(record, fillsReconciled) {
-    const current = findOrder(record)
-    if (!current) {return true}
-    if (fillsReconciled !== true || !["FILLED", "CANCELED", "CANCELLED", "EXPIRED", "REJECTED"].includes(current.status)) {
-      return false
+  if (fillsReconciled !== true
+    || !["FILLED", "CANCELED", "CANCELLED", "EXPIRED", "REJECTED"].includes(current.status)) {
+    return false
+  }
+  return compareDecimal({
+    left: String(current.executedQuantity ?? "0"),
+    right: String(current.reconciledFillQuantity ?? "0"),
+  }) === 0
+}
+
+function upsertStoredOrder({ orders, orderIdentities, record } = {}) {
+  const existingIndex = orders.findIndex(({ id }) => id === record.id)
+  const current = existingIndex === -1 ? null : orders[existingIndex]
+  const persisted = {
+    ...record,
+    reconciledFillQuantity: current?.reconciledFillQuantity ?? "0",
+    lastReconciledTradeId: current?.lastReconciledTradeId ?? null,
+  }
+  if (existingIndex === -1) {
+    orders.push(persisted)
+  } else {
+    orders[existingIndex] = persisted
+  }
+  orderIdentities.set(`${record.market.id}:${record.brokerOrderId}`, record.clientOrderId)
+}
+
+function listStoredPendingOrders({ orders, providerIdentity, environment } = {}) {
+  return orders.filter((order) =>
+    order.providerType === providerIdentity.providerType
+    && order.providerInstanceId === providerIdentity.providerInstanceId
+    && order.accountId === providerIdentity.accountId
+    && order.environment === environment)
+}
+
+function groupFillsByOrder(fills) {
+  const grouped = new Map()
+  for (const fill of fills) {
+    const key = `${fill.market.id}:${fill.brokerOrderId}`
+    const group = grouped.get(key) ?? []
+    group.push(fill)
+    grouped.set(key, group)
+  }
+  return grouped
+}
+
+function reconcileStoredOrderFills({ orders, key, fills } = {}) {
+  const current = orders.find((order) => `${order.market.id}:${order.brokerOrderId}` === key)
+  if (!current) {
+    return 0
+  }
+  const cursor = current.lastReconciledTradeId
+  const newFills = fills.filter((fill) =>
+    cursor === null || cursor === undefined || BigInt(fill.tradeId) > BigInt(cursor))
+  if (newFills.length === 0) {
+    return 0
+  }
+  const addedQuantity = newFills.reduce((...pair) => {
+    const [total, fill] = pair
+    return addDecimal({
+      left: total,
+      right: fill.quantity.amount,
+    })
+  }, "0")
+  current.reconciledFillQuantity = addDecimal({
+    left: current.reconciledFillQuantity ?? "0",
+    right: addedQuantity,
+  })
+  current.lastReconciledTradeId = String(newFills.at(-1).tradeId)
+  return newFills.length
+}
+
+function applyStoredOrderFillPage({ orders, fills } = {}) {
+  let ordersUpdated = 0
+  let fillsReconciled = 0
+  for (const [key, orderFills] of groupFillsByOrder(fills)) {
+    const reconciled = reconcileStoredOrderFills({
+      orders,
+      key,
+      fills: orderFills,
+    })
+    if (reconciled > 0) {
+      ordersUpdated += 1
+      fillsReconciled += reconciled
     }
-    return compareDecimal({
-      left: String(current.executedQuantity ?? "0"),
-      right: String(current.reconciledFillQuantity ?? "0"),
-    }) === 0
   }
   return {
-    upsertHistorical: async (record) => {
-      const existingIndex = orders.findIndex(({ id }) => id === record.id)
-      const current = existingIndex === -1 ? null : orders[existingIndex]
-      const persisted = {
-        ...record,
-        reconciledFillQuantity: current?.reconciledFillQuantity ?? "0",
-        lastReconciledTradeId: current?.lastReconciledTradeId ?? null,
-      }
-      if (existingIndex === -1) {
-        orders.push(persisted)
-      } else {
-        orders[existingIndex] = persisted
-      }
-      orderIdentities.set(`${record.market.id}:${record.brokerOrderId}`, record.clientOrderId)
-    },
+    ordersUpdated,
+    fillsReconciled,
+  }
+}
+
+function removeStoredOrder({ orders, record, fillsReconciled } = {}) {
+  if (!canRemoveStoredOrder({ orders, record, fillsReconciled })) {
+    return false
+  }
+  const index = orders.findIndex(({ id }) => id === record.id)
+  if (index === -1) {
+    return false
+  }
+  orders.splice(index, 1)
+  return true
+}
+
+function createOrderRepository({ orders, orderIdentities }) {
+  return {
+    upsertHistorical: async (record) => upsertStoredOrder({
+      orders,
+      orderIdentities,
+      record,
+    }),
     findByExchangeOrderIdentity: async ({ marketId, brokerOrderId }) =>
       orderIdentities.get(`${marketId}:${brokerOrderId}`) ?? null,
     getOldestPendingOrderId: async ({ symbol }) => {
       const unresolvedOrders = orders.filter((order) => order.market.symbol === symbol)
-      const oldestOrderId = Math.min(
-        ...unresolvedOrders.map(({ brokerOrderId }) => Number(brokerOrderId)),
-      )
+      const oldestOrderId = Math.min(...unresolvedOrders.map(({ brokerOrderId }) => Number(brokerOrderId)))
       return Number.isFinite(oldestOrderId) ? String(oldestOrderId) : null
     },
-    listPendingOrders: async ({ providerIdentity, environment }) => orders.filter((order) =>
-      order.providerType === providerIdentity.providerType
-      && order.providerInstanceId === providerIdentity.providerInstanceId
-      && order.accountId === providerIdentity.accountId
-      && order.environment === environment),
-    applyFillPage: async ({ fills }) => {
-      const grouped = new Map()
-      for (const fill of fills) {
-        const key = `${fill.market.id}:${fill.brokerOrderId}`
-        const group = grouped.get(key) ?? []
-        group.push(fill)
-        grouped.set(key, group)
-      }
-      let ordersUpdated = 0
-      let fillsReconciled = 0
-      for (const [key, orderFills] of grouped) {
-        const current = orders.find((order) => `${order.market.id}:${order.brokerOrderId}` === key)
-        if (!current) {continue}
-        const cursor = current.lastReconciledTradeId
-        const newFills = orderFills.filter((fill) =>
-          cursor === null || cursor === undefined || BigInt(fill.tradeId) > BigInt(cursor))
-        if (newFills.length === 0) {continue}
-        const addedQuantity = newFills.reduce((total, fill) =>
-          addDecimal({ left: total,
-right: fill.quantity.amount }), "0")
-        current.reconciledFillQuantity = addDecimal({
-          left: current.reconciledFillQuantity ?? "0",
-          right: addedQuantity,
-        })
-        current.lastReconciledTradeId = String(newFills.at(-1).tradeId)
-        ordersUpdated += 1
-        fillsReconciled += newFills.length
-      }
-      return { ordersUpdated,
-fillsReconciled }
-    },
-    canRemoveReconciledTerminalOrder: async ({ record, fillsReconciled }) =>
-      canRemove(record, fillsReconciled),
-    removeReconciledTerminalOrder: async ({ record, fillsReconciled }) => {
-      if (!canRemove(record, fillsReconciled)) {return false}
-      const index = orders.findIndex(({ id }) => id === record.id)
-      if (index === -1) {return false}
-      orders.splice(index, 1)
-      return true
-    },
+    listPendingOrders: async (input) => listStoredPendingOrders({
+      orders,
+      ...input,
+    }),
+    applyFillPage: async ({ fills }) => applyStoredOrderFillPage({
+      orders,
+      fills,
+    }),
+    canRemoveReconciledTerminalOrder: async (input) => canRemoveStoredOrder({
+      orders,
+      ...input,
+    }),
+    removeReconciledTerminalOrder: async (input) => removeStoredOrder({
+      orders,
+      ...input,
+    }),
   }
 }
 
@@ -266,21 +326,37 @@ function createRepositories() {
   }
 }
 
-function createPagedBroker({ orders, fills, calls }) {
-  function resolveMarket(symbol) {
-    const existing = [...orders, ...fills].find((record) => record.market.symbol === symbol)?.market
-    if (existing) {return existing}
-    const baseCode = symbol.replace(/USDT$/, "")
-    return new Market({
-      venue: "binance",
-      symbol,
-      baseAsset: new Asset({ id: baseCode.toLowerCase(),
-code: baseCode }),
-      quoteAsset,
-    })
+function resolvePagedBrokerMarket({ orders, fills, symbol } = {}) {
+  const existing = [...orders, ...fills].find((record) => record.market.symbol === symbol)?.market
+  if (existing) {
+    return existing
   }
+  const baseCode = symbol.replace(/USDT$/, "")
+  return new Market({
+    venue: "binance",
+    symbol,
+    baseAsset: new Asset({
+      id: baseCode.toLowerCase(),
+      code: baseCode,
+    }),
+    quoteAsset,
+  })
+}
+
+function compareTradeIds(trades = []) {
+  const [left, right] = trades
+  return Number(left.tradeId) - Number(right.tradeId)
+}
+
+function createPagedBroker({ orders, fills, calls }) {
   return {
-    getMarketMetadata: ({ symbol }) => ({ market: resolveMarket(symbol) }),
+    getMarketMetadata: ({ symbol }) => ({
+      market: resolvePagedBrokerMarket({
+        orders,
+        fills,
+        symbol,
+      }),
+    }),
     getOpenOrders: async ({ symbol }) => ({
       ok: true,
       data: orders.filter((order) =>
@@ -296,35 +372,24 @@ code: baseCode }),
       data: orders.find((order) =>
         order.market.symbol === symbol && String(order.brokerOrderId) === String(orderId)) ?? null,
     }),
-    getCanonicalOrderHistory: async ({ symbol, orderId, limit, includeFollowingOrders }) => {
-      calls.orders.push({
-        symbol,
-        orderId,
-        limit,
-        includeFollowingOrders,
-      })
+    getCanonicalOrderHistory: async (input) => {
+      calls.orders.push(input)
       const page = orders
-        .filter((order) => order.market.symbol === symbol && Number(order.brokerOrderId) >= orderId)
-        .slice(0, limit)
+        .filter((order) => order.market.symbol === input.symbol && Number(order.brokerOrderId) >= input.orderId)
+        .slice(0, input.limit)
       return {
         ok: true,
         data: page,
       }
     },
-    getFills: async ({ symbol, fromId, startTime, limit }) => {
-      calls.fills.push({
-        symbol,
-        fromId,
-        startTime,
-        limit,
-      })
+    getFills: async (input) => {
+      calls.fills.push(input)
       const page = fills
         .filter((fill) =>
-          fill.market.symbol === symbol &&
-          (fromId === undefined || Number(fill.tradeId) >= fromId),
-        )
-        .sort((left, right) => Number(left.tradeId) - Number(right.tradeId))
-        .slice(0, limit)
+          fill.market.symbol === input.symbol
+          && (input.fromId === undefined || Number(fill.tradeId) >= input.fromId))
+        .sort((...trades) => compareTradeIds(trades))
+        .slice(0, input.limit)
       return {
         ok: true,
         data: page,
@@ -332,7 +397,6 @@ code: baseCode }),
     },
   }
 }
-
 
 
 test("reconciles an existing legacy Ledger non-destructively from the oldest available order history", async () => {
