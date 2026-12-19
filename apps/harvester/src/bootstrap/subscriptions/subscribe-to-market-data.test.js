@@ -569,6 +569,19 @@ test("rejects provider-specific or malformed health snapshots at the BrokerPort 
   assert.equal(resultFromPriceCallback.data.reason, "MARKET_PRICE_STREAM_UNHEALTHY")
 })
 
+test("preserves observation-only price ingestion without a health capability", async () => {
+  const fixture = createFixture({
+    tradingEnabled: false,
+    marketStreamHealthCapabilityStatus: "UNKNOWN",
+    publishInitialHealth: false,
+  })
+
+  const result = await fixture.emitPrice("BTCUSDT")
+
+  assert.equal(result.processed, true)
+  assert.ok(fixture.calls.includes("process-price:BTCUSDT"))
+})
+
 test("does not evaluate an initial price seed for a provider without stream-health support", async () => {
   const fixture = createFixture({
     tradingEnabled: true,
