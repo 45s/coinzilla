@@ -476,20 +476,19 @@ async function completeRebuild({ database, input } = {}) {
       collection: REBUILD_COLLECTION,
       id,
     })
-    const activeId = createPositionId({
-      scope,
-      marketId: stage.marketId ?? input.marketId,
+    const activeRecords = await database.readMany({
+      collection: POSITION_COLLECTION,
+      query: {
+        filter: {
+          ...scope,
+          symbol,
+        },
+      },
     })
-    const active = stage.marketId
-      ? await database.readOne({
-        collection: POSITION_COLLECTION,
-        id: activeId,
-      })
-      : null
-    if (active) {
+    for (const active of activeRecords) {
       await database.update({
         collection: POSITION_COLLECTION,
-        id: activeId,
+        id: active.id,
         changes: {
           coverage: normalizeCoverage({
             coverage: input.coverage,
