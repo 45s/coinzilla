@@ -42,10 +42,12 @@ function createTradingHistoryApiStartInput({
   exchangeAccounts,
   subscribeExchangeAccountUpdates,
   ledgerPersistence,
+  orderHistoryPersistence,
   runtime,
 } = {}) {
   return {
     database,
+    orderHistoryPersistence,
     environment,
     env: options.env,
     logger: options.logger,
@@ -67,6 +69,7 @@ async function startTradingHistoryApiService({
   exchangeAccounts,
   subscribeExchangeAccountUpdates,
   ledgerPersistence,
+  orderHistoryPersistence,
   runtime,
 } = {}) {
   try {
@@ -80,6 +83,7 @@ async function startTradingHistoryApiService({
         exchangeAccounts,
         subscribeExchangeAccountUpdates,
         ledgerPersistence,
+        orderHistoryPersistence,
         runtime,
       }),
     )
@@ -151,6 +155,7 @@ async function prepareTradingHistoryApiPersistence({
   }
   return {
     database,
+    orderHistoryPersistence: resources.orderHistoryPersistence,
     environment,
     ledgerPersistence,
   }

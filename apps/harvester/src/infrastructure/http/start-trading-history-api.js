@@ -10,6 +10,7 @@ import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { createLedgerSynchronization } from "../../ledger/use-cases/synchronize-ledger.js"
 import { createLedgerQueries } from "../../ledger/use-cases/ledger-queries.js"
 import { subscribeLiveLedgerExecutions } from "../../ledger/infrastructure/subscribe-live-ledger-executions.js"
+import { createLedgerStoreCoordinator } from "../../ledger/infrastructure/ledger-store-coordinator.js"
 import { createUnavailableScenarioAdapter } from "../scenario-runner/create-unavailable-scenario-adapter.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { createLinuxBubblewrapSandboxLauncher } from "../scenario-runner/create-linux-bubblewrap-sandbox-launcher.js"
@@ -219,11 +220,12 @@ function resolveLedgerAccounts({ runtime } = {}) {
   return [mapLedgerAccount(runtime)]
 }
 
-function createUnavailableLedgerFacade({ ledgerPersistence } = {}) {
+function createUnavailableLedgerFacade({ ledgerPersistence, getStorageStatus } = {}) {
   return Object.freeze({
     available: false,
-    code: ledgerPersistence?.code ?? "LEDGER_MONGODB_NOT_CONFIGURED",
-    getStorageStatus: ledgerPersistence?.getStorageStatus
+    code: ledgerPersistence?.code ?? "LEDGER_STORES_NOT_CONFIGURED",
+    getStorageStatus: getStorageStatus
+      ?? ledgerPersistence?.getStorageStatus
       ?? (async () => Object.freeze({
         state: "not_configured",
         configured: false,
@@ -231,7 +233,7 @@ function createUnavailableLedgerFacade({ ledgerPersistence } = {}) {
         checkedAt: new Date().toISOString(),
         latencyMs: null,
         collections: null,
-        errorCode: "LEDGER_MONGODB_NOT_CONFIGURED",
+        errorCode: "LEDGER_STORES_NOT_CONFIGURED",
       })),
   })
 }
@@ -271,16 +273,16 @@ function logLedgerAccountAvailability({ logger, accounts } = {}) {
   }
 }
 
-function subscribeLedgerLiveFills({ eventBus, accounts, ledgerPersistence, logger } = {}) {
+function subscribeLedgerLiveFills({ eventBus, accounts, synchronization, logger } = {}) {
   return subscribeLiveLedgerExecutions({
     eventBus,
     accounts,
-    executionRepository: ledgerPersistence.executionRepository,
+    synchronization,
     logger,
   })
 }
 
-function createLedgerSynchronizationActions({ accounts, synchronization } = {}) {
+function createLedgerSynchronizationActions({ accounts, synchronization, storeCoordinator } = {}) {
   async function startSynchronization() {
     return accounts.map((account) => {
       if (!account.broker || account.symbols.length === 0) {
@@ -304,6 +306,7 @@ function createLedgerSynchronizationActions({ accounts, synchronization } = {}) 
       environment: account.environment,
       providerIdentity: account.providerIdentity,
       status: await synchronization.getStatus(account),
+      projectionConvergence: await storeCoordinator.getProjectionConvergence(account),
     })))
   }
 
@@ -313,9 +316,17 @@ function createLedgerSynchronizationActions({ accounts, synchronization } = {}) 
   }
 }
 
-function createLedgerFacade({ runtime, ledgerPersistence, eventBus, logger } = {}) {
-  if (ledgerPersistence?.available !== true) {
-    return createUnavailableLedgerFacade({ ledgerPersistence })
+function createLedgerFacade({ runtime, ledgerPersistence, orderHistoryPersistence, eventBus, logger } = {}) {
+  const storeCoordinator = createLedgerStoreCoordinator({
+    ledgerPersistence,
+    orderHistoryPersistence,
+    logger,
+  })
+  if (!storeCoordinator.available) {
+    return createUnavailableLedgerFacade({
+      ledgerPersistence,
+      getStorageStatus: storeCoordinator.getStorageStatus,
+    })
   }
   const accounts = resolveLedgerAccounts({ runtime })
   logLedgerAccountAvailability({
@@ -323,24 +334,28 @@ function createLedgerFacade({ runtime, ledgerPersistence, eventBus, logger } = {
     accounts,
   })
   const synchronization = createLedgerSynchronization({
-    executionRepository: ledgerPersistence.executionRepository,
-    orderRepository: ledgerPersistence.orderRepository,
-    cursorRepository: ledgerPersistence.cursorRepository,
+    executionRepository: storeCoordinator.executionRepository,
+    orderRepository: storeCoordinator.orderRepository,
+    cursorRepository: storeCoordinator.cursorRepository,
+    positionRepositories: storeCoordinator.positionRepositories,
     logger,
   })
   const queries = createLedgerQueries({
-    executionRepository: ledgerPersistence.executionRepository,
+    executionRepository: storeCoordinator.executionRepository,
+    positionRepository: storeCoordinator.positionRepository,
+    orderRepository: storeCoordinator.orderRepository,
     logger,
   })
   const liveFillSubscription = subscribeLedgerLiveFills({
     eventBus,
     accounts,
-    ledgerPersistence,
+    synchronization,
     logger,
   })
   const synchronizationActions = createLedgerSynchronizationActions({
     accounts,
     synchronization,
+    storeCoordinator,
   })
 
   async function getSnapshot() {
@@ -352,7 +367,7 @@ function createLedgerFacade({ runtime, ledgerPersistence, eventBus, logger } = {
   return Object.freeze({
     available: true,
     getSnapshot,
-    getStorageStatus: ledgerPersistence.getStorageStatus,
+    getStorageStatus: storeCoordinator.getStorageStatus,
     ...synchronizationActions,
     startStartupSynchronization: () => synchronizationActions.startSynchronization(),
     close: () => liveFillSubscription.unsubscribe(),
@@ -453,6 +468,7 @@ function createTradingHistoryApiContext({
   database,
   runtime,
   ledgerPersistence,
+  orderHistoryPersistence,
   eventBus,
   logger,
   env,
@@ -462,6 +478,7 @@ function createTradingHistoryApiContext({
   const ledgerFacade = createLedgerFacade({
     runtime,
     ledgerPersistence,
+    orderHistoryPersistence,
     eventBus,
     logger,
   })
@@ -533,6 +550,7 @@ async function openConfiguredTradingHistoryApi(options = {}) {
 export async function startTradingHistoryApi({
   database,
   ledgerPersistence,
+  orderHistoryPersistence,
   runtime,
   env = process.env,
   environment,
@@ -565,6 +583,7 @@ export async function startTradingHistoryApi({
     database,
     runtime,
     ledgerPersistence,
+    orderHistoryPersistence,
     eventBus,
     logger,
     env,

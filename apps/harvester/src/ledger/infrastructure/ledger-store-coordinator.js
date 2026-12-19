@@ -35,6 +35,11 @@ function minimumCursor(values) {
     BigInt(value) < BigInt(minimum) ? value : minimum)
 }
 
+function minimumAvailableCursor(values) {
+  const available = values.filter((value) => value !== null && value !== undefined)
+  return available.length === 0 ? null : minimumCursor(available)
+}
+
 function minimumVersion(values) {
   if (values.some((value) => !Number.isSafeInteger(value))) {
     return null
@@ -145,7 +150,7 @@ function createCompositeOrderRepository({ stores } = {}) {
     getOldestPendingOrderId: async (input) => {
       const cursors = await Promise.all(repositories.map((repository) =>
         repository.getOldestPendingOrderId(input)))
-      return minimumCursor(cursors)
+      return minimumAvailableCursor(cursors)
     },
     listPendingOrders: async (input) => {
       const pages = await Promise.all(repositories.map((repository) =>
@@ -216,7 +221,7 @@ function createNotConfiguredStatus({ provider } = {}) {
   })
 }
 
-function createStoreStatusReader({ ledgerPersistence, orderHistoryPersistence, sqliteStatusReader } = {}) {
+function createStoreStatusReader({ ledgerPersistence, sqliteStatusReader } = {}) {
   return async function getStorageStatus() {
     const [mongodb, sqlite] = await Promise.all([
       ledgerPersistence?.getStorageStatus?.() ?? createNotConfiguredStatus({ provider: "mongodb" }),
@@ -307,7 +312,7 @@ function createStores({ ledgerPersistence, orderHistoryPersistence, logger } = {
     })
   }
   const database = orderHistoryPersistence?.database
-  if (database && typeof database.create === "function") {
+  if (database && database.state !== "closed" && typeof database.create === "function") {
     const repositories = createLedgerHistoryRepositories({ database })
     const sqliteExecutionRepository = createLedgerExecutionRepository({ database })
     const sqliteStatusReader = createLedgerStorageStatusReader({
@@ -341,7 +346,6 @@ export function createLedgerStoreCoordinator({ ledgerPersistence, orderHistoryPe
       available: false,
       getStorageStatus: createStoreStatusReader({
         ledgerPersistence,
-        orderHistoryPersistence,
       }),
     })
   }
