@@ -43,10 +43,8 @@ function createExecutionRepository({
   }
 }
 
-function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true, failStatusWriteAt } = {}) {
-  const savedStatuses = []
-  const logEntries = []
-  const logger = {
+function createTestLogger({ logEntries } = {}) {
+  return {
     info: (entry) => logEntries.push({
       level: "info",
       ...entry,
@@ -60,47 +58,66 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
       ...entry,
     }),
   }
+}
+
+function createSynchronizationRepositories({ savedStatuses, savedExecutions, savedPages, inserted, failStatusWriteAt } = {}) {
+  return {
+    executionRepository: createExecutionRepository({
+      savedStatuses,
+      savedExecutions,
+      inserted,
+      failStatusWriteAt,
+    }),
+    orderRepository: {
+      upsertHistorical: async () => null,
+      findByExchangeOrderIdentity: async () => null,
+      getOldestPendingOrderId: async () => null,
+      listPendingOrders: async () => [],
+      applyFillPage: async () => ({
+        ordersUpdated: 0,
+        fillsReconciled: 0,
+      }),
+      canRemoveReconciledTerminalOrder: async () => true,
+      removeReconciledTerminalOrder: async () => true,
+    },
+    cursorRepository: {
+      get: async () => ({
+        lastOrderId: null,
+        lastTradeId: null,
+      }),
+      saveOrderCursor: async () => null,
+      saveTradeCursor: async () => null,
+      beginHistoryReconciliation: async () => null,
+      markHistoryReconciled: async () => null,
+    },
+    positionRepository: {
+      applyFillPage: async (input) => {
+        savedPages.push(input)
+        return {
+          applied: inserted,
+        }
+      },
+    },
+  }
+}
+
+function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true, failStatusWriteAt } = {}) {
+  const savedStatuses = []
+  const logEntries = []
   const savedExecutions = []
   const savedPages = []
-  const executionRepository = createExecutionRepository({
+  const repositories = createSynchronizationRepositories({
     savedStatuses,
     savedExecutions,
+    savedPages,
     inserted,
     failStatusWriteAt,
   })
-  const orderRepository = {
-    upsertHistorical: async () => null,
-    findByExchangeOrderIdentity: async () => null,
-    getOldestPendingOrderId: async () => null,
-    listPendingOrders: async () => [],
-    applyFillPage: async () => ({ ordersUpdated: 0,
-fillsReconciled: 0 }),
-    canRemoveReconciledTerminalOrder: async () => true,
-    removeReconciledTerminalOrder: async () => true,
-  }
-  const cursorRepository = {
-    get: async () => ({
-      lastOrderId: null,
-      lastTradeId: null,
-    }),
-    saveOrderCursor: async () => null,
-    saveTradeCursor: async () => null,
-    beginHistoryReconciliation: async () => null,
-    markHistoryReconciled: async () => null,
-  }
-  const positionRepository = {
-    applyFillPage: async (input) => {
-      savedPages.push(input)
-      return { applied: inserted }
-    },
-  }
   const service = createLedgerSynchronization({
-    executionRepository,
-    orderRepository,
-    cursorRepository,
-    positionRepositories: [positionRepository],
+    ...repositories,
+    positionRepositories: [repositories.positionRepository],
     synchronizeAccountHistoryUseCase,
-    logger,
+    logger: createTestLogger({ logEntries }),
     now: () => 1_800_000_000_000,
     idFactory: () => "ledger-run-1",
   })
