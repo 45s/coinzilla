@@ -7,6 +7,7 @@ import {
   CanonicalOrder,
   Fill,
   Market,
+  MarketStreamHealth,
   Money,
   Quantity,
   TradingRules,
@@ -384,8 +385,15 @@ function createBrokerMarketDataPorts({
       }
     },
     subscribeForPrices: async ({ symbol,
-  onPrice }) => {
+  onPrice,
+  onHealth }) => {
       calls.push(`subscribe:${symbol}`)
+      onHealth?.(new MarketStreamHealth({
+        symbol,
+        status: "OBSERVING",
+        observedAt: 0,
+        recoveryAttempts: 0,
+      }))
       calls.priceHandlers.set(symbol, onPrice)
       return {
         ok: true,
@@ -478,6 +486,7 @@ const REQUIRED_BINANCE_CAPABILITY_TYPES = [
   "READ_MARKET_PRICE",
   "READ_CANDLES",
   "SUBSCRIBE_MARKET_PRICES",
+  "OBSERVE_MARKET_STREAM_HEALTH",
   "SUBSCRIBE_CANDLES",
   "SUBSCRIBE_BOOK_TICKER",
 ]
