@@ -167,8 +167,8 @@ function createLedgerApiDouble({ calls } = {}) {
         syncStatuses: [],
       }
     },
-    startSynchronization: async () => {
-      calls.push("sync")
+    startSynchronization: async ({ rebuild = false } = {}) => {
+      calls.push(rebuild ? "rebuild" : "sync")
       return [{
         status: "running",
         runId: "ledger-run-1",
@@ -221,6 +221,12 @@ test("serves Ledger summaries, synchronization status, and an operator-triggered
   assert.equal(started.status, 202, "An operator-triggered Ledger sync must be accepted asynchronously.")
   assert.equal((await started.json()).data[0].status, "running")
 
+  const rebuilt = await fetch(`${baseUrl}/api/v1/trading/ledger/rebuild`, {
+    method: "POST",
+  })
+  assert.equal(rebuilt.status, 202, "An operator-triggered full rebuild must be accepted asynchronously.")
+  assert.equal((await rebuilt.json()).data[0].status, "running")
+
   const status = await fetch(`${baseUrl}/api/v1/trading/ledger/sync-status`)
   assert.equal(status.status, 200, "The Dashboard must be able to poll the latest synchronization status.")
   assert.equal((await status.json()).data[0].runId, "ledger-run-1")
@@ -228,7 +234,7 @@ test("serves Ledger summaries, synchronization status, and an operator-triggered
   const storageStatus = await fetch(`${baseUrl}/api/v1/trading/ledger/storage-status`)
   assert.equal(storageStatus.status, 200, "The Dashboard must be able to inspect MongoDB health independently of history sync.")
   assert.equal((await storageStatus.json()).data.state, "connected")
-  assert.deepEqual(calls, ["snapshot", "sync", "status", "storage-status"], "Each Ledger route must delegate to its application service.")
+  assert.deepEqual(calls, ["snapshot", "sync", "rebuild", "status", "storage-status"], "Each Ledger route must delegate to its application service.")
 })
 
 test("returns an explicit unavailable response when MongoDB Ledger persistence is disconnected", async (t) => {

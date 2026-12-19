@@ -194,7 +194,7 @@ function createFillRepository({ fills, orderRepository }) {
   }
 }
 
-function createCursorRepository({ cursors }) {
+function createCursorRepository({ cursors, rebuilds }) {
   return {
     get: async ({ symbol }) => cursors.get(symbol) ?? {
       lastOrderId: null,
@@ -218,6 +218,7 @@ function createCursorRepository({ cursors }) {
       })
     },
     beginHistoryReconciliation: async ({ symbol }) => {
+      rebuilds.push(symbol)
       cursors.set(symbol, {
         lastOrderId: null,
         lastTradeId: null,
@@ -239,6 +240,7 @@ function createRepositories() {
   const orders = []
   const fills = []
   const cursors = new Map()
+  const rebuilds = []
   const orderIdentities = new Map()
   const orderRepository = createOrderRepository({
     orders,
@@ -252,10 +254,12 @@ function createRepositories() {
     orders,
     fills,
     cursors,
+    rebuilds,
     orderRepository,
     fillRepository,
     cursorRepository: createCursorRepository({
       cursors,
+      rebuilds,
     }),
   }
 }
@@ -1442,4 +1446,44 @@ test("restores current broker open orders even when the all-orders history page 
   assert.equal(repositories.orders[0].brokerOrderId, "77")
   assert.equal(repositories.orders[0].status, "NEW")
   assert.equal(repositories.orders[0].reconciledFillQuantity, "0")
+})
+
+test("forces a deterministic full broker-history rebuild from the earliest available order and trade", async () => {
+  const repositories = createRepositories()
+  repositories.cursors.set("BTCUSDT", {
+    lastOrderId: "999",
+    lastTradeId: "5000",
+    lastExecutedAt: 200,
+    reconciliationVersion: 1,
+  })
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const broker = createPagedBroker({
+    orders: [createOrder({ orderId: "10" })],
+    fills: [createFill({ tradeId: "1", orderId: "10" })],
+    calls,
+  })
+
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    forceRebuild: true,
+    limit: 10,
+    requestDelayMs: 0,
+    now: () => 300,
+  })
+
+  assert.equal(result.ok, true, result.errors?.map((error) => error.message).join("; "))
+  assert.deepEqual(repositories.rebuilds, ["BTCUSDT"], "A forced rebuild must begin a fresh staged projection for every requested market.")
+  assert.equal(calls.orders[0].orderId, 0, "A forced rebuild must ignore the saved order anchor.")
+  assert.equal(calls.fills[0].fromId, undefined, "A forced rebuild must fetch fills from the earliest broker-supported cursor.")
+  assert.equal(repositories.cursors.get("BTCUSDT").lastTradeId, "1")
+  assert.equal(repositories.cursors.get("BTCUSDT").reconciliationVersion, 1)
 })

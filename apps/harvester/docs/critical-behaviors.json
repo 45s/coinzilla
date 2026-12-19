@@ -9297,6 +9297,15 @@
         "branches": 80,
         "functions": 80
       }
+    },
+    {
+      "path": "src/domain/fills/create-enriched-fill.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     }
   ],
   "runtimeScope": {
