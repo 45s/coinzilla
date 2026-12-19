@@ -10,7 +10,7 @@ export const appConfig = {
     tradingHistoryApi: {
       enabled: true,
     },
-    processRecovery: {
+    recoveryOperationStore: {
       enabled: false,
     },
     localTradingHistory: {
