@@ -5426,6 +5426,16 @@
           "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
           "name": "forces a deterministic full broker-history rebuild from the earliest available order and trade",
           "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "keeps terminal orders until their executed quantity is reconciled against broker fills",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "never removes a pending order even when a caller requests terminal cleanup",
+          "kind": "failure"
         }
       ]
     },
