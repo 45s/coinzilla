@@ -507,6 +507,41 @@ function resetMarketPriceIntakeState({ marketPriceIntake, symbol } = {}) {
   return intakeState
 }
 
+function createMarketPriceIntakeHandler({
+  broker,
+  symbol,
+  pairConfig,
+  settings,
+  processMarketPrice,
+  isMarketPriceFresh,
+  isStopped,
+  reportPriceError,
+  logger,
+  sourceIdentity,
+  tradingEnabled,
+  marketPriceIntake,
+}) {
+  const intakeState = resetMarketPriceIntakeState({
+    marketPriceIntake,
+    symbol,
+  })
+  const handler = createMarketPriceHandler({
+    symbol,
+    pairConfig,
+    settings,
+    processMarketPrice,
+    isMarketPriceFresh,
+    isStopped,
+    reportPriceError,
+    logger,
+    intakeState,
+    sourceIdentity,
+    marketStreamHealthCapabilityStatus: resolveMarketStreamHealthCapabilityStatus({ broker }),
+    tradingEnabled,
+  })
+  return { intakeState, handler }
+}
+
 async function subscribeToMarketPrice({
   broker,
   providerInstanceId,
@@ -525,9 +560,8 @@ async function subscribeToMarketPrice({
   subscriptions,
   marketPriceIntake,
 }) {
-  const intakeState = resetMarketPriceIntakeState({ marketPriceIntake,
-symbol })
-  const handler = createMarketPriceHandler({
+  const { intakeState, handler } = createMarketPriceIntakeHandler({
+    broker,
     symbol,
     pairConfig,
     settings,
@@ -536,10 +570,9 @@ symbol })
     isStopped,
     reportPriceError,
     logger,
-    intakeState,
     sourceIdentity,
-    marketStreamHealthCapabilityStatus: resolveMarketStreamHealthCapabilityStatus({ broker }),
     tradingEnabled,
+    marketPriceIntake,
   })
   const result = await requestMarketPriceSubscription({
     broker,
