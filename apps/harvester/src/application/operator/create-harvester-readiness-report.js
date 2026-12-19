@@ -1036,24 +1036,25 @@ timestamp: market.priceTimestamp }),
   })
 }
 
-function createMarketStreamHealthNotApplicableCheck({
-  observedAt,
-  code,
-  message,
-  expected,
-  remediation,
-  details,
-} = {}) {
+function createMarketStreamHealthNotApplicableCheck({ observedAt, tradingEnabled, health } = {}) {
+  const tradingDisabled = tradingEnabled !== true
   return createMarketCheck({
     id: "market.stream-health",
     status: "NOT_APPLICABLE",
-    code,
-    message,
-    expected,
-    remediation,
+    code: tradingDisabled
+      ? "MARKET_STREAM_HEALTH_TRADING_DISABLED"
+      : "MARKET_STREAM_HEALTH_ROUTE_NOT_REQUIRED",
+    message: tradingDisabled
+      ? "Market-stream health admission is not required while trading is disabled."
+      : "The configured market route is intentionally suppressed.",
+    expected: "A configured market-price route with the shared broker health capability before trading is enabled.",
+    remediation: "No action is required until trading is enabled for this market route.",
     observedAt,
     blocksTrading: false,
-    details,
+    details: {
+      tradingEnabled: tradingEnabled === true,
+      status: health?.status ?? "UNKNOWN",
+    },
   })
 }
 
@@ -1127,21 +1128,10 @@ function createMarketStreamHealthCheck({ input, routeRequired, tradingEnabled, o
   const health = input.price?.marketStreamHealth
   const capabilityStatus = input.price?.marketStreamHealthCapabilityStatus
   if (tradingEnabled !== true || !routeRequired) {
-    const tradingDisabled = tradingEnabled !== true
     return createMarketStreamHealthNotApplicableCheck({
       observedAt,
-      code: tradingDisabled
-        ? "MARKET_STREAM_HEALTH_TRADING_DISABLED"
-        : "MARKET_STREAM_HEALTH_ROUTE_NOT_REQUIRED",
-      message: tradingDisabled
-        ? "Market-stream health admission is not required while trading is disabled."
-        : "The configured market route is intentionally suppressed.",
-      expected: "A configured market-price route with the shared broker health capability before trading is enabled.",
-      remediation: "No action is required until trading is enabled for this market route.",
-      details: {
-        tradingEnabled: tradingEnabled === true,
-        status: health?.status ?? "UNKNOWN",
-      },
+      tradingEnabled,
+      health,
     })
   }
   if (capabilityStatus !== "SUPPORTED") {
