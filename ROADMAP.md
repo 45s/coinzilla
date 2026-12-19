@@ -26,7 +26,6 @@
 | --- | --- |
 | Harvester | [apps/harvester/ROADMAP.md](apps/harvester/ROADMAP.md) |
 | Dashboard | [apps/dashboard/ROADMAP.md](apps/dashboard/ROADMAP.md) |
-
 | Google Services | [packages/google-services/ROADMAP.md](packages/google-services/ROADMAP.md) |
 | Brokers | [packages/brokers/ROADMAP.md](packages/brokers/ROADMAP.md) |
 | Other shared packages | Each package's `ROADMAP.md`, `README.md`, and `AGENTS.md` |
