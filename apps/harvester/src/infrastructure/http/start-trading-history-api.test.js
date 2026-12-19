@@ -939,6 +939,9 @@ function createMemoryLedgerDatabase() {
       records.set(id, record)
       return structuredClone(record)
     },
+    async delete({ collection, id }) {
+      return recordsFor(collection).delete(id)
+    },
   }
 }
 
@@ -1246,6 +1249,7 @@ function createStartupSyncPersistence({ onCompleted } = {}) {
       environment,
       providerIdentity,
     })) ?? null
+  persistence.getTestStatuses = () => [...statuses.values()]
   return persistence
 }
 
@@ -1302,6 +1306,7 @@ async function createStartupLedgerSyncFixture() {
     completed,
     fillRequests,
     releaseHistoryPage,
+    persistence,
   }
 }
 
@@ -1310,8 +1315,9 @@ test("automatically synchronizes MongoDB Ledger history during API startup and s
   try {
     await Promise.race([
       fixture.running,
-      delay(2_000).then(() => {
-        throw new Error("Startup did not begin the configured account's Ledger history synchronization")
+      delay(2_000).then(async () => {
+        const statuses = await fixture.serverInput.ledger.getSynchronizationStatuses()
+        throw new Error(`Startup did not begin the configured account's Ledger history synchronization: ${JSON.stringify({ statuses, persistedStatuses: fixture.persistence.getTestStatuses() })}`)
       }),
     ])
     assert.equal(fixture.fillRequests(), 1, "Harvester startup must automatically start one broker trade-history scan for the configured account.")
