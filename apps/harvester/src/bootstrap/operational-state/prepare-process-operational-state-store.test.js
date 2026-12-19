@@ -550,7 +550,7 @@ test("fails closed without verification when an existing partial ledger cannot b
 test("skips operational-state access when process recovery and RS are disabled", async () => {
   let calls = 0
   const appConfig = config({ recoverySeller: false })
-  appConfig.components = { processRecovery: { enabled: false } }
+  appConfig.components = { recoveryOperationStore: { enabled: false } }
 
   const result = await prepareProcessOperationalStateStore({
     appConfig,
