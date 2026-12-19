@@ -74,7 +74,7 @@ The Binance tab is independent of MongoDB Positions and reads `GET /api/v1/excha
 
 Harvester queries the configured execution symbols from the earliest available trade-history baseline and paginates each symbol. It reads current ticker prices through the existing connected broker. The UI displays the read timestamp and explicitly warns that page completeness for queried symbols does not prove account-wide history completeness: Binance history is symbol-scoped and delisted/unconfigured symbols may be absent. Missing history or accounting facts are shown as unavailable; missing prices suppress only valuation. The tab never falls back to MongoDB data or infers cost basis from balances. No browser-side exchange/database calls or order mutations are permitted.
 
-MongoDB storage failures show the failed CRUD operation and sanitized cause-chain diagnostics. URI credentials and query-string secrets are redacted before display. The UI reports observed failures only and does not claim that Atlas connectivity is repaired without runtime evidence. Successful or partial Binance history reads are briefly cached by Harvester; the explicit refresh query bypasses that cache.
+MongoDB and SQLite storage failures show the affected store, failed CRUD operation and sanitized cause-chain diagnostics. MongoDB URI credentials and query-string secrets are redacted before display. The UI reports observed failures only and does not claim that either store has recovered without runtime evidence. Successful or partial Binance history reads are briefly cached by Harvester; the explicit refresh query bypasses that cache.
 
 ## Layout contract
 
