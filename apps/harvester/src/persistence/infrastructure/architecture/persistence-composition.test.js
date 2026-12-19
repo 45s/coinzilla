@@ -61,7 +61,7 @@ it("routes provider construction through the selected validated profile", () => 
 
 it("reports explicitly disabled optional persistence separately from unavailable providers", () => {
   const composition = createHarvesterPersistenceComposition({
-    env: { HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "false" },
+    env: { HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "false" },
   })
   composition.reportHealth("tradingHistory", {
     state: "disabled",
@@ -149,8 +149,8 @@ it("composes independent named SQLite and MongoDB component selections", () => {
   const composition = createHarvesterPersistenceComposition({
     env: {},
     components: {
-      tradingHistorySQLite: { enabled: false },
-      ledgerMongoDB: { enabled: true },
+      localTradingHistory: { enabled: false },
+      ledger: { enabled: true },
     },
   })
   assert.equal(composition.profiles.tradingHistory.enabled, false, "Disabling SQLite history must not disable the Ledger profile.")
