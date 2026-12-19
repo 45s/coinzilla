@@ -39,6 +39,9 @@ function validateSynchronizationInput({ input } = {}) {
     || typeof input?.broker?.getFills !== "function") {
     throw new TypeError("Ledger synchronization requires canonical broker order and fill readers")
   }
+  if (typeof input.getMarketMetadata !== "function") {
+    throw new TypeError("Ledger synchronization requires canonical market metadata for configured symbols")
+  }
   if (!Array.isArray(input.symbols) || input.symbols.length === 0
     || input.symbols.some((symbol) => typeof symbol !== "string" || symbol.trim() === "")) {
     throw new TypeError("Ledger synchronization requires configured market symbols")
@@ -369,6 +372,7 @@ async function runAccountHistorySynchronization({
 } = {}) {
   return synchronizeAccountHistoryUseCase({
     broker: input.broker,
+    getMarketMetadata: input.getMarketMetadata,
     symbols: input.symbols,
     providerIdentity: scope.providerIdentity,
     environment: scope.environment,

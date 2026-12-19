@@ -72,6 +72,10 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
     upsertHistorical: async () => null,
     findByExchangeOrderIdentity: async () => null,
     getOldestPendingOrderId: async () => null,
+    listPendingOrders: async () => [],
+    applyFillPage: async () => ({ ordersUpdated: 0, fillsReconciled: 0 }),
+    canRemoveReconciledTerminalOrder: async () => true,
+    removeReconciledTerminalOrder: async () => true,
   }
   const cursorRepository = {
     get: async () => ({
@@ -481,6 +485,10 @@ it("logs nested synchronization causes and tolerates diagnostic logger failures"
       upsertHistorical: async () => null,
       findByExchangeOrderIdentity: async () => null,
       getOldestPendingOrderId: async () => null,
+      listPendingOrders: async () => [],
+      applyFillPage: async () => ({ ordersUpdated: 0, fillsReconciled: 0 }),
+      canRemoveReconciledTerminalOrder: async () => true,
+      removeReconciledTerminalOrder: async () => true,
     },
     cursorRepository: {
       get: async () => null,
