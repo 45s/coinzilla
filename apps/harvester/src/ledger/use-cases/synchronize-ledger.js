@@ -354,6 +354,7 @@ async function runAccountHistorySynchronization({
   scope,
   runId,
   startedAt,
+  executionRepository,
   orderRepository,
   cursorRepository,
   positionRepositories,
