@@ -363,6 +363,17 @@ function createTransactionOperation({ state, database }) {
   }
 }
 
+function createMigrationOperation({ database }) {
+  return function migrate(...migrationArguments) {
+    const [migrations, { historyTable } = {}] = migrationArguments
+    return migrateSqliteDatabase({
+      database,
+      migrations,
+      historyTable,
+    })
+  }
+}
+
 function createSqliteDatabaseFacade({ database, requireConnection, closeConnection, databaseFilename, timeout }) {
   const state = {
     closingRequested: false,
@@ -417,14 +428,9 @@ function createSqliteDatabaseFacade({ database, requireConnection, closeConnecti
     prepare(sql) {
       return requireOpenConnection().prepare(sql)
     },
-    migrate(...migrationArguments) {
-      const [migrations, { historyTable } = {}] = migrationArguments
-      return migrateSqliteDatabase({
-        database: sqliteDatabase,
-        migrations,
-        historyTable,
-      })
-    },
+    migrate: createMigrationOperation({
+      database: sqliteDatabase,
+    }),
   })
 
   return sqliteDatabase
