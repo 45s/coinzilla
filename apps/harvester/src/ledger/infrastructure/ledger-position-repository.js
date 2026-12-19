@@ -460,9 +460,12 @@ async function beginRebuild({ database, input } = {}) {
     collection: POSITION_COLLECTION,
     query: { filter: { ...scope, symbol } },
   })
+  if (activePositions.length > 1) {
+    throw new Error("Ledger compact position scope contains more than one active market summary")
+  }
   let existing = activePositions[0] ?? null
   const preservedPosition = input.preservedPosition ?? null
-  if (!existing && preservedPosition) {
+  if (preservedPosition) {
     for (const field of ["environment", "providerType", "providerInstanceId", "accountId", "symbol"]) {
       const expected = field === "environment" ? scope.environment
         : field === "providerType" ? scope.providerIdentity.providerType
@@ -472,6 +475,12 @@ async function beginRebuild({ database, input } = {}) {
         throw new TypeError("Ledger rebuild preserved position does not match its account and market scope")
       }
     }
+    if (preservedPosition.marketId !== preservedPosition.market?.id
+      || preservedPosition.market?.symbol !== symbol) {
+      throw new TypeError("Ledger rebuild preserved position market identity is invalid")
+    }
+  }
+  if (!existing && preservedPosition) {
     const preservedId = createPositionId({ scope, marketId: preservedPosition.marketId })
     await persistPositionRecord({
       database,
