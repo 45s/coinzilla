@@ -37,8 +37,8 @@
     </div>
     @if (storageStatus(); as storage) {
       <div class="storage-details">
-        <div><span>Configured stores</span><strong>{{ storage.configuredStoreCount }}</strong></div>
-        <div><span>Connected stores</span><strong>{{ storage.connectedStoreCount }}</strong></div>
+        <div><span>Configured stores</span><strong>{{ storage.configuredStoreCount ?? 0 }}</strong></div>
+        <div><span>Connected stores</span><strong>{{ storage.connectedStoreCount ?? 0 }}</strong></div>
       </div>
       <div class="storage-store-grid">
         @for (store of storageStores(); track store.key) {
@@ -125,14 +125,14 @@
         </article>
         <article class="metric-card">
           <span>Pending / unresolved orders</span>
-          <strong>{{ data.pendingOrders.length }}</strong>
+          <strong>{{ data.pendingOrders?.length ?? 0 }}</strong>
         </article>
         <article class="metric-card">
           <span>Broker accounts</span>
           <strong>{{ syncStatuses().length }}</strong>
         </article>
       </section>
-      @if (!data.executionHistoryAvailable) {
+      @if (data.executionHistoryAvailable === false) {
         <div class="storage-message">
           Individual fill records are intentionally not retained. Broker history is the source of truth; storage keeps one aggregated position per market and pending or unresolved orders only.
         </div>

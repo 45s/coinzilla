@@ -121,7 +121,7 @@ export interface AvailableMarketSummary {
   readonly remainingCostBasis: string;
   readonly averageEntryPrice: string | null;
   readonly hasActivePosition: boolean;
-  readonly feesByAsset: readonly LedgerFeeTotal[];
+  readonly feesByAsset?: readonly LedgerFeeTotal[];
   readonly coverage?: LedgerHistoryCoverage;
   readonly projectionVersion?: number;
   readonly lastOrderId?: string | null;
@@ -163,7 +163,7 @@ export interface LedgerPosition {
   readonly currentPrice: string | null;
   readonly unrealizedProfitLoss: string | null;
   readonly valuationStatus: 'available' | 'unavailable';
-  readonly feesByAsset: readonly LedgerFeeTotal[];
+  readonly feesByAsset?: readonly LedgerFeeTotal[];
 }
 
 export interface LedgerSyncRunStatus {
@@ -206,9 +206,9 @@ export interface LedgerSyncStartResult {
 export interface LedgerSnapshot {
   readonly marketSummaries: readonly LedgerMarketSummary[];
   readonly positions: readonly LedgerPosition[];
-  readonly pendingOrders: readonly LedgerPendingOrder[];
+  readonly pendingOrders?: readonly LedgerPendingOrder[];
   readonly executions: readonly LedgerExecution[];
-  readonly executionHistoryAvailable: boolean;
+  readonly executionHistoryAvailable?: boolean;
   readonly syncStatuses: readonly LedgerSyncStatus[];
   readonly storageStatus?: LedgerStorageStatus;
   readonly projectionConvergence?: readonly LedgerAccountProjectionConvergence[];
@@ -243,11 +243,17 @@ export interface LedgerStorageStoreStatus {
 }
 
 export interface LedgerStorageStatus {
-  readonly state: 'not_configured' | 'connected' | 'degraded' | 'unavailable';
-  readonly stores: {
+  readonly state: 'not_configured' | 'connected' | 'degraded' | 'unavailable' | 'initializing' | 'initialization_failed' | 'misconfigured' | 'disabled';
+  readonly stores?: {
     readonly mongodb: LedgerStorageStoreStatus;
     readonly sqlite: LedgerStorageStoreStatus;
   };
-  readonly configuredStoreCount: number;
-  readonly connectedStoreCount: number;
+  readonly configuredStoreCount?: number;
+  readonly connectedStoreCount?: number;
+  readonly configured?: boolean;
+  readonly databaseName?: string | null;
+  readonly checkedAt?: string;
+  readonly latencyMs?: number | null;
+  readonly collections?: LedgerStorageStoreStatus['collections'];
+  readonly errorCode?: string | null;
 }
