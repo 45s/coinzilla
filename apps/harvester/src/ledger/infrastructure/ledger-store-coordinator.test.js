@@ -46,9 +46,8 @@ id }
   }
 }
 
-it("composes independent MongoDB and SQLite repositories and exposes their convergence", async () => {
-  const database = createDatabase()
-  const mongoPositionRepository = {
+function createMongoPositionRepository() {
+  return {
     async applyFillPage() {},
     async beginRebuild() {},
     async completeRebuild() {},
@@ -56,7 +55,10 @@ it("composes independent MongoDB and SQLite repositories and exposes their conve
       return []
     },
   }
-  const mongoOrderRepository = {
+}
+
+function createMongoOrderRepository() {
+  return {
     async upsertHistorical() {},
     async findByExchangeOrderIdentity() {
       return null
@@ -68,15 +70,20 @@ it("composes independent MongoDB and SQLite repositories and exposes their conve
       return []
     },
     async applyFillPage() {
-      return { ordersUpdated: 0,
-fillsReconciled: 0 }
+      return {
+        ordersUpdated: 0,
+        fillsReconciled: 0,
+      }
     },
     async canRemoveReconciledTerminalOrder() {
       return true
     },
     async removeReconciledTerminalOrder() {},
   }
-  const mongoCursorRepository = {
+}
+
+function createMongoCursorRepository() {
+  return {
     async get() {
       return {
         lastOrderId: null,
@@ -90,8 +97,10 @@ fillsReconciled: 0 }
     async beginHistoryReconciliation() {},
     async markHistoryReconciled() {},
   }
-  const mongoExecutionRepository = {
-    async upsertExecution() {},
+}
+
+function createMongoExecutionRepository() {
+  return {
     async listExecutions() {
       return []
     },
@@ -100,13 +109,18 @@ fillsReconciled: 0 }
       return null
     },
   }
+}
+
+function createDualStoreCoordinatorFixture() {
+  const database = createDatabase()
+  const mongoPositionRepository = createMongoPositionRepository()
   const coordinator = createLedgerStoreCoordinator({
     ledgerPersistence: {
       available: true,
       positionRepository: mongoPositionRepository,
-      orderRepository: mongoOrderRepository,
-      cursorRepository: mongoCursorRepository,
-      executionRepository: mongoExecutionRepository,
+      orderRepository: createMongoOrderRepository(),
+      cursorRepository: createMongoCursorRepository(),
+      executionRepository: createMongoExecutionRepository(),
       async getStorageStatus() {
         return {
           state: "connected",
@@ -121,15 +135,24 @@ fillsReconciled: 0 }
     },
     requiredStores: ["mongodb", "sqlite"],
   })
+  return {
+    coordinator,
+    mongoPositionRepository,
+  }
+}
 
+it("composes independent MongoDB and SQLite repositories and exposes their convergence", async () => {
+  const { coordinator, mongoPositionRepository } = createDualStoreCoordinatorFixture()
   assert.equal(coordinator.available, true)
   assert.equal(coordinator.stores.length, 2)
   assert.equal(coordinator.positionRepositories.length, 2)
   assert.equal(coordinator.positionRepository, mongoPositionRepository)
   assert.equal((await coordinator.getProjectionConvergence({
-    providerIdentity: {"providerType":"binance",
-"providerInstanceId":"binance-primary",
-"accountId":"account-one"},
+    providerIdentity: {
+      providerType: "binance",
+      providerInstanceId: "binance-primary",
+      accountId: "account-one",
+    },
     environment: "testnet",
   })).state, "converged")
   const storageStatus = await coordinator.getStorageStatus()
