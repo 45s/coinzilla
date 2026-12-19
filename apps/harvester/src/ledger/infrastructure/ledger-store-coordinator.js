@@ -175,13 +175,25 @@ function createCompositeOrderRepository({ stores } = {}) {
         return left.symbol.localeCompare(right.symbol)
       })
     },
-    removeReconciledTerminalOrder: (input) => writeToAllStores({
-      stores: repositories.map((repository) => ({
-        removeReconciledTerminalOrder: (value) => repository.removeReconciledTerminalOrder(value),
-      })),
-      operation: "removeReconciledTerminalOrder",
-      input,
-    }),
+    canRemoveReconciledTerminalOrder: async (input) => {
+      const results = await Promise.all(repositories.map((repository) =>
+        repository.canRemoveReconciledTerminalOrder(input)))
+      return results.every((result) => result === true)
+    },
+    removeReconciledTerminalOrder: async (input) => {
+      const allowed = await Promise.all(repositories.map((repository) =>
+        repository.canRemoveReconciledTerminalOrder(input)))
+      if (!allowed.every((result) => result === true)) {
+        return false
+      }
+      return writeToAllStores({
+        stores: repositories.map((repository) => ({
+          removeReconciledTerminalOrder: (value) => repository.removeReconciledTerminalOrder(value),
+        })),
+        operation: "removeReconciledTerminalOrder",
+        input,
+      })
+    },
   })
 }
 

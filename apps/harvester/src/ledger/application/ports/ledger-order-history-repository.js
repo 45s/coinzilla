@@ -4,6 +4,7 @@ const METHODS = Object.freeze([
   "getOldestPendingOrderId",
   "listPendingOrders",
   "applyFillPage",
+  "canRemoveReconciledTerminalOrder",
   "removeReconciledTerminalOrder",
 ])
 

@@ -305,17 +305,8 @@ async function findByExchangeOrderIdentity({
   return matches[0]?.clientOrderId ?? null
 }
 
-async function removeReconciledTerminalOrder({ database, record, fillsReconciled } = {}) {
-  if (fillsReconciled !== true) {
-    throw new TypeError("Terminal order removal requires confirmed broker fill reconciliation")
-  }
-  if (!record || typeof record.id !== "string") {
-    throw new TypeError("Terminal order removal requires its persisted order record")
-  }
-  if (PENDING_ORDER_STATUSES.has(record.status)) {
-    return false
-  }
-  if (!TERMINAL_ORDER_STATUSES.has(record.status)) {
+async function canRemoveReconciledTerminalOrder({ database, record, fillsReconciled } = {}) {
+  if (fillsReconciled !== true || !record?.id) {
     return false
   }
   const current = await database.readOne({
@@ -323,10 +314,7 @@ async function removeReconciledTerminalOrder({ database, record, fillsReconciled
     id: record.id,
   })
   if (!current) {
-    return false
-  }
-  if (PENDING_ORDER_STATUSES.has(current.status)) {
-    return false
+    return true
   }
   if (!TERMINAL_ORDER_STATUSES.has(current.status)) {
     return false
@@ -350,35 +338,40 @@ async function removeReconciledTerminalOrder({ database, record, fillsReconciled
     return false
   }
   if (current.market?.id !== record.market?.id
+    || current.brokerOrderId !== record.brokerOrderId
+    || current.providerType !== record.providerType
     || current.providerInstanceId !== record.providerInstanceId
     || current.accountId !== record.accountId
     || current.environment !== record.environment) {
     throw createOrderIdentityError({
-      field: "record",
+      field: "terminalOrderIdentity",
       record: current,
+      brokerOrderId: record.brokerOrderId,
     })
-  }
-  const deleted = await database.delete({
-    collection: ORDER_COLLECTION,
-    id: record.id,
-  })
-  if (deleted !== true) {
-    throw new Error("Reconciled terminal Ledger order could not be removed")
   }
   return true
 }
 
-function compareBrokerOrderIds(records) {
-  const [left, right] = records
-  const leftId = BigInt(left.brokerOrderId)
-  const rightId = BigInt(right.brokerOrderId)
-  if (leftId < rightId) {
-    return -1
+async function removeReconciledTerminalOrder({ database, record, fillsReconciled } = {}) {
+  const allowed = await canRemoveReconciledTerminalOrder({
+    database,
+    record,
+    fillsReconciled,
+  })
+  if (!allowed) {
+    return false
   }
-  if (leftId > rightId) {
-    return 1
+  const current = await database.readOne({
+    collection: ORDER_COLLECTION,
+    id: record.id,
+  })
+  if (!current) {
+    return false
   }
-  return 0
+  return database.delete({
+    collection: ORDER_COLLECTION,
+    id: record.id,
+  })
 }
 
 async function listPendingOrders({ database, providerIdentity, environment } = {}) {
@@ -772,6 +765,10 @@ export function createLedgerHistoryRepositories({ database } = {}) {
         ...input,
       }),
       applyFillPage: (input) => applyOrderFillPage({
+        database,
+        ...input,
+      }),
+      canRemoveReconciledTerminalOrder: (input) => canRemoveReconciledTerminalOrder({
         database,
         ...input,
       }),
