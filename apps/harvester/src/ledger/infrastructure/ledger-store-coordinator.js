@@ -31,8 +31,10 @@ function minimumCursor(values) {
   if (values.some((value) => value === null || value === undefined)) {
     return null
   }
-  return values.reduce((minimum, value) =>
-    BigInt(value) < BigInt(minimum) ? value : minimum)
+  return values.reduce((...pair) => {
+    const [minimum, value] = pair
+    return BigInt(value) < BigInt(minimum) ? value : minimum
+  })
 }
 
 function minimumAvailableCursor(values) {
@@ -47,21 +49,86 @@ function minimumVersion(values) {
   return Math.min(...values)
 }
 
+async function readCompositeCursor({ cursorRepositories, input } = {}) {
+  const cursors = await Promise.all(cursorRepositories.map((repository) => repository.get(input)))
+  const lastTradeId = minimumCursor(cursors.map((cursor) => cursor.lastTradeId))
+  const tradeCursor = cursors.find((cursor) => cursor.lastTradeId === lastTradeId)
+  let lastExecutedAt = null
+  if (lastTradeId !== null) {
+    lastExecutedAt = tradeCursor?.lastExecutedAt ?? null
+  }
+  return {
+    lastOrderId: minimumCursor(cursors.map((cursor) => cursor.lastOrderId)),
+    lastTradeId,
+    lastExecutedAt,
+    reconciliationVersion: minimumVersion(cursors.map((cursor) => cursor.reconciliationVersion)),
+  }
+}
+
+function createReconciliationScope(input) {
+  return {
+    providerIdentity: input.providerIdentity,
+    environment: input.environment,
+  }
+}
+
+async function beginCompositeHistoryReconciliation({ positionRepositories, cursorRepositories, input } = {}) {
+  const updatedAt = input.updatedAt ?? new Date().toISOString()
+  const scope = createReconciliationScope(input)
+  await writeToAllStores({
+    stores: positionRepositories,
+    operation: "beginRebuild",
+    input: {
+      scope,
+      symbol: input.symbol,
+      updatedAt,
+    },
+  })
+  return writeToAllStores({
+    stores: cursorRepositories,
+    operation: "beginHistoryReconciliation",
+    input: {
+      ...input,
+      updatedAt,
+    },
+  })
+}
+
+async function markCompositeHistoryReconciled({ positionRepositories, cursorRepositories, input } = {}) {
+  const updatedAt = input.updatedAt ?? new Date().toISOString()
+  const scope = createReconciliationScope(input)
+  await writeToAllStores({
+    stores: positionRepositories,
+    operation: "completeRebuild",
+    input: {
+      scope,
+      symbol: input.symbol,
+      updatedAt,
+      coverage: {
+        complete: false,
+        retentionVerified: false,
+        reason: "The broker API does not expose a verifiable earliest history retention boundary.",
+      },
+    },
+  })
+  return writeToAllStores({
+    stores: cursorRepositories,
+    operation: "markHistoryReconciled",
+    input: {
+      ...input,
+      updatedAt,
+    },
+  })
+}
+
 function createCompositeCursorRepository({ stores } = {}) {
   const cursorRepositories = stores.map((store) => store.cursorRepository)
   const positionRepositories = stores.map((store) => store.positionRepository)
   return Object.freeze({
-    get: async (input) => {
-      const cursors = await Promise.all(cursorRepositories.map((repository) => repository.get(input)))
-      const lastTradeId = minimumCursor(cursors.map((cursor) => cursor.lastTradeId))
-      const tradeCursor = cursors.find((cursor) => cursor.lastTradeId === lastTradeId)
-      return {
-        lastOrderId: minimumCursor(cursors.map((cursor) => cursor.lastOrderId)),
-        lastTradeId,
-        lastExecutedAt: lastTradeId === null ? null : tradeCursor?.lastExecutedAt ?? null,
-        reconciliationVersion: minimumVersion(cursors.map((cursor) => cursor.reconciliationVersion)),
-      }
-    },
+    get: (input) => readCompositeCursor({
+      cursorRepositories,
+      input,
+    }),
     saveOrderCursor: (input) => writeToAllStores({
       stores: cursorRepositories,
       operation: "saveOrderCursor",
@@ -72,128 +139,104 @@ function createCompositeCursorRepository({ stores } = {}) {
       operation: "saveTradeCursor",
       input,
     }),
-    beginHistoryReconciliation: async (input) => {
-      const updatedAt = input.updatedAt ?? new Date().toISOString()
-      const scope = {
-        providerIdentity: input.providerIdentity,
-        environment: input.environment,
-      }
-      await writeToAllStores({
-        stores: positionRepositories,
-        operation: "beginRebuild",
-        input: {
-          scope,
-          symbol: input.symbol,
-          updatedAt,
-        },
-      })
-      return writeToAllStores({
-        stores: cursorRepositories,
-        operation: "beginHistoryReconciliation",
-        input: {
-          ...input,
-          updatedAt,
-        },
-      })
-    },
-    markHistoryReconciled: async (input) => {
-      const updatedAt = input.updatedAt ?? new Date().toISOString()
-      const scope = {
-        providerIdentity: input.providerIdentity,
-        environment: input.environment,
-      }
-      await writeToAllStores({
-        stores: positionRepositories,
-        operation: "completeRebuild",
-        input: {
-          scope,
-          symbol: input.symbol,
-          updatedAt,
-          coverage: {
-            complete: false,
-            retentionVerified: false,
-            reason: "The broker API does not expose a verifiable earliest history retention boundary.",
-          },
-        },
-      })
-      return writeToAllStores({
-        stores: cursorRepositories,
-        operation: "markHistoryReconciled",
-        input: {
-          ...input,
-          updatedAt,
-        },
-      })
-    },
+    beginHistoryReconciliation: (input) => beginCompositeHistoryReconciliation({
+      positionRepositories,
+      cursorRepositories,
+      input,
+    }),
+    markHistoryReconciled: (input) => markCompositeHistoryReconciled({
+      positionRepositories,
+      cursorRepositories,
+      input,
+    }),
+  })
+}
+
+async function findConsistentOrderIdentity({ repositories, input } = {}) {
+  const matches = await Promise.all(repositories.map((repository) =>
+    repository.findByExchangeOrderIdentity(input)))
+  const values = matches.filter((value) => value !== null && value !== undefined)
+  if (new Set(values).size > 1) {
+    throw new TypeError("SQLite and MongoDB disagree on a broker order client identity")
+  }
+  return values[0] ?? null
+}
+
+async function getOldestPendingOrderId({ repositories, input } = {}) {
+  const cursors = await Promise.all(repositories.map((repository) =>
+    repository.getOldestPendingOrderId(input)))
+  return minimumAvailableCursor(cursors)
+}
+
+function comparePendingOrders(orders = []) {
+  const [left, right] = orders
+  const leftOrderId = BigInt(left.brokerOrderId)
+  const rightOrderId = BigInt(right.brokerOrderId)
+  if (leftOrderId !== rightOrderId) {
+    return leftOrderId < rightOrderId ? -1 : 1
+  }
+  return left.symbol.localeCompare(right.symbol)
+}
+
+async function listMergedPendingOrders({ repositories, input } = {}) {
+  const pages = await Promise.all(repositories.map((repository) =>
+    repository.listPendingOrders(input)))
+  const records = new Map()
+  for (const page of pages) {
+    for (const record of page) {
+      records.set(record.id, record)
+    }
+  }
+  return [...records.values()].sort((...orders) => comparePendingOrders(orders))
+}
+
+async function removePendingOrderFromAllStores({ repositories, input } = {}) {
+  const allowed = await Promise.all(repositories.map((repository) =>
+    repository.canRemoveReconciledTerminalOrder(input)))
+  if (!allowed.every((result) => result === true)) {
+    return false
+  }
+  return writeToAllStores({
+    stores: repositories,
+    operation: "removeReconciledTerminalOrder",
+    input,
   })
 }
 
 function createCompositeOrderRepository({ stores } = {}) {
   const repositories = stores.map((store) => store.orderRepository)
   return Object.freeze({
-    upsertHistorical: (record) => writeToAllStores({
-      stores: repositories.map((repository) => ({
-        upsertHistorical: (input) => repository.upsertHistorical(input),
-      })),
+    upsertHistorical: (input) => writeToAllStores({
+      stores: repositories,
       operation: "upsertHistorical",
-      input: record,
+      input,
     }),
-    findByExchangeOrderIdentity: async (input) => {
-      const matches = await Promise.all(repositories.map((repository) =>
-        repository.findByExchangeOrderIdentity(input)))
-      const values = matches.filter((value) => value !== null && value !== undefined)
-      if (new Set(values).size > 1) {
-        throw new TypeError("SQLite and MongoDB disagree on a broker order client identity")
-      }
-      return values[0] ?? null
-    },
-    getOldestPendingOrderId: async (input) => {
-      const cursors = await Promise.all(repositories.map((repository) =>
-        repository.getOldestPendingOrderId(input)))
-      return minimumAvailableCursor(cursors)
-    },
+    findByExchangeOrderIdentity: (input) => findConsistentOrderIdentity({
+      repositories,
+      input,
+    }),
+    getOldestPendingOrderId: (input) => getOldestPendingOrderId({
+      repositories,
+      input,
+    }),
     applyFillPage: (input) => writeToAllStores({
       stores: repositories,
       operation: "applyFillPage",
       input,
     }),
-    listPendingOrders: async (input) => {
-      const pages = await Promise.all(repositories.map((repository) =>
-        repository.listPendingOrders(input)))
-      const records = new Map()
-      for (const page of pages) {
-        for (const record of page) {
-          records.set(record.id, record)
-        }
-      }
-      return [...records.values()].sort((left, right) => {
-        const leftOrderId = BigInt(left.brokerOrderId)
-        const rightOrderId = BigInt(right.brokerOrderId)
-        if (leftOrderId !== rightOrderId) {
-          return leftOrderId < rightOrderId ? -1 : 1
-        }
-        return left.symbol.localeCompare(right.symbol)
-      })
-    },
+    listPendingOrders: (input) => listMergedPendingOrders({
+      repositories,
+      input,
+    }),
     canRemoveReconciledTerminalOrder: async (input) => {
       const results = await Promise.all(repositories.map((repository) =>
         repository.canRemoveReconciledTerminalOrder(input)))
       return results.every((result) => result === true)
     },
-    removeReconciledTerminalOrder: async (input) => {
-      const allowed = await Promise.all(repositories.map((repository) =>
-        repository.canRemoveReconciledTerminalOrder(input)))
-      if (!allowed.every((result) => result === true)) {
-        return false
-      }
-      return writeToAllStores({
-        stores: repositories.map((repository) => ({
-          removeReconciledTerminalOrder: (value) => repository.removeReconciledTerminalOrder(value),
-        })),
-        operation: "removeReconciledTerminalOrder",
-        input,
-      })
-    },
+    removeReconciledTerminalOrder: (input) => removePendingOrderFromAllStores({
+      repositories,
+      input,
+    }),
   })
 }
 
@@ -237,6 +280,13 @@ function createNotConfiguredStatus({ provider } = {}) {
   })
 }
 
+function resolveStoreHealthState({ configured, connected } = {}) {
+  if (configured.length === 0 || connected.length === 0) {
+    return "unavailable"
+  }
+  return connected.length === configured.length ? "connected" : "degraded"
+}
+
 function createStoreStatusReader({ ledgerPersistence, sqliteStatusReader } = {}) {
   return async function getStorageStatus() {
     const [mongodb, sqlite] = await Promise.all([
@@ -248,11 +298,10 @@ function createStoreStatusReader({ ledgerPersistence, sqliteStatusReader } = {})
     const configured = [mongodb, sqlite].filter((status) => status.configured === true)
     const connected = configured.filter((status) => status.state === "connected")
     return Object.freeze({
-      state: configured.length > 0 && connected.length === configured.length
-        ? "connected"
-        : connected.length > 0
-          ? "degraded"
-          : "unavailable",
+      state: resolveStoreHealthState({
+        configured,
+        connected,
+      }),
       stores: Object.freeze({
         mongodb,
         sqlite,
@@ -263,6 +312,11 @@ function createStoreStatusReader({ ledgerPersistence, sqliteStatusReader } = {})
   }
 }
 
+function compareProjectionRecords(records, field) {
+  const [left, right] = records
+  return left[field].localeCompare(right[field])
+}
+
 function normalizePositionProjection(records) {
   return records.map((record) => ({
     marketId: record.marketId,
@@ -270,7 +324,7 @@ function normalizePositionProjection(records) {
     lastOrderId: record.lastOrderId,
     lastTradeId: record.lastTradeId,
     coverage: record.coverage,
-  })).sort((left, right) => left.marketId.localeCompare(right.marketId))
+  })).sort((...pair) => compareProjectionRecords(pair, "marketId"))
 }
 
 function normalizePendingProjection(records) {
@@ -283,7 +337,14 @@ function normalizePendingProjection(records) {
     reconciledFillQuantity: record.reconciledFillQuantity ?? "0",
     lastReconciledTradeId: record.lastReconciledTradeId ?? null,
     remainingQuantity: record.remainingQuantity,
-  })).sort((left, right) => left.id.localeCompare(right.id))
+  })).sort((...pair) => compareProjectionRecords(pair, "id"))
+}
+
+function resolveProjectionConvergenceState({ storeCount, converged } = {}) {
+  if (storeCount < 2) {
+    return "single_store"
+  }
+  return converged ? "converged" : "diverged"
 }
 
 function createProjectionConvergenceReader({ stores } = {}) {
@@ -306,7 +367,10 @@ environment }),
     const baseline = JSON.stringify(projections[0])
     const converged = projections.every((projection) => JSON.stringify(projection) === baseline)
     return Object.freeze({
-      state: stores.length < 2 ? "single_store" : converged ? "converged" : "diverged",
+      state: resolveProjectionConvergenceState({
+        storeCount: stores.length,
+        converged,
+      }),
       stores: Object.freeze(Object.fromEntries(stores.map((store, index) => [
         store.name,
         Object.freeze({
