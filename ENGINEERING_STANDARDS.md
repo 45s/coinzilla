@@ -59,8 +59,6 @@ The owning package documents any command-specific presentation details; this sec
 
 Binance exchange endpoint selection is governed by [ADR-0002: Explicit Binance trading environment](docs/architecture/decisions/ADR-0002-explicit-binance-trading-environment.md). All consumers MUST pass an explicit `TRADING_MODE=testnet|live`; missing or invalid values fail closed. `NODE_ENV` is application runtime metadata only and MUST NOT select or influence Binance endpoints. Keep the ADR as the cross-workspace decision source and the Brokers/Harvester documentation as the operational guides.
 
-
-
 ## Broker neutrality and provider parity — mandatory
 
 Every broker-facing capability, market-data signal, readiness input, and trading decision MUST be designed against an exchange-neutral contract before a provider implementation is added or changed. This rule applies to every agent, contributor, package, and application, including Binance, Bitunix, OKX, Hyperliquid, and future providers.
