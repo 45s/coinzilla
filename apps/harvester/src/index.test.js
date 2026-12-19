@@ -154,7 +154,10 @@ test("constructs and injects durable operational state for enabled LPR while CG 
   let storeCreated = false
   let startupInput
   const configuredApp = createTestAppConfig()
-  configuredApp.components = { recoveryOperationStore: { enabled: false } }
+  configuredApp.components = {
+    ...configuredApp.components,
+    recoveryOperationStore: { enabled: false },
+  }
   configuredApp.strategies[StrategyId.COIN_GRABBER].settings.processRecovery.enabled = false
   await runMain({
     loadConfig: async () => configuredApp,
