@@ -34,7 +34,9 @@ function createDatabase() {
       if (!current) {
         return null
       }
-      const updated = { ...current, ...structuredClone(changes), id }
+      const updated = { ...current,
+...structuredClone(changes),
+id }
       records.set(id, updated)
       return structuredClone(updated)
     },
@@ -66,7 +68,8 @@ it("composes independent MongoDB and SQLite repositories and exposes their conve
       return []
     },
     async applyFillPage() {
-      return { ordersUpdated: 0, fillsReconciled: 0 }
+      return { ordersUpdated: 0,
+fillsReconciled: 0 }
     },
     async canRemoveReconciledTerminalOrder() {
       return true
@@ -124,7 +127,9 @@ it("composes independent MongoDB and SQLite repositories and exposes their conve
   assert.equal(coordinator.positionRepositories.length, 2)
   assert.equal(coordinator.positionRepository, mongoPositionRepository)
   assert.equal((await coordinator.getProjectionConvergence({
-    providerIdentity: {"providerType":"binance","providerInstanceId":"binance-primary","accountId":"account-one"},
+    providerIdentity: {"providerType":"binance",
+"providerInstanceId":"binance-primary",
+"accountId":"account-one"},
     environment: "testnet",
   })).state, "converged")
   const storageStatus = await coordinator.getStorageStatus()

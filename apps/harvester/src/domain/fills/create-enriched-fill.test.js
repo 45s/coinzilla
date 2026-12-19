@@ -9,8 +9,10 @@ import {
 } from "@coinzilla/entities"
 import { createEnrichedFill } from "./create-enriched-fill.js"
 
-const baseAsset = new Asset({ id: "doge", code: "DOGE" })
-const quoteAsset = new Asset({ id: "usdt", code: "USDT" })
+const baseAsset = new Asset({ id: "doge",
+code: "DOGE" })
+const quoteAsset = new Asset({ id: "usdt",
+code: "USDT" })
 const market = new Market({
   venue: "binance",
   symbol: "DOGEUSDT",
@@ -27,9 +29,12 @@ const fill = new Fill({
   brokerOrderId: "7",
   market,
   side: "BUY",
-  price: new Money({ amount: "0.1", asset: quoteAsset }),
-  quantity: new Quantity({ amount: "10", asset: baseAsset }),
-  quoteQuantity: new Money({ amount: "1", asset: quoteAsset }),
+  price: new Money({ amount: "0.1",
+asset: quoteAsset }),
+  quantity: new Quantity({ amount: "10",
+asset: baseAsset }),
+  quoteQuantity: new Money({ amount: "1",
+asset: quoteAsset }),
   liquidityRole: "MAKER",
   executedAt: 1_800_000_000_000,
   commissions: [],

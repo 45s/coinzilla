@@ -44,7 +44,7 @@ export async function persistMarketFillPage({
       lastExecutedAt: null,
     }
   }
-  const market = fills[0].market
+  const {market} = fills[0]
   const clientOrderIdsByBrokerOrderId = new Map()
   const canonicalFills = []
   for (const [index, fill] of fills.entries()) {

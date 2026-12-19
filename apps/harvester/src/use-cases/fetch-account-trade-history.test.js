@@ -301,8 +301,10 @@ data: [] }) },
 
 test("streams symbol-wide pages from the persisted trade cursor without retaining fill arrays", async () => {
   const fills = [
-    makeFill({ tradeId: 11, executedAt: 101 }),
-    makeFill({ tradeId: 12, executedAt: 102 }),
+    makeFill({ tradeId: 11,
+executedAt: 101 }),
+    makeFill({ tradeId: 12,
+executedAt: 102 }),
   ]
   const calls = []
   const pages = []
@@ -330,8 +332,12 @@ test("streams symbol-wide pages from the persisted trade cursor without retainin
 
   assert.equal(result.ok, true)
   assert.deepEqual(calls, [
-    { symbol: "BTCUSDT", limit: 2, fromId: 11 },
-    { symbol: "BTCUSDT", limit: 2, fromId: 13 },
+    { symbol: "BTCUSDT",
+limit: 2,
+fromId: 11 },
+    { symbol: "BTCUSDT",
+limit: 2,
+fromId: 13 },
   ])
   assert.equal(result.data.fills.length, 0, "Streaming mode must not retain the account's fill history in memory.")
   assert.equal(result.data.fillsObserved, 2)

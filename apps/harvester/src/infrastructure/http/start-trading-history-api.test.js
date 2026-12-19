@@ -816,7 +816,8 @@ function createEmptyLedgerPersistence() {
         return []
       },
       async applyFillPage() {
-        return { ordersUpdated: 0, fillsReconciled: 0 }
+        return { ordersUpdated: 0,
+fillsReconciled: 0 }
       },
       async canRemoveReconciledTerminalOrder() {
         return true
@@ -990,33 +991,42 @@ function createLiveFillEvent({ tradeId = "trade-17" } = {}) {
 }
 
 function createLiveHistoryBroker({ market }) {
-  const feeAsset = new Asset({ id: "asset:BNB", code: "BNB" })
+  const feeAsset = new Asset({ id: "asset:BNB",
+code: "BNB" })
   const fills = ["17", "18"].map((tradeId) => new Fill({
     tradeId,
     brokerOrderId: "9",
     clientOrderId: "client-9",
     market,
     side: "BUY",
-    price: new Money({ amount: "0.125", asset: market.quoteAsset }),
-    quantity: new Quantity({ amount: "10", asset: market.baseAsset }),
-    quoteQuantity: new Money({ amount: "1.25", asset: market.quoteAsset }),
+    price: new Money({ amount: "0.125",
+asset: market.quoteAsset }),
+    quantity: new Quantity({ amount: "10",
+asset: market.baseAsset }),
+    quoteQuantity: new Money({ amount: "1.25",
+asset: market.quoteAsset }),
     liquidityRole: "TAKER",
     executedAt: 1_795_000_000_000,
     commissions: [new Commission({
-      amount: new Money({ amount: "0.01", asset: feeAsset }),
-      quoteValue: new Money({ amount: "0.001", asset: market.quoteAsset }),
+      amount: new Money({ amount: "0.01",
+asset: feeAsset }),
+      quoteValue: new Money({ amount: "0.001",
+asset: market.quoteAsset }),
     })],
     commissionStatus: "COMPLETE",
   }))
   return {
     async getCanonicalOrderHistory() {
-      return { ok: true, data: [] }
+      return { ok: true,
+data: [] }
     },
     async getOpenOrders() {
-      return { ok: true, data: [] }
+      return { ok: true,
+data: [] }
     },
     async getCanonicalOrder() {
-      return { ok: true, data: null }
+      return { ok: true,
+data: null }
     },
     async getFills({ fromId, limit }) {
       return {
@@ -1083,8 +1093,10 @@ test("live fill events trigger canonical broker-history sync without permanent p
   const canonicalMarket = new Market({
     venue: "binance",
     symbol: "DOGEUSDT",
-    baseAsset: new Asset({ id: "asset:DOGE", code: "DOGE" }),
-    quoteAsset: new Asset({ id: "asset:USDT", code: "USDT" }),
+    baseAsset: new Asset({ id: "asset:DOGE",
+code: "DOGE" }),
+    quoteAsset: new Asset({ id: "asset:USDT",
+code: "USDT" }),
   })
   const broker = createLiveHistoryBroker({ market: canonicalMarket })
   let serverInput
@@ -1188,10 +1200,12 @@ function createStartupSyncBroker() {
   })
   const broker = {
     async getOpenOrders() {
-      return { ok: true, data: [] }
+      return { ok: true,
+data: [] }
     },
     async getCanonicalOrder() {
-      return { ok: true, data: null }
+      return { ok: true,
+data: null }
     },
     async getCanonicalOrderHistory() {
       return {

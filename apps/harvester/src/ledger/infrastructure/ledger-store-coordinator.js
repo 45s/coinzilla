@@ -295,7 +295,8 @@ function createProjectionConvergenceReader({ stores } = {}) {
     const projections = await Promise.all(stores.map(async (store) => {
       const [positions, pendingOrders] = await Promise.all([
         store.positionRepository.listPositions({ scope }),
-        store.orderRepository.listPendingOrders({ providerIdentity, environment }),
+        store.orderRepository.listPendingOrders({ providerIdentity,
+environment }),
       ])
       return {
         positions: normalizePositionProjection(positions),

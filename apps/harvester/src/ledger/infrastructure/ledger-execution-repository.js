@@ -18,9 +18,12 @@ function scopeFrom({ environment, providerIdentity }) {
   return {
     environment,
     providerIdentity: {
-      providerType: assertString({ value: providerIdentity?.providerType, field: "providerType" }),
-      providerInstanceId: assertString({ value: providerIdentity?.providerInstanceId, field: "providerInstanceId" }),
-      accountId: assertString({ value: providerIdentity?.accountId, field: "accountId" }),
+      providerType: assertString({ value: providerIdentity?.providerType,
+field: "providerType" }),
+      providerInstanceId: assertString({ value: providerIdentity?.providerInstanceId,
+field: "providerInstanceId" }),
+      accountId: assertString({ value: providerIdentity?.accountId,
+field: "accountId" }),
     },
   }
 }
@@ -113,7 +116,8 @@ async function saveSyncStatus({ database, scope, status }) {
     id: record.id,
   })
   if (existing) {
-    return updateStatus({ database, record })
+    return updateStatus({ database,
+record })
   }
   try {
     return await database.create({
@@ -124,7 +128,8 @@ async function saveSyncStatus({ database, scope, status }) {
     if (!(error instanceof DatabaseConflictError) && error?.code !== "DB_RECORD_CONFLICT") {
       throw error
     }
-    return updateStatus({ database, record })
+    return updateStatus({ database,
+record })
   }
 }
 

@@ -149,7 +149,7 @@ function createFillRepository({ scope, counters, positionRepositories, orderRepo
         || environment !== scope.environment) {
         throw new TypeError("Ledger compact fill-page persistence requires canonical fills in the active environment")
       }
-      const market = canonicalFills[0].market
+      const {market} = canonicalFills[0]
       const writes = await Promise.allSettled(positionRepositories.map((positionRepository) =>
         positionRepository.applyFillPage({
           scope: {

@@ -6,14 +6,14 @@ import { createLedgerExecutionRepository } from "./ledger-execution-repository.j
 function createFakeDatabase() {
   const collections = new Map()
   function getCollection(name) {
-    if (!collections.has(name)) collections.set(name, new Map())
+    if (!collections.has(name)) {collections.set(name, new Map())}
     return collections.get(name)
   }
   return {
     collections,
     async create({ collection, record }) {
       const records = getCollection(collection)
-      if (records.has(record.id)) throw new DatabaseConflictError({ collection })
+      if (records.has(record.id)) {throw new DatabaseConflictError({ collection })}
       records.set(record.id, structuredClone(record))
       return structuredClone(record)
     },
@@ -39,8 +39,10 @@ function createFakeDatabase() {
     async update({ collection, id, changes }) {
       const records = getCollection(collection)
       const current = records.get(id)
-      if (!current) return null
-      const updated = { ...current, ...structuredClone(changes), id }
+      if (!current) {return null}
+      const updated = { ...current,
+...structuredClone(changes),
+id }
       records.set(id, updated)
       return structuredClone(updated)
     },
@@ -75,7 +77,8 @@ it("exposes legacy execution history as read-only and never offers per-fill writ
   })
 
   assert.equal(repository.upsertExecution, undefined, "The compact Ledger repository must not expose a permanent per-fill write operation.")
-  assert.deepEqual(await repository.listExecutions({ scope, direction: "asc" }), [legacyRecord])
+  assert.deepEqual(await repository.listExecutions({ scope,
+direction: "asc" }), [legacyRecord])
   assert.equal(database.collections.get("ledger_executions").size, 1, "Existing legacy per-fill records must be preserved, not deleted.")
 })
 
@@ -88,6 +91,7 @@ it("persists and retrieves the latest synchronization status for one account sco
     startedAt: "2026-11-30T10:00:00.000Z",
     completedAt: "2026-11-30T10:01:00.000Z",
   })
-  await repository.saveSyncStatus({ scope, status })
+  await repository.saveSyncStatus({ scope,
+status })
   assert.deepEqual(await repository.getSyncStatus({ scope }), status)
 })

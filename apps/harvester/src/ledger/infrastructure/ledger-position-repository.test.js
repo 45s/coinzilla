@@ -15,8 +15,10 @@ const market = {
   id: "binance:DOGEUSDT",
   venue: "binance",
   symbol: "DOGEUSDT",
-  baseAsset: { id: "asset:DOGE", code: "DOGE" },
-  quoteAsset: { id: "asset:USDT", code: "USDT" },
+  baseAsset: { id: "asset:DOGE",
+code: "DOGE" },
+  quoteAsset: { id: "asset:USDT",
+code: "USDT" },
 }
 
 function createFill({ tradeId, brokerOrderId, quantity, quoteQuantity, executedAt }) {
@@ -47,7 +49,7 @@ function createFill({ tradeId, brokerOrderId, quantity, quoteQuantity, executedA
 function createDatabase() {
   const collections = new Map()
   function recordsFor(collection) {
-    if (!collections.has(collection)) collections.set(collection, new Map())
+    if (!collections.has(collection)) {collections.set(collection, new Map())}
     return collections.get(collection)
   }
   return {
@@ -76,8 +78,10 @@ function createDatabase() {
     async update({ collection, id, changes }) {
       const records = recordsFor(collection)
       const current = records.get(id)
-      if (!current) return null
-      const updated = { ...current, ...structuredClone(changes), id }
+      if (!current) {return null}
+      const updated = { ...current,
+...structuredClone(changes),
+id }
       records.set(id, updated)
       return structuredClone(updated)
     },
@@ -97,8 +101,16 @@ it("stores one aggregated market position and idempotently applies symbol-wide m
     lastExecutedAt: 102,
     updatedAt: "2026-12-19T03:00:00.000Z",
     fills: [
-      createFill({ tradeId: 100, brokerOrderId: 10, quantity: "1", quoteQuantity: "10", executedAt: 101 }),
-      createFill({ tradeId: 101, brokerOrderId: 11, quantity: "1", quoteQuantity: "12", executedAt: 102 }),
+      createFill({ tradeId: 100,
+brokerOrderId: 10,
+quantity: "1",
+quoteQuantity: "10",
+executedAt: 101 }),
+      createFill({ tradeId: 101,
+brokerOrderId: 11,
+quantity: "1",
+quoteQuantity: "12",
+executedAt: 102 }),
     ],
   }
 
@@ -135,7 +147,9 @@ it("resets interrupted rebuild staging and never claims complete coverage withou
       executedAt: 90,
     })],
   })
-  await repository.beginRebuild({ scope, symbol: "DOGEUSDT", updatedAt })
+  await repository.beginRebuild({ scope,
+symbol: "DOGEUSDT",
+updatedAt })
   await repository.applyFillPage({
     scope,
     market,
@@ -150,7 +164,9 @@ it("resets interrupted rebuild staging and never claims complete coverage withou
       executedAt: 101,
     })],
   })
-  await repository.beginRebuild({ scope, symbol: "DOGEUSDT", updatedAt: "2026-12-19T03:01:00.000Z" })
+  await repository.beginRebuild({ scope,
+symbol: "DOGEUSDT",
+updatedAt: "2026-12-19T03:01:00.000Z" })
   const rebuilds = await database.readMany({ collection: "ledger_position_rebuilds" })
   assert.equal(rebuilds.length, 1)
   assert.equal(rebuilds[0].summary, null)
@@ -176,7 +192,9 @@ it("promotes a completed full rebuild into one active compact position", async (
   const database = createDatabase()
   const repository = createLedgerPositionRepository({ database })
   const updatedAt = "2026-12-19T03:00:00.000Z"
-  await repository.beginRebuild({ scope, symbol: "DOGEUSDT", updatedAt })
+  await repository.beginRebuild({ scope,
+symbol: "DOGEUSDT",
+updatedAt })
   await repository.applyFillPage({
     scope,
     market,
@@ -184,8 +202,16 @@ it("promotes a completed full rebuild into one active compact position", async (
     lastExecutedAt: 102,
     updatedAt,
     fills: [
-      createFill({ tradeId: 100, brokerOrderId: 10, quantity: "1", quoteQuantity: "10", executedAt: 101 }),
-      createFill({ tradeId: 101, brokerOrderId: 11, quantity: "1", quoteQuantity: "12", executedAt: 102 }),
+      createFill({ tradeId: 100,
+brokerOrderId: 10,
+quantity: "1",
+quoteQuantity: "10",
+executedAt: 101 }),
+      createFill({ tradeId: 101,
+brokerOrderId: 11,
+quantity: "1",
+quoteQuantity: "12",
+executedAt: 102 }),
     ],
   })
   await repository.completeRebuild({

@@ -91,7 +91,7 @@ function createOrderRepository({ orders, orderIdentities }) {
   }
   function canRemove(record, fillsReconciled) {
     const current = findOrder(record)
-    if (!current) return true
+    if (!current) {return true}
     if (fillsReconciled !== true || !["FILLED", "CANCELED", "CANCELLED", "EXPIRED", "REJECTED"].includes(current.status)) {
       return false
     }
@@ -142,13 +142,14 @@ function createOrderRepository({ orders, orderIdentities }) {
       let fillsReconciled = 0
       for (const [key, orderFills] of grouped) {
         const current = orders.find((order) => `${order.market.id}:${order.brokerOrderId}` === key)
-        if (!current) continue
+        if (!current) {continue}
         const cursor = current.lastReconciledTradeId
         const newFills = orderFills.filter((fill) =>
           cursor === null || cursor === undefined || BigInt(fill.tradeId) > BigInt(cursor))
-        if (newFills.length === 0) continue
+        if (newFills.length === 0) {continue}
         const addedQuantity = newFills.reduce((total, fill) =>
-          addDecimal({ left: total, right: fill.quantity.amount }), "0")
+          addDecimal({ left: total,
+right: fill.quantity.amount }), "0")
         current.reconciledFillQuantity = addDecimal({
           left: current.reconciledFillQuantity ?? "0",
           right: addedQuantity,
@@ -157,14 +158,15 @@ function createOrderRepository({ orders, orderIdentities }) {
         ordersUpdated += 1
         fillsReconciled += newFills.length
       }
-      return { ordersUpdated, fillsReconciled }
+      return { ordersUpdated,
+fillsReconciled }
     },
     canRemoveReconciledTerminalOrder: async ({ record, fillsReconciled }) =>
       canRemove(record, fillsReconciled),
     removeReconciledTerminalOrder: async ({ record, fillsReconciled }) => {
-      if (!canRemove(record, fillsReconciled)) return false
+      if (!canRemove(record, fillsReconciled)) {return false}
       const index = orders.findIndex(({ id }) => id === record.id)
-      if (index === -1) return false
+      if (index === -1) {return false}
       orders.splice(index, 1)
       return true
     },
@@ -267,12 +269,13 @@ function createRepositories() {
 function createPagedBroker({ orders, fills, calls }) {
   function resolveMarket(symbol) {
     const existing = [...orders, ...fills].find((record) => record.market.symbol === symbol)?.market
-    if (existing) return existing
+    if (existing) {return existing}
     const baseCode = symbol.replace(/USDT$/, "")
     return new Market({
       venue: "binance",
       symbol,
-      baseAsset: new Asset({ id: baseCode.toLowerCase(), code: baseCode }),
+      baseAsset: new Asset({ id: baseCode.toLowerCase(),
+code: baseCode }),
       quoteAsset,
     })
   }
@@ -958,8 +961,10 @@ test("fails closed when an exchange history cursor does not advance", async () =
   const repositories = createRepositories()
   const broker = {
     getMarketMetadata: () => ({ market }),
-    getOpenOrders: async () => ({ ok: true, data: [] }),
-    getCanonicalOrder: async () => ({ ok: true, data: null }),
+    getOpenOrders: async () => ({ ok: true,
+data: [] }),
+    getCanonicalOrder: async () => ({ ok: true,
+data: null }),
     getCanonicalOrderHistory: async () => ({
       ok: true,
       data: [
@@ -1284,8 +1289,10 @@ function createMarketFailureBroker({ calls, orderFailure, tradeFailure }) {
   }
   return {
     getMarketMetadata: ({ symbol }) => ({ market: marketForSymbol(symbol) }),
-    getOpenOrders: async () => ({ ok: true, data: [] }),
-    getCanonicalOrder: async () => ({ ok: true, data: null }),
+    getOpenOrders: async () => ({ ok: true,
+data: [] }),
+    getCanonicalOrder: async () => ({ ok: true,
+data: null }),
     getCanonicalOrderHistory: async ({ symbol, orderId }) => {
       calls.orders.push({
         symbol,
@@ -1412,7 +1419,8 @@ test("continues independent markets after a trade-history failure", async () => 
 
 test("restores current broker open orders even when the all-orders history page omits them", async () => {
   const repositories = createRepositories()
-  const calls = { orders: [], fills: [] }
+  const calls = { orders: [],
+fills: [] }
   const openOrder = createOrder({
     orderId: "77",
     executed: "0",
@@ -1424,8 +1432,10 @@ test("restores current broker open orders even when the all-orders history page 
     calls,
   })
   broker.getCanonicalOrderHistory = async ({ symbol, orderId }) => {
-    calls.orders.push({ symbol, orderId })
-    return { ok: true, data: [] }
+    calls.orders.push({ symbol,
+orderId })
+    return { ok: true,
+data: [] }
   }
 
   const result = await synchronizeAccountHistory({
@@ -1462,7 +1472,8 @@ test("forces a deterministic full broker-history rebuild from the earliest avail
   }
   const broker = createPagedBroker({
     orders: [createOrder({ orderId: "10" })],
-    fills: [createFill({ tradeId: "1", orderId: "10" })],
+    fills: [createFill({ tradeId: "1",
+orderId: "10" })],
     calls,
   })
 

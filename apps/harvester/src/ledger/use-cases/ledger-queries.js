@@ -591,7 +591,7 @@ async function createCompactMarketProjection({ record, scope, currentPriceReader
   let market
   try {
     market = createMarket(record.market)
-    const summary = record.summary
+    const {summary} = record
     if (!summary || summary.marketId !== record.marketId) {
       throw new TypeError("Compact Ledger position summary does not match its market identity")
     }
