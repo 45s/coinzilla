@@ -21,6 +21,10 @@ The December 14 API and LINK order-history provider failures still require the s
 
 The supplied 2026-12-16 terminal output still omitted the canonical execution ID and execution timestamp even though the structured accounting error already carries both. [PR #2174](https://github.com/45s/coinzilla/pull/2174) adds these fields to the bounded operator summary and regression coverage. This improves identification of the exact persisted ZRO/DOGE records; it does not claim to repair their underlying history or accounting discrepancy without those records.
 
+## Market-data health diagnostics — [#2205](https://github.com/45s/coinzilla/issues/2205) / [PR #2206](https://github.com/45s/coinzilla/pull/2206)
+
+The scope is Harvester-only. The per-market `market.data-health` operator check summarizes existing route, accepted-price, required-book and volatility readiness evidence. It introduces no shared Entities contract, Broker API change, provider adapter change, or new trading gate. The underlying existing checks remain authoritative and market-local. See [startup readiness diagnostics](docs/architecture/startup-readiness.md#harvester-owned-market-data-health-summary).
+
 ## Current priorities
 
 ### P0 — LPR BUY-fill to recovery SELL evaluation (active 2026-12-14)
