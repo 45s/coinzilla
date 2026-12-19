@@ -1,0 +1,58 @@
+name: Temporary PR lint autofix helper
+
+on:
+  push:
+    branches:
+      - feat/harvester/2207-compact-dual-store-history
+
+permissions:
+  contents: write
+
+jobs:
+  autofix:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out task branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.11.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply only safe ESLint autofixes to changed source files
+        shell: bash
+        run: |
+          git fetch --no-tags origin develop
+          mapfile -t files < <(git diff --name-only --diff-filter=ACMRT origin/develop...HEAD | grep -E '\\.(js|ts)$' || true)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "No changed JavaScript or TypeScript files."
+            exit 0
+          fi
+          set +e
+          pnpm exec eslint --fix "${files[@]}"
+          lint_status=$?
+          set -e
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -- "${files[@]}"
+            git commit -m "style: apply safe ESLint autofixes to issue 2207"
+            git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          fi
+          if [[ "$lint_status" -ne 0 ]]; then
+            echo "ESLint reported remaining non-autofixable findings; the required quality workflow remains authoritative."
+          fi
