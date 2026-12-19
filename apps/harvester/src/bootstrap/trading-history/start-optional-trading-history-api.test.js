@@ -37,6 +37,10 @@ function createApiResources({ enabled, database } = {}) {
         },
       },
     },
+    persistenceConfig: {
+      ledger: { enabled: true },
+      tradingHistory: { enabled: true },
+    },
     orderHistoryPersistence: {
       relationalDatabase: database,
     },
@@ -201,4 +205,28 @@ test("passes only the explicitly enabled independent Ledger stores to the API", 
   })
 
   assert.deepEqual(fixture.startedInputs[0].requiredStores, ["mongodb"])
+})
+
+test("respects the effective SQLite persistence override without disabling MongoDB Ledger", async () => {
+  const fixture = createApiFixture()
+  fixture.resources.persistenceConfig.tradingHistory.enabled = false
+
+  await startOptionalTradingHistoryApi({
+    ...fixture,
+    prepareLedgerPersistence: fixture.prepareLedgerPersistence,
+  })
+
+  assert.deepEqual(fixture.startedInputs[0].requiredStores, ["mongodb"])
+})
+
+test("respects the effective MongoDB persistence override without disabling SQLite Trading History", async () => {
+  const fixture = createApiFixture()
+  fixture.resources.persistenceConfig.ledger.enabled = false
+
+  await startOptionalTradingHistoryApi({
+    ...fixture,
+    prepareLedgerPersistence: fixture.prepareLedgerPersistence,
+  })
+
+  assert.deepEqual(fixture.startedInputs[0].requiredStores, ["sqlite"])
 })

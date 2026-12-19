@@ -158,11 +158,12 @@ async function prepareTradingHistoryApiPersistence({
     })
   }
   const components = resources.appConfig?.components ?? {}
+  const persistenceConfig = resources.persistenceConfig ?? {}
   const requiredStores = []
-  if (components.ledger?.enabled === true) {
+  if (components.ledger?.enabled === true && persistenceConfig.ledger?.enabled !== false) {
     requiredStores.push("mongodb")
   }
-  if (components.localTradingHistory?.enabled === true) {
+  if (components.localTradingHistory?.enabled === true && persistenceConfig.tradingHistory?.enabled !== false) {
     requiredStores.push("sqlite")
   }
   return {
