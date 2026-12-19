@@ -118,24 +118,25 @@ function createMongoExecutionRepository() {
 function createDualStoreCoordinatorFixture() {
   const database = createDatabase()
   const mongoPositionRepository = createMongoPositionRepository()
+  const pendingOrderData = {
+    providerType: "binance",
+    providerInstanceId: "binance-primary",
+    accountId: "account-one",
+    clientOrderId: "client-77",
+    market,
+    symbol: "DOGEUSDT",
+    side: "BUY",
+    type: "LIMIT",
+    status: "NEW",
+    quantity: "5",
+    executedQuantity: "0",
+    remainingQuantity: "5",
+    brokerOrderId: "77",
+    price: "10",
+    createdAt: Date.parse("2026-12-19T02:56:00.000Z"),
+  }
   const pendingOrder = createOrderHistoryRecord({
-    order: {
-      providerType: "binance",
-      providerInstanceId: "binance-primary",
-      accountId: "account-one",
-      clientOrderId: "client-77",
-      market,
-      symbol: "DOGEUSDT",
-      side: "BUY",
-      type: "LIMIT",
-      status: "NEW",
-      quantity: "5",
-      executedQuantity: "0",
-      remainingQuantity: "5",
-      brokerOrderId: "77",
-      price: "10",
-      createdAt: Date.parse("2026-12-19T02:58:00.000Z"),
-    },
+    order: pendingOrderData,
     sourceEvent: {
       id: "event-77",
       name: "order.updated",
@@ -145,7 +146,20 @@ function createDualStoreCoordinatorFixture() {
     environment: "testnet",
     includeUnfilled: true,
   })
+  const stalePendingOrder = createOrderHistoryRecord({
+    order: pendingOrderData,
+    sourceEvent: {
+      id: "event-76",
+      name: "order.updated",
+      source: "broker-history",
+      timestamp: "2026-12-19T02:57:00.000Z",
+    },
+    environment: "testnet",
+    includeUnfilled: true,
+  })
   await mongoRepositories.orderRepository.upsertHistorical({ record: pendingOrder })
+  const sqliteRepositories = createLedgerHistoryRepositories({ database: sqliteDatabase })
+  await sqliteRepositories.orderRepository.upsertHistorical({ record: stalePendingOrder })
   const sqliteId = id
   await sqliteDatabase.create({
     collection: "ledger_positions",
@@ -347,6 +361,8 @@ it("copies an existing position into a returning store before an unverified rebu
     sqlite: { positions: 1, pendingOrders: 1 },
   })
   assert.equal(sqliteDatabase.collections.get("ledger_orders").size, 1, "A returning store must receive unresolved orders before the rebuild checkpoint is reset.")
+  const restoredPendingOrder = sqliteDatabase.collections.get("ledger_orders").get(pendingOrder.id)
+  assert.equal(restoredPendingOrder.lastSourceEventId, "event-77", "The newest broker order snapshot must win when stores previously diverged.")
   const sqlitePositions = await coordinator.stores.find((store) => store.name === "sqlite").positionRepository.listPositions({ scope })
   assert.equal(sqlitePositions[0].summary.totalBoughtQuantity, "5", "A returning/lagging store must be seeded from the most advanced consistent projection before rebuilding.")
 })
