@@ -70,7 +70,10 @@ function createStrategyMarketRecords({ includeUnsafeDiagnostic = false } = {}) {
   }
 }
 
-function createStrategyHealthReport({ includeUnsafeDiagnostic = false } = {}) {
+function createStrategyHealthReport({
+  includeUnsafeDiagnostic = false,
+  includeEthMarketSnapshot = true,
+} = {}) {
   const strategyMarkets = createStrategyMarketRecords({ includeUnsafeDiagnostic })
   return createHarvesterReadinessReport({
     observedAt: 50_000,
@@ -90,7 +93,7 @@ function createStrategyHealthReport({ includeUnsafeDiagnostic = false } = {}) {
         bookTimestamp: 49_999,
         blockers: [],
       },
-      {
+      ...(includeEthMarketSnapshot ? [{
         symbol: "ETHUSDT",
         enabled: true,
         marketMetadataReady: true,
@@ -99,7 +102,7 @@ function createStrategyHealthReport({ includeUnsafeDiagnostic = false } = {}) {
         bookFresh: true,
         bookTimestamp: 49_999,
         blockers: [],
-      },
+      }] : []),
     ],
     readinessInputs: {
       configuration: {
@@ -160,4 +163,15 @@ test("redacts unsafe strategy diagnostic values and freezes strategy health", ()
   const [coinGrabber] = report.strategies
   const [btc] = coinGrabber.markets
   assert.equal(Object.isFrozen(btc), true, "Each strategy-market health record must be immutable.")
+})
+
+test("accounts for configured enabled markets missing from engine snapshots", () => {
+  const report = createStrategyHealthReport({ includeEthMarketSnapshot: false })
+  const [, eth] = report.markets
+  assert.equal(eth.symbol, "ETHUSDT", "A configured enabled market must not disappear from the report.")
+  assert.equal(eth.readiness, "BLOCKED", "A missing required market snapshot must be visible as blocked.")
+  assert.ok(
+    eth.blockers.includes("MARKET_SNAPSHOT_UNAVAILABLE"),
+    "The missing market must expose an explicit snapshot-evidence blocker.",
+  )
 })
