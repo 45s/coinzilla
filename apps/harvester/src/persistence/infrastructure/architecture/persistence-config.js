@@ -143,31 +143,31 @@ export function resolveHarvesterPersistenceConfig({ env = process.env, component
   }
   const tradingHistoryComponentEnabled = resolveComponentEnabled({
     components,
-    componentName: "tradingHistorySQLite",
+    componentName: "localTradingHistory",
     profile: "tradingHistory",
   })
   const ledgerComponentEnabled = resolveComponentEnabled({
     components,
-    componentName: "ledgerMongoDB",
+    componentName: "ledger",
     profile: "ledger",
   })
   const tradingHistory = createProfile({
     env,
     profile: "tradingHistory",
-    providerName: "HARVESTER_TRADING_HISTORY_PROVIDER",
+    providerName: "HARVESTER_LOCAL_TRADING_HISTORY_PROVIDER",
     providerFallback: "sqlite",
     providers: ["sqlite"],
-    enabledName: "HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED",
+    enabledName: "HARVESTER_LOCAL_TRADING_HISTORY_ENABLED",
     enabledFallback: tradingHistoryComponentEnabled,
     componentDisabled: tradingHistoryComponentEnabled === false,
   })
   const ledger = createProfile({
     env,
     profile: "ledger",
-    providerName: "HARVESTER_LEDGER_PERSISTENCE_PROVIDER",
+    providerName: "HARVESTER_LEDGER_PROVIDER",
     providerFallback: "mongodb",
     providers: ["mongodb"],
-    enabledName: "HARVESTER_LEDGER_PERSISTENCE_ENABLED",
+    enabledName: "HARVESTER_LEDGER_ENABLED",
     enabledFallback: ledgerComponentEnabled,
     componentDisabled: ledgerComponentEnabled === false,
   })
