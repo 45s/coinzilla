@@ -7,7 +7,7 @@ Harvester owns Ledger's application schema and repositories. The generic `@coinz
 ## Configuration and startup behavior
 
 - `HARVESTER_LEDGER_PERSISTENCE_PROVIDER` — `mongodb` only (default and only supported runtime provider).
-- `HARVESTER_LEDGER_PERSISTENCE_ENABLED` — optional profile toggle; defaults to `true`.
+- `HARVESTER_LEDGER_ENABLED` — optional profile toggle; defaults to `true`.
 - `HARVESTER_LEDGER_MONGODB_URI` — MongoDB connection URI when MongoDB is selected. Keep credentials in the local environment; never commit or log the URI.
 - `HARVESTER_LEDGER_MONGODB_DATABASE` — optional MongoDB database name; defaults to `coinzilla_ledger`.
 - If MongoDB is selected and the URI is missing, Harvester reports `LEDGER_MONGODB_NOT_CONFIGURED`.
