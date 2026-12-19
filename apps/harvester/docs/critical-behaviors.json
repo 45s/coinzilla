@@ -5303,7 +5303,7 @@
       "invariants": [
         "Broker execution identity is scoped by environment, provider instance and account.",
         "Repeated identical execution history is idempotent and conflicting immutable facts are rejected.",
-        "Market summaries and active positions are derived from persisted canonical executions; unknown commission accounting remains unavailable rather than being treated as zero.",
+        "Compact market summaries are deterministically projected from broker history with exact-decimal accounting; permanent per-fill Ledger records are not written, and unknown commission accounting remains unavailable rather than being treated as zero.",
         "Intermediate progress snapshots are observational and cannot abort canonical broker-history retrieval; final synchronization-status persistence remains required.",
         "Binance Spot position reporting exposes cumulative gross BUY and SELL quantities separately from fee-adjusted remaining inventory.",
         "Operator console summaries preserve the offending trade, side and exact inventory debit/remaining facts for market-accounting failures, plus failed markets and safe provider cause codes for synchronization failures."
@@ -5323,7 +5323,7 @@
       "tests": [
         {
           "path": "src/ledger/use-cases/synchronize-ledger.test.js",
-          "name": "persists executions and reports a completed one-shot synchronization",
+          "name": "projects broker fill pages and reports a completed synchronization without per-fill writes",
           "kind": "normal"
         },
         {
@@ -5393,7 +5393,7 @@
         },
         {
           "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
-          "name": "reconciles executions by re-reading the saved order anchor instead of skipping to the next trade ID",
+          "name": "replays a trade page after a fill write failure without advancing its durable cursor",
           "kind": "integration"
         },
         {

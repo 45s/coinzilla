@@ -81,7 +81,8 @@ export interface LedgerProjectionConvergence {
 
 export interface LedgerAccountProjectionConvergence extends LedgerScope, LedgerProjectionConvergence {}
 
-export interface LedgerPendingOrder extends LedgerScope {
+export interface LedgerPendingOrder extends LedgerProviderIdentity {
+  readonly environment: LedgerEnvironment;
   readonly marketId: string | null;
   readonly symbol: string | null;
   readonly brokerOrderId: string;

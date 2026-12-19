@@ -1,4 +1,4 @@
-import { createEnrichedFill } from "../../domain/entities/fill/create-enriched-fill.js"
+import { createEnrichedFill } from "../../domain/fills/create-enriched-fill.js"
 
 async function resolveClientOrderId({
   fill,
