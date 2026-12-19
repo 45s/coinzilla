@@ -235,6 +235,10 @@ async function persistOrderPage({ orders, repositories, providerIdentity, enviro
       observedAt: new Date(now()).toISOString(),
       state,
     })
+    await state.onProgress?.(createHistoryDiagnostics({
+      state,
+      historyPagesComplete: false,
+    }))
   }
 }
 
@@ -418,6 +422,10 @@ async function fetchCurrentOpenOrders({
       { cause: providerError },
     )
   }
+  await state.onProgress?.(createHistoryDiagnostics({
+    state,
+    historyPagesComplete: false,
+  }))
   const seenOrderIds = new Set()
   for (const [index, openOrder] of result.data.entries()) {
     const openOrderSymbol = openOrder?.symbol ?? openOrder?.market?.symbol

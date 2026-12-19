@@ -81,6 +81,8 @@ export async function persistMarketFillPage({
   state.lastPersistedTradeId = pageLastTradeId
   state.lastExecutedAt = pageLastExecutedAt
   state.currentOperation = null
+  state.currentRecordIndex = null
+  state.currentBrokerOrderId = null
   state.currentTradeId = null
   return {
     persisted: canonicalFills.length,
