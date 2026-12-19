@@ -231,3 +231,45 @@ executedAt: 102 }),
   assert.equal(positions[0].coverage.complete, false)
   assert.equal(database.collections.get("ledger_position_rebuilds").size, 0)
 })
+
+
+it("preserves an existing aggregate when a rebuild returns only unverified partial-retention fills", async () => {
+  const database = createDatabase()
+  const repository = createLedgerPositionRepository({ database })
+  const updatedAt = "2026-12-19T03:00:00.000Z"
+  await repository.applyFillPage({
+    scope,
+    market,
+    lastTradeId: "200",
+    lastExecutedAt: 200,
+    updatedAt,
+    fills: [createFill({ tradeId: 200, brokerOrderId: 20, quantity: "5", quoteQuantity: "50", executedAt: 200 })],
+  })
+  await repository.beginRebuild({ scope, symbol: "DOGEUSDT", updatedAt: "2026-12-19T03:01:00.000Z" })
+  await repository.applyFillPage({
+    scope,
+    market,
+    lastTradeId: "10",
+    lastExecutedAt: 10,
+    updatedAt: "2026-12-19T03:01:00.000Z",
+    fills: [createFill({ tradeId: 10, brokerOrderId: 1, quantity: "1", quoteQuantity: "8", executedAt: 10 })],
+  })
+  const completed = await repository.completeRebuild({
+    scope,
+    symbol: "DOGEUSDT",
+    updatedAt: "2026-12-19T03:02:00.000Z",
+    coverage: {
+      complete: false,
+      retentionVerified: false,
+      reason: "The broker does not expose a verifiable history-retention boundary.",
+    },
+  })
+  const positions = await repository.listPositions({ scope })
+  assert.equal(completed.promoted, false)
+  assert.equal(completed.reason, "coverage_unverified_preserved_existing_position")
+  assert.equal(positions.length, 1)
+  assert.equal(positions[0].summary.totalBoughtQuantity, "5")
+  assert.equal(positions[0].summary.totalBoughtValue, "50")
+  assert.equal(positions[0].coverage.complete, false)
+  assert.equal(database.collections.get("ledger_position_rebuilds").size, 0)
+})
