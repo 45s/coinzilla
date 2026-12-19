@@ -75,6 +75,9 @@ function createReconciliationScope(input) {
 async function beginCompositeHistoryReconciliation({ positionRepositories, cursorRepositories, input } = {}) {
   const updatedAt = input.updatedAt ?? new Date().toISOString()
   const scope = createReconciliationScope(input)
+  const existingPositions = await Promise.all(positionRepositories.map((repository) =>
+    repository.listPositions({ scope })))
+  const preservedPosition = existingPositions.flat().find((position) => position.symbol === input.symbol) ?? null
   await writeToAllStores({
     stores: positionRepositories,
     operation: "beginRebuild",
@@ -82,6 +85,7 @@ async function beginCompositeHistoryReconciliation({ positionRepositories, curso
       scope,
       symbol: input.symbol,
       updatedAt,
+      preservedPosition,
     },
   })
   return writeToAllStores({
@@ -97,9 +101,6 @@ async function beginCompositeHistoryReconciliation({ positionRepositories, curso
 async function markCompositeHistoryReconciled({ positionRepositories, cursorRepositories, input } = {}) {
   const updatedAt = input.updatedAt ?? new Date().toISOString()
   const scope = createReconciliationScope(input)
-  const existingPositions = await Promise.all(positionRepositories.map((repository) =>
-    repository.listPositions({ scope })))
-  const preservedPosition = existingPositions.flat().find((position) => position.symbol === input.symbol) ?? null
   await writeToAllStores({
     stores: positionRepositories,
     operation: "completeRebuild",
@@ -107,7 +108,6 @@ async function markCompositeHistoryReconciled({ positionRepositories, cursorRepo
       scope,
       symbol: input.symbol,
       updatedAt,
-      preservedPosition,
       coverage: {
         complete: false,
         retentionVerified: false,

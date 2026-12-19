@@ -233,7 +233,7 @@ executedAt: 102 }),
 })
 
 
-it("preserves an existing aggregate when a rebuild returns only unverified partial-retention fills", async () => {
+it("seeds rebuild staging from the active summary and appends only newer broker fills", async () => {
   const database = createDatabase()
   const repository = createLedgerPositionRepository({ database })
   const updatedAt = "2026-12-19T03:00:00.000Z"
@@ -249,10 +249,13 @@ it("preserves an existing aggregate when a rebuild returns only unverified parti
   await repository.applyFillPage({
     scope,
     market,
-    lastTradeId: "10",
-    lastExecutedAt: 10,
+    lastTradeId: "201",
+    lastExecutedAt: 201,
     updatedAt: "2026-12-19T03:01:00.000Z",
-    fills: [createFill({ tradeId: 10, brokerOrderId: 1, quantity: "1", quoteQuantity: "8", executedAt: 10 })],
+    fills: [
+      createFill({ tradeId: 10, brokerOrderId: 1, quantity: "1", quoteQuantity: "8", executedAt: 10 }),
+      createFill({ tradeId: 201, brokerOrderId: 21, quantity: "1", quoteQuantity: "12", executedAt: 201 }),
+    ],
   })
   const completed = await repository.completeRebuild({
     scope,
@@ -265,11 +268,11 @@ it("preserves an existing aggregate when a rebuild returns only unverified parti
     },
   })
   const positions = await repository.listPositions({ scope })
-  assert.equal(completed.promoted, false)
-  assert.equal(completed.reason, "coverage_unverified_preserved_existing_position")
+  assert.equal(completed.promoted, true)
   assert.equal(positions.length, 1)
-  assert.equal(positions[0].summary.totalBoughtQuantity, "5")
-  assert.equal(positions[0].summary.totalBoughtValue, "50")
+  assert.equal(positions[0].summary.totalBoughtQuantity, "6")
+  assert.equal(positions[0].summary.totalBoughtValue, "62")
+  assert.equal(positions[0].lastTradeId, "201")
   assert.equal(positions[0].coverage.complete, false)
   assert.equal(database.collections.get("ledger_position_rebuilds").size, 0)
 })
