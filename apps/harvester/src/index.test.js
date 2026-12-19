@@ -154,7 +154,7 @@ test("constructs and injects durable operational state for enabled LPR while CG 
   let storeCreated = false
   let startupInput
   const configuredApp = createTestAppConfig()
-  configuredApp.components.recovery.enabled = true
+  configuredApp.components = { recoveryOperationStore: { enabled: false } }
   configuredApp.strategies[StrategyId.COIN_GRABBER].settings.processRecovery.enabled = false
   await runMain({
     loadConfig: async () => configuredApp,
@@ -246,7 +246,16 @@ test("uses the injected logger after Binance TESTNET startup", async () => {
       logger,
     })
 
-    assert.deepEqual(calls, [{
+    assert.deepEqual(calls, [
+      {
+      level: "info",
+      message: {
+        message: "Trading-history persistence is disabled by configuration.",
+        persistenceProfile: "tradingHistory",
+        persistenceProvider: "sqlite",
+      },
+    },
+      {
       level: "system",
       message: "Connected; subscribed to 1 enabled market(s). Conservative TESTNET trading is enabled; waiting for validated market prices and user-data readiness.",
     }])
@@ -373,6 +382,11 @@ test("reports LIVE trading mode independently of NODE_ENV", async () => {
       error() {} },
   })
   assert.deepEqual(messages, [
+    {
+      message: "Trading-history persistence is disabled by configuration.",
+      persistenceProfile: "tradingHistory",
+      persistenceProvider: "sqlite",
+    },
     "Connected; subscribed to 1 enabled market(s). Conservative LIVE trading is enabled; waiting for validated market prices and user-data readiness.",
   ])
 })
