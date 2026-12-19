@@ -41,11 +41,15 @@ function validateProviderIdentity({ providerIdentity } = {}) {
 function hasOrderRepository({ orderRepository } = {}) {
   return typeof orderRepository?.upsertHistorical === "function" &&
     typeof orderRepository?.findByExchangeOrderIdentity === "function" &&
-    typeof orderRepository?.getOldestPendingOrderId === "function"
+    typeof orderRepository?.getOldestPendingOrderId === "function" &&
+    typeof orderRepository?.listPendingOrders === "function" &&
+    typeof orderRepository?.applyFillPage === "function" &&
+    typeof orderRepository?.canRemoveReconciledTerminalOrder === "function" &&
+    typeof orderRepository?.removeReconciledTerminalOrder === "function"
 }
 
 function hasFillRepository({ fillRepository } = {}) {
-  return typeof fillRepository?.upsert === "function"
+  return typeof fillRepository?.upsertPage === "function"
 }
 
 function hasCursorRepository({ cursorRepository } = {}) {
@@ -78,6 +82,9 @@ export function validateOptions(input) {
   validateBroker(input)
   validateSymbols(input)
   validateProviderIdentity(input)
+  if (typeof input.getMarketMetadata !== "function") {
+    throw new TypeError("Account history synchronization requires canonical market metadata for every configured symbol")
+  }
   if (!["testnet", "live"].includes(input.environment)) {
     throw new TypeError("Account history synchronization environment must be testnet or live")
   }
