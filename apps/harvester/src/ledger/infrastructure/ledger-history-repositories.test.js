@@ -153,6 +153,7 @@ const compactMarket = {
 
 function createCompactFill({ tradeId, side = "BUY", quantity, quoteQuantity } = {}) {
   return {
+    environment: "testnet",
     id: `binance-primary:binance:DOGEUSDT:${tradeId}`,
     tradeId,
     brokerOrderId: side === "BUY" ? "10" : "11",
@@ -490,7 +491,11 @@ it("recovers a concurrent historical-order create and rethrows unrelated or unre
   const concurrentRepositories = createLedgerHistoryRepositories({
     database: concurrentDatabase,
   })
-  assert.deepEqual(await concurrentRepositories.orderRepository.upsertHistorical(record), record)
+  assert.deepEqual(await concurrentRepositories.orderRepository.upsertHistorical(record), {
+    ...record,
+    reconciledFillQuantity: "0",
+    lastReconciledTradeId: null,
+  })
 
   const unresolvedDatabase = createFakeDatabase()
   unresolvedDatabase.create = async () => {

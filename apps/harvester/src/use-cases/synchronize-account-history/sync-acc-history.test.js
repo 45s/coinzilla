@@ -31,7 +31,7 @@ const market = new Market({
   quoteAsset,
 })
 
-function createOrder({ orderId = "10", executed = "0.1", orderMarket = market, clientOrderId, providerIdentity = identity } = {}) {
+function createOrder({ orderId = "10", executed = "0.1", orderMarket = market, clientOrderId, providerIdentity = identity, status = executed === "0" ? "OPEN" : "FILLED" } = {}) {
   return new CanonicalOrder({
     ...providerIdentity,
     clientOrderId: clientOrderId ?? `harvester-${orderId}`,
@@ -51,7 +51,7 @@ function createOrder({ orderId = "10", executed = "0.1", orderMarket = market, c
       amount: executed,
       asset: orderMarket.baseAsset,
     }),
-    status: executed === "0" ? "OPEN" : "FILLED",
+    status,
     createdAt: 100,
     updatedAt: 200,
     completedAt: 200,
@@ -364,7 +364,7 @@ function createPagedBroker({ orders, fills, calls }) {
     getOpenOrders: async ({ symbol }) => ({
       ok: true,
       data: orders.filter((order) =>
-        order.market.symbol === symbol && ["NEW", "PARTIALLY_FILLED"].includes(order.status))
+        order.market.symbol === symbol && ["OPEN", "NEW", "PARTIALLY_FILLED"].includes(order.status))
         .map((order) => ({
           id: order.brokerOrderId,
           symbol,
@@ -598,7 +598,7 @@ test("paginates configured-market order and trade history and persists exchange 
     calls.orders.every(({ includeFollowingOrders }) => includeFollowingOrders === true),
     "Every historical order scan must explicitly request inclusive lower-bound pagination.",
   )
-  assert.equal(repositories.orders[0].ownership, undefined)
+  assert.equal(repositories.orders.length, 0, "A terminal order must leave compact pending storage after its executed quantity is fully reconciled to broker fills.")
   assert.equal(repositories.fills[0].ingestionSource, "exchange_history")
   assert.equal(repositories.fills[0].fill.clientOrderId, "harvester-10")
   assert.deepEqual(

@@ -60,7 +60,7 @@ function createTestLogger({ logEntries } = {}) {
   }
 }
 
-function createSynchronizationRepositories({ savedStatuses, savedExecutions, savedPages, inserted, failStatusWriteAt } = {}) {
+function createSynchronizationRepositories({ savedStatuses, savedExecutions, savedPages, savedRebuilds, inserted, failStatusWriteAt } = {}) {
   return {
     executionRepository: createExecutionRepository({
       savedStatuses,
@@ -91,6 +91,8 @@ function createSynchronizationRepositories({ savedStatuses, savedExecutions, sav
       markHistoryReconciled: async () => null,
     },
     positionRepository: {
+      beginRebuild: async (input) => savedRebuilds.push(["begin", input]),
+      completeRebuild: async (input) => savedRebuilds.push(["complete", input]),
       applyFillPage: async (input) => {
         savedPages.push(input)
         return {
@@ -106,10 +108,12 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
   const logEntries = []
   const savedExecutions = []
   const savedPages = []
+  const savedRebuilds = []
   const repositories = createSynchronizationRepositories({
     savedStatuses,
     savedExecutions,
     savedPages,
+    savedRebuilds,
     inserted,
     failStatusWriteAt,
   })
@@ -126,6 +130,7 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
     savedStatuses,
     savedExecutions,
     savedPages,
+    savedRebuilds,
     logEntries,
   }
 }
@@ -180,6 +185,8 @@ function createSyncInput(overrides = {}) {
         ok: true,
         data: [],
       }),
+      getOpenOrders: async () => ({ ok: true, data: [] }),
+      getCanonicalOrder: async () => ({ ok: true, data: null }),
       getFills: async () => ({
         ok: true,
         data: [],
@@ -686,6 +693,10 @@ it("continues scanning later markets after a progress-status write fails in the 
   }))
 
   assert.equal(result.status, "completed", "A failed observational progress write must not fail a complete broker-history scan.")
+  assert.deepEqual(dependencies.savedRebuilds.map(([operation, input]) => [operation, input.symbol]), [
+    ["begin", "DOGEUSDT"], ["complete", "DOGEUSDT"],
+    ["begin", "LINKUSDT"], ["complete", "LINKUSDT"],
+  ], "A first synchronization must stage and promote each market through the compact projection rebuild path.")
   assert.deepEqual(orderMarkets, ["DOGEUSDT", "LINKUSDT"], "The real synchronizer must query order history for every configured market.")
   assert.deepEqual(tradeMarkets, ["DOGEUSDT", "LINKUSDT"], "The real synchronizer must query trade history for every configured market.")
   assert.equal(dependencies.savedStatuses.at(-1).status.status, "completed", "Final synchronization status must remain durably persisted.")

@@ -50,7 +50,6 @@ function createDatabase() {
 async function startApiForScenarioPlatform({ platform, nodeEnvironment }) {
   const eventBus = new EventBus()
   let serverInput
-  const logs = []
   const service = await startTradingHistoryApi({
     database: createDatabase(),
     eventBus,
@@ -906,6 +905,7 @@ function createMemoryLedgerDatabase() {
     return collections.get(collection)
   }
   return {
+    collections,
     async create({ collection, record }) {
       const records = recordsFor(collection)
       if (records.has(record.id)) {
