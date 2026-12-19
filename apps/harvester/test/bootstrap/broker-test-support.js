@@ -67,22 +67,29 @@ export const createOpenOrderSnapshot = ({ order }) => {
   return openOrder
 }
 
-export const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => new BrokerCapabilities({
+export const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => Object.freeze({
+  contractVersion: 1,
   provider: "binance",
   product: "spot",
-  environment: {
+  environment: Object.freeze({
     selector: "tradingMode",
-    supportedModes: ["testnet", "live"],
+    supportedModes: Object.freeze(["testnet", "live"]),
     selectedMode: tradingMode,
     nodeEnvSelectsEndpoint: false,
-  },
-  capabilities: [{
-    type: "OBSERVE_MARKET_STREAM_HEALTH",
-    status: "SUPPORTED",
-    method: "subscribeForPrices",
-    guarantee: "Publishes normalized health for the deterministic in-memory simulation stream.",
-  }],
+  }),
+  capabilities: Object.freeze([
+    Object.freeze({
+      type: "OBSERVE_MARKET_STREAM_HEALTH",
+      status: "SUPPORTED",
+      method: "subscribeForPrices",
+      guarantee: "Publishes normalized health for the deterministic in-memory simulation stream.",
+    }),
+  ]),
 })
+
+export const createBinanceBrokerCapabilities = ({ tradingMode = "testnet" } = {}) => new BrokerCapabilities(
+  createBinanceCapabilities({ tradingMode }),
+)
 
 export function createBrokerTestState({ externalOpenOrders }) {
   return {
@@ -348,7 +355,7 @@ export const createBroker = (...args) => {
     externalOpenOrders,
   })
   return {
-    capabilities: createBinanceCapabilities({ tradingMode }),
+    capabilities: createBinanceBrokerCapabilities({ tradingMode }),
     connect: async () => calls.push("connect"),
     disconnect: async () => calls.push("disconnect"),
     ...createBrokerOrderPorts({
