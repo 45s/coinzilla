@@ -153,7 +153,64 @@ function createLedgerState() {
     remainingQuantity: "0",
     remainingCostBasis: "0",
     realizedProfitLoss: "0",
+    feesByAsset: new Map(),
+    feeAssetCodesById: new Map(),
+    feeAssetIdsByCode: new Map(),
   }
+}
+
+function accumulateCommissionTotals({ state, market, fill } = {}) {
+  for (const commission of fill.commissions) {
+    const { amount, asset } = commission.amount
+    if (compareDecimal({
+      left: amount,
+      right: "0",
+    }) === 0) {
+      continue
+    }
+    const knownCode = state.feeAssetCodesById.get(asset.id)
+    const knownId = state.feeAssetIdsByCode.get(asset.code)
+    if ((knownCode !== undefined && knownCode !== asset.code)
+      || (knownId !== undefined && knownId !== asset.id)) {
+      throw new TypeError("Ledger fee asset identity is inconsistent across executions")
+    }
+    state.feeAssetCodesById.set(asset.id, asset.code)
+    state.feeAssetIdsByCode.set(asset.code, asset.id)
+
+    const isBaseFee = asset.id === market.baseAsset.id
+    const isQuoteFee = asset.id === market.quoteAsset.id
+    const quoteValueAmount = isBaseFee
+      ? null
+      : isQuoteFee
+        ? amount
+        : commission.quoteValue.amount
+    const existing = state.feesByAsset.get(asset.id)
+    if (existing && existing.valuationStatus !== (isBaseFee ? "not_required" : "complete")) {
+      throw new TypeError("Ledger fee valuation status changed for one asset identity")
+    }
+    state.feesByAsset.set(asset.id, {
+      assetId: asset.id,
+      assetCode: asset.code,
+      amount: addDecimal({
+        left: existing?.amount ?? "0",
+        right: amount,
+      }),
+      quoteValueAmount: quoteValueAmount === null
+        ? null
+        : addDecimal({
+            left: existing?.quoteValueAmount ?? "0",
+            right: quoteValueAmount,
+          }),
+      valuationStatus: isBaseFee ? "not_required" : "complete",
+    })
+  }
+}
+
+function createFeesByAsset(state) {
+  return Object.freeze([...state.feesByAsset.values()]
+    .sort((left, right) => left.assetCode.localeCompare(right.assetCode)
+      || left.assetId.localeCompare(right.assetId))
+    .map((fee) => Object.freeze({ ...fee })))
 }
 
 function applyBuyExecution({ state, fill, facts }) {
@@ -289,6 +346,7 @@ function createMarketSummary({ market, state }) {
       })
       : null,
     hasActivePosition,
+    feesByAsset: createFeesByAsset(state),
   })
 }
 
@@ -327,6 +385,11 @@ export function calculateMarketLedger({ market, fills } = {}) {
     seenExecutionIds.add(fill.id)
     try {
       const facts = prepareExecutionFacts({
+        market,
+        fill,
+      })
+      accumulateCommissionTotals({
+        state,
         market,
         fill,
       })

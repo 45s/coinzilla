@@ -200,6 +200,7 @@ it("calculates weighted-average cost, realized profit and remaining inventory ac
       remainingCostBasis: "225",
       averageEntryPrice: "15",
       hasActivePosition: true,
+      feesByAsset: [],
     }, "Weighted-average accounting must allocate 75 quote cost to the five-unit SELL and retain 225 quote cost for fifteen units.")
   })
 
@@ -430,9 +431,19 @@ it("preserves exact cumulative commission totals by asset in a compact market su
         quantity: "10",
         quoteQuantity: "100",
         commissions: [
-          makeCommission({ amount: "0.25", asset: baseAsset }),
-          makeCommission({ amount: "0.5", asset: quoteAsset }),
-          makeCommission({ amount: "0.1", asset: thirdAsset, quoteValueAmount: "2" }),
+          makeCommission({
+            amount: "0.25",
+            asset: baseAsset,
+          }),
+          makeCommission({
+            amount: "0.5",
+            asset: quoteAsset,
+          }),
+          makeCommission({
+            amount: "0.1",
+            asset: thirdAsset,
+            quoteValueAmount: "2",
+          }),
         ],
       }),
       makeFill({
@@ -441,7 +452,11 @@ it("preserves exact cumulative commission totals by asset in a compact market su
         quantity: "1",
         quoteQuantity: "12",
         commissions: [
-          makeCommission({ amount: "0.05", asset: thirdAsset, quoteValueAmount: "1" }),
+          makeCommission({
+            amount: "0.05",
+            asset: thirdAsset,
+            quoteValueAmount: "1",
+          }),
         ],
       }),
     ],
