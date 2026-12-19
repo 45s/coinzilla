@@ -582,6 +582,19 @@ test("preserves observation-only price ingestion without a health capability", a
   assert.ok(fixture.calls.includes("process-price:BTCUSDT"))
 })
 
+test("seeds observation-only market prices without a health capability", async () => {
+  const fixture = createFixture({
+    tradingEnabled: false,
+    marketStreamHealthCapabilityStatus: "UNKNOWN",
+    publishInitialHealth: false,
+  })
+
+  await fixture.result
+
+  assert.equal(fixture.marketPriceIntake.get("BTCUSDT").initialPriceSeeded, true)
+  assert.ok(fixture.calls.includes("process-price:BTCUSDT"))
+})
+
 test("does not evaluate an initial price seed for a provider without stream-health support", async () => {
   const fixture = createFixture({
     tradingEnabled: true,
