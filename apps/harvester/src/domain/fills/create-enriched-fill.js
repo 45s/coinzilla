@@ -28,6 +28,11 @@ export function createEnrichedFill({
     throw new TypeError("createEnrichedFill requires a supported trading environment")
   }
   const identity = validateProviderIdentity(providerIdentity)
+  for (const field of ["providerType", "providerInstanceId", "accountId"]) {
+    if (fill[field] !== identity[field]) {
+      throw new TypeError(`Broker fill provider identity conflicts with the requested account scope: ${field}`)
+    }
+  }
 
   const enriched = new Fill({
     tradeId: fill.tradeId,

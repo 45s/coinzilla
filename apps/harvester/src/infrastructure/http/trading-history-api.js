@@ -538,12 +538,12 @@ function handleRequestPreconditions({ request,
     return true
   }
   if (request.method !== "GET"
-    && !(request.method === "POST" && pathname === LEDGER_SYNC_ROUTE)) {
+    && !(request.method === "POST" && [LEDGER_SYNC_ROUTE, LEDGER_REBUILD_ROUTE].includes(pathname))) {
     sendApiError({
       response,
       status: 405,
       code: "HARVESTER_TRADING_HISTORY_METHOD_NOT_ALLOWED",
-      message: "Only GET requests and the Ledger synchronization POST are supported.",
+      message: "Only GET requests and the Ledger synchronization/rebuild POST operations are supported.",
     })
     return true
   }

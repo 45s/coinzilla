@@ -10,9 +10,11 @@ function requireIdentifier({ value, field }) {
 }
 
 function validateBroker({ broker } = {}) {
-  if (typeof broker?.getCanonicalOrderHistory !== "function" ||
-      typeof broker?.getFills !== "function") {
-    throw new TypeError("Account history synchronization requires canonical order and fill history methods")
+  if (typeof broker?.getCanonicalOrderHistory !== "function"
+    || typeof broker?.getOpenOrders !== "function"
+    || typeof broker?.getCanonicalOrder !== "function"
+    || typeof broker?.getFills !== "function") {
+    throw new TypeError("Account history synchronization requires canonical order history, current open-order, canonical order lookup and fill-history readers")
   }
 }
 

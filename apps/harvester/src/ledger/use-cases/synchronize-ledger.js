@@ -36,8 +36,10 @@ function createScopeKey({ scope } = {}) {
 
 function validateSynchronizationInput({ input } = {}) {
   if (typeof input?.broker?.getCanonicalOrderHistory !== "function"
+    || typeof input?.broker?.getOpenOrders !== "function"
+    || typeof input?.broker?.getCanonicalOrder !== "function"
     || typeof input?.broker?.getFills !== "function") {
-    throw new TypeError("Ledger synchronization requires canonical broker order and fill readers")
+    throw new TypeError("Ledger synchronization requires canonical order history, current open-order, canonical order lookup and fill-history readers")
   }
   if (typeof input.getMarketMetadata !== "function") {
     throw new TypeError("Ledger synchronization requires canonical market metadata for configured symbols")
@@ -142,8 +144,25 @@ function resolveFinalStatus({ result, diagnostics } = {}) {
     : "failed"
 }
 
+async function applyPositionRepositoryOperation({ positionRepositories, method, input } = {}) {
+  const results = await Promise.allSettled(positionRepositories.map((repository) => repository[method](input)))
+  const failures = results.filter((result) => result.status === "rejected")
+  if (failures.length > 0) {
+    throw new AggregateError(failures.map((result) => result.reason), `Ledger position ${method} failed in one or more enabled stores`)
+  }
+  return results.map((result) => result.value)
+}
+
 function createFillRepository({ scope, counters, positionRepositories, orderRepository } = {}) {
   return Object.freeze({
+    beginRebuild: async ({ symbol, updatedAt } = {}) => applyPositionRepositoryOperation({
+      positionRepositories, method: "beginRebuild",
+      input: { scope: { providerIdentity: scope.providerIdentity, environment: scope.environment }, symbol, updatedAt },
+    }),
+    completeRebuild: async ({ symbol, updatedAt, coverage } = {}) => applyPositionRepositoryOperation({
+      positionRepositories, method: "completeRebuild",
+      input: { scope: { providerIdentity: scope.providerIdentity, environment: scope.environment }, symbol, updatedAt, coverage },
+    }),
     upsertPage: async ({ canonicalFills, environment, lastTradeId, lastExecutedAt, updatedAt } = {}) => {
       if (!Array.isArray(canonicalFills) || canonicalFills.length === 0
         || environment !== scope.environment) {

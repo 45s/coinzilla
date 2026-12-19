@@ -475,7 +475,9 @@ async function getOldestPendingOrderId({ database, providerIdentity, environment
   })
   const pending = records.filter((record) =>
     typeof record.brokerOrderId === "string"
-      && record.symbol === identity.symbol)
+      && record.symbol === identity.symbol
+      && (PENDING_ORDER_STATUSES.has(record.status)
+        || compareDecimal({ left: String(record.executedQuantity ?? "0"), right: String(record.reconciledFillQuantity ?? "0") }) !== 0))
   if (pending.length === 0) {
     return null
   }

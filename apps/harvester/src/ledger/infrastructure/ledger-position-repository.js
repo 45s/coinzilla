@@ -584,11 +584,14 @@ async function completeRebuild({ database, input } = {}) {
       reason: "no_reconciled_fills",
     }
   }
-  const record = createPromotedPositionRecord({
-    stage,
-    scope,
-    input,
-  })
+  const positionId = createPositionId({ scope, marketId: stage.marketId })
+  const existingActive = await database.readOne({ collection: POSITION_COLLECTION, id: positionId })
+  if (existingActive && input.coverage?.complete !== true) {
+    await database.delete({ collection: REBUILD_COLLECTION, id })
+    await updateActiveCoverage({ database, scope, symbol, input })
+    return { promoted: false, reason: "coverage_unverified_preserved_existing_position" }
+  }
+  const record = createPromotedPositionRecord({ stage, scope, input })
   await promoteRebuild({
     database,
     stage,
