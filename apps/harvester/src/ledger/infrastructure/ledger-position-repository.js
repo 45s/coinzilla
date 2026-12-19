@@ -481,7 +481,8 @@ async function beginRebuild({ database, input } = {}) {
     })
     existing = await database.readOne({ collection: POSITION_COLLECTION, id: preservedId })
   }
-  const record = createRebuildRecord({ id, scope, symbol, input, existing })
+  const seedPosition = preservedPosition ?? existing
+  const record = createRebuildRecord({ id, scope, symbol, input, existing: seedPosition })
   return persistRebuildRecord({ database, id, record, existing: await database.readOne({ collection: REBUILD_COLLECTION, id }) })
 }
 

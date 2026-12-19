@@ -117,6 +117,37 @@ function createMongoExecutionRepository() {
 function createDualStoreCoordinatorFixture() {
   const database = createDatabase()
   const mongoPositionRepository = createMongoPositionRepository()
+  const sqliteId = id
+  await sqliteDatabase.create({
+    collection: "ledger_positions",
+    record: {
+      id: sqliteId,
+      environment: "testnet",
+      providerType: "binance",
+      providerInstanceId: "binance-primary",
+      accountId: "account-one",
+      market,
+      marketId: market.id,
+      symbol: market.symbol,
+      summary: {
+        totalBoughtQuantity: "4",
+        totalBoughtValue: "40",
+        remainingQuantity: "4",
+        remainingCostBasis: "40",
+      },
+      lastOrderId: "19",
+      lastTradeId: "190",
+      lastExecutedAt: 190,
+      coverage: {
+        status: "available_history_only",
+        complete: false,
+        retentionVerified: false,
+        reason: "SQLite projection is behind the broker checkpoint.",
+      },
+      projectionVersion: 1,
+      updatedAt: "2026-12-19T02:59:00.000Z",
+    },
+  })
   const coordinator = createLedgerStoreCoordinator({
     ledgerPersistence: {
       available: true,
@@ -286,4 +317,6 @@ it("copies an existing position into a returning store before an unverified rebu
     mongodb: { positions: 1, pendingOrders: 0 },
     sqlite: { positions: 1, pendingOrders: 0 },
   })
+  const sqlitePositions = await coordinator.stores.find((store) => store.name === "sqlite").positionRepository.listPositions({ scope })
+  assert.equal(sqlitePositions[0].summary.totalBoughtQuantity, "5", "A returning/lagging store must be seeded from the most advanced consistent projection before rebuilding.")
 })

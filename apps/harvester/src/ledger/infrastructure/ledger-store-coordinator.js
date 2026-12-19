@@ -72,12 +72,31 @@ function createReconciliationScope(input) {
   }
 }
 
+function choosePreservedPosition({ positions, symbol } = {}) {
+  const candidates = positions.flat().filter((position) => position.symbol === symbol)
+  if (candidates.length === 0) return null
+  candidates.sort((left, right) => {
+    const leftTradeId = BigInt(left.lastTradeId ?? "0")
+    const rightTradeId = BigInt(right.lastTradeId ?? "0")
+    return leftTradeId === rightTradeId ? 0 : leftTradeId > rightTradeId ? -1 : 1
+  })
+  const selected = candidates[0]
+  const selectedProjection = JSON.stringify(normalizePositionProjection([selected]))
+  for (const candidate of candidates.slice(1)) {
+    if (BigInt(candidate.lastTradeId ?? "0") !== BigInt(selected.lastTradeId ?? "0")) break
+    if (JSON.stringify(normalizePositionProjection([candidate])) !== selectedProjection) {
+      throw new TypeError("SQLite and MongoDB disagree on the same broker position execution checkpoint")
+    }
+  }
+  return selected
+}
+
 async function beginCompositeHistoryReconciliation({ positionRepositories, cursorRepositories, input } = {}) {
   const updatedAt = input.updatedAt ?? new Date().toISOString()
   const scope = createReconciliationScope(input)
   const existingPositions = await Promise.all(positionRepositories.map((repository) =>
     repository.listPositions({ scope })))
-  const preservedPosition = existingPositions.flat().find((position) => position.symbol === input.symbol) ?? null
+  const preservedPosition = choosePreservedPosition({ positions: existingPositions, symbol: input.symbol })
   await writeToAllStores({
     stores: positionRepositories,
     operation: "beginRebuild",
@@ -330,6 +349,7 @@ function normalizePositionProjection(records) {
     summary: record.summary,
     lastOrderId: record.lastOrderId,
     lastTradeId: record.lastTradeId,
+    lastExecutedAt: record.lastExecutedAt,
     coverage: record.coverage,
   })).sort((...pair) => compareProjectionRecords({
     records: pair,
