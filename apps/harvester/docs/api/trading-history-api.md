@@ -381,3 +381,8 @@ The local listener exposes a separate operator-facing trading-console contract:
 The HTTP adapter is broker-neutral: it enforces the loopback Dashboard origin, bounded JSON input, explicit order confirmation, safe error serialization and unknown-outcome reporting. It does not encode exchange symbols, market rules, provider error codes or exchange transport. Provider-specific order validation and exchange communication belong to the configured broker adapter and the existing `@coinzilla/brokers` implementation.
 
 This delivery configures the Bitunix Futures adapter only. It delegates exchange reads and order submission to `BitunixFuturesBroker`; the existing Binance implementation and Binance broker behavior are unchanged. The console remains isolated from strategy/provider admission. Bitunix Futures is LIVE-only, connection is disabled by default, and live order mutations require the separate explicit server-side opt-in. No automated test or CI job submits a LIVE order.
+
+
+## Compact Ledger full rebuild
+
+`POST /api/v1/trading/ledger/rebuild` requests a deterministic full broker-history rebuild. It uses the same synchronization service and account-scoped concurrency guard as `POST /api/v1/trading/ledger/sync`. The Harvester stages new per-market aggregate projections, replays broker history from the earliest queryable cursor and promotes a staged projection only after that market's order/fill reconciliation completes. Repeated rebuilds are idempotent. A failed or interrupted rebuild does not replace the last active position; it remains retryable. Broker retention and API limitations remain visible in coverage metadata, so a successful page scan is not a claim of lifetime completeness.

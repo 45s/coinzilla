@@ -5421,6 +5421,11 @@
           "path": "src/domain/fills/create-enriched-fill.test.js",
           "name": "rejects unsupported environments and non-canonical fills",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "forces a deterministic full broker-history rebuild from the earliest available order and trade",
+          "kind": "normal"
         }
       ]
     },
