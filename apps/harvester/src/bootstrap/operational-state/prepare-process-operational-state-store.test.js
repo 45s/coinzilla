@@ -130,6 +130,25 @@ test("constructs only one store when both CG restart recovery and RS are enabled
   assert.equal(calls, 1, "the process must construct the shared store exactly once")
 })
 
+test("keeps Operational State Store selection independent of local history and Ledger components", async () => {
+  const expected = store()
+  let calls = 0
+  const actual = await prepareProcessOperationalStateStore({
+    appConfig: {
+      ...config({ recovery: true }),
+      components: {
+        recoveryOperationStore: { enabled: true },
+        localTradingHistory: { enabled: false },
+        ledger: { enabled: true },
+      },
+    },
+    runtimeSessionId: "recovery-store-independent-components",
+    createOperationalStateStore: () => { calls += 1; return expected },
+  })
+  assert.strictEqual(actual, expected, "The recovery Operation Store must remain available when local trading history is disabled.")
+  assert.equal(calls, 1, "Independent history and Ledger selections must not suppress store construction.")
+})
+
 test("does not prepare the store for globally disabled RS or RS without enabled markets", async () => {
   let calls = 0
   const createOperationalStateStore = () => { calls += 1; return store() }
