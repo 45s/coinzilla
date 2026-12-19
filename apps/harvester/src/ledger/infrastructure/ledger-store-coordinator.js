@@ -260,7 +260,10 @@ function createCompositeExecutionRepository({ stores, primary } = {}) {
       return {
         ...status,
         storeStatuses: Object.freeze(Object.fromEntries(
-          stores.map((store, index) => [store.name, statuses[index]]),
+          stores.map((...entry) => {
+            const [store, index] = entry
+            return [store.name, statuses[index]]
+          }),
         )),
       }
     },
@@ -371,13 +374,16 @@ environment }),
         storeCount: stores.length,
         converged,
       }),
-      stores: Object.freeze(Object.fromEntries(stores.map((store, index) => [
-        store.name,
-        Object.freeze({
-          positions: projections[index].positions.length,
-          pendingOrders: projections[index].pendingOrders.length,
-        }),
-      ]))),
+      stores: Object.freeze(Object.fromEntries(stores.map((...entry) => {
+        const [store, index] = entry
+        return [
+          store.name,
+          Object.freeze({
+            positions: projections[index].positions.length,
+            pendingOrders: projections[index].pendingOrders.length,
+          }),
+        ]
+      }))),
     })
   }
 }
