@@ -155,7 +155,7 @@ test("prepares the LPR safety store when process-restart recovery is disabled", 
   const actual = await prepareProcessOperationalStateStore({
     appConfig: {
       ...config({ recoverySeller: true }),
-      components: { processRecovery: { enabled: false } },
+      components: { recoveryOperationStore: { enabled: false } },
     },
     env: {},
     runtimeSessionId: "process-recovery-disabled-lpr-enabled",
@@ -175,7 +175,7 @@ test("does not create the Operational State Store when restart recovery and LPR 
   const actual = await prepareProcessOperationalStateStore({
     appConfig: {
       ...config({ recoverySeller: false }),
-      components: { processRecovery: { enabled: false } },
+      components: { recoveryOperationStore: { enabled: false } },
     },
     runtimeSessionId: "no-recovery-dependencies",
     createOperationalStateStore: () => { calls += 1; return store() },
@@ -557,7 +557,7 @@ test("skips operational-state access when process recovery and RS are disabled",
     runtimeSessionId: "session",
     createOperationalStateStore: () => {
       calls += 1
-      throw new Error("Recovery storage must not be constructed while the master switch is off.")
+      throw new Error("Recovery storage must not be constructed while the recovery Operation Store component is off.")
     },
   })
 
