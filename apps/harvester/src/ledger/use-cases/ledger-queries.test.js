@@ -606,32 +606,31 @@ it("keeps Ledger projections available when failure and recovery diagnostics thr
 })
 
 
-it("reads compact positions and unresolved orders without reading or retaining individual executions", async () => {
-  const summary = {
-    marketId: market.id,
-    totalBoughtQuantity: "2",
-    totalBoughtValue: "20",
-    totalSoldQuantity: "1",
-    totalSoldValue: "12",
-    remainingQuantity: "1",
-    remainingCostBasis: "10",
-    realizedProfitLoss: "2",
-    averageBuyPrice: "10",
-    averageSellPrice: "12",
-    averageEntryPrice: "10",
-    hasActivePosition: true,
-    feesByAsset: [{
-      assetId: "asset:USDT",
-      assetCode: "USDT",
-      amount: "0.1",
-      quoteValueAmount: "0.1",
-      valuationStatus: "complete",
-    }],
-  }
-  const positionRecord = {
+function createCompactPositionRecord() {
+  return {
     marketId: market.id,
     market,
-    summary,
+    summary: {
+      marketId: market.id,
+      totalBoughtQuantity: "2",
+      totalBoughtValue: "20",
+      totalSoldQuantity: "1",
+      totalSoldValue: "12",
+      remainingQuantity: "1",
+      remainingCostBasis: "10",
+      realizedProfitLoss: "2",
+      averageBuyPrice: "10",
+      averageSellPrice: "12",
+      averageEntryPrice: "10",
+      hasActivePosition: true,
+      feesByAsset: [{
+        assetId: "asset:USDT",
+        assetCode: "USDT",
+        amount: "0.1",
+        quoteValueAmount: "0.1",
+        valuationStatus: "complete",
+      }],
+    },
     projectionVersion: 1,
     lastOrderId: "10",
     lastTradeId: "100",
@@ -642,7 +641,10 @@ it("reads compact positions and unresolved orders without reading or retaining i
       retentionVerified: false,
     },
   }
-  const pendingOrder = {
+}
+
+function createCompactPendingOrder() {
+  return {
     id: "pending-order-10",
     market,
     symbol: market.symbol,
@@ -655,7 +657,10 @@ it("reads compact positions and unresolved orders without reading or retaining i
     executedQuantity: "1",
     remainingQuantity: "1",
   }
-  const snapshot = await createLedgerQueries({
+}
+
+async function readCompactLedgerSnapshot() {
+  return createLedgerQueries({
     executionRepository: {
       async listExecutions() {
         throw new Error("Compact Ledger queries must not read individual executions.")
@@ -669,18 +674,21 @@ it("reads compact positions and unresolved orders without reading or retaining i
     },
     positionRepository: {
       async listPositions() {
-        return [positionRecord]
+        return [createCompactPositionRecord()]
       },
     },
     orderRepository: {
       async listPendingOrders() {
-        return [pendingOrder]
+        return [createCompactPendingOrder()]
       },
     },
   }).getSnapshot({
     accounts: [account],
   })
+}
 
+it("reads compact positions and unresolved orders without reading or retaining individual executions", async () => {
+  const snapshot = await readCompactLedgerSnapshot()
   assert.equal(snapshot.executionHistoryAvailable, false)
   assert.deepEqual(snapshot.executions, [])
   assert.equal(snapshot.marketSummaries.length, 1)
