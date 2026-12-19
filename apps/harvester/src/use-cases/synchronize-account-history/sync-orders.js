@@ -7,7 +7,6 @@ import {
 } from "./helpers/map-history-records.js"
 import { waitBeforeRequest } from "./wait-before-request.js"
 import { createHistoryDiagnostics } from "./helpers/create-history-diagnostics.js"
-import { fetchFillHistoryForOrder } from "./sync-fills.js"
 
 const RECONCILIATION_VERSION = 1
 
@@ -104,6 +103,9 @@ async function resolveStoredOrderAnchor({ repositories, providerIdentity, enviro
       orderId: 0,
       lastOrderId: -1,
       anchorOrderId: null,
+      lastTradeId: null,
+      lastExecutedAt: null,
+      fullRebuild: true,
     }
   }
   if (storedOrderId >= Number.MAX_SAFE_INTEGER) {
