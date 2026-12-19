@@ -50,6 +50,7 @@ function createDatabase() {
 async function startApiForScenarioPlatform({ platform, nodeEnvironment }) {
   const eventBus = new EventBus()
   let serverInput
+  const logs = []
   const service = await startTradingHistoryApi({
     database: createDatabase(),
     eventBus,
@@ -1285,7 +1286,7 @@ async function createStartupLedgerSyncFixture() {
     logger: {
       info() {},
       warn() {},
-      error() {},
+      error: (entry) => logs.push(entry),
     },
     startServer: async (input) => {
       serverInput = input
@@ -1307,6 +1308,7 @@ async function createStartupLedgerSyncFixture() {
     fillRequests,
     releaseHistoryPage,
     persistence,
+    logs,
   }
 }
 
@@ -1320,6 +1322,7 @@ test("automatically synchronizes MongoDB Ledger history during API startup and s
         throw new Error(`Startup did not begin the configured account's Ledger history synchronization: ${JSON.stringify({
           statuses,
           persistedStatuses: fixture.persistence.getTestStatuses(),
+          logs: fixture.logs,
         })}`)
       }),
     ])
