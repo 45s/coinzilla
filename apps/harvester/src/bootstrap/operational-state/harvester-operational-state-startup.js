@@ -480,7 +480,7 @@ function resolveProcessRecoveryTradingGate({
 export async function resolveStartupOptionsForProcessRecovery({ resolved,
   operationalStateStore,
   logger } = {}) {
-  const recoveryEnabled = resolved.appConfig.components?.processRecovery?.enabled !== false &&
+  const recoveryEnabled = resolved.appConfig.components?.recoveryOperationStore?.enabled !== false &&
     resolved.appConfig.strategies?.CG_coinGrabber?.settings?.processRecovery?.enabled === true
   const operationalState = await verifyOperationalStateStore({
     operationalStateStore,
