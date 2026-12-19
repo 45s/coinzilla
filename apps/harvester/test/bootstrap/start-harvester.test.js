@@ -6,6 +6,7 @@ import {
   CanonicalOrder,
   Fill,
   Market,
+  MarketStreamHealth,
   Money,
   Order,
   Quantity,
@@ -375,7 +376,13 @@ openTime: index * 60_000 }))
       }
       return toResult({ data: { unsubscribe: async () => {} } })
     },
-    subscribeForPrices: async ({ onPrice } = {}) => {
+    subscribeForPrices: async ({ symbol, onPrice, onHealth } = {}) => {
+      onHealth?.(new MarketStreamHealth({
+        symbol,
+        status: "OBSERVING",
+        observedAt: 0,
+        recoveryAttempts: 0,
+      }))
       state.onPrice = onPrice
       return toResult({ data: { unsubscribe: async () => {} } })
     },
