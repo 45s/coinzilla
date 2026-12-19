@@ -661,7 +661,7 @@ async function executeLedgerStorageStatus({ ledger } = {}) {
     return ledger.getStorageStatus()
   }
   const configured = ledger?.available === false
-    && ledger.code !== "LEDGER_MONGODB_NOT_CONFIGURED"
+    && !["LEDGER_STORES_DISABLED", "LEDGER_MONGODB_NOT_CONFIGURED"].includes(ledger.code)
   return {
     state: configured ? "unavailable" : "not_configured",
     configured,
@@ -669,7 +669,7 @@ async function executeLedgerStorageStatus({ ledger } = {}) {
     checkedAt: new Date().toISOString(),
     latencyMs: null,
     collections: null,
-    errorCode: ledger?.code ?? "LEDGER_MONGODB_NOT_CONFIGURED",
+    errorCode: ledger?.code ?? "LEDGER_REQUIRED_STORE_UNAVAILABLE",
   }
 }
 
@@ -706,8 +706,8 @@ async function handleLedgerRequest({ request,
     sendApiError({
       response,
       status: 503,
-      code: ledger?.code ?? "LEDGER_MONGODB_NOT_CONFIGURED",
-      message: "Ledger execution history is unavailable because MongoDB persistence is not ready.",
+      code: ledger?.code ?? "LEDGER_REQUIRED_STORE_UNAVAILABLE",
+      message: "Ledger history is unavailable because no enabled SQLite or MongoDB store is ready.",
     })
     return true
   }
