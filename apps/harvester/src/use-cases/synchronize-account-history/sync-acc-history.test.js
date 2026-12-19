@@ -1280,3 +1280,40 @@ test("continues independent markets after a trade-history failure", async () => 
   assert.equal(diagnostics.failures[0].pageCursor, "order:10/trade:0", "The failure record must preserve the failed order-scoped trade-page cursor.")
   assert.equal(repositories.cursors.get("BTCUSDT")?.lastOrderId, null, "A failed market must not advance its order checkpoint.")
 })
+
+
+test("persists each canonical broker fill page through one compact projection operation", async () => {
+  const repositories = createRepositories()
+  const fillPages = []
+  repositories.fillRepository.upsertPage = async (input) => {
+    fillPages.push(input)
+  }
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const broker = createPagedBroker({
+    orders: [createOrder({ orderId: "10" })],
+    fills: [createFill({ tradeId: "1", orderId: "10" })],
+    calls,
+  })
+
+  await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    limit: 10,
+    requestDelayMs: 0,
+    now: () => 300,
+  })
+
+  assert.equal(fillPages.length, 1, "The synchronizer must persist one complete broker fill page, not one permanent record per fill.")
+  assert.equal(fillPages[0].orderId, "10")
+  assert.equal(fillPages[0].lastTradeId, "1")
+  assert.equal(fillPages[0].canonicalFills.length, 1)
+  assert.equal(repositories.fills.length, 0, "Compact synchronization must not write individual fill records.")
+})
