@@ -303,12 +303,17 @@ async function runTradeHistoryPageLoop(input) {
       pageIndex,
       state: input.state,
     })
-    lastTradeId = page.lastTradeId
-    lastFillExecutedAt = page.lastExecutedAt
-    if (page.pageLength > 0) {
+    const {
+      pageLength,
+      lastTradeId: nextTradeId,
+      lastExecutedAt: nextExecutedAt,
+    } = page
+    lastTradeId = nextTradeId
+    lastFillExecutedAt = nextExecutedAt
+    if (pageLength > 0) {
       pageIndex += 1
     }
-    if (page.pageLength < input.limit) {
+    if (pageLength < input.limit) {
       break
     }
     if (lastTradeId >= Number.MAX_SAFE_INTEGER) {

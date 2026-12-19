@@ -189,7 +189,11 @@ function applyStoredOrderFillPage({ orders, fills } = {}) {
 }
 
 function removeStoredOrder({ orders, record, fillsReconciled } = {}) {
-  if (!canRemoveStoredOrder({ orders, record, fillsReconciled })) {
+  if (!canRemoveStoredOrder({
+    orders,
+    record,
+    fillsReconciled,
+  })) {
     return false
   }
   const index = orders.findIndex(({ id }) => id === record.id)

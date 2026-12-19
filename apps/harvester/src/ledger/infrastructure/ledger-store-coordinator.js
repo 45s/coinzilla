@@ -315,7 +315,7 @@ function createStoreStatusReader({ ledgerPersistence, sqliteStatusReader } = {})
   }
 }
 
-function compareProjectionRecords(records, field) {
+function compareProjectionRecords({ records, field } = {}) {
   const [left, right] = records
   return left[field].localeCompare(right[field])
 }
@@ -327,7 +327,7 @@ function normalizePositionProjection(records) {
     lastOrderId: record.lastOrderId,
     lastTradeId: record.lastTradeId,
     coverage: record.coverage,
-  })).sort((...pair) => compareProjectionRecords(pair, "marketId"))
+  })).sort((...pair) => compareProjectionRecords({ records: pair, field: "marketId" }))
 }
 
 function normalizePendingProjection(records) {
@@ -340,7 +340,7 @@ function normalizePendingProjection(records) {
     reconciledFillQuantity: record.reconciledFillQuantity ?? "0",
     lastReconciledTradeId: record.lastReconciledTradeId ?? null,
     remainingQuantity: record.remainingQuantity,
-  })).sort((...pair) => compareProjectionRecords(pair, "id"))
+  })).sort((...pair) => compareProjectionRecords({ records: pair, field: "id" }))
 }
 
 function resolveProjectionConvergenceState({ storeCount, converged } = {}) {

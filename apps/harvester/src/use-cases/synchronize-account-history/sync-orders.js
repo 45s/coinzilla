@@ -536,21 +536,6 @@ async function fetchCurrentOpenOrders({
   }
 }
 
-async function completeOrderHistoryScan({ cursor, broker, symbol, repositories, providerIdentity, environment, requestDelayMs, sleep, now, state } = {}) {
-  await fetchCurrentOpenOrders({
-    broker,
-    symbol,
-    repositories,
-    providerIdentity,
-    environment,
-    requestDelayMs,
-    sleep,
-    now,
-    state,
-  })
-  return cursor
-}
-
 async function reconcileNextOrderHistoryPage({ historyOptions, cursor, orderId, lastOrderId, requireAnchor } = {}) {
   return reconcileOrderHistoryPage({
     ...historyOptions,
