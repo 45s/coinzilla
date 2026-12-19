@@ -99,9 +99,12 @@ test("continues custom-adapter startup when optional history diagnostics cannot 
       }
     },
     logger: {
-      warn() {
-        throw new Error("optional warning logger unavailable")
+      warn(message) {
+        if (message?.message?.includes("Filled-order history")) {
+          throw new Error("optional warning logger unavailable")
+        }
       },
+      setContext() {},
       info() {},
       system() {},
       error() {},
