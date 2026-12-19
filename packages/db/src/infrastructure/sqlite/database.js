@@ -402,6 +402,13 @@ function createSqliteDatabaseFacade({ database, requireConnection, closeConnecti
     state,
     closeConnection,
   })
+  const migrationDatabase = Object.freeze({
+    exec: (sql) => requireOpenConnection().exec(sql),
+    transaction: (work) => runTransaction({
+      work,
+      operation: database.transaction,
+    }),
+  })
 
   const sqliteDatabase = Object.freeze({
     connect: database.connect,
@@ -429,7 +436,7 @@ function createSqliteDatabaseFacade({ database, requireConnection, closeConnecti
       return requireOpenConnection().prepare(sql)
     },
     migrate: createMigrationOperation({
-      database: sqliteDatabase,
+      database: migrationDatabase,
     }),
   })
 
