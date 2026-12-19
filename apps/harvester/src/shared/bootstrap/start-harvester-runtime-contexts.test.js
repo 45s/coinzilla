@@ -129,3 +129,23 @@ nodeTest("fails closed when Legacy Position Reducer initialization has no confir
     )
   }
 })
+
+
+nodeTest("fails closed when a configured Legacy Position Reducer market has no metadata", async () => {
+  const startup = {
+    ...createLegacyPositionInitializationStartup(),
+    legacyPositionReducerPairs: {
+      ADAUSDT: {},
+    },
+  }
+  const portfolio = createLegacyPositionInitializationPortfolio({ ok: true })
+
+  await assert.rejects(
+    initializeHarvesterMarketMetadata({
+      startup,
+      portfolio,
+    }),
+    /Legacy Position Reducer market metadata is unavailable for ADAUSDT/,
+    "Legacy Position Reducer initialization must not invent missing exchange market metadata.",
+  )
+})
