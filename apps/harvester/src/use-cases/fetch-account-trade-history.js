@@ -50,6 +50,7 @@ function validateFetchOptions({
   fromIdBySymbol,
   lastExecutedAtBySymbol,
   onPage,
+  onRequest,
   collectFills,
 }) {
   if (!broker || typeof broker.getFills !== "function") {
@@ -76,6 +77,9 @@ function validateFetchOptions({
   }
   if (collectFills === false && typeof onPage !== "function") {
     throw new TypeError("Streaming account trade history requires an onPage callback")
+  }
+  if (onRequest !== undefined && typeof onRequest !== "function") {
+    throw new TypeError("Account trade-history onRequest must be a function")
   }
   validateCursorMap({
     values: fromIdBySymbol,
@@ -158,6 +162,7 @@ async function fetchMarketTradeHistory({
   requestDelayMs,
   sleep,
   onPage,
+  onRequest,
   collectFills,
   state,
 }) {
@@ -179,6 +184,12 @@ async function fetchMarketTradeHistory({
         ? { startTime }
         : { fromId: firstPage ? nextFromId : nextFromId }),
     }
+    await onRequest?.({
+      market,
+      fromId: query.fromId ?? null,
+      startTime: query.startTime ?? null,
+      pageIndex,
+    })
     const result = await broker.getFills(query)
     state.requestCount += 1
     state.pagesChecked += 1
@@ -250,6 +261,7 @@ export async function fetchAccountTradeHistory({
   marketUniverseComplete = false,
   collectFills = true,
   onPage,
+  onRequest,
 } = {}) {
   try {
     validateFetchOptions({
@@ -263,6 +275,7 @@ export async function fetchAccountTradeHistory({
       fromIdBySymbol,
       lastExecutedAtBySymbol,
       onPage,
+      onRequest,
       collectFills,
     })
     const state = {
@@ -292,6 +305,7 @@ export async function fetchAccountTradeHistory({
         requestDelayMs,
         sleep,
         onPage,
+        onRequest,
         collectFills,
         state,
       })

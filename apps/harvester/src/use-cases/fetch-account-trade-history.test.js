@@ -306,6 +306,7 @@ test("streams symbol-wide pages from the persisted trade cursor without retainin
   ]
   const calls = []
   const pages = []
+  const requests = []
   const result = await fetchAccountTradeHistory({
     broker: {
       async getFills(query) {
@@ -323,6 +324,7 @@ test("streams symbol-wide pages from the persisted trade cursor without retainin
     limit: 2,
     requestDelayMs: 0,
     collectFills: false,
+    onRequest: async (request) => requests.push(request),
     onPage: async (page) => pages.push(page),
   })
 
@@ -336,6 +338,9 @@ test("streams symbol-wide pages from the persisted trade cursor without retainin
   assert.equal(result.data.lastTradeIdBySymbol.BTCUSDT, "12")
   assert.equal(result.data.lastExecutedAtBySymbol.BTCUSDT, 102)
   assert.equal(pages.length, 1)
+  assert.equal(requests.length, 2)
+  assert.equal(requests[0].fromId, 11)
+  assert.equal(requests[1].fromId, 13)
   assert.deepEqual(pages[0].fills, fills)
   assert.equal(pages[0].lastTradeId, "12")
 })

@@ -164,7 +164,6 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
     cursor: orderCursor,
     symbol,
   })
-  let streamedPageCount = 0
   state.currentHistoryType = "fills"
   state.currentOperation = "TRADE_HISTORY_FETCH"
   const tradeHistory = await fetchAccountTradeHistory({
@@ -176,10 +175,18 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
     requestDelayMs: input.requestDelayMs,
     sleep: input.sleep,
     collectFills: false,
-    onPage: async ({ fills, lastTradeId, lastExecutedAt }) => {
-      streamedPageCount += 1
+    onRequest: ({ fromId, startTime, pageIndex }) => {
       state.requestCount += 1
       state.fillPagesChecked += 1
+      state.currentHistoryType = "fills"
+      state.currentOperation = "TRADE_HISTORY_FETCH"
+      state.currentPageCursor = fromId === null ? "start" : String(fromId)
+      state.currentRecordIndex = null
+      state.currentBrokerOrderId = null
+      state.currentClientOrderId = null
+      state.currentTradeId = null
+    },
+    onPage: async ({ fills, lastTradeId, lastExecutedAt }) => {
       state.fillsObserved += fills.length
       state.currentHistoryType = "fills"
       state.currentOperation = "FILL_PAGE_PERSIST"
@@ -213,9 +220,6 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
   if (tradeHistory.ok !== true) {
     throw tradeHistory.errors?.[0] ?? new Error(`Unable to fetch complete available broker trade history for ${symbol}`)
   }
-  const emptyPagesChecked = tradeHistory.data.pagesChecked - streamedPageCount
-  state.requestCount += emptyPagesChecked
-  state.fillPagesChecked += emptyPagesChecked
   state.fillMarketsQueried.push(symbol)
 
   state.currentHistoryType = "fills"
