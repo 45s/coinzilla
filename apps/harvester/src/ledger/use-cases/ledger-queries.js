@@ -520,7 +520,168 @@ async function listRecentExecutions({ executionRepository, scope, historyLimit }
   })
 }
 
-async function createAccountSnapshot({ account, executionRepository, currentPriceReader, historyLimit, logger, failureLogState, now } = {}) {
+const PENDING_LEDGER_ORDER_STATUSES = new Set(["NEW", "OPEN", "PENDING", "PARTIALLY_FILLED", "UNKNOWN"])
+
+function createCompactMarketSummary({ record, scope, market } = {}) {
+  return Object.freeze({
+    ...createScopeMetadata(scope),
+    marketId: record.marketId,
+    symbol: market.symbol,
+    baseAssetCode: market.baseAsset.code,
+    quoteAssetCode: market.quoteAsset.code,
+    accountingStatus: "available",
+    projectionVersion: record.projectionVersion,
+    lastOrderId: record.lastOrderId,
+    lastTradeId: record.lastTradeId,
+    lastExecutedAt: record.lastExecutedAt,
+    coverage: record.coverage,
+    ...record.summary,
+  })
+}
+
+function createCompactPendingOrder({ record, scope } = {}) {
+  return Object.freeze({
+    ...createScopeMetadata(scope),
+    marketId: record.market?.id ?? null,
+    symbol: record.symbol ?? record.market?.symbol ?? null,
+    brokerOrderId: record.brokerOrderId,
+    clientOrderId: record.clientOrderId ?? null,
+    side: record.side,
+    status: record.status,
+    reconciliationState: PENDING_LEDGER_ORDER_STATUSES.has(record.status)
+      ? "pending"
+      : "awaiting_fill_reconciliation",
+    price: record.price ?? null,
+    quantity: record.quantity ?? null,
+    executedQuantity: record.executedQuantity ?? null,
+    remainingQuantity: record.remainingQuantity ?? null,
+    createdAt: record.createdAt ?? null,
+    updatedAt: record.updatedAt ?? null,
+  })
+}
+
+function createUnavailableCompactProjection({ record, scope, error, logger, failureLogState, now } = {}) {
+  logLedgerQueryFailure({
+    logger,
+    message: "Ledger compact position projection is unavailable",
+    scope,
+    market: record?.market,
+    error,
+    failureLogState,
+    now,
+  })
+  return {
+    marketSummary: Object.freeze({
+      ...createScopeMetadata(scope),
+      marketId: record?.marketId ?? null,
+      symbol: record?.symbol ?? null,
+      accountingStatus: "unavailable",
+      coverage: record?.coverage ?? null,
+      errorCode: error?.code ?? "LEDGER_COMPACT_POSITION_UNAVAILABLE",
+    }),
+    position: null,
+  }
+}
+
+async function createCompactMarketProjection({ record, scope, currentPriceReader, logger, failureLogState, now } = {}) {
+  let market
+  try {
+    market = createMarket(record.market)
+    const summary = record.summary
+    if (!summary || summary.marketId !== record.marketId) {
+      throw new TypeError("Compact Ledger position summary does not match its market identity")
+    }
+    const marketSummary = createCompactMarketSummary({
+      record,
+      scope,
+      market,
+    })
+    if (!summary.hasActivePosition) {
+      return {
+        marketSummary,
+        position: null,
+      }
+    }
+    const valuation = await resolvePositionValuation({
+      currentPriceReader,
+      market,
+      scope,
+      summary,
+      logger,
+    })
+    return {
+      marketSummary,
+      position: createMarketPosition({
+        scope,
+        market,
+        summary,
+        valuation,
+      }),
+    }
+  } catch (error) {
+    return createUnavailableCompactProjection({
+      record,
+      scope,
+      error,
+      logger,
+      failureLogState,
+      now,
+    })
+  }
+}
+
+async function createCompactAccountSnapshot({ account, executionRepository, positionRepository, orderRepository, currentPriceReader, logger, failureLogState, now } = {}) {
+  const scope = {
+    environment: account.environment,
+    providerIdentity: account.providerIdentity,
+  }
+  const [positionRecords, pendingOrderRecords, syncStatus] = await Promise.all([
+    positionRepository.listPositions({ scope }),
+    orderRepository.listPendingOrders({
+      providerIdentity: account.providerIdentity,
+      environment: account.environment,
+    }),
+    executionRepository.getSyncStatus({ scope }),
+  ])
+  const projections = await Promise.all(positionRecords.map((record) =>
+    createCompactMarketProjection({
+      record,
+      scope,
+      currentPriceReader,
+      logger,
+      failureLogState,
+      now,
+    })))
+  return {
+    executions: [],
+    marketSummaries: projections.map((projection) => projection.marketSummary),
+    positions: projections.flatMap((projection) =>
+      projection.position === null ? [] : [projection.position]),
+    pendingOrders: pendingOrderRecords.map((record) =>
+      createCompactPendingOrder({
+        record,
+        scope,
+      })),
+    syncStatus: {
+      ...createScopeMetadata(scope),
+      status: syncStatus,
+    },
+  }
+}
+
+async function createAccountSnapshot({ account, executionRepository, positionRepository, orderRepository, currentPriceReader, historyLimit, logger, failureLogState, now } = {}) {
+  if (positionRepository && orderRepository) {
+    return createCompactAccountSnapshot({
+      account,
+      executionRepository,
+      positionRepository,
+      orderRepository,
+      currentPriceReader,
+      logger,
+      failureLogState,
+      now,
+    })
+  }
   const scope = {
     environment: account.environment,
     providerIdentity: account.providerIdentity,
@@ -559,7 +720,7 @@ async function createAccountSnapshot({ account, executionRepository, currentPric
   }
 }
 
-export function createLedgerQueries({ executionRepository, currentPriceReader, logger = defaultLogger, now = Date.now } = {}) {
+export function createLedgerQueries({ executionRepository, positionRepository, orderRepository, currentPriceReader, logger = defaultLogger, now = Date.now } = {}) {
   assertLedgerExecutionQueryRepository({ repository: executionRepository })
   if (typeof now !== "function") {
     throw new TypeError("Ledger query clock must be a function")
@@ -577,6 +738,8 @@ export function createLedgerQueries({ executionRepository, currentPriceReader, l
         createAccountSnapshot({
           account,
           executionRepository,
+          positionRepository,
+          orderRepository,
           currentPriceReader,
           historyLimit,
           logger,
@@ -587,7 +750,9 @@ export function createLedgerQueries({ executionRepository, currentPriceReader, l
         marketSummaries: Object.freeze(snapshots.flatMap((snapshot) => snapshot.marketSummaries)),
         positions: Object.freeze(snapshots.flatMap((snapshot) => snapshot.positions)),
         executions: Object.freeze(snapshots.flatMap((snapshot) => snapshot.executions)),
+        pendingOrders: Object.freeze(snapshots.flatMap((snapshot) => snapshot.pendingOrders ?? [])),
         syncStatuses: Object.freeze(snapshots.map((snapshot) => snapshot.syncStatus)),
+        executionHistoryAvailable: !(positionRepository && orderRepository),
       })
     },
   })
