@@ -198,7 +198,7 @@ async function removeReconciledTerminalOrder({ database, record, fillsReconciled
     throw new TypeError("Terminal order removal requires its persisted order record")
   }
   if (PENDING_ORDER_STATUSES.has(record.status)) {
-    throw new Error("Cannot remove a pending or unresolved Ledger order")
+    return false
   }
   if (!TERMINAL_ORDER_STATUSES.has(record.status)) {
     return false
@@ -211,7 +211,7 @@ async function removeReconciledTerminalOrder({ database, record, fillsReconciled
     return false
   }
   if (PENDING_ORDER_STATUSES.has(current.status)) {
-    throw new Error("Cannot remove a pending or unresolved Ledger order")
+    return false
   }
   if (!TERMINAL_ORDER_STATUSES.has(current.status)) {
     return false
