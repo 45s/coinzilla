@@ -1,4 +1,4 @@
-import { Asset, Balance, CanonicalOrder, Fill, Market, MarketStreamHealth, Money, Order, Quantity, TradingRules } from "@coinzilla/entities"
+import { Asset, Balance, BrokerCapabilities, CanonicalOrder, Fill, Market, MarketStreamHealth, Money, Order, Quantity, TradingRules } from "@coinzilla/entities"
 import { multiplyDecimal } from "@coinzilla/utils"
 
 export { Asset, Balance, CanonicalOrder, Fill, Market, MarketStreamHealth, Money, Order, Quantity, TradingRules, multiplyDecimal }
@@ -67,24 +67,21 @@ export const createOpenOrderSnapshot = ({ order }) => {
   return openOrder
 }
 
-export const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => Object.freeze({
-  contractVersion: 1,
+export const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => new BrokerCapabilities({
   provider: "binance",
   product: "spot",
-  environment: Object.freeze({
+  environment: {
     selector: "tradingMode",
-    supportedModes: Object.freeze(["testnet", "live"]),
+    supportedModes: ["testnet", "live"],
     selectedMode: tradingMode,
     nodeEnvSelectsEndpoint: false,
-  }),
-  capabilities: Object.freeze([
-    Object.freeze({
-      type: "OBSERVE_MARKET_STREAM_HEALTH",
-      status: "SUPPORTED",
-      method: "subscribeForPrices",
-      guarantee: "Publishes normalized health for the deterministic in-memory simulation stream.",
-    }),
-  ]),
+  },
+  capabilities: [{
+    type: "OBSERVE_MARKET_STREAM_HEALTH",
+    status: "SUPPORTED",
+    method: "subscribeForPrices",
+    guarantee: "Publishes normalized health for the deterministic in-memory simulation stream.",
+  }],
 })
 
 export function createBrokerTestState({ externalOpenOrders }) {
