@@ -1264,6 +1264,7 @@ async function createStartupLedgerSyncFixture() {
   const persistence = createStartupSyncPersistence({
     onCompleted: resolveCompleted,
   })
+  const logs = []
   let serverInput
   const service = await startTradingHistoryApi({
     database: createDatabase(),
