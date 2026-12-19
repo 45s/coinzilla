@@ -291,6 +291,7 @@ function createMarketPriceHandler({
   intakeState,
   sourceIdentity,
   marketStreamHealthCapabilityStatus,
+  tradingEnabled,
 }) {
   intakeState.marketStreamHealthCapabilityStatus = marketStreamHealthCapabilityStatus ?? null
   return (priceEvent) => {
@@ -307,7 +308,7 @@ function createMarketPriceHandler({
       sourceIdentity,
     })
     const healthStatus = intakeState.marketStreamHealthSnapshot?.status
-    if (isMarketStreamHealthBlocked({ intakeState })) {
+    if (tradingEnabled !== false && isMarketStreamHealthBlocked({ intakeState })) {
       return toResult({
         data: {
           skipped: true,
@@ -513,6 +514,7 @@ async function subscribeToMarketPrice({
   brokerName,
   eventPublisher,
   logger,
+  tradingEnabled,
   symbol,
   pairConfig,
   settings,
@@ -537,6 +539,7 @@ symbol })
     intakeState,
     sourceIdentity,
     marketStreamHealthCapabilityStatus: resolveMarketStreamHealthCapabilityStatus({ broker }),
+    tradingEnabled,
   })
   const result = await requestMarketPriceSubscription({
     broker,
@@ -837,7 +840,7 @@ async function processInitialMarketPrice({ context,
   pairConfig,
   priceEvent,
   intakeState }) {
-  if (isMarketStreamHealthBlocked({ intakeState })) {
+  if (context.tradingEnabled !== false && isMarketStreamHealthBlocked({ intakeState })) {
     return
   }
   const processed = await context.processMarketPrice({
