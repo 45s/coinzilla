@@ -91,9 +91,15 @@ function choosePreservedPosition({ positions, symbol } = {}) {
   return selected
 }
 
-async function beginCompositeHistoryReconciliation({ positionRepositories, cursorRepositories, input } = {}) {
+async function beginCompositeHistoryReconciliation({ positionRepositories, cursorRepositories, orderRepository, input } = {}) {
   const updatedAt = input.updatedAt ?? new Date().toISOString()
   const scope = createReconciliationScope(input)
+  const pendingOrders = await orderRepository.listPendingOrders(scope)
+  for (const pendingOrder of pendingOrders) {
+    const record = { ...pendingOrder }
+    delete record.reconciliationState
+    await orderRepository.upsertHistorical(record)
+  }
   const existingPositions = await Promise.all(positionRepositories.map((repository) =>
     repository.listPositions({ scope })))
   const preservedPosition = choosePreservedPosition({ positions: existingPositions, symbol: input.symbol })
@@ -144,7 +150,7 @@ async function markCompositeHistoryReconciled({ positionRepositories, cursorRepo
   })
 }
 
-function createCompositeCursorRepository({ stores } = {}) {
+function createCompositeCursorRepository({ stores, orderRepository } = {}) {
   const cursorRepositories = stores.map((store) => store.cursorRepository)
   const positionRepositories = stores.map((store) => store.positionRepository)
   return Object.freeze({
@@ -165,6 +171,7 @@ function createCompositeCursorRepository({ stores } = {}) {
     beginHistoryReconciliation: (input) => beginCompositeHistoryReconciliation({
       positionRepositories,
       cursorRepositories,
+      orderRepository,
       input,
     }),
     markHistoryReconciled: (input) => markCompositeHistoryReconciled({
@@ -501,20 +508,20 @@ export function createLedgerStoreCoordinator({
     })
   }
   const primary = stores.find((store) => store.name === "mongodb") ?? stores[0]
+  const positionRepositories = stores.map((store) => store.positionRepository)
+  const orderRepository = createCompositeOrderRepository({ stores })
+  const cursorRepository = createCompositeCursorRepository({ stores, orderRepository })
   return Object.freeze({
     available: true,
     code: missingRequiredStores.length > 0 ? "LEDGER_REQUIRED_STORE_UNAVAILABLE" : null,
     stores: Object.freeze(stores),
     requiredStores: Object.freeze([...requiredStores]),
     missingRequiredStores: Object.freeze(missingRequiredStores),
-    positionRepositories: Object.freeze(stores.map((store) => store.positionRepository)),
+    positionRepositories: Object.freeze(positionRepositories),
     positionRepository: primary.positionRepository,
-    executionRepository: createCompositeExecutionRepository({
-      stores,
-      primary,
-    }),
-    orderRepository: createCompositeOrderRepository({ stores }),
-    cursorRepository: createCompositeCursorRepository({ stores }),
+    executionRepository: createCompositeExecutionRepository({ stores, primary }),
+    orderRepository,
+    cursorRepository,
     getStorageStatus,
     getProjectionConvergence: createProjectionConvergenceReader({ stores }),
   })
