@@ -159,17 +159,27 @@ async function initializeConfiguredLedgerPersistence({ options, resources, prepa
   return initialize()
 }
 
-function logUnavailableLedgerPersistence({ options, ledgerPersistence, environment } = {}) {
-  if (ledgerPersistence.available) {
-    return
-  }
+function logUnavailableLedgerPersistence({ options, ledgerPersistence, orderHistoryPersistence, requiredStores, environment } = {}) {
+  const availableStores = []
+  if (requiredStores.includes("mongodb") && ledgerPersistence?.available === true) availableStores.push("mongodb")
+  if (requiredStores.includes("sqlite")
+    && orderHistoryPersistence?.database?.state !== "closed"
+    && typeof orderHistoryPersistence?.database?.create === "function") availableStores.push("sqlite")
+  const missingRequiredStores = requiredStores.filter((store) => !availableStores.includes(store))
+  if (missingRequiredStores.length === 0) return
   logOptionalTradingHistoryApi({
     logger: options.logger,
     level: "warn",
     details: {
-      message: "Ledger persistence is unavailable; Dashboard Ledger routes will return HTTP 503.",
-      code: ledgerPersistence.code,
-      failure: describeLedgerPersistenceFailure({ ledgerPersistence }),
+      message: availableStores.length > 0
+        ? "One or more required Ledger stores are unavailable; healthy stores remain active and synchronization will report partial completion."
+        : "No enabled Ledger store is available; Dashboard Ledger routes will return HTTP 503.",
+      code: ledgerPersistence?.code ?? "LEDGER_REQUIRED_STORE_UNAVAILABLE",
+      missingRequiredStores,
+      availableStores,
+      failure: ledgerPersistence?.available === false
+        ? describeLedgerPersistenceFailure({ ledgerPersistence })
+        : null,
       environment: environment ?? "unknown",
     },
   })
@@ -187,15 +197,15 @@ async function prepareTradingHistoryApiPersistence({
     options,
     environment,
   })
-  const ledgerPersistence = await initializeConfiguredLedgerPersistence({
-    options,
-    resources,
-    prepareLedgerPersistence,
-    environment,
-  })
+  const requiredStores = resolveRequiredLedgerStores({ resources })
+  const ledgerPersistence = requiredStores.includes("mongodb")
+    ? await initializeConfiguredLedgerPersistence({ options, resources, prepareLedgerPersistence, environment })
+    : null
   logUnavailableLedgerPersistence({
     options,
     ledgerPersistence,
+    orderHistoryPersistence: resources.orderHistoryPersistence,
+    requiredStores,
     environment,
   })
   return {
@@ -203,7 +213,7 @@ async function prepareTradingHistoryApiPersistence({
     orderHistoryPersistence: resources.orderHistoryPersistence,
     environment,
     ledgerPersistence,
-    requiredStores: resolveRequiredLedgerStores({ resources }),
+    requiredStores,
   }
 }
 

@@ -230,3 +230,22 @@ test("respects the effective MongoDB persistence override without disabling SQLi
 
   assert.deepEqual(fixture.startedInputs[0].requiredStores, ["sqlite"])
 })
+
+
+test("does not initialize MongoDB when only local SQLite Trading History is enabled", async () => {
+  const fixture = createApiFixture()
+  fixture.resources.appConfig.components.ledger.enabled = false
+  fixture.resources.persistenceConfig.ledger.enabled = false
+  let ledgerPreparationCount = 0
+
+  await startOptionalTradingHistoryApi({
+    ...fixture,
+    prepareLedgerPersistence: async () => {
+      ledgerPreparationCount += 1
+      throw new Error("MongoDB must remain disabled for a SQLite-only configuration")
+    },
+  })
+
+  assert.equal(ledgerPreparationCount, 0)
+  assert.deepEqual(fixture.startedInputs[0].requiredStores, ["sqlite"])
+})
