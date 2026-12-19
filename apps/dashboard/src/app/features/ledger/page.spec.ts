@@ -269,8 +269,8 @@ describe('LedgerComponent', () => {
     await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
     fixture.detectChanges();
 
-    const rebuildButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
-      .find((button) => button.textContent?.trim() === 'Rebuild history') as HTMLButtonElement;
+    const rebuildButton = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find((button: HTMLButtonElement) => button.textContent?.trim() === 'Rebuild history') as HTMLButtonElement;
     expect(rebuildButton.disabled).toBe(false);
     rebuildButton.click();
     fixture.detectChanges();
