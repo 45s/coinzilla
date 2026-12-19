@@ -40,6 +40,7 @@ function createBrokerFixture({
   subscribeForBookTicker,
   getPrices,
   marketStreamHealthCapabilityStatus,
+  publishInitialHealth = true,
 }) {
   const brokerCapabilities = capabilities !== undefined
     ? capabilities
@@ -48,7 +49,7 @@ function createBrokerFixture({
     capabilities: brokerCapabilities,
     subscribeForPrices: async (input) => {
       calls.push(`subscribe-price:${input.symbol}`)
-      if (marketStreamHealthCapabilityStatus === "SUPPORTED") {
+      if (publishInitialHealth && marketStreamHealthCapabilityStatus === "SUPPORTED") {
         input.onHealth?.(new MarketStreamHealth({
           symbol: input.symbol,
           status: "OBSERVING",
@@ -105,6 +106,7 @@ const createFixture = ({
   subscribeForBookTicker,
   getPrices,
   marketStreamHealthCapabilityStatus = "SUPPORTED",
+  publishInitialHealth = true,
   capabilities,
   marketDataProviderIdentities,
   marketDataEnvironment,
@@ -124,6 +126,7 @@ const createFixture = ({
     subscribeForBookTicker,
     getPrices,
     marketStreamHealthCapabilityStatus,
+    publishInitialHealth,
     capabilities })
   const processors = createMarketProcessors({ calls,
     processMarketPrice,
@@ -538,6 +541,8 @@ test("fails closed when a production capability declaration omits stream health"
 test("rejects provider-specific or malformed health snapshots at the BrokerPort boundary", async () => {
   let resultFromPriceCallback
   const fixture = createFixture({
+    tradingEnabled: true,
+    publishInitialHealth: false,
     subscribeForPrices: async ({ symbol, onHealth, onPrice }) => {
       onHealth({
         symbol,
