@@ -144,8 +144,8 @@ function prepareExecutionFacts({ market, fill }) {
   })
 }
 
-function createLedgerState() {
-  return {
+function createLedgerState(previousSummary = null) {
+  const state = {
     totalBoughtQuantity: "0",
     totalBoughtValue: "0",
     totalSoldQuantity: "0",
@@ -157,6 +157,47 @@ function createLedgerState() {
     feeAssetCodesById: new Map(),
     feeAssetIdsByCode: new Map(),
   }
+  if (previousSummary === null) {
+    return state
+  }
+  for (const field of [
+    "totalBoughtQuantity",
+    "totalBoughtValue",
+    "totalSoldQuantity",
+    "totalSoldValue",
+    "remainingQuantity",
+    "remainingCostBasis",
+    "realizedProfitLoss",
+  ]) {
+    assertDecimalString({
+      value: previousSummary[field],
+      field: `previousSummary.${field}`,
+    })
+    state[field] = previousSummary[field]
+  }
+  if (!Array.isArray(previousSummary.feesByAsset)) {
+    throw new TypeError("Previous Ledger summary must contain exact per-asset fee totals")
+  }
+  for (const fee of previousSummary.feesByAsset) {
+    if (typeof fee.assetId !== "string" || typeof fee.assetCode !== "string"
+      || !["complete", "incomplete", "not_required"].includes(fee.valuationStatus)) {
+      throw new TypeError("Previous Ledger fee summary has invalid asset identity or valuation status")
+    }
+    assertDecimalString({
+      value: fee.amount,
+      field: "previousSummary.feesByAsset.amount",
+    })
+    if (fee.quoteValueAmount !== null) {
+      assertDecimalString({
+        value: fee.quoteValueAmount,
+        field: "previousSummary.feesByAsset.quoteValueAmount",
+      })
+    }
+    state.feesByAsset.set(fee.assetCode, { ...fee })
+    state.feeAssetCodesById.set(fee.assetId, fee.assetCode)
+    state.feeAssetIdsByCode.set(fee.assetCode, fee.assetId)
+  }
+  return state
 }
 
 function registerFeeAssetIdentity({ state, asset } = {}) {
@@ -445,16 +486,15 @@ function applyLedgerFill({ market, fill, state, seenExecutionIds } = {}) {
  * @param {{ market: object, fills: object[] }} input
  * @returns {Readonly<object>} Exact-decimal market summary.
  */
-export function calculateMarketLedger({ market, fills } = {}) {
+function calculateMarketLedgerWithState({ market, fills, state } = {}) {
   if (!market?.id || !Array.isArray(fills)) {
-    throw new TypeError("calculateMarketLedger requires a market and fills array")
+    throw new TypeError("Ledger calculation requires a market and fills array")
   }
   const orderedFills = [...fills].sort((...executions) => compareExecutionOrder(executions))
   assertAccountScope({
     fills: orderedFills,
   })
   const seenExecutionIds = new Set()
-  const state = createLedgerState()
   for (const fill of orderedFills) {
     applyLedgerFill({
       market,
@@ -466,5 +506,37 @@ export function calculateMarketLedger({ market, fills } = {}) {
   return createMarketSummary({
     market,
     state,
+  })
+}
+
+/**
+ * Calculate a complete fee-aware weighted-average market ledger from canonical fills.
+ *
+ * @param {{ market: object, fills: object[] }} input
+ * @returns {Readonly<object>} Exact-decimal market summary.
+ */
+export function calculateMarketLedger({ market, fills } = {}) {
+  return calculateMarketLedgerWithState({
+    market,
+    fills,
+    state: createLedgerState(),
+  })
+}
+
+/**
+ * Apply one newly reconciled broker fill page to an existing compact market summary.
+ * The caller must filter replays using the position's persisted broker trade cursor.
+ *
+ * @param {{ market: object, previousSummary: object|null, fills: object[] }} input
+ * @returns {Readonly<object>} Updated exact-decimal market summary.
+ */
+export function applyMarketLedgerFills({ market, previousSummary = null, fills } = {}) {
+  if (previousSummary !== null && previousSummary.marketId !== market?.id) {
+    throw new TypeError("Previous Ledger summary belongs to a different market")
+  }
+  return calculateMarketLedgerWithState({
+    market,
+    fills,
+    state: createLedgerState(previousSummary),
   })
 }

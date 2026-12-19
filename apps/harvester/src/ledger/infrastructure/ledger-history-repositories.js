@@ -1,10 +1,12 @@
 import { DatabaseConflictError } from "@coinzilla/db"
 import { OrderHistoryIntegrityError } from "../../domain/order-history/order-history-errors.js"
 import { mergeOrderHistoryRecords } from "../../domain/order-history/order-history-transition.js"
+import { createLedgerPositionRepository } from "./ledger-position-repository.js"
 
 const ORDER_COLLECTION = "ledger_orders"
 const CURSOR_COLLECTION = "ledger_history_sync_cursors"
 const PENDING_ORDER_STATUSES = new Set(["NEW", "OPEN", "PENDING", "PARTIALLY_FILLED", "UNKNOWN"])
+const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "CANCELLED", "EXPIRED", "REJECTED", "EXPIRED_IN_MATCH"])
 
 function requireString({ value, field }) {
   if (typeof value !== "string" || value.trim() === "" || value !== value.trim()) {
@@ -186,6 +188,45 @@ async function findByExchangeOrderIdentity({
     })
   }
   return matches[0]?.clientOrderId ?? null
+}
+
+async function removeReconciledTerminalOrder({ database, record, fillsReconciled } = {}) {
+  if (fillsReconciled !== true) {
+    throw new TypeError("Terminal order removal requires confirmed broker fill reconciliation")
+  }
+  if (!record || typeof record.id !== "string") {
+    throw new TypeError("Terminal order removal requires its persisted order record")
+  }
+  if (PENDING_ORDER_STATUSES.has(record.status) || !TERMINAL_ORDER_STATUSES.has(record.status)) {
+    return false
+  }
+  const current = await database.readOne({
+    collection: ORDER_COLLECTION,
+    id: record.id,
+  })
+  if (!current) {
+    return false
+  }
+  if (PENDING_ORDER_STATUSES.has(current.status) || !TERMINAL_ORDER_STATUSES.has(current.status)) {
+    return false
+  }
+  if (current.market?.id !== record.market?.id
+    || current.providerInstanceId !== record.providerInstanceId
+    || current.accountId !== record.accountId
+    || current.environment !== record.environment) {
+    throw createOrderIdentityError({
+      field: "record",
+      record: current,
+    })
+  }
+  const deleted = await database.delete({
+    collection: ORDER_COLLECTION,
+    id: record.id,
+  })
+  if (deleted !== true) {
+    throw new Error("Reconciled terminal Ledger order could not be removed")
+  }
+  return true
 }
 
 function compareBrokerOrderIds(records) {
@@ -542,12 +583,13 @@ async function markHistoryReconciled({ database, input } = {}) {
 }
 
 export function createLedgerHistoryRepositories({ database } = {}) {
-  for (const method of ["create", "readOne", "readMany", "update"]) {
+  for (const method of ["create", "readOne", "readMany", "update", "delete"]) {
     if (typeof database?.[method] !== "function") {
       throw new TypeError("Ledger history repositories require provider-neutral database CRUD")
     }
   }
   return Object.freeze({
+    positionRepository: createLedgerPositionRepository({ database }),
     orderRepository: Object.freeze({
       upsertHistorical: (record) => upsertHistoricalOrder({
         database,
@@ -558,6 +600,10 @@ export function createLedgerHistoryRepositories({ database } = {}) {
         ...input,
       }),
       getOldestPendingOrderId: (input) => getOldestPendingOrderId({
+        database,
+        ...input,
+      }),
+      removeReconciledTerminalOrder: (input) => removeReconciledTerminalOrder({
         database,
         ...input,
       }),
