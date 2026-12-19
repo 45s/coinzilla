@@ -196,7 +196,7 @@ function createHarvesterMarketDataFreshness({ startup, resources } = {}) {
   return {
     isMarketPriceFresh: (marketPrice) => {
       const intakeState = resources?.marketPriceIntake?.get(marketPrice?.symbol)
-      if (isMarketStreamHealthBlocking({
+      if (startup.tradingEnabled !== false && isMarketStreamHealthBlocking({
         capabilityStatus: intakeState?.marketStreamHealthCapabilityStatus,
         healthStatus: intakeState?.marketStreamHealthSnapshot?.status,
       })) {
