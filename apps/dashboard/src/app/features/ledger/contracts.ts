@@ -92,6 +92,8 @@ export interface LedgerPendingOrder extends LedgerScope {
   readonly price: string | null;
   readonly quantity: string | null;
   readonly executedQuantity: string | null;
+  readonly reconciledFillQuantity: string;
+  readonly lastReconciledTradeId: string | null;
   readonly remainingQuantity: string | null;
   readonly createdAt: string | null;
   readonly updatedAt: string | null;

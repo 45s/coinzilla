@@ -549,12 +549,15 @@ function createCompactPendingOrder({ record, scope } = {}) {
     clientOrderId: record.clientOrderId ?? null,
     side: record.side,
     status: record.status,
-    reconciliationState: PENDING_LEDGER_ORDER_STATUSES.has(record.status)
-      ? "pending"
-      : "awaiting_fill_reconciliation",
+    reconciliationState: record.reconciliationState
+      ?? (PENDING_LEDGER_ORDER_STATUSES.has(record.status)
+        ? "pending"
+        : "awaiting_fill_reconciliation"),
     price: record.price ?? null,
     quantity: record.quantity ?? null,
     executedQuantity: record.executedQuantity ?? null,
+    reconciledFillQuantity: record.reconciledFillQuantity ?? "0",
+    lastReconciledTradeId: record.lastReconciledTradeId ?? null,
     remainingQuantity: record.remainingQuantity ?? null,
     createdAt: record.createdAt ?? null,
     updatedAt: record.updatedAt ?? null,

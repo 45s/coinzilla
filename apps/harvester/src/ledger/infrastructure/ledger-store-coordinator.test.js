@@ -65,6 +65,9 @@ it("composes independent MongoDB and SQLite repositories and exposes their conve
     async listPendingOrders() {
       return []
     },
+    async applyFillPage() {
+      return { ordersUpdated: 0, fillsReconciled: 0 }
+    },
     async removeReconciledTerminalOrder() {},
   }
   const mongoCursorRepository = {

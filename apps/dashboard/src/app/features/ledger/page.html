@@ -336,6 +336,7 @@
                   <th>Price</th>
                   <th>Quantity</th>
                   <th>Executed</th>
+                  <th>Reconciled fills</th>
                   <th>Remaining</th>
                   <th>Reconciliation</th>
                 </tr>
@@ -354,6 +355,7 @@
                     <td class="numeric metric-cost">{{ formatMoney(order.price) }}</td>
                     <td class="numeric metric-quantity">{{ formatMoney(order.quantity) }}</td>
                     <td class="numeric metric-quantity">{{ formatMoney(order.executedQuantity) }}</td>
+                    <td class="numeric metric-quantity">{{ formatMoney(order.reconciledFillQuantity) }}</td>
                     <td class="numeric metric-quantity">{{ formatMoney(order.remainingQuantity) }}</td>
                     <td><span class="status-tag" [class.failed]="order.reconciliationState === 'awaiting_fill_reconciliation'">{{ formatReconciliationState(order.reconciliationState) }}</span></td>
                   </tr>

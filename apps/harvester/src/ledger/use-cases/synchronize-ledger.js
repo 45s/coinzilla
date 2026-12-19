@@ -136,7 +136,7 @@ function resolveFinalStatus({ result, diagnostics } = {}) {
     : "failed"
 }
 
-function createFillRepository({ scope, counters, positionRepositories } = {}) {
+function createFillRepository({ scope, counters, positionRepositories, orderRepository } = {}) {
   return Object.freeze({
     upsertPage: async ({ canonicalFills, environment, lastTradeId, lastExecutedAt, updatedAt } = {}) => {
       if (!Array.isArray(canonicalFills) || canonicalFills.length === 0
@@ -165,6 +165,9 @@ function createFillRepository({ scope, counters, positionRepositories } = {}) {
         error.code = "LEDGER_COMPACT_DUAL_STORE_WRITE_FAILED"
         throw error
       }
+      await orderRepository.applyFillPage({
+        fills: canonicalFills,
+      })
       const applied = writes.some((result) => result.value?.applied === true)
       if (applied) {
         counters.executionsInserted += canonicalFills.length
@@ -374,6 +377,7 @@ async function runAccountHistorySynchronization({
       scope,
       counters,
       positionRepositories,
+      orderRepository,
     }),
     cursorRepository,
     onProgress: async (diagnostics) => {

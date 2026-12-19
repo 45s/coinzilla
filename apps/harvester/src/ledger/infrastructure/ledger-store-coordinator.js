@@ -152,6 +152,11 @@ function createCompositeOrderRepository({ stores } = {}) {
         repository.getOldestPendingOrderId(input)))
       return minimumAvailableCursor(cursors)
     },
+    applyFillPage: (input) => writeToAllStores({
+      stores: repositories,
+      operation: "applyFillPage",
+      input,
+    }),
     listPendingOrders: async (input) => {
       const pages = await Promise.all(repositories.map((repository) =>
         repository.listPendingOrders(input)))

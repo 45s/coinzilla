@@ -95,7 +95,7 @@ async function mergeAndUpdateOrder({ database, record, current } = {}) {
     reconciledFillQuantity: current.reconciledFillQuantity ?? "0",
     lastReconciledTradeId: current.lastReconciledTradeId ?? null,
   }
-  if (merged === current) {
+  if (mergedHistory === current) {
     return current
   }
   const changes = { ...merged }
