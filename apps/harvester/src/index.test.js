@@ -2728,10 +2728,9 @@ test("does not initialize the optional trading-history API when its pre-launch c
   )
 })
 
-test("does not construct recovery storage when process recovery and LPR are both disabled", async () => {
+test("does not construct the Operational State Store when CG process recovery and LPR are disabled", async () => {
   const configuredApp = createTestAppConfig()
-  configuredApp.components.recovery = { enabled: false }
-  configuredApp.components.recovery.enabled = false
+  configuredApp.components = { recoveryOperationStore: { enabled: false } }
   configuredApp.strategies[StrategyId.LEGACY_POSITION_REDUCER].enabled = false
   let storeFactoryCalls = 0
   let startupInput
