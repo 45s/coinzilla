@@ -6,6 +6,7 @@ import {
   Commission,
   Fill,
   Money,
+  MarketStreamHealth,
   Order,
   Quantity,
 } from "@coinzilla/entities";
@@ -418,8 +419,14 @@ function createDogeReplayCandleSubscription() {
 }
 
 function createDogeReplayPriceSubscription(state) {
-  return async ({ subscribedSymbol, symbol: requestedSymbol, onPrice }) => {
+  return async ({ subscribedSymbol, symbol: requestedSymbol, onPrice, onHealth }) => {
     const targetMarketSymbol = requestedSymbol ?? subscribedSymbol ?? state.marketSymbol;
+    onHealth?.(new MarketStreamHealth({
+      symbol: targetMarketSymbol,
+      status: "OBSERVING",
+      observedAt: 0,
+      recoveryAttempts: 0,
+    }));
     state.marketPriceEventHandlers.set(targetMarketSymbol, (event) => {
       state.receivedMarketPriceEvents.push(event);
       return onPrice(event);
