@@ -922,7 +922,13 @@ function createVolatilityMarketDataBroker({ state }) {
         },
       })
     },
-    subscribeForPrices: async ({ symbol, onPrice } = {}) => {
+    subscribeForPrices: async ({ symbol, onPrice, onHealth } = {}) => {
+      onHealth?.(new MarketStreamHealth({
+        symbol,
+        status: "OBSERVING",
+        observedAt: 0,
+        recoveryAttempts: 0,
+      }))
       state.priceSubscriptions.set(symbol, onPrice)
       return toResult({
         data: {
