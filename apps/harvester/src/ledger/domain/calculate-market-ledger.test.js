@@ -422,8 +422,8 @@ it("rejects a same-timestamp SELL whose numeric Binance trade ID precedes the BU
 })
 
 
-it("preserves exact cumulative commission totals by asset in a compact market summary", () => {
-  const summary = calculateMarketLedger({
+function calculateFeeTotals() {
+  return calculateMarketLedger({
     market,
     fills: [
       makeFill({
@@ -461,6 +461,10 @@ it("preserves exact cumulative commission totals by asset in a compact market su
       }),
     ],
   })
+}
+
+it("preserves exact cumulative commission totals by asset in a compact market summary", () => {
+  const summary = calculateFeeTotals()
 
   assert.deepEqual(summary.feesByAsset, [
     {
@@ -484,5 +488,5 @@ it("preserves exact cumulative commission totals by asset in a compact market su
       quoteValueAmount: "0.5",
       valuationStatus: "complete",
     },
-  ], "Compact market summaries must retain exact per-asset fee totals and distinguish inventory fees from quote-valued fees.");
-});
+  ], "Compact market summaries must retain exact per-asset fee totals and distinguish inventory fees from quote-valued fees.")
+})
