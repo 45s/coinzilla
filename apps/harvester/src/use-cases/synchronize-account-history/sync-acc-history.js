@@ -15,8 +15,14 @@ const PENDING_ORDER_STATUSES = new Set([
 ])
 
 function createInput(input = {}) {
+  const repositories = input.repositories ?? {
+    orderRepository: input.orderRepository,
+    fillRepository: input.fillRepository,
+    cursorRepository: input.cursorRepository,
+  }
   return {
     ...input,
+    repositories,
     getMarketMetadata: input.getMarketMetadata ?? input.broker?.getMarketMetadata,
     limit: input.limit ?? DEFAULT_PAGE_SIZE,
     requestDelayMs: input.requestDelayMs ?? DEFAULT_REQUEST_DELAY_MS,
