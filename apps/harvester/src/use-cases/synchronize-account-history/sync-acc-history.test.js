@@ -1402,7 +1402,7 @@ test("continues independent markets after a trade-history failure", async () => 
   assert.deepEqual(diagnostics.marketsFailed, ["BTCUSDT"], "The failed market must remain in diagnostics.")
   assert.equal(diagnostics.failures[0].historyType, "fills", "The failure record must identify symbol-wide fill history.")
   assert.equal(diagnostics.failures[0].failureStage, "TRADE_HISTORY_FETCH", "The failure record must identify the symbol-wide trade-history fetch stage.")
-  assert.equal(diagnostics.failures[0].pageCursor, undefined, "A failed initial full-history request has no trade-page cursor yet.")
+  assert.equal(diagnostics.failures[0].pageCursor, "start", "A failed initial full-history request must identify its baseline cursor.")
   assert.equal(repositories.cursors.get("BTCUSDT")?.lastOrderId, null, "A failed market must not advance its order checkpoint.")
 })
 
