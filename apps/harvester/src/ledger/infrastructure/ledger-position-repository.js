@@ -148,6 +148,34 @@ function normalizeCoverage({ coverage } = {}) {
   })
 }
 
+function validateCanonicalFill({ fill, scope, market, previousTradeId } = {}) {
+  const tradeId = normalizeCursor({
+    value: fill.tradeId,
+    field: "fill.tradeId",
+  })
+  const orderId = normalizeCursor({
+    value: fill.brokerOrderId,
+    field: "fill.brokerOrderId",
+  })
+  if (previousTradeId !== null && BigInt(tradeId) <= BigInt(previousTradeId)) {
+    throw new TypeError("Ledger position fill page trade IDs must be strictly increasing")
+  }
+  const matchesScope = fill.market?.id === market.id
+    && fill.environment === scope.environment
+    && fill.providerType === scope.providerType
+    && fill.providerInstanceId === scope.providerInstanceId
+    && fill.accountId === scope.accountId
+    && Number.isSafeInteger(fill.executedAt)
+    && fill.executedAt >= 0
+  if (!matchesScope) {
+    throw new TypeError("Ledger position fill page contains a mismatched market, account or execution timestamp")
+  }
+  return {
+    tradeId,
+    orderId,
+  }
+}
+
 function validateFillPage({ input, scope, market } = {}) {
   if (!Array.isArray(input.fills) || input.fills.length === 0) {
     throw new TypeError("Ledger position fill page must contain canonical fills")
@@ -159,37 +187,24 @@ function validateFillPage({ input, scope, market } = {}) {
   let previousTradeId = null
   let lastOrderId = null
   for (const fill of input.fills) {
-    const tradeId = normalizeCursor({
-      value: fill.tradeId,
-      field: "fill.tradeId",
+    const identity = validateCanonicalFill({
+      fill,
+      scope,
+      market,
+      previousTradeId,
     })
-    const orderId = normalizeCursor({
-      value: fill.brokerOrderId,
-      field: "fill.brokerOrderId",
-    })
-    if (previousTradeId !== null && BigInt(tradeId) <= BigInt(previousTradeId)) {
-      throw new TypeError("Ledger position fill page trade IDs must be strictly increasing")
-    }
-    if (fill.market?.id !== market.id
-      || fill.environment !== scope.environment
-      || fill.providerType !== scope.providerType
-      || fill.providerInstanceId !== scope.providerInstanceId
-      || fill.accountId !== scope.accountId
-      || !Number.isSafeInteger(fill.executedAt)
-      || fill.executedAt < 0) {
-      throw new TypeError("Ledger position fill page contains a mismatched market, account or execution timestamp")
-    }
     lastOrderId = chooseMaximumCursor({
       current: lastOrderId,
-      incoming: orderId,
+      incoming: identity.orderId,
     })
-    previousTradeId = tradeId
+    previousTradeId = identity.tradeId
   }
   if (previousTradeId !== lastTradeId) {
     throw new TypeError("Ledger position page cursor must match its last canonical fill")
   }
-  const lastExecutedAt = input.lastExecutedAt ?? input.fills.at(-1).executedAt
-  if (lastExecutedAt !== input.fills.at(-1).executedAt) {
+  const lastFill = input.fills.at(-1)
+  const lastExecutedAt = input.lastExecutedAt ?? lastFill.executedAt
+  if (lastExecutedAt !== lastFill.executedAt) {
     throw new TypeError("Ledger position execution timestamp cursor must match its last canonical fill")
   }
   return {
@@ -282,7 +297,7 @@ async function persistPositionRecord({ database, collection, record, existing, r
       changes,
     })
     if (!updated) {
-      throw new Error("Ledger compact position disappeared during concurrent rebuild promotion")
+      throw new Error("Ledger compact position disappeared during concurrent rebuild promotion", { cause: error })
     }
     return updated
   }
@@ -379,23 +394,8 @@ async function applyFillPage({ database, input } = {}) {
   })
 }
 
-async function beginRebuild({ database, input } = {}) {
-  const scope = resolveScope({
-    scope: input.scope,
-  })
-  const symbol = assertString({
-    value: input.symbol,
-    field: "symbol",
-  })
-  const id = createRebuildId({
-    scope,
-    symbol,
-  })
-  const existing = await database.readOne({
-    collection: REBUILD_COLLECTION,
-    id,
-  })
-  const record = {
+function createRebuildRecord({ id, scope, symbol, input } = {}) {
+  return {
     id,
     ...scope,
     symbol,
@@ -416,6 +416,9 @@ async function beginRebuild({ database, input } = {}) {
       value: input.updatedAt,
     }),
   }
+}
+
+async function persistRebuildRecord({ database, id, record, existing } = {}) {
   if (existing) {
     const changes = { ...record }
     delete changes.id
@@ -449,6 +452,100 @@ async function beginRebuild({ database, input } = {}) {
   }
 }
 
+async function beginRebuild({ database, input } = {}) {
+  const scope = resolveScope({
+    scope: input.scope,
+  })
+  const symbol = assertString({
+    value: input.symbol,
+    field: "symbol",
+  })
+  const id = createRebuildId({
+    scope,
+    symbol,
+  })
+  const existing = await database.readOne({
+    collection: REBUILD_COLLECTION,
+    id,
+  })
+  const record = createRebuildRecord({
+    id,
+    scope,
+    symbol,
+    input,
+  })
+  return persistRebuildRecord({
+    database,
+    id,
+    record,
+    existing,
+  })
+}
+
+async function updateActiveCoverage({ database, scope, symbol, input } = {}) {
+  const activeRecords = await database.readMany({
+    collection: POSITION_COLLECTION,
+    query: {
+      filter: {
+        ...scope,
+        symbol,
+      },
+    },
+  })
+  const coverage = normalizeCoverage({
+    coverage: input.coverage,
+  })
+  const updatedAt = validateUpdatedAt({
+    value: input.updatedAt,
+  })
+  for (const active of activeRecords) {
+    await database.update({
+      collection: POSITION_COLLECTION,
+      id: active.id,
+      changes: {
+        coverage,
+        updatedAt,
+      },
+    })
+  }
+}
+
+function createPromotedPositionRecord({ stage, scope, input } = {}) {
+  return {
+    ...stage,
+    id: createPositionId({
+      scope,
+      marketId: stage.marketId,
+    }),
+    coverage: normalizeCoverage({
+      coverage: input.coverage,
+    }),
+    updatedAt: validateUpdatedAt({
+      value: input.updatedAt,
+    }),
+  }
+}
+
+async function promoteRebuild({ database, stage, record } = {}) {
+  const active = await database.readOne({
+    collection: POSITION_COLLECTION,
+    id: record.id,
+  })
+  await persistPositionRecord({
+    database,
+    collection: POSITION_COLLECTION,
+    record,
+    existing: active,
+  })
+  const deleted = await database.delete({
+    collection: REBUILD_COLLECTION,
+    id: stage.id,
+  })
+  if (deleted !== true) {
+    throw new Error("Completed Ledger position rebuild staging record could not be removed")
+  }
+}
+
 async function completeRebuild({ database, input } = {}) {
   const scope = resolveScope({
     scope: input.scope,
@@ -476,64 +573,27 @@ async function completeRebuild({ database, input } = {}) {
       collection: REBUILD_COLLECTION,
       id,
     })
-    const activeRecords = await database.readMany({
-      collection: POSITION_COLLECTION,
-      query: {
-        filter: {
-          ...scope,
-          symbol,
-        },
-      },
+    await updateActiveCoverage({
+      database,
+      scope,
+      symbol,
+      input,
     })
-    for (const active of activeRecords) {
-      await database.update({
-        collection: POSITION_COLLECTION,
-        id: active.id,
-        changes: {
-          coverage: normalizeCoverage({
-            coverage: input.coverage,
-          }),
-          updatedAt: validateUpdatedAt({
-            value: input.updatedAt,
-          }),
-        },
-      })
-    }
     return {
       promoted: false,
       reason: "no_reconciled_fills",
     }
   }
-  const record = {
-    ...stage,
-    id: createPositionId({
-      scope,
-      marketId: stage.marketId,
-    }),
-    coverage: normalizeCoverage({
-      coverage: input.coverage,
-    }),
-    updatedAt: validateUpdatedAt({
-      value: input.updatedAt,
-    }),
-  }
-  const active = await database.readOne({
-    collection: POSITION_COLLECTION,
-    id: record.id,
+  const record = createPromotedPositionRecord({
+    stage,
+    scope,
+    input,
   })
-  await persistPositionRecord({
+  await promoteRebuild({
     database,
-    collection: POSITION_COLLECTION,
+    stage,
     record,
-    existing: active,
   })
-  const deleted = await database.delete({
-    collection: REBUILD_COLLECTION,
-    id,
-  })
-  if (deleted !== true) {
-    throw new Error("Completed Ledger position rebuild staging record could not be removed")
-  }
   return {
     promoted: true,
     summary: record.summary,
