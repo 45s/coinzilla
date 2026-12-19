@@ -190,9 +190,10 @@ function createLedgerApiDouble({ calls } = {}) {
         checkedAt: "2026-11-30T10:00:00.000Z",
         latencyMs: 12,
         collections: {
-          executions: true,
-          orders: false,
-          syncCursors: false,
+          positions: true,
+          positionRebuilds: false,
+          orders: true,
+          syncCursors: true,
           syncStatuses: true,
         },
         errorCode: null,
@@ -603,4 +604,23 @@ test("logs the failing Ledger API route and safe database provider context", asy
     "The first successful request after a failure must emit an explicit recovery signal.")
   assert.equal(recoveryEntries[0].route, "/api/v1/trading/ledger",
     "The recovery signal must be scoped to the route that previously failed.")
+})
+
+
+test("reports Ledger unavailability without assuming MongoDB is the only store", async (t) => {
+  const { queries } = createQueries()
+  const { baseUrl } = await startApi({
+    t,
+    queries,
+    ledger: {
+      available: false,
+      code: "LEDGER_REQUIRED_STORE_UNAVAILABLE",
+    },
+  })
+
+  const response = await fetch(`${baseUrl}/api/v1/trading/ledger`)
+  const body = await response.json()
+  assert.equal(response.status, 503)
+  assert.equal(body.error.code, "LEDGER_REQUIRED_STORE_UNAVAILABLE")
+  assert.match(body.error.message, /SQLite or MongoDB/)
 })
