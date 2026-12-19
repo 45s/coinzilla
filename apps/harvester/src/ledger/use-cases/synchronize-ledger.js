@@ -138,7 +138,7 @@ function resolveFinalStatus({ result, diagnostics } = {}) {
 
 function createFillRepository({ scope, counters, positionRepositories } = {}) {
   return Object.freeze({
-    upsertPage: async ({ canonicalFills, environment, orderId, lastTradeId, updatedAt } = {}) => {
+    upsertPage: async ({ canonicalFills, environment, lastTradeId, lastExecutedAt, updatedAt } = {}) => {
       if (!Array.isArray(canonicalFills) || canonicalFills.length === 0
         || environment !== scope.environment) {
         throw new TypeError("Ledger compact fill-page persistence requires canonical fills in the active environment")
@@ -151,8 +151,8 @@ function createFillRepository({ scope, counters, positionRepositories } = {}) {
             environment,
           },
           market,
-          orderId,
           lastTradeId,
+          lastExecutedAt,
           updatedAt,
           fills: canonicalFills,
         })))

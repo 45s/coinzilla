@@ -152,37 +152,50 @@ function validateFillPage({ input, scope, market } = {}) {
   if (!Array.isArray(input.fills) || input.fills.length === 0) {
     throw new TypeError("Ledger position fill page must contain canonical fills")
   }
-  const orderId = normalizeCursor({
-    value: input.orderId,
-    field: "orderId",
-  })
   const lastTradeId = normalizeCursor({
     value: input.lastTradeId,
     field: "lastTradeId",
   })
   let previousTradeId = null
+  let lastOrderId = null
   for (const fill of input.fills) {
     const tradeId = normalizeCursor({
       value: fill.tradeId,
       field: "fill.tradeId",
     })
+    const orderId = normalizeCursor({
+      value: fill.brokerOrderId,
+      field: "fill.brokerOrderId",
+    })
     if (previousTradeId !== null && BigInt(tradeId) <= BigInt(previousTradeId)) {
       throw new TypeError("Ledger position fill page trade IDs must be strictly increasing")
     }
-    if (fill.brokerOrderId !== orderId || fill.market?.id !== market.id
+    if (fill.market?.id !== market.id
+      || fill.environment !== scope.environment
       || fill.providerType !== scope.providerType
       || fill.providerInstanceId !== scope.providerInstanceId
-      || fill.accountId !== scope.accountId) {
-      throw new TypeError("Ledger position fill page contains a mismatched broker order, market or account")
+      || fill.accountId !== scope.accountId
+      || !Number.isSafeInteger(fill.executedAt)
+      || fill.executedAt < 0) {
+      throw new TypeError("Ledger position fill page contains a mismatched market, account or execution timestamp")
     }
+    lastOrderId = chooseMaximumCursor({
+      current: lastOrderId,
+      incoming: orderId,
+    })
     previousTradeId = tradeId
   }
   if (previousTradeId !== lastTradeId) {
     throw new TypeError("Ledger position page cursor must match its last canonical fill")
   }
+  const lastExecutedAt = input.lastExecutedAt ?? input.fills.at(-1).executedAt
+  if (lastExecutedAt !== input.fills.at(-1).executedAt) {
+    throw new TypeError("Ledger position execution timestamp cursor must match its last canonical fill")
+  }
   return {
-    orderId,
+    lastOrderId,
     lastTradeId,
+    lastExecutedAt,
     updatedAt: validateUpdatedAt({
       value: input.updatedAt,
     }),
@@ -209,7 +222,7 @@ function createPositionRecord({ id, scope, market, summary, existing, page } = {
     summary,
     lastOrderId: chooseMaximumCursor({
       current: existing?.lastOrderId,
-      incoming: page.orderId,
+      incoming: page.lastOrderId,
     }),
     lastTradeId: chooseMaximumCursor({
       current: existing?.lastTradeId,
@@ -382,9 +395,6 @@ async function beginRebuild({ database, input } = {}) {
     collection: REBUILD_COLLECTION,
     id,
   })
-  if (existing) {
-    return existing
-  }
   const record = {
     id,
     ...scope,
@@ -405,6 +415,19 @@ async function beginRebuild({ database, input } = {}) {
     updatedAt: validateUpdatedAt({
       value: input.updatedAt,
     }),
+  }
+  if (existing) {
+    const changes = { ...record }
+    delete changes.id
+    const reset = await database.update({
+      collection: REBUILD_COLLECTION,
+      id,
+      changes,
+    })
+    if (!reset) {
+      throw new Error("Ledger position rebuild staging record could not be reset")
+    }
+    return reset
   }
   try {
     return await database.create({
@@ -453,6 +476,30 @@ async function completeRebuild({ database, input } = {}) {
       collection: REBUILD_COLLECTION,
       id,
     })
+    const activeId = createPositionId({
+      scope,
+      marketId: stage.marketId ?? input.marketId,
+    })
+    const active = stage.marketId
+      ? await database.readOne({
+        collection: POSITION_COLLECTION,
+        id: activeId,
+      })
+      : null
+    if (active) {
+      await database.update({
+        collection: POSITION_COLLECTION,
+        id: activeId,
+        changes: {
+          coverage: normalizeCoverage({
+            coverage: input.coverage,
+          }),
+          updatedAt: validateUpdatedAt({
+            value: input.updatedAt,
+          }),
+        },
+      })
+    }
     return {
       promoted: false,
       reason: "no_reconciled_fills",
