@@ -340,17 +340,30 @@ test("reports non-Conservative-only market scope without blocking its existing s
 
 test("summarizes existing market stream evidence in one Harvester-owned health check", () => {
   const report = createHarvesterReadinessReport(createInputs())
-  const health = report.markets[0].checks.find(({ id }) => id === "market.data-health")
+  const [market] = report.markets
+  const health = market.checks.find(({ id }) => id === "market.data-health")
 
   assert.equal(health.status, "PASS", "Fresh accepted price, required book and enabled volatility evidence must produce healthy market-data diagnostics.")
   assert.equal(health.blocksTrading, false, "The aggregate health check must remain a read-only summary rather than a second trading admission gate.")
   assert.deepEqual(
     health.observed.streams,
     {
-      route: { status: "PASS", code: "MARKET_DATA_ROUTE_VERIFIED" },
-      price: { status: "PASS", code: "MARKET_PRICE_READY" },
-      book: { status: "PASS", code: "MARKET_BOOK_READY" },
-      volatility: { status: "PASS", code: "VOLATILITY_PROTECTION_READY" },
+      route: {
+        status: "PASS",
+        code: "MARKET_DATA_ROUTE_VERIFIED",
+      },
+      price: {
+        status: "PASS",
+        code: "MARKET_PRICE_READY",
+      },
+      book: {
+        status: "PASS",
+        code: "MARKET_BOOK_READY",
+      },
+      volatility: {
+        status: "PASS",
+        code: "VOLATILITY_PROTECTION_READY",
+      },
     },
     "The health summary must expose the existing authoritative per-stream checks without inventing broker capabilities.",
   )
@@ -361,7 +374,7 @@ test("reports a blocked stream when existing market-price evidence is stale with
   inputs.markets[0].priceFresh = false
   inputs.readinessInputs.markets.BTCUSDT.price.fresh = false
   const report = createHarvesterReadinessReport(inputs)
-  const market = report.markets[0]
+  const [market] = report.markets
   const health = market.checks.find(({ id }) => id === "market.data-health")
 
   assert.equal(health.status, "BLOCKED", "A stale accepted market price must be visible in the aggregate market-data health check.")
