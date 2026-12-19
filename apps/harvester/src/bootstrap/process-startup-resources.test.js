@@ -42,7 +42,7 @@ nodeTest("keeps optional order-history persistence failure non-blocking and diag
       tradingMode: "testnet",
     },
     env: {
-      HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "true",
+      HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
     },
     logger: {
       error: (entry) => logged.push(entry),
@@ -137,13 +137,13 @@ required: false },
 nodeTest("keeps SQLite closed when its component is OFF even if a stale environment override says true", async () => {
   let prepared = false
   const env = {
-    HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "true",
+    HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
   }
   const persistenceComposition = createHarvesterPersistenceComposition({
     env,
     components: {
-      tradingHistorySQLite: { enabled: false },
-      ledgerMongoDB: { enabled: true },
+      localTradingHistory: { enabled: false },
+      ledger: { enabled: true },
     },
   })
   const result = await prepareOrderHistoryPersistenceResources({
