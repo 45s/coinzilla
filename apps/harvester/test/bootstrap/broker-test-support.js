@@ -1,7 +1,7 @@
-import { Asset, Balance, CanonicalOrder, Fill, Market, Money, Order, Quantity, TradingRules } from "@coinzilla/entities"
+import { Asset, Balance, CanonicalOrder, Fill, Market, MarketStreamHealth, Money, Order, Quantity, TradingRules } from "@coinzilla/entities"
 import { multiplyDecimal } from "@coinzilla/utils"
 
-export { Asset, Balance, CanonicalOrder, Fill, Market, Money, Order, Quantity, TradingRules, multiplyDecimal }
+export { Asset, Balance, CanonicalOrder, Fill, Market, MarketStreamHealth, Money, Order, Quantity, TradingRules, multiplyDecimal }
 
 export function createMarketTradingRules({ market, baseAsset, quoteAsset }) {
   const constraints = [
@@ -214,8 +214,14 @@ export function createBrokerCandlePorts() {
 
 export function createBrokerPriceStreamPorts({ calls, state, subscribeResult, subscribeResultBySymbol }) {
   return {
-    subscribeForPrices: async ({ symbol, onPrice }) => {
+    subscribeForPrices: async ({ symbol, onPrice, onHealth }) => {
       calls.push(`subscribe:${  symbol}`)
+      onHealth?.(new MarketStreamHealth({
+        symbol,
+        status: "OBSERVING",
+        observedAt: 0,
+        recoveryAttempts: 0,
+      }))
       state.subscriptions.set(symbol, onPrice)
       return subscribeResultBySymbol[symbol] ?? subscribeResult ?? {
         ok: true,
