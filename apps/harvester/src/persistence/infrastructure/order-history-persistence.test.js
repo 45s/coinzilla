@@ -9,6 +9,28 @@ import { closeHarvesterPersistence } from "./close-harvester-persistence.js"
 import { prepareOrderHistoryPersistence } from "./prepare-order-history-persistence.js"
 import { createOrderHistoryEventData } from "../../../test-support/order-history-fixtures.js"
 
+test("does not open SQLite or attach an order-history observer when history persistence is disabled by default", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-order-history-disabled-"))
+  const eventBus = new EventBus()
+  t.after(async () => {
+    await eventBus.close()
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  })
+
+  const persistence = await prepareOrderHistoryPersistence({
+    tradingMode: "testnet",
+    env: { HARVESTER_DATABASE_DIRECTORY: directory },
+    eventBus,
+    logger: { error() {} },
+  })
+
+  assert.equal(persistence, null, "The default disabled SQLite profile must return before constructing a database or observer.")
+  assert.deepEqual(await (await import("node:fs/promises")).readdir(directory), [], "Disabled SQLite history must not create a database file or migration artifacts.")
+})
+
 test("connects SQLite, stores filled orders, and omits the temporary process-ID record", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-order-history-persistence-"))
   const eventBus = new EventBus()
@@ -16,6 +38,7 @@ test("connects SQLite, stores filled orders, and omits the temporary process-ID 
     tradingMode: "testnet",
     env: {
       HARVESTER_DATABASE_DIRECTORY: directory,
+      HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
     },
     eventBus,
     logger: {
@@ -69,6 +92,7 @@ async function createEnvironmentPersistencePair({ directory, t } = {}) {
   const options = {
     env: {
       HARVESTER_DATABASE_DIRECTORY: directory,
+      HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
     },
     logger: {
       error() {},
@@ -164,6 +188,7 @@ test("treats invalid optional persistence configuration as non-fatal", async () 
     tradingMode: "testnet",
     env: {
       HARVESTER_DATABASE_DIRECTORY: "relative/database/path",
+      HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
     },
     eventBus,
     logger: {

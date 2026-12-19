@@ -7,7 +7,7 @@ import path, { isAbsolute as pathIsAbsolute } from "node:path"
 import { EventBus } from "@coinzilla/event-bus"
 import { HARVESTER_EVENT_NAMES } from "./application/events/event-names.js"
 import { appConfig as defaultAppConfig } from "../config/index.js"
-import { main as startMain } from "./index.js"
+import { main as startMain, runDirectExecution } from "./index.js"
 import { describeProcessError } from "./infrastructure/logging/describe-process-error.js"
 import { prepareOptionalJournal } from "./infrastructure/journal/prepare-optional-journal.js"
 import { UnvalidatedMarketExchangeConstraintsError } from "./domain/market/errors/unvalidated-market-exchange-constraints-error.js"
@@ -86,6 +86,105 @@ const confirmedRuntimeStopResult = () => ({
 
 const runMain = (options = {}) => main(options)
 
+test("continues custom-adapter startup when optional history diagnostics cannot be logged", async () => {
+  let startCalls = 0
+  await runMain({
+    start: async () => {
+      startCalls += 1
+      return {
+        connected: true,
+        tradingEnabled: false,
+        strategyMode: "conservative",
+        subscriptions: [],
+      }
+    },
+    logger: {
+      warn(message) {
+        if (message?.message?.includes("Filled-order history")) {
+          throw new Error("optional warning logger unavailable")
+        }
+      },
+      setContext() {},
+      info() {},
+      system() {},
+      error() {},
+    },
+  })
+
+  assert.equal(startCalls, 1, "Optional history diagnostics must not block a custom runtime adapter.")
+})
+
+test("runs direct execution with injectable logging and command-interface lifecycle", async () => {
+  const calls = []
+  const errorBuffer = {}
+  const logging = {
+    errorBuffer,
+    close: async () => calls.push("logging.close"),
+  }
+  const commandInterface = {
+    close: () => calls.push("commandInterface.close"),
+  }
+  let mainInput
+
+  await runDirectExecution({
+    logger: {
+      setContext: (context) => calls.push(["logger.setContext", context]),
+    },
+    configureLogging: async ({ processIdentity }) => {
+      calls.push(["configureLogging", processIdentity])
+      return logging
+    },
+    createCommandInterface: ({ logger }) => {
+      assert.equal(typeof logger.setContext, "function")
+      calls.push("createCommandInterface")
+      return commandInterface
+    },
+    runMain: async (input) => {
+      mainInput = input
+      calls.push("main")
+      await input.closeLogger()
+    },
+  })
+
+  assert.equal(mainInput.errorBuffer, errorBuffer)
+  assert.equal(typeof mainInput.processIdentity.runtimeSessionId, "string")
+  assert.deepEqual(calls.map((call) => Array.isArray(call) ? call[0] : call), [
+    "configureLogging",
+    "logger.setContext",
+    "createCommandInterface",
+    "main",
+    "commandInterface.close",
+    "logging.close",
+  ])
+})
+
+test("closes configured logging when direct command-interface construction fails", async () => {
+  let loggingClosed = false
+  let mainCalled = false
+
+  await assert.rejects(
+    runDirectExecution({
+      logger: { setContext() {} },
+      configureLogging: async () => ({
+        errorBuffer: {},
+        close: async () => {
+          loggingClosed = true
+        },
+      }),
+      createCommandInterface: () => {
+        throw new Error("command interface construction failed")
+      },
+      runMain: async () => {
+        mainCalled = true
+      },
+    }),
+    /command interface construction failed/,
+  )
+
+  assert.equal(loggingClosed, true, "Logging resources must close when command-interface construction fails.")
+  assert.equal(mainCalled, false, "Startup must not begin without a command interface.")
+})
+
 const createTestAppConfig = ({ operatorControlEnabled = false, allowedUserIds = [] } = {}) => {
   const config = structuredClone(defaultAppConfig)
   config.operatorControl.telegram = {
@@ -154,8 +253,11 @@ test("constructs and injects durable operational state for enabled LPR while CG 
   let storeCreated = false
   let startupInput
   const configuredApp = createTestAppConfig()
-  configuredApp.components.recovery.enabled = true
-  configuredApp.strategies[StrategyId.COIN_GRABBER].settings.recovery.enabled = false
+  configuredApp.components = {
+    ...configuredApp.components,
+    recoveryOperationStore: { enabled: false },
+  }
+  configuredApp.strategies[StrategyId.COIN_GRABBER].settings.processRecovery.enabled = false
   await runMain({
     loadConfig: async () => configuredApp,
     createOperationalStateStore: () => {
@@ -246,10 +348,20 @@ test("uses the injected logger after Binance TESTNET startup", async () => {
       logger,
     })
 
-    assert.deepEqual(calls, [{
-      level: "system",
-      message: "Connected; subscribed to 1 enabled market(s). Conservative TESTNET trading is enabled; waiting for validated market prices and user-data readiness.",
-    }])
+    assert.deepEqual(calls, [
+      {
+        level: "info",
+        message: {
+          message: "Trading-history persistence is disabled by configuration.",
+          persistenceProfile: "tradingHistory",
+          persistenceProvider: "sqlite",
+        },
+      },
+      {
+        level: "system",
+        message: "Connected; subscribed to 1 enabled market(s). Conservative TESTNET trading is enabled; waiting for validated market prices and user-data readiness.",
+      },
+    ])
     assert.equal(process.exitCode, 0)
   } finally {
     process.exitCode = previousExitCode
@@ -373,6 +485,11 @@ test("reports LIVE trading mode independently of NODE_ENV", async () => {
       error() {} },
   })
   assert.deepEqual(messages, [
+    {
+      message: "Trading-history persistence is disabled by configuration.",
+      persistenceProfile: "tradingHistory",
+      persistenceProvider: "sqlite",
+    },
     "Connected; subscribed to 1 enabled market(s). Conservative LIVE trading is enabled; waiting for validated market prices and user-data readiness.",
   ])
 })
@@ -2713,10 +2830,9 @@ test("does not initialize the optional trading-history API when its pre-launch c
   )
 })
 
-test("does not construct recovery storage when process recovery and LPR are both disabled", async () => {
+test("does not construct the Operational State Store when CG process recovery and LPR are disabled", async () => {
   const configuredApp = createTestAppConfig()
-  configuredApp.components.recovery = { enabled: false }
-  configuredApp.components.recovery.enabled = false
+  configuredApp.components = { recoveryOperationStore: { enabled: false } }
   configuredApp.strategies[StrategyId.LEGACY_POSITION_REDUCER].enabled = false
   let storeFactoryCalls = 0
   let startupInput

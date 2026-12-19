@@ -16,7 +16,7 @@ const config = ({
   recoverySellerPairEnabled = recoverySeller,
 } = {}) => ({
   strategies: {
-    [StrategyId.COIN_GRABBER]: { settings: { recovery: { enabled: recovery } } },
+    [StrategyId.COIN_GRABBER]: { settings: { processRecovery: { enabled: recovery } } },
     [StrategyId.RECOVERY_SELLER]: {
       enabled: recoverySeller,
       pairs: {
@@ -130,6 +130,25 @@ test("constructs only one store when both CG restart recovery and RS are enabled
   assert.equal(calls, 1, "the process must construct the shared store exactly once")
 })
 
+test("keeps Operational State Store selection independent of local history and Ledger components", async () => {
+  const expected = store()
+  let calls = 0
+  const actual = await prepareProcessOperationalStateStore({
+    appConfig: {
+      ...config({ recovery: true }),
+      components: {
+        recoveryOperationStore: { enabled: true },
+        localTradingHistory: { enabled: false },
+        ledger: { enabled: true },
+      },
+    },
+    runtimeSessionId: "recovery-store-independent-components",
+    createOperationalStateStore: () => { calls += 1; return expected },
+  })
+  assert.strictEqual(actual, expected, "The recovery Operation Store must remain available when local trading history is disabled.")
+  assert.equal(calls, 1, "Independent history and Ledger selections must not suppress store construction.")
+})
+
 test("does not prepare the store for globally disabled RS or RS without enabled markets", async () => {
   let calls = 0
   const createOperationalStateStore = () => { calls += 1; return store() }
@@ -155,7 +174,7 @@ test("prepares the LPR safety store when process-restart recovery is disabled", 
   const actual = await prepareProcessOperationalStateStore({
     appConfig: {
       ...config({ recoverySeller: true }),
-      components: { recovery: { enabled: false } },
+      components: { recoveryOperationStore: { enabled: false } },
     },
     env: {},
     runtimeSessionId: "process-recovery-disabled-lpr-enabled",
@@ -170,12 +189,30 @@ test("prepares the LPR safety store when process-restart recovery is disabled", 
   assert.equal(calls, 1, "The LPR-owned durable safety requirement must construct the store exactly once.")
 })
 
-test("does not create the Operational State Store when restart recovery and LPR are both disabled", async () => {
+test("the recovery Operation Store component gates only the CG process-restart store dependency", async () => {
+  let calls = 0
+  const result = await prepareProcessOperationalStateStore({
+    appConfig: {
+      ...config({ recovery: true }),
+      components: { recoveryOperationStore: { enabled: false } },
+    },
+    runtimeSessionId: "process-recovery-store-disabled",
+    createOperationalStateStore: () => {
+      calls += 1
+      return store()
+    },
+  })
+
+  assert.equal(result, undefined, "Disabling the ADR-0001 component must prevent it from being prepared for CG process-restart recovery.")
+  assert.equal(calls, 0, "The store component switch must gate only this store dependency.")
+})
+
+test("does not create the Operational State Store when its component is OFF for CG restart recovery and LPR is disabled", async () => {
   let calls = 0
   const actual = await prepareProcessOperationalStateStore({
     appConfig: {
       ...config({ recoverySeller: false }),
-      components: { recovery: { enabled: false } },
+      components: { recoveryOperationStore: { enabled: false } },
     },
     runtimeSessionId: "no-recovery-dependencies",
     createOperationalStateStore: () => { calls += 1; return store() },
@@ -550,14 +587,14 @@ test("fails closed without verification when an existing partial ledger cannot b
 test("skips operational-state access when process recovery and RS are disabled", async () => {
   let calls = 0
   const appConfig = config({ recoverySeller: false })
-  appConfig.components = { recovery: { enabled: false } }
+  appConfig.components = { recoveryOperationStore: { enabled: false } }
 
   const result = await prepareProcessOperationalStateStore({
     appConfig,
     runtimeSessionId: "session",
     createOperationalStateStore: () => {
       calls += 1
-      throw new Error("Recovery storage must not be constructed while the master switch is off.")
+      throw new Error("Recovery storage must not be constructed while the recovery Operation Store component is off.")
     },
   })
 

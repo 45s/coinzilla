@@ -350,6 +350,7 @@ async function acquireProcessStartupResources({ options, resources, processStart
   resources.persistenceComposition = createHarvesterPersistenceComposition({
     env,
     operationalStateRequired,
+    components: resources.appConfig.components,
   })
   resources.persistenceConfig = resources.persistenceComposition.profiles
   await resolveConfiguredProviderResources({

@@ -25,7 +25,7 @@ function createRecoveryEnabledConfig() {
         ...appConfig.strategies.CG_coinGrabber,
         settings: {
           ...appConfig.strategies.CG_coinGrabber.settings,
-          recovery: {
+          processRecovery: {
             enabled: true,
           },
         },

@@ -20,7 +20,7 @@ function createHistoryPersistence() {
   }
 }
 
-function createHistoryFixture({ recoveryEnabled = true, providerType = "binance", persistence = createHistoryPersistence() } = {}) {
+function createHistoryFixture({ recoveryOperationStoreEnabled = true, providerType = "binance", persistence = createHistoryPersistence() } = {}) {
   const logs = {
     info: [],
     warn: [],
@@ -37,8 +37,13 @@ function createHistoryFixture({ recoveryEnabled = true, providerType = "binance"
     startup: {
       appConfig: {
         components: {
-          recovery: {
-            enabled: recoveryEnabled,
+          recoveryOperationStore: { enabled: recoveryOperationStoreEnabled },
+        },
+        strategies: {
+          CG_coinGrabber: {
+            settings: {
+              processRecovery: { enabled: false },
+            },
           },
         },
       },
@@ -63,9 +68,9 @@ function createHistoryFixture({ recoveryEnabled = true, providerType = "binance"
   }
 }
 
-test("skips history synchronization when recovery is disabled", async () => {
+test("does not let recovery switches suppress startup exchange-history synchronization", async () => {
   let calls = 0
-  const fixture = createHistoryFixture({ recoveryEnabled: false })
+  const fixture = createHistoryFixture({ recoveryOperationStoreEnabled: false })
   const synchronize = createStartupExchangeHistorySynchronizer({
     synchronizeAccountHistory: async () => {
       calls += 1
@@ -78,12 +83,7 @@ test("skips history synchronization when recovery is disabled", async () => {
 
   await synchronize(fixture)
 
-  assert.equal(calls, 0, "Disabled recovery must not invoke exchange history synchronization")
-  assert.equal(
-    fixture.logs.info[0].reason,
-    "RECOVERY_COMPONENT_DISABLED",
-    "The disabled-recovery path must log its stable skip reason",
-  )
+  assert.equal(calls, 1, "Startup history synchronization must remain independent of the Operational State Store and process-restart strategy switches.")
 })
 
 test("skips history synchronization for non-Binance providers", async () => {

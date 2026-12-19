@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
+import { createHarvesterPersistenceComposition } from "../persistence/infrastructure/architecture/persistence-composition.js"
 import {
   acquireEnvironmentProcessLocks,
   ensureProcessJournalReady,
@@ -40,7 +41,9 @@ nodeTest("keeps optional order-history persistence failure non-blocking and diag
     runtimeConfig: {
       tradingMode: "testnet",
     },
-    env: {},
+    env: {
+      HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
+    },
     logger: {
       error: (entry) => logged.push(entry),
     },
@@ -130,3 +133,37 @@ required: false },
   assert.equal(result.code, "HARVESTER_TRADING_HISTORY_DISABLED")
   assert.equal(prepared, false)
 })
+
+nodeTest("keeps SQLite closed when its component is OFF even if a stale environment override says true", async () => {
+  let prepared = false
+  const env = {
+    HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
+  }
+  const persistenceComposition = createHarvesterPersistenceComposition({
+    env,
+    components: {
+      localTradingHistory: { enabled: false },
+      ledger: { enabled: true },
+    },
+  })
+  const result = await prepareOrderHistoryPersistenceResources({
+    runtimeConfig: { tradingMode: "testnet" },
+    env,
+    logger: {},
+    eventBus: {},
+    prepareOrderHistoryPersistence: async () => {
+      prepared = true
+      return {}
+    },
+    processIdentity: { runtimeSessionId: "session-sqlite-disabled" },
+    errorBuffer: [],
+    persistenceComposition,
+  })
+
+  assert.equal(persistenceComposition.profiles.tradingHistory.enabled, false, "The explicit component OFF must override a stale environment ON.")
+  assert.equal(result.state, "disabled", "The startup resource must expose a disabled profile, not an initialization failure.")
+  assert.equal(result.code, "HARVESTER_TRADING_HISTORY_DISABLED")
+  assert.equal(prepared, false, "The SQLite preparation adapter must never be invoked while the component is OFF.")
+  assert.equal(persistenceComposition.profiles.ledger.enabled, true, "The independent MongoDB Ledger component must remain enabled.")
+})
+

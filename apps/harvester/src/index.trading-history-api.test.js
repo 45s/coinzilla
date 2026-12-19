@@ -35,6 +35,10 @@ function createDisabledJournalService() {
 
 function createTradingHistoryTestConfig() {
   return {
+    components: {
+      localTradingHistory: { enabled: true },
+      ledger: { enabled: true },
+    },
     strategies: {
       CG_coinGrabber: {
         pairs: {
@@ -57,7 +61,7 @@ async function startDefaultTradingHistoryApi({
   operator,
 } = {}) {
   assert.deepEqual(operator, { facade: "shared-harvester-operator" }, "The local API must receive the same operator facade exposed by the running Harvester runtime.")
-  assert.equal(suppliedDatabase, database, "The API must reuse Harvester's existing relational database connection.")
+  assert.equal(suppliedDatabase ?? null, database ?? null, "The API must reuse Harvester's existing relational database connection when one is available.")
   assert.equal(environment, "testnet", "The API environment must come from Harvester's selected runtime configuration.")
   assert.equal(typeof eventBus?.subscribe, "function", "The WebSocket adapter must share Harvester's existing EventBus.")
   calls.push("api-start")
@@ -70,7 +74,7 @@ async function startDefaultTradingHistoryApi({
   }
 }
 
-function createMainOptions({ database, calls, handlers, startTradingHistoryApi } = {}) {
+function createMainOptions({ database, calls, handlers, startTradingHistoryApi, loadConfig = async () => createTradingHistoryTestConfig() } = {}) {
   return {
     env: {
       TRADING_MODE: "testnet",
@@ -81,7 +85,7 @@ function createMainOptions({ database, calls, handlers, startTradingHistoryApi }
       NODE_ENV: "test",
       HARVESTER_API_TOKEN: API_TOKEN,
     },
-    loadConfig: async () => createTradingHistoryTestConfig(),
+    loadConfig,
     createEventBus: () => new EventBus(),
     createJournalService: createDisabledJournalService,
     ...NOOP_SHUTDOWN_PROCESS_HOLD_OPTIONS,
@@ -266,13 +270,21 @@ test("keeps Harvester trading startup successful when the optional API cannot bi
   assert.ok(calls.includes("database"), "Normal persistence cleanup must continue after optional API startup failure.")
 })
 
-test("starts runtime monitoring when relational trading-history persistence is unavailable", async () => {
+test("starts runtime monitoring when SQLite history is disabled", async () => {
   const calls = []
   const handlers = {}
   const result = await main(createMainOptions({
     database: null,
     calls,
     handlers,
+    loadConfig: async () => ({
+      ...createTradingHistoryTestConfig(),
+      components: {
+        tradingHistoryApi: { enabled: true },
+        localTradingHistory: { enabled: false },
+        ledger: { enabled: true },
+      },
+    }),
   }))
 
   assert.ok(result?.runtime, "Relational history unavailability must not prevent Harvester runtime startup.")

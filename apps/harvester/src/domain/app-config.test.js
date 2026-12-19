@@ -116,20 +116,29 @@ test("registers GC-aggressive as disabled and rejects early runtime enablement",
 
 test("accepts disabled process-restart recovery and rejects enabling the unfinished feature", () => {
   const config = createAppConfig()
-  config.strategies.CG_coinGrabber.settings.recovery = { enabled: false }
+  config.strategies.CG_coinGrabber.settings.processRecovery = { enabled: false }
   assert.equal(validateAppConfig(config), config)
 
-  config.strategies.CG_coinGrabber.settings.recovery.enabled = true
+  config.strategies.CG_coinGrabber.settings.processRecovery.enabled = true
   assert.throws(
     () => validateAppConfig(config),
     (error) => error instanceof ConfigValidationError &&
-      error.path === "strategies.CG_coinGrabber.settings.recovery.enabled",
+      error.path === "strategies.CG_coinGrabber.settings.processRecovery.enabled",
     "Process-restart recovery must remain disabled until its complete readiness and crash/restart gates are accepted.",
+  )
+
+  const legacyConfig = createAppConfig()
+  legacyConfig.strategies.CG_coinGrabber.settings.recovery = { enabled: false }
+  assert.throws(
+    () => validateAppConfig(legacyConfig),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === "strategies.CG_coinGrabber.settings.recovery",
+    "The ambiguous legacy strategy recovery setting must not be silently ignored.",
   )
 })
 
 test("composes raw CG strategy settings and resolves precision from the shared token registry", async () => {
-  assert.equal(appConfig.strategies.CG_coinGrabber.settings.recovery.enabled, false)
+  assert.equal(appConfig.strategies.CG_coinGrabber.settings.processRecovery.enabled, false)
   for (const pair of Object.values(appConfig.strategies.CG_coinGrabber.pairs)) {
     assert.equal(Object.hasOwn(pair, "pricePrecision"), false, "Operator strategy config must not duplicate exchange-derived price precision.")
     assert.equal(Object.hasOwn(pair, "quantityPrecision"), false, "Operator strategy config must not duplicate exchange-derived quantity precision.")
@@ -510,18 +519,18 @@ test("validates the pre-launch trading-history API component selection", () => {
   )
 })
 
-test("validates the master recovery component selection", () => {
+test("validates the explicit recovery Operation Store component selection", () => {
   const config = createAppConfig()
-  config.components = { recovery: { enabled: false } }
-  assert.equal(validateAppConfig(config), config, "The master recovery component must accept an explicit disabled setting.")
+  config.components = { recoveryOperationStore: { enabled: false } }
+  assert.equal(validateAppConfig(config), config, "The process-recovery workflows must accept an explicit disabled setting.")
 
-  config.components.recovery.enabled = "false"
+  config.components.recoveryOperationStore.enabled = "false"
   assert.throws(
     () => validateAppConfig(config),
     (error) => error instanceof ConfigValidationError &&
-      error.path === "components.recovery.enabled" &&
+      error.path === "components.recoveryOperationStore.enabled" &&
       error.expected === "a boolean",
-    "The master recovery component must reject string booleans.",
+    "The recovery Operation Store component must reject string booleans.",
   )
 })
 
@@ -545,5 +554,38 @@ test("registers and validates the canonical Legacy Position Reducer configuratio
     validateAppConfig(effectiveConfig),
     effectiveConfig,
     "Canonical LPR configuration must pass the same strict application validation.",
+  )
+})
+
+
+test("validates explicit persistence component names independently", () => {
+  assert.equal(appConfig.components.recoveryOperationStore.enabled, false, "The Operational State Store component must remain independently disabled by default.")
+  assert.equal(appConfig.components.localTradingHistory.enabled, false, "SQLite trading history must be paused by default.")
+  assert.equal(appConfig.components.ledger.enabled, true, "MongoDB Ledger must remain independently enabled by default.")
+
+  const config = createAppConfig()
+  config.components = {
+    recoveryOperationStore: { enabled: false },
+    localTradingHistory: { enabled: false },
+    ledger: { enabled: true },
+  }
+  assert.equal(validateAppConfig(config), config, "The recovery Operation Store, local trading history, and Ledger components must validate independently.")
+
+  config.components.localTradingHistory.enabled = "false"
+  assert.throws(
+    () => validateAppConfig(config),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === "components.localTradingHistory.enabled" &&
+      error.expected === "a boolean",
+    "SQLite persistence component selection must reject string booleans.",
+  )
+
+  config.components = { recovery: { enabled: false } }
+  assert.throws(
+    () => validateAppConfig(config),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === "components.recovery" &&
+      error.expected === "a supported component",
+    "The ambiguous legacy recovery component name must not remain accepted.",
   )
 })

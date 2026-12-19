@@ -89,14 +89,6 @@ function logHistorySyncSuccess({ startup, identity, result } = {}) {
 
 export function createStartupExchangeHistorySynchronizer({ synchronizeAccountHistory }) {
   return async function synchronizeStartupExchangeHistory({ startup, portfolio, resources } = {}) {
-    if (startup.appConfig.components?.recovery?.enabled === false) {
-      startup.logger.info?.({
-        message: "Startup exchange history synchronization skipped because the recovery component is disabled",
-        component: "synchronize-account-history",
-        reason: "RECOVERY_COMPONENT_DISABLED",
-      })
-      return
-    }
     const identity = startup.providerIdentity ?? portfolio.accountRuntime.identity
     const persistence = startup.orderHistoryPersistence
     if (!shouldSynchronizeStartupHistory({

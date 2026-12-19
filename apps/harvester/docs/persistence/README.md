@@ -28,13 +28,13 @@ Merged [PR #1650](https://github.com/45s/coinzilla/pull/1650) adds the versioned
 
 ## MongoDB-only Ledger execution history
 
-The separate [Ledger persistence contract](./ledger.md) documents the optional MongoDB collections, account/environment identity, immutable execution facts, idempotent broker-history import, fee-aware weighted-average accounting, and operational failure behavior. MongoDB is the only active Ledger runtime provider; configure it with `HARVESTER_LEDGER_MONGODB_URI` and the default database `coinzilla_ledger`. The `@coinzilla/db` package remains provider-neutral for generic persistence, and SQLite remains the relational trading-history provider. Legacy Ledger SQLite stores are supported only by the offline migration/archival utility; the active Ledger runtime rejects SQLite before opening a provider and never falls back to `harvester.db`.
+The separate [Ledger persistence contract](./ledger.md) documents the optional MongoDB collections, account/environment identity, immutable execution facts, idempotent broker-history import, fee-aware weighted-average accounting, and operational failure behavior. MongoDB is the only active Ledger runtime provider; configure it with `HARVESTER_LEDGER_MONGODB_URI` and the default database `coinzilla_ledger`. The `@coinzilla/db` package remains provider-neutral for generic persistence. SQLite remains the supported relational trading-history provider, but runtime use is disabled by default through `components.localTradingHistory.enabled: false`. Legacy Ledger SQLite stores are supported only by the offline migration/archival utility; the active Ledger runtime rejects SQLite before opening a provider and never falls back to `harvester.db`.
 
 Ledger persistence is optional to trading startup. If MongoDB is not configured or unavailable, Ledger endpoints return HTTP 503 and do not present an empty result as a successful import. The Ledger import is a read-only history scan and does not submit or cancel orders. The independent storage-health endpoint verifies CRUD against a disposable record in `ledger_health_probes`, removes that record, then checks business-collection presence; failures include structured, redacted Harvester logs and never expose raw driver details to the Dashboard. Synchronization outcomes, unexpected broker-history exceptions, failure-status persistence errors, accounting projection failures and valuation failures also emit structured diagnostics. Ledger accounting range failures include the exact execution identity and relevant exact-decimal facts. API and order-history persistence failures include safe database operation/collection context when available, without logging raw provider messages, connection strings or database paths. The health probe does not write to Ledger business collections or alter trading readiness. Offline migration/backup procedures are documented in the [persistence architecture guide](./architecture.md#7-offline-ledger-data-migration).
 
 ## Relational history startup failure diagnostics — issue #1854
 
-Harvester prepares the legacy order-history store and the relational `orders`/`fills` projection during startup. If relational migration/setup fails, the current compatibility behavior retains legacy order history but leaves `relationalDatabase` unavailable. In that degraded state, exchange-history synchronization and the local trading-history API are skipped; this is not a successful relational-history startup and must not be mistaken for an empty history result.
+When `components.localTradingHistory.enabled` is explicitly true and its environment override is not `false`, Harvester prepares the legacy order-history store and relational `orders`/`fills` projection during startup. With the default disabled setting, Harvester does not open SQLite, run migrations, subscribe persistence observers, or write history; existing database files remain untouched. If relational migration/setup fails, the current compatibility behavior retains legacy order history but leaves `relationalDatabase` unavailable. In that degraded state, exchange-history synchronization and the local trading-history API are skipped; this is not a successful relational-history startup and must not be mistaken for an empty history result.
 
 The relational preparation failure is logged once at its owning fallback boundary. The diagnostic includes the original error object (so the logger can retain its cause/stack), concrete error message, stable error code/name, and the typed error's safe scalar context/stage when present. A SQLite migration error may identify a failed constraint or migration operation. Do not copy secrets, raw environment dumps, database contents, or private account data into an issue.
 
@@ -212,30 +212,32 @@ The flow below is illustrative; source code and the contracts above remain autho
 
 ```mermaid
 flowchart TD
-  A[Harvester startup] --> B[Open generic SQLite provider]
-  B --> C[Keep legacy harvester_orders observer]
-  C --> D[Open public SQLite database API]
-  D --> E{Migration v1 applied?}
-  E -- No --> F{Legacy orders exist?}
-  F -- Yes --> G[Create and verify backup]
-  F -- No --> H[Run versioned migration]
-  G --> H
-  E -- Yes --> I[Skip migration]
-  H --> J[Copy legacy orders transactionally]
-  I --> K[Start relational order observer]
-  J --> K
-  K --> L[Start bounded applied-fill observer]
-  L --> M[Runtime events]
-  M --> N[Order event: dual-write legacy and relational orders]
-  M --> O[Accounting applies canonical Fill]
-  O --> P[execution.fill_applied event]
-  P --> Q[Bounded asynchronous fill queue]
-  Q --> R[Validate and deduplicate execution]
-  R --> S[Write fills and commission details]
-  S --> T[History available for later analysis]
-  G -. backup failure .-> U[Log relational failure; keep legacy observer]
-  H -. conflict or migration failure .-> U
-  Q -. overflow or write failure .-> V[Log history gap; do not block trading]
+  A[Harvester startup] --> B{localTradingHistory enabled?}
+  B -- No --> Z[Report disabled; do not open SQLite]
+  B -- Yes --> C[Open generic SQLite provider]
+  C --> D[Keep legacy harvester_orders observer]
+  D --> E[Open public SQLite database API]
+  E --> F{Migration v1 applied?}
+  F -- No --> G{Legacy orders exist?}
+  G -- Yes --> H[Create and verify backup]
+  G -- No --> I[Run versioned migration]
+  H --> I
+  F -- Yes --> J[Skip migration]
+  I --> K[Copy legacy orders transactionally]
+  J --> L[Start relational order observer]
+  K --> L
+  L --> M[Start bounded applied-fill observer]
+  M --> N[Runtime events]
+  N --> O[Order event: dual-write legacy and relational orders]
+  N --> P[Accounting applies canonical Fill]
+  P --> Q[execution.fill_applied event]
+  Q --> R[Bounded asynchronous fill queue]
+  R --> S[Validate and deduplicate execution]
+  S --> T[Write fills and commission details]
+  T --> U[History available for later analysis]
+  H -. backup failure .-> V[Log relational failure; keep legacy observer]
+  I -. conflict or migration failure .-> V
+  R -. overflow or write failure .-> W[Log history gap; do not block trading]
 ```
 
 ## 8. Routine operational backups and restore verification
@@ -250,6 +252,6 @@ The maintenance CLI is outside Harvester startup and trading paths. It never cre
 
 ## Trading-history query service
 
-The versioned [Trading-history API v1](../api/trading-history-api.md) exposes the existing `orders`, `fills`, and `fill_commissions` tables through Harvester-owned application queries. It adds no schema or migration. Harvester starts the optional HTTP listener as part of its existing process lifecycle and composes the query repository over the already-open relational database connection selected by `TRADING_MODE`. It does not open a second SQLite connection; Harvester closes the listener before closing persistence.
+The versioned [Trading-history API v1](../api/trading-history-api.md) exposes the existing `orders`, `fills`, and `fill_commissions` tables through Harvester-owned application queries. It adds no schema or migration. Harvester starts the optional HTTP listener as part of its existing process lifecycle. When SQLite history is enabled, it composes the query repository over the already-open relational database connection selected by `TRADING_MODE` and does not open a second connection. When SQLite history is disabled (the default), history endpoints report unavailable instead of opening a database or returning fabricated empty results. Harvester closes the listener before closing any enabled persistence resources.
 
 The API does not change the best-effort persistence observers, trading lifecycle, order ownership, or database authority. Metadata counts describe the selected local database only; they do not establish exchange-history completeness. The API contract documents its versioned routes, exact-value semantics, authentication, and deployment boundary.

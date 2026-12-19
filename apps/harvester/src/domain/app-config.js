@@ -53,7 +53,7 @@ function validateComponentConfig(config) {
     path,
   })
   for (const [componentName, componentConfig] of Object.entries(config.components)) {
-    if (!["tradingHistoryApi", "recovery"].includes(componentName)) {
+    if (!["tradingHistoryApi", "recoveryOperationStore", "localTradingHistory", "ledger"].includes(componentName)) {
       fail({
         path: `${path}.${componentName}`,
         expectation: "a supported component",
@@ -84,6 +84,12 @@ function validateStrategySettings(strategy) {
   requireRecord({ value: strategy.settings,
 path: "strategies.CG_coinGrabber.settings" })
   const settingsPath = "strategies.CG_coinGrabber.settings"
+  if (Object.hasOwn(strategy.settings, "recovery")) {
+    fail({
+      path: `${settingsPath}.recovery`,
+      expectation: "renamed to processRecovery",
+    })
+  }
   if (Object.hasOwn(strategy.settings, "minProfit")) {
     fail({ path: `${settingsPath}.minProfit`,
 expectation: "must be configured on each market pair" })
@@ -100,13 +106,13 @@ path: `${settingsPath}.aggressive` })
 path: `${settingsPath}.aggressive.enabled` })
   if (strategy.settings.aggressive.enabled) {fail({ path: `${settingsPath}.aggressive.enabled`,
 expectation: "Aggressive strategy is deferred and must remain disabled" })}
-  if (strategy.settings.recovery !== undefined) {
-    requireRecord({ value: strategy.settings.recovery,
-path: `${settingsPath}.recovery` })
-    requireBoolean({ value: strategy.settings.recovery.enabled,
-path: `${settingsPath}.recovery.enabled` })
-    if (strategy.settings.recovery.enabled) {
-      fail({ path: `${settingsPath}.recovery.enabled`,
+  if (strategy.settings.processRecovery !== undefined) {
+    requireRecord({ value: strategy.settings.processRecovery,
+path: `${settingsPath}.processRecovery` })
+    requireBoolean({ value: strategy.settings.processRecovery.enabled,
+path: `${settingsPath}.processRecovery.enabled` })
+    if (strategy.settings.processRecovery.enabled) {
+      fail({ path: `${settingsPath}.processRecovery.enabled`,
 expectation: "process-restart recovery is deferred and must remain disabled" })
     }
   }

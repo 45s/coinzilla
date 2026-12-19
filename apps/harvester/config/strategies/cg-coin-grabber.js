@@ -9,7 +9,7 @@ export const CG_COIN_GRABBER_CONFIG = {
     aggressive: {
       enabled: false,
     },
-    recovery: {
+    processRecovery: {
       // Process-restart restoration is deferred; prior process history keeps trading off while CC can start.
       enabled: false,
     },

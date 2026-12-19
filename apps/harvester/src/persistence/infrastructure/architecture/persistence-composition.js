@@ -131,17 +131,21 @@ function resolveOperatingProfile(statuses) {
  * Resolve and validate all persistence profiles once, then expose the only
  * approved provider factory and the aggregate persistence health snapshot.
  *
- * @param {{env?: object, operationalStateRequired?: boolean}} input
+ * @param {{env?: object, operationalStateRequired?: boolean, components?: object}} input
  * @returns {Readonly<object>}
  */
 export function createHarvesterPersistenceComposition({
   env = process.env,
   operationalStateRequired = false,
+  components = {},
 } = {}) {
   if (typeof operationalStateRequired !== "boolean") {
     throw new TypeError("Operational State Store requirement must be a boolean")
   }
-  const resolved = resolveHarvesterPersistenceConfig({ env })
+  const resolved = resolveHarvesterPersistenceConfig({
+    env,
+    components,
+  })
   const profiles = validateHarvesterPersistenceConfig({
     config: {
       ...resolved,

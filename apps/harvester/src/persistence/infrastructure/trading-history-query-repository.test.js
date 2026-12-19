@@ -63,6 +63,7 @@ async function createQueryContext({ t, includeOrder = true } = {}) {
     tradingMode: "testnet",
     env: {
       HARVESTER_DATABASE_DIRECTORY: directory,
+      HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
     },
     eventBus,
     logger: { error() {} },

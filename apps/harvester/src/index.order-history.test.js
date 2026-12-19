@@ -32,7 +32,11 @@ function createMainOptions({ eventBus, database, observer, setPreparedEventBus }
       BINANCE_API_SECRET_KEY: "test-api-secret",
       NODE_ENV: "test",
     },
-    loadConfig: async () => ({}),
+    loadConfig: async () => ({
+      components: {
+        localTradingHistory: { enabled: true },
+      },
+    }),
     createEventBus: () => eventBus,
     createJournalService: disabledJournalService,
     acquireProcessLock: async () => ({

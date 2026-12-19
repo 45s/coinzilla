@@ -239,33 +239,43 @@ export async function main(options = {}) {
     processStartedDataResult,
   })
 }
-const isDirectExecution = process.argv[1]
-  && pathToFileURL(process.argv[1]).href === import.meta.url
-
-if (isDirectExecution) {
-  const processStartedContext = mapHarvesterProcessStartedData(PROCESS_IDENTITY)
-  const logging = await configureHarvesterLogging({
-    logger: defaultLogger,
-    processIdentity: PROCESS_IDENTITY,
+export async function runDirectExecution({
+  processIdentity = PROCESS_IDENTITY,
+  logger = defaultLogger,
+  configureLogging = configureHarvesterLogging,
+  createCommandInterface = createLogCommandInterface,
+  runMain = main,
+} = {}) {
+  const processStartedContext = mapHarvesterProcessStartedData(processIdentity)
+  const logging = await configureLogging({
+    logger,
+    processIdentity,
     createConsoleRecordPresentation: createLedgerConsoleRecordPresentation,
   })
   if (processStartedContext.ok) {
-    defaultLogger.setContext(processStartedContext.data)
+    logger.setContext(processStartedContext.data)
   }
   let commandInterface
   try {
-    commandInterface = createLogCommandInterface({ logger: defaultLogger })
+    commandInterface = createCommandInterface({ logger })
   } catch (error) {
     await logging.close()
     throw error
   }
 
-  await main({
-    processIdentity: PROCESS_IDENTITY,
+  await runMain({
+    processIdentity,
     errorBuffer: logging.errorBuffer,
     closeLogger: async () => {
       commandInterface.close()
       await logging.close()
     },
   })
+}
+
+const isDirectExecution = process.argv[1]
+  && pathToFileURL(process.argv[1]).href === import.meta.url
+
+if (isDirectExecution) {
+  await runDirectExecution()
 }

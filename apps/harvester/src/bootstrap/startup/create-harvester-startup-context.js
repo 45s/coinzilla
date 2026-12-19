@@ -25,15 +25,10 @@ async function prepareHarvesterOperatorControl({ dependencies, resolved } = {}) 
     telegramOperatorFetchImpl,
     logger,
   } = dependencies
-  const recoveryComponentEnabled = resolved.appConfig.components?.recovery?.enabled !== false
+  const recoveryOperationStoreEnabled = resolved.appConfig.components?.recoveryOperationStore?.enabled !== false
   const legacyPositionReducerEnabled = Object.keys(resolved.legacyPositionReducerPairs ?? {}).length > 0
-  const retainOperationalStateStore = recoveryComponentEnabled || legacyPositionReducerEnabled
-  const telegramConfig = recoveryComponentEnabled
-    ? resolved.appConfig.operatorControl?.telegram
-    : {
-        enabled: false,
-        allowedUserIds: [],
-      }
+  const retainOperationalStateStore = recoveryOperationStoreEnabled || legacyPositionReducerEnabled
+  const telegramConfig = resolved.appConfig.operatorControl?.telegram
   const suppliedStore = retainOperationalStateStore ? suppliedOperationalStateStore : undefined
   const operatorControlLifecycle = await prepareTelegramOperatorControl({
     telegramConfig,

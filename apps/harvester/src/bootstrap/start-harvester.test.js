@@ -199,16 +199,16 @@ function createLegacyPositionReducerStartupConfig({
   }
   return {
     ...appConfig,
-    // Keep the application recovery master switch ON so LPR remains enabled.
+    // Keep the Operational State Store available for the enabled LPR durable STOP facts.
     // This fixture option controls only CG process/session recovery.
-    components: { recovery: { enabled: true } },
+    components: { recoveryOperationStore: { enabled: true } },
     strategies: {
       ...appConfig.strategies,
       CG_coinGrabber: {
         ...appConfig.strategies.CG_coinGrabber,
         settings: {
           ...appConfig.strategies.CG_coinGrabber.settings,
-          recovery: { enabled: processRecoveryEnabled },
+          processRecovery: { enabled: processRecoveryEnabled },
         },
       },
       "legacy-position-reducer": {
@@ -432,7 +432,7 @@ test("keeps LPR startup routes and its durable store when process-restart recove
   const config = {
     ...createLegacyPositionReducerStartupConfig(),
     components: {
-      recovery: {
+      processRecovery: {
         enabled: false,
       },
     },
@@ -2829,12 +2829,22 @@ test("keeps persisted LPR STOP strategy-scoped when CG process recovery is disab
   }
 })
 
-test("skips startup account-history synchronization when the master recovery component is disabled", async () => {
+test("keeps startup account-history synchronization independent of recovery switches", async () => {
   const calls = []
   const fixture = createHistoryCursorFailureFixture({ calls })
   const configuredApp = {
     ...appConfig,
-    components: { recovery: { enabled: false } },
+    components: { recoveryOperationStore: { enabled: false } },
+    strategies: {
+      ...appConfig.strategies,
+      CG_coinGrabber: {
+        ...appConfig.strategies.CG_coinGrabber,
+        settings: {
+          ...appConfig.strategies.CG_coinGrabber.settings,
+          processRecovery: { enabled: false },
+        },
+      },
+    },
   }
   const runtime = await startHarvesterForTest({
     loadConfig: async () => configuredApp,
@@ -2854,9 +2864,9 @@ test("skips startup account-history synchronization when the master recovery com
   })
 
   try {
-    assert.equal(calls.some((call) => call.startsWith("history:")), false, "Disabled recovery must not fetch or synchronize historical exchange orders or fills.")
-    assert.equal(fixture.persistedOrders.length, 0, "Disabled recovery must not backfill historical orders into relational persistence.")
-    assert.equal(fixture.persistedFills.length, 0, "Disabled recovery must not backfill historical fills into relational persistence.")
+    assert.equal(calls.includes("history:orders:BTCUSDT:0"), true, "The Operational State Store and process-restart strategy switches must not suppress account-history synchronization.")
+    assert.equal(fixture.persistedOrders.length, 1, "Historical orders must still be projected when local history persistence is injected.")
+    assert.equal(fixture.persistedFills.length, 0, "The failed order cursor checkpoint must still prevent fill-history advancement.")
   } finally {
     await runtime.stop()
   }

@@ -6,7 +6,7 @@ const BOOLEAN_VALUES = Object.freeze({
 const DEFAULT_PROFILES = Object.freeze({
   tradingHistory: Object.freeze({
     provider: "sqlite",
-    enabled: true,
+    enabled: false,
     required: false,
   }),
   ledger: Object.freeze({
@@ -50,6 +50,44 @@ profile },
   )
 }
 
+function resolveComponentEnabled({ components, componentName, profile } = {}) {
+  if (components === null || typeof components !== "object" || Array.isArray(components)) {
+    throw new PersistenceConfigurationError(
+      "Persistence components must be an object.",
+      {
+        code: "HARVESTER_PERSISTENCE_COMPONENTS_INVALID",
+        profile,
+      },
+    )
+  }
+  const component = components[componentName]
+  if (component === undefined) {
+    return undefined
+  }
+  if (component === null || typeof component !== "object" || Array.isArray(component)) {
+    throw new PersistenceConfigurationError(
+      `components.${componentName} must be an object.`,
+      {
+        code: "HARVESTER_PERSISTENCE_COMPONENT_INVALID",
+        profile,
+      },
+    )
+  }
+  if (component.enabled === undefined) {
+    return undefined
+  }
+  if (typeof component.enabled !== "boolean") {
+    throw new PersistenceConfigurationError(
+      `components.${componentName}.enabled must be a boolean.`,
+      {
+        code: "HARVESTER_PERSISTENCE_COMPONENT_BOOLEAN_INVALID",
+        profile,
+      },
+    )
+  }
+  return component.enabled
+}
+
 function readProvider({ env, name, fallback, allowed, profile }) {
   const value = env[name] ?? fallback
   if (typeof value !== "string" || !allowed.includes(value)) {
@@ -62,14 +100,15 @@ profile },
   return value
 }
 
-function createProfile({ env, profile, providerName, providerFallback, providers, enabledName }) {
+function createProfile({ env, profile, providerName, providerFallback, providers, enabledName, enabledFallback, componentDisabled }) {
   const defaults = DEFAULT_PROFILES[profile]
-  const enabled = readBoolean({
+  const environmentEnabled = readBoolean({
     env,
     name: enabledName,
-    fallback: defaults.enabled,
+    fallback: enabledFallback ?? defaults.enabled,
     profile,
   })
+  const enabled = componentDisabled === true ? false : environmentEnabled
   const provider = readProvider({
     env,
     name: providerName,
@@ -95,28 +134,42 @@ profile },
  * Resolve persistence configuration once at the infrastructure boundary.
  * Provider settings never enter domain, strategy, or application configuration.
  *
- * @param {{env?: object}} input
+ * @param {{env?: object, components?: object}} input
  * @returns {Readonly<{tradingHistory: object, ledger: object, operationalState: object}>}
  */
-export function resolveHarvesterPersistenceConfig({ env = process.env } = {}) {
+export function resolveHarvesterPersistenceConfig({ env = process.env, components = {} } = {}) {
   if (env === null || typeof env !== "object" || Array.isArray(env)) {
     throw new PersistenceConfigurationError("Persistence environment must be an object.")
   }
+  const tradingHistoryComponentEnabled = resolveComponentEnabled({
+    components,
+    componentName: "localTradingHistory",
+    profile: "tradingHistory",
+  })
+  const ledgerComponentEnabled = resolveComponentEnabled({
+    components,
+    componentName: "ledger",
+    profile: "ledger",
+  })
   const tradingHistory = createProfile({
     env,
     profile: "tradingHistory",
-    providerName: "HARVESTER_TRADING_HISTORY_PROVIDER",
+    providerName: "HARVESTER_LOCAL_TRADING_HISTORY_PROVIDER",
     providerFallback: "sqlite",
     providers: ["sqlite"],
-    enabledName: "HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED",
+    enabledName: "HARVESTER_LOCAL_TRADING_HISTORY_ENABLED",
+    enabledFallback: tradingHistoryComponentEnabled,
+    componentDisabled: tradingHistoryComponentEnabled === false,
   })
   const ledger = createProfile({
     env,
     profile: "ledger",
-    providerName: "HARVESTER_LEDGER_PERSISTENCE_PROVIDER",
+    providerName: "HARVESTER_LEDGER_PROVIDER",
     providerFallback: "mongodb",
     providers: ["mongodb"],
-    enabledName: "HARVESTER_LEDGER_PERSISTENCE_ENABLED",
+    enabledName: "HARVESTER_LEDGER_ENABLED",
+    enabledFallback: ledgerComponentEnabled,
+    componentDisabled: ledgerComponentEnabled === false,
   })
   const operationalState = Object.freeze({
     provider: readProvider({

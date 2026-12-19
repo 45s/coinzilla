@@ -137,9 +137,9 @@ function hasEnabledLegacyPositionReducerMarket({ legacyPositionReducerConfig } =
 export function requiresOperationalStateStore({ appConfig } = {}) {
   // Process-restart restoration is optional; enabled LPR still requires
   // durable STOP and process-boundary facts independently of that capability.
-  const recoveryComponentEnabled = appConfig?.components?.recovery?.enabled !== false
-  const processRecoveryEnabled = recoveryComponentEnabled &&
-    appConfig?.strategies?.[StrategyId.COIN_GRABBER]?.settings?.recovery?.enabled === true
+  const recoveryOperationStoreEnabled = appConfig?.components?.recoveryOperationStore?.enabled !== false
+  const processRecoveryEnabled = recoveryOperationStoreEnabled &&
+    appConfig?.strategies?.[StrategyId.COIN_GRABBER]?.settings?.processRecovery?.enabled === true
   const legacyPositionReducerEnabled = hasEnabledLegacyPositionReducerMarket({
     legacyPositionReducerConfig: appConfig?.strategies?.[StrategyId.LEGACY_POSITION_REDUCER],
   })
