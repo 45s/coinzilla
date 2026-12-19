@@ -23,6 +23,10 @@ function createInput(input = {}) {
   return {
     ...input,
     repositories,
+    orderRepository: input.orderRepository ?? repositories.orderRepository,
+    fillRepository: input.fillRepository ?? repositories.fillRepository,
+    cursorRepository: input.cursorRepository ?? repositories.cursorRepository,
+    forceRebuild: input.forceRebuild ?? false,
     getMarketMetadata: input.getMarketMetadata ?? input.broker?.getMarketMetadata,
     limit: input.limit ?? DEFAULT_PAGE_SIZE,
     requestDelayMs: input.requestDelayMs ?? DEFAULT_REQUEST_DELAY_MS,
