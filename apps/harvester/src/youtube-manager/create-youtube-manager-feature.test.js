@@ -157,8 +157,15 @@ test("composes paired OAuth and owner-scoped YouTube services on the Harvester d
         "sec-fetch-mode": "cors",
         cookie,
       }
-      await assertAuthenticatedFeatureReads({ baseUrl, headers })
-      await assertOAuthAndSessionRevocation({ baseUrl, headers, csrfToken })
+      await assertAuthenticatedFeatureReads({
+        baseUrl,
+        headers,
+      })
+      await assertOAuthAndSessionRevocation({
+        baseUrl,
+        headers,
+        csrfToken,
+      })
     },
   })
 })
