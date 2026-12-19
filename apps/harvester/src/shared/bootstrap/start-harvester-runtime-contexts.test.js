@@ -96,6 +96,7 @@ nodeTest("accepts successful empty Legacy Position Reducer initialization", asyn
   const result = await initializeHarvesterMarketMetadata({
     startup: createLegacyPositionInitializationStartup(),
     portfolio,
+    resources: {},
   })
 
   assert.equal(result, undefined, "Successful empty legacy-position initialization must complete without error.")
@@ -112,6 +113,7 @@ nodeTest("propagates the exact Legacy Position Reducer initialization failure", 
     initializeHarvesterMarketMetadata({
       startup: createLegacyPositionInitializationStartup(),
       portfolio,
+      resources: {},
     }),
     (error) => error === initializationError,
     "A specific initialization failure must be propagated unchanged.",
@@ -131,6 +133,7 @@ nodeTest("fails closed when Legacy Position Reducer initialization has no confir
       initializeHarvesterMarketMetadata({
         startup: createLegacyPositionInitializationStartup(),
         portfolio,
+        resources: {},
       }),
       /Legacy Position Reducer legacy basis initialization was not committed/,
       "Missing or empty initialization failure evidence must not be treated as successful initialization.",
@@ -152,6 +155,7 @@ nodeTest("fails closed when a configured Legacy Position Reducer market has no m
     initializeHarvesterMarketMetadata({
       startup,
       portfolio,
+      resources: {},
     }),
     /Legacy Position Reducer market metadata is unavailable for ADAUSDT/,
     "Legacy Position Reducer initialization must not invent missing exchange market metadata.",
