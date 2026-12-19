@@ -176,21 +176,77 @@ function resolveStrategyEvaluation({ strategyId, processed } = {}) {
         : action === "NO_ACTION"
           ? "IDLE"
           : "READY"
+  const errorCode = processed?.errors?.[0]?.code
   const reasonCode = [
     decision?.reasonCode,
     decision?.reason,
     strategyResult?.reasonCode,
     strategyResult?.reason,
-    processed?.errors?.[0]?.code,
-  ].find((value) => typeof value === "string" && /^[A-Z0-9_]{1,80}$/.test(value)) ?? null
+    errorCode,
+  ].find((value) => typeof value === "string" && /^[A-Z0-9_]{1,80}$/.test(value)) ??
+    (skipped || !hasDecision ? "STRATEGY_DECISION_NOT_REPORTED" : null)
   return {
     status,
     action,
     reasonCode,
+    errorCode: typeof errorCode === "string" && /^[A-Z0-9_]{1,80}$/.test(errorCode) ? errorCode : null,
     evaluationStatus: failed ? "FAILED" : skipped || !hasDecision ? "SKIPPED" : "COMPLETED",
     evaluationId: decision?.evaluationId ?? null,
     decisionId: decision?.decisionId ?? null,
   }
+}
+
+function updateStrategyMarketHealth({ state, result, priceEvent, intakeState, now, durationMs, priceFresh } = {}) {
+  const previousStatus = state.decision.status
+  const previousReasonCode = state.decision.reasonCode
+  const evaluatedAt = getObservationTime(now)
+  const count = state.evaluation.count + 1
+  state.evaluation = {
+    status: result.evaluationStatus,
+    count,
+    lastEvaluatedAt: evaluatedAt,
+    durationMs,
+    reasonCode: result.reasonCode,
+    errorCode: result.errorCode,
+  }
+  state.decision = {
+    status: result.status,
+    action: result.action,
+    reasonCode: result.reasonCode,
+    evaluationId: result.evaluationId,
+    decisionId: result.decisionId,
+  }
+  state.inputSummary = {
+    marketPrice: priceEvent?.price,
+    priceFresh: priceFresh === true,
+    bookFresh: intakeState.hasFreshWebSocketBook === true,
+  }
+  return { previousStatus, previousReasonCode, count }
+}
+
+function logStrategyMarketStatusTransition({
+  logger,
+  strategyId,
+  symbol,
+  result,
+  previousStatus,
+  previousReasonCode,
+  count,
+  durationMs,
+}) {
+  if (previousStatus === result.status && previousReasonCode === result.reasonCode) {
+    return
+  }
+  logger.info?.({
+    message: "Harvester strategy market status changed",
+    strategyId,
+    symbol,
+    status: result.status,
+    action: result.action,
+    reasonCode: result.reasonCode,
+    evaluationCount: count,
+    durationMs,
+  })
 }
 
 function logStrategyMarketEvaluation({
@@ -205,43 +261,24 @@ function logStrategyMarketEvaluation({
   priceFresh,
 }) {
   const state = getStrategyHealthState({ intakeState, strategyId })
-  const previousStatus = state.decision.status
-  const previousReasonCode = state.decision.reasonCode
   const result = resolveStrategyEvaluation({ strategyId, processed })
-  const evaluatedAt = getObservationTime(now)
-  const count = state.evaluation.count + 1
-  state.evaluation = {
-    status: result.evaluationStatus,
-    count,
-    lastEvaluatedAt: evaluatedAt,
+  const transition = updateStrategyMarketHealth({
+    state,
+    result,
+    priceEvent,
+    intakeState,
+    now,
     durationMs,
-    reasonCode: result.reasonCode,
-    errorCode: processed?.errors?.[0]?.code ?? null,
-  }
-  state.decision = {
-    status: result.status,
-    action: result.action,
-    reasonCode: result.reasonCode,
-    evaluationId: result.evaluationId,
-    decisionId: result.decisionId,
-  }
-  state.inputSummary = {
-    marketPrice: priceEvent?.price,
-    priceFresh: priceFresh === true,
-    bookFresh: intakeState.hasFreshWebSocketBook === true,
-  }
-  if (previousStatus !== result.status || previousReasonCode !== result.reasonCode) {
-    logger.info?.({
-      message: "Harvester strategy market status changed",
-      strategyId,
-      symbol,
-      status: result.status,
-      action: result.action,
-      reasonCode: result.reasonCode,
-      evaluationCount: count,
-      durationMs,
-    })
-  }
+    priceFresh,
+  })
+  logStrategyMarketStatusTransition({
+    logger,
+    strategyId,
+    symbol,
+    result,
+    ...transition,
+    durationMs,
+  })
   logger.debug?.({
     message: "Harvester strategy market evaluation completed",
     strategyId,
@@ -251,7 +288,7 @@ function logStrategyMarketEvaluation({
     reasonCode: result.reasonCode,
     evaluationId: result.evaluationId,
     decisionId: result.decisionId,
-    evaluationCount: count,
+    evaluationCount: transition.count,
     durationMs,
   })
 }
@@ -366,6 +403,70 @@ reason: "STOPPING" } })
   }
 }
 
+async function processMarketPriceEvent({
+  symbol,
+  pairConfig,
+  settings,
+  processMarketPrice,
+  reportPriceError,
+  logger,
+  intakeState,
+  executionRoutes,
+  now,
+  sourcedPriceEvent,
+  freshWebSocketPriceEvent,
+  startedAt,
+}) {
+  try {
+    const processed = await processMarketPrice({
+      symbol,
+      priceEvent: sourcedPriceEvent,
+      pairConfig,
+      settings,
+    })
+    const durationMs = Math.max(
+      0,
+      Math.round((globalThis.performance?.now?.() ?? Date.now()) - startedAt),
+    )
+    logMarketPriceEvaluation({
+      logger,
+      symbol,
+      priceEvent: sourcedPriceEvent,
+      processed,
+      executionRoutes,
+      intakeState,
+      now,
+      durationMs,
+      priceFresh: freshWebSocketPriceEvent,
+    })
+    if (!processed.ok) {
+      reportPriceError({ symbol, errors: processed.errors })
+    } else if (freshWebSocketPriceEvent) {
+      intakeState.hasFreshWebSocketPrice = true
+      intakeState.initialPriceSeeded = false
+    }
+    return processed
+  } catch (error) {
+    const durationMs = Math.max(
+      0,
+      Math.round((globalThis.performance?.now?.() ?? Date.now()) - startedAt),
+    )
+    logMarketPriceEvaluation({
+      logger,
+      symbol,
+      priceEvent: sourcedPriceEvent,
+      processed: { ok: false, errors: [error] },
+      executionRoutes,
+      intakeState,
+      now,
+      durationMs,
+      priceFresh: false,
+    })
+    reportPriceError({ symbol, error })
+    return { ok: false, errors: [error] }
+  }
+}
+
 function createMarketPriceHandler({
   symbol,
   pairConfig,
@@ -394,63 +495,21 @@ function createMarketPriceHandler({
     } catch {
       // The trading engine reports malformed events through its normal result.
     }
-    recordStrategyMarketEvent({
-      executionRoutes,
+    recordStrategyMarketEvent({ executionRoutes, symbol, intakeState, now })
+    intakeState.latestWebSocketPriceTask = processMarketPriceEvent({
       symbol,
+      pairConfig,
+      settings,
+      processMarketPrice,
+      reportPriceError,
+      logger,
       intakeState,
+      executionRoutes,
       now,
+      sourcedPriceEvent,
+      freshWebSocketPriceEvent,
+      startedAt: globalThis.performance?.now?.() ?? Date.now(),
     })
-    const startedAt = globalThis.performance?.now?.() ?? Date.now()
-    intakeState.latestWebSocketPriceTask = Promise.resolve()
-      .then(() => processMarketPrice({
-        symbol,
-        priceEvent: sourcedPriceEvent,
-        pairConfig,
-        settings,
-      }))
-      .then((processed) => {
-        const durationMs = Math.max(
-          0,
-          Math.round((globalThis.performance?.now?.() ?? Date.now()) - startedAt),
-        )
-        logMarketPriceEvaluation({
-          logger,
-          symbol,
-          priceEvent: sourcedPriceEvent,
-          processed,
-          executionRoutes,
-          intakeState,
-          now,
-          durationMs,
-          priceFresh: freshWebSocketPriceEvent,
-        })
-        if (!processed.ok) {
-          reportPriceError({ symbol, errors: processed.errors })
-        } else if (freshWebSocketPriceEvent) {
-          intakeState.hasFreshWebSocketPrice = true
-          intakeState.initialPriceSeeded = false
-        }
-        return processed
-      })
-      .catch((error) => {
-        const durationMs = Math.max(
-          0,
-          Math.round((globalThis.performance?.now?.() ?? Date.now()) - startedAt),
-        )
-        logMarketPriceEvaluation({
-          logger,
-          symbol,
-          priceEvent: sourcedPriceEvent,
-          processed: { ok: false, errors: [error] },
-          executionRoutes,
-          intakeState,
-          now,
-          durationMs,
-          priceFresh: false,
-        })
-        reportPriceError({ symbol, error })
-        return { ok: false, errors: [error] }
-      })
     return intakeState.latestWebSocketPriceTask
   }
 }
