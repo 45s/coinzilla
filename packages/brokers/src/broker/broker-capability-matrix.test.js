@@ -119,18 +119,26 @@ test("every provider publishes a complete, evidence-backed common capability mat
 })
 
 test("market-stream health support is explicit and evidence-backed per implemented provider product", () => {
+  const expectedStatuses = {
+    "binance:spot": "SUPPORTED",
+    "bitunix:spot": "UNSUPPORTED",
+    "bitunix-futures:futures": "UNSUPPORTED",
+  }
+  const configuredProducts = providerConfigurations.map(({ provider, product }) => `${provider}:${product}`).sort()
+  assert.deepEqual(configuredProducts, Object.keys(expectedStatuses).sort())
+
   for (const configuration of providerConfigurations) {
     const broker = createProviderBroker(configuration)
     const capability = broker.capabilities.getCapability({
       type: "OBSERVE_MARKET_STREAM_HEALTH",
     })
-    if (configuration.provider === "binance") {
-      assert.equal(capability.status, "SUPPORTED")
+    const key = `${configuration.provider}:${configuration.product}`
+    assert.equal(capability.status, expectedStatuses[key], `${key} must explicitly declare health support`)
+    if (capability.status === "SUPPORTED") {
       assert.equal(capability.method, "subscribeForPrices")
       assert.match(capability.guarantee, /exchange-neutral health snapshots/i)
       continue
     }
-    assert.equal(capability.status, "UNSUPPORTED")
-    assert.ok(capability.reason, "A provider without equivalent evidence must explain the unsupported capability.")
+    assert.ok(capability.reason, `${key} must explain why health support is not claimed.`)
   }
 })
