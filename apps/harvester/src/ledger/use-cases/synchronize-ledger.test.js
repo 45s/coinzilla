@@ -115,7 +115,7 @@ function createSynchronizationRepositories({ savedStatuses, savedExecutions, sav
   }
 }
 
-function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true, failStatusWriteAt } = {}) {
+function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true, failStatusWriteAt, missingRequiredStores = [] } = {}) {
   const savedStatuses = []
   const logEntries = []
   const savedExecutions = []
@@ -132,6 +132,7 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
   const service = createLedgerSynchronization({
     ...repositories,
     positionRepositories: [repositories.positionRepository],
+    missingRequiredStores,
     synchronizeAccountHistoryUseCase,
     logger: createTestLogger({ logEntries }),
     now: () => 1_800_000_000_000,
@@ -715,4 +716,17 @@ it("continues scanning later markets after a progress-status write fails in the 
   assert.ok(dependencies.logEntries.some(({ message, level }) =>
     message === "Ledger history synchronization progress could not be persisted" && level === "warn"),
   "The failed progress snapshot must remain visible as a warning.")
+})
+
+
+it("reports partial completion when a required store is unavailable but the available store syncs", async () => {
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: createSuccessfulSynchronization(),
+    missingRequiredStores: ["sqlite"],
+  })
+  const result = await dependencies.service.synchronize(createSyncInput())
+  assert.equal(result.status, "partially_completed")
+  assert.equal(result.errorCode, "LEDGER_REQUIRED_STORE_UNAVAILABLE")
+  assert.deepEqual(result.missingRequiredStores, ["sqlite"])
+  assert.equal(dependencies.savedPages.length, 1, "The available store must still receive the broker-derived position projection.")
 })

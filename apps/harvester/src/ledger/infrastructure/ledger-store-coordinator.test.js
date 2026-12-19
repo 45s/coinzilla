@@ -1,5 +1,8 @@
 import assert from "node:assert/strict"
 import { it } from "node:test"
+import { createHash } from "node:crypto"
+import { createLedgerExecutionRepository } from "./ledger-execution-repository.js"
+import { createLedgerHistoryRepositories } from "./ledger-history-repositories.js"
 import { createLedgerStoreCoordinator } from "./ledger-store-coordinator.js"
 
 function createDatabase() {
@@ -203,4 +206,84 @@ it("supports local SQLite Trading History independently when MongoDB Ledger is d
   })
   assert.equal(coordinator.available, true)
   assert.deepEqual(coordinator.stores.map((store) => store.name), ["sqlite"])
+})
+
+it("copies an existing position into a returning store before an unverified rebuild is finalized", async () => {
+  const mongoDatabase = createDatabase()
+  const sqliteDatabase = createDatabase()
+  const mongoRepositories = createLedgerHistoryRepositories({ database: mongoDatabase })
+  const providerIdentity = {
+    providerType: "binance",
+    providerInstanceId: "binance-primary",
+    accountId: "account-one",
+  }
+  const scope = { environment: "testnet", providerIdentity }
+  const market = {
+    id: "binance:DOGEUSDT",
+    venue: "binance",
+    symbol: "DOGEUSDT",
+    baseAsset: { id: "doge", code: "DOGE" },
+    quoteAsset: { id: "usdt", code: "USDT" },
+  }
+  const id = createHash("sha256").update(`ledger-position:${JSON.stringify([
+    "testnet", "binance", "binance-primary", "account-one", market.id,
+  ])}`).digest("hex")
+  await mongoDatabase.create({
+    collection: "ledger_positions",
+    record: {
+      id,
+      ...scope,
+      providerType: providerIdentity.providerType,
+      providerInstanceId: providerIdentity.providerInstanceId,
+      accountId: providerIdentity.accountId,
+      market,
+      marketId: market.id,
+      symbol: market.symbol,
+      summary: {
+        totalBoughtQuantity: "5",
+        totalBoughtValue: "50",
+        remainingQuantity: "5",
+        remainingCostBasis: "50",
+      },
+      lastOrderId: "20",
+      lastTradeId: "200",
+      lastExecutedAt: 200,
+      coverage: {
+        status: "available_history_only",
+        complete: false,
+        retentionVerified: false,
+        reason: "Previous broker history coverage is not verifiable.",
+      },
+      projectionVersion: 1,
+      updatedAt: "2026-12-19T03:00:00.000Z",
+    },
+  })
+  const coordinator = createLedgerStoreCoordinator({
+    ledgerPersistence: {
+      available: true,
+      ...mongoRepositories,
+      executionRepository: createLedgerExecutionRepository({ database: mongoDatabase }),
+      async getStorageStatus() {
+        return { state: "connected", configured: true, provider: "mongodb" }
+      },
+    },
+    orderHistoryPersistence: { database: sqliteDatabase, databaseName: "harvester.db" },
+    requiredStores: ["mongodb", "sqlite"],
+  })
+  await coordinator.cursorRepository.beginHistoryReconciliation({
+    ...scope,
+    symbol: "DOGEUSDT",
+    updatedAt: "2026-12-19T03:01:00.000Z",
+  })
+  await coordinator.cursorRepository.markHistoryReconciled({
+    ...scope,
+    symbol: "DOGEUSDT",
+    updatedAt: "2026-12-19T03:02:00.000Z",
+  })
+  const convergence = await coordinator.getProjectionConvergence(scope)
+  assert.equal(convergence.state, "converged")
+  assert.deepEqual(convergence.stores, {
+    mongodb: { positions: 1, pendingOrders: 0 },
+    sqlite: { positions: 1, pendingOrders: 0 },
+  })
 })
