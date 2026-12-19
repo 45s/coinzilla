@@ -1320,10 +1320,22 @@ function createMarketDataHealthCheck({ checks, routeRequired, runtime, observedA
     blocksTrading: false,
     details: {
       streams: {
-        route: streams["market.route"] ?? { status: "UNKNOWN", code: "MARKET_ROUTE_EVIDENCE_MISSING" },
-        price: streams["market.price"] ?? { status: "UNKNOWN", code: "MARKET_PRICE_EVIDENCE_MISSING" },
-        book: streams["market.book"] ?? { status: "NOT_APPLICABLE", code: "MARKET_BOOK_EVIDENCE_NOT_REQUIRED" },
-        volatility: streams["market.volatility"] ?? { status: "NOT_APPLICABLE", code: "MARKET_VOLATILITY_EVIDENCE_NOT_REQUIRED" },
+        route: streams["market.route"] ?? {
+          status: "UNKNOWN",
+          code: "MARKET_ROUTE_EVIDENCE_MISSING",
+        },
+        price: streams["market.price"] ?? {
+          status: "UNKNOWN",
+          code: "MARKET_PRICE_EVIDENCE_MISSING",
+        },
+        book: streams["market.book"] ?? {
+          status: "NOT_APPLICABLE",
+          code: "MARKET_BOOK_EVIDENCE_NOT_REQUIRED",
+        },
+        volatility: streams["market.volatility"] ?? {
+          status: "NOT_APPLICABLE",
+          code: "MARKET_VOLATILITY_EVIDENCE_NOT_REQUIRED",
+        },
       },
       tradingEnabled: runtime.tradingEnabled === true,
       routeRequired,
