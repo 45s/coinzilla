@@ -28,7 +28,7 @@
     <div class="panel-heading">
       <div>
         <h2>Database health</h2>
-        <p>SQLite Trading History and MongoDB Ledger are independent stores. Every broker-history page is projected to both available stores.</p>
+        <p>SQLite Trading History and MongoDB Ledger are independent stores. Every broker-history page is projected to every enabled store.</p>
       </div>
       <span class="status-tag"
         [class.connected]="storageStatus()?.state === 'connected'"
@@ -135,7 +135,7 @@
       </section>
       @if (data.executionHistoryAvailable === false) {
         <div class="storage-message">
-          Individual fill records are intentionally not retained. Broker history is the source of truth; storage keeps one aggregated position per market and pending or unresolved orders only.
+          Individual fill records are intentionally not retained. Broker history is the source of truth; storage keeps one aggregated position per provider/account/environment/market and pending or unresolved orders only.
         </div>
       }
   
