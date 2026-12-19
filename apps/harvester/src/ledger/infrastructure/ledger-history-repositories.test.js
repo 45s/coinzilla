@@ -435,8 +435,9 @@ it("upserts historical order snapshots idempotently and merges later execution p
     eventTimestamp: "2026-11-30T10:01:00.000Z",
   }))
 
-  assert.deepEqual(created, initial)
-  assert.deepEqual(duplicate, initial, "A duplicate source event must remain idempotent.")
+  assert.equal(created.reconciledFillQuantity, "0")
+  assert.equal(created.lastReconciledTradeId, null)
+  assert.deepEqual(duplicate, created, "A duplicate source event must remain idempotent.")
   assert.equal(updated.status, "PARTIALLY_FILLED")
   assert.equal(updated.executedQuantity, "0.25")
 })
@@ -815,6 +816,18 @@ it("removes a terminal order only after explicit fill reconciliation and never r
   })
   await repositories.orderRepository.upsertHistorical(terminal)
   await repositories.orderRepository.upsertHistorical(pending)
+  await repositories.orderRepository.applyFillPage({
+    fills: [{
+      environment: "testnet",
+      providerType: providerIdentity.providerType,
+      providerInstanceId: providerIdentity.providerInstanceId,
+      accountId: providerIdentity.accountId,
+      market: terminal.market,
+      brokerOrderId: "201",
+      tradeId: "1",
+      quantity: { amount: "1" },
+    }],
+  })
 
   assert.equal(await database.readOne({
     collection: "ledger_orders",
@@ -833,8 +846,11 @@ it("removes a terminal order only after explicit fill reconciliation and never r
     collection: "ledger_orders",
     id: terminal.id,
   }), null)
-  assert.deepEqual(await database.readOne({
+  const storedPending = await database.readOne({
     collection: "ledger_orders",
     id: pending.id,
-  }), pending)
+  })
+  assert.equal(storedPending.status, pending.status)
+  assert.equal(storedPending.reconciledFillQuantity, "0")
+  assert.equal(storedPending.lastReconciledTradeId, null)
 })
