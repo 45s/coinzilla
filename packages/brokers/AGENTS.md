@@ -157,4 +157,3 @@ Follow the repository-wide [Broker neutrality and provider parity standard](../.
 - Do not advertise a cross-provider capability as complete based on Binance-only (or any single-provider) evidence. Maintain an explicit provider/product coverage matrix and conformance suite.
 - `UNKNOWN` or `UNSUPPORTED` is not healthy, and must not be converted to a pass/NOT_APPLICABLE result that bypasses a consumer safety requirement. Every production provider/product must explicitly declare each required capability; omitted declarations remain `UNKNOWN` and cannot be used to evade a safety gate.
 - If a provider cannot yet supply the required evidence, expose that limitation explicitly so the consumer can fail closed for the affected operation/market. Do not silently weaken the common guarantee.
-
