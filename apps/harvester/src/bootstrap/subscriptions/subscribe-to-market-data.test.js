@@ -582,6 +582,7 @@ test("does not evaluate an initial price seed for a provider without stream-heal
 test("fails closed for a provider whose shared health capability is unsupported", async () => {
   let resultFromPriceCallback
   const fixture = createFixture({
+    tradingEnabled: true,
     marketStreamHealthCapabilityStatus: "UNSUPPORTED",
     subscribeForPrices: async ({ symbol, onPrice }) => {
       resultFromPriceCallback = await onPrice({
@@ -608,7 +609,7 @@ function createMarketHealthFixture() {
   let onHealth
   const processed = []
   const fixture = createFixture({
-    tradingEnabled: false,
+    tradingEnabled: true,
     marketStreamHealthCapabilityStatus: "SUPPORTED",
     marketDataProviderIdentities: {
       BTCUSDT: {
