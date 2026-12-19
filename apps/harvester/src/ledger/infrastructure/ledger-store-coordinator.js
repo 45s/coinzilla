@@ -208,13 +208,49 @@ function comparePendingOrders(orders = []) {
   return left.symbol.localeCompare(right.symbol)
 }
 
+function getOrderSnapshotTimestamp(record) {
+  for (const value of [record.lastSourceEventTimestamp, record.updatedAt, record.lastSeenAt]) {
+    if (typeof value === "number" && Number.isFinite(value)) return value
+    const timestamp = Date.parse(value ?? "")
+    if (Number.isFinite(timestamp)) return timestamp
+  }
+  return 0
+}
+
+function chooseNewestPendingOrder({ current, candidate } = {}) {
+  const currentSourceTime = Date.parse(current.lastSourceEventTimestamp ?? "")
+  const candidateSourceTime = Date.parse(candidate.lastSourceEventTimestamp ?? "")
+  if (Number.isFinite(currentSourceTime) && Number.isFinite(candidateSourceTime)
+    && currentSourceTime !== candidateSourceTime) {
+    return candidateSourceTime > currentSourceTime ? candidate : current
+  }
+  const currentUpdatedAt = getOrderSnapshotTimestamp(current)
+  const candidateUpdatedAt = getOrderSnapshotTimestamp(candidate)
+  if (currentUpdatedAt !== candidateUpdatedAt) {
+    return candidateUpdatedAt > currentUpdatedAt ? candidate : current
+  }
+  const reconciledFillComparison = compareDecimal({
+    left: String(current.reconciledFillQuantity ?? "0"),
+    right: String(candidate.reconciledFillQuantity ?? "0"),
+  })
+  if (reconciledFillComparison !== 0) {
+    return reconciledFillComparison > 0 ? current : candidate
+  }
+  if (JSON.stringify(normalizePendingProjection([current]))
+    !== JSON.stringify(normalizePendingProjection([candidate]))) {
+    throw new TypeError("SQLite and MongoDB disagree on an unresolved order at the same broker/reconciliation checkpoint")
+  }
+  return current
+}
+
 async function listMergedPendingOrders({ repositories, input } = {}) {
   const pages = await Promise.all(repositories.map((repository) =>
     repository.listPendingOrders(input)))
   const records = new Map()
   for (const page of pages) {
     for (const record of page) {
-      records.set(record.id, record)
+      const current = records.get(record.id)
+      records.set(record.id, current ? chooseNewestPendingOrder({ current, candidate: record }) : record)
     }
   }
   return [...records.values()].sort((...orders) => comparePendingOrders(orders))
