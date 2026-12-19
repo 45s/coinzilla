@@ -119,7 +119,6 @@ export function subscribeLiveLedgerExecutions({
       })
       pending.add(delivery)
       void delivery.finally(() => pending.delete(delivery)).catch(() => {})
-      return delivery
     },
   })
   if (result?.ok !== true || typeof result.subscription?.unsubscribe !== "function") {

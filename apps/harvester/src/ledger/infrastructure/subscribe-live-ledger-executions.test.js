@@ -141,10 +141,9 @@ test("waits for an in-flight synchronization trigger before unsubscribing", asyn
     },
   })
 
-  const delivery = bus.deliver()
+  await bus.deliver()
   const closing = unsubscribe()
   resolveStart({ status: "started" })
-  await delivery
   await closing
   assert.equal(bus.isUnsubscribed(), true)
 })

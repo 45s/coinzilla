@@ -215,19 +215,19 @@ export interface LedgerSnapshot {
 }
 
 export interface LedgerStorageStoreStatus {
-  readonly state: 'not_configured' | 'connected' | 'unavailable' | 'initializing' | 'initialization_failed' | 'misconfigured' | 'disabled';
+  readonly state: 'not_configured' | 'connected' | 'degraded' | 'unavailable' | 'initializing' | 'initialization_failed' | 'misconfigured' | 'disabled';
   readonly configured: boolean;
   readonly provider: 'mongodb' | 'sqlite';
   readonly databaseName: string | null;
   readonly checkedAt: string;
   readonly latencyMs: number | null;
   readonly collections: {
-    readonly executions: boolean;
-    readonly orders: boolean;
-    readonly positions: boolean;
-    readonly positionRebuilds: boolean;
-    readonly syncCursors: boolean;
-    readonly syncStatuses: boolean;
+    readonly executions?: boolean;
+    readonly orders?: boolean;
+    readonly positions?: boolean;
+    readonly positionRebuilds?: boolean;
+    readonly syncCursors?: boolean;
+    readonly syncStatuses?: boolean;
   } | null;
   readonly errorCode: string | null;
   readonly failedOperation?: string | null;
