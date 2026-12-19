@@ -927,6 +927,7 @@ test("replays a fully persisted trade page when its cursor write fails", async (
 test("fails closed when an exchange history cursor does not advance", async () => {
   const repositories = createRepositories()
   const broker = {
+    getMarketMetadata: () => ({ market }),
     getCanonicalOrderHistory: async () => ({
       ok: true,
       data: [
@@ -1237,7 +1238,19 @@ test("links later fills to a stored order after its order cursor has advanced", 
 
 
 function createMarketFailureBroker({ calls, orderFailure, tradeFailure }) {
+  function marketForSymbol(symbol) {
+    return symbol === "BTCUSDT" ? market : new Market({
+      venue: "binance",
+      symbol,
+      baseAsset: new Asset({
+        id: "eth",
+        code: "ETH",
+      }),
+      quoteAsset,
+    })
+  }
   return {
+    getMarketMetadata: ({ symbol }) => ({ market: marketForSymbol(symbol) }),
     getCanonicalOrderHistory: async ({ symbol, orderId }) => {
       calls.orders.push({
         symbol,
