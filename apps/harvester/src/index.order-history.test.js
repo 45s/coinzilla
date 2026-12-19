@@ -34,7 +34,7 @@ function createMainOptions({ eventBus, database, observer, setPreparedEventBus }
     },
     loadConfig: async () => ({
       components: {
-        tradingHistorySQLite: { enabled: true },
+        localTradingHistory: { enabled: true },
       },
     }),
     createEventBus: () => eventBus,
