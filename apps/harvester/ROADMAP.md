@@ -637,3 +637,4 @@ The server modules and route adapter are hosted in Harvester; the Dashboard call
 ### CI corrections — PR #2179
 
 - Added a separate `youtube_manager_schema_migrations` history namespace so optional YouTube schema upgrades can share Harvester's database without changing the trading migration history or becoming a prerequisite for trading persistence.
+- Exact-head CI follow-up: updated Dashboard outage assertions to gate YouTube with the Harvester-hosted API, corrected strict ESLint findings in the Harvester integration test and SQLite migration facade, repaired the root roadmap ownership table, and added explicit coverage for successful, failed, and missing LPR legacy-position initialization results. These are test/formatting/documentation corrections; trading behavior and safety policy are unchanged.
