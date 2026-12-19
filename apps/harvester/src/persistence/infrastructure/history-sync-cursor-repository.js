@@ -1,6 +1,7 @@
 const HISTORY_SYNC_CURSOR_COLUMNS = Object.freeze({
   order: "last_order_id",
   trade: "last_trade_id",
+  reconciliation: "reconciliation_version",
 })
 
 function requireString({ value, field }) {
@@ -22,6 +23,18 @@ function requireCursor({ value, field }) {
     throw new TypeError(`History-sync cursor ${field} must contain only decimal digits`)
   }
   return cursor
+}
+
+function requireUpdatedAt(updatedAt) {
+  const timestamp = requireString({
+    value: updatedAt,
+    field: "updatedAt",
+  })
+  const date = new Date(timestamp)
+  if (Number.isNaN(date.getTime()) || date.toISOString() !== timestamp) {
+    throw new TypeError("History-sync cursor updatedAt must be canonical UTC ISO-8601")
+  }
+  return timestamp
 }
 
 function resolveCursorIdentity({ providerIdentity, environment, symbol }) {
@@ -68,13 +81,15 @@ function readCursor({ database, identity }) {
   const row = database.prepare(`
     SELECT
       ${HISTORY_SYNC_CURSOR_COLUMNS.order},
-      ${HISTORY_SYNC_CURSOR_COLUMNS.trade}
+      ${HISTORY_SYNC_CURSOR_COLUMNS.trade},
+      ${HISTORY_SYNC_CURSOR_COLUMNS.reconciliation}
     FROM history_sync_cursors
     WHERE id = ?
   `).get(identity.id)
   return {
     lastOrderId: row?.[HISTORY_SYNC_CURSOR_COLUMNS.order] ?? null,
     lastTradeId: row?.[HISTORY_SYNC_CURSOR_COLUMNS.trade] ?? null,
+    reconciliationVersion: row?.[HISTORY_SYNC_CURSOR_COLUMNS.reconciliation] ?? 0,
   }
 }
 
@@ -93,14 +108,7 @@ function saveCursor({
     value: cursorValue,
     field: cursorType,
   })
-  const timestamp = requireString({
-    value: updatedAt,
-    field: "updatedAt",
-  })
-  const date = new Date(timestamp)
-  if (Number.isNaN(date.getTime()) || date.toISOString() !== timestamp) {
-    throw new TypeError("History-sync cursor updatedAt must be canonical UTC ISO-8601")
-  }
+  const timestamp = requireUpdatedAt(updatedAt)
   const insert = database.prepare(`
     INSERT INTO history_sync_cursors (
       id, provider_type, provider_instance_id, account_id, environment,
@@ -125,6 +133,40 @@ function saveCursor({
     cursorColumn === HISTORY_SYNC_CURSOR_COLUMNS.order ? value : null,
     cursorColumn === HISTORY_SYNC_CURSOR_COLUMNS.trade ? value : null,
     timestamp,
+  )
+}
+
+function saveReconciliationVersion({
+  database,
+  identity,
+  version,
+  updatedAt,
+  reset = false,
+}) {
+  if (!Number.isSafeInteger(version) || version < 0) {
+    throw new TypeError("History-sync reconciliation version must be a non-negative safe integer")
+  }
+  const timestamp = requireUpdatedAt(updatedAt)
+  const updateVersion = reset
+    ? "excluded.reconciliation_version"
+    : "MAX(history_sync_cursors.reconciliation_version, excluded.reconciliation_version)"
+  database.prepare(`
+    INSERT INTO history_sync_cursors (
+      id, provider_type, provider_instance_id, account_id, environment,
+      symbol, updated_at, reconciliation_version
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      reconciliation_version = ${updateVersion},
+      updated_at = excluded.updated_at
+  `).run(
+    identity.id,
+    identity.providerType,
+    identity.providerInstanceId,
+    identity.accountId,
+    identity.environment,
+    identity.symbol,
+    timestamp,
+    version,
   )
 }
 
@@ -169,6 +211,36 @@ export function createHistorySyncCursorRepository({ database } = {}) {
         identity,
         cursorType: "trade",
         cursorValue: lastTradeId,
+        updatedAt,
+      })
+    },
+    beginHistoryReconciliation: async ({ providerIdentity, environment, symbol, updatedAt } = {}) => {
+      const identity = resolveCursorIdentity({
+        providerIdentity,
+        environment,
+        symbol,
+      })
+      saveReconciliationVersion({
+        database,
+        identity,
+        version: 0,
+        updatedAt,
+        reset: true,
+      })
+    },
+    markHistoryReconciled: async ({ providerIdentity, environment, symbol, version, updatedAt } = {}) => {
+      const identity = resolveCursorIdentity({
+        providerIdentity,
+        environment,
+        symbol,
+      })
+      if (!Number.isSafeInteger(version) || version < 1) {
+        throw new TypeError("History-sync reconciliation completion requires a positive version")
+      }
+      saveReconciliationVersion({
+        database,
+        identity,
+        version,
         updatedAt,
       })
     },
