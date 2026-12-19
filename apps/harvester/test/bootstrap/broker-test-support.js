@@ -77,6 +77,14 @@ export const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => O
     selectedMode: tradingMode,
     nodeEnvSelectsEndpoint: false,
   }),
+  capabilities: Object.freeze([
+    Object.freeze({
+      type: "OBSERVE_MARKET_STREAM_HEALTH",
+      status: "SUPPORTED",
+      method: "subscribeForPrices",
+      guarantee: "Publishes normalized health for the deterministic in-memory simulation stream.",
+    }),
+  ]),
 })
 
 export function createBrokerTestState({ externalOpenOrders }) {
