@@ -229,7 +229,9 @@ export class LedgerComponent implements OnInit, OnDestroy {
       label = 'Connected';
     } else if (status === 'not_configured') {
       label = 'Not configured';
-    } else if (status === 'unavailable' || status === 'initialization_failed' || status === 'degraded') {
+    } else if (status === 'degraded') {
+      label = 'Degraded';
+    } else if (status === 'unavailable' || status === 'initialization_failed') {
       label = 'Unavailable';
     } else if (status === 'misconfigured') {
       label = 'Misconfigured';

@@ -591,3 +591,57 @@ tbody tr:hover { background: color-mix(in srgb, var(--accent-blue) 5%, var(--sur
   color: var(--danger);
 }
 
+
+
+.storage-store-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0 12px 10px;
+}
+
+.storage-store {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-bg);
+}
+
+.storage-store .panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.storage-store .panel-heading h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 10px;
+}
+
+.storage-store .storage-details {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 10px;
+  padding: 8px 10px;
+}
+
+.storage-store .storage-message {
+  padding: 8px 10px;
+}
+
+.fee-line small {
+  display: block;
+  color: var(--muted);
+  font-size: 8px;
+}
+
+@media (max-width: 760px) {
+  .storage-store-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
