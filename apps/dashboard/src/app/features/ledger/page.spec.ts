@@ -108,31 +108,7 @@ function createSnapshot() {
     ],
     executions: [],
     /* Legacy per-fill records are intentionally absent from compact Ledger snapshots. */
-    /* executions: [{
-      id: 'execution-1',
-      environment: 'testnet',
-      ...scope,
-      marketId: 'binance:DOGEUSDT',
-      market: {
-        id: 'binance:DOGEUSDT',
-        venue: 'binance',
-        symbol: 'DOGEUSDT',
-        baseAsset: { id: 'asset:DOGE', code: 'DOGE' },
-        quoteAsset: { id: 'asset:USDT', code: 'USDT' },
-      },
-      symbol: 'DOGEUSDT',
-      tradeId: 'trade-1',
-      brokerOrderId: 'order-1',
-      clientOrderId: null,
-      side: 'BUY' as const,
-      price: { amount: '10.00000000', asset: { id: 'asset:USDT', code: 'USDT' } },
-      quantity: { amount: '2.00000000', asset: { id: 'asset:DOGE', code: 'DOGE' } },
-      quoteQuantity: { amount: '20.00000000', asset: { id: 'asset:USDT', code: 'USDT' } },
-      liquidityRole: null,
-      commissionStatus: 'COMPLETE',
-      executedAt: 1_795_000_000_000,
-      commissions: [],
-    }], */
+
     syncStatuses: [],
   };
 }
@@ -147,7 +123,15 @@ function flushStorageStatus(http: HttpTestingController, state: 'connected' | 'n
     syncCursors: true,
     syncStatuses: true,
   };
-  const createStoreStatus = (provider: 'mongodb' | 'sqlite', storeState: 'connected' | 'not_configured', databaseName: string) => ({
+  const createStoreStatus = ({
+    provider,
+    storeState,
+    databaseName,
+  }: {
+    readonly provider: 'mongodb' | 'sqlite';
+    readonly storeState: 'connected' | 'not_configured' | 'unavailable';
+    readonly databaseName: string;
+  }) => ({
     state: storeState,
     configured: storeState !== 'not_configured',
     provider,
@@ -162,11 +146,19 @@ function flushStorageStatus(http: HttpTestingController, state: 'connected' | 'n
     data: {
       state,
       stores: {
-        mongodb: createStoreStatus('mongodb', state === 'not_configured' ? 'not_configured' : 'connected', 'coinzilla_ledger'),
-        sqlite: createStoreStatus('sqlite', 'connected', 'harvester.db'),
+        mongodb: createStoreStatus({
+          provider: 'mongodb',
+          storeState: state,
+          databaseName: 'coinzilla_ledger',
+        }),
+        sqlite: createStoreStatus({
+          provider: 'sqlite',
+          storeState: 'connected',
+          databaseName: 'harvester.db',
+        }),
       },
       configuredStoreCount: state === 'not_configured' ? 1 : 2,
-      connectedStoreCount: 2,
+      connectedStoreCount: state === 'connected' ? 2 : 1,
       checkedAt,
     },
   });
@@ -511,7 +503,7 @@ describe('LedgerComponent', () => {
 
     const rendered = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(rendered).toContain('Ledger is unavailable');
-    expect(rendered).toContain('MongoDB storage');
+    expect(rendered).toContain('Database health');
     expect(rendered).toContain('Connected');
     expect(rendered).not.toContain('Markets tracked');
   });
