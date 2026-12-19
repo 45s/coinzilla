@@ -35,7 +35,7 @@ function validateCanonicalFill({ fill, symbol, orderId, lastTradeId, state }) {
   return tradeId
 }
 
-async function persistCanonicalFill({ fill, repositories, providerIdentity, environment, observedAt, state }) {
+async function createEnrichedCanonicalFill({ fill, repositories, providerIdentity, environment, state }) {
   const orderKey = `${fill.market.id}:${fill.brokerOrderId}`
   let clientOrderId = state.ordersByBrokerId.get(orderKey)
   if (clientOrderId === undefined) {
@@ -46,28 +46,38 @@ async function persistCanonicalFill({ fill, repositories, providerIdentity, envi
       brokerOrderId: fill.brokerOrderId,
     })
   }
-  const enrichedFill = createEnrichedFill({
+  return createEnrichedFill({
     fill,
     clientOrderId,
     providerIdentity,
   })
+}
+
+async function persistCanonicalFill({ fill, enrichedFill, repositories, providerIdentity, environment, observedAt, state }) {
+  const canonicalFill = enrichedFill ?? await createEnrichedCanonicalFill({
+    fill,
+    repositories,
+    providerIdentity,
+    environment,
+    state,
+  })
   const sourceEvent = createSourceEvent({
-    id: `exchange-history-fill:${providerIdentity.providerInstanceId}:${enrichedFill.market.id}:${enrichedFill.tradeId}`,
+    id: `exchange-history-fill:${providerIdentity.providerInstanceId}:${canonicalFill.market.id}:${canonicalFill.tradeId}`,
     name: "execution.fill_history_reconciled",
     observedAt,
   })
   await repositories.fillRepository.upsert({
     fill: mapCanonicalFill({
-      fill: enrichedFill,
+      fill: canonicalFill,
     }),
-    canonicalFill: enrichedFill,
+    canonicalFill,
     sourceEvent,
     environment,
     ingestionSource: "exchange_history",
   })
   state.fillsPersisted += 1
-  state.lastPersistedTradeId = fill.tradeId
-  state.lastExecutedAt = fill.executedAt
+  state.lastPersistedTradeId = canonicalFill.tradeId
+  state.lastExecutedAt = canonicalFill.executedAt
 }
 
 async function requestOrderFillPage({ broker, symbol, orderId, fromId, limit, requestDelayMs, sleep, state }) {
@@ -125,18 +135,48 @@ function validateOrderFillPage({ page, symbol, orderId, lastTradeId, state }) {
 }
 
 async function persistOrderFillPage({ fills, repositories, providerIdentity, environment, now, state }) {
+  const canonicalFills = []
   for (const [index, fill] of fills.entries()) {
-    state.currentOperation = "FILL_RECORD_PERSIST"
+    state.currentOperation = "FILL_PAGE_ENRICH"
     state.currentRecordIndex = index + 1
     state.currentTradeId = fill.tradeId
     state.currentBrokerOrderId = fill.brokerOrderId
     state.currentClientOrderId = typeof fill.clientOrderId === "string" ? fill.clientOrderId : null
-    await persistCanonicalFill({
+    canonicalFills.push(await createEnrichedCanonicalFill({
       fill,
       repositories,
       providerIdentity,
       environment,
-      observedAt: new Date(now()).toISOString(),
+      state,
+    }))
+  }
+  if (canonicalFills.length === 0) {
+    return
+  }
+  const observedAt = new Date(now()).toISOString()
+  if (typeof repositories.fillRepository.upsertPage === "function") {
+    state.currentOperation = "FILL_PAGE_PERSIST"
+    await repositories.fillRepository.upsertPage({
+      canonicalFills,
+      environment,
+      orderId: canonicalFills[0].brokerOrderId,
+      lastTradeId: canonicalFills.at(-1).tradeId,
+      updatedAt: observedAt,
+    })
+    state.fillsPersisted += canonicalFills.length
+    state.lastPersistedTradeId = canonicalFills.at(-1).tradeId
+    state.lastExecutedAt = canonicalFills.at(-1).executedAt
+    return
+  }
+  for (const canonicalFill of canonicalFills) {
+    state.currentOperation = "FILL_RECORD_PERSIST"
+    await persistCanonicalFill({
+      fill: canonicalFill,
+      enrichedFill: canonicalFill,
+      repositories,
+      providerIdentity,
+      environment,
+      observedAt,
       state,
     })
   }
@@ -145,8 +185,8 @@ async function persistOrderFillPage({ fills, repositories, providerIdentity, env
 /**
  * Reconcile every execution for one order. The trade ID is only a page cursor
  * inside this order; the durable account-history checkpoint remains ORDER_ID.
- * Replaying from zero is intentional and safe because execution upserts are
- * immutable and idempotent.
+ * Replaying from zero is intentional; compact position repositories use the
+ * persisted broker trade cursor to make each page idempotent.
  */
 async function saveOrderTradeCursor({ repositories, providerIdentity, environment, symbol, validated, now, state }) {
   state.currentOperation = "TRADE_CURSOR_SAVE"

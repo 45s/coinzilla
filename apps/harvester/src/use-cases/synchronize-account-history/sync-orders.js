@@ -88,6 +88,7 @@ async function persistCanonicalOrder({ order, repositories, providerIdentity, en
   state.ordersPersisted += 1
   state.lastPersistedOrderId = order.brokerOrderId
   state.lastPersistedOrderMarket = order.market.symbol
+  return record
 }
 
 async function resolveStoredOrderAnchor({ repositories, providerIdentity, environment, symbol, cursor }) {
@@ -239,7 +240,7 @@ async function persistOrderPage({
     state.currentBrokerOrderId = order.brokerOrderId
     state.currentClientOrderId = order.clientOrderId
     state.currentTradeId = null
-    await persistCanonicalOrder({
+    const persistedOrder = await persistCanonicalOrder({
       order,
       repositories,
       providerIdentity,
@@ -260,6 +261,12 @@ async function persistOrderPage({
       now,
       state,
     })
+    if (persistedOrder && typeof repositories.orderRepository.removeReconciledTerminalOrder === "function") {
+      await repositories.orderRepository.removeReconciledTerminalOrder({
+        record: persistedOrder,
+        fillsReconciled: true,
+      })
+    }
   }
 }
 
