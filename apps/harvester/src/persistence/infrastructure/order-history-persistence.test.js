@@ -38,7 +38,7 @@ test("connects SQLite, stores filled orders, and omits the temporary process-ID 
     tradingMode: "testnet",
     env: {
       HARVESTER_DATABASE_DIRECTORY: directory,
-      HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "true",
+      HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
     },
     eventBus,
     logger: {
@@ -92,7 +92,7 @@ async function createEnvironmentPersistencePair({ directory, t } = {}) {
   const options = {
     env: {
       HARVESTER_DATABASE_DIRECTORY: directory,
-      HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "true",
+      HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
     },
     logger: {
       error() {},
@@ -188,7 +188,7 @@ test("treats invalid optional persistence configuration as non-fatal", async () 
     tradingMode: "testnet",
     env: {
       HARVESTER_DATABASE_DIRECTORY: "relative/database/path",
-      HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "true",
+      HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
     },
     eventBus,
     logger: {
