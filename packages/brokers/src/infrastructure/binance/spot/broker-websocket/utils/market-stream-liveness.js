@@ -82,6 +82,7 @@ class MarketStreamLivenessMonitor {
   #disposed = false
   #generation = 0
   #recoveryAttemptTimes = []
+  #observedAt = null
 
   constructor(options) {
     this.#symbol = options.symbol.trim().toUpperCase()
@@ -105,6 +106,8 @@ class MarketStreamLivenessMonitor {
       pendingTradeId: this.#pendingTradeId,
       recoveryAttempts: this.#recoveryAttemptTimes.length,
       recovering: this.#recovering,
+      generation: this.#generation,
+      observedAt: this.#observedAt ?? this.#now(),
     })
   }
 
@@ -134,7 +137,12 @@ class MarketStreamLivenessMonitor {
 
     this.#lastTickerTradeId = tradeId
     this.#pruneRecoveryAttempts(this.#now())
-    if (this.#lastAggTradeId !== null && tradeId <= this.#lastAggTradeId) {return}
+    if (this.#lastAggTradeId !== null && tradeId <= this.#lastAggTradeId) {
+      if (this.#state === "healthy" && this.#observedAt === null) {
+        this.#reportStatus("healthy")
+      }
+      return
+    }
 
     this.#updatePendingTrade(tradeId)
     this.#prepareRecovery()
@@ -185,6 +193,7 @@ class MarketStreamLivenessMonitor {
   }
 
   #reportStatus(status) {
+    this.#observedAt = this.#now()
     safelyCall({
       callback: this.#onStatus,
       args: [{
@@ -283,6 +292,7 @@ class MarketStreamLivenessMonitor {
   #handleRecoveryFailure(error) {
     this.#reportError(error)
     this.#state = "recovery-failed"
+    this.#reportStatus("recovery-failed")
     if (this.#recoveryAttemptTimes.length >= this.#maxRecoveryAttempts) {
       this.#exhaustRecovery()
       return

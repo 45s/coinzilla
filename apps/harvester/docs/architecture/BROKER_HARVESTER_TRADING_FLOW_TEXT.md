@@ -10,7 +10,7 @@ The broker boundary owns exchange communication and translates exchange-specific
 
 | Capability | Method | What it does |
 | --- | --- | --- |
-| Live market price | `subscribeForPrices({ symbol, onPrice })` | Streams normalized market-price events to Harvester. |
+| Live market price | `subscribeForPrices({ symbol, onPrice, onHealth? })` | Streams normalized market-price events and optional `MarketStreamHealth` values to Harvester. Provider-native evidence stays in adapters; Harvester applies one policy over normalized statuses while trading is enabled. Observation-only mode continues price ingestion without the health admission gate. See the [provider coverage matrix](../../../../packages/brokers/BROKER_API.md#exchange-neutral-market-stream-health-contract-and-provider-coverage). |
 | Startup price snapshot | `getPrices({ symbol })` | Requests a ticker snapshot when no fresh stream price arrived during startup. |
 | Historical candles | `getCandles({ symbol, interval, limit, startTime?, endTime? })` | Exposes normalized candle history through the port; bootstrap does not yet call it. |
 | Live candle updates | `subscribeForCandles({ symbol, interval, onCandle })` | Exposes normalized Kline updates and unsubscribe lifecycle; bootstrap does not yet subscribe. |

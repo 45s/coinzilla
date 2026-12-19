@@ -175,6 +175,11 @@ const FUTURES_CAPABILITIES = [
     limitation: "Observations are not canonical events, are not authoritative or replayable, and always require external REST reconciliation.",
   },
   {
+    type: "OBSERVE_MARKET_STREAM_HEALTH",
+    status: "UNSUPPORTED",
+    reason: "The public trade and one-level depth channels expose no shared sequence or replay guarantee that can independently prove trade-stream completeness; connection heartbeat alone is not market-stream health evidence.",
+  },
+  {
     type: "SUBSCRIBE_CANDLES",
     status: "UNSUPPORTED",
     reason: "The public Futures kline WebSocket payload provides a push timestamp but no documented candle open timestamp required by the common Candle contract; use getCandles() for closed REST candles.",

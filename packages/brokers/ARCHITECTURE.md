@@ -22,12 +22,15 @@ The canonical `BrokerCapabilities` value is owned by `@coinzilla/entities` and i
 
 The shared value model does not own provider implementation facts or runtime readiness. Brokers owns the truthfulness of each provider declaration; Harvester owns its application port, provider adapter, registry, route validation, and workflow orchestration. See [BROKER_API.md](./BROKER_API.md) for the full public contract and provider matrix.
 
+The canonical `MarketStreamHealth` value is also owned by `@coinzilla/entities`; it defines normalized runtime statuses without provider-native fields. Providers declare `OBSERVE_MARKET_STREAM_HEALTH` through the shared capability vocabulary and map verified native evidence into this value. Harvester owns the single readiness/execution policy over those statuses. Provider-specific detection mechanisms may differ, but equivalent normalized states must produce identical consumer decisions. Unsupported, unknown, or missing evidence must not be treated as healthy.
+
 ## Exchange infrastructure boundaries
 
 Each exchange owns its protocol and infrastructure adapter:
 
 - `infrastructure/binance/spot/` owns Binance WebSocket API/Streams, signing, configuration, user-data lifecycle, and DTO adaptation.
 - `infrastructure/bitunix/spot/` owns Bitunix Spot REST signing, HTTP transport, configuration, DTO adaptation, and Bitunix-to-entity mapping.
+- `infrastructure/bitunix/futures/` owns Bitunix Futures REST/WebSocket transport, signing, configuration, DTO adaptation, and Futures-to-entity mapping.
 
 Adapters may share canonical `@coinzilla/entities` and exact decimal utilities, but must not import one another's protocol code. Matching method names do not imply equal capabilities; unsupported capabilities fail explicitly and exchange facts are never synthesized.
 

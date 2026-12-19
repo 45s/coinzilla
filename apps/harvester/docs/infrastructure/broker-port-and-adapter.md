@@ -109,10 +109,12 @@ Owning the port does not mean copying shared entities. Reuse canonical Order, Fi
 | Read canonical order history | `getCanonicalOrderHistory({ symbol, orderId, includeFollowingOrders? })` |
 | Account snapshot | `getAccountSnapshot()` |
 | Symbol filters | `getSymbolFilters({ symbol })` |
-| Price subscription | `subscribeForPrices({ symbol, onPrice })` |
+| Price subscription | `subscribeForPrices({ symbol, onPrice, onHealth? })` |
 | Historical candles | `getCandles({ symbol, interval, limit, startTime?, endTime? })` |
 | Live candle subscription | `subscribeForCandles({ symbol, interval, onCandle })` |
 | User-data subscription | `subscribeForUserData({ symbols?, trackedOrders?, onEvent, onObservation, onStatus })` |
+
+The optional `onHealth` callback forwards the shared `MarketStreamHealth` value. Harvester derives the per-market capability status directly from the broker's shared `BrokerCapabilities.getStatus({ type: "OBSERVE_MARKET_STREAM_HEALTH" })` declaration; it does not depend on an adapter-specific boolean. Harvester applies the same normalized health gate for every provider while trading is enabled. In observation-only mode, price ingestion continues and the admission check is `NOT_APPLICABLE`. For active trading, `UNSUPPORTED`, `UNKNOWN`, and missing snapshots from a supported provider block the affected market; absence is not a safety bypass. Provider-native detection remains inside the provider adapter. The observer is diagnostic and must not publish a second EventBus stream or perform exchange actions.
 
 Query/order methods generally return `{ ok, data }` or `{ ok: false, errors }` using the shared result convention. Connection lifecycle methods throw on failure. Consult the package source/tests for exact input/output contracts.
 
@@ -159,7 +161,11 @@ export const createBinanceBrokerAdapter = ({ config, logger }) => {
     getSymbolFilters: ({ symbol }) => client.getSymbolFilters({ symbol }),
     getExchangeMarkets: () => client.getExchangeMarkets(),
     getCandles: (input) => client.getCandles(input),
-    subscribeForPrices: ({ symbol, onPrice }) => client.subscribeForPrices({ symbol, onPrice }),
+    subscribeForPrices: ({ symbol, onPrice, onHealth }) => client.subscribeForPrices({
+      symbol,
+      onPrice,
+      onHealth,
+    }),
     subscribeForCandles: (input) => client.subscribeForCandles(input),
     subscribeForUserData: ({ onEvent, onStatus }) => client.subscribeForUserData({ onEvent, onStatus }),
   })
@@ -245,3 +251,7 @@ The bootstrap helper keeps the accounting-failure check ahead of the PREFLIGHT o
 The callback options are part of one generic application-port method; delivery semantics are carried by the subscription metadata and callback channel, not by provider-specific method selection.
 
 The startup and established log messages are emitted by small helpers; the readiness state transition remains explicit and unchanged.
+
+## Provider-neutral market health contract and current coverage
+
+The BrokerPort and Harvester policy consume only the shared `MarketStreamHealth` contract. The health gate is required for active trading routes, not read-only observation. Binance Spot currently provides evidence-backed snapshots; Bitunix Futures and Spot explicitly declare the capability unsupported for their current market-data contracts. OKX and Hyperliquid adapters are not currently implemented/routable in this package. Future adapters must declare the same capability and provide evidence-backed mappings before routing; Harvester policy must not branch on provider identity. See the [Broker API coverage matrix](../../../../packages/brokers/BROKER_API.md#exchange-neutral-market-stream-health-contract-and-provider-coverage).

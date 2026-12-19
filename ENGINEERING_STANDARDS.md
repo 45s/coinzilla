@@ -59,6 +59,20 @@ The owning package documents any command-specific presentation details; this sec
 
 Binance exchange endpoint selection is governed by [ADR-0002: Explicit Binance trading environment](docs/architecture/decisions/ADR-0002-explicit-binance-trading-environment.md). All consumers MUST pass an explicit `TRADING_MODE=testnet|live`; missing or invalid values fail closed. `NODE_ENV` is application runtime metadata only and MUST NOT select or influence Binance endpoints. Keep the ADR as the cross-workspace decision source and the Brokers/Harvester documentation as the operational guides.
 
+## Broker neutrality and provider parity — mandatory
+
+Every broker-facing capability, market-data signal, readiness input, and trading decision MUST be designed against an exchange-neutral contract before a provider implementation is added or changed. This rule applies to every agent, contributor, package, and application, including Binance, Bitunix, OKX, Hyperliquid, and future providers.
+
+- Define shared vocabulary, normalized values, status semantics, validation, and serialization in the owning exchange-neutral contract (use the canonical `@coinzilla/entities` contract where it owns the value); never put exchange names, protocol terms, native event IDs, or provider-specific state names in a shared contract.
+- Each provider adapter translates its native evidence into the same normalized contract. Provider-specific detection/recovery mechanics may differ; consumer behavior and policy must not.
+- Consumers such as Harvester depend only on the normalized contract and apply one policy uniformly. They must not branch on provider identity to decide equivalent trading/readiness outcomes.
+- Separate static capability support (`SUPPORTED` / `UNSUPPORTED` / `UNKNOWN`) from runtime health/readiness. Unsupported or unknown evidence is explicit; it must never be silently treated as healthy or as proof that an equivalent safety guarantee exists. Every broker or simulation adapter used by a trading consumer must expose its immutable capability declaration; a missing declaration is `UNKNOWN` and fails closed, never a bypass.
+- Before claiming provider parity, inspect and test every provider/product implementation that can be routed to the consumer. Add shared contract/conformance tests across all supported providers, including unsupported/unknown and missing-evidence cases. A provider without sufficient evidence must remain explicitly unavailable for the affected capability until implemented; do not label it `NOT_APPLICABLE` in a way that bypasses a required safety guarantee.
+- A provider-specific implementation may be delivered as a deliberately limited slice only when the PR and issue state the exact provider/product coverage and gaps prominently, and the consumer's safety behavior for uncovered providers is explicitly justified and tested. Do not present that slice as a neutral, complete Broker API feature.
+- Cross-provider changes require a provider matrix in the issue/PR: normalized contract, evidence source per provider, mapping, limitations, conformance tests, and consumer-policy parity. Update the owning package/app instructions and canonical API/architecture docs in the same PR.
+
+A provider-specific protocol is allowed only below the adapter boundary. It is never a reason to make a shared contract or consumer policy provider-specific.
+
 ## Visual documentation and workflow schemas
 
 Visual explanations are a preferred documentation technique across **all applications, packages, infrastructure, and engineering workflows** when they make a non-trivial process easier to understand. They complement—not replace—the authoritative prose contract.

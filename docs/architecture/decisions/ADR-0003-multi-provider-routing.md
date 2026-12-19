@@ -50,6 +50,8 @@ The initial contract uses one explicitly selected market-data provider per symbo
 
 The source provider and symbol must remain observable in market-data diagnostics and freshness decisions. A selected source must meet the capabilities and quality requirements of its consumers.
 
+For every live route that consumes a continuous market-price stream, the required quality contract includes the shared `OBSERVE_MARKET_STREAM_HEALTH` capability and normalized `MarketStreamHealth` value owned by `@coinzilla/entities`. Each provider adapter translates its own verified native evidence into that same contract; provider-native event names, sequence IDs, and recovery mechanics remain below the adapter boundary. Harvester applies one policy to equivalent normalized states and must not branch on provider identity. `UNSUPPORTED`, `UNKNOWN`, and missing evidence from a declared-supported provider fail closed for the affected market. A provider's lack of a callback is not proof of health or an exemption from the requirement. Current implementation coverage is maintained in the [Broker API provider matrix](../../../packages/brokers/BROKER_API.md#exchange-neutral-market-stream-health-contract-and-provider-coverage).
+
 ### 4. Provider/account provenance is immutable for each order
 
 An order must retain, at minimum, its strategy ID, market symbol, provider instance ID, provider type, and stable non-secret account identity. It also retains the client order ID and provider-native broker order ID where available.

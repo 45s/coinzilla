@@ -1,9 +1,10 @@
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
+import { MarketStreamHealth } from "@coinzilla/entities"
 import * as shared from "./start-harvester-test-support.js"
 import { createBinanceBrokerAdapter } from "../../src/infrastructure/brokers/binance-broker-adapter.js"
 
-const { appConfig, createBroker, binanceEnv, startHarvesterForTest, createBinanceCapabilities, createMarketMetadata } = shared
+const { appConfig, createBroker, binanceEnv, startHarvesterForTest, createBinanceBrokerCapabilities, createMarketMetadata } = shared
 const test = (...args) => nodeTest(`[broker-boundaries.test.js] ${args[0]}`, ...args.slice(1))
 
 function configureStartupHistoryBroker({ broker, calls }) {
@@ -48,7 +49,7 @@ function createStartupHistoryPersistence({ persistedOrders, persistedFills }) {
 
 function createPostOnlyAdapterClient() {
   return {
-    capabilities: createBinanceCapabilities(),
+    capabilities: createBinanceBrokerCapabilities(),
     connect: async () => {},
     disconnect: async () => {},
     createOrder: async () => ({
@@ -88,9 +89,20 @@ function createPostOnlyAdapterClient() {
       ok: true,
       data: [],
     }),
-    subscribeForPrices: async () => ({
-      ok: true,
-    }),
+    subscribeForPrices: async ({ symbol, onHealth }) => {
+      onHealth?.(new MarketStreamHealth({
+        symbol,
+        status: "OBSERVING",
+        observedAt: 0,
+        recoveryAttempts: 0,
+      }))
+      return {
+        ok: true,
+        data: {
+          unsubscribe: async () => {},
+        },
+      }
+    },
     subscribeForCandles: async () => ({
       ok: true,
       data: {

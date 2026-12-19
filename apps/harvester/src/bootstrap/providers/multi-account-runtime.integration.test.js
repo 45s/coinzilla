@@ -7,6 +7,7 @@ import {
   CanonicalOrder,
   Fill,
   Market,
+  MarketStreamHealth,
   Money,
   Quantity,
   TradingRules,
@@ -362,6 +363,15 @@ function createBrokerOrderPorts({ calls }) {
     ...createBrokerOrderQueryPorts({ calls }),
   }
 }
+function publishSimulationMarketHealth({ symbol, onHealth }) {
+  onHealth?.(new MarketStreamHealth({
+    symbol,
+    status: "OBSERVING",
+    observedAt: 0,
+    recoveryAttempts: 0,
+  }))
+}
+
 function createBrokerMarketDataPorts({
   calls,
 }) {
@@ -384,8 +394,10 @@ function createBrokerMarketDataPorts({
       }
     },
     subscribeForPrices: async ({ symbol,
-  onPrice }) => {
+  onPrice,
+  onHealth }) => {
       calls.push(`subscribe:${symbol}`)
+      publishSimulationMarketHealth({ symbol, onHealth })
       calls.priceHandlers.set(symbol, onPrice)
       return {
         ok: true,
@@ -478,6 +490,7 @@ const REQUIRED_BINANCE_CAPABILITY_TYPES = [
   "READ_MARKET_PRICE",
   "READ_CANDLES",
   "SUBSCRIBE_MARKET_PRICES",
+  "OBSERVE_MARKET_STREAM_HEALTH",
   "SUBSCRIBE_CANDLES",
   "SUBSCRIBE_BOOK_TICKER",
 ]
@@ -513,7 +526,7 @@ function createProductionBinanceBrokerClient({ calls, tradingMode }) {
     capabilities: REQUIRED_BINANCE_CAPABILITY_TYPES.map((type) => ({
       type,
       status: "SUPPORTED",
-      method: type.toLowerCase(),
+      method: type === "OBSERVE_MARKET_STREAM_HEALTH" ? "subscribeForPrices" : type.toLowerCase(),
       guarantee: "The offline production-adapter fixture implements this capability.",
     })),
   })

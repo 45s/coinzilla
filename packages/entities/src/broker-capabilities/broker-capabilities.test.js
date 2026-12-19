@@ -51,6 +51,7 @@ test("BrokerCapabilities exposes a stable exchange-neutral capability vocabulary
   assert.ok(BROKER_CAPABILITY_TYPES.includes("READ_BALANCES"))
   assert.ok(BROKER_CAPABILITY_TYPES.includes("PLACE_LIMIT_ORDER"))
   assert.ok(BROKER_CAPABILITY_TYPES.includes("SUBSCRIBE_USER_DATA"))
+  assert.ok(BROKER_CAPABILITY_TYPES.includes("OBSERVE_MARKET_STREAM_HEALTH"))
   assert.deepEqual(BROKER_CAPABILITY_STATUSES, ["SUPPORTED", "UNSUPPORTED", "UNKNOWN"])
 })
 

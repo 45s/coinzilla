@@ -1,3 +1,5 @@
+import { isMarketStreamHealthBlocking } from "../../domain/market/is-market-stream-health-blocking.js"
+
 const UNSAFE_USER_DATA_STATUSES = new Set([
   "CONNECTIONCLOSED",
   "RECOVERING",
@@ -24,6 +26,7 @@ const CHECK_SOURCES = Object.freeze({
   "startup.failure": "Original Harvester startup stage error code",
   "market.route": "Per-symbol market-data provider identity and subscription state",
   "market.price": "Accepted market-price event and existing engine freshness snapshot",
+  "market.stream-health": "Shared exchange-neutral broker market-stream health capability and normalized per-market health snapshot",
   "market.book": "Accepted order-book event and existing engine freshness snapshot",
   "market.metadata": "Existing exchange market metadata validation snapshot",
   "market.volatility": "Candle-history service snapshot and engine protection state",
@@ -1033,6 +1036,140 @@ timestamp: market.priceTimestamp }),
   })
 }
 
+function createMarketStreamHealthNotApplicableCheck({ observedAt, tradingEnabled, health } = {}) {
+  const tradingDisabled = tradingEnabled !== true
+  return createMarketCheck({
+    id: "market.stream-health",
+    status: "NOT_APPLICABLE",
+    code: tradingDisabled
+      ? "MARKET_STREAM_HEALTH_TRADING_DISABLED"
+      : "MARKET_STREAM_HEALTH_ROUTE_NOT_REQUIRED",
+    message: tradingDisabled
+      ? "Market-stream health admission is not required while trading is disabled."
+      : "The configured market route is intentionally suppressed.",
+    expected: "A configured market-price route with the shared broker health capability before trading is enabled.",
+    remediation: "No action is required until trading is enabled for this market route.",
+    observedAt,
+    blocksTrading: false,
+    details: {
+      tradingEnabled: tradingEnabled === true,
+      status: health?.status ?? "UNKNOWN",
+    },
+  })
+}
+
+function createMissingMarketStreamHealthCheck({ observedAt } = {}) {
+  return createMarketCheck({
+    id: "market.stream-health",
+    status: "BLOCKED",
+    code: "MARKET_STREAM_HEALTH_SNAPSHOT_MISSING",
+    message: "The broker declares market-stream health support but did not publish its initial normalized health snapshot.",
+    expected: "A provider adapter publishes an initial MarketStreamHealth snapshot for every subscribed market.",
+    remediation: "Verify the provider adapter forwards the shared health callback and the broker initializes its health observer.",
+    observedAt,
+    blocksTrading: true,
+    details: {
+      status: "MISSING",
+    },
+  })
+}
+
+function createMarketStreamHealthDetails({ health = {} } = {}) {
+  return {
+    status: health.status ?? "UNKNOWN",
+    observedAt: health.observedAt ?? null,
+    recoveryAttempts: health.recoveryAttempts ?? null,
+    connectionGeneration: health.connectionGeneration ?? null,
+    reason: health.reason ?? null,
+  }
+}
+
+function resolveMarketStreamHealthAssessment({ status } = {}) {
+  const blocksTrading = isMarketStreamHealthBlocking({
+    capabilityStatus: "SUPPORTED",
+    healthStatus: status,
+  })
+  if (!blocksTrading && ["HEALTHY", "RECOVERED"].includes(status)) {
+    return {
+      status: "PASS",
+      code: "MARKET_STREAM_HEALTHY",
+      message: "The broker reports the market-data stream healthy or recovered.",
+      blocksTrading: false,
+    }
+  }
+  if (!blocksTrading) {
+    return {
+      status: "WARNING",
+      code: status === "DEGRADED" ? "MARKET_STREAM_DEGRADED_GRACE" : "MARKET_STREAM_HEALTH_AWAITING_EVIDENCE",
+      message: status === "DEGRADED"
+        ? "The provider reports degraded evidence within its bounded recovery grace period; trading remains admitted during that period."
+        : "The provider has initialized health observation but has not yet established independent health evidence.",
+      blocksTrading: false,
+    }
+  }
+  let code = "MARKET_STREAM_HEALTH_UNKNOWN"
+  let message = "The market-data stream health is unknown or unrecognized; this market is held fail-closed."
+  if (status === "RECOVERING") {
+    code = "MARKET_STREAM_RECOVERY_IN_PROGRESS"
+    message = "The provider is recovering the market-data stream; this market is held until recovery is confirmed."
+  } else if (status === "UNHEALTHY") {
+    code = "MARKET_STREAM_UNHEALTHY"
+    message = "The provider reports that market-data stream recovery failed or was exhausted."
+  }
+  return {
+    status: "BLOCKED",
+    code,
+    message,
+    blocksTrading: true,
+  }
+}
+
+function createMarketStreamHealthCheck({ input, routeRequired, tradingEnabled, observedAt } = {}) {
+  const health = input.price?.marketStreamHealth
+  const capabilityStatus = input.price?.marketStreamHealthCapabilityStatus
+  if (tradingEnabled !== true || !routeRequired) {
+    return createMarketStreamHealthNotApplicableCheck({
+      observedAt,
+      tradingEnabled,
+      health,
+    })
+  }
+  if (capabilityStatus !== "SUPPORTED") {
+    return createMarketCheck({
+      id: "market.stream-health",
+      status: "BLOCKED",
+      code: capabilityStatus === "UNSUPPORTED"
+        ? "MARKET_STREAM_HEALTH_UNSUPPORTED"
+        : "MARKET_STREAM_HEALTH_CAPABILITY_UNKNOWN",
+      message: capabilityStatus === "UNSUPPORTED"
+        ? "The selected provider does not supply the evidence required to establish market-stream health."
+        : "The selected provider has not declared whether it can establish market-stream health.",
+      expected: "The selected provider explicitly supports the shared market-stream health capability.",
+      remediation: "Use a provider/product with evidence-backed market-stream health support or implement and verify the provider adapter before enabling this market.",
+      observedAt,
+      blocksTrading: true,
+      details: {
+        capabilityStatus,
+        status: health?.status ?? "UNKNOWN",
+      },
+    })
+  }
+  if (!health) {
+    return createMissingMarketStreamHealthCheck({ observedAt })
+  }
+  const assessment = resolveMarketStreamHealthAssessment({
+    status: health.status,
+  })
+  return createMarketCheck({
+    id: "market.stream-health",
+    ...assessment,
+    expected: "The broker publishes normalized health evidence and reports HEALTHY or RECOVERED; only OBSERVING/DEGRADED grace states remain non-blocking.",
+    remediation: "Inspect provider adapter health evidence and recovery diagnostics; market execution resumes only after normalized health returns to HEALTHY or RECOVERED.",
+    observedAt,
+    details: createMarketStreamHealthDetails({ health }),
+  })
+}
+
 function createMarketBookCheck({ market, input, routeRequired, bookRequired, runtime, observedAt } = {}) {
   if (!input.book && runtime.startupBoundary !== true) {
     return createMarketCheck({
@@ -1284,7 +1421,10 @@ function createMarketEngineSafetyCheck({ market, engineBlockers, observedAt } = 
 
 function getMarketBlockers({ checks, engineBlockers, startupBoundary } = {}) {
   if (startupBoundary !== true) {
-    return [...new Set(engineBlockers)]
+    const liveLivenessBlockers = checks
+      .filter((check) => check.id === "market.stream-health" && check.status === "BLOCKED")
+      .map((check) => check.code)
+    return [...new Set([...engineBlockers, ...liveLivenessBlockers])]
   }
   const diagnosticBlockers = checks
     .filter((check) => check.status === "BLOCKED" && check.id !== "market.engine-safety")
@@ -1305,6 +1445,12 @@ input,
 routeRequired,
 runtime,
 observedAt }),
+    createMarketStreamHealthCheck({
+      input,
+      routeRequired,
+      tradingEnabled: runtime.tradingEnabled,
+      observedAt,
+    }),
     createMarketBookCheck({ market,
 input,
 routeRequired,
