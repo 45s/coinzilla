@@ -40,9 +40,10 @@ export class LedgerApi implements LedgerGateway, BinancePositionGateway {
     return this.get<LedgerStorageStatus>('/storage-status');
   }
 
-  startSynchronization(): Promise<readonly LedgerSyncStartResult[]> {
+  startSynchronization({ rebuild = false }: { readonly rebuild?: boolean } = {}): Promise<readonly LedgerSyncStartResult[]> {
+    const route = rebuild ? '/rebuild' : '/sync';
     return firstValueFrom(this.http.post<ApiEnvelope<readonly LedgerSyncStartResult[]>>(
-      `${this.baseUrl}/sync`,
+      `${this.baseUrl}${route}`,
       {},
     ).pipe(map((response) => response.data)));
   }

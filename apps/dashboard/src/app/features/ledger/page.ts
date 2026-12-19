@@ -162,6 +162,10 @@ export class LedgerComponent implements OnInit, OnDestroy {
     await this.controller.synchronize();
   }
 
+  async rebuildHistory(): Promise<void> {
+    await this.controller.synchronize({ rebuild: true });
+  }
+
   formatMoney(amount: string | null, assetCode?: string): string {
     return formatLedgerMoney(amount, assetCode);
   }

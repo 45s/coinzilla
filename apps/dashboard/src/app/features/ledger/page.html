@@ -14,6 +14,7 @@
         <button type="button" class="sync-button" [disabled]="!canSynchronize()" (click)="synchronizeHistory()">
           {{ state().synchronizing ? 'Starting…' : syncRunning() ? 'Sync running' : 'Sync history' }}
         </button>
+        <button type="button" class="quiet-button" [disabled]="!canSynchronize()" (click)="rebuildHistory()">Rebuild history</button>
       }
     </div>
   </header>
