@@ -132,20 +132,23 @@ test("composes paired OAuth and owner-scoped YouTube services on the Harvester d
   const database = await createYoutubeManagerTestDatabase({
     filename: path.join(directory, "harvester.sqlite"),
   })
-  const feature = await createYoutubeManagerFeature({
+  const feature = {
+    current: null,
+  }
+  t.after(async () => {
+    await feature.current?.close()
+    await database.close()
+    await rm(directory, { recursive: true, force: true })
+  })
+  feature.current = await createYoutubeManagerFeature({
     database,
     env: createFeatureEnvironment({
       backupDirectory: path.join(directory, "backups"),
     }),
   })
-  t.after(async () => {
-    await feature.close()
-    await database.close()
-    await rm(directory, { recursive: true, force: true })
-  })
 
   await withFeatureServer({
-    feature,
+    feature: feature.current,
     run: async ({ baseUrl }) => {
       const { cookie, csrfToken } = await pairFeatureSession({ baseUrl })
       const headers = {
