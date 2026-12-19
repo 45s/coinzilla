@@ -58,6 +58,17 @@ it("enriches canonical broker fills with stable account scope and resolved clien
   assert.equal(enriched.quantity.amount, "10")
   assert.equal(enriched.quoteQuantity.amount, "1")
   assert.equal(fill.providerInstanceId, undefined, "Enrichment must not mutate the broker-owned canonical fill.")
+  const fallbackClientOrderId = createEnrichedFill({
+    fill,
+    providerIdentity: scope,
+    environment: "live",
+  })
+  assert.equal(fallbackClientOrderId.clientOrderId, fill.clientOrderId)
+  assert.throws(() => createEnrichedFill({
+    fill,
+    providerIdentity: null,
+    environment: "testnet",
+  }), /provider identity/)
 })
 
 it("rejects unsupported environments and non-canonical fills", () => {
