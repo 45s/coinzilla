@@ -69,23 +69,34 @@ async function pairFeatureSession({ baseUrl } = {}) {
   const cookie = setCookies.map((value) => value.split(";")[0]).join("; ")
   assert.match(cookie, /youtube_manager_session=/)
   assert.match(cookie, /youtube_manager_csrf=/)
-  return { cookie, csrfToken: pairing.csrfToken }
+  return {
+    cookie,
+    csrfToken: pairing.csrfToken,
+  }
 }
 
 async function assertAuthenticatedFeatureReads({ baseUrl, headers } = {}) {
-  const sessionResponse = await fetch(`${baseUrl}/session`, { headers })
+  const sessionResponse = await fetch(`${baseUrl}/session`, {
+    headers,
+  })
   assert.equal(sessionResponse.status, 200)
   assert.equal((await sessionResponse.json()).authenticated, true)
 
-  const accountsResponse = await fetch(`${baseUrl}/accounts`, { headers })
+  const accountsResponse = await fetch(`${baseUrl}/accounts`, {
+    headers,
+  })
   assert.equal(accountsResponse.status, 200)
   assert.deepEqual((await accountsResponse.json()).accounts, [])
 
-  const draftsResponse = await fetch(`${baseUrl}/drafts`, { headers })
+  const draftsResponse = await fetch(`${baseUrl}/drafts`, {
+    headers,
+  })
   assert.equal(draftsResponse.status, 200)
   assert.deepEqual((await draftsResponse.json()).drafts, [])
 
-  const submissionsResponse = await fetch(`${baseUrl}/submissions`, { headers })
+  const submissionsResponse = await fetch(`${baseUrl}/submissions`, {
+    headers,
+  })
   assert.equal(submissionsResponse.status, 200)
   assert.deepEqual((await submissionsResponse.json()).submissions, [])
 }
@@ -110,7 +121,9 @@ async function assertOAuthAndSessionRevocation({ baseUrl, headers, csrfToken } =
     },
   })
   assert.equal(logoutResponse.status, 200)
-  const revokedSessionResponse = await fetch(`${baseUrl}/session`, { headers })
+  const revokedSessionResponse = await fetch(`${baseUrl}/session`, {
+    headers,
+  })
   assert.equal(revokedSessionResponse.status, 401)
 }
 
