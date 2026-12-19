@@ -171,7 +171,7 @@ function createOrderRepository({ orders, orderIdentities }) {
   }
 }
 
-function createFillRepository({ fills }) {
+function createFillRepository({ fills, orderRepository }) {
   return {
     upsertPage: async ({ canonicalFills, environment }) => {
       for (const canonicalFill of canonicalFills) {
@@ -189,6 +189,7 @@ function createFillRepository({ fills }) {
           fills[existingIndex] = input
         }
       }
+      await orderRepository.applyFillPage({ fills: canonicalFills })
     },
   }
 }
@@ -239,17 +240,20 @@ function createRepositories() {
   const fills = []
   const cursors = new Map()
   const orderIdentities = new Map()
+  const orderRepository = createOrderRepository({
+    orders,
+    orderIdentities,
+  })
+  const fillRepository = createFillRepository({
+    fills,
+    orderRepository,
+  })
   return {
     orders,
     fills,
     cursors,
-    orderRepository: createOrderRepository({
-      orders,
-      orderIdentities,
-    }),
-    fillRepository: createFillRepository({
-      fills,
-    }),
+    orderRepository,
+    fillRepository,
     cursorRepository: createCursorRepository({
       cursors,
     }),
