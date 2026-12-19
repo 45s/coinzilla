@@ -495,6 +495,8 @@ The local Dashboard Operator workspace reads status, markets, portfolio position
 
 ### YouTube Manager integration
 
+The canonical feature contract is in the [Harvester-hosted YouTube Manager integration specification](./docs/youtube-manager-integration.md).
+
 The optional YouTube Manager is mounted on the same `127.0.0.1:4201` Harvester API listener at `/api/v1/youtube-manager`. It uses Harvester's already-connected relational database and its own `youtube_manager_schema_migrations` history table; the optional migration is applied after trading-history migrations and is not part of the trading migration sequence. If the database is unavailable or the YouTube migration/configuration fails, YouTube endpoints return HTTP 503 while Harvester trading and the existing API continue. For a custom fixed port, set `HARVESTER_API_PORT` and update the Dashboard `harvester-api-port` meta value to the same port; OAuth callbacks must remain exact loopback URLs.
 
 Configure the optional feature only when needed:
