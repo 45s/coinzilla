@@ -7,7 +7,6 @@
   width: 100%;
   max-width: none;
   gap: 18px;
-  color: var(--text-primary, var(--text));
 }
 
 .page-heading,
@@ -52,7 +51,6 @@
 
 
 .eyebrow {
-  color: var(--text-muted, var(--muted));
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -91,18 +89,6 @@
   letter-spacing: 0.5px;
 }
 
-.environment-tag {
-  border-color: rgba(101, 214, 173, 0.28);
-  background: rgba(101, 214, 173, 0.08);
-  color: var(--accent-blue);
-}
-
-.environment-tag.live {
-  border-color: rgba(225, 167, 94, 0.35);
-  background: rgba(225, 167, 94, 0.08);
-  color: var(--warning);
-}
-
 .quiet-button,
 .sync-button {
   min-height: 34px;
@@ -128,14 +114,6 @@
   opacity: 0.45;
 }
 
-.ledger-panel,
-.metric-card,
-.state-panel {
-  border: 1px solid var(--line, var(--line));
-  border-radius: 10px;
-  background: var(--surface-raised);
-}
-
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -146,17 +124,6 @@
   display: grid;
   gap: 8px;
   padding: 15px;
-}
-
-.metric-card span {
-  color: var(--text-muted, var(--muted));
-  font-size: 10px;
-}
-
-.metric-card strong {
-  color: var(--text-primary, var(--text));
-  font-size: 23px;
-  font-variant-numeric: tabular-nums;
 }
 
 .ledger-panel {
@@ -175,22 +142,9 @@
   gap: 5px;
 }
 
-.storage-details span,
-.collection-indicators {
-  color: var(--text-muted, var(--muted));
-  font-size: 9px;
-}
-
-.storage-details strong {
-  color: var(--text-primary, var(--text));
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
 .storage-message {
   padding: 10px 16px;
   border-top: 1px solid var(--line, var(--line));
-  color: var(--text-secondary, var(--text-soft));
   font-size: 10px;
 }
 
@@ -205,11 +159,6 @@
   display: flex;
   justify-content: flex-end;
   padding: 0 16px 14px;
-}
-
-.status-tag.connected {
-  border-color: rgba(101, 214, 173, 0.35);
-  color: var(--accent-blue);
 }
 
 .panel-heading {
@@ -249,12 +198,10 @@
 
 .account-copy strong {
   overflow-wrap: anywhere;
-  color: var(--text-primary, var(--text));
   font-size: 10px;
 }
 
 .account-copy span {
-  color: var(--text-muted, var(--muted));
   font-size: 9px;
 }
 
@@ -307,7 +254,6 @@ th {
 td {
   padding: 12px 12px;
   border-top: 1px solid var(--line);
-  color: var(--text-soft);
   font-size: 10px;
 }
 
@@ -331,25 +277,8 @@ td small {
   font-variant-numeric: tabular-nums;
 }
 
-.positive {
-  color: var(--success);
-}
-
-.negative {
-  color: var(--danger);
-}
-
 .unavailable-cell {
   color: var(--danger);
-}
-
-.side-tag {
-  color: var(--success);
-  font-weight: 800;
-}
-
-.side-tag.sell {
-  color: var(--warning);
 }
 
 .empty-state {
@@ -358,15 +287,6 @@ td small {
   color: var(--text-muted, var(--muted));
   font-size: 10px;
   text-align: center;
-}
-
-.request-error {
-  padding: 11px 13px;
-  border: 1px solid rgba(224, 119, 119, 0.28);
-  border-radius: 7px;
-  background: rgba(224, 119, 119, 0.07);
-  color: var(--danger);
-  font-size: 10px;
 }
 
 .state-panel {
@@ -384,15 +304,6 @@ td small {
   margin: 0;
   color: var(--text-muted, var(--muted));
   font-size: 10px;
-}
-
-.loading-mark {
-  width: 25px;
-  height: 25px;
-  border: 2px solid var(--line, var(--line));
-  border-top-color: var(--accent-blue);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
 }
 
 .page-footer {
