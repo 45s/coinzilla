@@ -168,6 +168,7 @@ function createSyncInput(overrides = {}) {
       }),
     },
     symbols: ["DOGEUSDT"],
+    getMarketMetadata: () => ({ market: { symbol: "DOGEUSDT" } }),
     ...overrides,
   }
 }
@@ -531,6 +532,10 @@ it("reports a failed synchronization when durable running-status persistence fai
       upsertHistorical: async () => null,
       findByExchangeOrderIdentity: async () => null,
       getOldestPendingOrderId: async () => null,
+      listPendingOrders: async () => [],
+      applyFillPage: async () => ({ ordersUpdated: 0, fillsReconciled: 0 }),
+      canRemoveReconciledTerminalOrder: async () => true,
+      removeReconciledTerminalOrder: async () => true,
     },
     cursorRepository: {
       get: async () => null,
