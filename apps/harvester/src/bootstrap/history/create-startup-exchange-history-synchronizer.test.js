@@ -20,7 +20,7 @@ function createHistoryPersistence() {
   }
 }
 
-function createHistoryFixture({ recoveryEnabled = true, providerType = "binance", persistence = createHistoryPersistence() } = {}) {
+function createHistoryFixture({ recoveryEnabled = true, recoveryOperationStoreEnabled = true, providerType = "binance", persistence = createHistoryPersistence() } = {}) {
   const logs = {
     info: [],
     warn: [],
@@ -36,6 +36,9 @@ function createHistoryFixture({ recoveryEnabled = true, providerType = "binance"
     logs,
     startup: {
       appConfig: {
+        components: {
+          recoveryOperationStore: { enabled: recoveryOperationStoreEnabled },
+        },
         strategies: {
           CG_coinGrabber: {
             settings: {
