@@ -283,7 +283,10 @@ function subscribeLedgerLiveFills({ eventBus, accounts, synchronization, logger 
 }
 
 function createLedgerSynchronizationActions({ accounts, synchronization, storeCoordinator } = {}) {
-  async function startSynchronization() {
+  async function startSynchronization({ rebuild = false } = {}) {
+    if (typeof rebuild !== "boolean") {
+      throw new TypeError("Ledger synchronization rebuild option must be a boolean")
+    }
     return accounts.map((account) => {
       if (!account.broker || account.symbols.length === 0) {
         return {
@@ -294,7 +297,10 @@ function createLedgerSynchronizationActions({ accounts, synchronization, storeCo
         }
       }
       return {
-        ...synchronization.start(account),
+        ...synchronization.start({
+          ...account,
+          forceRebuild: rebuild,
+        }),
         environment: account.environment,
         providerIdentity: account.providerIdentity,
       }

@@ -49,6 +49,9 @@ function validateSynchronizationInput({ input } = {}) {
   if (new Set(input.symbols).size !== input.symbols.length) {
     throw new TypeError("Ledger synchronization market symbols must be unique")
   }
+  if (input.forceRebuild !== undefined && typeof input.forceRebuild !== "boolean") {
+    throw new TypeError("Ledger synchronization forceRebuild must be a boolean")
+  }
 }
 
 function toNullableStatusValue(value) {
@@ -374,6 +377,7 @@ async function runAccountHistorySynchronization({
     broker: input.broker,
     getMarketMetadata: input.getMarketMetadata,
     symbols: input.symbols,
+    forceRebuild: input.forceRebuild === true,
     providerIdentity: scope.providerIdentity,
     environment: scope.environment,
     orderRepository,

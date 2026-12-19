@@ -129,7 +129,7 @@ async function resolveStoredOrderAnchor({ repositories, providerIdentity, enviro
   }
 }
 
-async function resolveOrderHistoryCursor({ repositories, providerIdentity, environment, symbol, state, now }) {
+async function resolveOrderHistoryCursor({ repositories, providerIdentity, environment, symbol, state, now, forceRebuild }) {
   state.currentHistoryType = "orders"
   state.currentOperation = "ORDER_CURSOR_READ"
   state.currentPageCursor = null
@@ -142,7 +142,7 @@ async function resolveOrderHistoryCursor({ repositories, providerIdentity, envir
     environment,
     symbol,
   })
-  if (!Number.isSafeInteger(cursor.reconciliationVersion) || cursor.reconciliationVersion < RECONCILIATION_VERSION) {
+  if (forceRebuild === true || !Number.isSafeInteger(cursor.reconciliationVersion) || cursor.reconciliationVersion < RECONCILIATION_VERSION) {
     await repositories.cursorRepository.beginHistoryReconciliation({
       providerIdentity,
       environment,
@@ -488,6 +488,7 @@ async function fetchOrderHistoryForMarket({
   sleep,
   now,
   state,
+  forceRebuild,
 }) {
   const cursor = await resolveOrderHistoryCursor({
     repositories,
@@ -496,6 +497,7 @@ async function fetchOrderHistoryForMarket({
     symbol,
     state,
     now,
+    forceRebuild,
   })
   let { orderId, lastOrderId } = cursor
   let requireAnchor = cursor.anchorOrderId !== null

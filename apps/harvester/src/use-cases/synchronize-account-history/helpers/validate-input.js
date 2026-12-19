@@ -79,6 +79,9 @@ function validatePagination({ limit, requestDelayMs, sleep, now } = {}) {
 }
 
 export function validateOptions(input) {
+  if (input.forceRebuild !== undefined && typeof input.forceRebuild !== "boolean") {
+    throw new TypeError("Account history forceRebuild must be a boolean")
+  }
   validateBroker(input)
   validateSymbols(input)
   validateProviderIdentity(input)

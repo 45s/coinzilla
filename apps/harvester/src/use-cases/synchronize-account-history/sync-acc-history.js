@@ -153,6 +153,7 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
     sleep: input.sleep,
     now: input.now,
     state,
+    forceRebuild: input.forceRebuild === true,
   })
   state.orderMarketsQueried.push(symbol)
 
