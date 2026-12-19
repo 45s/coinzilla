@@ -44,6 +44,7 @@ function createTradingHistoryApiStartInput({
   ledgerPersistence,
   orderHistoryPersistence,
   runtime,
+  requiredStores,
 } = {}) {
   return {
     database,
@@ -72,6 +73,7 @@ async function startTradingHistoryApiService({
   ledgerPersistence,
   orderHistoryPersistence,
   runtime,
+  requiredStores,
 } = {}) {
   try {
     const service = await options.startTradingHistoryApi(
