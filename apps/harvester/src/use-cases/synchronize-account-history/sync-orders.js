@@ -388,6 +388,108 @@ async function reconcileOrderHistoryPage({
   }
 }
 
+function resetOpenOrderProgress(state) {
+  state.currentHistoryType = "orders"
+  state.currentOperation = "OPEN_ORDERS_FETCH"
+  state.currentPageCursor = null
+  state.currentRecordIndex = null
+  state.currentBrokerOrderId = null
+  state.currentClientOrderId = null
+  state.currentTradeId = null
+}
+
+async function readCurrentOpenOrders({ broker, symbol } = {}) {
+  const result = await broker.getOpenOrders({ symbol })
+  if (result?.ok !== true || !Array.isArray(result.data)) {
+    const [providerError] = Array.isArray(result?.errors) ? result.errors : []
+    throw new Error(
+      `Unable to fetch current open orders for ${symbol}: ${providerError?.message ?? "invalid broker response"}`,
+      { cause: providerError },
+    )
+  }
+  return result.data
+}
+
+function resolveOpenOrderId({ openOrder, symbol, seenOrderIds } = {}) {
+  const openOrderSymbol = openOrder?.symbol ?? openOrder?.market?.symbol
+  const brokerOrderId = String(openOrder?.id ?? openOrder?.brokerOrderId ?? "")
+  if (openOrderSymbol !== symbol || !/^\d+$/.test(brokerOrderId) || seenOrderIds.has(brokerOrderId)) {
+    throw new TypeError(`Current open-order response contains an invalid or duplicate order identity for ${symbol}`)
+  }
+  seenOrderIds.add(brokerOrderId)
+  return brokerOrderId
+}
+
+async function resolveCanonicalOpenOrder({ broker, symbol, brokerOrderId } = {}) {
+  const result = await broker.getCanonicalOrder({
+    symbol,
+    orderId: brokerOrderId,
+  })
+  if (result?.ok !== true || !(result.data instanceof CanonicalOrder)) {
+    const [providerError] = Array.isArray(result?.errors) ? result.errors : []
+    throw new Error(
+      `Unable to resolve current open order ${brokerOrderId} as a canonical order for ${symbol}`,
+      { cause: providerError },
+    )
+  }
+  const order = result.data
+  if (order.market.symbol !== symbol || String(order.brokerOrderId) !== brokerOrderId) {
+    throw new Error(`Current open order ${brokerOrderId} conflicts with its canonical broker lookup for ${symbol}`)
+  }
+  return order
+}
+
+async function persistCurrentOpenOrder({
+  openOrder,
+  index,
+  broker,
+  symbol,
+  repositories,
+  providerIdentity,
+  environment,
+  requestDelayMs,
+  sleep,
+  now,
+  state,
+  seenOrderIds,
+} = {}) {
+  const brokerOrderId = resolveOpenOrderId({
+    openOrder,
+    symbol,
+    seenOrderIds,
+  })
+  state.currentOperation = "OPEN_ORDER_CANONICAL_LOOKUP"
+  state.currentPageCursor = brokerOrderId
+  state.currentRecordIndex = index + 1
+  state.currentBrokerOrderId = brokerOrderId
+  await waitBeforeRequest({
+    state,
+    requestDelayMs,
+    sleep,
+  })
+  state.requestCount += 1
+  const order = await resolveCanonicalOpenOrder({
+    broker,
+    symbol,
+    brokerOrderId,
+  })
+  validateCanonicalOrderProviderIdentity({
+    order,
+    providerIdentity,
+    symbol,
+  })
+  state.ordersObserved += 1
+  state.currentClientOrderId = order.clientOrderId
+  await persistCanonicalOrder({
+    order,
+    repositories,
+    providerIdentity,
+    environment,
+    observedAt: new Date(now()).toISOString(),
+    state,
+  })
+}
+
 async function fetchCurrentOpenOrders({
   broker,
   symbol,
@@ -399,13 +501,7 @@ async function fetchCurrentOpenOrders({
   now,
   state,
 }) {
-  state.currentHistoryType = "orders"
-  state.currentOperation = "OPEN_ORDERS_FETCH"
-  state.currentPageCursor = null
-  state.currentRecordIndex = null
-  state.currentBrokerOrderId = null
-  state.currentClientOrderId = null
-  state.currentTradeId = null
+  resetOpenOrderProgress(state)
   await waitBeforeRequest({
     state,
     requestDelayMs,
@@ -413,67 +509,46 @@ async function fetchCurrentOpenOrders({
   })
   state.requestCount += 1
   state.orderPagesChecked += 1
-  const result = await broker.getOpenOrders({ symbol })
-  if (result?.ok !== true || !Array.isArray(result.data)) {
-    const [providerError] = Array.isArray(result?.errors) ? result.errors : []
-    throw new Error(
-      `Unable to fetch current open orders for ${symbol}: ${providerError?.message ?? "invalid broker response"}`,
-      { cause: providerError },
-    )
-  }
+  const openOrders = await readCurrentOpenOrders({
+    broker,
+    symbol,
+  })
   await state.onProgress?.(createHistoryDiagnostics({
     state,
     historyPagesComplete: false,
   }))
   const seenOrderIds = new Set()
-  for (const [index, openOrder] of result.data.entries()) {
-    const openOrderSymbol = openOrder?.symbol ?? openOrder?.market?.symbol
-    const brokerOrderId = String(openOrder?.id ?? openOrder?.brokerOrderId ?? "")
-    if (openOrderSymbol !== symbol || !/^\\d+$/.test(brokerOrderId) || seenOrderIds.has(brokerOrderId)) {
-      throw new TypeError(`Current open-order response contains an invalid or duplicate order identity for ${symbol}`)
-    }
-    seenOrderIds.add(brokerOrderId)
-    state.currentOperation = "OPEN_ORDER_CANONICAL_LOOKUP"
-    state.currentPageCursor = brokerOrderId
-    state.currentRecordIndex = index + 1
-    state.currentBrokerOrderId = brokerOrderId
-    await waitBeforeRequest({
-      state,
-      requestDelayMs,
-      sleep,
-    })
-    state.requestCount += 1
-    const canonicalResult = await broker.getCanonicalOrder({
+  for (const [index, openOrder] of openOrders.entries()) {
+    await persistCurrentOpenOrder({
+      openOrder,
+      index,
+      broker,
       symbol,
-      orderId: brokerOrderId,
-    })
-    if (canonicalResult?.ok !== true || !(canonicalResult.data instanceof CanonicalOrder)) {
-      const [providerError] = Array.isArray(canonicalResult?.errors) ? canonicalResult.errors : []
-      throw new Error(
-        `Unable to resolve current open order ${brokerOrderId} as a canonical order for ${symbol}`,
-        { cause: providerError },
-      )
-    }
-    const order = canonicalResult.data
-    if (order.market.symbol !== symbol || String(order.brokerOrderId) !== brokerOrderId) {
-      throw new Error(`Current open order ${brokerOrderId} conflicts with its canonical broker lookup for ${symbol}`)
-    }
-    validateCanonicalOrderProviderIdentity({
-      order,
-      providerIdentity,
-      symbol,
-    })
-    state.ordersObserved += 1
-    state.currentClientOrderId = order.clientOrderId
-    await persistCanonicalOrder({
-      order,
       repositories,
       providerIdentity,
       environment,
-      observedAt: new Date(now()).toISOString(),
+      requestDelayMs,
+      sleep,
+      now,
       state,
+      seenOrderIds,
     })
   }
+}
+
+async function completeOrderHistoryScan({ cursor, broker, symbol, repositories, providerIdentity, environment, requestDelayMs, sleep, now, state } = {}) {
+  await fetchCurrentOpenOrders({
+    broker,
+    symbol,
+    repositories,
+    providerIdentity,
+    environment,
+    requestDelayMs,
+    sleep,
+    now,
+    state,
+  })
+  return cursor
 }
 
 async function fetchOrderHistoryForMarket({
@@ -520,7 +595,8 @@ async function fetchOrderHistoryForMarket({
     requireAnchor = false
     lastOrderId = page.lastOrderId
     if (page.pageLength < limit) {
-      await fetchCurrentOpenOrders({
+      return completeOrderHistoryScan({
+        cursor,
         broker,
         symbol,
         repositories,
@@ -531,7 +607,6 @@ async function fetchOrderHistoryForMarket({
         now,
         state,
       })
-      return cursor
     }
     if (lastOrderId >= Number.MAX_SAFE_INTEGER) {
       state.currentOperation = "ORDER_CURSOR_ADVANCE"
