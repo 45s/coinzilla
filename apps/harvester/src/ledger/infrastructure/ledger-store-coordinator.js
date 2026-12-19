@@ -356,13 +356,34 @@ function resolveStoreHealthState({ configured, connected } = {}) {
   return connected.length === configured.length ? "connected" : "degraded"
 }
 
-function createStoreStatusReader({ ledgerPersistence, sqliteStatusReader } = {}) {
+function createUnavailableRequiredStoreStatus({ provider, databaseName } = {}) {
+  return Object.freeze({
+    state: "unavailable",
+    configured: true,
+    provider,
+    databaseName: databaseName ?? null,
+    checkedAt: new Date().toISOString(),
+    latencyMs: null,
+    collections: null,
+    errorCode: "LEDGER_REQUIRED_STORE_UNAVAILABLE",
+    failedOperation: "initialize",
+    diagnostic: null,
+  })
+}
+
+function createStoreStatusReader({ ledgerPersistence, orderHistoryPersistence, sqliteStatusReader, requiredStores = [] } = {}) {
   return async function getStorageStatus() {
     const [mongodb, sqlite] = await Promise.all([
-      ledgerPersistence?.getStorageStatus?.() ?? createNotConfiguredStatus({ provider: "mongodb" }),
+      ledgerPersistence?.getStorageStatus?.()
+        ?? (requiredStores.includes("mongodb")
+          ? createUnavailableRequiredStoreStatus({ provider: "mongodb", databaseName: ledgerPersistence?.databaseName })
+          : createNotConfiguredStatus({ provider: "mongodb" })),
       sqliteStatusReader
         ? sqliteStatusReader()
-        : createNotConfiguredStatus({ provider: "sqlite" }),
+        : orderHistoryPersistence?.getStorageStatus?.()
+          ?? (requiredStores.includes("sqlite")
+            ? createUnavailableRequiredStoreStatus({ provider: "sqlite", databaseName: orderHistoryPersistence?.databaseName })
+            : createNotConfiguredStatus({ provider: "sqlite" })),
     ])
     const configured = [mongodb, sqlite].filter((status) => status.configured === true)
     const connected = configured.filter((status) => status.state === "connected")
@@ -530,6 +551,7 @@ export function createLedgerStoreCoordinator({
     ledgerPersistence: requiredStores.includes("mongodb") ? ledgerPersistence : null,
     orderHistoryPersistence: requiredStores.includes("sqlite") ? orderHistoryPersistence : null,
     sqliteStatusReader: stores.find((store) => store.name === "sqlite")?.getStorageStatus,
+    requiredStores,
   })
   const getStorageStatus = async (input) => {
     const status = await baseStatusReader(input)

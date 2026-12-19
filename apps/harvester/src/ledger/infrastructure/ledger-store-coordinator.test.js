@@ -252,7 +252,10 @@ it("keeps an available store operational and reports a missing required store as
   assert.equal(coordinator.code, "LEDGER_REQUIRED_STORE_UNAVAILABLE")
   assert.deepEqual(coordinator.stores.map((store) => store.name), ["mongodb"])
   assert.deepEqual(coordinator.missingRequiredStores, ["sqlite"])
-  assert.equal((await coordinator.getStorageStatus()).state, "degraded")
+  const storageStatus = await coordinator.getStorageStatus()
+  assert.equal(storageStatus.state, "degraded")
+  assert.equal(storageStatus.stores.sqlite.state, "unavailable")
+  assert.equal(storageStatus.stores.sqlite.configured, true)
 })
 
 it("supports MongoDB Ledger independently when local SQLite Trading History is disabled", () => {
