@@ -816,6 +816,14 @@ it("removes a terminal order only after explicit fill reconciliation and never r
   })
   await repositories.orderRepository.upsertHistorical(terminal)
   await repositories.orderRepository.upsertHistorical(pending)
+  assert.equal(
+    await repositories.orderRepository.removeReconciledTerminalOrder({
+      record: terminal,
+      fillsReconciled: true,
+    }),
+    false,
+    "A terminal broker status alone must not remove an order whose executed quantity is not reconciled against trade history.",
+  )
   await repositories.orderRepository.applyFillPage({
     fills: [{
       environment: "testnet",
