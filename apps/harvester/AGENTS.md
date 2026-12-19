@@ -188,13 +188,3 @@ The intended architecture is strategy-first, not merely `src/use-cases/strategie
 Each context may contain `domain/`, `application/`, `use-cases/`, `infrastructure/`, `bootstrap/`, a public `index.js`, and colocated direct tests. Put only real responsibilities in a layer. The only permitted cross-strategy dependencies are explicit strategy-neutral contracts in `src/shared/` or root composition through the strategy's public `index.js`. Shared modules must never import strategy implementations. CI enforces statically resolvable strategy boundaries in addition to layer direction.
 
 The canonical LPR source namespace is `legacy-position-reducer`; `recovery-seller` may remain only in historical scenario IDs or narrow, tested compatibility adapters. This strategy-first contract supersedes the older use-case-only strategy-folder layout while #2106 is in progress. See [Strategy-first DDD architecture](./docs/architecture.md#harvester-strategy-first-ddd-architecture) and [issue #2106](https://github.com/45s/coinzilla/issues/2106).
-
-## Broker neutrality — mandatory for every Harvester agent
-
-Follow the repository-wide [Broker neutrality and provider parity standard](../../ENGINEERING_STANDARDS.md#broker-neutrality-and-provider-parity--mandatory) and the [Brokers package contract](../../packages/brokers/BROKER_API.md).
-
-- Harvester application/domain/readiness/trading policy MUST consume normalized broker contracts only. Never import, name, or branch on Binance/Bitunix/OKX/Hyperliquid protocol details in consumer policy.
-- Apply the same readiness and execution rules to equivalent normalized evidence from every provider. Provider-specific differences belong in broker adapters, not in Harvester policy.
-- Distinguish capability support from current runtime health. `UNKNOWN`/`UNSUPPORTED` or missing evidence must not be treated as healthy or silently bypass a required safety gate. Every broker or simulation adapter used by Harvester market-data routes must expose the immutable shared `BrokerCapabilities` declaration. Missing declarations resolve to `UNKNOWN` and block; no routed source may bypass the contract.
-- Before changing a broker-facing feature, inspect every provider/product that may feed the affected Harvester route and add provider-neutral consumer tests plus broker conformance tests. A single-provider implementation must be labeled incomplete and its uncovered-provider safety behavior explicitly documented and tested.
-- Do not add a provider-specific readiness check ID, status vocabulary, or conditional policy when the underlying concept is exchange-neutral.

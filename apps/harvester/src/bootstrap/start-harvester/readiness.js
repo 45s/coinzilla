@@ -136,8 +136,6 @@ function createMarketReadinessInput({ symbol, pairConfig, startup, resources, ac
       source: getMarketPriceSource({ intake }),
       websocketEventReceived: intake.hasFreshWebSocketPrice === true,
       freshnessThresholdMs: MARKET_DATA_MAX_AGE_MS,
-      marketStreamHealth: intake.marketStreamHealthSnapshot ?? null,
-      marketStreamHealthCapabilityStatus: intake.marketStreamHealthCapabilityStatus ?? null,
     },
     book: {
       eventReceived: intake.hasFreshWebSocketBook === true,

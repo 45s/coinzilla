@@ -1,7 +1,7 @@
-import { Asset, Balance, BrokerCapabilities, CanonicalOrder, Fill, Market, MarketStreamHealth, Money, Order, Quantity, TradingRules } from "@coinzilla/entities"
+import { Asset, Balance, CanonicalOrder, Fill, Market, Money, Order, Quantity, TradingRules } from "@coinzilla/entities"
 import { multiplyDecimal } from "@coinzilla/utils"
 
-export { Asset, Balance, CanonicalOrder, Fill, Market, MarketStreamHealth, Money, Order, Quantity, TradingRules, multiplyDecimal }
+export { Asset, Balance, CanonicalOrder, Fill, Market, Money, Order, Quantity, TradingRules, multiplyDecimal }
 
 export function createMarketTradingRules({ market, baseAsset, quoteAsset }) {
   const constraints = [
@@ -77,19 +77,7 @@ export const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => O
     selectedMode: tradingMode,
     nodeEnvSelectsEndpoint: false,
   }),
-  capabilities: Object.freeze([
-    Object.freeze({
-      type: "OBSERVE_MARKET_STREAM_HEALTH",
-      status: "SUPPORTED",
-      method: "subscribeForPrices",
-      guarantee: "Publishes normalized health for the deterministic in-memory simulation stream.",
-    }),
-  ]),
 })
-
-export const createBinanceBrokerCapabilities = ({ tradingMode = "testnet" } = {}) => new BrokerCapabilities(
-  createBinanceCapabilities({ tradingMode }),
-)
 
 export function createBrokerTestState({ externalOpenOrders }) {
   return {
@@ -226,14 +214,8 @@ export function createBrokerCandlePorts() {
 
 export function createBrokerPriceStreamPorts({ calls, state, subscribeResult, subscribeResultBySymbol }) {
   return {
-    subscribeForPrices: async ({ symbol, onPrice, onHealth }) => {
+    subscribeForPrices: async ({ symbol, onPrice }) => {
       calls.push(`subscribe:${  symbol}`)
-      onHealth?.(new MarketStreamHealth({
-        symbol,
-        status: "OBSERVING",
-        observedAt: 0,
-        recoveryAttempts: 0,
-      }))
       state.subscriptions.set(symbol, onPrice)
       return subscribeResultBySymbol[symbol] ?? subscribeResult ?? {
         ok: true,
@@ -355,7 +337,7 @@ export const createBroker = (...args) => {
     externalOpenOrders,
   })
   return {
-    capabilities: createBinanceBrokerCapabilities({ tradingMode }),
+    capabilities: createBinanceCapabilities({ tradingMode }),
     connect: async () => calls.push("connect"),
     disconnect: async () => calls.push("disconnect"),
     ...createBrokerOrderPorts({

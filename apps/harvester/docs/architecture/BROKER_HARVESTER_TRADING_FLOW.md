@@ -10,7 +10,7 @@ The Binance broker and Harvester adapter perform exchange I/O and translate exch
 
 | Capability | Current method / boundary | Responsibility |
 | --- | --- | --- |
-| Live market prices and logical-stream liveness | `subscribeForPrices({ symbol, onPrice, onHealth? })` | Streams normalized market prices and an optional `MarketStreamHealth` value. Provider-native evidence is normalized inside the adapter; Harvester applies the same capability and status policy regardless of provider while trading is enabled. Observation-only mode continues price ingestion without the health admission gate. See the [provider coverage matrix](../../../../packages/brokers/BROKER_API.md#exchange-neutral-market-stream-health-contract-and-provider-coverage). |
+| Live market prices | `subscribeForPrices({ symbol, onPrice })` | Subscribes to the aggregate-trade price stream and invokes `onPrice` with a normalized price event. |
 | Initial ticker price | `getPrices({ symbol })` | Requests a ticker snapshot when startup has not received a fresh stream price. |
 | Historical candles | `getCandles({ symbol, interval, limit, startTime?, endTime? })` | Loads the initial completed history and backfills missing one-minute candles. |
 | Live candle updates | `subscribeForCandles({ symbol, interval, onCandle })` | Feeds the per-market history service; the subscription is drained during shutdown. |

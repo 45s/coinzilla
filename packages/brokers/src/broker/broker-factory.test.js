@@ -56,17 +56,6 @@ test("Broker rejects a missing or unsupported provider before constructing an ex
     },
     "an unsupported provider must fail instead of silently selecting an exchange",
   )
-
-  for (const provider of ["okx", "hyperliquid"]) {
-    assert.throws(
-      () => new Broker({
-        provider,
-        ...credentials,
-      }),
-      /provider must be one of "binance", "bitunix", or "bitunix-futures"/,
-      `${provider} must remain unroutable until its adapter is implemented`,
-    )
-  }
 })
 
 test("Broker requires explicit provider environment configuration", () => {

@@ -21,10 +21,6 @@ The December 14 API and LINK order-history provider failures still require the s
 
 The supplied 2026-12-16 terminal output still omitted the canonical execution ID and execution timestamp even though the structured accounting error already carries both. [PR #2174](https://github.com/45s/coinzilla/pull/2174) adds these fields to the bounded operator summary and regression coverage. This improves identification of the exact persisted ZRO/DOGE records; it does not claim to repair their underlying history or accounting discrepancy without those records.
 
-### Market-stream logical liveness — [#2205](https://github.com/45s/coinzilla/issues/2205) / [PR #2206](https://github.com/45s/coinzilla/pull/2206)
-
-PR #2206 now defines the exchange-neutral `MarketStreamHealth` contract and `OBSERVE_MARKET_STREAM_HEALTH` capability, with one Harvester readiness/execution policy over normalized statuses. The admission gate applies only while trading is enabled; observation-only mode continues price ingestion and reports the health check as `NOT_APPLICABLE`. Binance Spot currently supplies evidence-backed health snapshots. Bitunix Futures and Spot declare the capability `UNSUPPORTED`; Harvester fails closed for active trading routes rather than treating absence as healthy. OKX and Hyperliquid adapters are not currently implemented/routable in `@coinzilla/brokers`; they must implement the same contract and conformance tests before routing is enabled. Provider-native detection remains inside each adapter; equivalent normalized states must produce identical Harvester decisions. See the [provider coverage matrix](../../packages/brokers/BROKER_API.md#exchange-neutral-market-stream-health-contract-and-provider-coverage).
-
 ## Current priorities
 
 ### P0 — LPR BUY-fill to recovery SELL evaluation (active 2026-12-14)

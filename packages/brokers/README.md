@@ -17,7 +17,7 @@ The active Binance implementation is `BinanceWebSocketBroker`. It uses two indep
 
 The package does not use the Binance REST API or a third-party Binance SDK. Do not add REST fallbacks or automatically retry a state-changing request after an uncertain disconnect.
 
-## Binance public market-data monitoring and shared health contract
+## Binance public market-data liveness
 
 The public Streams client monitors both connection and logical market-stream delivery:
 
@@ -28,8 +28,6 @@ The public Streams client monitors both connection and logical market-stream del
 - `BinanceStreamsClient.diagnostics` reports connection state/generation, heartbeat age, desired/confirmed subscriptions, and per-stream last-message receipt age. Consumers own fail-closed price-freshness gates and all trading decisions.
 
 See the detailed [Binance WebSocket contract](../../docs/brokers-websocket-contract.md#public-market-data-liveness-and-recovery) for protocol details and known limits.
-
-Consumers may optionally provide `onHealth(snapshot)` to `subscribeForPrices({ symbol, onPrice, onHealth })`. The callback receives an immutable `MarketStreamHealth` value from `@coinzilla/entities`, with only normalized status and generic diagnostic fields. Binance's native aggTrade/ticker IDs and internal transition names are translated inside its adapter and never leave through the shared contract. The provider declares `OBSERVE_MARKET_STREAM_HEALTH: SUPPORTED` through `BrokerCapabilities`; Bitunix Futures and Bitunix Spot explicitly declare it `UNSUPPORTED` because they cannot currently establish the same evidence-backed guarantee. This capability gates active trading routes; observation-only market-price ingestion remains available. OKX and Hyperliquid adapters are not present in this package and therefore make no support claim. The observer is isolated from price delivery and recovery; throwing from it is ignored. See the [provider coverage matrix](./BROKER_API.md#exchange-neutral-market-stream-health-contract-and-provider-coverage).
 
 ## Package exports
 

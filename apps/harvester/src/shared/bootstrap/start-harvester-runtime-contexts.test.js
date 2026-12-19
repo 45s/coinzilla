@@ -4,22 +4,9 @@ import { createHarvesterMarketDataFreshness, createHarvesterPortfolioWorkflow } 
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 
 nodeTest("evaluates market price and book freshness against the injected startup clock", () => {
-  const marketPriceIntake = new Map([
-    ["ADAUSDT", {
-      marketStreamHealthCapabilityStatus: "SUPPORTED",
-      marketStreamHealthSnapshot: { status: "OBSERVING" },
-    }],
-    ["BTCUSDT", {
-      marketStreamHealthCapabilityStatus: "SUPPORTED",
-      marketStreamHealthSnapshot: { status: "OBSERVING" },
-    }],
-  ])
   const freshness = createHarvesterMarketDataFreshness({
     startup: {
       now: () => 10_000,
-    },
-    resources: {
-      marketPriceIntake,
     },
   })
   assert.equal(freshness.isMarketPriceFresh({
@@ -40,27 +27,6 @@ nodeTest("evaluates market price and book freshness against the injected startup
   }), false, "A stale book ticker must be rejected.")
 })
 
-
-nodeTest("blocks engine price freshness when the provider health capability is unsupported or unknown", () => {
-  const marketPriceIntake = new Map([
-    ["ADAUSDT", {
-      marketStreamHealthCapabilityStatus: "UNSUPPORTED",
-      marketStreamHealthSnapshot: { status: "HEALTHY" },
-    }],
-  ])
-  const freshness = createHarvesterMarketDataFreshness({
-    startup: { now: () => 10_000 },
-    resources: { marketPriceIntake },
-  })
-  const freshPrice = {
-    symbol: "ADAUSDT",
-    timestamp: 9_999,
-  }
-
-  assert.equal(freshness.isMarketPriceFresh(freshPrice), false)
-  marketPriceIntake.get("ADAUSDT").marketStreamHealthCapabilityStatus = "UNKNOWN"
-  assert.equal(freshness.isMarketPriceFresh(freshPrice), false)
-})
 
 nodeTest("composes strategy-owned capabilities for the trading-engine Portfolio workflow", () => {
   const sharedState = {
@@ -96,76 +62,4 @@ nodeTest("composes strategy-owned capabilities for the trading-engine Portfolio 
       `The trading-engine Portfolio workflow must compose ${capability}.`,
     )
   }
-})
-
-
-nodeTest("keeps read-only engine price freshness independent of trading health admission", () => {
-  const freshness = createHarvesterMarketDataFreshness({
-    startup: {
-      now: () => 10_000,
-      tradingEnabled: false,
-    },
-    resources: {
-      marketPriceIntake: new Map([
-        ["ADAUSDT", {
-          marketStreamHealthCapabilityStatus: "UNKNOWN",
-          marketStreamHealthSnapshot: null,
-        }],
-      ]),
-    },
-  })
-
-  assert.equal(freshness.isMarketPriceFresh({
-    symbol: "ADAUSDT",
-    timestamp: 9_999,
-  }), true)
-})
-
-nodeTest("blocks engine price freshness only while normalized broker health is unsafe", () => {
-  const marketPriceIntake = new Map([
-    ["ADAUSDT", {
-      marketStreamHealthCapabilityStatus: "SUPPORTED",
-      marketStreamHealthSnapshot: {
-        status: "RECOVERING",
-      },
-    }],
-    ["BTCUSDT", {
-      marketStreamHealthCapabilityStatus: "SUPPORTED",
-      marketStreamHealthSnapshot: { status: "OBSERVING" },
-    }],
-  ])
-  const freshness = createHarvesterMarketDataFreshness({
-    startup: {
-      now: () => 10_000,
-    },
-    resources: {
-      marketPriceIntake,
-    },
-  })
-  const freshPrice = {
-    symbol: "ADAUSDT",
-    timestamp: 9_999,
-  }
-
-  assert.equal(freshness.isMarketPriceFresh(freshPrice), false)
-  marketPriceIntake.get("ADAUSDT").marketStreamHealthSnapshot = {
-    status: "DEGRADED",
-  }
-  assert.equal(freshness.isMarketPriceFresh(freshPrice), true, "A suspected gap must remain non-blocking during the broker grace period.")
-  marketPriceIntake.get("ADAUSDT").marketStreamHealthSnapshot = {
-    status: "RECOVERING",
-  }
-  assert.equal(freshness.isMarketPriceFresh(freshPrice), false)
-  marketPriceIntake.get("ADAUSDT").marketStreamHealthSnapshot = {
-    status: "RECOVERED",
-  }
-  assert.equal(freshness.isMarketPriceFresh(freshPrice), true)
-  assert.equal(
-    freshness.isMarketPriceFresh({
-      symbol: "BTCUSDT",
-      timestamp: 9_999,
-    }),
-    true,
-    "A liveness failure must not affect a sibling market.",
-  )
 })

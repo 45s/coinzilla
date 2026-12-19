@@ -1,6 +1,5 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { BrokerCapabilities } from "@coinzilla/entities"
 import { createBinanceBrokerAdapter } from "./binance-broker-adapter.js"
 
 const CLIENT_METHODS = [
@@ -29,25 +28,16 @@ const config = Object.freeze({
   tradingMode: "testnet",
 })
 
-const createCapabilities = (status = "SUPPORTED") => new BrokerCapabilities({
+const createCapabilities = () => Object.freeze({
+  contractVersion: 1,
   provider: "binance",
   product: "spot",
-  environment: {
+  environment: Object.freeze({
     selector: "tradingMode",
-    supportedModes: ["testnet", "live"],
+    supportedModes: Object.freeze(["testnet", "live"]),
     selectedMode: "testnet",
     nodeEnvSelectsEndpoint: false,
-  },
-  capabilities: [{
-    type: "OBSERVE_MARKET_STREAM_HEALTH",
-    status,
-    ...(status === "SUPPORTED"
-      ? {
-        method: "subscribeForPrices",
-        guarantee: "Publishes normalized exchange-neutral market-stream health.",
-      }
-      : { reason: "This fixture intentionally does not provide the health guarantee." }),
-  }],
+  }),
 })
 
 function createClient({ capabilities } = {}) {
@@ -74,27 +64,12 @@ test("[binance-broker-adapter-capabilities.test.js] forwards the immutable #1366
     "The adapter must preserve the broker package's immutable capability contract.")
 })
 
-test("[binance-broker-adapter-capabilities.test.js] rejects a client without an explicit market-health capability", () => {
-  assert.throws(
-    () => createBinanceBrokerAdapter({
-      config,
-      brokerFactory: () => createClient(),
-    }),
-    /OBSERVE_MARKET_STREAM_HEALTH/,
-    "The adapter must reject a missing capability declaration rather than silently bypass the market-health contract.",
-  )
-})
+test("[binance-broker-adapter-capabilities.test.js] does not fabricate a capability declaration when the client omits it", () => {
+  const broker = createBinanceBrokerAdapter({
+    config,
+    brokerFactory: () => createClient(),
+  })
 
-
-test("[binance-broker-adapter-capabilities.test.js] rejects unsupported or unknown stream-health declarations", () => {
-  for (const status of ["UNSUPPORTED", "UNKNOWN"]) {
-    assert.throws(
-      () => createBinanceBrokerAdapter({
-        config,
-        brokerFactory: () => createClient({ capabilities: createCapabilities(status) }),
-      }),
-      /OBSERVE_MARKET_STREAM_HEALTH.*SUPPORTED/,
-      `A Binance adapter must not start with ${status} stream-health capability.`,
-    )
-  }
+  assert.equal(broker.capabilities, undefined,
+    "The adapter must leave a missing capability declaration absent so the provider registry can fail closed.")
 })

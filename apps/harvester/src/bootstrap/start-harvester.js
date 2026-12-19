@@ -127,10 +127,7 @@ async function createHarvesterRuntimeComponents({ startup, portfolio }) {
     accountSnapshots,
     userDataEvents,
   })
-  const freshness = createHarvesterMarketDataFreshness({
-    startup,
-    resources,
-  })
+  const freshness = createHarvesterMarketDataFreshness({ startup })
   const marketDataLifecycle = createHarvesterMarketDataLifecycle({
     startup,
     portfolio,

@@ -198,11 +198,6 @@ const BITUNIX_SPOT_CAPABILITIES = [
     reason: "The documented Spot WebSocket API exposes request/response RPCs, not a continuous price subscription.",
   },
   {
-    type: "OBSERVE_MARKET_STREAM_HEALTH",
-    status: "UNSUPPORTED",
-    reason: "The documented Spot product has no continuous market-price subscription from which to observe market-stream health.",
-  },
-  {
     type: "SUBSCRIBE_CANDLES",
     status: "UNSUPPORTED",
     method: "subscribeForCandles",

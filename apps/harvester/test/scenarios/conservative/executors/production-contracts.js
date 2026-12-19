@@ -690,12 +690,6 @@ function createReconnectMarketReadiness(identity) {
         timestamp: 500,
         source: "WEBSOCKET",
         websocketEventReceived: true,
-        marketStreamHealthCapabilityStatus: "SUPPORTED",
-        marketStreamHealth: {
-          symbol: "BASEQUOTE",
-          status: "HEALTHY",
-          observedAt: 500,
-        },
       },
       book: { required: true,
         fresh: true,

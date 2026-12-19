@@ -3,11 +3,9 @@ import assert from 'node:assert/strict';
 import {
   Asset,
   Balance,
-  BrokerCapabilities,
   CanonicalOrder,
   Fill,
   Market,
-  MarketStreamHealth,
   Money,
   Order,
   Quantity,
@@ -38,21 +36,16 @@ const createOpenOrderSnapshot = ({ order }) => {
   return openOrder;
 };
 
-const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => new BrokerCapabilities({
+const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => Object.freeze({
+  contractVersion: 1,
   provider: "binance",
   product: "spot",
-  environment: {
+  environment: Object.freeze({
     selector: "tradingMode",
-    supportedModes: ["testnet", "live"],
+    supportedModes: Object.freeze(["testnet", "live"]),
     selectedMode: tradingMode,
     nodeEnvSelectsEndpoint: false,
-  },
-  capabilities: [{
-    type: "OBSERVE_MARKET_STREAM_HEALTH",
-    status: "SUPPORTED",
-    method: "subscribeForPrices",
-    guarantee: "Publishes normalized health for the deterministic in-memory test stream.",
-  }],
+  }),
 })
 
 const testEventPublisher = Object.freeze({
@@ -382,13 +375,7 @@ openTime: index * 60_000 }))
       }
       return toResult({ data: { unsubscribe: async () => {} } })
     },
-    subscribeForPrices: async ({ symbol, onPrice, onHealth } = {}) => {
-      onHealth?.(new MarketStreamHealth({
-        symbol,
-        status: "OBSERVING",
-        observedAt: 0,
-        recoveryAttempts: 0,
-      }))
+    subscribeForPrices: async ({ onPrice } = {}) => {
       state.onPrice = onPrice
       return toResult({ data: { unsubscribe: async () => {} } })
     },
@@ -922,13 +909,7 @@ function createVolatilityMarketDataBroker({ state }) {
         },
       })
     },
-    subscribeForPrices: async ({ symbol, onPrice, onHealth } = {}) => {
-      onHealth?.(new MarketStreamHealth({
-        symbol,
-        status: "OBSERVING",
-        observedAt: 0,
-        recoveryAttempts: 0,
-      }))
+    subscribeForPrices: async ({ symbol, onPrice } = {}) => {
       state.priceSubscriptions.set(symbol, onPrice)
       return toResult({
         data: {

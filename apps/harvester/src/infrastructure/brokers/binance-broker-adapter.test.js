@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { BrokerCapabilities, Market, TradingRules } from "@coinzilla/entities"
+import { Market, TradingRules } from "@coinzilla/entities"
 import { createBinanceBrokerAdapter } from "./binance-broker-adapter.js"
 
 const createClient = () => {
@@ -8,21 +8,6 @@ const createClient = () => {
   const result = { ok: true,
 data: {} }
   const client = {
-    capabilities: new BrokerCapabilities({
-      provider: "binance",
-      product: "spot",
-      environment: {
-        selector: "tradingMode",
-        selectedMode: "testnet",
-        supportedModes: ["testnet", "live"],
-      },
-      capabilities: [{
-        type: "OBSERVE_MARKET_STREAM_HEALTH",
-        status: "SUPPORTED",
-        method: "subscribeForPrices",
-        guarantee: "Publishes normalized market stream health.",
-      }],
-    }),
     connect: async () => calls.push(["connect"]),
     disconnect: async () => calls.push(["disconnect"]),
     createOrder: async (input) => { calls.push(["createOrder", input]); return result },
@@ -61,7 +46,6 @@ side: "BUY",
 type: "LIMIT",
 quantity: "0.01" }
 
-  assert.equal(broker.capabilities.getStatus({ type: "OBSERVE_MARKET_STREAM_HEALTH" }), "SUPPORTED")
   assert.equal(await broker.placeOrder({ order }), result)
   assert.deepEqual(calls, [["createOrder", order]])
 })
@@ -167,15 +151,13 @@ test("forwards connection and subscription lifecycle methods", async () => {
   const broker = createBinanceBrokerAdapter({ config,
 brokerFactory: () => client })
   const onPrice = () => {}
-  const onHealth = () => {}
   const onEvent = () => {}
   const onObservation = () => {}
   const onStatus = () => {}
 
   await broker.connect()
   await broker.subscribeForPrices({ symbol: "BTCUSDT",
-onPrice,
-onHealth })
+onPrice })
   await broker.subscribeForUserData({ onEvent,
 onObservation,
 onStatus })
@@ -188,8 +170,7 @@ onStatus })
   assert.deepEqual(calls.filter(([method]) => method !== "subscribeForUserData"), [
     ["connect"],
     ["subscribeForPrices", { symbol: "BTCUSDT",
-onPrice,
-onHealth }],
+onPrice }],
     ["disconnect"],
   ])
   assert.equal(result.ok, true)
@@ -207,18 +188,6 @@ apiSecret: "secret" } }),
       brokerFactory: () => ({ connect() {} }),
     }),
     /missing methods/,
-  )
-})
-
-test("rejects production broker clients without the shared capability declaration", () => {
-  const { client } = createClient()
-  delete client.capabilities
-  assert.throws(
-    () => createBinanceBrokerAdapter({
-      config,
-      brokerFactory: () => client,
-    }),
-    /must expose the shared BrokerCapabilities declaration/,
   )
 })
 

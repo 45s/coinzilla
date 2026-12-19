@@ -105,18 +105,6 @@ function getClientCapabilities({ client }) {
   return client?.capabilities
 }
 
-function assertRequiredBrokerCapabilities({ capabilities }) {
-  if (typeof capabilities?.getStatus !== "function") {
-    throw new TypeError("Binance broker implementation must expose the shared BrokerCapabilities declaration")
-  }
-  const healthStatus = capabilities.getStatus({ type: "OBSERVE_MARKET_STREAM_HEALTH" })
-  if (healthStatus !== "SUPPORTED") {
-    throw new TypeError(
-      `Binance broker must declare OBSERVE_MARKET_STREAM_HEALTH as SUPPORTED; received ${healthStatus}`,
-    )
-  }
-}
-
 function assertRequiredBrokerMethods({ client }) {
   const requiredMethods = [
     "connect",
@@ -277,10 +265,9 @@ function createBrokerPort({ client, capabilities }) {
     },
     getPrices: ({ symbol }) => client.getPrices({ symbol }),
     getCandles: (input) => client.getCandles(input),
-    subscribeForPrices: ({ symbol, onPrice, onHealth }) => client.subscribeForPrices({
+    subscribeForPrices: ({ symbol, onPrice }) => client.subscribeForPrices({
       symbol,
       onPrice,
-      onHealth,
     }),
     subscribeForCandles: (input) => client.subscribeForCandles(input),
     subscribeForBookTicker: ({ symbol, onBookTicker }) => client.subscribeForBookTicker({
@@ -340,7 +327,6 @@ export function createBinanceBrokerAdapter({
   })
   const capabilities = resolveClientCapabilities({ client })
   assertRequiredBrokerMethods({ client })
-  assertRequiredBrokerCapabilities({ capabilities })
   const broker = createBrokerPort({
     client,
     capabilities,

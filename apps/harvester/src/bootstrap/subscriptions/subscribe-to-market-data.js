@@ -1,6 +1,4 @@
 import { createMarketPrice } from "../../domain/market-price.js"
-import { MarketStreamHealth } from "@coinzilla/entities"
-import { isMarketStreamHealthBlocking } from "../../domain/market/is-market-stream-health-blocking.js"
 import { toResult } from "@coinzilla/utils"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
@@ -195,90 +193,6 @@ reason: "STOPPING" } })
   }
 }
 
-function isFreshWebSocketPriceEvent({ isMarketPriceFresh, priceEvent } = {}) {
-  try {
-    return isMarketPriceFresh(createMarketPrice({ priceEvent }))
-  } catch {
-    // The trading engine reports malformed events through its normal result.
-    return false
-  }
-}
-
-function createMarketPriceProcessingTask({
-  symbol,
-  priceEvent,
-  pairConfig,
-  settings,
-  processMarketPrice,
-  reportPriceError,
-  logger,
-  intakeState,
-  freshWebSocketPriceEvent,
-}) {
-  return Promise.resolve()
-    .then(() => processMarketPrice({
-      symbol,
-      priceEvent,
-      pairConfig,
-      settings,
-    }))
-    .then((processed) => {
-      if (!processed.ok) {
-        reportPriceError({
-          symbol,
-          errors: processed.errors,
-        })
-        return processed
-      }
-      if (freshWebSocketPriceEvent) {
-        intakeState.hasFreshWebSocketPrice = true
-        intakeState.initialPriceSeeded = false
-      }
-      logMarketPriceEvaluation({
-        logger,
-        symbol,
-        priceEvent,
-        processed,
-      })
-      return processed
-    })
-    .catch((error) => {
-      reportPriceError({
-        symbol,
-        error,
-      })
-      return {
-        ok: false,
-        errors: [error],
-      }
-    })
-}
-
-function resolveMarketStreamHealthCapabilityStatus({ broker } = {}) {
-  const capabilities = broker?.capabilities
-  if (capabilities === null || capabilities === undefined) {
-    return "UNKNOWN"
-  }
-  try {
-    if (typeof capabilities.getStatus === "function") {
-      return capabilities.getStatus({ type: "OBSERVE_MARKET_STREAM_HEALTH" }) ?? "UNKNOWN"
-    }
-    const declaration = Array.isArray(capabilities.capabilities)
-      ? capabilities.capabilities.find(({ type }) => type === "OBSERVE_MARKET_STREAM_HEALTH")
-      : undefined
-    return declaration?.status ?? "UNKNOWN"
-  } catch {
-    return "UNKNOWN"
-  }
-}
-
-function isMarketStreamHealthBlocked({ intakeState } = {}) {
-  return isMarketStreamHealthBlocking({
-    capabilityStatus: intakeState?.marketStreamHealthCapabilityStatus,
-    healthStatus: intakeState?.marketStreamHealthSnapshot?.status,
-  })
-}
-
 function createMarketPriceHandler({
   symbol,
   pairConfig,
@@ -290,58 +204,59 @@ function createMarketPriceHandler({
   logger,
   intakeState,
   sourceIdentity,
-  marketStreamHealthCapabilityStatus,
-  tradingEnabled,
 }) {
-  intakeState.marketStreamHealthCapabilityStatus = marketStreamHealthCapabilityStatus ?? null
   return (priceEvent) => {
     if (isStopped()) {
-      return toResult({
-        data: {
-          skipped: true,
-          reason: "STOPPING",
-        },
-      })
+      return toResult({ data: { skipped: true,
+reason: "STOPPING" } })
     }
     const sourcedPriceEvent = attachMarketDataSourceIdentity({
       event: priceEvent,
       sourceIdentity,
     })
-    const healthStatus = intakeState.marketStreamHealthSnapshot?.status
-    if (tradingEnabled !== false && isMarketStreamHealthBlocked({ intakeState })) {
-      return toResult({
-        data: {
-          skipped: true,
-          reason: "MARKET_PRICE_STREAM_UNHEALTHY",
-          healthStatus,
-        },
-      })
+    let freshWebSocketPriceEvent = false
+    try {
+      freshWebSocketPriceEvent = isMarketPriceFresh(createMarketPrice({ priceEvent: sourcedPriceEvent }))
+    } catch {
+      // The trading engine reports malformed events through its normal result.
     }
-    const freshWebSocketPriceEvent = isFreshWebSocketPriceEvent({
-      isMarketPriceFresh,
-      priceEvent: sourcedPriceEvent,
-    })
-    intakeState.latestWebSocketPriceTask = createMarketPriceProcessingTask({
-      symbol,
-      priceEvent: sourcedPriceEvent,
-      pairConfig,
-      settings,
-      processMarketPrice,
-      reportPriceError,
-      logger,
-      intakeState,
-      freshWebSocketPriceEvent,
-    })
+    intakeState.latestWebSocketPriceTask = Promise.resolve()
+      .then(() => processMarketPrice({
+        symbol,
+        priceEvent: sourcedPriceEvent,
+        pairConfig,
+        settings,
+      }))
+      .then((processed) => {
+        if (!processed.ok) {
+          reportPriceError({ symbol,
+errors: processed.errors })
+        } else {
+          if (freshWebSocketPriceEvent) {
+            intakeState.hasFreshWebSocketPrice = true
+            intakeState.initialPriceSeeded = false
+          }
+          logMarketPriceEvaluation({ logger,
+symbol,
+priceEvent: sourcedPriceEvent,
+processed })
+        }
+        return processed
+      })
+      .catch((error) => {
+        reportPriceError({ symbol,
+error })
+        return { ok: false,
+errors: [error] }
+      })
     return intakeState.latestWebSocketPriceTask
   }
 }
 
-function publishSubscriptionFailure({
-  eventPublisher,
+function publishSubscriptionFailure({ eventPublisher,
   brokerName,
   symbol,
-  error,
-}) {
+  error }) {
   publishLifecycleEvent({
     eventPublisher,
     eventName: HARVESTER_EVENT_NAMES.BROKER_SUBSCRIPTION_FAILED,
@@ -417,26 +332,12 @@ async function subscribeToBookTicker({
 async function requestMarketPriceSubscription({ broker,
   symbol,
   handler,
-  intakeState,
   eventPublisher,
   brokerName }) {
   try {
     return await broker.subscribeForPrices({
       symbol,
       onPrice: handler,
-      onHealth: (snapshot) => {
-        try {
-          const health = snapshot instanceof MarketStreamHealth
-            ? snapshot
-            : new MarketStreamHealth(snapshot)
-          if (health.symbol !== symbol.trim().toUpperCase()) {
-            return
-          }
-          intakeState.marketStreamHealthSnapshot = Object.freeze(health.value)
-        } catch {
-          // Invalid provider evidence leaves the supported route fail-closed.
-        }
-      },
     })
   } catch (error) {
     publishSubscriptionFailure({ eventPublisher,
@@ -500,15 +401,18 @@ function resetMarketPriceIntakeState({ marketPriceIntake, symbol } = {}) {
   intakeState.hasFreshWebSocketPrice = false
   intakeState.initialPriceSeeded = false
   intakeState.marketPriceSourceIdentity = null
-  intakeState.marketStreamHealthSnapshot = null
-  intakeState.marketStreamHealthCapabilityStatus = null
   intakeState.latestWebSocketPriceTask = null
   marketPriceIntake.set(symbol, intakeState)
   return intakeState
 }
 
-function createMarketPriceIntakeHandler({
+async function subscribeToMarketPrice({
   broker,
+  providerInstanceId,
+  sourceIdentity,
+  brokerName,
+  eventPublisher,
+  logger,
   symbol,
   pairConfig,
   settings,
@@ -516,15 +420,11 @@ function createMarketPriceIntakeHandler({
   isMarketPriceFresh,
   isStopped,
   reportPriceError,
-  logger,
-  sourceIdentity,
-  tradingEnabled,
+  subscriptions,
   marketPriceIntake,
 }) {
-  const intakeState = resetMarketPriceIntakeState({
-    marketPriceIntake,
-    symbol,
-  })
+  const intakeState = resetMarketPriceIntakeState({ marketPriceIntake,
+symbol })
   const handler = createMarketPriceHandler({
     symbol,
     pairConfig,
@@ -536,49 +436,11 @@ function createMarketPriceIntakeHandler({
     logger,
     intakeState,
     sourceIdentity,
-    marketStreamHealthCapabilityStatus: resolveMarketStreamHealthCapabilityStatus({ broker }),
-    tradingEnabled,
-  })
-  return { intakeState, handler }
-}
-
-async function subscribeToMarketPrice({
-  broker,
-  providerInstanceId,
-  sourceIdentity,
-  brokerName,
-  eventPublisher,
-  logger,
-  tradingEnabled,
-  symbol,
-  pairConfig,
-  settings,
-  processMarketPrice,
-  isMarketPriceFresh,
-  isStopped,
-  reportPriceError,
-  subscriptions,
-  marketPriceIntake,
-}) {
-  const { intakeState, handler } = createMarketPriceIntakeHandler({
-    broker,
-    symbol,
-    pairConfig,
-    settings,
-    processMarketPrice,
-    isMarketPriceFresh,
-    isStopped,
-    reportPriceError,
-    logger,
-    sourceIdentity,
-    tradingEnabled,
-    marketPriceIntake,
   })
   const result = await requestMarketPriceSubscription({
     broker,
     symbol,
     handler,
-    intakeState,
     eventPublisher,
     brokerName,
   })
@@ -764,8 +626,6 @@ async function subscribeToEnabledMarket({
   intakeState.initialPriceSeeded = false
   intakeState.marketPriceSourceIdentity = null
   intakeState.bookSourceIdentity = null
-  intakeState.marketStreamHealthSnapshot = null
-  intakeState.marketStreamHealthCapabilityStatus = null
   context.marketPriceIntake.set(symbol, intakeState)
   let resolvedSource
   let initialError
@@ -873,9 +733,6 @@ async function processInitialMarketPrice({ context,
   pairConfig,
   priceEvent,
   intakeState }) {
-  if (context.tradingEnabled !== false && isMarketStreamHealthBlocked({ intakeState })) {
-    return
-  }
   const processed = await context.processMarketPrice({
     symbol,
     priceEvent,
