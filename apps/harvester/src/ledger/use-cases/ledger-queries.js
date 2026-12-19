@@ -421,6 +421,7 @@ function createMarketPosition({ scope, market, summary, valuation } = {}) {
     remainingQuantity: summary.remainingQuantity,
     averageEntryPrice: summary.averageEntryPrice,
     remainingCostBasis: summary.remainingCostBasis,
+    feesByAsset: summary.feesByAsset,
     ...valuation,
   })
 }

@@ -359,8 +359,21 @@ function createLedgerFacade({ runtime, ledgerPersistence, orderHistoryPersistenc
   })
 
   async function getSnapshot() {
-    return queries.getSnapshot({
-      accounts,
+    const [snapshot, storageStatus, projectionConvergence] = await Promise.all([
+      queries.getSnapshot({
+        accounts,
+      }),
+      storeCoordinator.getStorageStatus(),
+      Promise.all(accounts.map(async (account) => ({
+        environment: account.environment,
+        providerIdentity: account.providerIdentity,
+        ...(await storeCoordinator.getProjectionConvergence(account)),
+      }))),
+    ])
+    return Object.freeze({
+      ...snapshot,
+      storageStatus,
+      projectionConvergence: Object.freeze(projectionConvergence),
     })
   }
 
