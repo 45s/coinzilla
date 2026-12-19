@@ -519,18 +519,18 @@ test("validates the pre-launch trading-history API component selection", () => {
   )
 })
 
-test("validates the explicit process-recovery component selection", () => {
+test("validates the explicit recovery Operation Store component selection", () => {
   const config = createAppConfig()
-  config.components = { processRecovery: { enabled: false } }
+  config.components = { recoveryOperationStore: { enabled: false } }
   assert.equal(validateAppConfig(config), config, "The process-recovery workflows must accept an explicit disabled setting.")
 
-  config.components.processRecovery.enabled = "false"
+  config.components.recoveryOperationStore.enabled = "false"
   assert.throws(
     () => validateAppConfig(config),
     (error) => error instanceof ConfigValidationError &&
-      error.path === "components.processRecovery.enabled" &&
+      error.path === "components.recoveryOperationStore.enabled" &&
       error.expected === "a boolean",
-    "The process-recovery component must reject string booleans.",
+    "The recovery Operation Store component must reject string booleans.",
   )
 })
 
@@ -559,17 +559,17 @@ test("registers and validates the canonical Legacy Position Reducer configuratio
 
 
 test("validates explicit persistence component names independently", () => {
-  assert.equal(appConfig.components.processRecovery.enabled, false, "Process-restart recovery workflows must remain disabled by default.")
+  assert.equal(appConfig.components.recoveryOperationStore.enabled, false, "Process-restart recovery workflows must remain disabled by default.")
   assert.equal(appConfig.components.localTradingHistory.enabled, false, "SQLite trading history must be paused by default.")
   assert.equal(appConfig.components.ledger.enabled, true, "MongoDB Ledger must remain independently enabled by default.")
 
   const config = createAppConfig()
   config.components = {
-    processRecovery: { enabled: false },
+    recoveryOperationStore: { enabled: false },
     localTradingHistory: { enabled: false },
     ledger: { enabled: true },
   }
-  assert.equal(validateAppConfig(config), config, "Each explicitly named persistence component must be accepted independently.")
+  assert.equal(validateAppConfig(config), config, "The recovery Operation Store, local trading history, and Ledger components must validate independently.")
 
   config.components.localTradingHistory.enabled = "false"
   assert.throws(
