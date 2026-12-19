@@ -61,6 +61,7 @@ const createFixture = ({
   getPrices,
   marketDataProviderIdentities,
   marketDataEnvironment,
+  executionRoutes = [],
   logger = {},
   onMarketPriceError = () => {},
   processMarketPrice,
@@ -97,6 +98,7 @@ const createFixture = ({
     marketPriceIntake,
     marketDataProviderIdentities,
     marketDataEnvironment,
+    executionRoutes,
   })
   return { result,
     calls,
@@ -472,3 +474,53 @@ stream: "price" } }
   assert.equal(errors.length, 1, "An unrelated broker failure must continue through the generic error handler.")
   assert.equal(errors[0].errors[0], failure)
 })
+
+test("records per-strategy market evaluation state and logs no-action transitions", async () => {
+  const infoLogs = []
+  const fixture = createFixture({
+    executionRoutes: [{
+      symbol: "BTCUSDT",
+      strategyId: "legacy-position-reducer",
+    }],
+    logger: {
+      info: (event) => infoLogs.push(event),
+    },
+    subscribeForPrices: async ({ onPrice }) => {
+      await onPrice({
+        symbol: "BTCUSDT",
+        price: "65000",
+        timestamp: 10_000,
+      })
+      return {
+        ok: true,
+        data: {
+          unsubscribe: async () => {},
+          stream: "price",
+        },
+      }
+    },
+    processMarketPrice: async () => ({
+      ok: true,
+      data: {
+        legacyPositionReducer: {
+          decision: {
+            outcome: "NO_ACTION",
+            reasonCode: "NO_REDUCIBLE_POSITION",
+          },
+        },
+      },
+    }),
+  })
+
+  await fixture.result
+
+  const health = fixture.marketPriceIntake.get("BTCUSDT").strategyHealth["legacy-position-reducer"]
+  assert.equal(health.eventDelivery.receivedCount, 1)
+  assert.equal(health.evaluation.count, 1)
+  assert.equal(health.decision.status, "IDLE")
+  assert.equal(health.decision.action, "NO_ACTION")
+  assert.equal(health.decision.reasonCode, "NO_REDUCIBLE_POSITION")
+  assert.equal(infoLogs[0].strategyId, "legacy-position-reducer")
+  assert.equal(infoLogs[0].status, "IDLE")
+})
+
