@@ -16,6 +16,21 @@ const DEFAULT_RUNTIME_SNAPSHOT = {
     tradingMode: "testnet",
     strategyMode: "conservative",
     stopping: false,
+    readinessInputs: {
+      markets: {
+        DOGEUSDT: {
+          price: {
+            marketStreamHealthCapabilityStatus: "SUPPORTED",
+            marketStreamHealth: {
+              symbol: "DOGEUSDT",
+              status: "OBSERVING",
+              observedAt: 1400,
+              recoveryAttempts: 0,
+            },
+          },
+        },
+      },
+    },
     userData: {
       ready: false,
       status: "AUTHORITATIVE_RECONCILIATION_REQUIRED",
@@ -276,11 +291,19 @@ environment: "testnet" },
           priceSubscriptionReady: true,
           bookSubscriptionReady: true,
         },
-        price: { valid: true,
-fresh: true,
-timestamp: 19999,
-source: "WEBSOCKET",
-websocketEventReceived: true },
+        price: {
+          valid: true,
+          fresh: true,
+          timestamp: 19999,
+          source: "WEBSOCKET",
+          websocketEventReceived: true,
+          marketStreamHealthCapabilityStatus: "SUPPORTED",
+          marketStreamHealth: {
+            symbol: "BTCUSDT",
+            status: "HEALTHY",
+            observedAt: 19999,
+          },
+        },
         book: { required: true,
 fresh: true,
 timestamp: 19998,
