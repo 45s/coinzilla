@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
-import { createHarvesterMarketDataFreshness, createHarvesterPortfolioWorkflow } from "./start-harvester-runtime-contexts.js"
+import {
+  createHarvesterMarketDataFreshness,
+  createHarvesterPortfolioWorkflow,
+  initializeHarvesterMarketMetadata,
+} from "./start-harvester-runtime-contexts.js"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 
 nodeTest("evaluates market price and book freshness against the injected startup clock", () => {
@@ -60,6 +64,68 @@ nodeTest("composes strategy-owned capabilities for the trading-engine Portfolio 
       typeof portfolioWorkflow[capability],
       "function",
       `The trading-engine Portfolio workflow must compose ${capability}.`,
+    )
+  }
+})
+
+
+function createLegacyPositionInitializationPortfolio(initializationResult) {
+  return {
+    marketMetadata: new Map(),
+    legacyPositionReducerMarketMetadata: new Map(),
+    legacyPositionReducerWorkflow: {
+      initializeLegacyPositions: async ({ records }) => {
+        assert.deepEqual(records, [], "An empty configured LPR market set must initialize with no legacy position records.")
+        return initializationResult
+      },
+    },
+  }
+}
+
+function createLegacyPositionInitializationStartup() {
+  return {
+    pairs: [],
+    legacyPositionReducerPairs: {},
+  }
+}
+
+nodeTest("accepts successful empty Legacy Position Reducer initialization", async () => {
+  const portfolio = createLegacyPositionInitializationPortfolio({ ok: true })
+  const result = await initializeHarvesterMarketMetadata({
+    startup: createLegacyPositionInitializationStartup(),
+    portfolio,
+  })
+
+  assert.equal(result, undefined, "Successful empty legacy-position initialization must complete without error.")
+})
+
+nodeTest("propagates the exact Legacy Position Reducer initialization failure", async () => {
+  const initializationError = new Error("legacy position initialization failed")
+  const portfolio = createLegacyPositionInitializationPortfolio({
+    ok: false,
+    errors: [initializationError],
+  })
+
+  await assert.rejects(
+    initializeHarvesterMarketMetadata({
+      startup: createLegacyPositionInitializationStartup(),
+      portfolio,
+    }),
+    (error) => error === initializationError,
+    "A specific initialization failure must be propagated unchanged.",
+  )
+})
+
+nodeTest("fails closed when Legacy Position Reducer initialization has no confirmed result", async () => {
+  for (const initializationResult of [undefined, { ok: false, errors: [] }]) {
+    const portfolio = createLegacyPositionInitializationPortfolio(initializationResult)
+    await assert.rejects(
+      initializeHarvesterMarketMetadata({
+        startup: createLegacyPositionInitializationStartup(),
+        portfolio,
+      }),
+      /Legacy Position Reducer legacy basis initialization was not committed/,
+      "Missing or empty initialization failure evidence must not be treated as successful initialization.",
     )
   }
 })
