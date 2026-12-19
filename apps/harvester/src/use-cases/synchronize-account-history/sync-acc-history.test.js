@@ -274,6 +274,21 @@ function createPagedBroker({ orders, fills, calls }) {
   }
   return {
     getMarketMetadata: ({ symbol }) => ({ market: resolveMarket(symbol) }),
+    getOpenOrders: async ({ symbol }) => ({
+      ok: true,
+      data: orders.filter((order) =>
+        order.market.symbol === symbol && ["NEW", "PARTIALLY_FILLED"].includes(order.status))
+        .map((order) => ({
+          id: order.brokerOrderId,
+          symbol,
+          market: order.market,
+        })),
+    }),
+    getCanonicalOrder: async ({ symbol, orderId }) => ({
+      ok: true,
+      data: orders.find((order) =>
+        order.market.symbol === symbol && String(order.brokerOrderId) === String(orderId)) ?? null,
+    }),
     getCanonicalOrderHistory: async ({ symbol, orderId, limit, includeFollowingOrders }) => {
       calls.orders.push({
         symbol,
@@ -939,6 +954,8 @@ test("fails closed when an exchange history cursor does not advance", async () =
   const repositories = createRepositories()
   const broker = {
     getMarketMetadata: () => ({ market }),
+    getOpenOrders: async () => ({ ok: true, data: [] }),
+    getCanonicalOrder: async () => ({ ok: true, data: null }),
     getCanonicalOrderHistory: async () => ({
       ok: true,
       data: [
@@ -1263,6 +1280,8 @@ function createMarketFailureBroker({ calls, orderFailure, tradeFailure }) {
   }
   return {
     getMarketMetadata: ({ symbol }) => ({ market: marketForSymbol(symbol) }),
+    getOpenOrders: async () => ({ ok: true, data: [] }),
+    getCanonicalOrder: async () => ({ ok: true, data: null }),
     getCanonicalOrderHistory: async ({ symbol, orderId }) => {
       calls.orders.push({
         symbol,
@@ -1385,4 +1404,42 @@ test("continues independent markets after a trade-history failure", async () => 
   assert.equal(diagnostics.failures[0].failureStage, "TRADE_HISTORY_FETCH", "The failure record must identify the symbol-wide trade-history fetch stage.")
   assert.equal(diagnostics.failures[0].pageCursor, undefined, "A failed initial full-history request has no trade-page cursor yet.")
   assert.equal(repositories.cursors.get("BTCUSDT")?.lastOrderId, null, "A failed market must not advance its order checkpoint.")
+})
+
+test("restores current broker open orders even when the all-orders history page omits them", async () => {
+  const repositories = createRepositories()
+  const calls = { orders: [], fills: [] }
+  const openOrder = createOrder({
+    orderId: "77",
+    executed: "0",
+    status: "NEW",
+  })
+  const broker = createPagedBroker({
+    orders: [openOrder],
+    fills: [],
+    calls,
+  })
+  broker.getCanonicalOrderHistory = async ({ symbol, orderId }) => {
+    calls.orders.push({ symbol, orderId })
+    return { ok: true, data: [] }
+  }
+
+  const result = await synchronizeAccountHistory({
+    broker,
+    symbols: ["BTCUSDT"],
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    limit: 10,
+    requestDelayMs: 0,
+    now: () => 300,
+  })
+
+  assert.equal(result.ok, true, result.errors?.map((error) => error.message).join("; "))
+  assert.equal(repositories.orders.length, 1)
+  assert.equal(repositories.orders[0].brokerOrderId, "77")
+  assert.equal(repositories.orders[0].status, "NEW")
+  assert.equal(repositories.orders[0].reconciledFillQuantity, "0")
 })
