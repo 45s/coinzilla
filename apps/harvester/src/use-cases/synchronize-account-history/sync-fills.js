@@ -30,6 +30,32 @@ function resolveFillPageCheckpoint({ fills, lastTradeId, lastExecutedAt } = {}) 
   }
 }
 
+async function enrichCanonicalFills({ fills, market, providerIdentity, environment, orderRepository, state } = {}) {
+  const clientOrderIdsByBrokerOrderId = new Map()
+  const canonicalFills = []
+  for (const [index, fill] of fills.entries()) {
+    state.currentOperation = "FILL_PAGE_ENRICH"
+    state.currentRecordIndex = index + 1
+    state.currentBrokerOrderId = String(fill.brokerOrderId)
+    state.currentTradeId = fill.tradeId
+    const clientOrderId = await resolveClientOrderId({
+      fill,
+      market,
+      providerIdentity,
+      environment,
+      orderRepository,
+      clientOrderIdsByBrokerOrderId,
+    })
+    canonicalFills.push(createEnrichedFill({
+      fill,
+      providerIdentity,
+      environment,
+      clientOrderId,
+    }))
+  }
+  return canonicalFills
+}
+
 /**
  * Enriches one broker trade-history page and projects it into compact
  * per-market position summaries. The cache is page-scoped so account history
@@ -53,28 +79,14 @@ export async function persistMarketFillPage({
     }
   }
   const [{ market }] = fills
-  const clientOrderIdsByBrokerOrderId = new Map()
-  const canonicalFills = []
-  for (const [index, fill] of fills.entries()) {
-    state.currentOperation = "FILL_PAGE_ENRICH"
-    state.currentRecordIndex = index + 1
-    state.currentBrokerOrderId = String(fill.brokerOrderId)
-    state.currentTradeId = fill.tradeId
-    const clientOrderId = await resolveClientOrderId({
-      fill,
-      market,
-      providerIdentity,
-      environment,
-      orderRepository: repositories.orderRepository,
-      clientOrderIdsByBrokerOrderId,
-    })
-    canonicalFills.push(createEnrichedFill({
-      fill,
-      providerIdentity,
-      environment,
-      clientOrderId,
-    }))
-  }
+  const canonicalFills = await enrichCanonicalFills({
+    fills,
+    market,
+    providerIdentity,
+    environment,
+    orderRepository: repositories.orderRepository,
+    state,
+  })
   const checkpoint = resolveFillPageCheckpoint({
     fills: canonicalFills,
     lastTradeId,
