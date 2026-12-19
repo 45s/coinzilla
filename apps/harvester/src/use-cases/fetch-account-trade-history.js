@@ -275,57 +275,44 @@ async function fetchAndProcessTradeHistoryPage({
   }
 }
 
-async function fetchMarketTradeHistory({
-  broker,
-  market,
-  startTime,
-  fromId,
-  lastExecutedAt,
-  limit,
-  requestDelayMs,
-  sleep,
-  onPage,
-  onRequest,
-  collectFills,
-  state,
-}) {
-  const marketFills = collectFills ? [] : null
-  let nextFromId = fromId
+async function runTradeHistoryPageLoop(input) {
+  const marketFills = input.collectFills ? [] : null
+  let nextFromId = input.fromId
   let firstPage = true
-  let lastTradeId = fromId === null ? -1 : fromId - 1
-  let lastFillExecutedAt = lastExecutedAt
+  let lastTradeId = input.fromId === null ? -1 : input.fromId - 1
+  let lastFillExecutedAt = input.lastExecutedAt
   let pageIndex = 0
 
   while (true) {
-    if (state.requestCount > 0 && requestDelayMs > 0) {
-      await sleep({ durationMs: requestDelayMs })
+    if (input.state.requestCount > 0 && input.requestDelayMs > 0) {
+      await input.sleep({ durationMs: input.requestDelayMs })
     }
     const page = await fetchAndProcessTradeHistoryPage({
-      broker,
-      market,
-      startTime,
+      broker: input.broker,
+      market: input.market,
+      startTime: input.startTime,
       nextFromId,
       firstPage,
       lastTradeId,
       lastExecutedAt: lastFillExecutedAt,
-      limit,
-      onPage,
-      onRequest,
-      collectFills,
+      limit: input.limit,
+      onPage: input.onPage,
+      onRequest: input.onRequest,
+      collectFills: input.collectFills,
       marketFills,
       pageIndex,
-      state,
+      state: input.state,
     })
     lastTradeId = page.lastTradeId
     lastFillExecutedAt = page.lastExecutedAt
     if (page.pageLength > 0) {
       pageIndex += 1
     }
-    if (page.pageLength < limit) {
+    if (page.pageLength < input.limit) {
       break
     }
     if (lastTradeId >= Number.MAX_SAFE_INTEGER) {
-      throw new RangeError(`Account trade history cannot safely advance the Binance trade cursor for ${market.symbol}`)
+      throw new RangeError(`Account trade history cannot safely advance the Binance trade cursor for ${input.market.symbol}`)
     }
     nextFromId = lastTradeId + 1
     firstPage = false
@@ -335,6 +322,10 @@ async function fetchMarketTradeHistory({
     lastTradeId: lastTradeId < 0 ? null : String(lastTradeId),
     lastExecutedAt: lastFillExecutedAt < 0 ? null : lastFillExecutedAt,
   }
+}
+
+async function fetchMarketTradeHistory(input) {
+  return runTradeHistoryPageLoop(input)
 }
 
 /**

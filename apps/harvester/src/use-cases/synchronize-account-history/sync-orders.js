@@ -551,6 +551,48 @@ async function completeOrderHistoryScan({ cursor, broker, symbol, repositories, 
   return cursor
 }
 
+async function reconcileNextOrderHistoryPage({
+  broker,
+  symbol,
+  repositories,
+  providerIdentity,
+  environment,
+  limit,
+  requestDelayMs,
+  sleep,
+  now,
+  state,
+  cursor,
+  orderId,
+  lastOrderId,
+  requireAnchor,
+} = {}) {
+  return reconcileOrderHistoryPage({
+    broker,
+    symbol,
+    repositories,
+    providerIdentity,
+    environment,
+    limit,
+    requestDelayMs,
+    sleep,
+    now,
+    state,
+    orderId,
+    lastOrderId,
+    anchorOrderId: cursor.anchorOrderId,
+    requireAnchor,
+  })
+}
+
+function advanceOrderHistoryCursor({ lastOrderId, symbol, state } = {}) {
+  if (lastOrderId >= Number.MAX_SAFE_INTEGER) {
+    state.currentOperation = "ORDER_CURSOR_ADVANCE"
+    throw new RangeError(`Binance order history cannot advance its cursor for ${symbol}`)
+  }
+  return lastOrderId + 1
+}
+
 async function fetchOrderHistoryForMarket({
   broker,
   symbol,
@@ -576,7 +618,7 @@ async function fetchOrderHistoryForMarket({
   let { orderId, lastOrderId } = cursor
   let requireAnchor = cursor.anchorOrderId !== null
   while (true) {
-    const page = await reconcileOrderHistoryPage({
+    const page = await reconcileNextOrderHistoryPage({
       broker,
       symbol,
       repositories,
@@ -587,9 +629,9 @@ async function fetchOrderHistoryForMarket({
       sleep,
       now,
       state,
+      cursor,
       orderId,
       lastOrderId,
-      anchorOrderId: cursor.anchorOrderId,
       requireAnchor,
     })
     requireAnchor = false
@@ -608,11 +650,11 @@ async function fetchOrderHistoryForMarket({
         state,
       })
     }
-    if (lastOrderId >= Number.MAX_SAFE_INTEGER) {
-      state.currentOperation = "ORDER_CURSOR_ADVANCE"
-      throw new RangeError(`Binance order history cannot advance its cursor for ${symbol}`)
-    }
-    orderId = lastOrderId + 1
+    orderId = advanceOrderHistoryCursor({
+      lastOrderId,
+      symbol,
+      state,
+    })
   }
 }
 
