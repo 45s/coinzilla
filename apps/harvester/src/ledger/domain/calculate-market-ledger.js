@@ -246,6 +246,143 @@ function createFeesByAsset(state) {
     })))
 }
 
+function applyBuyExecution({ state, fill, facts }) {
+  state.totalBoughtQuantity = addDecimal({
+    left: state.totalBoughtQuantity,
+    right: fill.quantity.amount,
+  })
+  state.totalBoughtValue = addDecimal({
+    left: state.totalBoughtValue,
+    right: fill.quoteQuantity.amount,
+  })
+  state.remainingQuantity = addDecimal({
+    left: state.remainingQuantity,
+    right: facts.inventoryQuantity,
+  })
+  state.remainingCostBasis = addDecimal({
+    left: state.remainingCostBasis,
+    right: facts.quoteValue,
+  })
+}
+
+function calculateAllocatedCostBasis({ state, baseDebit }) {
+  if (compareDecimal({
+    left: baseDebit,
+    right: state.remainingQuantity,
+  }) === 0) {
+    return state.remainingCostBasis
+  }
+  const extendedCost = multiplyDecimal({
+    left: state.remainingCostBasis,
+    right: baseDebit,
+  })
+  return divideDecimal({
+    left: extendedCost,
+    right: state.remainingQuantity,
+    scale: AVERAGE_PRICE_SCALE,
+    rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
+  })
+}
+
+function applySellExecution({ state, fill, facts }) {
+  if (compareDecimal({
+    left: facts.inventoryQuantity,
+    right: state.remainingQuantity,
+  }) > 0) {
+    throw createLedgerRangeError({
+      message: "SELL execution exceeds remaining inventory",
+      code: "LEDGER_SELL_EXCEEDS_REMAINING_INVENTORY",
+      fill,
+      context: {
+        inventoryDebit: facts.inventoryQuantity,
+        remainingInventory: state.remainingQuantity,
+      },
+    })
+  }
+  const allocatedCost = calculateAllocatedCostBasis({
+    state,
+    baseDebit: facts.inventoryQuantity,
+  })
+  const remainingQuantity = subtractDecimal({
+    left: state.remainingQuantity,
+    right: facts.inventoryQuantity,
+  })
+  const remainingCostBasis = compareDecimal({
+    left: remainingQuantity,
+    right: "0",
+  }) === 0
+    ? "0"
+    : subtractDecimal({
+      left: state.remainingCostBasis,
+      right: allocatedCost,
+    })
+  state.totalSoldQuantity = addDecimal({
+    left: state.totalSoldQuantity,
+    right: fill.quantity.amount,
+  })
+  state.totalSoldValue = addDecimal({
+    left: state.totalSoldValue,
+    right: fill.quoteQuantity.amount,
+  })
+  state.realizedProfitLoss = addDecimal({
+    left: state.realizedProfitLoss,
+    right: subtractDecimal({
+      left: facts.quoteValue,
+      right: allocatedCost,
+    }),
+  })
+  state.remainingQuantity = remainingQuantity
+  state.remainingCostBasis = remainingCostBasis
+}
+
+function calculateAveragePrice({ value, quantity }) {
+  if (compareDecimal({
+    left: quantity,
+    right: "0",
+  }) === 0) {
+    return null
+  }
+  return divideDecimal({
+    left: value,
+    right: quantity,
+    scale: AVERAGE_PRICE_SCALE,
+    rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
+  })
+}
+
+function createMarketSummary({ market, state }) {
+  const hasActivePosition = compareDecimal({
+    left: state.remainingQuantity,
+    right: "0",
+  }) > 0
+  return Object.freeze({
+    marketId: market.id,
+    totalBoughtQuantity: state.totalBoughtQuantity,
+    totalBoughtValue: state.totalBoughtValue,
+    averageBuyPrice: calculateAveragePrice({
+      value: state.totalBoughtValue,
+      quantity: state.totalBoughtQuantity,
+    }),
+    totalSoldQuantity: state.totalSoldQuantity,
+    totalSoldValue: state.totalSoldValue,
+    averageSellPrice: calculateAveragePrice({
+      value: state.totalSoldValue,
+      quantity: state.totalSoldQuantity,
+    }),
+    realizedProfitLoss: state.realizedProfitLoss,
+    remainingQuantity: state.remainingQuantity,
+    remainingCostBasis: state.remainingCostBasis,
+    averageEntryPrice: hasActivePosition
+      ? calculateAveragePrice({
+        value: state.remainingCostBasis,
+        quantity: state.remainingQuantity,
+      })
+      : null,
+    hasActivePosition,
+    feesByAsset: createFeesByAsset(state),
+  })
+}
+
 function applyLedgerFill({ market, fill, state, seenExecutionIds } = {}) {
   assertMarketFill({
     market,
