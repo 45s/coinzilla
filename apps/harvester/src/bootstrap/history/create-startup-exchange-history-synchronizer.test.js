@@ -39,6 +39,13 @@ function createHistoryFixture({ recoveryOperationStoreEnabled = true, providerTy
         components: {
           recoveryOperationStore: { enabled: recoveryOperationStoreEnabled },
         },
+        strategies: {
+          CG_coinGrabber: {
+            settings: {
+              processRecovery: { enabled: false },
+            },
+          },
+        },
       },
       providerIdentity: identity,
       executionSymbols: ["BTCUSDT"],
