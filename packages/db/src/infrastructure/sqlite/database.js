@@ -374,13 +374,18 @@ function createMigrationOperation({ database }) {
   }
 }
 
-function createSqliteDatabaseFacade({ database, requireConnection, closeConnection, databaseFilename, timeout }) {
+function createSqliteDatabaseOperations({
+  database,
+  requireConnection,
+  closeConnection,
+  databaseFilename,
+  timeout,
+}) {
   const state = {
     closingRequested: false,
     closePromise: null,
     activeBackups: new Set(),
   }
-
   const requireOpenConnection = createRequireOpenConnection({
     state,
     requireConnection,
@@ -390,7 +395,6 @@ function createSqliteDatabaseFacade({ database, requireConnection, closeConnecti
     state,
     database,
   })
-
   const backup = createBackupOperation({
     state,
     requireOpenConnection,
@@ -409,7 +413,31 @@ function createSqliteDatabaseFacade({ database, requireConnection, closeConnecti
       operation: database.transaction,
     }),
   })
+  return {
+    state,
+    requireOpenConnection,
+    runTransaction,
+    backup,
+    close,
+    migrationDatabase,
+  }
+}
 
+function createSqliteDatabaseFacade({ database, requireConnection, closeConnection, databaseFilename, timeout }) {
+  const {
+    state,
+    requireOpenConnection,
+    runTransaction,
+    backup,
+    close,
+    migrationDatabase,
+  } = createSqliteDatabaseOperations({
+    database,
+    requireConnection,
+    closeConnection,
+    databaseFilename,
+    timeout,
+  })
   const sqliteDatabase = Object.freeze({
     connect: database.connect,
     transaction: (work) => runTransaction({
