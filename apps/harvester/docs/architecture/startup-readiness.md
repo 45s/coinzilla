@@ -51,7 +51,6 @@ Account/runtime blockers remain distinct from market-local blockers. A Conservat
 
 Health, trading enablement, operator authorization and restart-recovery permission remain separate. In particular, a verified connection or healthy report does not grant trading authorization, and a prior process never becomes restored by this report.
 
-
 ## Harvester-owned market-data health summary
 
 The per-market `market.data-health` check is an aggregate diagnostic built entirely inside Harvester from the existing `market.route`, `market.price`, `market.book`, and `market.volatility` checks. It exposes each stream's status and stable code, plus counts of blocked and degraded inputs, in one operator-facing summary.
