@@ -329,7 +329,8 @@ test("LIVE startup logs LIVE status from the resolved trading mode", async () =>
 
   await fixture.result
 
-  assert.equal(systemLogs.some((entry) => entry.message === "Conservative LIVE startup checks passed; current account audit is complete"), true, "LIVE mode must be explicit in the successful PREFLIGHT status.")
+  assert.equal(systemLogs.some((entry) => entry.message === "User-data account audit completed; trading readiness gate opened"), true, "The message must describe only the user-data readiness boundary.")
+  assert.equal(systemLogs.some((entry) => entry.message.includes("startup checks passed")), false, "User-data audit completion must not imply that every startup check passed.")
   assert.equal(systemLogs.some((entry) => entry.message === "Conservative LIVE trading engine activated"), true, "LIVE mode must be explicit when the trading engine is activated.")
   assert.equal(systemLogs.some((entry) => entry.message.includes("TESTNET")), false, "Startup must not mislabel a LIVE process as TESTNET.")
 })
