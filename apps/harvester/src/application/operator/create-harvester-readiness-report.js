@@ -24,6 +24,7 @@ const CHECK_SOURCES = Object.freeze({
   "startup.failure": "Original Harvester startup stage error code",
   "market.route": "Per-symbol market-data provider identity and subscription state",
   "market.price": "Accepted market-price event and existing engine freshness snapshot",
+  "market.data-health": "Harvester-owned aggregation of existing market route, price, book and volatility readiness evidence",
   "market.book": "Accepted order-book event and existing engine freshness snapshot",
   "market.metadata": "Existing exchange market metadata validation snapshot",
   "market.volatility": "Candle-history service snapshot and engine protection state",
@@ -1282,12 +1283,63 @@ function createMarketEngineSafetyCheck({ market, engineBlockers, observedAt } = 
   })
 }
 
+function createMarketDataHealthCheck({ checks, routeRequired, runtime, observedAt } = {}) {
+  const streamChecks = checks.filter((check) =>
+    ["market.route", "market.price", "market.book", "market.volatility"].includes(check.id))
+  const streams = Object.fromEntries(streamChecks.map((check) => [check.id, {
+    status: check.status,
+    code: check.code,
+  }]))
+  const notApplicable = runtime.tradingEnabled !== true || !routeRequired
+  const blocked = streamChecks.some((check) => check.status === "BLOCKED")
+  const warning = streamChecks.some((check) => check.status === "WARNING")
+  let status = "PASS"
+  let code = "MARKET_DATA_STREAMS_HEALTHY"
+  let message = "The configured market-data route and all required price, book and volatility inputs are healthy."
+  if (notApplicable) {
+    status = "NOT_APPLICABLE"
+    code = "MARKET_DATA_HEALTH_NOT_REQUIRED"
+    message = "Market-data health is not required while trading is disabled or this route is suppressed."
+  } else if (blocked) {
+    status = "BLOCKED"
+    code = "MARKET_DATA_STREAMS_UNHEALTHY"
+    message = "One or more required market-data streams failed their existing Harvester readiness checks."
+  } else if (warning) {
+    status = "WARNING"
+    code = "MARKET_DATA_STREAMS_DEGRADED"
+    message = "Market-data streams are available with a non-blocking readiness warning."
+  }
+  return createMarketCheck({
+    id: "market.data-health",
+    status,
+    code,
+    message,
+    expected: "The existing Harvester route, accepted price, required book and enabled volatility checks all pass.",
+    remediation: "Inspect the individual route, price, book and volatility checks; this summary does not create a separate broker contract or trading gate.",
+    observedAt,
+    blocksTrading: false,
+    details: {
+      streams: {
+        route: streams["market.route"] ?? { status: "UNKNOWN", code: "MARKET_ROUTE_EVIDENCE_MISSING" },
+        price: streams["market.price"] ?? { status: "UNKNOWN", code: "MARKET_PRICE_EVIDENCE_MISSING" },
+        book: streams["market.book"] ?? { status: "NOT_APPLICABLE", code: "MARKET_BOOK_EVIDENCE_NOT_REQUIRED" },
+        volatility: streams["market.volatility"] ?? { status: "NOT_APPLICABLE", code: "MARKET_VOLATILITY_EVIDENCE_NOT_REQUIRED" },
+      },
+      tradingEnabled: runtime.tradingEnabled === true,
+      routeRequired,
+      requiredStreamCount: streamChecks.filter((check) => check.status !== "NOT_APPLICABLE").length,
+      blockedStreamCount: streamChecks.filter((check) => check.status === "BLOCKED").length,
+      warningStreamCount: streamChecks.filter((check) => check.status === "WARNING").length,
+    },
+  })
+}
+
 function getMarketBlockers({ checks, engineBlockers, startupBoundary } = {}) {
   if (startupBoundary !== true) {
     return [...new Set(engineBlockers)]
   }
   const diagnosticBlockers = checks
-    .filter((check) => check.status === "BLOCKED" && check.id !== "market.engine-safety")
+    .filter((check) => check.status === "BLOCKED" && check.id !== "market.engine-safety" && check.id !== "market.data-health")
     .map((check) => check.code)
   return [...new Set([...engineBlockers, ...diagnosticBlockers])]
 }
@@ -1362,6 +1414,12 @@ runtime })
     observedAt,
     engineBlockers,
   })
+  checks.push(createMarketDataHealthCheck({
+    checks,
+    routeRequired,
+    runtime,
+    observedAt,
+  }))
   const blockers = getMarketBlockers({
     checks,
     engineBlockers,
