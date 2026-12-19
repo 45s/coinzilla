@@ -198,4 +198,3 @@ Follow the repository-wide [Broker neutrality and provider parity standard](../.
 - Distinguish capability support from current runtime health. `UNKNOWN`/`UNSUPPORTED` or missing evidence must not be treated as healthy or silently bypass a required safety gate. Every broker or simulation adapter used by Harvester market-data routes must expose the immutable shared `BrokerCapabilities` declaration. Missing declarations resolve to `UNKNOWN` and block; no routed source may bypass the contract.
 - Before changing a broker-facing feature, inspect every provider/product that may feed the affected Harvester route and add provider-neutral consumer tests plus broker conformance tests. A single-provider implementation must be labeled incomplete and its uncovered-provider safety behavior explicitly documented and tested.
 - Do not add a provider-specific readiness check ID, status vocabulary, or conditional policy when the underlying concept is exchange-neutral.
-
