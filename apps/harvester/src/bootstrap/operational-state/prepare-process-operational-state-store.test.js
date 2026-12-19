@@ -189,6 +189,24 @@ test("prepares the LPR safety store when process-restart recovery is disabled", 
   assert.equal(calls, 1, "The LPR-owned durable safety requirement must construct the store exactly once.")
 })
 
+test("the recovery Operation Store component gates only the CG process-restart store dependency", async () => {
+  let calls = 0
+  const result = await prepareProcessOperationalStateStore({
+    appConfig: {
+      ...config({ recovery: true }),
+      components: { recoveryOperationStore: { enabled: false } },
+    },
+    runtimeSessionId: "process-recovery-store-disabled",
+    createOperationalStateStore: () => {
+      calls += 1
+      return store()
+    },
+  })
+
+  assert.equal(result, undefined, "Disabling the ADR-0001 component must prevent it from being prepared for CG process-restart recovery.")
+  assert.equal(calls, 0, "The store component switch must gate only this store dependency.")
+})
+
 test("does not create the Operational State Store when its component is OFF for CG restart recovery and LPR is disabled", async () => {
   let calls = 0
   const actual = await prepareProcessOperationalStateStore({
