@@ -30,32 +30,35 @@ function validateLiveFillTrigger({ data, account } = {}) {
     && Boolean(account.broker)
 }
 
-async function synchronizeLiveFillEvent({ event, accounts, synchronization, logger } = {}) {
-  const data = event?.data
-  const account = resolveAccount({
-    accounts,
+function logUnmappedLiveFill({ logger, data } = {}) {
+  logLiveHistorySync({
+    logger,
+    level: "warn",
+    details: {
+      message: "Live fill could not be mapped to one active broker-history account; no per-fill write was attempted.",
+      errorCode: "LEDGER_LIVE_FILL_ACCOUNT_UNAVAILABLE",
+      symbol: data?.symbol ?? null,
+      tradeId: data?.tradeId ?? null,
+      brokerOrderId: data?.brokerOrderId ?? null,
+    },
+  })
+}
+
+function createLiveFillDetails({ account, data } = {}) {
+  return {
+    environment: account.environment,
+    ...account.providerIdentity,
+    symbol: data.symbol,
+    tradeId: data.tradeId,
+    brokerOrderId: data.brokerOrderId,
+  }
+}
+
+async function startLiveHistorySynchronization({ account, data, synchronization, logger } = {}) {
+  const details = createLiveFillDetails({
+    account,
     data,
   })
-  if (!validateLiveFillTrigger({
-    data,
-    account,
-  })) {
-    logLiveHistorySync({
-      logger,
-      level: "warn",
-      details: {
-        message: "Live fill could not be mapped to one active broker-history account; no per-fill write was attempted.",
-        errorCode: "LEDGER_LIVE_FILL_ACCOUNT_UNAVAILABLE",
-        symbol: data?.symbol ?? null,
-        tradeId: data?.tradeId ?? null,
-        brokerOrderId: data?.brokerOrderId ?? null,
-      },
-    })
-    return {
-      status: "unavailable",
-      code: "LEDGER_LIVE_FILL_ACCOUNT_UNAVAILABLE",
-    }
-  }
   try {
     const result = await synchronization.start(account)
     logLiveHistorySync({
@@ -63,11 +66,7 @@ async function synchronizeLiveFillEvent({ event, accounts, synchronization, logg
       level: "info",
       details: {
         message: "Live fill triggered the canonical broker-history synchronization workflow.",
-        environment: account.environment,
-        ...account.providerIdentity,
-        symbol: data.symbol,
-        tradeId: data.tradeId,
-        brokerOrderId: data.brokerOrderId,
+        ...details,
         synchronizationStatus: result?.status ?? "unknown",
         synchronizationRunId: result?.runId ?? null,
       },
@@ -79,11 +78,7 @@ async function synchronizeLiveFillEvent({ event, accounts, synchronization, logg
       level: "error",
       details: {
         message: "Live fill could not trigger broker-history synchronization.",
-        environment: account.environment,
-        ...account.providerIdentity,
-        symbol: data.symbol,
-        tradeId: data.tradeId,
-        brokerOrderId: data.brokerOrderId,
+        ...details,
         errorName: error?.name ?? "Error",
         errorCode: error?.code ?? "LEDGER_LIVE_HISTORY_SYNC_FAILED",
       },
@@ -93,6 +88,33 @@ async function synchronizeLiveFillEvent({ event, accounts, synchronization, logg
       code: error?.code ?? "LEDGER_LIVE_HISTORY_SYNC_FAILED",
     }
   }
+}
+
+async function synchronizeLiveFillEvent({ event, accounts, synchronization, logger } = {}) {
+  const data = event?.data
+  const account = resolveAccount({
+    accounts,
+    data,
+  })
+  if (!validateLiveFillTrigger({
+    data,
+    account,
+  })) {
+    logUnmappedLiveFill({
+      logger,
+      data,
+    })
+    return {
+      status: "unavailable",
+      code: "LEDGER_LIVE_FILL_ACCOUNT_UNAVAILABLE",
+    }
+  }
+  return startLiveHistorySynchronization({
+    account,
+    data,
+    synchronization,
+    logger,
+  })
 }
 
 export function subscribeLiveLedgerExecutions({

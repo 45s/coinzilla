@@ -540,19 +540,29 @@ function createCompactMarketSummary({ record, scope, market } = {}) {
   })
 }
 
-function createCompactPendingOrder({ record, scope } = {}) {
-  return Object.freeze({
-    ...createScopeMetadata(scope),
+function resolvePendingOrderReconciliationState(record) {
+  if (record.reconciliationState) {
+    return record.reconciliationState
+  }
+  return PENDING_LEDGER_ORDER_STATUSES.has(record.status)
+    ? "pending"
+    : "awaiting_fill_reconciliation"
+}
+
+function createPendingOrderIdentity(record) {
+  return {
     marketId: record.market?.id ?? null,
     symbol: record.symbol ?? record.market?.symbol ?? null,
     brokerOrderId: record.brokerOrderId,
     clientOrderId: record.clientOrderId ?? null,
     side: record.side,
     status: record.status,
-    reconciliationState: record.reconciliationState
-      ?? (PENDING_LEDGER_ORDER_STATUSES.has(record.status)
-        ? "pending"
-        : "awaiting_fill_reconciliation"),
+    reconciliationState: resolvePendingOrderReconciliationState(record),
+  }
+}
+
+function createPendingOrderQuantities(record) {
+  return {
     price: record.price ?? null,
     quantity: record.quantity ?? null,
     executedQuantity: record.executedQuantity ?? null,
@@ -561,6 +571,14 @@ function createCompactPendingOrder({ record, scope } = {}) {
     remainingQuantity: record.remainingQuantity ?? null,
     createdAt: record.createdAt ?? null,
     updatedAt: record.updatedAt ?? null,
+  }
+}
+
+function createCompactPendingOrder({ record, scope } = {}) {
+  return Object.freeze({
+    ...createScopeMetadata(scope),
+    ...createPendingOrderIdentity(record),
+    ...createPendingOrderQuantities(record),
   })
 }
 
