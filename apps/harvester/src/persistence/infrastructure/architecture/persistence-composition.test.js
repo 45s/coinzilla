@@ -145,7 +145,7 @@ it("does not retry a failed profile initialization implicitly", async () => {
   assert.equal(calls, 1)
 })
 
-it("composes independent named SQLite and MongoDB component selections", () => {
+it("composes independent local trading-history and Ledger component selections", () => {
   const composition = createHarvesterPersistenceComposition({
     env: {},
     components: {
