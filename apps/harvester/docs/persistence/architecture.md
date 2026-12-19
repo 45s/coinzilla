@@ -43,8 +43,8 @@ Account snapshot evidence is written through the ADR-0001 Operational State Stor
 
 | Profile | Default | Supported providers | Capability requirements | Configuration |
 |---|---|---|---|---|
-| `tradingHistory` | disabled by default, optional | `sqlite` | Generic record CRUD, unique record identity, read-after-write, graceful close, relational migrations and transactional migration support | `HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED`; `HARVESTER_TRADING_HISTORY_PROVIDER` |
-| `ledger` | enabled by default, optional; MongoDB is not configured until a URI is supplied | `mongodb` only | Generic record CRUD, unique record identity, read-after-write and graceful close | `HARVESTER_LEDGER_PERSISTENCE_ENABLED`; `HARVESTER_LEDGER_PERSISTENCE_PROVIDER`; provider-specific settings below |
+| `tradingHistory` | disabled by default, optional | `sqlite` | Generic record CRUD, unique record identity, read-after-write, graceful close, relational migrations and transactional migration support | `HARVESTER_LOCAL_TRADING_HISTORY_ENABLED`; `HARVESTER_LOCAL_TRADING_HISTORY_PROVIDER` |
+| `ledger` | enabled by default, optional; MongoDB is not configured until a URI is supplied | `mongodb` only | Generic record CRUD, unique record identity, read-after-write and graceful close | `HARVESTER_LEDGER_ENABLED`; `HARVESTER_LEDGER_PROVIDER`; provider-specific settings below |
 | `operationalState` | fixed JSONL implementation; constructed only when existing application configuration requires it | `jsonl` only | Durable append, ordered writes, verified checkpoint and graceful close | `HARVESTER_OPERATIONAL_STATE_PROVIDER=jsonl`; `OPERATIONAL_STATE_DIRECTORY` |
 
 Boolean environment overrides accept exactly `true` or `false`. Unsupported provider names, malformed booleans, and provider/profile capability mismatches are rejected before provider initialization. A required profile cannot be disabled.
@@ -56,13 +56,13 @@ The single `appConfig.components` object uses resource-specific names rather tha
 | Component | Default | Owns |
 |---|---:|---|
 | `processRecovery` | `false` | Process-restart restoration and its dependent startup history/reconnect/operator-control workflows. It does not control LPR activation. |
-| `tradingHistorySQLite` | `false` | Optional SQLite legacy order-history and relational orders/fills projection. When disabled, startup returns before database path resolution, SQLite connection, migrations, observer subscription, or writes. |
-| `ledgerMongoDB` | `true` | Optional MongoDB Ledger persistence. It remains independent of SQLite history. |
+| `localTradingHistory` | `false` | Optional SQLite legacy order-history and relational orders/fills projection. When disabled, startup returns before database path resolution, SQLite connection, migrations, observer subscription, or writes. |
+| `ledger` | `true` | Optional MongoDB Ledger persistence. It remains independent of SQLite history. |
 | `tradingHistoryApi` | `true` | Optional local read-only API listener. Enabling the listener does not implicitly enable SQLite persistence. |
 
 The fixed ADR-0001 Operational State Store is a separate JSONL durability boundary, not a SQLite database component or selectable provider. It is constructed only when process-restart recovery or an enabled LPR market requires it. LPR continues to require its durable STOP facts even while process-restart restoration is disabled. The separate strategy-level `strategies.CG_coinGrabber.settings.processRecovery.enabled` flag remains an independent safety gate; the current validator rejects enabling that unfinished restart-restoration capability.
 
-The component values are the master enablement gates. An explicit component `false` cannot be overridden by an environment `true`; this prevents a stale local environment variable from silently reactivating a paused subsystem. The matching environment profile variables (`HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED` and `HARVESTER_LEDGER_PERSISTENCE_ENABLED`) may force an enabled component OFF and must be exactly `true` or `false`. For older injected configurations that omit a component selector, the environment value remains a compatibility override. Re-enable SQLite history by setting `components.tradingHistorySQLite.enabled: true` and ensuring its environment override is not `false`.
+The component values are the master enablement gates. An explicit component `false` cannot be overridden by an environment `true`; this prevents a stale local environment variable from silently reactivating a paused subsystem. The matching environment profile variables (`HARVESTER_LOCAL_TRADING_HISTORY_ENABLED` and `HARVESTER_LEDGER_ENABLED`) may force an enabled component OFF and must be exactly `true` or `false`. For older injected configurations that omit a component selector, the environment value remains a compatibility override. Re-enable SQLite history by setting `components.localTradingHistory.enabled: true` and ensuring its environment override is not `false`.
 
 ### Provider capability boundary
 
@@ -87,17 +87,17 @@ The Operational State Store and Journal are deliberately not part of the SQLite/
 
 ## 4. Ledger provider configuration
 
-MongoDB is the only active Ledger provider; `HARVESTER_LEDGER_PERSISTENCE_PROVIDER=sqlite` is rejected before a provider is opened:
+MongoDB is the only active Ledger provider; `HARVESTER_LEDGER_PROVIDER=sqlite` is rejected before a provider is opened:
 
-- `HARVESTER_LEDGER_PERSISTENCE_PROVIDER=mongodb`
+- `HARVESTER_LEDGER_PROVIDER=mongodb`
 - `HARVESTER_LEDGER_MONGODB_URI`
 - `HARVESTER_LEDGER_MONGODB_DATABASE` (default `coinzilla_ledger`)
 
-SQLite is not a Ledger runtime provider. Setting `HARVESTER_LEDGER_PERSISTENCE_PROVIDER=sqlite` is rejected before any provider is opened. Legacy Ledger SQLite stores may be read or exported only by the offline migration/archival utility; they are never selected by Harvester startup. The relational trading-history SQLite database is separate and is never reused as a Ledger fallback. Ledger record collections and IDs retain the provider-neutral `@coinzilla/db` record contract.
+SQLite is not a Ledger runtime provider. Setting `HARVESTER_LEDGER_PROVIDER=sqlite` is rejected before any provider is opened. Legacy Ledger SQLite stores may be read or exported only by the offline migration/archival utility; they are never selected by Harvester startup. The relational trading-history SQLite database is separate and is never reused as a Ledger fallback. Ledger record collections and IDs retain the provider-neutral `@coinzilla/db` record contract.
 
-Set `HARVESTER_LEDGER_PERSISTENCE_ENABLED=false` to disable the optional Ledger profile. Disabled, not configured, and unavailable are separate health states. No unavailable provider is replaced with a memory repository or no-op writer.
+Set `HARVESTER_LEDGER_ENABLED=false` to disable the optional Ledger profile. Disabled, not configured, and unavailable are separate health states. No unavailable provider is replaced with a memory repository or no-op writer.
 
-Set `HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED=false` to disable optional trading-history persistence. The existing relational profile accepts only SQLite; `HARVESTER_TRADING_HISTORY_PROVIDER=mongodb` is rejected until a MongoDB adapter can prove the full relational migration/query/backup contract.
+Set `HARVESTER_LOCAL_TRADING_HISTORY_ENABLED=false` to disable optional trading-history persistence. The existing relational profile accepts only SQLite; `HARVESTER_LOCAL_TRADING_HISTORY_PROVIDER=mongodb` is rejected until a MongoDB adapter can prove the full relational migration/query/backup contract.
 
 ## 5. Startup, health and resource lifecycle
 
@@ -113,9 +113,9 @@ sequenceDiagram
   C-->>B: Validated immutable profiles
   B->>O: Prepare only when current recovery config requires it
   B->>J: Prepare process evidence Journal
-  B->>H: Prepare SQLite history only when tradingHistorySQLite is enabled
+  B->>H: Prepare SQLite history only when localTradingHistory is enabled
   Note over B,H: Disabled by default; no file open, migrations, observers or writes
-  B->>L: Prepare Ledger when ledgerMongoDB is enabled
+  B->>L: Prepare Ledger when ledger is enabled
   Note over L: MongoDB only; independent of SQLite history
 ```
 
