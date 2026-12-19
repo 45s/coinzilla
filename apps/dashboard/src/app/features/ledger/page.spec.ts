@@ -251,6 +251,76 @@ describe('LedgerComponent', () => {
   });
 
 
+  it('starts a full broker-history rebuild through the same guarded Dashboard workflow', async () => {
+    fixture.detectChanges();
+    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+      ok: true,
+      data: createSnapshot(),
+    });
+    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
+      ok: true,
+      data: [{
+        environment: 'testnet',
+        providerIdentity: scope,
+        status: null,
+      }],
+    });
+    flushStorageStatus(http);
+    await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
+    fixture.detectChanges();
+
+    const rebuildButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
+      .find((button) => button.textContent?.trim() === 'Rebuild history') as HTMLButtonElement;
+    expect(rebuildButton.disabled).toBe(false);
+    rebuildButton.click();
+    fixture.detectChanges();
+
+    const rebuildRequest = http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/rebuild');
+    expect(rebuildRequest.request.method).toBe('POST');
+    rebuildRequest.flush({
+      ok: true,
+      data: [{
+        status: 'running',
+        runId: 'rebuild-run-1',
+        environment: 'testnet',
+        providerIdentity: scope,
+      }],
+    });
+
+    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+      ok: true,
+      data: createSnapshot(),
+    });
+    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
+      ok: true,
+      data: [{
+        environment: 'testnet',
+        providerIdentity: scope,
+        status: {
+          runId: 'rebuild-run-1',
+          status: 'running',
+          startedAt: '2026-12-19T00:00:00.000Z',
+          completedAt: null,
+          marketsAttempted: [],
+          marketsQueried: [],
+          marketsFailed: [],
+          ordersObserved: 0,
+          fillsObserved: 0,
+          fillsPersisted: 0,
+          executionsInserted: 0,
+          executionsDuplicate: 0,
+          currentMarket: null,
+          lastPersistedTradeId: null,
+          lastExecutedAt: null,
+          lastSuccessfulSyncAt: null,
+          errorCode: null,
+        },
+      }],
+    });
+    flushStorageStatus(http);
+    await vi.waitFor(() => expect(fixture.componentInstance.state().synchronizing).toBe(false));
+  });
+
   it('separates persisted MongoDB positions from Binance execution-derived positions', async () => {
     fixture.detectChanges();
     http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
