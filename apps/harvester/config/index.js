@@ -13,10 +13,10 @@ export const appConfig = {
     processRecovery: {
       enabled: false,
     },
-    tradingHistorySQLite: {
+    localTradingHistory: {
       enabled: false,
     },
-    ledgerMongoDB: {
+    ledger: {
       enabled: true,
     },
   },
