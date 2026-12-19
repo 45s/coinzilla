@@ -322,29 +322,7 @@ function createLedgerSynchronizationActions({ accounts, synchronization, storeCo
   }
 }
 
-function createLedgerFacade({
-  runtime,
-  ledgerPersistence,
-  orderHistoryPersistence,
-  requiredStores,
-  eventBus,
-  logger,
-} = {}) {
-  const storeCoordinator = createLedgerStoreCoordinator({
-    ledgerPersistence,
-    orderHistoryPersistence,
-    requiredStores,
-    logger,
-  })
-  if (!storeCoordinator.available) {
-    return createUnavailableLedgerFacade({
-      ledgerPersistence: {
-        ...ledgerPersistence,
-        code: storeCoordinator.code ?? ledgerPersistence?.code,
-      },
-      getStorageStatus: storeCoordinator.getStorageStatus,
-    })
-  }
+function createLedgerFacadeServices({ storeCoordinator, runtime, eventBus, logger } = {}) {
   const accounts = resolveLedgerAccounts({ runtime })
   logLedgerAccountAvailability({
     logger,
@@ -374,12 +352,18 @@ function createLedgerFacade({
     synchronization,
     storeCoordinator,
   })
+  return {
+    accounts,
+    queries,
+    liveFillSubscription,
+    synchronizationActions,
+  }
+}
 
-  async function getSnapshot() {
+function createLedgerSnapshotReader({ accounts, queries, storeCoordinator } = {}) {
+  return async function getSnapshot() {
     const [snapshot, storageStatus, projectionConvergence] = await Promise.all([
-      queries.getSnapshot({
-        accounts,
-      }),
+      queries.getSnapshot({ accounts }),
       storeCoordinator.getStorageStatus(),
       Promise.all(accounts.map(async (account) => ({
         environment: account.environment,
@@ -393,14 +377,48 @@ function createLedgerFacade({
       projectionConvergence: Object.freeze(projectionConvergence),
     })
   }
+}
 
+function createLedgerFacade({
+  runtime,
+  ledgerPersistence,
+  orderHistoryPersistence,
+  requiredStores,
+  eventBus,
+  logger,
+} = {}) {
+  const storeCoordinator = createLedgerStoreCoordinator({
+    ledgerPersistence,
+    orderHistoryPersistence,
+    requiredStores,
+    logger,
+  })
+  if (!storeCoordinator.available) {
+    return createUnavailableLedgerFacade({
+      ledgerPersistence: {
+        ...ledgerPersistence,
+        code: storeCoordinator.code ?? ledgerPersistence?.code,
+      },
+      getStorageStatus: storeCoordinator.getStorageStatus,
+    })
+  }
+  const services = createLedgerFacadeServices({
+    storeCoordinator,
+    runtime,
+    eventBus,
+    logger,
+  })
   return Object.freeze({
     available: true,
-    getSnapshot,
+    getSnapshot: createLedgerSnapshotReader({
+      accounts: services.accounts,
+      queries: services.queries,
+      storeCoordinator,
+    }),
     getStorageStatus: storeCoordinator.getStorageStatus,
-    ...synchronizationActions,
-    startStartupSynchronization: () => synchronizationActions.startSynchronization(),
-    close: () => liveFillSubscription.unsubscribe(),
+    ...services.synchronizationActions,
+    startStartupSynchronization: () => services.synchronizationActions.startSynchronization(),
+    close: () => services.liveFillSubscription.unsubscribe(),
   })
 }
 
