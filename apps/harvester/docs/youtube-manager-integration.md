@@ -24,7 +24,7 @@ This release supports one local installation owner, not remote Coinzilla identit
 
 - Bind through Harvester's existing loopback listener; do not add a network listener or expose the feature publicly.
 - Enforce exact configured loopback Dashboard origins and validate Host, Origin and Fetch Metadata on browser mutations.
-- Require CSRF validation for every state-changing route.
+- Require double-submit CSRF for authenticated browser mutations. Initial pairing uses the one-time code plus strict local request-context checks; the OAuth callback uses one-time state and PKCE.
 - Use an HttpOnly, Secure, SameSite=Strict session cookie and a separate readable CSRF cookie echoed in the request header.
 - Persist only hashes of pairing, session, CSRF and OAuth state secrets. Sessions expire and can be revoked.
 - Keep Google access tokens in process memory only. Never expose access/refresh tokens, client secrets, PKCE verifiers or raw OAuth state in browser code, API responses, logs or diagnostics.
@@ -69,7 +69,7 @@ Restore refuses an existing destination, verifies both Harvester and YouTube mig
 
 | Route | Methods | Required boundary |
 | --- | --- | --- |
-| `/api/v1/youtube-manager/health/live`, `/health/ready` | GET, HEAD | local readiness |
+| `/api/v1/youtube-manager/health/live`, `/api/v1/youtube-manager/health/ready` | GET, HEAD | local readiness |
 | `/api/v1/youtube-manager/pairing` | POST | exact loopback context and one-time code |
 | `/api/v1/youtube-manager/session` | GET, DELETE | paired session; DELETE also requires CSRF |
 | `/api/v1/youtube-manager/oauth/authorize` | POST | paired session and CSRF |
