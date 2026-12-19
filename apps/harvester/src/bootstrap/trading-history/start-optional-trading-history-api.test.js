@@ -29,6 +29,12 @@ function createApiResources({ enabled, database } = {}) {
         tradingHistoryApi: {
           enabled,
         },
+        localTradingHistory: {
+          enabled: true,
+        },
+        ledger: {
+          enabled: true,
+        },
       },
     },
     orderHistoryPersistence: {
@@ -139,6 +145,7 @@ test("starts the API with injected account readers and logs its bound address", 
   assert.equal(fixture.startedInputs[0].exchangeAccounts, exchangeAccounts, "The API must receive account-scoped readers")
   assert.equal(fixture.startedInputs[0].subscribeExchangeAccountUpdates, subscribeExchangeAccountUpdates, "The API must receive the account update subscription")
   assert.equal(fixture.startedInputs[0].operator, "operator", "The API must receive the current runtime operator")
+  assert.deepEqual(fixture.startedInputs[0].requiredStores, ["mongodb", "sqlite"], "Both explicitly enabled history stores must be required by the shared sync workflow.")
   assert.equal(fixture.logs.info[0].port, 8787, "The API startup log must expose the bound port")
 })
 
@@ -182,4 +189,16 @@ test("contains API startup failure and closes its ledger persistence", async () 
     "API_BIND_FAILED",
     "The non-blocking API failure log must preserve its stable error code",
   )
+})
+
+test("passes only the explicitly enabled independent Ledger stores to the API", async () => {
+  const fixture = createApiFixture()
+  fixture.resources.appConfig.components.localTradingHistory.enabled = false
+
+  await startOptionalTradingHistoryApi({
+    ...fixture,
+    prepareLedgerPersistence: fixture.prepareLedgerPersistence,
+  })
+
+  assert.deepEqual(fixture.startedInputs[0].requiredStores, ["mongodb"])
 })
