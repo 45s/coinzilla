@@ -131,6 +131,13 @@ const BINANCE_SPOT_CAPABILITIES = [
     limitation: "Missed events are not replayed; consumers remain responsible for freshness and reconciliation.",
   },
   {
+    type: "OBSERVE_MARKET_STREAM_HEALTH",
+    status: "SUPPORTED",
+    method: "subscribeForPrices",
+    guarantee: "Publishes immutable exchange-neutral health snapshots based on independent market-event evidence and bounded recovery transitions.",
+    limitation: "The observer detects only gaps evidenced by the provider feed sequence comparison; it does not replay missed market events or prove completeness before independent evidence arrives.",
+  },
+  {
     type: "SUBSCRIBE_CANDLES",
     status: "SUPPORTED",
     method: "subscribeForCandles",

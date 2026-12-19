@@ -992,16 +992,18 @@ error })
   }
 
   /**
-   * @param {{symbol: string, onPrice: (price: object) => void}} options
+   * @param {{symbol: string, onPrice: (price: object) => void, onHealth?: (snapshot: import("@coinzilla/entities").MarketStreamHealth) => void}} options
    * @returns {Promise<BrokerResult<{stream: string, unsubscribe: () => Promise<unknown>}>>}
+   * onHealth is exchange-neutral and observational; callback failures never affect price delivery or recovery.
    */
-  async subscribeForPrices({ symbol, onPrice }) {
+  async subscribeForPrices({ symbol, onPrice, onHealth }) {
     try {
       const data = await subscribeForMarketPrices({
         marketConnection: this.marketConnection,
         logger: this.logger,
         symbol,
         onPrice,
+        onHealth,
         nowFn: this.now,
         setTimeoutFn: this.setTimeout,
         clearTimeoutFn: this.clearTimeout,

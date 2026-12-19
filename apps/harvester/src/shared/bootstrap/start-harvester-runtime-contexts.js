@@ -1,4 +1,5 @@
 import { isMarketDataFresh } from "../../domain/market/is-market-data-fresh.js"
+import { isMarketStreamHealthBlocking } from "../../domain/market/is-market-stream-health-blocking.js"
 import { StrategyId } from "../domain/strategy-ids.js"
 import { createStopWorkflow as createAggressiveStopWorkflow, resolveAggressiveSellFillAllocations } from "../../strategies/coin-grabber/aggressive/index.js"
 import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
@@ -191,13 +192,22 @@ function createHarvesterUserDataRecoveryRuntime({ startup,
 handleUserDataStatus }
 }
 
-function createHarvesterMarketDataFreshness({ startup } = {}) {
+function createHarvesterMarketDataFreshness({ startup, resources } = {}) {
   return {
-    isMarketPriceFresh: (marketPrice) => isHarvesterMarketPriceFresh({
-      marketPrice,
-      isMarketDataFresh,
-      now: startup.now,
-    }),
+    isMarketPriceFresh: (marketPrice) => {
+      const intakeState = resources?.marketPriceIntake?.get(marketPrice?.symbol)
+      if (isMarketStreamHealthBlocking({
+        capabilityStatus: intakeState?.marketStreamHealthCapabilityStatus,
+        healthStatus: intakeState?.marketStreamHealthSnapshot?.status,
+      })) {
+        return false
+      }
+      return isHarvesterMarketPriceFresh({
+        marketPrice,
+        isMarketDataFresh,
+        now: startup.now,
+      })
+    },
     isMarketBookFresh: (marketBook) => isHarvesterMarketBookFresh({
       marketBook,
       isMarketDataFresh,

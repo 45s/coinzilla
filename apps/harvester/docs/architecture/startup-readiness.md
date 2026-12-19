@@ -178,3 +178,13 @@ The connection check reports the measured handshake duration and any provider-su
 - Prior-process evidence remains observation-only; no automatic restart restoration is claimed or performed.
 
 The branch includes focused regressions for status-event bypass, deferred market-data startup, book/volatility evaluation gates, operator diagnostics and report scope. Exact-head test and CI results are pending.
+
+## Exchange-neutral market-stream health
+
+The public Broker contract uses the shared `MarketStreamHealth` value from `@coinzilla/entities` and the `OBSERVE_MARKET_STREAM_HEALTH` capability in `BrokerCapabilities`. Every provider adapter maps its native evidence into the same normalized statuses: `OBSERVING`, `HEALTHY`, `DEGRADED`, `RECOVERING`, `UNHEALTHY`, `RECOVERED`, and `UNKNOWN`. Provider-native protocol fields never enter Harvester readiness or execution policy.
+
+Harvester stores each market's normalized health snapshot and capability status. It applies one policy regardless of provider: `OBSERVING` and `DEGRADED` are non-blocking warnings; `HEALTHY` and `RECOVERED` pass; `RECOVERING`, `UNHEALTHY`, `UNKNOWN`, missing health evidence from a declared-supported provider, and `UNSUPPORTED`/`UNKNOWN` capability declarations block only the affected market. A missing capability declaration is `UNKNOWN` and blocks the route. Simulation adapters used by Harvester must declare the same shared capability explicitly; no routed market-data source bypasses the health contract.
+
+Current evidence coverage is explicit: Binance Spot maps its native aggregate-trade/ticker evidence to the shared value and is `SUPPORTED`; Bitunix Futures currently cannot prove logical trade-stream completeness and declares `UNSUPPORTED`; Bitunix Spot has no continuous public price stream and declares `UNSUPPORTED`. OKX and Hyperliquid adapters are not yet implemented in this Brokers package and are not routable. Do not interpret a missing callback as a healthy or `NOT_APPLICABLE` production route. See the [Broker API provider coverage matrix](../../../../packages/brokers/BROKER_API.md#exchange-neutral-market-stream-health-contract-and-provider-coverage), [#2205](https://github.com/45s/coinzilla/issues/2205) and [PR #2206](https://github.com/45s/coinzilla/pull/2206).
+
+The Binance adapter's native monitor remains provider-local: it uses its aggregate-trade stream and independent rolling-window ticker evidence, with a bounded grace period and per-symbol recovery. Harvester receives only normalized health snapshots. The callback is observational and exception-isolated; no second EventBus monitor, global halt, order mutation, or user-data/accounting recovery dependency is introduced.

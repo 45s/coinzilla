@@ -59,7 +59,13 @@ fresh: true,
 timestamp: 19999,
 source: "INITIAL_SEED",
 websocketEventReceived: false,
-freshnessThresholdMs: 5000 },
+freshnessThresholdMs: 5000,
+marketStreamHealthCapabilityStatus: "SUPPORTED",
+marketStreamHealth: {
+  status: "OBSERVING",
+  symbol: "BTCUSDT",
+  observedAt: 19999,
+} },
 book: { required: true,
 fresh: true,
 timestamp: 19998,
@@ -85,7 +91,13 @@ price: { valid: true,
 fresh: true,
 timestamp: 19999,
 source: "WEBSOCKET",
-websocketEventReceived: true },
+websocketEventReceived: true,
+marketStreamHealthCapabilityStatus: "SUPPORTED",
+marketStreamHealth: {
+  status: "OBSERVING",
+  symbol: "ETHUSDT",
+  observedAt: 19999,
+} },
 book: { required: true,
 fresh: true,
 timestamp: 19998,
@@ -336,4 +348,128 @@ test("reports non-Conservative-only market scope without blocking its existing s
   assert.equal(report.runtimeBlockers.length, 0, "A missing Conservative engine snapshot must not globally block a non-Conservative-only runtime.")
   assert.equal(scopeCheck.status, "WARNING", "The report must explicitly disclose that Conservative engine evidence is not applicable.")
   assert.equal(scopeCheck.blocksTrading, false, "The warning must not replace the existing non-Conservative strategy admission gate.")
+})
+
+
+test("blocks only the market whose provider reports an unhealthy stream", () => {
+  const inputs = createInputs()
+  inputs.readinessInputs.markets.BTCUSDT.price.marketStreamHealth = {
+    status: "UNHEALTHY",
+    recoveryAttempts: 3,
+    observedAt: 19_999,
+    reason: "MARKET_DATA_RECOVERY_EXHAUSTED",
+  }
+  const report = createHarvesterReadinessReport(inputs)
+  const bitcoin = report.markets.find(({ symbol }) => symbol === "BTCUSDT")
+  const ethereum = report.markets.find(({ symbol }) => symbol === "ETHUSDT")
+  const health = bitcoin.checks.find(({ id }) => id === "market.stream-health")
+
+  assert.equal(health.status, "BLOCKED")
+  assert.equal(health.code, "MARKET_STREAM_UNHEALTHY")
+  assert.equal(health.details.recoveryAttempts, 3)
+  assert.equal(bitcoin.readiness, "BLOCKED")
+  assert.equal(ethereum.readiness, "READY", "A health failure must remain isolated to its own market.")
+})
+
+test("does not block an observing market before independent health evidence exists", () => {
+  const inputs = createInputs()
+  inputs.readinessInputs.markets.BTCUSDT.price.marketStreamHealth = {
+    status: "OBSERVING",
+    observedAt: 19_999,
+  }
+  const report = createHarvesterReadinessReport(inputs)
+  const market = report.markets.find(({ symbol }) => symbol === "BTCUSDT")
+  const health = market.checks.find(({ id }) => id === "market.stream-health")
+  assert.equal(health.status, "WARNING")
+  assert.equal(market.readiness, "READY", "A quiet market without independent failure evidence must not be falsely blocked.")
+})
+
+test("keeps a degraded stream non-blocking during the provider recovery grace period", () => {
+  const inputs = createInputs()
+  inputs.readinessInputs.markets.BTCUSDT.price.marketStreamHealth = {
+    status: "DEGRADED",
+    recoveryAttempts: 0,
+    observedAt: 19_999,
+    reason: "MARKET_DATA_GAP_SUSPECTED",
+  }
+  const report = createHarvesterReadinessReport(inputs)
+  const market = report.markets.find(({ symbol }) => symbol === "BTCUSDT")
+  const health = market.checks.find(({ id }) => id === "market.stream-health")
+  assert.equal(health.status, "WARNING")
+  assert.equal(health.code, "MARKET_STREAM_DEGRADED_GRACE")
+  assert.equal(market.readiness, "READY", "A provider-defined grace state remains non-blocking.")
+})
+
+test("fails closed when a supported provider omits its normalized health snapshot", () => {
+  const inputs = createInputs()
+  delete inputs.readinessInputs.markets.BTCUSDT.price.marketStreamHealth
+  const report = createHarvesterReadinessReport(inputs)
+  const market = report.markets.find(({ symbol }) => symbol === "BTCUSDT")
+  const health = market.checks.find(({ id }) => id === "market.stream-health")
+  assert.equal(health.status, "BLOCKED")
+  assert.equal(health.code, "MARKET_STREAM_HEALTH_SNAPSHOT_MISSING")
+  assert.equal(market.readiness, "BLOCKED")
+})
+
+test("fails closed when a provider explicitly does not support market-stream health", () => {
+  const inputs = createInputs()
+  inputs.readinessInputs.markets.BTCUSDT.price.marketStreamHealthCapabilityStatus = "UNSUPPORTED"
+  const report = createHarvesterReadinessReport(inputs)
+  const market = report.markets.find(({ symbol }) => symbol === "BTCUSDT")
+  const health = market.checks.find(({ id }) => id === "market.stream-health")
+  assert.equal(health.status, "BLOCKED")
+  assert.equal(health.code, "MARKET_STREAM_HEALTH_UNSUPPORTED")
+  assert.equal(market.readiness, "BLOCKED")
+})
+
+test("fails closed when a provider has not declared market-stream health support", () => {
+  const inputs = createInputs()
+  inputs.readinessInputs.markets.BTCUSDT.price.marketStreamHealthCapabilityStatus = "UNKNOWN"
+  const report = createHarvesterReadinessReport(inputs)
+  const market = report.markets.find(({ symbol }) => symbol === "BTCUSDT")
+  const health = market.checks.find(({ id }) => id === "market.stream-health")
+  assert.equal(health.status, "BLOCKED")
+  assert.equal(health.code, "MARKET_STREAM_HEALTH_CAPABILITY_UNKNOWN")
+  assert.equal(market.readiness, "BLOCKED")
+})
+
+test("reports normalized healthy stream evidence as PASS without provider protocol fields", () => {
+  const inputs = createInputs()
+  inputs.readinessInputs.markets.BTCUSDT.price.marketStreamHealth = {
+    status: "HEALTHY",
+    observedAt: 19_999,
+    connectionGeneration: 4,
+  }
+  const report = createHarvesterReadinessReport(inputs)
+  const market = report.markets.find(({ symbol }) => symbol === "BTCUSDT")
+  const health = market.checks.find(({ id }) => id === "market.stream-health")
+  assert.equal(health.status, "PASS")
+  assert.equal(health.details.connectionGeneration, 4)
+  assert.equal("lastAggTradeId" in health.details, false)
+})
+
+test("fails closed when a provider introduces an unrecognized health state", () => {
+  const inputs = createInputs()
+  inputs.readinessInputs.markets.BTCUSDT.price.marketStreamHealth = {
+    status: "FUTURE_UNRECOGNIZED_STATE",
+    observedAt: 19_999,
+  }
+  const report = createHarvesterReadinessReport(inputs)
+  const market = report.markets.find(({ symbol }) => symbol === "BTCUSDT")
+  const health = market.checks.find(({ id }) => id === "market.stream-health")
+  assert.equal(health.status, "BLOCKED")
+  assert.equal(health.code, "MARKET_STREAM_HEALTH_UNKNOWN")
+  assert.equal(market.readiness, "BLOCKED")
+})
+
+test("fails closed when a market route has no provider capability declaration", () => {
+  const inputs = createInputs()
+  delete inputs.readinessInputs.markets.BTCUSDT.price.marketStreamHealthCapabilityStatus
+  delete inputs.readinessInputs.markets.BTCUSDT.price.marketStreamHealth
+  const report = createHarvesterReadinessReport(inputs)
+  const market = report.markets.find(({ symbol }) => symbol === "BTCUSDT")
+  const health = market.checks.find(({ id }) => id === "market.stream-health")
+  assert.equal(health.status, "BLOCKED")
+  assert.equal(health.code, "MARKET_STREAM_HEALTH_CAPABILITY_UNKNOWN")
+  assert.equal(market.readiness, "BLOCKED")
 })

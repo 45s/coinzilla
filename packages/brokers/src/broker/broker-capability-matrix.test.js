@@ -117,3 +117,20 @@ test("every provider publishes a complete, evidence-backed common capability mat
     assertProviderCapabilityMatrix({ configuration })
   }
 })
+
+test("market-stream health support is explicit and evidence-backed per implemented provider product", () => {
+  for (const configuration of providerConfigurations) {
+    const broker = createProviderBroker(configuration)
+    const capability = broker.capabilities.getCapability({
+      type: "OBSERVE_MARKET_STREAM_HEALTH",
+    })
+    if (configuration.provider === "binance") {
+      assert.equal(capability.status, "SUPPORTED")
+      assert.equal(capability.method, "subscribeForPrices")
+      assert.match(capability.guarantee, /exchange-neutral health snapshots/i)
+      continue
+    }
+    assert.equal(capability.status, "UNSUPPORTED")
+    assert.ok(capability.reason, "A provider without equivalent evidence must explain the unsupported capability.")
+  }
+})

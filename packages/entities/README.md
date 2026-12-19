@@ -11,7 +11,8 @@ The package entry point is `src/index.js`. It exports:
 - **Canonical order lifecycle:** `CanonicalOrder`
 - **Execution/accounting facts:** `Fill`, `Commission`, `Balance`
 - **Trading constraints:** `TradingRules`
-- **Broker-neutral capabilities and outcomes:** `BrokerCapabilities` (the shared three-state capability value, including evidence-backed provider declarations and distinct native `SUBSCRIBE_USER_DATA` versus polling `OBSERVE_USER_DATA` capabilities), `BrokerResult
+- **Broker-neutral capabilities and outcomes:** `BrokerCapabilities` (the shared three-state capability value, including evidence-backed provider declarations and distinct native `SUBSCRIBE_USER_DATA` versus polling `OBSERVE_USER_DATA` capabilities), `BrokerResult`
+- **Market-data health:** `MarketStreamHealth` and `MARKET_STREAM_HEALTH_STATUSES` (normalized exchange-neutral per-market stream-health observations; provider protocol fields are not part of this contract)
 - **Legacy compatibility contracts:** `Coin`, `Order`, `ExecutedOrder`
 - Associated error messages, status values and enumerations explicitly exported by the entry point.
 
@@ -20,12 +21,12 @@ The package entry point is `src/index.js`. It exports:
 Use the package's public entry point rather than importing private implementation paths:
 
 ```js
-import { Money, Quantity, Fill, Commission, CanonicalOrder } from '@coinzilla/entities'
+import { Money, Quantity, Fill, Commission, CanonicalOrder, MarketStreamHealth } from '@coinzilla/entities'
 ```
 
 ## Domain boundaries
 
-- Keep contracts exchange-neutral; do not expose Binance SDK types. `BrokerCapabilities` owns the shared capability vocabulary, three-state semantics, validation, lookup, and serialization; provider adapters may supply generic evidence metadata without introducing venue protocol fields.
+- Keep contracts exchange-neutral; do not expose Binance SDK types. `BrokerCapabilities` owns the shared capability vocabulary, three-state semantics, validation, lookup, and serialization; `MarketStreamHealth` owns normalized runtime health states. Provider adapters may supply generic evidence metadata without introducing venue protocol fields or native event identifiers.
 - For canonical financial/accounting contracts, represent amounts with exact decimal strings/value objects; do not route them through JavaScript `Number`.
 - Treat `Coin`, `Order`, and `ExecutedOrder` as legacy Number-based compatibility contracts, not as the canonical exact-decimal model. Preserve their existing behavior until consumers are migrated deliberately.
 - Preserve explicit unknown/incomplete states and commission asset identity.

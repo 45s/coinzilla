@@ -1,16 +1,61 @@
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
+import { BrokerCapabilities, MarketStreamHealth } from "@coinzilla/entities"
 import { subscribeToMarketData } from "./subscribe-to-market-data.js"
 
 const test = (...args) => nodeTest(`[subscribe-to-market-data.test.js] ${args[0]}`, ...args.slice(1))
 
-function createBrokerFixture({ calls,
+function createBrokerCapabilities({ status } = {}) {
+  if (status === undefined) {
+    return undefined
+  }
+  const capability = {
+    type: "OBSERVE_MARKET_STREAM_HEALTH",
+    status,
+    ...(status === "SUPPORTED"
+      ? {
+        method: "subscribeForPrices",
+        guarantee: "Publishes normalized market health.",
+      }
+      : {
+        reason: "Health evidence is not available.",
+      }),
+  }
+  return new BrokerCapabilities({
+    provider: "binance",
+    product: "spot",
+    environment: {
+      selector: "tradingMode",
+      selectedMode: "testnet",
+      supportedModes: ["testnet", "live"],
+    },
+    capabilities: [capability],
+  })
+}
+
+function createBrokerFixture({
+  calls,
+  capabilities,
   subscribeForPrices,
   subscribeForBookTicker,
-  getPrices }) {
+  getPrices,
+  marketStreamHealthCapabilityStatus,
+}) {
+  const brokerCapabilities = capabilities !== undefined
+    ? capabilities
+    : createBrokerCapabilities({ status: marketStreamHealthCapabilityStatus })
   return {
+    capabilities: brokerCapabilities,
     subscribeForPrices: async (input) => {
       calls.push(`subscribe-price:${input.symbol}`)
+      if (marketStreamHealthCapabilityStatus === "SUPPORTED") {
+        input.onHealth?.(new MarketStreamHealth({
+          symbol: input.symbol,
+          status: "OBSERVING",
+          observedAt: 10_000,
+          recoveryAttempts: 0,
+        }))
+      }
       return subscribeForPrices
         ? subscribeForPrices(input, calls)
         : { ok: true,
@@ -59,6 +104,8 @@ const createFixture = ({
   subscribeForPrices,
   subscribeForBookTicker,
   getPrices,
+  marketStreamHealthCapabilityStatus = "SUPPORTED",
+  capabilities,
   marketDataProviderIdentities,
   marketDataEnvironment,
   logger = {},
@@ -75,7 +122,9 @@ const createFixture = ({
   const broker = createBrokerFixture({ calls,
     subscribeForPrices,
     subscribeForBookTicker,
-    getPrices })
+    getPrices,
+    marketStreamHealthCapabilityStatus,
+    capabilities })
   const processors = createMarketProcessors({ calls,
     processMarketPrice,
     processMarketBook })
@@ -471,4 +520,163 @@ stream: "price" } }
   assert.equal(warnings.length, 0, "An unrelated broker failure must not be downgraded to a warning.")
   assert.equal(errors.length, 1, "An unrelated broker failure must continue through the generic error handler.")
   assert.equal(errors[0].errors[0], failure)
+})
+
+
+test("fails closed when a production capability declaration omits stream health", async () => {
+  const fixture = createFixture({
+    tradingEnabled: true,
+    capabilities: Object.freeze({
+      capabilities: Object.freeze([]),
+    }),
+  })
+  await fixture.result
+  assert.equal(fixture.marketPriceIntake.get("BTCUSDT").marketStreamHealthCapabilityStatus, "UNKNOWN")
+  assert.equal(fixture.calls.includes("process-price:BTCUSDT"), false)
+})
+
+test("rejects provider-specific or malformed health snapshots at the BrokerPort boundary", async () => {
+  let resultFromPriceCallback
+  const fixture = createFixture({
+    subscribeForPrices: async ({ symbol, onHealth, onPrice }) => {
+      onHealth({
+        symbol,
+        status: "BINANCE_AGGTRADE_GAP",
+        observedAt: 10_000,
+        lastAggTradeId: 100,
+      })
+      resultFromPriceCallback = await onPrice({
+        symbol,
+        price: "65000",
+        timestamp: 10_000,
+      })
+      return {
+        ok: true,
+        data: {
+          unsubscribe: async () => {},
+          stream: "price",
+        },
+      }
+    },
+  })
+  await fixture.result
+  assert.equal(fixture.marketPriceIntake.get("BTCUSDT").marketStreamHealthSnapshot, null)
+  assert.equal(resultFromPriceCallback.data.reason, "MARKET_PRICE_STREAM_UNHEALTHY")
+})
+
+test("does not evaluate an initial price seed for a provider without stream-health support", async () => {
+  const fixture = createFixture({
+    tradingEnabled: true,
+    marketStreamHealthCapabilityStatus: "UNSUPPORTED",
+  })
+  await fixture.result
+  assert.equal(fixture.calls.includes("process-price:BTCUSDT"), false)
+  assert.equal(fixture.marketPriceIntake.get("BTCUSDT").initialPriceSeeded, false)
+})
+
+test("fails closed for a provider whose shared health capability is unsupported", async () => {
+  let resultFromPriceCallback
+  const fixture = createFixture({
+    marketStreamHealthCapabilityStatus: "UNSUPPORTED",
+    subscribeForPrices: async ({ symbol, onPrice }) => {
+      resultFromPriceCallback = await onPrice({
+        symbol,
+        price: "65000",
+        timestamp: 10_000,
+      })
+      return {
+        ok: true,
+        data: {
+          unsubscribe: async () => {},
+          stream: "price",
+        },
+      }
+    },
+  })
+  await fixture.result
+  assert.equal(resultFromPriceCallback.data.reason, "MARKET_PRICE_STREAM_UNHEALTHY")
+  assert.equal(fixture.calls.includes("process-price:BTCUSDT"), false)
+})
+
+function createMarketHealthFixture() {
+  let onPrice
+  let onHealth
+  const processed = []
+  const fixture = createFixture({
+    tradingEnabled: false,
+    marketStreamHealthCapabilityStatus: "SUPPORTED",
+    marketDataProviderIdentities: {
+      BTCUSDT: {
+        providerInstanceId: "binance-testnet-primary",
+        providerType: "binance",
+        accountId: "account-primary",
+        environment: "testnet",
+      },
+    },
+    subscribeForPrices: async (input) => {
+      ({ onPrice, onHealth } = input)
+      onHealth(new MarketStreamHealth({
+        symbol: "BTCUSDT",
+        status: "RECOVERING",
+        recoveryAttempts: 0,
+        observedAt: 10_000,
+      }))
+      return {
+        ok: true,
+        data: {
+          unsubscribe: async () => {},
+          stream: "price",
+        },
+      }
+    },
+    processMarketPrice: async (input) => {
+      processed.push(input)
+      return {
+        ok: true,
+        data: {
+          decision: {
+            action: "NO_ACTION",
+          },
+        },
+      }
+    },
+  })
+  return {
+    fixture,
+    processed,
+    get onPrice() {
+      return onPrice
+    },
+    publishHealth(snapshot) {
+      onHealth(new MarketStreamHealth(snapshot))
+    },
+  }
+}
+
+test("projects normalized broker health and gates price evaluation until recovery", async () => {
+  const setup = createMarketHealthFixture()
+  await setup.fixture.result
+  const intake = setup.fixture.marketPriceIntake.get("BTCUSDT")
+  assert.equal(intake.marketStreamHealthSnapshot.status, "RECOVERING")
+
+  const blocked = await setup.onPrice({
+    symbol: "BTCUSDT",
+    price: "65001",
+    timestamp: 10_000,
+  })
+  assert.equal(blocked.data.reason, "MARKET_PRICE_STREAM_UNHEALTHY")
+  assert.equal(setup.processed.length, 0)
+
+  setup.publishHealth({
+    symbol: "BTCUSDT",
+    status: "RECOVERED",
+    observedAt: 10_100,
+  })
+  const recovered = await setup.onPrice({
+    symbol: "BTCUSDT",
+    price: "65002",
+    timestamp: 10_000,
+  })
+  assert.equal(recovered.ok, true)
+  assert.equal(setup.processed.length, 1)
 })

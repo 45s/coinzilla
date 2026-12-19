@@ -154,6 +154,16 @@ All methods below are present on the Binance Spot, Bitunix Spot and Bitunix Futu
 | `subscribeForBookTicker(...)` | Supported | Unsupported | Supported | Futures one-level depth channel; exact best bid/ask, local receipt time and no source sequence. |
 | `subscribeForUserData({ symbols?, trackedOrders?, onEvent, onObservation, onStatus })` | Supported | Supported for polling observations | Supported for native raw observations | Binance emits native events through `onEvent`; Spot emits non-authoritative polling observations; Futures emits native private observations but no replay/sequence guarantee. Futures mutations additionally require explicit external reconciliation acknowledgement. |
 
+### Market-price stream health observer
+
+The common method is `subscribeForPrices({ symbol, onPrice, onHealth? })`. The optional observational callback receives an immutable `MarketStreamHealth` value from `@coinzilla/entities`; it never exposes provider-native event names, sequence IDs, protocol payloads, or provider-specific status strings.
+
+Normalized statuses are `OBSERVING`, `HEALTHY`, `DEGRADED`, `RECOVERING`, `UNHEALTHY`, `RECOVERED`, and `UNKNOWN`. Harvester applies one policy: `OBSERVING` and `DEGRADED` are warnings during initialization/grace; `HEALTHY` and `RECOVERED` pass; `RECOVERING`, `UNHEALTHY`, `UNKNOWN`, missing evidence, and unsupported/unknown capability declarations block the affected live market. Capability support is declared separately through the shared `BrokerCapabilities` type `OBSERVE_MARKET_STREAM_HEALTH`.
+
+The Binance Spot adapter currently supplies evidence by comparing its native aggregate-trade feed with independent rolling-window ticker evidence. These protocol details and recovery states remain private to that adapter. The Bitunix Futures trade stream has no stable sequence/replay guarantee, so it explicitly declares this health capability `UNSUPPORTED`; Bitunix Spot has no continuous public price stream and also declares it `UNSUPPORTED`. Unsupported evidence must not be treated as a pass or `NOT_APPLICABLE` safety bypass.
+
+Callback failures are isolated and must never interrupt price delivery, recovery, or unsubscribe. Existing subscription result envelopes and unsubscribe ownership are unchanged.
+
 ### Compatibility methods
 
 These methods remain present on all provider facades for existing consumers. They are not aliases for canonical methods unless explicitly stated.
@@ -339,3 +349,33 @@ The offline `src/broker/broker-capability-matrix.test.js` runs against all publi
 For every provider, the matrix checks that each canonical capability resolves to a valid status, omitted declarations remain `UNKNOWN`, supported declarations carry method/guarantee evidence, unsupported or unknown declarations carry a reason, and declared public methods exist on the adapter. The `UserDataSession` declaration is a lifecycle-session contract rather than a direct RPC method. The matrix also checks selected environment identity and explicit conditions for supported order-placement/cancellation mutations.
 
 This is a contract-declaration regression, not a live connectivity or account-permission test. It creates adapters without connecting and performs no exchange requests. Existing provider-specific behavioral conformance tests continue to verify the actual adapter operations.
+
+## Exchange-neutral market-stream health contract and provider coverage
+
+Market-stream health is a shared Broker API capability, not a provider-specific Harvester feature. The canonical value is `MarketStreamHealth` from `@coinzilla/entities`; capability support is declared through `BrokerCapabilities` as `OBSERVE_MARKET_STREAM_HEALTH`. The public callback is `subscribeForPrices({ symbol, onPrice, onHealth? })`. `onHealth` receives only the normalized value: `symbol`, `status`, `observedAt` (Unix epoch milliseconds), and optional generic `recoveryAttempts`, `connectionGeneration`, and `reason` (a normalized reason code, never a provider-native code). It must not expose exchange names, protocol event names, provider-native IDs, sequence values, or provider-specific state names.
+
+Normalized statuses:
+
+| Status | Meaning | Harvester policy |
+| --- | --- | --- |
+| `OBSERVING` | Observer initialized; independent evidence is not yet available. | Warning; non-blocking. |
+| `DEGRADED` | A suspected issue is inside the provider's bounded grace period. | Warning; non-blocking. |
+| `HEALTHY` | Provider evidence currently supports healthy delivery. | Pass. |
+| `RECOVERED` | Provider evidence confirms recovery. | Pass. |
+| `RECOVERING` | Provider recovery is in progress or awaiting confirmation. | Block this market. |
+| `UNHEALTHY` | Provider recovery failed or its bounded recovery budget was exhausted. | Block this market. |
+| `UNKNOWN` | The provider cannot establish a recognized health state. | Block this market. |
+
+Capability support and runtime health are separate. `UNSUPPORTED` and `UNKNOWN` capability declarations do not mean healthy and must not bypass a required live-trading safety gate. A supported capability with a missing initial snapshot also fails closed. A missing/null capability declaration resolves to `UNKNOWN` and blocks the affected live route. Any simulation or non-provider adapter used as a Harvester market-data source must also declare the shared capability explicitly; no capability-less adapter may bypass the gate.
+
+### Current provider/product coverage
+
+| Provider / product | Market-price stream | `OBSERVE_MARKET_STREAM_HEALTH` | Evidence / limitation |
+| --- | --- | --- | --- |
+| Binance Spot | Supported | **SUPPORTED** | Adapter compares its native aggregate-trade stream against independent rolling-window ticker evidence and maps internal transitions to `MarketStreamHealth`. Native IDs and protocol states remain private to the Binance adapter. |
+| Bitunix Futures | Supported | **UNSUPPORTED** | The public trade stream has no stable sequence/replay guarantee; the one-level depth stream also has no sequence. Transport heartbeat cannot prove per-market trade-stream completeness. |
+| Bitunix Spot | **UNSUPPORTED** | **UNSUPPORTED** | The documented product exposes request/response market calls, not a continuous price subscription. |
+| OKX | No adapter in this Brokers package | **UNKNOWN / not routable** | No provider implementation or evidence mapping exists here. Do not infer support. |
+| Hyperliquid | No adapter in this Brokers package | **UNKNOWN / not routable** | No provider implementation or evidence mapping exists here. Do not infer support. |
+
+The shared capability vocabulary is ready for future OKX and Hyperliquid adapters, but that does not claim those adapters exist. A provider/product can be routed into Harvester only after its adapter declares the capability explicitly and supplies conformance-tested normalized health evidence. Provider-native detection mechanisms may differ; Harvester must apply the same policy to equivalent normalized states. If evidence is insufficient, declare the capability `UNSUPPORTED` and keep the affected live route blocked until the adapter can prove the required guarantee.
