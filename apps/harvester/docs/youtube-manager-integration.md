@@ -10,6 +10,8 @@ created: 2026-12-19
 
 This is the canonical behavior and architecture contract for the YouTube Manager feature after its migration into Harvester. The implementation is tracked by [PR #2179](https://github.com/45s/coinzilla/pull/2179).
 
+This document consolidates and supersedes the former standalone application's `SPEC.md`, `ARCHITECTURE.md`, `DOMAIN_SCENARIOS.md`, `DATABASE.md`, `TRACEABILITY.md`, `README.md` and `ROADMAP.md`. The old standalone deployment details are no longer current guidance; Git history retains the original source.
+
 ## Ownership and deployment
 
 The runtime remains the existing Dashboard + Harvester pair. Dashboard owns the page, framework-independent client use cases and typed HTTP adapter. Harvester owns the YouTube application, OAuth/session lifecycle, owner-scoped repositories, encryption, YouTube Data API adapter and routes. Shared Google OAuth transport remains in `@coinzilla/google-services`.
