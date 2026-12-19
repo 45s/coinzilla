@@ -173,13 +173,7 @@ async function upsertHistoricalOrder({ database, record } = {}) {
   }
 }
 
-async function applyOrderFillPage({ database, fills } = {}) {
-  if (!Array.isArray(fills) || fills.length === 0) {
-    return {
-      ordersUpdated: 0,
-      fillsReconciled: 0,
-    }
-  }
+function groupFillsByBrokerOrder(fills) {
   const groups = new Map()
   for (const fill of fills) {
     const key = JSON.stringify([
@@ -202,75 +196,122 @@ async function applyOrderFillPage({ database, fills } = {}) {
     group.fills.push(fill)
     groups.set(key, group)
   }
+  return groups.values()
+}
+
+async function findOrderForFillGroup({ database, group } = {}) {
+  const records = await database.readMany({
+    collection: ORDER_COLLECTION,
+    query: {
+      filter: {
+        environment: group.environment,
+        providerType: group.providerType,
+        providerInstanceId: group.providerInstanceId,
+        accountId: group.accountId,
+      },
+    },
+  })
+  const matches = records.filter((record) =>
+    record.market?.id === group.marketId
+    && record.brokerOrderId === group.brokerOrderId)
+  if (matches.length > 1) {
+    throw createOrderIdentityError({
+      field: "exchangeOrderIdAmbiguous",
+      record: matches[0],
+      brokerOrderId: group.brokerOrderId,
+    })
+  }
+  const [current] = matches
+  return current ?? null
+}
+
+function selectUnreconciledFills({ current, group } = {}) {
+  const cursor = current.lastReconciledTradeId === null
+    || current.lastReconciledTradeId === undefined
+    ? null
+    : normalizeCursor({
+      value: current.lastReconciledTradeId,
+      field: "lastReconciledTradeId",
+    })
+  return group.fills.filter((fill) =>
+    cursor === null || BigInt(fill.tradeId) > BigInt(cursor))
+}
+
+function sumFillQuantity(fills) {
+  let total = "0"
+  for (const fill of fills) {
+    assertDecimalString({
+      value: fill.quantity?.amount,
+      field: "fill.quantity.amount",
+    })
+    total = addDecimal({
+      left: total,
+      right: fill.quantity.amount,
+    })
+  }
+  return total
+}
+
+async function applyOrderFillGroup({ database, group } = {}) {
+  const current = await findOrderForFillGroup({
+    database,
+    group,
+  })
+  if (!current) {
+    return {
+      ordersUpdated: 0,
+      fillsReconciled: 0,
+    }
+  }
+  const newFills = selectUnreconciledFills({
+    current,
+    group,
+  })
+  if (newFills.length === 0) {
+    return {
+      ordersUpdated: 0,
+      fillsReconciled: 0,
+    }
+  }
+  const addedQuantity = sumFillQuantity(newFills)
+  const lastFill = newFills.at(-1)
+  const nextQuantity = addDecimal({
+    left: current.reconciledFillQuantity ?? "0",
+    right: addedQuantity,
+  })
+  const updated = await database.update({
+    collection: ORDER_COLLECTION,
+    id: current.id,
+    changes: {
+      reconciledFillQuantity: nextQuantity,
+      lastReconciledTradeId: String(lastFill.tradeId),
+    },
+  })
+  if (!updated) {
+    throw new Error("Ledger order disappeared while applying its broker fill aggregate")
+  }
+  return {
+    ordersUpdated: 1,
+    fillsReconciled: newFills.length,
+  }
+}
+
+async function applyOrderFillPage({ database, fills } = {}) {
+  if (!Array.isArray(fills) || fills.length === 0) {
+    return {
+      ordersUpdated: 0,
+      fillsReconciled: 0,
+    }
+  }
   let ordersUpdated = 0
   let fillsReconciled = 0
-  for (const group of groups.values()) {
-    const records = await database.readMany({
-      collection: ORDER_COLLECTION,
-      query: {
-        filter: {
-          environment: group.environment,
-          providerType: group.providerType,
-          providerInstanceId: group.providerInstanceId,
-          accountId: group.accountId,
-        },
-      },
+  for (const group of groupFillsByBrokerOrder(fills)) {
+    const result = await applyOrderFillGroup({
+      database,
+      group,
     })
-    const matches = records.filter((record) =>
-      record.market?.id === group.marketId
-      && record.brokerOrderId === group.brokerOrderId)
-    if (matches.length > 1) {
-      throw createOrderIdentityError({
-        field: "exchangeOrderIdAmbiguous",
-        record: matches[0],
-        brokerOrderId: group.brokerOrderId,
-      })
-    }
-    const [current] = matches
-    if (!current) {
-      continue
-    }
-    const cursor = current.lastReconciledTradeId === null
-      || current.lastReconciledTradeId === undefined
-      ? null
-      : normalizeCursor({
-        value: current.lastReconciledTradeId,
-        field: "lastReconciledTradeId",
-      })
-    const newFills = group.fills.filter((fill) =>
-      cursor === null || BigInt(fill.tradeId) > BigInt(cursor))
-    if (newFills.length === 0) {
-      continue
-    }
-    let addedQuantity = "0"
-    for (const fill of newFills) {
-      assertDecimalString({
-        value: fill.quantity?.amount,
-        field: "fill.quantity.amount",
-      })
-      addedQuantity = addDecimal({
-        left: addedQuantity,
-        right: fill.quantity.amount,
-      })
-    }
-    const lastFill = newFills.at(-1)
-    const nextQuantity = addDecimal({
-      left: current.reconciledFillQuantity ?? "0",
-      right: addedQuantity,
-    })
-    const updated = await database.update({
-      collection: ORDER_COLLECTION,
-      id: current.id,
-      changes: {
-        reconciledFillQuantity: nextQuantity,
-        lastReconciledTradeId: String(lastFill.tradeId),
-      },
-    })
-    if (!updated) {
-      throw new Error("Ledger order disappeared while applying its broker fill aggregate")
-    }
-    ordersUpdated += 1
-    fillsReconciled += newFills.length
+    ordersUpdated += result.ordersUpdated
+    fillsReconciled += result.fillsReconciled
   }
   return {
     ordersUpdated,
@@ -320,17 +361,7 @@ async function findByExchangeOrderIdentity({
   return matches[0]?.clientOrderId ?? null
 }
 
-async function canRemoveReconciledTerminalOrder({ database, record, fillsReconciled } = {}) {
-  if (fillsReconciled !== true || !record?.id) {
-    return false
-  }
-  const current = await database.readOne({
-    collection: ORDER_COLLECTION,
-    id: record.id,
-  })
-  if (!current) {
-    return true
-  }
+function isTerminalOrderFullyReconciled(current) {
   if (!TERMINAL_ORDER_STATUSES.has(current.status)) {
     return false
   }
@@ -346,24 +377,46 @@ async function canRemoveReconciledTerminalOrder({ database, record, fillsReconci
     value: current.reconciledFillQuantity,
     field: "order.reconciledFillQuantity",
   })
-  if (compareDecimal({
+  return compareDecimal({
     left: current.executedQuantity,
     right: current.reconciledFillQuantity,
-  }) !== 0) {
-    return false
-  }
-  if (current.market?.id !== record.market?.id
-    || current.brokerOrderId !== record.brokerOrderId
-    || current.providerType !== record.providerType
-    || current.providerInstanceId !== record.providerInstanceId
-    || current.accountId !== record.accountId
-    || current.environment !== record.environment) {
+  }) === 0
+}
+
+function assertTerminalOrderIdentity({ current, record } = {}) {
+  const sameIdentity = current.market?.id === record.market?.id
+    && current.brokerOrderId === record.brokerOrderId
+    && current.providerType === record.providerType
+    && current.providerInstanceId === record.providerInstanceId
+    && current.accountId === record.accountId
+    && current.environment === record.environment
+  if (!sameIdentity) {
     throw createOrderIdentityError({
       field: "terminalOrderIdentity",
       record: current,
       brokerOrderId: record.brokerOrderId,
     })
   }
+}
+
+async function canRemoveReconciledTerminalOrder({ database, record, fillsReconciled } = {}) {
+  if (fillsReconciled !== true || !record?.id) {
+    return false
+  }
+  const current = await database.readOne({
+    collection: ORDER_COLLECTION,
+    id: record.id,
+  })
+  if (!current) {
+    return true
+  }
+  if (!isTerminalOrderFullyReconciled(current)) {
+    return false
+  }
+  assertTerminalOrderIdentity({
+    current,
+    record,
+  })
   return true
 }
 
@@ -747,6 +800,66 @@ async function markHistoryReconciled({ database, input } = {}) {
   })
 }
 
+function createOrderHistoryRepository({ database } = {}) {
+  return Object.freeze({
+    upsertHistorical: (record) => upsertHistoricalOrder({
+      database,
+      record,
+    }),
+    findByExchangeOrderIdentity: (input) => findByExchangeOrderIdentity({
+      database,
+      ...input,
+    }),
+    getOldestPendingOrderId: (input) => getOldestPendingOrderId({
+      database,
+      ...input,
+    }),
+    listPendingOrders: (input) => listPendingOrders({
+      database,
+      ...input,
+    }),
+    applyFillPage: (input) => applyOrderFillPage({
+      database,
+      ...input,
+    }),
+    canRemoveReconciledTerminalOrder: (input) => canRemoveReconciledTerminalOrder({
+      database,
+      ...input,
+    }),
+    removeReconciledTerminalOrder: (input) => removeReconciledTerminalOrder({
+      database,
+      ...input,
+    }),
+  })
+}
+
+function createHistoryCursorRepository({ database } = {}) {
+  return Object.freeze({
+    get: (input) => getCursor({
+      database,
+      input,
+    }),
+    saveOrderCursor: (input) => saveCursor({
+      database,
+      input,
+      cursorField: "lastOrderId",
+    }),
+    saveTradeCursor: (input) => saveCursor({
+      database,
+      input,
+      cursorField: "lastTradeId",
+    }),
+    beginHistoryReconciliation: (input) => beginHistoryReconciliation({
+      database,
+      input,
+    }),
+    markHistoryReconciled: (input) => markHistoryReconciled({
+      database,
+      input,
+    }),
+  })
+}
+
 export function createLedgerHistoryRepositories({ database } = {}) {
   for (const method of ["create", "readOne", "readMany", "update", "delete"]) {
     if (typeof database?.[method] !== "function") {
@@ -755,59 +868,7 @@ export function createLedgerHistoryRepositories({ database } = {}) {
   }
   return Object.freeze({
     positionRepository: createLedgerPositionRepository({ database }),
-    orderRepository: Object.freeze({
-      upsertHistorical: (record) => upsertHistoricalOrder({
-        database,
-        record,
-      }),
-      findByExchangeOrderIdentity: (input) => findByExchangeOrderIdentity({
-        database,
-        ...input,
-      }),
-      getOldestPendingOrderId: (input) => getOldestPendingOrderId({
-        database,
-        ...input,
-      }),
-      listPendingOrders: (input) => listPendingOrders({
-        database,
-        ...input,
-      }),
-      applyFillPage: (input) => applyOrderFillPage({
-        database,
-        ...input,
-      }),
-      canRemoveReconciledTerminalOrder: (input) => canRemoveReconciledTerminalOrder({
-        database,
-        ...input,
-      }),
-      removeReconciledTerminalOrder: (input) => removeReconciledTerminalOrder({
-        database,
-        ...input,
-      }),
-    }),
-    cursorRepository: Object.freeze({
-      get: (input) => getCursor({
-        database,
-        input,
-      }),
-      saveOrderCursor: (input) => saveCursor({
-        database,
-        input,
-        cursorField: "lastOrderId",
-      }),
-      saveTradeCursor: (input) => saveCursor({
-        database,
-        input,
-        cursorField: "lastTradeId",
-      }),
-      beginHistoryReconciliation: (input) => beginHistoryReconciliation({
-        database,
-        input,
-      }),
-      markHistoryReconciled: (input) => markHistoryReconciled({
-        database,
-        input,
-      }),
-    }),
+    orderRepository: createOrderHistoryRepository({ database }),
+    cursorRepository: createHistoryCursorRepository({ database }),
   })
 }
