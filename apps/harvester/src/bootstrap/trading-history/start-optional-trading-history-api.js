@@ -48,6 +48,7 @@ function createTradingHistoryApiStartInput({
   return {
     database,
     orderHistoryPersistence,
+    requiredStores,
     environment,
     env: options.env,
     logger: options.logger,
@@ -85,6 +86,7 @@ async function startTradingHistoryApiService({
         ledgerPersistence,
         orderHistoryPersistence,
         runtime,
+        requiredStores,
       }),
     )
     resources.tradingHistoryApi = service
@@ -153,11 +155,20 @@ async function prepareTradingHistoryApiPersistence({
       },
     })
   }
+  const components = resources.appConfig?.components ?? {}
+  const requiredStores = []
+  if (components.ledger?.enabled === true) {
+    requiredStores.push("mongodb")
+  }
+  if (components.localTradingHistory?.enabled === true) {
+    requiredStores.push("sqlite")
+  }
   return {
     database,
     orderHistoryPersistence: resources.orderHistoryPersistence,
     environment,
     ledgerPersistence,
+    requiredStores,
   }
 }
 

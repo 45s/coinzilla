@@ -316,15 +316,26 @@ function createLedgerSynchronizationActions({ accounts, synchronization, storeCo
   }
 }
 
-function createLedgerFacade({ runtime, ledgerPersistence, orderHistoryPersistence, eventBus, logger } = {}) {
+function createLedgerFacade({
+  runtime,
+  ledgerPersistence,
+  orderHistoryPersistence,
+  requiredStores,
+  eventBus,
+  logger,
+} = {}) {
   const storeCoordinator = createLedgerStoreCoordinator({
     ledgerPersistence,
     orderHistoryPersistence,
+    requiredStores,
     logger,
   })
   if (!storeCoordinator.available) {
     return createUnavailableLedgerFacade({
-      ledgerPersistence,
+      ledgerPersistence: {
+        ...ledgerPersistence,
+        code: storeCoordinator.code ?? ledgerPersistence?.code,
+      },
       getStorageStatus: storeCoordinator.getStorageStatus,
     })
   }
@@ -482,6 +493,7 @@ function createTradingHistoryApiContext({
   runtime,
   ledgerPersistence,
   orderHistoryPersistence,
+  requiredStores,
   eventBus,
   logger,
   env,
@@ -492,6 +504,7 @@ function createTradingHistoryApiContext({
     runtime,
     ledgerPersistence,
     orderHistoryPersistence,
+    requiredStores,
     eventBus,
     logger,
   })
@@ -564,6 +577,7 @@ export async function startTradingHistoryApi({
   database,
   ledgerPersistence,
   orderHistoryPersistence,
+  requiredStores = ["mongodb", "sqlite"],
   runtime,
   env = process.env,
   environment,
@@ -597,6 +611,7 @@ export async function startTradingHistoryApi({
     runtime,
     ledgerPersistence,
     orderHistoryPersistence,
+    requiredStores,
     eventBus,
     logger,
     env,

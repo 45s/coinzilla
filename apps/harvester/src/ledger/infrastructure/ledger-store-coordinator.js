@@ -280,6 +280,8 @@ function normalizePendingProjection(records) {
     brokerOrderId: record.brokerOrderId,
     status: record.status,
     executedQuantity: record.executedQuantity,
+    reconciledFillQuantity: record.reconciledFillQuantity ?? "0",
+    lastReconciledTradeId: record.lastReconciledTradeId ?? null,
     remainingQuantity: record.remainingQuantity,
   })).sort((left, right) => left.id.localeCompare(right.id))
 }
@@ -372,8 +374,8 @@ export function createLedgerStoreCoordinator({
   const missingRequiredStores = requiredStores.filter((name) =>
     !stores.some((store) => store.name === name))
   const baseStatusReader = createStoreStatusReader({
-    ledgerPersistence,
-    orderHistoryPersistence,
+    ledgerPersistence: requiredStores.includes("mongodb") ? ledgerPersistence : null,
+    orderHistoryPersistence: requiredStores.includes("sqlite") ? orderHistoryPersistence : null,
     sqliteStatusReader: stores.find((store) => store.name === "sqlite")?.getStorageStatus,
   })
   const getStorageStatus = async (input) => {
