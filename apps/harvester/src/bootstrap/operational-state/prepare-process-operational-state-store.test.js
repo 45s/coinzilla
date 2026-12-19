@@ -189,7 +189,7 @@ test("prepares the LPR safety store when process-restart recovery is disabled", 
   assert.equal(calls, 1, "The LPR-owned durable safety requirement must construct the store exactly once.")
 })
 
-test("does not create the Operational State Store when restart recovery and LPR are both disabled", async () => {
+test("does not create the Operational State Store when its component is OFF for CG restart recovery and LPR is disabled", async () => {
   let calls = 0
   const actual = await prepareProcessOperationalStateStore({
     appConfig: {
