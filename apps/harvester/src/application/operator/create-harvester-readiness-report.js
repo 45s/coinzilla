@@ -1123,17 +1123,23 @@ function resolveMarketStreamHealthAssessment({ status } = {}) {
   }
 }
 
-function createMarketStreamHealthCheck({ input, routeRequired, observedAt } = {}) {
+function createMarketStreamHealthCheck({ input, routeRequired, tradingEnabled, observedAt } = {}) {
   const health = input.price?.marketStreamHealth
   const capabilityStatus = input.price?.marketStreamHealthCapabilityStatus
-  if (!routeRequired) {
+  if (tradingEnabled !== true || !routeRequired) {
+    const tradingDisabled = tradingEnabled !== true
     return createMarketStreamHealthNotApplicableCheck({
       observedAt,
-      code: "MARKET_STREAM_HEALTH_ROUTE_NOT_REQUIRED",
-      message: "The configured market route is intentionally suppressed.",
-      expected: "A configured market-price route with the shared broker health capability.",
-      remediation: "No action is required while this market route is suppressed.",
+      code: tradingDisabled
+        ? "MARKET_STREAM_HEALTH_TRADING_DISABLED"
+        : "MARKET_STREAM_HEALTH_ROUTE_NOT_REQUIRED",
+      message: tradingDisabled
+        ? "Market-stream health admission is not required while trading is disabled."
+        : "The configured market route is intentionally suppressed.",
+      expected: "A configured market-price route with the shared broker health capability before trading is enabled.",
+      remediation: "No action is required until trading is enabled for this market route.",
       details: {
+        tradingEnabled: tradingEnabled === true,
         status: health?.status ?? "UNKNOWN",
       },
     })
@@ -1452,6 +1458,7 @@ observedAt }),
     createMarketStreamHealthCheck({
       input,
       routeRequired,
+      tradingEnabled: runtime.tradingEnabled,
       observedAt,
     }),
     createMarketBookCheck({ market,
