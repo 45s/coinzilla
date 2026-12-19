@@ -136,25 +136,9 @@ function resolveFinalStatus({ result, diagnostics } = {}) {
     : "failed"
 }
 
-function createFillRepository({ executionRepository, scope, counters, positionRepositories = [] } = {}) {
-  async function upsert({ canonicalFill, environment } = {}) {
-    if (!canonicalFill || environment !== scope.environment) {
-      throw new TypeError("Ledger fill persistence requires a canonical fill in the active environment")
-    }
-    const result = await executionRepository.upsertExecution({
-      fill: canonicalFill,
-      environment,
-    })
-    if (result?.inserted === true) {
-      counters.executionsInserted += 1
-    } else {
-      counters.executionsDuplicate += 1
-    }
-    return result
-  }
-  const repository = { upsert }
-  if (positionRepositories.length > 0) {
-    repository.upsertPage = async ({ canonicalFills, environment, orderId, lastTradeId, updatedAt } = {}) => {
+function createFillRepository({ scope, counters, positionRepositories } = {}) {
+  return Object.freeze({
+    upsertPage: async ({ canonicalFills, environment, orderId, lastTradeId, updatedAt } = {}) => {
       if (!Array.isArray(canonicalFills) || canonicalFills.length === 0
         || environment !== scope.environment) {
         throw new TypeError("Ledger compact fill-page persistence requires canonical fills in the active environment")
@@ -191,9 +175,8 @@ function createFillRepository({ executionRepository, scope, counters, positionRe
         applied,
         stores: Object.freeze(writes.map((result) => result.value)),
       })
-    }
-  }
-  return Object.freeze(repository)
+    },
+  })
 }
 
 function createCompletedStatus({
@@ -371,7 +354,6 @@ async function runAccountHistorySynchronization({
   scope,
   runId,
   startedAt,
-  executionRepository,
   orderRepository,
   cursorRepository,
   positionRepositories,
@@ -388,7 +370,6 @@ async function runAccountHistorySynchronization({
     environment: scope.environment,
     orderRepository,
     fillRepository: createFillRepository({
-      executionRepository,
       scope,
       counters,
       positionRepositories,
@@ -654,9 +635,9 @@ function assertSynchronizationDependencies({
   assertLedgerExecutionRepository({ repository: executionRepository })
   assertLedgerOrderHistoryRepository({ repository: orderRepository })
   assertLedgerHistoryCursorRepository({ repository: cursorRepository })
-  if (positionRepositories !== undefined && (!Array.isArray(positionRepositories)
-    || positionRepositories.some((repository) => typeof repository?.applyFillPage !== "function"))) {
-    throw new TypeError("Ledger synchronization position repositories must implement applyFillPage(...)")
+  if (!Array.isArray(positionRepositories) || positionRepositories.length === 0
+    || positionRepositories.some((repository) => typeof repository?.applyFillPage !== "function")) {
+    throw new TypeError("Ledger synchronization requires at least one compact position repository implementing applyFillPage(...)")
   }
   if (typeof synchronizeAccountHistoryUseCase !== "function"
     || typeof now !== "function"
@@ -751,7 +732,7 @@ export function createLedgerSynchronization({
   executionRepository,
   orderRepository,
   cursorRepository,
-  positionRepositories = [],
+  positionRepositories,
   synchronizeAccountHistoryUseCase = synchronizeAccountHistory,
   now = Date.now,
   idFactory = randomUUID,

@@ -61,6 +61,7 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
     }),
   }
   const savedExecutions = []
+  const savedPages = []
   const executionRepository = createExecutionRepository({
     savedStatuses,
     savedExecutions,
@@ -82,10 +83,17 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
     beginHistoryReconciliation: async () => null,
     markHistoryReconciled: async () => null,
   }
+  const positionRepository = {
+    applyFillPage: async (input) => {
+      savedPages.push(input)
+      return { applied: inserted }
+    },
+  }
   const service = createLedgerSynchronization({
     executionRepository,
     orderRepository,
     cursorRepository,
+    positionRepositories: [positionRepository],
     synchronizeAccountHistoryUseCase,
     logger,
     now: () => 1_800_000_000_000,
@@ -95,6 +103,7 @@ function createDependencies({ synchronizeAccountHistoryUseCase, inserted = true,
     service,
     savedStatuses,
     savedExecutions,
+    savedPages,
     logEntries,
   }
 }
@@ -161,12 +170,17 @@ function createSyncInput(overrides = {}) {
 
 function createSuccessfulSynchronization() {
   return async ({ fillRepository, environment }) => {
-    await fillRepository.upsert({
-      canonicalFill: {
+    await fillRepository.upsertPage({
+      canonicalFills: [{
         id: "binance:DOGEUSDT:trade-1",
-        tradeId: "trade-1",
-      },
+        tradeId: "1",
+        brokerOrderId: "1",
+        market: { id: "binance:DOGEUSDT" },
+      }],
       environment,
+      orderId: "1",
+      lastTradeId: "1",
+      updatedAt: "2026-12-19T03:00:00.000Z",
     })
     return {
       ok: true,
@@ -182,7 +196,7 @@ function createSuccessfulSynchronization() {
   }
 }
 
-it("persists executions and reports a completed one-shot synchronization", async () => {
+it("projects broker fill pages and reports a completed synchronization without per-fill writes", async () => {
   const dependencies = createDependencies({
     synchronizeAccountHistoryUseCase: createSuccessfulSynchronization(),
   })
@@ -190,7 +204,8 @@ it("persists executions and reports a completed one-shot synchronization", async
 
   assert.equal(result.status, "completed", "A fully successful broker-history import must be reported as completed.")
   assert.equal(result.executionsInserted, 1, "The synchronization result must expose newly persisted execution count.")
-  assert.equal(dependencies.savedExecutions.length, 1, "Canonical fills must be persisted through the Ledger execution port.")
+  assert.equal(dependencies.savedExecutions.length, 0, "Compact synchronization must never persist individual executions.")
+  assert.equal(dependencies.savedPages.length, 1, "One broker page must be applied through the compact position repository.")
   assert.equal(dependencies.savedStatuses.at(-1).status.status, "completed", "The final synchronization status must be durable.")
 })
 
@@ -397,9 +412,17 @@ it("counts duplicate executions and rejects fills outside the active synchroniza
   const duplicate = createDependencies({
     inserted: false,
     synchronizeAccountHistoryUseCase: async ({ fillRepository, environment }) => {
-      await fillRepository.upsert({
-        canonicalFill: { id: "same" },
+      await fillRepository.upsertPage({
+        canonicalFills: [{
+          id: "same",
+          tradeId: "1",
+          brokerOrderId: "1",
+          market: { id: "binance:DOGEUSDT" },
+        }],
         environment,
+        orderId: "1",
+        lastTradeId: "1",
+        updatedAt: "2026-12-19T03:00:00.000Z",
       })
       return {
         ok: true,
@@ -412,9 +435,12 @@ it("counts duplicate executions and rejects fills outside the active synchroniza
 
   const invalid = createDependencies({
     synchronizeAccountHistoryUseCase: async ({ fillRepository }) => {
-      await fillRepository.upsert({
-        canonicalFill: null,
+      await fillRepository.upsertPage({
+        canonicalFills: [],
         environment: "testnet",
+        orderId: "1",
+        lastTradeId: "1",
+        updatedAt: "2026-12-19T03:00:00.000Z",
       })
       return {
         ok: true,
@@ -460,9 +486,10 @@ it("logs nested synchronization causes and tolerates diagnostic logger failures"
       get: async () => null,
       saveOrderCursor: async () => null,
       saveTradeCursor: async () => null,
-    beginHistoryReconciliation: async () => null,
-    markHistoryReconciled: async () => null,
+      beginHistoryReconciliation: async () => null,
+      markHistoryReconciled: async () => null,
     },
+    positionRepositories: [{ applyFillPage: async () => ({ applied: false }) }],
     synchronizeAccountHistoryUseCase: async () => {
       const root = new Error("root cause")
       const error = new Error("broker failure", { cause: root })
@@ -501,9 +528,10 @@ it("reports a failed synchronization when durable running-status persistence fai
       get: async () => null,
       saveOrderCursor: async () => null,
       saveTradeCursor: async () => null,
-    beginHistoryReconciliation: async () => null,
-    markHistoryReconciled: async () => null,
+      beginHistoryReconciliation: async () => null,
+      markHistoryReconciled: async () => null,
     },
+    positionRepositories: [{ applyFillPage: async () => ({ applied: false }) }],
     synchronizeAccountHistoryUseCase: async () => ({
       ok: true,
       data: {},
