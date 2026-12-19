@@ -15,7 +15,7 @@ This page describes the current `develop` workspace. Package manifests, source t
 
 ### `apps/harvester/` — `@coinzilla/harvester`
 
-Event-driven spot-trading application. Owns Conservative strategy workflows, Portfolio/RecoveryLedger state, order lifecycle coordination, startup/shutdown, and composition of Brokers, DB, Event Bus, Indicators, Journal and Notifiers. It consumes canonical Entities and domain-neutral Utils; DB owns persistence mechanics while Harvester owns its repository contracts and business meaning.
+Event-driven spot-trading application. Owns Conservative strategy workflows, Portfolio/RecoveryLedger state, order lifecycle coordination, startup/shutdown, and composition of Brokers, DB, Event Bus, Indicators, Journal and Notifiers. It also hosts the optional YouTube integration on its existing loopback API; YouTube owns no separate process or listener and remains isolated from trading decisions. It consumes canonical Entities and domain-neutral Utils; DB owns persistence mechanics while Harvester owns its repository contracts and business meaning.
 
 - Roadmap: [apps/harvester/ROADMAP.md](../apps/harvester/ROADMAP.md)
 - Operational guide: [apps/harvester/README.md](../apps/harvester/README.md)
@@ -27,13 +27,6 @@ Angular + TypeScript web client for the Coinzilla operational dashboard. The ini
 - README: [Dashboard application guide](../apps/dashboard/README.md)
 - Roadmap: [Dashboard roadmap](../apps/dashboard/ROADMAP.md)
 - Agent instructions: [Dashboard AGENTS](../apps/dashboard/AGENTS.md)
-
-### `apps/youtube-manager/` — `@coinzilla/youtube-manager`
-
-Isolated local YouTube account manager service. Owns the local Dashboard trust boundary, account ownership, encrypted credential persistence, OAuth transactions, individual draft/submission workflows and YouTube API policy. It consumes shared Google OAuth infrastructure without transferring account or credential ownership to that package.
-
-- README: [YouTube Manager service](../apps/youtube-manager/README.md)
-- Roadmap: [YouTube Manager roadmap](../apps/youtube-manager/ROADMAP.md)
 
 ## Shared packages
 

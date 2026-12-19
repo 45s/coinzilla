@@ -11,7 +11,8 @@ export type HarvesterDependentPage =
   | 'exchanges'
   | 'fills'
   | 'commissions'
-  | 'ledger';
+  | 'ledger'
+  | 'youtube-manager';
 
 export function shouldShowHarvesterNavigation(state: HarvesterConnectionState): boolean {
   return state === 'available';
@@ -30,5 +31,6 @@ export function isHarvesterDependentPage(page: string): page is HarvesterDepende
     'fills',
     'commissions',
     'ledger',
+    'youtube-manager',
   ].includes(page);
 }
