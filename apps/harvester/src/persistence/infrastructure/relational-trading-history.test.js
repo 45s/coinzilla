@@ -81,7 +81,7 @@ async function preparePersistence({ context, logger = { error() {} } } = {}) {
     tradingMode: "testnet",
     env: {
       HARVESTER_DATABASE_DIRECTORY: context.directory,
-      HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "true",
+      HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
     },
     eventBus: context.eventBus,
     logger,
@@ -755,7 +755,7 @@ async function createRuntimeErrorPersistenceFixture({ context, logger } = {}) {
     tradingMode: "testnet",
     env: {
       HARVESTER_DATABASE_DIRECTORY: context.directory,
-      HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "true",
+      HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
     },
     eventBus: context.eventBus,
     logger,
@@ -1221,7 +1221,7 @@ async function createEnvironmentPersistence({
 } = {}) {
   const env = {
     HARVESTER_DATABASE_DIRECTORY: directory,
-    HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "true",
+    HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
   }
   const filename = resolveHarvesterDatabaseFilename({
     tradingMode,
@@ -2336,7 +2336,7 @@ test("reports the original relational migration failure while retaining legacy p
     tradingMode: "testnet",
     env: {
       HARVESTER_DATABASE_DIRECTORY: context.directory,
-      HARVESTER_TRADING_HISTORY_PERSISTENCE_ENABLED: "true",
+      HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true",
     },
     eventBus: context.eventBus,
     logger: {
