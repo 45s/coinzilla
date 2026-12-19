@@ -350,7 +350,7 @@ test("summarizes existing market stream evidence in one Harvester-owned health c
       route: { status: "PASS", code: "MARKET_DATA_ROUTE_VERIFIED" },
       price: { status: "PASS", code: "MARKET_PRICE_READY" },
       book: { status: "PASS", code: "MARKET_BOOK_READY" },
-      volatility: { status: "PASS", code: "VOLATILITY_READY" },
+      volatility: { status: "PASS", code: "VOLATILITY_PROTECTION_READY" },
     },
     "The health summary must expose the existing authoritative per-stream checks without inventing broker capabilities.",
   )
