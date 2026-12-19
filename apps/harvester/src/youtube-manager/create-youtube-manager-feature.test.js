@@ -28,12 +28,14 @@ function createFeatureEnvironment({ backupDirectory } = {}) {
 }
 
 async function withFeatureServer({ feature, run } = {}) {
-  let server
-  server = createServer((request, response) => feature.requestHandler({
-    request,
-    response,
-    server,
-  }))
+  const server = createServer((...requestArguments) => {
+    const [request, response] = requestArguments
+    feature.requestHandler({
+      request,
+      response,
+      server,
+    })
+  })
   server.listen(0, "127.0.0.1")
   await once(server, "listening")
   try {
@@ -41,7 +43,8 @@ async function withFeatureServer({ feature, run } = {}) {
       baseUrl: `http://127.0.0.1:${server.address().port}/api/v1/youtube-manager`,
     })
   } finally {
-    await new Promise((resolve, reject) => {
+    await new Promise((...callbacks) => {
+      const [resolve, reject] = callbacks
       server.close((error) => error ? reject(error) : resolve())
     })
   }
@@ -116,17 +119,16 @@ test("composes paired OAuth and owner-scoped YouTube services on the Harvester d
   const database = await createYoutubeManagerTestDatabase({
     filename: path.join(directory, "harvester.sqlite"),
   })
-  let feature
-  t.after(async () => {
-    await feature?.close()
-    await database.close()
-    await rm(directory, { recursive: true, force: true })
-  })
-  feature = await createYoutubeManagerFeature({
+  const feature = await createYoutubeManagerFeature({
     database,
     env: createFeatureEnvironment({
       backupDirectory: path.join(directory, "backups"),
     }),
+  })
+  t.after(async () => {
+    await feature.close()
+    await database.close()
+    await rm(directory, { recursive: true, force: true })
   })
 
   await withFeatureServer({
