@@ -652,7 +652,7 @@ async function createCompactMarketProjection({ record, scope, currentPriceReader
   }
 }
 
-async function createCompactAccountSnapshot({ account, executionRepository, positionRepository, orderRepository, currentPriceReader, logger, failureLogState, now } = {}) {
+async function loadCompactAccountRecords({ account, positionRepository, orderRepository, executionRepository } = {}) {
   const scope = {
     environment: account.environment,
     providerIdentity: account.providerIdentity,
@@ -665,30 +665,47 @@ async function createCompactAccountSnapshot({ account, executionRepository, posi
     }),
     executionRepository.getSyncStatus({ scope }),
   ])
-  const projections = await Promise.all(positionRecords.map((record) =>
-    createCompactMarketProjection({
-      record,
-      scope,
-      currentPriceReader,
-      logger,
-      failureLogState,
-      now,
-    })))
+  return {
+    scope,
+    positionRecords,
+    pendingOrderRecords,
+    syncStatus,
+  }
+}
+
+function createCompactAccountProjection({ loaded, projections } = {}) {
   return {
     executions: [],
     marketSummaries: projections.map((projection) => projection.marketSummary),
     positions: projections.flatMap((projection) =>
       projection.position === null ? [] : [projection.position]),
-    pendingOrders: pendingOrderRecords.map((record) =>
+    pendingOrders: loaded.pendingOrderRecords.map((record) =>
       createCompactPendingOrder({
         record,
-        scope,
+        scope: loaded.scope,
       })),
     syncStatus: {
-      ...createScopeMetadata(scope),
-      status: syncStatus,
+      ...createScopeMetadata(loaded.scope),
+      status: loaded.syncStatus,
     },
   }
+}
+
+async function createCompactAccountSnapshot(input) {
+  const loaded = await loadCompactAccountRecords(input)
+  const projections = await Promise.all(loaded.positionRecords.map((record) =>
+    createCompactMarketProjection({
+      record,
+      scope: loaded.scope,
+      currentPriceReader: input.currentPriceReader,
+      logger: input.logger,
+      failureLogState: input.failureLogState,
+      now: input.now,
+    })))
+  return createCompactAccountProjection({
+    loaded,
+    projections,
+  })
 }
 
 async function createAccountSnapshot({ account, executionRepository, positionRepository, orderRepository, currentPriceReader, historyLimit, logger, failureLogState, now } = {}) {
