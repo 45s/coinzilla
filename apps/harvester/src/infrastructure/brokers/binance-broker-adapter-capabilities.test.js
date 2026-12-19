@@ -29,7 +29,7 @@ const config = Object.freeze({
   tradingMode: "testnet",
 })
 
-const createCapabilities = () => new BrokerCapabilities({
+const createCapabilities = (status = "SUPPORTED") => new BrokerCapabilities({
   provider: "binance",
   product: "spot",
   environment: {
@@ -40,9 +40,13 @@ const createCapabilities = () => new BrokerCapabilities({
   },
   capabilities: [{
     type: "OBSERVE_MARKET_STREAM_HEALTH",
-    status: "SUPPORTED",
-    method: "subscribeForPrices",
-    guarantee: "Publishes normalized exchange-neutral market-stream health.",
+    status,
+    ...(status === "SUPPORTED"
+      ? {
+        method: "subscribeForPrices",
+        guarantee: "Publishes normalized exchange-neutral market-stream health.",
+      }
+      : { reason: "This fixture intentionally does not provide the health guarantee." }),
   }],
 })
 
@@ -79,4 +83,18 @@ test("[binance-broker-adapter-capabilities.test.js] rejects a client without an 
     /OBSERVE_MARKET_STREAM_HEALTH/,
     "The adapter must reject a missing capability declaration rather than silently bypass the market-health contract.",
   )
+})
+
+
+test("[binance-broker-adapter-capabilities.test.js] rejects unsupported or unknown stream-health declarations", () => {
+  for (const status of ["UNSUPPORTED", "UNKNOWN"]) {
+    assert.throws(
+      () => createBinanceBrokerAdapter({
+        config,
+        brokerFactory: () => createClient({ capabilities: createCapabilities(status) }),
+      }),
+      /OBSERVE_MARKET_STREAM_HEALTH.*SUPPORTED/,
+      `A Binance adapter must not start with ${status} stream-health capability.`,
+    )
+  }
 })
