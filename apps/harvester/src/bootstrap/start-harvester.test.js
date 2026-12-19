@@ -2829,7 +2829,7 @@ test("keeps persisted LPR STOP strategy-scoped when CG process recovery is disab
   }
 })
 
-test("keeps startup account-history synchronization separate from the Operational State Store component", async () => {
+test("keeps startup account-history synchronization independent of recovery switches", async () => {
   const calls = []
   const fixture = createHistoryCursorFailureFixture({ calls })
   const configuredApp = {
@@ -2864,9 +2864,9 @@ test("keeps startup account-history synchronization separate from the Operationa
   })
 
   try {
-    assert.equal(calls.some((call) => call.startsWith("history:")), false, "The disabled strategy-level process-recovery setting must skip historical exchange synchronization, independently of the Operational State Store component.")
-    assert.equal(fixture.persistedOrders.length, 0, "Disabled recovery must not backfill historical orders into relational persistence.")
-    assert.equal(fixture.persistedFills.length, 0, "Disabled recovery must not backfill historical fills into relational persistence.")
+    assert.equal(calls.includes("history:orders:BTCUSDT:0"), true, "The Operational State Store and process-restart strategy switches must not suppress account-history synchronization.")
+    assert.equal(fixture.persistedOrders.length, 1, "Historical orders must still be projected when local history persistence is injected.")
+    assert.equal(fixture.persistedFills.length, 0, "The failed order cursor checkpoint must still prevent fill-history advancement.")
   } finally {
     await runtime.stop()
   }
