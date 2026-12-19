@@ -73,6 +73,7 @@ function createStrategyMarketRecords({ includeUnsafeDiagnostic = false } = {}) {
 function createStrategyHealthReport({
   includeUnsafeDiagnostic = false,
   includeEthMarketSnapshot = true,
+  includeAccountBlocker = false,
 } = {}) {
   const strategyMarkets = createStrategyMarketRecords({ includeUnsafeDiagnostic })
   return createHarvesterReadinessReport({
@@ -110,6 +111,9 @@ function createStrategyHealthReport({
         enabledMarkets: ["BTCUSDT", "ETHUSDT"],
         marketSnapshotRequired: true,
       },
+      accountSafety: includeAccountBlocker
+        ? { blocker: { scope: "ACCOUNT", reason: "ACCOUNT_WIDE_SAFETY_HALT" } }
+        : undefined,
       strategies: [
         {
           strategyId: "coin-grabber",
@@ -175,3 +179,17 @@ test("accounts for configured enabled markets missing from engine snapshots", ()
     "The missing market must expose an explicit snapshot-evidence blocker.",
   )
 })
+
+test("shows account-wide blockers separately from market-local readiness", () => {
+  const report = createStrategyHealthReport({ includeAccountBlocker: true })
+  const market = report.markets[0]
+  const [strategy] = report.strategies
+
+  assert.equal(market.readiness, "READY", "Market-local evidence must remain independently visible.")
+  assert.equal(market.accountReadiness.scope, "ACCOUNT")
+  assert.equal(market.accountReadiness.status, "BLOCKED")
+  assert.equal(market.effectiveReadiness, "BLOCKED")
+  assert.equal(strategy.effectiveStatus, "BLOCKED")
+  assert.deepEqual(market.accountReadiness.blockers, ["ACCOUNT_WIDE_SAFETY_HALT"])
+})
+
