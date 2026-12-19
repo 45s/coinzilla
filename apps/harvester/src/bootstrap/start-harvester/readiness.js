@@ -254,7 +254,7 @@ function createInitialStrategyMarketReadiness({ symbol, intake, resources } = {}
   }
 }
 
-function createHarvesterStrategyReadinessInputs({
+export function createHarvesterStrategyReadinessInputs({
   startup,
   resources,
   marketReadinessInputs,

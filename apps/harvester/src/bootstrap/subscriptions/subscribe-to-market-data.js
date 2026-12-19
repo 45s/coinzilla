@@ -178,6 +178,7 @@ function resolveStrategyEvaluation({ strategyId, processed } = {}) {
           : "READY"
   const reasonCode = [
     decision?.reasonCode,
+    decision?.reason,
     strategyResult?.reasonCode,
     strategyResult?.reason,
     processed?.errors?.[0]?.code,
@@ -201,6 +202,7 @@ function logStrategyMarketEvaluation({
   intakeState,
   now,
   durationMs,
+  priceFresh,
 }) {
   const state = getStrategyHealthState({ intakeState, strategyId })
   const previousStatus = state.decision.status
@@ -225,7 +227,7 @@ function logStrategyMarketEvaluation({
   }
   state.inputSummary = {
     marketPrice: priceEvent?.price,
-    priceFresh: true,
+    priceFresh: priceFresh === true,
     bookFresh: intakeState.hasFreshWebSocketBook === true,
   }
   if (previousStatus !== result.status || previousReasonCode !== result.reasonCode) {
@@ -420,6 +422,7 @@ function createMarketPriceHandler({
           intakeState,
           now,
           durationMs,
+          priceFresh: freshWebSocketPriceEvent,
         })
         if (!processed.ok) {
           reportPriceError({ symbol, errors: processed.errors })
@@ -443,6 +446,7 @@ function createMarketPriceHandler({
           intakeState,
           now,
           durationMs,
+          priceFresh: false,
         })
         reportPriceError({ symbol, error })
         return { ok: false, errors: [error] }
@@ -961,6 +965,7 @@ async function processInitialMarketPrice({ context,
     intakeState,
     now: context.now,
     durationMs,
+    priceFresh: true,
   })
   if (!processed.ok) {
     reportPriceError({ symbol, errors: processed.errors })
