@@ -15,7 +15,7 @@ async function resolveClientOrderId({
   const clientOrderId = await orderRepository.findByExchangeOrderIdentity({
     providerIdentity,
     environment,
-    symbol: market.symbol,
+    marketId: market.id,
     brokerOrderId,
   })
   clientOrderIdsByBrokerOrderId.set(brokerOrderId, clientOrderId ?? null)
@@ -72,6 +72,7 @@ export async function persistMarketFillPage({
     canonicalFills,
     environment,
     lastTradeId: pageLastTradeId,
+    lastExecutedAt: pageLastExecutedAt,
     updatedAt: new Date(now()).toISOString(),
   })
   state.fillsPersisted += canonicalFills.length
