@@ -248,17 +248,18 @@ test("uses the injected logger after Binance TESTNET startup", async () => {
 
     assert.deepEqual(calls, [
       {
-      level: "info",
-      message: {
-        message: "Trading-history persistence is disabled by configuration.",
-        persistenceProfile: "tradingHistory",
-        persistenceProvider: "sqlite",
+        level: "info",
+        message: {
+          message: "Trading-history persistence is disabled by configuration.",
+          persistenceProfile: "tradingHistory",
+          persistenceProvider: "sqlite",
+        },
       },
-    },
       {
-      level: "system",
-      message: "Connected; subscribed to 1 enabled market(s). Conservative TESTNET trading is enabled; waiting for validated market prices and user-data readiness.",
-    }])
+        level: "system",
+        message: "Connected; subscribed to 1 enabled market(s). Conservative TESTNET trading is enabled; waiting for validated market prices and user-data readiness.",
+      },
+    ])
     assert.equal(process.exitCode, 0)
   } finally {
     process.exitCode = previousExitCode
