@@ -2835,6 +2835,16 @@ test("keeps startup account-history synchronization separate from the Operationa
   const configuredApp = {
     ...appConfig,
     components: { recoveryOperationStore: { enabled: false } },
+    strategies: {
+      ...appConfig.strategies,
+      CG_coinGrabber: {
+        ...appConfig.strategies.CG_coinGrabber,
+        settings: {
+          ...appConfig.strategies.CG_coinGrabber.settings,
+          processRecovery: { enabled: false },
+        },
+      },
+    },
   }
   const runtime = await startHarvesterForTest({
     loadConfig: async () => configuredApp,
@@ -2854,7 +2864,7 @@ test("keeps startup account-history synchronization separate from the Operationa
   })
 
   try {
-    assert.equal(calls.some((call) => call.startsWith("history:")), false, "Disabled recovery must not fetch or synchronize historical exchange orders or fills.")
+    assert.equal(calls.some((call) => call.startsWith("history:")), false, "The disabled strategy-level process-recovery setting must skip historical exchange synchronization, independently of the Operational State Store component.")
     assert.equal(fixture.persistedOrders.length, 0, "Disabled recovery must not backfill historical orders into relational persistence.")
     assert.equal(fixture.persistedFills.length, 0, "Disabled recovery must not backfill historical fills into relational persistence.")
   } finally {
