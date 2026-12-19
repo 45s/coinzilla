@@ -4,7 +4,7 @@
 
 Harvester owns the Ledger schema, accounting and synchronization. The generic `@coinzilla/db` package provides provider-neutral CRUD and SQLite/MongoDB adapters only. **Broker history is the source of truth.** One canonical account-history workflow writes the same compact position, unresolved-order, cursor and synchronization-status projections to every explicitly enabled store.
 
-Local SQLite Trading History and MongoDB Ledger are independent configuration switches. The default Harvester configuration explicitly enables both: SQLite uses the existing mode-isolated `harvester.db`; MongoDB uses `coinzilla_ledger`. A missing or unhealthy required store is reported as unavailable; the coordinator never silently drops one enabled store and reports a successful dual-store synchronization.
+Local SQLite Trading History and MongoDB Ledger are independent configuration switches. The default Harvester configuration explicitly enables both: SQLite uses the existing mode-isolated `harvester.db`; MongoDB uses `coinzilla_ledger`. Every enabled store is health-checked independently. If one required store is unavailable, the other available store continues receiving broker projections and the run is recorded as `partially_completed` with the missing store named; it is never reported as a successful dual-store sync. A page write failure in an available store prevents the shared checkpoint from advancing, and successful writes are replay-safe on retry.
 
 The compact model does not create permanent per-fill Ledger records. Existing legacy `ledger_executions` records are preserved and may be read for compatibility, but new synchronization never writes or deletes them. Existing SQLite files and relational order/fill history are preserved; no reset or destructive migration is part of this workflow.
 
@@ -20,7 +20,7 @@ The compact model does not create permanent per-fill Ledger records. Existing le
 - `HARVESTER_LEDGER_MONGODB_DATABASE` — optional database name; defaults to `coinzilla_ledger`.
 - `TRADING_MODE` selects the existing SQLite `testnet/` or `live/` file. Preserve both files and their contents.
 
-Each store is health-checked independently. A store explicitly enabled for the canonical dual-store workflow is required for that run: if either enabled store is unavailable, synchronization fails visibly and its durable cursors are not advanced past an unpersisted page. Trading startup, strategy decisions, process locks, Journal and shutdown behavior are outside this feature scope.
+Each enabled store is expected for a fully converged run, but an unavailable store does not disable another healthy store. The available store continues synchronizing; durable status is `partially_completed`, the missing store is reported, and cross-store convergence remains pending. If a write fails after another store accepted the page, the shared checkpoint is not advanced; retry replays the same broker page and per-store trade watermarks prevent double counting. Trading startup, strategy decisions, process locks, Journal and shutdown behavior are outside this feature scope.
 
 ## Logical collections
 
@@ -34,7 +34,7 @@ Each store is health-checked independently. A store explicitly enabled for the c
 | `ledger_health_probes` | Disposable CRUD health-check records, deleted after each probe. |
 | `ledger_executions` | Legacy compatibility collection only; preserved and read-only. New synchronization does not write per-fill records. |
 
-MongoDB and SQLite use the same deterministic record identities and logical fields. The convergence reader compares position and unresolved-order counts by store and reports divergence rather than hiding it. Every account scope includes environment, provider type, provider instance ID and account ID; market identity extends the position/order key.
+MongoDB and SQLite use the same deterministic record identities and logical fields. The convergence reader compares normalized position summaries, execution watermarks, coverage and unresolved orders by store and reports divergence rather than hiding it. When a store returns after an outage, the rebuild stages are seeded from the most advanced consistent existing projection before replaying broker history, so a partial-retention response cannot erase known history and newer fills are still applied. Every account scope includes environment, provider type, provider instance ID and account ID; market identity extends the position/order key.
 
 ## Exact accounting and idempotency
 
@@ -44,11 +44,11 @@ Broker trade IDs are the idempotency cursor for each market. Replaying an identi
 
 ## Deterministic rebuild and incremental synchronization
 
-A full rebuild writes into a separate staging projection. It starts from the earliest broker history that the provider can return, processes deterministic broker-ordered pages, and promotes the staged aggregate only after the scan completes. If a request or either store write fails, the last active position remains intact and the rebuild can be retried without double counting. A completed scan records the coverage limitation explicitly; API page exhaustion does not prove lifetime history completeness.
+A full reconciliation writes into a separate per-market staging projection. The stage begins from the most advanced consistent active aggregate already known to the enabled stores, then replays deterministic broker-ordered history. The position repository applies only trade IDs newer than that aggregate's watermark; this preserves known older history while incorporating newer broker fills even when the broker's earliest retention boundary cannot be verified. The stage is promoted only after the order/fill scan completes. If a request or store write fails, the active projection remains intact and the same page can be retried without double counting. A successful page scan records `available_history_only` unless the broker provides verifiable retention proof; page exhaustion never proves lifetime completeness.
 
 Incremental synchronization resumes from durable per-market cursors and rechecks pending orders behind the order-history anchor so late/partial fills are reconciled. Pending orders remain stored until broker terminal confirmation and exact fill-quantity reconciliation agree. Unknown outcomes and incomplete broker history remain visible as unresolved; no pending record is removed merely because it is absent from one response.
 
-The broker history reader is authoritative for restoration on startup and manual synchronization. Startup, live-fill triggers and Dashboard manual sync call the same synchronization service and account-scoped concurrency guard. A second request for the same environment/provider/account cannot run concurrently; independent account scopes remain independent. Dashboard reads only Harvester's projections and health/progress DTOs.
+The broker history reader is authoritative for restoration on startup and manual synchronization. Startup, live-fill triggers and Dashboard manual sync call the same synchronization service and account-scoped concurrency guard. The Dashboard reads the canonical compact market summaries and pending/unresolved orders, plus durable progress, per-store health and convergence; it never connects directly to either database or broker. A second request for the same environment/provider/account cannot run concurrently; independent account scopes remain independent. Dashboard reads only Harvester's projections and health/progress DTOs.
 
 ## Scope and isolation
 
