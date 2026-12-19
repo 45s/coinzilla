@@ -39,6 +39,9 @@ async function verifyRestoredDatabase({ filename, cipher, pairingCode }) {
     database.prepare(
       "UPDATE youtube_manager_sessions SET revoked_at = ? WHERE revoked_at IS NULL",
     ).run(new Date().toISOString())
+    if (pairingCode !== null && !await sessions.resetPairing()) {
+      throw new Error("The restored YouTube Manager pairing gate could not be reopened.")
+    }
     const credentials = createAccountCredentialRepository({
       database,
       cipher,
