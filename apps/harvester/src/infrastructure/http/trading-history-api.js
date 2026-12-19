@@ -3,6 +3,7 @@ import { SystemCustomError } from "@coinzilla/utils"
 import { attachTradingHistoryWebSocket } from "./trading-history-websocket.js"
 import { handleOperatorControlRequest } from "./operator-control-api.js"
 import { handleExchangeAccountRequest } from "./exchange-account-api.js"
+import { handleTradingConsoleRequest } from "../../trading-console/infrastructure/trading-console-api.js"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { isLocalDashboardOrigin } from "./is-local-dashboard-origin.js"
 import {
@@ -549,6 +550,35 @@ function handleRequestPreconditions({ request,
 }
 
 
+async function handleConsoleAndScenarioRoutes({
+  request,
+  response,
+  url,
+  tradingConsoles,
+  scenarioRunner,
+  scenarioRunnerCatalog,
+  scenarioWorkspace,
+  logger,
+}) {
+  if (await handleTradingConsoleRequest({
+    request,
+    response,
+    pathname: url.pathname,
+    tradingConsoles,
+  })) {
+    return true
+  }
+  return handleScenarioRunnerRequest({
+    request,
+    response,
+    pathname: url.pathname,
+    runner: scenarioRunner,
+    catalog: scenarioRunnerCatalog,
+    workspace: scenarioWorkspace,
+    logger,
+  })
+}
+
 async function handleEarlyRequestRoutes({
   request,
   response,
@@ -560,14 +590,16 @@ async function handleEarlyRequestRoutes({
   scenarioRunner,
   scenarioRunnerCatalog,
   scenarioWorkspace,
+  tradingConsoles,
 } = {}) {
-  if (await handleScenarioRunnerRequest({
+  if (await handleConsoleAndScenarioRoutes({
     request,
     response,
-    pathname: url.pathname,
-    runner: scenarioRunner,
-    catalog: scenarioRunnerCatalog,
-    workspace: scenarioWorkspace,
+    url,
+    tradingConsoles,
+    scenarioRunner,
+    scenarioRunnerCatalog,
+    scenarioWorkspace,
     logger,
   })) {
     return true
@@ -754,6 +786,7 @@ async function handleTradingHistoryRequest({
   scenarioRunner,
   scenarioRunnerCatalog,
   scenarioWorkspace,
+  tradingConsoles,
   ledger,
 } = {}) {
   const url = new URL(request.url ?? "/", "http://127.0.0.1")
@@ -768,6 +801,7 @@ async function handleTradingHistoryRequest({
     scenarioRunner,
     scenarioRunnerCatalog,
     scenarioWorkspace,
+    tradingConsoles,
   })
   if (earlyRouteHandled) {
     return
@@ -846,6 +880,7 @@ function createRequestHandler({ queries,
    scenarioRunner,
    scenarioRunnerCatalog,
    scenarioWorkspace,
+   tradingConsoles,
    ledger } = {}) {
   return async (...requestArguments) => {
     const [request, response] = requestArguments
@@ -871,6 +906,7 @@ function createRequestHandler({ queries,
         scenarioRunner,
         scenarioRunnerCatalog,
         scenarioWorkspace,
+        tradingConsoles,
         ledger,
       })
     } catch (error) {
@@ -954,6 +990,7 @@ function createConfiguredServer({ queries,
    scenarioRunner,
    scenarioRunnerCatalog,
    scenarioWorkspace,
+   tradingConsoles,
    ledger } = {}) {
   const server = createServer({
     maxHeaderSize: MAX_HEADER_SIZE,
@@ -967,6 +1004,7 @@ function createConfiguredServer({ queries,
     scenarioRunner,
     scenarioRunnerCatalog,
     scenarioWorkspace,
+    tradingConsoles,
     ledger,
   }))
   server.requestTimeout = REQUEST_TIMEOUT_MS
@@ -1006,6 +1044,7 @@ function createTradingHistoryApiServer({ configuration,
    scenarioRunner,
    scenarioRunnerCatalog,
   scenarioWorkspace,
+  tradingConsoles,
    ledger }) {
   const server = createConfiguredServer({
     queries: configuration.queries,
@@ -1017,6 +1056,7 @@ function createTradingHistoryApiServer({ configuration,
     scenarioRunner,
     scenarioRunnerCatalog,
     scenarioWorkspace,
+    tradingConsoles,
     ledger,
   })
   const websocket = eventBus
@@ -1046,6 +1086,7 @@ export async function startTradingHistoryApiServer({
   scenarioRunner,
   scenarioRunnerCatalog,
   scenarioWorkspace,
+  tradingConsoles,
   ledger,
 } = {}) {
   const configuration = validateApiServerConfiguration({
@@ -1066,6 +1107,7 @@ export async function startTradingHistoryApiServer({
     scenarioRunner,
     scenarioRunnerCatalog,
     scenarioWorkspace,
+    tradingConsoles,
     ledger,
   })
   try {

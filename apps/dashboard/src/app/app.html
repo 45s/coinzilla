@@ -45,6 +45,9 @@
         } @else if (activePage() === 'markets') {
           <span class="demo-pill persisted-pill"><span></span> PUBLIC DATA</span>
           <span class="environment-pill">BITUNIX FUTURES</span>
+        } @else if (activePage() === 'trading') {
+          <span class="demo-pill persisted-pill"><span></span> MANUAL LIVE ORDERS</span>
+          <span class="environment-pill">BITUNIX FUTURES</span>
         } @else if (activePage() === 'exchanges') {
           <span class="demo-pill persisted-pill"><span></span> LIVE READ ONLY</span>
           <span class="environment-pill">HARVESTER</span>
@@ -127,6 +130,8 @@
         <app-bots />
       } @else if (activePage() === 'markets') {
         <app-market-screener />
+      } @else if (activePage() === 'trading') {
+        <app-trading />
       } @else if (activePage() === 'exchanges') {
         <app-exchanges />
       } @else if (activePage() === 'open-orders') {
@@ -154,6 +159,8 @@
           <span>Live Harvester strategy mode and market snapshots · BUY controls require confirmation</span>
         } @else if (activePage() === 'markets') {
           <span>Public Bitunix Futures market data · No order functionality</span>
+        } @else if (activePage() === 'trading') {
+          <span>Explicitly confirmed Bitunix Futures orders · LIVE only</span>
         } @else if (activePage() === 'exchanges') {
           <span>Live read-only account data · Harvester WebSocket only</span>
         } @else if (activePage() === 'open-orders') {
