@@ -144,25 +144,8 @@ function resolveFinalStatus({ result, diagnostics } = {}) {
     : "failed"
 }
 
-async function applyPositionRepositoryOperation({ positionRepositories, method, input } = {}) {
-  const results = await Promise.allSettled(positionRepositories.map((repository) => repository[method](input)))
-  const failures = results.filter((result) => result.status === "rejected")
-  if (failures.length > 0) {
-    throw new AggregateError(failures.map((result) => result.reason), `Ledger position ${method} failed in one or more enabled stores`)
-  }
-  return results.map((result) => result.value)
-}
-
 function createFillRepository({ scope, counters, positionRepositories, orderRepository } = {}) {
   return Object.freeze({
-    beginRebuild: async ({ symbol, updatedAt } = {}) => applyPositionRepositoryOperation({
-      positionRepositories, method: "beginRebuild",
-      input: { scope: { providerIdentity: scope.providerIdentity, environment: scope.environment }, symbol, updatedAt },
-    }),
-    completeRebuild: async ({ symbol, updatedAt, coverage } = {}) => applyPositionRepositoryOperation({
-      positionRepositories, method: "completeRebuild",
-      input: { scope: { providerIdentity: scope.providerIdentity, environment: scope.environment }, symbol, updatedAt, coverage },
-    }),
     upsertPage: async ({ canonicalFills, environment, lastTradeId, lastExecutedAt, updatedAt } = {}) => {
       if (!Array.isArray(canonicalFills) || canonicalFills.length === 0
         || environment !== scope.environment) {
@@ -171,10 +154,7 @@ function createFillRepository({ scope, counters, positionRepositories, orderRepo
       const [{ market }] = canonicalFills
       const writes = await Promise.allSettled(positionRepositories.map((positionRepository) =>
         positionRepository.applyFillPage({
-          scope: {
-            providerIdentity: scope.providerIdentity,
-            environment,
-          },
+          scope: { providerIdentity: scope.providerIdentity, environment },
           market,
           lastTradeId,
           lastExecutedAt,
@@ -183,26 +163,16 @@ function createFillRepository({ scope, counters, positionRepositories, orderRepo
         })))
       const failures = writes.filter((result) => result.status === "rejected")
       if (failures.length > 0) {
-        const error = new AggregateError(
-          failures.map((result) => result.reason),
-          "Ledger compact position page did not persist to every available store",
-        )
+        const error = new AggregateError(failures.map((result) => result.reason),
+          "Ledger compact position page did not persist to every available store")
         error.code = "LEDGER_COMPACT_DUAL_STORE_WRITE_FAILED"
         throw error
       }
-      await orderRepository.applyFillPage({
-        fills: canonicalFills,
-      })
+      await orderRepository.applyFillPage({ fills: canonicalFills })
       const applied = writes.some((result) => result.value?.applied === true)
-      if (applied) {
-        counters.executionsInserted += canonicalFills.length
-      } else {
-        counters.executionsDuplicate += canonicalFills.length
-      }
-      return Object.freeze({
-        applied,
-        stores: Object.freeze(writes.map((result) => result.value)),
-      })
+      if (applied) counters.executionsInserted += canonicalFills.length
+      else counters.executionsDuplicate += canonicalFills.length
+      return Object.freeze({ applied, stores: Object.freeze(writes.map((result) => result.value)) })
     },
   })
 }

@@ -61,6 +61,14 @@ function createTestLogger({ logEntries } = {}) {
 }
 
 function createSynchronizationRepositories({ savedStatuses, savedExecutions, savedPages, savedRebuilds, inserted, failStatusWriteAt } = {}) {
+  const positionRepository = {
+    beginRebuild: async (input) => savedRebuilds.push(["begin", input]),
+    completeRebuild: async (input) => savedRebuilds.push(["complete", input]),
+    applyFillPage: async (input) => {
+      savedPages.push(input)
+      return { applied: inserted }
+    },
+  }
   return {
     executionRepository: createExecutionRepository({
       savedStatuses,
@@ -87,19 +95,23 @@ function createSynchronizationRepositories({ savedStatuses, savedExecutions, sav
       }),
       saveOrderCursor: async () => null,
       saveTradeCursor: async () => null,
-      beginHistoryReconciliation: async () => null,
-      markHistoryReconciled: async () => null,
+      beginHistoryReconciliation: async (input) => positionRepository.beginRebuild({
+        scope: { providerIdentity: input.providerIdentity, environment: input.environment },
+        symbol: input.symbol,
+        updatedAt: input.updatedAt,
+      }),
+      markHistoryReconciled: async (input) => positionRepository.completeRebuild({
+        scope: { providerIdentity: input.providerIdentity, environment: input.environment },
+        symbol: input.symbol,
+        updatedAt: input.updatedAt,
+        coverage: {
+          complete: false,
+          retentionVerified: false,
+          reason: "The broker API does not expose a verifiable earliest history retention boundary.",
+        },
+      }),
     },
-    positionRepository: {
-      beginRebuild: async (input) => savedRebuilds.push(["begin", input]),
-      completeRebuild: async (input) => savedRebuilds.push(["complete", input]),
-      applyFillPage: async (input) => {
-        savedPages.push(input)
-        return {
-          applied: inserted,
-        }
-      },
-    },
+    positionRepository,
   }
 }
 

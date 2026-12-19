@@ -227,17 +227,6 @@ async function fetchAndPersistMarketFills({ input, symbol, market, orderCursor, 
 
 async function completeMarketHistoryReconciliation({ input, symbol, state } = {}) {
   state.currentHistoryType = "fills"
-  state.currentOperation = "POSITION_REBUILD_COMPLETE"
-  await input.repositories.fillRepository.completeRebuild?.({
-    scope: { providerIdentity: input.providerIdentity, environment: input.environment },
-    symbol,
-    updatedAt: new Date(input.now()).toISOString(),
-    coverage: {
-      complete: false,
-      retentionVerified: false,
-      reason: "The broker does not expose a verifiable history-retention boundary.",
-    },
-  })
   state.currentOperation = "MARKET_HISTORY_RECONCILIATION"
   await input.repositories.cursorRepository.markHistoryReconciled({
     providerIdentity: input.providerIdentity,
@@ -259,20 +248,6 @@ async function completeMarketHistoryReconciliation({ input, symbol, state } = {}
 
 async function synchronizeMarket({ input, symbol, state } = {}) {
   state.currentMarket = symbol
-  const cursor = await input.repositories.cursorRepository.get({
-    providerIdentity: input.providerIdentity,
-    environment: input.environment,
-    symbol,
-  })
-  if (input.forceRebuild === true || !Number.isSafeInteger(cursor.reconciliationVersion) || cursor.reconciliationVersion < 1) {
-    state.currentHistoryType = "fills"
-    state.currentOperation = "POSITION_REBUILD_BEGIN"
-    await input.repositories.fillRepository.beginRebuild?.({
-      scope: { providerIdentity: input.providerIdentity, environment: input.environment },
-      symbol,
-      updatedAt: new Date(input.now()).toISOString(),
-    })
-  }
   const orderCursor = await fetchOrderHistoryForMarket({
     broker: input.broker,
     symbol,
