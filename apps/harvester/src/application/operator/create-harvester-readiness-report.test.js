@@ -388,7 +388,8 @@ test("marks market-data health not applicable in observation-only mode", () => {
   const inputs = createInputs()
   inputs.runtime.tradingEnabled = false
   const report = createHarvesterReadinessReport(inputs)
-  const health = report.markets[0].checks.find(({ id }) => id === "market.data-health")
+  const [market] = report.markets
+  const health = market.checks.find(({ id }) => id === "market.data-health")
 
   assert.equal(health.status, "NOT_APPLICABLE", "Read-only operation must not be described as a trading-health failure.")
   assert.equal(health.blocksTrading, false, "Observation-only health diagnostics must never affect trading admission.")
