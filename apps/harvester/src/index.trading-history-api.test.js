@@ -36,8 +36,8 @@ function createDisabledJournalService() {
 function createTradingHistoryTestConfig() {
   return {
     components: {
-      tradingHistorySQLite: { enabled: true },
-      ledgerMongoDB: { enabled: true },
+      localTradingHistory: { enabled: true },
+      ledger: { enabled: true },
     },
     strategies: {
       CG_coinGrabber: {
@@ -281,8 +281,8 @@ test("starts runtime monitoring when SQLite history is disabled", async () => {
       ...createTradingHistoryTestConfig(),
       components: {
         tradingHistoryApi: { enabled: true },
-        tradingHistorySQLite: { enabled: false },
-        ledgerMongoDB: { enabled: true },
+        localTradingHistory: { enabled: false },
+        ledger: { enabled: true },
       },
     }),
   }))
