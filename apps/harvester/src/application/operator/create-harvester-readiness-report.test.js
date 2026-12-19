@@ -337,3 +337,75 @@ test("reports non-Conservative-only market scope without blocking its existing s
   assert.equal(scopeCheck.status, "WARNING", "The report must explicitly disclose that Conservative engine evidence is not applicable.")
   assert.equal(scopeCheck.blocksTrading, false, "The warning must not replace the existing non-Conservative strategy admission gate.")
 })
+
+test("summarizes existing market stream evidence in one Harvester-owned health check", () => {
+  const report = createHarvesterReadinessReport(createInputs())
+  const [market] = report.markets
+  const health = market.checks.find(({ id }) => id === "market.data-health")
+
+  assert.equal(health.status, "PASS", "Fresh accepted price, required book and enabled volatility evidence must produce healthy market-data diagnostics.")
+  assert.equal(health.blocksTrading, false, "The aggregate health check must remain a read-only summary rather than a second trading admission gate.")
+  assert.deepEqual(
+    health.observed.streams,
+    {
+      route: {
+        status: "PASS",
+        code: "MARKET_DATA_ROUTE_VERIFIED",
+      },
+      price: {
+        status: "PASS",
+        code: "MARKET_PRICE_READY",
+      },
+      book: {
+        status: "PASS",
+        code: "MARKET_BOOK_READY",
+      },
+      volatility: {
+        status: "PASS",
+        code: "VOLATILITY_PROTECTION_READY",
+      },
+    },
+    "The health summary must expose the existing authoritative per-stream checks without inventing broker capabilities.",
+  )
+})
+
+test("reports a blocked stream when existing market-price evidence is stale without adding a second blocker", () => {
+  const inputs = createInputs()
+  inputs.markets[0].priceFresh = false
+  inputs.readinessInputs.markets.BTCUSDT.price.fresh = false
+  const report = createHarvesterReadinessReport(inputs)
+  const [market] = report.markets
+  const health = market.checks.find(({ id }) => id === "market.data-health")
+
+  assert.equal(health.status, "BLOCKED", "A stale accepted market price must be visible in the aggregate market-data health check.")
+  assert.equal(health.blocksTrading, false, "The aggregate health summary must not independently authorize or block execution.")
+  assert.equal(health.observed.streams.price.status, "BLOCKED", "The summary must preserve the existing price check's blocked state.")
+  assert.equal(market.blockers.includes("MARKET_PRICE_NOT_READY"), true, "The original price readiness check must remain the source of the market blocker.")
+  assert.equal(market.blockers.includes("MARKET_DATA_STREAMS_UNHEALTHY"), false, "The diagnostic summary must not create a duplicate trading blocker.")
+})
+
+test("marks market-data health not applicable in observation-only mode", () => {
+  const inputs = createInputs()
+  inputs.runtime.tradingEnabled = false
+  const report = createHarvesterReadinessReport(inputs)
+  const [market] = report.markets
+  const health = market.checks.find(({ id }) => id === "market.data-health")
+
+  assert.equal(health.status, "NOT_APPLICABLE", "Read-only operation must not be described as a trading-health failure.")
+  assert.equal(health.blocksTrading, false, "Observation-only health diagnostics must never affect trading admission.")
+  assert.equal(report.markets[0].readiness, "OBSERVATION_ONLY", "The aggregate health check must preserve the existing observation-only market state.")
+})
+
+test("marks market-data health not applicable when external-order policy suppresses the market route", () => {
+  const inputs = createInputs()
+  inputs.readinessInputs.markets.BTCUSDT.route.required = false
+  inputs.readinessInputs.markets.BTCUSDT.externalOrdersPolicy = "BLOCK"
+  inputs.readinessInputs.markets.BTCUSDT.unownedOrderObserved = true
+  const report = createHarvesterReadinessReport(inputs)
+  const [market] = report.markets
+  const health = market.checks.find(({ id }) => id === "market.data-health")
+
+  assert.equal(health.status, "NOT_APPLICABLE", "An intentionally suppressed market-data route must not be reported as unhealthy.")
+  assert.equal(health.blocksTrading, false, "A suppressed route must not create a new health-based trading gate.")
+  assert.equal(health.observed.routeRequired, false, "The health summary must expose that the route was intentionally suppressed.")
+})
