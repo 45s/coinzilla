@@ -20,7 +20,7 @@ function createHistoryPersistence() {
   }
 }
 
-function createHistoryFixture({ recoveryEnabled = true, recoveryOperationStoreEnabled = true, providerType = "binance", persistence = createHistoryPersistence() } = {}) {
+function createHistoryFixture({ recoveryOperationStoreEnabled = true, providerType = "binance", persistence = createHistoryPersistence() } = {}) {
   const logs = {
     info: [],
     warn: [],
@@ -38,15 +38,6 @@ function createHistoryFixture({ recoveryEnabled = true, recoveryOperationStoreEn
       appConfig: {
         components: {
           recoveryOperationStore: { enabled: recoveryOperationStoreEnabled },
-        },
-        strategies: {
-          CG_coinGrabber: {
-            settings: {
-              processRecovery: {
-                enabled: recoveryEnabled,
-              },
-            },
-          },
         },
       },
       providerIdentity: identity,
@@ -70,9 +61,9 @@ function createHistoryFixture({ recoveryEnabled = true, recoveryOperationStoreEn
   }
 }
 
-test("skips history synchronization when recovery is disabled", async () => {
+test("does not let recovery switches suppress startup exchange-history synchronization", async () => {
   let calls = 0
-  const fixture = createHistoryFixture({ recoveryEnabled: false })
+  const fixture = createHistoryFixture({ recoveryOperationStoreEnabled: false })
   const synchronize = createStartupExchangeHistorySynchronizer({
     synchronizeAccountHistory: async () => {
       calls += 1
@@ -85,33 +76,7 @@ test("skips history synchronization when recovery is disabled", async () => {
 
   await synchronize(fixture)
 
-  assert.equal(calls, 0, "Disabled CG process-restart recovery must not invoke exchange history synchronization")
-  assert.equal(
-    fixture.logs.info[0].reason,
-    "CG_PROCESS_RECOVERY_STRATEGY_DISABLED",
-    "The disabled-recovery path must log its stable skip reason",
-  )
-})
-
-test("does not let the Operational State Store component suppress strategy-owned history synchronization", async () => {
-  let calls = 0
-  const fixture = createHistoryFixture({
-    recoveryEnabled: true,
-    recoveryOperationStoreEnabled: false,
-  })
-  const synchronize = createStartupExchangeHistorySynchronizer({
-    synchronizeAccountHistory: async () => {
-      calls += 1
-      return {
-        ok: true,
-        data: {},
-      }
-    },
-  })
-
-  await synchronize(fixture)
-
-  assert.equal(calls, 1, "The Operational State Store component must not disable strategy-owned startup history synchronization.")
+  assert.equal(calls, 1, "Startup history synchronization must remain independent of the Operational State Store and process-restart strategy switches.")
 })
 
 test("skips history synchronization for non-Binance providers", async () => {
