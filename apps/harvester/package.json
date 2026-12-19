@@ -266,6 +266,7 @@
       "src/infrastructure/http/scenario-runner-api.test.js",
       "src/infrastructure/http/scenario-runner-process-acceptance.test.js",
       "src/application/operator/create-harvester-readiness-report.test.js",
+      "src/application/operator/create-strategy-health-report.test.js",
       "src/use-cases/operator-control/read-operator-state.test.js",
       "src/bootstrap/user-data/subscribe-to-user-data.test.js",
       "src/bootstrap/harvester-runtime-setup.test.js",
