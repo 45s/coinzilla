@@ -47,8 +47,10 @@ export async function persistMarketFillPage({
   const market = fills[0].market
   const clientOrderIdsByBrokerOrderId = new Map()
   const canonicalFills = []
-  for (const fill of fills) {
+  for (const [index, fill] of fills.entries()) {
     state.currentOperation = "FILL_PAGE_ENRICH"
+    state.currentRecordIndex = index + 1
+    state.currentBrokerOrderId = String(fill.brokerOrderId)
     state.currentTradeId = fill.tradeId
     const clientOrderId = await resolveClientOrderId({
       fill,

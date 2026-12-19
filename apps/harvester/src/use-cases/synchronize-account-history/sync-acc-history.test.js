@@ -718,13 +718,15 @@ function createFillWriteFailureScenario() {
     ],
     calls,
   })
-  const originalUpsert = repositories.fillRepository.upsert
-  let failSecondFill = true
-  repositories.fillRepository.upsert = async (input) => {
-    if (failSecondFill && input.fill.tradeId === "2") {
-      throw new Error("simulated second-fill persistence failure")
+  const originalUpsertPage = repositories.fillRepository.upsertPage
+  let failSecondPage = true
+  let pageCount = 0
+  repositories.fillRepository.upsertPage = async (input) => {
+    pageCount += 1
+    if (failSecondPage && pageCount === 2) {
+      throw new Error("simulated second trade-page persistence failure")
     }
-    await originalUpsert(input)
+    await originalUpsertPage(input)
   }
   return {
     repositories,
@@ -737,12 +739,12 @@ function createFillWriteFailureScenario() {
       orderRepository: repositories.orderRepository,
       fillRepository: repositories.fillRepository,
       cursorRepository: repositories.cursorRepository,
-      limit: 2,
+      limit: 1,
       requestDelayMs: 0,
       now: () => 300,
     },
     allowRetry: () => {
-      failSecondFill = false
+      failSecondPage = false
     },
   }
 }
@@ -753,28 +755,28 @@ function assertFillWriteFailure({ failed, repositories }) {
   const { historyDiagnostics: diagnostics } = failureResult
   const [failure] = diagnostics.failures
   assert.equal(diagnostics.failureCount, 1, "The failed trade page must produce one market failure.")
-  assert.equal(failure.historyType, "trades", "The failure must identify trade history.")
-  assert.equal(failure.failureStage, "FILL_RECORD_PERSIST", "The failure must identify fill-record persistence.")
-  assert.equal(failure.pageCursor, "order:10/trade:0", "The failed order-scoped trade page must retain its original cursor.")
+  assert.equal(failure.historyType, "fills", "The failure must identify symbol-wide trade history.")
+  assert.equal(failure.failureStage, "FILL_PAGE_PERSIST", "The failure must identify compact fill-page persistence.")
+  assert.equal(failure.pageCursor, "2", "The failed symbol-wide trade page must retain its exact cursor.")
   assert.equal(failure.recordIndex, 2, "The failure must identify the 1-based second fill position.")
   assert.equal(failure.tradeId, "2", "The failure must retain the exchange trade ID.")
   assert.equal(failure.brokerOrderId, "10", "The failed fill must retain its exchange order ID.")
   assert.equal(failure.lastPersistedTradeId, "1", "The failure must retain the last successfully persisted trade ID.")
-  assert.equal(diagnostics.fillPagesChecked, 1, "The failed trade page request must count as checked.")
+  assert.equal(diagnostics.fillPagesChecked, 2, "Both the successful and failed trade-page requests must count as checked.")
   assert.equal(diagnostics.fillsPersisted, 1, "The successful first fill write must be counted.")
-  assert.equal(repositories.cursors.get("BTCUSDT")?.lastTradeId, null, "A partial fill page write must not advance the trade cursor.")
+  assert.equal(repositories.cursors.get("BTCUSDT")?.lastTradeId, "1", "The cursor may advance through the last fully persisted page, but not the failed page.")
   assert.equal(repositories.fills.length, 1, "The successful first fill must remain available for idempotent replay.")
 }
 
 function assertFillWriteReplay({ retried, calls, repositories }) {
   assert.equal(retried.ok, true, "A retried trade page must complete after persistence recovers.")
   assert.deepEqual(
-    calls.fills.slice(0, 2).map(({ fromId }) => fromId),
-    [0, 0],
-    "The failed trade page must be requested again from its original cursor.",
+    calls.fills.map(({ fromId }) => fromId),
+    [undefined, 2, undefined, 2, 3],
+    "The failed page must be replayed after the deterministic rebuild resets the interrupted projection.",
   )
   assert.equal(repositories.fills.length, 2, "Replay must leave exactly one row for each canonical fill.")
-  assert.equal(repositories.cursors.get("BTCUSDT").lastTradeId, "2", "The cursor may advance only after the complete trade page is persisted.")
+  assert.equal(repositories.cursors.get("BTCUSDT").lastTradeId, "2", "The cursor may advance only after every symbol-wide page is persisted.")
 }
 
 test("replays a trade page after a fill write failure without advancing its durable cursor", async () => {
