@@ -219,6 +219,62 @@ async function consumeTradeHistoryPage({ page, market, cursor, pageIndex, onPage
   }
 }
 
+async function fetchAndProcessTradeHistoryPage({
+  broker,
+  market,
+  startTime,
+  nextFromId,
+  firstPage,
+  lastTradeId,
+  lastExecutedAt,
+  limit,
+  onPage,
+  onRequest,
+  collectFills,
+  marketFills,
+  pageIndex,
+  state,
+} = {}) {
+  const query = createTradeHistoryQuery({
+    market,
+    startTime,
+    nextFromId,
+    firstPage,
+    limit,
+  })
+  const page = await fetchTradeHistoryPage({
+    broker,
+    market,
+    query,
+    onRequest,
+    pageIndex,
+    state,
+    limit,
+  })
+  const cursor = advanceTradeHistoryCursor({
+    page,
+    market,
+    startTime,
+    lastTradeId,
+    lastExecutedAt,
+  })
+  await consumeTradeHistoryPage({
+    page,
+    market,
+    cursor,
+    pageIndex,
+    onPage,
+    collectFills,
+    marketFills,
+    state,
+  })
+  return {
+    pageLength: page.length,
+    lastTradeId: cursor.lastTradeId,
+    lastExecutedAt: cursor.lastExecutedAt,
+  }
+}
+
 async function fetchMarketTradeHistory({
   broker,
   market,
@@ -244,45 +300,28 @@ async function fetchMarketTradeHistory({
     if (state.requestCount > 0 && requestDelayMs > 0) {
       await sleep({ durationMs: requestDelayMs })
     }
-    const query = createTradeHistoryQuery({
+    const page = await fetchAndProcessTradeHistoryPage({
+      broker,
       market,
       startTime,
       nextFromId,
       firstPage,
-      limit,
-    })
-    const page = await fetchTradeHistoryPage({
-      broker,
-      market,
-      query,
-      onRequest,
-      pageIndex,
-      state,
-      limit,
-    })
-    const cursor = advanceTradeHistoryCursor({
-      page,
-      market,
-      startTime,
       lastTradeId,
       lastExecutedAt: lastFillExecutedAt,
-    })
-    lastTradeId = cursor.lastTradeId
-    lastFillExecutedAt = cursor.lastExecutedAt
-    await consumeTradeHistoryPage({
-      page,
-      market,
-      cursor,
-      pageIndex,
+      limit,
       onPage,
+      onRequest,
       collectFills,
       marketFills,
+      pageIndex,
       state,
     })
-    if (page.length > 0) {
+    lastTradeId = page.lastTradeId
+    lastFillExecutedAt = page.lastExecutedAt
+    if (page.pageLength > 0) {
       pageIndex += 1
     }
-    if (page.length < limit) {
+    if (page.pageLength < limit) {
       break
     }
     if (lastTradeId >= Number.MAX_SAFE_INTEGER) {
