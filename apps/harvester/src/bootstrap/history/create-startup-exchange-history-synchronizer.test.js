@@ -144,7 +144,10 @@ test("skips history synchronization when cursor reconciliation methods are missi
   const synchronize = createStartupExchangeHistorySynchronizer({
     synchronizeAccountHistory: async () => {
       calls += 1
-      return { ok: true, data: {} }
+      return {
+        ok: true,
+        data: {},
+      }
     },
   })
 
