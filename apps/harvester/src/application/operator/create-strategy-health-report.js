@@ -7,6 +7,7 @@ const STRATEGY_HEALTH_STATUSES = new Set([
   "DISABLED",
   "FAILED",
   "SKIPPED",
+  "WARNING",
 ])
 
 const EVENT_DELIVERY_STATUSES = new Set([
@@ -246,7 +247,7 @@ function resolveEffectiveStatus({ status, accountReadiness }) {
   return status
 }
 
-function createStrategyMarketHealth({ market, accountReadiness }) {
+function createStrategyMarketHealth({ market, accountReadiness, strategyId }) {
   const eventDelivery = createEventDelivery(market.eventDelivery)
   const evaluation = createEvaluation(market.evaluation)
   const decision = createDecision(market.decision)
@@ -262,6 +263,7 @@ function createStrategyMarketHealth({ market, accountReadiness }) {
     authorization,
   })
   return {
+    strategyId: safeIdentifier(strategyId),
     symbol: safeIdentifier(market.symbol),
     status,
     effectiveStatus: resolveEffectiveStatus({ status, accountReadiness }),
@@ -314,6 +316,7 @@ function createStrategyHealthReport({ strategy, accountReadiness }) {
     ? strategy.markets.map((market) => createStrategyMarketHealth({
       market,
       accountReadiness,
+      strategyId: strategy.strategyId,
     }))
     : []
   const configured = strategy.configured === "DISABLED" || strategy.configured === false
