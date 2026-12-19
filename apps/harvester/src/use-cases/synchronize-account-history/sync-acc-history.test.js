@@ -8,6 +8,7 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
+import { addDecimal, compareDecimal } from "@coinzilla/utils"
 import { synchronizeAccountHistory } from "./index.js"
 
 const identity = Object.freeze({
@@ -85,39 +86,108 @@ function createFill({ tradeId = "1", orderId = "10", fillMarket = market, client
 }
 
 function createOrderRepository({ orders, orderIdentities }) {
+  function findOrder(record) {
+    return orders.find((candidate) => candidate.id === record.id)
+  }
+  function canRemove(record, fillsReconciled) {
+    const current = findOrder(record)
+    if (!current) return true
+    if (fillsReconciled !== true || !["FILLED", "CANCELED", "CANCELLED", "EXPIRED", "REJECTED"].includes(current.status)) {
+      return false
+    }
+    return compareDecimal({
+      left: String(current.executedQuantity ?? "0"),
+      right: String(current.reconciledFillQuantity ?? "0"),
+    }) === 0
+  }
   return {
     upsertHistorical: async (record) => {
       const existingIndex = orders.findIndex(({ id }) => id === record.id)
+      const current = existingIndex === -1 ? null : orders[existingIndex]
+      const persisted = {
+        ...record,
+        reconciledFillQuantity: current?.reconciledFillQuantity ?? "0",
+        lastReconciledTradeId: current?.lastReconciledTradeId ?? null,
+      }
       if (existingIndex === -1) {
-        orders.push(record)
+        orders.push(persisted)
       } else {
-        orders[existingIndex] = record
+        orders[existingIndex] = persisted
       }
       orderIdentities.set(`${record.market.id}:${record.brokerOrderId}`, record.clientOrderId)
     },
     findByExchangeOrderIdentity: async ({ marketId, brokerOrderId }) =>
       orderIdentities.get(`${marketId}:${brokerOrderId}`) ?? null,
     getOldestPendingOrderId: async ({ symbol }) => {
-      const pendingOrders = orders.filter((order) =>
-        order.market.symbol === symbol &&
-        ["NEW", "OPEN", "PENDING", "PARTIALLY_FILLED", "UNKNOWN"].includes(order.status),
-      )
+      const unresolvedOrders = orders.filter((order) => order.market.symbol === symbol)
       const oldestOrderId = Math.min(
-        ...pendingOrders.map(({ brokerOrderId }) => Number(brokerOrderId)),
+        ...unresolvedOrders.map(({ brokerOrderId }) => Number(brokerOrderId)),
       )
       return Number.isFinite(oldestOrderId) ? String(oldestOrderId) : null
+    },
+    listPendingOrders: async ({ providerIdentity, environment }) => orders.filter((order) =>
+      order.providerType === providerIdentity.providerType
+      && order.providerInstanceId === providerIdentity.providerInstanceId
+      && order.accountId === providerIdentity.accountId
+      && order.environment === environment),
+    applyFillPage: async ({ fills }) => {
+      const grouped = new Map()
+      for (const fill of fills) {
+        const key = `${fill.market.id}:${fill.brokerOrderId}`
+        const group = grouped.get(key) ?? []
+        group.push(fill)
+        grouped.set(key, group)
+      }
+      let ordersUpdated = 0
+      let fillsReconciled = 0
+      for (const [key, orderFills] of grouped) {
+        const current = orders.find((order) => `${order.market.id}:${order.brokerOrderId}` === key)
+        if (!current) continue
+        const cursor = current.lastReconciledTradeId
+        const newFills = orderFills.filter((fill) =>
+          cursor === null || cursor === undefined || BigInt(fill.tradeId) > BigInt(cursor))
+        if (newFills.length === 0) continue
+        const addedQuantity = newFills.reduce((total, fill) =>
+          addDecimal({ left: total, right: fill.quantity.amount }), "0")
+        current.reconciledFillQuantity = addDecimal({
+          left: current.reconciledFillQuantity ?? "0",
+          right: addedQuantity,
+        })
+        current.lastReconciledTradeId = String(newFills.at(-1).tradeId)
+        ordersUpdated += 1
+        fillsReconciled += newFills.length
+      }
+      return { ordersUpdated, fillsReconciled }
+    },
+    canRemoveReconciledTerminalOrder: async ({ record, fillsReconciled }) =>
+      canRemove(record, fillsReconciled),
+    removeReconciledTerminalOrder: async ({ record, fillsReconciled }) => {
+      if (!canRemove(record, fillsReconciled)) return false
+      const index = orders.findIndex(({ id }) => id === record.id)
+      if (index === -1) return false
+      orders.splice(index, 1)
+      return true
     },
   }
 }
 
 function createFillRepository({ fills }) {
   return {
-    upsert: async (input) => {
-      const existingIndex = fills.findIndex(({ fill }) => fill.fillId === input.fill.fillId)
-      if (existingIndex === -1) {
-        fills.push(input)
-      } else {
-        fills[existingIndex] = input
+    upsertPage: async ({ canonicalFills, environment }) => {
+      for (const canonicalFill of canonicalFills) {
+        const input = {
+          fill: {
+            ...canonicalFill,
+            fillId: canonicalFill.id,
+          },
+          environment,
+        }
+        const existingIndex = fills.findIndex(({ fill }) => fill.fillId === input.fill.fillId)
+        if (existingIndex === -1) {
+          fills.push(input)
+        } else {
+          fills[existingIndex] = input
+        }
       }
     },
   }
@@ -187,7 +257,19 @@ function createRepositories() {
 }
 
 function createPagedBroker({ orders, fills, calls }) {
+  function resolveMarket(symbol) {
+    const existing = [...orders, ...fills].find((record) => record.market.symbol === symbol)?.market
+    if (existing) return existing
+    const baseCode = symbol.replace(/USDT$/, "")
+    return new Market({
+      venue: "binance",
+      symbol,
+      baseAsset: new Asset({ id: baseCode.toLowerCase(), code: baseCode }),
+      quoteAsset,
+    })
+  }
   return {
+    getMarketMetadata: ({ symbol }) => ({ market: resolveMarket(symbol) }),
     getCanonicalOrderHistory: async ({ symbol, orderId, limit, includeFollowingOrders }) => {
       calls.orders.push({
         symbol,
@@ -203,19 +285,18 @@ function createPagedBroker({ orders, fills, calls }) {
         data: page,
       }
     },
-    getFills: async ({ symbol, orderId, fromId, limit }) => {
+    getFills: async ({ symbol, fromId, limit }) => {
       calls.fills.push({
         symbol,
-        orderId,
         fromId,
         limit,
       })
       const page = fills
         .filter((fill) =>
           fill.market.symbol === symbol &&
-          (orderId === undefined || fill.brokerOrderId === String(orderId)) &&
           (fromId === undefined || Number(fill.tradeId) >= fromId),
         )
+        .sort((left, right) => Number(left.tradeId) - Number(right.tradeId))
         .slice(0, limit)
       return {
         ok: true,
@@ -1279,41 +1360,4 @@ test("continues independent markets after a trade-history failure", async () => 
   assert.equal(diagnostics.failures[0].failureStage, "ORDER_TRADE_PAGE_FETCH", "The failure record must identify the order-scoped trade-page fetch stage.")
   assert.equal(diagnostics.failures[0].pageCursor, "order:10/trade:0", "The failure record must preserve the failed order-scoped trade-page cursor.")
   assert.equal(repositories.cursors.get("BTCUSDT")?.lastOrderId, null, "A failed market must not advance its order checkpoint.")
-})
-
-
-test("persists each canonical broker fill page through one compact projection operation", async () => {
-  const repositories = createRepositories()
-  const fillPages = []
-  repositories.fillRepository.upsertPage = async (input) => {
-    fillPages.push(input)
-  }
-  const calls = {
-    orders: [],
-    fills: [],
-  }
-  const broker = createPagedBroker({
-    orders: [createOrder({ orderId: "10" })],
-    fills: [createFill({ tradeId: "1", orderId: "10" })],
-    calls,
-  })
-
-  await synchronizeAccountHistory({
-    broker,
-    symbols: ["BTCUSDT"],
-    providerIdentity: identity,
-    environment: "testnet",
-    orderRepository: repositories.orderRepository,
-    fillRepository: repositories.fillRepository,
-    cursorRepository: repositories.cursorRepository,
-    limit: 10,
-    requestDelayMs: 0,
-    now: () => 300,
-  })
-
-  assert.equal(fillPages.length, 1, "The synchronizer must persist one complete broker fill page, not one permanent record per fill.")
-  assert.equal(fillPages[0].orderId, "10")
-  assert.equal(fillPages[0].lastTradeId, "1")
-  assert.equal(fillPages[0].canonicalFills.length, 1)
-  assert.equal(repositories.fills.length, 0, "Compact synchronization must not write individual fill records.")
 })
