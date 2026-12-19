@@ -188,7 +188,7 @@ data: [duplicate, duplicate] }) },
     requestDelayMs: 0,
   })
   assert.equal(duplicateResult.ok, false)
-  assert.match(duplicateResult.errors[0].message, /duplicate execution identity/)
+  assert.match(duplicateResult.errors[0].message, /cursor did not advance/)
 })
 
 test("rejects non-advancing cursors, backward timestamps, and unsafe pagination IDs", async () => {
@@ -296,4 +296,46 @@ data: [] }) },
 
   assert.equal(result.ok, false)
   assert.match(result.errors[0].message, /cannot certify the historical market universe/)
+})
+
+
+test("streams symbol-wide pages from the persisted trade cursor without retaining fill arrays", async () => {
+  const fills = [
+    makeFill({ tradeId: 11, executedAt: 101 }),
+    makeFill({ tradeId: 12, executedAt: 102 }),
+  ]
+  const calls = []
+  const pages = []
+  const result = await fetchAccountTradeHistory({
+    broker: {
+      async getFills(query) {
+        calls.push(query)
+        return {
+          ok: true,
+          data: query.fromId === 11 ? fills : [],
+        }
+      },
+    },
+    markets: [market],
+    startTime: 0,
+    fromIdBySymbol: { BTCUSDT: 11 },
+    lastExecutedAtBySymbol: { BTCUSDT: 100 },
+    limit: 2,
+    requestDelayMs: 0,
+    collectFills: false,
+    onPage: async (page) => pages.push(page),
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(calls, [
+    { symbol: "BTCUSDT", limit: 2, fromId: 11 },
+    { symbol: "BTCUSDT", limit: 2, fromId: 13 },
+  ])
+  assert.equal(result.data.fills.length, 0, "Streaming mode must not retain the account's fill history in memory.")
+  assert.equal(result.data.fillsObserved, 2)
+  assert.equal(result.data.lastTradeIdBySymbol.BTCUSDT, "12")
+  assert.equal(result.data.lastExecutedAtBySymbol.BTCUSDT, 102)
+  assert.equal(pages.length, 1)
+  assert.deepEqual(pages[0].fills, fills)
+  assert.equal(pages[0].lastTradeId, "12")
 })
