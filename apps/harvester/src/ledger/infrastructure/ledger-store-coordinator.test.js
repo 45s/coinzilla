@@ -1,0 +1,126 @@
+import assert from "node:assert/strict"
+import { it } from "node:test"
+import { createLedgerStoreCoordinator } from "./ledger-store-coordinator.js"
+
+function createDatabase() {
+  const collections = new Map()
+  function recordsFor(collection) {
+    if (!collections.has(collection)) {
+      collections.set(collection, new Map())
+    }
+    return collections.get(collection)
+  }
+  return {
+    state: "connected",
+    async create({ collection, record }) {
+      const records = recordsFor(collection)
+      if (records.has(record.id)) {
+        const error = new Error("record conflict")
+        error.code = "DB_RECORD_CONFLICT"
+        throw error
+      }
+      records.set(record.id, structuredClone(record))
+      return structuredClone(record)
+    },
+    async readOne({ collection, id }) {
+      return structuredClone(recordsFor(collection).get(id) ?? null)
+    },
+    async readMany({ collection }) {
+      return [...recordsFor(collection).values()].map((record) => structuredClone(record))
+    },
+    async update({ collection, id, changes }) {
+      const records = recordsFor(collection)
+      const current = records.get(id)
+      if (!current) {
+        return null
+      }
+      const updated = { ...current, ...structuredClone(changes), id }
+      records.set(id, updated)
+      return structuredClone(updated)
+    },
+    async delete({ collection, id }) {
+      return recordsFor(collection).delete(id)
+    },
+  }
+}
+
+it("composes independent MongoDB and SQLite repositories and exposes their convergence", async () => {
+  const database = createDatabase()
+  const mongoPositionRepository = {
+    async applyFillPage() {},
+    async beginRebuild() {},
+    async completeRebuild() {},
+    async listPositions() {
+      return []
+    },
+  }
+  const mongoOrderRepository = {
+    async upsertHistorical() {},
+    async findByExchangeOrderIdentity() {
+      return null
+    },
+    async getOldestPendingOrderId() {
+      return null
+    },
+    async listPendingOrders() {
+      return []
+    },
+    async removeReconciledTerminalOrder() {},
+  }
+  const mongoCursorRepository = {
+    async get() {
+      return {
+        lastOrderId: null,
+        lastTradeId: null,
+        lastExecutedAt: null,
+        reconciliationVersion: null,
+      }
+    },
+    async saveOrderCursor() {},
+    async saveTradeCursor() {},
+    async beginHistoryReconciliation() {},
+    async markHistoryReconciled() {},
+  }
+  const mongoExecutionRepository = {
+    async upsertExecution() {},
+    async listExecutions() {
+      return []
+    },
+    async saveSyncStatus() {},
+    async getSyncStatus() {
+      return null
+    },
+  }
+  const coordinator = createLedgerStoreCoordinator({
+    ledgerPersistence: {
+      available: true,
+      positionRepository: mongoPositionRepository,
+      orderRepository: mongoOrderRepository,
+      cursorRepository: mongoCursorRepository,
+      executionRepository: mongoExecutionRepository,
+      async getStorageStatus() {
+        return {
+          state: "connected",
+          configured: true,
+          provider: "mongodb",
+        }
+      },
+    },
+    orderHistoryPersistence: {
+      database,
+      databaseName: "harvester.db",
+    },
+  })
+
+  assert.equal(coordinator.available, true)
+  assert.equal(coordinator.stores.length, 2)
+  assert.equal(coordinator.positionRepositories.length, 2)
+  assert.equal(coordinator.positionRepository, mongoPositionRepository)
+  assert.equal((await coordinator.getProjectionConvergence({
+    providerIdentity: {"providerType":"binance","providerInstanceId":"binance-primary","accountId":"account-one"},
+    environment: "testnet",
+  })).state, "converged")
+  const storageStatus = await coordinator.getStorageStatus()
+  assert.equal(storageStatus.stores.mongodb.state, "connected")
+  assert.equal(storageStatus.stores.sqlite.state, "connected")
+})

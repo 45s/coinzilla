@@ -604,3 +604,89 @@ it("keeps Ledger projections available when failure and recovery diagnostics thr
   assert.equal(recovered.marketSummaries[0].accountingStatus, "available",
     "A failing recovery logger must not make a valid projection unavailable.")
 })
+
+
+it("reads compact positions and unresolved orders without reading or retaining individual executions", async () => {
+  const summary = {
+    marketId: market.id,
+    totalBoughtQuantity: "2",
+    totalBoughtValue: "20",
+    totalSoldQuantity: "1",
+    totalSoldValue: "12",
+    remainingQuantity: "1",
+    remainingCostBasis: "10",
+    realizedProfitLoss: "2",
+    averageBuyPrice: "10",
+    averageSellPrice: "12",
+    averageEntryPrice: "10",
+    hasActivePosition: true,
+    feesByAsset: [{
+      assetId: "asset:USDT",
+      assetCode: "USDT",
+      amount: "0.1",
+      quoteValueAmount: "0.1",
+      valuationStatus: "complete",
+    }],
+  }
+  const positionRecord = {
+    marketId: market.id,
+    market,
+    summary,
+    projectionVersion: 1,
+    lastOrderId: "10",
+    lastTradeId: "100",
+    lastExecutedAt: 100,
+    coverage: {
+      status: "available_history_only",
+      complete: false,
+      retentionVerified: false,
+    },
+  }
+  const pendingOrder = {
+    id: "pending-order-10",
+    market,
+    symbol: market.symbol,
+    brokerOrderId: "10",
+    clientOrderId: "client-10",
+    side: "BUY",
+    status: "PARTIALLY_FILLED",
+    price: "10",
+    quantity: "2",
+    executedQuantity: "1",
+    remainingQuantity: "1",
+  }
+  const snapshot = await createLedgerQueries({
+    executionRepository: {
+      async listExecutions() {
+        throw new Error("Compact Ledger queries must not read individual executions.")
+      },
+      async getSyncStatus() {
+        return {
+          status: "completed",
+          runId: "run-compact",
+        }
+      },
+    },
+    positionRepository: {
+      async listPositions() {
+        return [positionRecord]
+      },
+    },
+    orderRepository: {
+      async listPendingOrders() {
+        return [pendingOrder]
+      },
+    },
+  }).getSnapshot({
+    accounts: [account],
+  })
+
+  assert.equal(snapshot.executionHistoryAvailable, false)
+  assert.deepEqual(snapshot.executions, [])
+  assert.equal(snapshot.marketSummaries.length, 1)
+  assert.equal(snapshot.marketSummaries[0].feesByAsset[0].amount, "0.1")
+  assert.equal(snapshot.positions.length, 1)
+  assert.equal(snapshot.positions[0].remainingQuantity, "1")
+  assert.equal(snapshot.pendingOrders.length, 1)
+  assert.equal(snapshot.pendingOrders[0].reconciliationState, "pending")
+})
