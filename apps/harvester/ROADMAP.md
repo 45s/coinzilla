@@ -627,6 +627,8 @@ The production strategy contains 49 JavaScript modules, each with a colocated un
 
 ## YouTube integration — PR #2179 (Harvester-hosted implementation)
 
+The current behavior and ownership contract is maintained in [Harvester-hosted YouTube Manager integration](docs/youtube-manager-integration.md).
+
 The runtime is the existing Dashboard + Harvester pair. Dashboard owns presentation, framework-independent client use cases and its typed adapter. Harvester owns the YouTube server module (OAuth state/PKCE, owner-scoped sessions, encrypted credentials, account/draft/submission repositories, YouTube Data API calls and HTTP routes) mounted on the existing loopback API listener at port 4201. The standalone `apps/youtube-manager` workspace is removed; there is no YouTube-specific listener or third deployable process.
 
 Keep the YouTube module isolated from trading strategies, brokers, exchange adapters, order lifecycle and trading decisions. Its database tables and migrations are Harvester-owned and isolated from trading-history semantics. Treat YouTube persistence as optional: migration, encryption-key, Google OAuth or YouTube API failures must leave the existing trading API and trading startup available. Do not make optional YouTube schema migration a prerequisite for trading-history persistence or startup. Preserve owner isolation, CSRF/origin/host protections, encrypted refresh tokens and PKCE material, explicit per-comment human confirmation, idempotency, and UNKNOWN outcomes that are never automatically replayed.
