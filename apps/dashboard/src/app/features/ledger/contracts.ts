@@ -122,11 +122,11 @@ export interface AvailableMarketSummary {
   readonly averageEntryPrice: string | null;
   readonly hasActivePosition: boolean;
   readonly feesByAsset: readonly LedgerFeeTotal[];
-  readonly coverage: LedgerHistoryCoverage;
-  readonly projectionVersion: number;
-  readonly lastOrderId: string | null;
-  readonly lastTradeId: string | null;
-  readonly lastExecutedAt: number | null;
+  readonly coverage?: LedgerHistoryCoverage;
+  readonly projectionVersion?: number;
+  readonly lastOrderId?: string | null;
+  readonly lastTradeId?: string | null;
+  readonly lastExecutedAt?: number | null;
 }
 
 export interface UnavailableMarketSummary {
@@ -139,9 +139,10 @@ export interface UnavailableMarketSummary {
   readonly baseAssetCode: string;
   readonly quoteAssetCode: string;
   readonly accountingStatus: 'unavailable';
-  readonly executionCount: number;
-  readonly buyExecutionCount: number;
-  readonly sellExecutionCount: number;
+  readonly executionCount?: number;
+  readonly buyExecutionCount?: number;
+  readonly sellExecutionCount?: number;
+  readonly coverage?: LedgerHistoryCoverage;
   readonly errorCode: string;
 }
 
@@ -209,8 +210,8 @@ export interface LedgerSnapshot {
   readonly executions: readonly LedgerExecution[];
   readonly executionHistoryAvailable: boolean;
   readonly syncStatuses: readonly LedgerSyncStatus[];
-  readonly storageStatus: LedgerStorageStatus;
-  readonly projectionConvergence: readonly LedgerAccountProjectionConvergence[];
+  readonly storageStatus?: LedgerStorageStatus;
+  readonly projectionConvergence?: readonly LedgerAccountProjectionConvergence[];
 }
 
 export interface LedgerStorageStoreStatus {

@@ -34,6 +34,7 @@ import {
   formatLedgerMoney,
   formatLedgerPositionValue,
   formatLedgerSyncStatus,
+  formatLedgerTimestamp,
 } from './view-model';
 
 @Component({
@@ -167,6 +168,10 @@ export class LedgerComponent implements OnInit, OnDestroy {
 
   formatPositionValue(value: string | null): string {
     return formatLedgerPositionValue(value);
+  }
+
+  formatTimestamp(timestamp: number | null): string {
+    return formatLedgerTimestamp(timestamp);
   }
 
   formatEnvironment(environment: 'testnet' | 'live'): string {

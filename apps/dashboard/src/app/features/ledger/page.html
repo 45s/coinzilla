@@ -245,7 +245,7 @@
                       <td class="numeric metric-quantity">{{ formatMoney(summary.remainingQuantity, summary.baseAssetCode) }}</td>
                       <td class="numeric metric-cost">{{ formatMoney(summary.remainingCostBasis, summary.quoteAssetCode) }}</td>
                       <td class="numeric">
-                        @if (summary.feesByAsset.length === 0) {
+                        @if (!summary.feesByAsset || summary.feesByAsset.length === 0) {
                           —
                         } @else {
                           @for (fee of summary.feesByAsset; track fee.assetCode) {
