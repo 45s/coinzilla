@@ -53,6 +53,29 @@ test("revokes a session and makes it unusable immediately", async () => {
   })
 })
 
+test("restoring the database can revoke old sessions and reopen pairing with the same deployment code", async () => {
+  await withRepository({
+    run: async ({ repository }) => {
+      const firstSession = await repository.pair({
+        pairingCode: "local-pairing-secret-0123456789-abcdef",
+      })
+      assert.ok(firstSession)
+      assert.equal(await repository.revoke(firstSession.sessionId), true)
+      assert.equal(repository.resolve(firstSession.sessionId), null)
+
+      assert.equal(await repository.resetPairing(), true)
+      const restoredSession = await repository.pair({
+        pairingCode: "local-pairing-secret-0123456789-abcdef",
+      })
+      assert.ok(restoredSession)
+      assert.notEqual(restoredSession.sessionId, firstSession.sessionId)
+      assert.equal(await repository.pair({
+        pairingCode: "local-pairing-secret-0123456789-abcdef",
+      }), null)
+    },
+  })
+})
+
 test("rotating the deployment pairing code reopens the one-time pairing gate", async () => {
   const database = await createYoutubeManagerTestDatabase({ filename: ":memory:" })
   try {
