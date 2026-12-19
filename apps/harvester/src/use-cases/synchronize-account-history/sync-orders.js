@@ -552,22 +552,43 @@ async function completeOrderHistoryScan({ cursor, historyOptions } = {}) {
   }).then(() => cursor)
 }
 
+function advanceOrderHistoryCursor({ lastOrderId, symbol, state } = {}) {
+  if (lastOrderId >= Number.MAX_SAFE_INTEGER) {
+    state.currentOperation = "ORDER_CURSOR_ADVANCE"
+    throw new RangeError(`Binance order history cannot advance its cursor for ${symbol}`)
+  }
+  return lastOrderId + 1
+}
+
 async function fetchOrderHistoryForMarket(input) {
+  const {
+    broker,
+    symbol,
+    repositories,
+    providerIdentity,
+    environment,
+    limit,
+    requestDelayMs,
+    sleep,
+    now,
+    state,
+    forceRebuild,
+  } = input
   const historyOptions = {
-    broker: input.broker,
-    symbol: input.symbol,
-    repositories: input.repositories,
-    providerIdentity: input.providerIdentity,
-    environment: input.environment,
-    limit: input.limit,
-    requestDelayMs: input.requestDelayMs,
-    sleep: input.sleep,
-    now: input.now,
-    state: input.state,
+    broker,
+    symbol,
+    repositories,
+    providerIdentity,
+    environment,
+    limit,
+    requestDelayMs,
+    sleep,
+    now,
+    state,
   }
   const cursor = await resolveOrderHistoryCursor({
     ...historyOptions,
-    forceRebuild: input.forceRebuild,
+    forceRebuild,
   })
   let { orderId, lastOrderId } = cursor
   let requireAnchor = cursor.anchorOrderId !== null
@@ -580,8 +601,12 @@ async function fetchOrderHistoryForMarket(input) {
       requireAnchor,
     })
     requireAnchor = false
-    lastOrderId = page.lastOrderId
-    if (page.pageLength < historyOptions.limit) {
+    const {
+      pageLength,
+      lastOrderId: nextLastOrderId,
+    } = page
+    lastOrderId = nextLastOrderId
+    if (pageLength < historyOptions.limit) {
       return completeOrderHistoryScan({
         cursor,
         historyOptions,

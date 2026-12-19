@@ -327,7 +327,10 @@ function normalizePositionProjection(records) {
     lastOrderId: record.lastOrderId,
     lastTradeId: record.lastTradeId,
     coverage: record.coverage,
-  })).sort((...pair) => compareProjectionRecords({ records: pair, field: "marketId" }))
+  })).sort((...pair) => compareProjectionRecords({
+    records: pair,
+    field: "marketId",
+  }))
 }
 
 function normalizePendingProjection(records) {
@@ -340,7 +343,10 @@ function normalizePendingProjection(records) {
     reconciledFillQuantity: record.reconciledFillQuantity ?? "0",
     lastReconciledTradeId: record.lastReconciledTradeId ?? null,
     remainingQuantity: record.remainingQuantity,
-  })).sort((...pair) => compareProjectionRecords({ records: pair, field: "id" }))
+  })).sort((...pair) => compareProjectionRecords({
+    records: pair,
+    field: "id",
+  }))
 }
 
 function resolveProjectionConvergenceState({ storeCount, converged } = {}) {
