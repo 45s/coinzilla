@@ -90,7 +90,9 @@ function createLegacyPositionInitializationStartup() {
 }
 
 nodeTest("accepts successful empty Legacy Position Reducer initialization", async () => {
-  const portfolio = createLegacyPositionInitializationPortfolio({ ok: true })
+  const portfolio = createLegacyPositionInitializationPortfolio({
+    ok: true,
+  })
   const result = await initializeHarvesterMarketMetadata({
     startup: createLegacyPositionInitializationStartup(),
     portfolio,
@@ -117,7 +119,13 @@ nodeTest("propagates the exact Legacy Position Reducer initialization failure", 
 })
 
 nodeTest("fails closed when Legacy Position Reducer initialization has no confirmed result", async () => {
-  for (const initializationResult of [undefined, { ok: false, errors: [] }]) {
+  for (const initializationResult of [
+    undefined,
+    {
+      ok: false,
+      errors: [],
+    },
+  ]) {
     const portfolio = createLegacyPositionInitializationPortfolio(initializationResult)
     await assert.rejects(
       initializeHarvesterMarketMetadata({
