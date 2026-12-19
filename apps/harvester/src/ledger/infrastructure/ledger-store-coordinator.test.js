@@ -160,7 +160,7 @@ it("composes independent MongoDB and SQLite repositories and exposes their conve
   assert.equal(storageStatus.stores.sqlite.state, "connected")
 })
 
-it("fails closed instead of silently using only one explicitly required store", () => {
+it("keeps an available store operational and reports a missing required store as degraded", async () => {
   const coordinator = createLedgerStoreCoordinator({
     ledgerPersistence: {
       available: true,
@@ -171,9 +171,11 @@ it("fails closed instead of silently using only one explicitly required store", 
     },
     requiredStores: ["mongodb", "sqlite"],
   })
-  assert.equal(coordinator.available, false)
+  assert.equal(coordinator.available, true, "An available configured store must continue serving broker-history restoration.")
   assert.equal(coordinator.code, "LEDGER_REQUIRED_STORE_UNAVAILABLE")
+  assert.deepEqual(coordinator.stores.map((store) => store.name), ["mongodb"])
   assert.deepEqual(coordinator.missingRequiredStores, ["sqlite"])
+  assert.equal((await coordinator.getStorageStatus()).state, "degraded")
 })
 
 it("supports MongoDB Ledger independently when local SQLite Trading History is disabled", () => {

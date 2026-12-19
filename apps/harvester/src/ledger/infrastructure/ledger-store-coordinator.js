@@ -461,10 +461,12 @@ export function createLedgerStoreCoordinator({
       ...status,
       requiredStores: Object.freeze([...requiredStores]),
       missingRequiredStores: Object.freeze([...missingRequiredStores]),
-      state: missingRequiredStores.length > 0 ? "unavailable" : status.state,
+      state: missingRequiredStores.length > 0
+        ? stores.length > 0 ? "degraded" : "unavailable"
+        : status.state,
     })
   }
-  if (missingRequiredStores.length > 0 || stores.length === 0) {
+  if (stores.length === 0) {
     return Object.freeze({
       available: false,
       code: missingRequiredStores.length > 0
@@ -477,8 +479,10 @@ export function createLedgerStoreCoordinator({
   const primary = stores.find((store) => store.name === "mongodb") ?? stores[0]
   return Object.freeze({
     available: true,
+    code: missingRequiredStores.length > 0 ? "LEDGER_REQUIRED_STORE_UNAVAILABLE" : null,
     stores: Object.freeze(stores),
     requiredStores: Object.freeze([...requiredStores]),
+    missingRequiredStores: Object.freeze(missingRequiredStores),
     positionRepositories: Object.freeze(stores.map((store) => store.positionRepository)),
     positionRepository: primary.positionRepository,
     executionRepository: createCompositeExecutionRepository({

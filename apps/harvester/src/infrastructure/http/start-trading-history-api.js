@@ -333,6 +333,7 @@ function createLedgerFacadeServices({ storeCoordinator, runtime, eventBus, logge
     orderRepository: storeCoordinator.orderRepository,
     cursorRepository: storeCoordinator.cursorRepository,
     positionRepositories: storeCoordinator.positionRepositories,
+    missingRequiredStores: storeCoordinator.missingRequiredStores,
     logger,
   })
   const queries = createLedgerQueries({

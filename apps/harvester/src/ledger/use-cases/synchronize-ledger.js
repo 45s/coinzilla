@@ -467,22 +467,29 @@ async function runAccountHistorySynchronization({
   startedAt,
   counters,
   lastSuccessfulSyncAt,
+  missingRequiredStores = [],
   now,
 } = {}) {
   const diagnostics = resolveDiagnostics({ result })
-  const status = resolveFinalStatus({
-    result,
-    diagnostics,
-  })
-  return createCompletedStatus({
+  const resolvedStatus = resolveFinalStatus({ result, diagnostics })
+  const status = result?.ok === true && missingRequiredStores.length > 0
+    ? "partially_completed"
+    : resolvedStatus
+  const completed = createCompletedStatus({
     runId,
     startedAt,
     completedAt: now(),
     status,
     diagnostics,
     counters,
-    errorCode: result?.ok === true ? null : resolveSynchronizationResultErrorCode({ result }),
+    errorCode: result?.ok === true
+      ? missingRequiredStores.length > 0 ? "LEDGER_REQUIRED_STORE_UNAVAILABLE" : null
+      : resolveSynchronizationResultErrorCode({ result }),
     lastSuccessfulSyncAt,
+  })
+  return Object.freeze({
+    ...completed,
+    missingRequiredStores: Object.freeze([...missingRequiredStores]),
   })
 }async function runAndPersistSynchronization({
   input,
@@ -491,6 +498,7 @@ async function runAccountHistorySynchronization({
   startedAt,
   counters,
   lastSuccessfulSyncAt,
+  missingRequiredStores,
   executionRepository,
   orderRepository,
   cursorRepository,
@@ -520,6 +528,7 @@ async function runAccountHistorySynchronization({
     startedAt,
     counters,
     lastSuccessfulSyncAt,
+    missingRequiredStores,
     now,
   })
   await saveStatus({
@@ -569,6 +578,7 @@ async function executeSynchronization({
   input,
   scope,
   runId,
+  missingRequiredStores,
   executionRepository,
   orderRepository,
   cursorRepository,
@@ -602,6 +612,7 @@ async function executeSynchronization({
       startedAt,
       counters,
       lastSuccessfulSyncAt,
+      missingRequiredStores,
       executionRepository,
       orderRepository,
       cursorRepository,
@@ -656,6 +667,7 @@ function assertSynchronizationDependencies({
  */
 function createSynchronizationStarter({
   activeRuns,
+  missingRequiredStores,
   executionRepository,
   orderRepository,
   cursorRepository,
@@ -681,6 +693,7 @@ function createSynchronizationStarter({
       input,
       scope,
       runId,
+      missingRequiredStores,
       executionRepository,
       orderRepository,
       cursorRepository,
@@ -732,6 +745,7 @@ function createSynchronizationStatusReader({ executionRepository } = {}) {
  */
 export function createLedgerSynchronization({
   executionRepository,
+  missingRequiredStores = [],
   orderRepository,
   cursorRepository,
   positionRepositories,
@@ -752,6 +766,7 @@ export function createLedgerSynchronization({
   const activeRuns = new Map()
   const start = createSynchronizationStarter({
     activeRuns,
+    missingRequiredStores,
     executionRepository,
     orderRepository,
     cursorRepository,
