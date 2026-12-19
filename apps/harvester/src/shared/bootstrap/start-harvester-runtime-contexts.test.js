@@ -99,6 +99,28 @@ nodeTest("composes strategy-owned capabilities for the trading-engine Portfolio 
 })
 
 
+nodeTest("keeps read-only engine price freshness independent of trading health admission", () => {
+  const freshness = createHarvesterMarketDataFreshness({
+    startup: {
+      now: () => 10_000,
+      tradingEnabled: false,
+    },
+    resources: {
+      marketPriceIntake: new Map([
+        ["ADAUSDT", {
+          marketStreamHealthCapabilityStatus: "UNKNOWN",
+          marketStreamHealthSnapshot: null,
+        }],
+      ]),
+    },
+  })
+
+  assert.equal(freshness.isMarketPriceFresh({
+    symbol: "ADAUSDT",
+    timestamp: 9_999,
+  }), true)
+})
+
 nodeTest("blocks engine price freshness only while normalized broker health is unsafe", () => {
   const marketPriceIntake = new Map([
     ["ADAUSDT", {
