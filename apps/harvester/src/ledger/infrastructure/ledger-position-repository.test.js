@@ -121,6 +121,20 @@ it("resets interrupted rebuild staging and never claims complete coverage withou
   const database = createDatabase()
   const repository = createLedgerPositionRepository({ database })
   const updatedAt = "2026-12-19T03:00:00.000Z"
+  await repository.applyFillPage({
+    scope,
+    market,
+    lastTradeId: "90",
+    lastExecutedAt: 90,
+    updatedAt,
+    fills: [createFill({
+      tradeId: 90,
+      brokerOrderId: 9,
+      quantity: "1",
+      quoteQuantity: "10",
+      executedAt: 90,
+    })],
+  })
   await repository.beginRebuild({ scope, symbol: "DOGEUSDT", updatedAt })
   await repository.applyFillPage({
     scope,
@@ -152,5 +166,42 @@ it("resets interrupted rebuild staging and never claims complete coverage withou
       reason: "Broker retention boundary is unknown.",
     },
   })
-  assert.equal((await repository.listPositions({ scope })).length, 0)
+  const positions = await repository.listPositions({ scope })
+  assert.equal(positions.length, 1, "An empty rebuild must preserve the last known summary.")
+  assert.equal(positions[0].summary.totalBoughtQuantity, "1")
+  assert.equal(positions[0].coverage.complete, false, "An unknown broker retention boundary must downgrade coverage.")
+})
+
+it("promotes a completed full rebuild into one active compact position", async () => {
+  const database = createDatabase()
+  const repository = createLedgerPositionRepository({ database })
+  const updatedAt = "2026-12-19T03:00:00.000Z"
+  await repository.beginRebuild({ scope, symbol: "DOGEUSDT", updatedAt })
+  await repository.applyFillPage({
+    scope,
+    market,
+    lastTradeId: "101",
+    lastExecutedAt: 102,
+    updatedAt,
+    fills: [
+      createFill({ tradeId: 100, brokerOrderId: 10, quantity: "1", quoteQuantity: "10", executedAt: 101 }),
+      createFill({ tradeId: 101, brokerOrderId: 11, quantity: "1", quoteQuantity: "12", executedAt: 102 }),
+    ],
+  })
+  await repository.completeRebuild({
+    scope,
+    symbol: "DOGEUSDT",
+    updatedAt: "2026-12-19T03:01:00.000Z",
+    coverage: {
+      complete: true,
+      retentionVerified: false,
+      reason: "The broker does not expose a verifiable retention horizon.",
+    },
+  })
+  const positions = await repository.listPositions({ scope })
+  assert.equal(positions.length, 1)
+  assert.equal(positions[0].summary.totalBoughtQuantity, "2")
+  assert.equal(positions[0].summary.totalBoughtValue, "22")
+  assert.equal(positions[0].coverage.complete, false)
+  assert.equal(database.collections.get("ledger_position_rebuilds").size, 0)
 })
