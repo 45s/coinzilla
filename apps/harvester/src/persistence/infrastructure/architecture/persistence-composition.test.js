@@ -115,7 +115,7 @@ it("reports provider initialization failure separately from a connected or misco
 })
 
 it("shares one in-flight initialization and never duplicates profile resources", async () => {
-  const composition = createHarvesterPersistenceComposition({ env: {} })
+  const composition = createHarvesterPersistenceComposition({ env: { HARVESTER_LOCAL_TRADING_HISTORY_ENABLED: "true" } })
   const resource = { close() {} }
   let calls = 0
   const initialize = async () => {
