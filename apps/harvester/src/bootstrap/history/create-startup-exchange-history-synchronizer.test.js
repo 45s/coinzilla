@@ -95,26 +95,17 @@ test("skips history synchronization when recovery is disabled", async () => {
 
 test("does not let the Operational State Store component suppress strategy-owned history synchronization", async () => {
   let calls = 0
-  const fixture = createHistoryFixture({ recoveryEnabled: true, recoveryOperationStoreEnabled: false })
-  const synchronize = createStartupExchangeHistorySynchronizer({
-    synchronizeAccountHistory: async () => {
-      calls += 1
-      return { ok: true, data: {} }
-    },
+  const fixture = createHistoryFixture({
+    recoveryEnabled: true,
+    recoveryOperationStoreEnabled: false,
   })
-
-  await synchronize(fixture)
-
-  assert.equal(calls, 1, "The Operational State Store component must not disable strategy-owned startup history synchronization.")
-})
-
-test("does not let the Operational State Store component suppress strategy-owned history synchronization", async () => {
-  let calls = 0
-  const fixture = createHistoryFixture({ recoveryEnabled: true, recoveryOperationStoreEnabled: false })
   const synchronize = createStartupExchangeHistorySynchronizer({
     synchronizeAccountHistory: async () => {
       calls += 1
-      return { ok: true, data: {} }
+      return {
+        ok: true,
+        data: {},
+      }
     },
   })
 
