@@ -197,7 +197,10 @@ async function removeReconciledTerminalOrder({ database, record, fillsReconciled
   if (!record || typeof record.id !== "string") {
     throw new TypeError("Terminal order removal requires its persisted order record")
   }
-  if (PENDING_ORDER_STATUSES.has(record.status) || !TERMINAL_ORDER_STATUSES.has(record.status)) {
+  if (PENDING_ORDER_STATUSES.has(record.status)) {
+    throw new Error("Cannot remove a pending or unresolved Ledger order")
+  }
+  if (!TERMINAL_ORDER_STATUSES.has(record.status)) {
     return false
   }
   const current = await database.readOne({
@@ -207,7 +210,10 @@ async function removeReconciledTerminalOrder({ database, record, fillsReconciled
   if (!current) {
     return false
   }
-  if (PENDING_ORDER_STATUSES.has(current.status) || !TERMINAL_ORDER_STATUSES.has(current.status)) {
+  if (PENDING_ORDER_STATUSES.has(current.status)) {
+    throw new Error("Cannot remove a pending or unresolved Ledger order")
+  }
+  if (!TERMINAL_ORDER_STATUSES.has(current.status)) {
     return false
   }
   if (current.market?.id !== record.market?.id

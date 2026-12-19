@@ -821,10 +821,16 @@ it("removes a terminal order only after explicit fill reconciliation and never r
     id: terminal.id,
   }) !== null, true, "Terminal orders remain unresolved until their broker fills have been reconciled.")
   await assert.rejects(
-    repositories.orderRepository.removeReconciledTerminalOrder({ record: pending }),
+    repositories.orderRepository.removeReconciledTerminalOrder({
+      record: pending,
+      fillsReconciled: true,
+    }),
     /pending|unresolved/i,
   )
-  await repositories.orderRepository.removeReconciledTerminalOrder({ record: terminal })
+  await repositories.orderRepository.removeReconciledTerminalOrder({
+    record: terminal,
+    fillsReconciled: true,
+  })
 
   assert.equal(await database.readOne({
     collection: "ledger_orders",

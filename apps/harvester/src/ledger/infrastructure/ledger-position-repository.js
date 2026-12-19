@@ -222,7 +222,7 @@ function createPositionRecord({ id, scope, market, summary, existing, page } = {
   }
 }
 
-async function persistPositionRecord({ database, collection, record, existing } = {}) {
+async function persistPositionRecord({ database, collection, record, existing, retryInput } = {}) {
   if (existing) {
     const changes = { ...record }
     delete changes.id
@@ -252,16 +252,26 @@ async function persistPositionRecord({ database, collection, record, existing } 
     if (!concurrent) {
       throw error
     }
-    return applyFillPageToRecord({
-      database,
+    if (retryInput) {
+      return applyFillPageToRecord({
+        database,
+        collection,
+        id: record.id,
+        existing: concurrent,
+        ...retryInput,
+      })
+    }
+    const changes = { ...record }
+    delete changes.id
+    const updated = await database.update({
       collection,
       id: record.id,
-      existing: concurrent,
-      input: record.input,
-      scope: record.scope,
-      market: record.market,
-      page: record.page,
+      changes,
     })
+    if (!updated) {
+      throw new Error("Ledger compact position disappeared during concurrent rebuild promotion")
+    }
+    return updated
   }
 }
 
@@ -294,29 +304,22 @@ async function applyFillPageToRecord({ database, collection, id, existing, input
     existing,
     page: nextPage,
   })
-  record.input = undefined
   const stored = await persistPositionRecord({
     database,
     collection,
-    record: {
-      ...record,
-      input: {
-        fills: newFills,
-      },
+    record,
+    existing,
+    retryInput: {
+      input,
       scope,
       market,
-      page: nextPage,
+      page,
     },
-    existing,
   })
-  const clean = { ...stored }
-  delete clean.input
-  delete clean.scope
-  delete clean.page
   return {
     applied: true,
-    summary: clean.summary,
-    record: clean,
+    summary: stored.summary,
+    record: stored,
   }
 }
 
@@ -468,7 +471,6 @@ async function completeRebuild({ database, input } = {}) {
       value: input.updatedAt,
     }),
   }
-  delete record.symbol
   const active = await database.readOne({
     collection: POSITION_COLLECTION,
     id: record.id,
