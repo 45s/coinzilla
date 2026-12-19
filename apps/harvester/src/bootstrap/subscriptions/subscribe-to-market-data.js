@@ -6,6 +6,7 @@ import {
   mapBrokerSubscriptionEstablishedData,
   mapBrokerSubscriptionFailedData,
 } from "../../application/events/lifecycle-event-dtos.js"
+import { isLegacyPositionReducerStrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 
 function logSystem({ logger,
   ...data }) {
@@ -101,10 +102,180 @@ function attachMarketDataSourceIdentity({ event, sourceIdentity }) {
 }
 
 
-function logMarketPriceEvaluation({ logger,
+function getObservationTime(now) {
+  const observedAt = typeof now === "function" ? now() : Date.now()
+  return Number.isSafeInteger(observedAt) && observedAt > 0 ? observedAt : Date.now()
+}
+
+function resolveStrategyRoutes({ executionRoutes = [], symbol } = {}) {
+  const strategyIds = new Set()
+  for (const route of executionRoutes) {
+    if (route.symbol === symbol && typeof route.strategyId === "string") {
+      strategyIds.add(normalizeStrategyId({ strategyId: route.strategyId }))
+    }
+  }
+  return [...strategyIds]
+}
+
+function getStrategyHealthState({ intakeState, strategyId } = {}) {
+  intakeState.strategyHealth ??= {}
+  intakeState.strategyHealth[strategyId] ??= {
+    eventDelivery: {
+      status: "WAITING",
+      receivedCount: 0,
+      lastReceivedAt: null,
+      reasonCode: "NO_MARKET_EVENT_RECEIVED",
+    },
+    evaluation: {
+      status: "WAITING",
+      count: 0,
+      lastEvaluatedAt: null,
+      durationMs: null,
+      reasonCode: "EVALUATION_NOT_STARTED",
+    },
+    decision: {
+      status: "WAITING",
+      action: null,
+      reasonCode: "EVALUATION_NOT_STARTED",
+    },
+  }
+  return intakeState.strategyHealth[strategyId]
+}
+
+function recordStrategyMarketEvent({ executionRoutes, symbol, intakeState, now } = {}) {
+  for (const strategyId of resolveStrategyRoutes({ executionRoutes, symbol })) {
+    const state = getStrategyHealthState({ intakeState, strategyId })
+    state.eventDelivery = {
+      status: "RECEIVED",
+      receivedCount: state.eventDelivery.receivedCount + 1,
+      lastReceivedAt: getObservationTime(now),
+      reasonCode: null,
+    }
+  }
+}
+
+function resolveStrategyEvaluation({ strategyId, processed } = {}) {
+  const strategyResult = isLegacyPositionReducerStrategyId(strategyId)
+    ? processed?.data?.legacyPositionReducer
+    : processed?.data
+  const decision = strategyResult?.decision
+  const hasDecision = Boolean(decision)
+  const action = decision?.action ??
+    (decision?.actions?.length
+      ? decision.actions.map(({ side }) => side).join("+")
+      : hasDecision ? "NO_ACTION" : null)
+  const failed = processed?.ok !== true
+  const skipped = strategyResult?.skipped === true || decision?.outcome === "SKIPPED"
+  const blocked = decision?.outcome === "BLOCKED" || decision?.status === "BLOCKED"
+  const status = failed
+    ? "FAILED"
+    : blocked
+      ? "BLOCKED"
+      : skipped || !hasDecision
+        ? "SKIPPED"
+        : action === "NO_ACTION"
+          ? "IDLE"
+          : "READY"
+  const reasonCode = [
+    decision?.reasonCode,
+    strategyResult?.reasonCode,
+    strategyResult?.reason,
+    processed?.errors?.[0]?.code,
+  ].find((value) => typeof value === "string" && /^[A-Z0-9_]{1,80}$/.test(value)) ?? null
+  return {
+    status,
+    action,
+    reasonCode,
+    evaluationStatus: failed ? "FAILED" : skipped || !hasDecision ? "SKIPPED" : "COMPLETED",
+    evaluationId: decision?.evaluationId ?? null,
+    decisionId: decision?.decisionId ?? null,
+  }
+}
+
+function logStrategyMarketEvaluation({
+  logger,
+  symbol,
+  strategyId,
+  priceEvent,
+  processed,
+  intakeState,
+  now,
+  durationMs,
+}) {
+  const state = getStrategyHealthState({ intakeState, strategyId })
+  const previousStatus = state.decision.status
+  const previousReasonCode = state.decision.reasonCode
+  const result = resolveStrategyEvaluation({ strategyId, processed })
+  const evaluatedAt = getObservationTime(now)
+  const count = state.evaluation.count + 1
+  state.evaluation = {
+    status: result.evaluationStatus,
+    count,
+    lastEvaluatedAt: evaluatedAt,
+    durationMs,
+    reasonCode: result.reasonCode,
+    errorCode: processed?.errors?.[0]?.code ?? null,
+  }
+  state.decision = {
+    status: result.status,
+    action: result.action,
+    reasonCode: result.reasonCode,
+    evaluationId: result.evaluationId,
+    decisionId: result.decisionId,
+  }
+  state.inputSummary = {
+    marketPrice: priceEvent?.price,
+    priceFresh: true,
+    bookFresh: intakeState.hasFreshWebSocketBook === true,
+  }
+  if (previousStatus !== result.status || previousReasonCode !== result.reasonCode) {
+    logger.info?.({
+      message: "Harvester strategy market status changed",
+      strategyId,
+      symbol,
+      status: result.status,
+      action: result.action,
+      reasonCode: result.reasonCode,
+      evaluationCount: count,
+      durationMs,
+    })
+  }
+  logger.debug?.({
+    message: "Harvester strategy market evaluation completed",
+    strategyId,
+    symbol,
+    status: result.status,
+    action: result.action,
+    reasonCode: result.reasonCode,
+    evaluationId: result.evaluationId,
+    decisionId: result.decisionId,
+    evaluationCount: count,
+    durationMs,
+  })
+}
+
+function logMarketPriceEvaluation({
+  logger,
   symbol,
   priceEvent,
-  processed }) {
+  processed,
+  executionRoutes = [],
+  intakeState,
+  now,
+  durationMs,
+}) {
+  for (const strategyId of resolveStrategyRoutes({ executionRoutes, symbol })) {
+    logStrategyMarketEvaluation({
+      logger,
+      symbol,
+      strategyId,
+      priceEvent,
+      processed,
+      intakeState,
+      now,
+      durationMs,
+    })
+  }
   if (!processed?.ok) {
     return
   }
@@ -204,11 +375,12 @@ function createMarketPriceHandler({
   logger,
   intakeState,
   sourceIdentity,
+  executionRoutes,
+  now,
 }) {
   return (priceEvent) => {
     if (isStopped()) {
-      return toResult({ data: { skipped: true,
-reason: "STOPPING" } })
+      return toResult({ data: { skipped: true, reason: "STOPPING" } })
     }
     const sourcedPriceEvent = attachMarketDataSourceIdentity({
       event: priceEvent,
@@ -220,6 +392,13 @@ reason: "STOPPING" } })
     } catch {
       // The trading engine reports malformed events through its normal result.
     }
+    recordStrategyMarketEvent({
+      executionRoutes,
+      symbol,
+      intakeState,
+      now,
+    })
+    const startedAt = globalThis.performance?.now?.() ?? Date.now()
     intakeState.latestWebSocketPriceTask = Promise.resolve()
       .then(() => processMarketPrice({
         symbol,
@@ -228,26 +407,45 @@ reason: "STOPPING" } })
         settings,
       }))
       .then((processed) => {
+        const durationMs = Math.max(
+          0,
+          Math.round((globalThis.performance?.now?.() ?? Date.now()) - startedAt),
+        )
+        logMarketPriceEvaluation({
+          logger,
+          symbol,
+          priceEvent: sourcedPriceEvent,
+          processed,
+          executionRoutes,
+          intakeState,
+          now,
+          durationMs,
+        })
         if (!processed.ok) {
-          reportPriceError({ symbol,
-errors: processed.errors })
-        } else {
-          if (freshWebSocketPriceEvent) {
-            intakeState.hasFreshWebSocketPrice = true
-            intakeState.initialPriceSeeded = false
-          }
-          logMarketPriceEvaluation({ logger,
-symbol,
-priceEvent: sourcedPriceEvent,
-processed })
+          reportPriceError({ symbol, errors: processed.errors })
+        } else if (freshWebSocketPriceEvent) {
+          intakeState.hasFreshWebSocketPrice = true
+          intakeState.initialPriceSeeded = false
         }
         return processed
       })
       .catch((error) => {
-        reportPriceError({ symbol,
-error })
-        return { ok: false,
-errors: [error] }
+        const durationMs = Math.max(
+          0,
+          Math.round((globalThis.performance?.now?.() ?? Date.now()) - startedAt),
+        )
+        logMarketPriceEvaluation({
+          logger,
+          symbol,
+          priceEvent: sourcedPriceEvent,
+          processed: { ok: false, errors: [error] },
+          executionRoutes,
+          intakeState,
+          now,
+          durationMs,
+        })
+        reportPriceError({ symbol, error })
+        return { ok: false, errors: [error] }
       })
     return intakeState.latestWebSocketPriceTask
   }
@@ -422,6 +620,8 @@ async function subscribeToMarketPrice({
   reportPriceError,
   subscriptions,
   marketPriceIntake,
+  executionRoutes,
+  now,
 }) {
   const intakeState = resetMarketPriceIntakeState({ marketPriceIntake,
 symbol })
@@ -436,6 +636,8 @@ symbol })
     logger,
     intakeState,
     sourceIdentity,
+    executionRoutes,
+    now,
   })
   const result = await requestMarketPriceSubscription({
     broker,
@@ -733,24 +935,38 @@ async function processInitialMarketPrice({ context,
   pairConfig,
   priceEvent,
   intakeState }) {
+  recordStrategyMarketEvent({
+    executionRoutes: context.executionRoutes,
+    symbol,
+    intakeState,
+    now: context.now,
+  })
+  const startedAt = globalThis.performance?.now?.() ?? Date.now()
   const processed = await context.processMarketPrice({
     symbol,
     priceEvent,
     pairConfig,
     settings: context.settings,
   })
-  if (!processed.ok) {
-    reportPriceError({ symbol,
-      errors: processed.errors })
-    return
-  }
-  intakeState.initialPriceSeeded = true
+  const durationMs = Math.max(
+    0,
+    Math.round((globalThis.performance?.now?.() ?? Date.now()) - startedAt),
+  )
   logMarketPriceEvaluation({
     logger: context.logger,
     symbol,
     priceEvent,
     processed,
+    executionRoutes: context.executionRoutes,
+    intakeState,
+    now: context.now,
+    durationMs,
   })
+  if (!processed.ok) {
+    reportPriceError({ symbol, errors: processed.errors })
+    return
+  }
+  intakeState.initialPriceSeeded = true
 }
 
 async function seedMissingInitialPrices({ context,
@@ -829,6 +1045,7 @@ function createMarketDataSubscriptionContext(options) {
     marketDataProviderTypes,
     marketDataProviderIdentities,
     marketDataEnvironment,
+    executionRoutes = [],
     allowPartialMarketData = false,
   } = options
   return {
@@ -838,6 +1055,7 @@ function createMarketDataSubscriptionContext(options) {
     marketDataProviderTypes,
     marketDataProviderIdentities,
     marketDataEnvironment,
+    executionRoutes,
     allowPartialMarketData,
     providerInstanceId,
     brokerName,
