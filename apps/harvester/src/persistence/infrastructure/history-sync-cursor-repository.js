@@ -170,79 +170,88 @@ function saveReconciliationVersion({
   )
 }
 
+function createGetCursor({ database }) {
+  return async ({ providerIdentity, environment, symbol } = {}) => {
+    const identity = resolveCursorIdentity({
+      providerIdentity,
+      environment,
+      symbol,
+    })
+    return readCursor({
+      database,
+      identity,
+    })
+  }
+}
+
+function createSaveCursorMethod({ database, cursorType }) {
+  return async ({ providerIdentity, environment, symbol, updatedAt, ...values } = {}) => {
+    const identity = resolveCursorIdentity({
+      providerIdentity,
+      environment,
+      symbol,
+    })
+    saveCursor({
+      database,
+      identity,
+      cursorType,
+      cursorValue: values[cursorType === "order" ? "lastOrderId" : "lastTradeId"],
+      updatedAt,
+    })
+  }
+}
+
+function createBeginHistoryReconciliation({ database }) {
+  return async ({ providerIdentity, environment, symbol, updatedAt } = {}) => {
+    const identity = resolveCursorIdentity({
+      providerIdentity,
+      environment,
+      symbol,
+    })
+    saveReconciliationVersion({
+      database,
+      identity,
+      version: 0,
+      updatedAt,
+      reset: true,
+    })
+  }
+}
+
+function createMarkHistoryReconciled({ database }) {
+  return async ({ providerIdentity, environment, symbol, version, updatedAt } = {}) => {
+    const identity = resolveCursorIdentity({
+      providerIdentity,
+      environment,
+      symbol,
+    })
+    if (!Number.isSafeInteger(version) || version < 1) {
+      throw new TypeError("History-sync reconciliation completion requires a positive version")
+    }
+    saveReconciliationVersion({
+      database,
+      identity,
+      version,
+      updatedAt,
+    })
+  }
+}
+
 export function createHistorySyncCursorRepository({ database } = {}) {
   if (!database || typeof database.prepare !== "function") {
     throw new TypeError("History-sync cursor persistence requires a connected SQLite database")
   }
   return Object.freeze({
-    get: async ({ providerIdentity, environment, symbol } = {}) => {
-      const identity = resolveCursorIdentity({
-        providerIdentity,
-        environment,
-        symbol,
-      })
-      return readCursor({
-        database,
-        identity,
-      })
-    },
-    saveOrderCursor: async ({ providerIdentity, environment, symbol, lastOrderId, updatedAt } = {}) => {
-      const identity = resolveCursorIdentity({
-        providerIdentity,
-        environment,
-        symbol,
-      })
-      saveCursor({
-        database,
-        identity,
-        cursorType: "order",
-        cursorValue: lastOrderId,
-        updatedAt,
-      })
-    },
-    saveTradeCursor: async ({ providerIdentity, environment, symbol, lastTradeId, updatedAt } = {}) => {
-      const identity = resolveCursorIdentity({
-        providerIdentity,
-        environment,
-        symbol,
-      })
-      saveCursor({
-        database,
-        identity,
-        cursorType: "trade",
-        cursorValue: lastTradeId,
-        updatedAt,
-      })
-    },
-    beginHistoryReconciliation: async ({ providerIdentity, environment, symbol, updatedAt } = {}) => {
-      const identity = resolveCursorIdentity({
-        providerIdentity,
-        environment,
-        symbol,
-      })
-      saveReconciliationVersion({
-        database,
-        identity,
-        version: 0,
-        updatedAt,
-        reset: true,
-      })
-    },
-    markHistoryReconciled: async ({ providerIdentity, environment, symbol, version, updatedAt } = {}) => {
-      const identity = resolveCursorIdentity({
-        providerIdentity,
-        environment,
-        symbol,
-      })
-      if (!Number.isSafeInteger(version) || version < 1) {
-        throw new TypeError("History-sync reconciliation completion requires a positive version")
-      }
-      saveReconciliationVersion({
-        database,
-        identity,
-        version,
-        updatedAt,
-      })
-    },
+    get: createGetCursor({ database }),
+    saveOrderCursor: createSaveCursorMethod({
+      database,
+      cursorType: "order",
+    }),
+    saveTradeCursor: createSaveCursorMethod({
+      database,
+      cursorType: "trade",
+    }),
+    beginHistoryReconciliation: createBeginHistoryReconciliation({ database }),
+    markHistoryReconciled: createMarkHistoryReconciled({ database }),
   })
 }
