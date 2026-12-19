@@ -117,6 +117,31 @@ function createMongoExecutionRepository() {
 function createDualStoreCoordinatorFixture() {
   const database = createDatabase()
   const mongoPositionRepository = createMongoPositionRepository()
+  await mongoDatabase.create({
+    collection: "ledger_orders",
+    record: {
+      id: "pending-order-77",
+      environment: "testnet",
+      providerType: "binance",
+      providerInstanceId: "binance-primary",
+      accountId: "account-one",
+      market,
+      marketId: market.id,
+      symbol: market.symbol,
+      brokerOrderId: "77",
+      clientOrderId: "client-77",
+      side: "BUY",
+      status: "NEW",
+      price: "10",
+      quantity: "5",
+      executedQuantity: "0",
+      reconciledFillQuantity: "0",
+      lastReconciledTradeId: null,
+      remainingQuantity: "5",
+      createdAt: "2026-12-19T02:58:00.000Z",
+      updatedAt: "2026-12-19T02:58:00.000Z",
+    },
+  })
   const sqliteId = id
   await sqliteDatabase.create({
     collection: "ledger_positions",
@@ -314,9 +339,10 @@ it("copies an existing position into a returning store before an unverified rebu
   const convergence = await coordinator.getProjectionConvergence(scope)
   assert.equal(convergence.state, "converged")
   assert.deepEqual(convergence.stores, {
-    mongodb: { positions: 1, pendingOrders: 0 },
-    sqlite: { positions: 1, pendingOrders: 0 },
+    mongodb: { positions: 1, pendingOrders: 1 },
+    sqlite: { positions: 1, pendingOrders: 1 },
   })
+  assert.equal(sqliteDatabase.collections.get("ledger_orders").size, 1, "A returning store must receive unresolved orders before the rebuild checkpoint is reset.")
   const sqlitePositions = await coordinator.stores.find((store) => store.name === "sqlite").positionRepository.listPositions({ scope })
   assert.equal(sqlitePositions[0].summary.totalBoughtQuantity, "5", "A returning/lagging store must be seeded from the most advanced consistent projection before rebuilding.")
 })
