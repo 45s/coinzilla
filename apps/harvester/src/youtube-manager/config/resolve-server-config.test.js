@@ -150,3 +150,12 @@ test("validates backup directory, retention and scheduling configuration", () =>
     assert.throws(() => resolveServerConfig({ env }), /YOUTUBE_MANAGER_BACKUP/)
   }
 })
+
+test("allows the Dashboard localhost origin by default", () => {
+  const config = resolveServerConfig({ env: {} })
+  assert.deepEqual(
+    config.dashboardOrigins,
+    ["http://127.0.0.1:4200", "http://localhost:4200"],
+    "Default origins must match the Dashboard API adapter for both supported loopback hostnames.",
+  )
+})
