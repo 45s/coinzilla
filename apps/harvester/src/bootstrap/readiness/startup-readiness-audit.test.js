@@ -197,7 +197,10 @@ test("logs per-strategy and strategy-market status with account-wide scope", asy
     }],
   }]
 
-  await runHarvesterStartupReadinessAudit(fixture)
+  await runHarvesterStartupReadinessAudit({
+    ...fixture,
+    createReadinessReport: () => fixture.report,
+  })
 
   const strategyLog = fixture.logs.system.find((record) =>
     record.message === "[HEALTH] Strategy legacy-position-reducer: IDLE")
