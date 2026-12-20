@@ -561,54 +561,52 @@ function resolveCoordinatorStoreHealthState({ status, stores, missingRequiredSto
   return stores.length > 0 ? "degraded" : "unavailable"
 }
 
-export function createLedgerStoreCoordinator({
-  ledgerPersistence,
-  orderHistoryPersistence,
-  requiredStores = ["mongodb"],
-  logger,
-} = {}) {
-  if (!Array.isArray(requiredStores)
-    || requiredStores.some((name) => !["mongodb", "sqlite"].includes(name))
-    || new Set(requiredStores).size !== requiredStores.length) {
+function assertRequiredStoreConfiguration({ requiredStores } = {}) {
+  const validStores = Array.isArray(requiredStores)
+    && requiredStores.every((name) => ["mongodb", "sqlite"].includes(name))
+    && new Set(requiredStores).size === requiredStores.length
+  if (!validStores) {
     throw new TypeError("Ledger store requirements must contain unique mongodb/sqlite store names")
   }
-  const stores = createStores({
-    ledgerPersistence,
-    orderHistoryPersistence,
-    requiredStores,
-    logger,
-  })
-  const missingRequiredStores = requiredStores.filter((name) =>
-    !stores.some((store) => store.name === name))
-  const baseStatusReader = createStoreStatusReader({
-    ledgerPersistence: requiredStores.includes("mongodb") ? ledgerPersistence : null,
-    orderHistoryPersistence: requiredStores.includes("sqlite") ? orderHistoryPersistence : null,
-    sqliteStatusReader: stores.find((store) => store.name === "sqlite")?.getStorageStatus,
-    requiredStores,
-  })
-  const getStorageStatus = async (input) => {
+}
+
+function resolveMissingRequiredStores({ requiredStores, stores } = {}) {
+  return requiredStores.filter((name) => !stores.some((store) => store.name === name))
+}
+
+function createCoordinatorStorageStatusReader({
+  baseStatusReader,
+  requiredStores,
+  missingRequiredStores,
+  stores,
+} = {}) {
+  return async function getStorageStatus(input) {
     const status = await baseStatusReader(input)
     return Object.freeze({
       ...status,
       requiredStores: Object.freeze([...requiredStores]),
       missingRequiredStores: Object.freeze([...missingRequiredStores]),
-      state: resolveStoreHealthState({
+      state: resolveCoordinatorStoreHealthState({
         status,
         stores,
         missingRequiredStores,
       }),
     })
   }
-  if (stores.length === 0) {
-    return Object.freeze({
-      available: false,
-      code: missingRequiredStores.length > 0
-        ? "LEDGER_REQUIRED_STORE_UNAVAILABLE"
-        : "LEDGER_STORES_DISABLED",
-      missingRequiredStores: Object.freeze(missingRequiredStores),
-      getStorageStatus,
-    })
-  }
+}
+
+function createUnavailableStoreCoordinator({ missingRequiredStores, getStorageStatus } = {}) {
+  return Object.freeze({
+    available: false,
+    code: missingRequiredStores.length > 0
+      ? "LEDGER_REQUIRED_STORE_UNAVAILABLE"
+      : "LEDGER_STORES_DISABLED",
+    missingRequiredStores: Object.freeze([...missingRequiredStores]),
+    getStorageStatus,
+  })
+}
+
+function createAvailableStoreCoordinator({ stores, requiredStores, missingRequiredStores, getStorageStatus } = {}) {
   const primary = stores.find((store) => store.name === "mongodb") ?? stores[0]
   const positionRepositories = stores.map((store) => store.positionRepository)
   const orderRepository = createCompositeOrderRepository({ stores })
@@ -621,7 +619,7 @@ export function createLedgerStoreCoordinator({
     code: missingRequiredStores.length > 0 ? "LEDGER_REQUIRED_STORE_UNAVAILABLE" : null,
     stores: Object.freeze(stores),
     requiredStores: Object.freeze([...requiredStores]),
-    missingRequiredStores: Object.freeze(missingRequiredStores),
+    missingRequiredStores: Object.freeze([...missingRequiredStores]),
     positionRepositories: Object.freeze(positionRepositories),
     positionRepository: primary.positionRepository,
     executionRepository: createCompositeExecutionRepository({
@@ -632,5 +630,48 @@ export function createLedgerStoreCoordinator({
     cursorRepository,
     getStorageStatus,
     getProjectionConvergence: createProjectionConvergenceReader({ stores }),
+  })
+}
+
+export function createLedgerStoreCoordinator({
+  ledgerPersistence,
+  orderHistoryPersistence,
+  requiredStores = ["mongodb"],
+  logger,
+} = {}) {
+  assertRequiredStoreConfiguration({ requiredStores })
+  const stores = createStores({
+    ledgerPersistence,
+    orderHistoryPersistence,
+    requiredStores,
+    logger,
+  })
+  const missingRequiredStores = resolveMissingRequiredStores({
+    requiredStores,
+    stores,
+  })
+  const baseStatusReader = createStoreStatusReader({
+    ledgerPersistence: requiredStores.includes("mongodb") ? ledgerPersistence : null,
+    orderHistoryPersistence: requiredStores.includes("sqlite") ? orderHistoryPersistence : null,
+    sqliteStatusReader: stores.find((store) => store.name === "sqlite")?.getStorageStatus,
+    requiredStores,
+  })
+  const getStorageStatus = createCoordinatorStorageStatusReader({
+    baseStatusReader,
+    requiredStores,
+    missingRequiredStores,
+    stores,
+  })
+  if (stores.length === 0) {
+    return createUnavailableStoreCoordinator({
+      missingRequiredStores,
+      getStorageStatus,
+    })
+  }
+  return createAvailableStoreCoordinator({
+    stores,
+    requiredStores,
+    missingRequiredStores,
+    getStorageStatus,
   })
 }
