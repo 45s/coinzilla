@@ -415,6 +415,7 @@ async function runAccountHistorySynchronization({
     }),
     cursorRepository,
     now,
+    skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot,
     onProgress: async (diagnostics) => {
       const status = createRunningStatus({
         runId,
