@@ -259,7 +259,10 @@ function createLprShutdownDependencies() {
         DOGEUSDT: { enabled: false },
       },
       evaluateLegacyPositionReducerTransition: () => ({ ok: true }),
-      reconcileOwnedOrders: async () => ({ ok: true, data: { reconciled: 1 } }),
+      reconcileOwnedOrders: async () => ({
+        ok: true,
+        data: { reconciled: 1 },
+      }),
       getLegacyPositionReducerSellPlan: async () => createLprShutdownSellPlanResult(),
       getLegacyPositionReducerMarketMetadata: () => ({
         market: {
