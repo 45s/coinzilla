@@ -166,6 +166,8 @@ export async function createHarvesterStartupContext({ options } = {}) {
     orderHistoryPersistence: dependencies.orderHistoryPersistence,
     ledgerPersistence: dependencies.ledgerPersistence,
     requiredLedgerStores: dependencies.requiredLedgerStores,
+    createLedgerStoreCoordinator: dependencies.createLedgerStoreCoordinator,
+    createLedgerSynchronization: dependencies.createLedgerSynchronization,
     providerIdentity: dependencies.providerIdentity,
     providerRequired: dependencies.providerRequired !== false,
     marketDataProviderInstanceId: dependencies.marketDataProviderInstanceId,
