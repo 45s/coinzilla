@@ -313,6 +313,7 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   dependencies,
   state,
   symbol,
+  runTransition,
 } = {}) {
   const marketResult = getLprShutdownMarketMetadata({
     dependencies,
@@ -335,31 +336,36 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   if (refreshFailure) {
     return refreshFailure
   }
-  const planResult = await getLprShutdownSellPlanResult({
-    dependencies,
-    state,
-    symbol,
-  })
-  if (planResult.error) {
-    return planResult.error
+  const auditSnapshot = async () => {
+    const planResult = await getLprShutdownSellPlanResult({
+      dependencies,
+      state,
+      symbol,
+    })
+    if (planResult.error) {
+      return planResult.error
+    }
+    const { snapshot, sellDecision } = planResult.data
+    const inventory = getRefreshedLprCoverageInventory({
+      snapshot,
+      symbol,
+    })
+    if (inventory.error) {
+      return inventory.error
+    }
+    if (inventory.noRecoveryRequired) {
+      return createNoRecoveryRequiredResult({ symbol })
+    }
+    return auditRefreshedLprSellPlan({
+      symbol,
+      inventory,
+      snapshot,
+      sellDecision,
+    })
   }
-  const { snapshot, sellDecision } = planResult.data
-  const inventory = getRefreshedLprCoverageInventory({
-    snapshot,
-    symbol,
-  })
-  if (inventory.error) {
-    return inventory.error
-  }
-  if (inventory.noRecoveryRequired) {
-    return createNoRecoveryRequiredResult({ symbol })
-  }
-  return auditRefreshedLprSellPlan({
-    symbol,
-    inventory,
-    snapshot,
-    sellDecision,
-  })
+  return typeof runTransition === "function"
+    ? runTransition({ task: auditSnapshot })
+    : auditSnapshot()
 }
 
 export function createLegacyPositionReducerShutdownSellCoverageWorkflow({
@@ -378,14 +384,12 @@ export function createLegacyPositionReducerShutdownSellCoverageWorkflow({
       }
       const results = new Map()
       for (const symbol of symbols) {
-        const task = () => auditLegacyPositionReducerSellCoverageForSymbol({
+        const result = await auditLegacyPositionReducerSellCoverageForSymbol({
           dependencies: auditDependencies,
           state,
           symbol,
+          runTransition,
         })
-        const result = typeof runTransition === "function"
-          ? await runTransition({ task })
-          : await task()
         results.set(symbol, result)
       }
       const errors = []
