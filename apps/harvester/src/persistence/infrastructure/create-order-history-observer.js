@@ -55,7 +55,7 @@ function createOrderValueContext(data) {
   }
   for (const field of ["quantity", "price"]) {
     const value = data[field]
-    if (typeof value === "string" && /^\\d+(?:\\.\\d+)?$/.test(value) && value.length <= 80) {
+    if (typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value) && value.length <= 80) {
       context[field] = value
     }
   }
