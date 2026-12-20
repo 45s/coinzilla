@@ -191,11 +191,12 @@ async function reconcileOwnedOrdersForShutdown({ dependencies, symbol, strategyI
       }),
     })
   }
-  // Reconcile only non-terminal owner orders; replaying terminal history can
-  // re-apply completed strategy accounting transitions.
+  // Reconcile non-terminal BUY owners only. Recovery SELLs are reconciled and
+  // proven by their owning strategy participants; terminal history is never replayed.
   const strategyIds = getOwnedStrategyIdsForShutdown({
     state,
     symbol,
+    side: "BUY",
     strategyId,
   })
   const failures = []
