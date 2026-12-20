@@ -102,7 +102,7 @@ export const createBinanceCapabilities = ({ tradingMode = "testnet" } = {}) => n
       guarantee: "Returns canonical Fill values with exact decimal strings and validated trade metadata.",
     },
   ],
-})
+}).toJSON()
 
 export function createBrokerTestState({ externalOpenOrders }) {
   return {
