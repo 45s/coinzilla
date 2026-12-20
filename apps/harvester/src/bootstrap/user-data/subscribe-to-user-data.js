@@ -189,7 +189,13 @@ async function activateTradingEngine({
   state.tradingActivationDeferred = false
   logSystem({
     logger,
-    message: `User-data account audit completed; user-data readiness gate opened`,
+    message: `Conservative ${tradingModeLabel} startup checks passed; current account audit is complete`,
+    enabledSymbols,
+    accountSnapshotSourceTime: getAccountSnapshot().sourceTime,
+  })
+  logSystem({
+    logger,
+    message: "User-data account audit completed; user-data readiness gate opened",
     enabledSymbols,
     accountSnapshotSourceTime: getAccountSnapshot().sourceTime,
   })
