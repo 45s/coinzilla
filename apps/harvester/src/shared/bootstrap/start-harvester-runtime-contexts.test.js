@@ -126,7 +126,10 @@ nodeTest("surfaces durable LPR basis initialization failures and their fallback 
   )
   await assert.rejects(
     initializeHarvesterMarketMetadata(createInput({
-      initializeLegacyPositions: async () => ({ ok: false, errors: [] }),
+      initializeLegacyPositions: async () => ({
+        ok: false,
+        errors: [],
+      }),
     })),
     /Legacy Position Reducer legacy basis initialization was not committed/,
   )
