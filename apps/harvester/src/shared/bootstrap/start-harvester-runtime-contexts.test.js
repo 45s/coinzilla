@@ -113,24 +113,20 @@ nodeTest("surfaces durable LPR basis initialization failures and their fallback 
   })
   const persistenceFailure = new Error("legacy basis append failed")
   await assert.rejects(
-    initializeHarvesterMarketMetadata(createInput({
-      initializeLegacyPositions: async ({ records }) => {
-        assert.deepEqual(records, [])
-        return {
-          ok: false,
-          errors: [persistenceFailure],
-        }
-      },
+    initializeHarvesterMarketMetadata(createInput(async ({ records }) => {
+      assert.deepEqual(records, [])
+      return {
+        ok: false,
+        errors: [persistenceFailure],
+      }
     })),
     persistenceFailure,
   )
   await assert.rejects(
-    initializeHarvesterMarketMetadata(createInput({
-      initializeLegacyPositions: async () => ({
-        ok: false,
-        errors: [],
-      }),
-    })),
+    initializeHarvesterMarketMetadata(createInput(async () => ({
+      ok: false,
+      errors: [],
+    }))),
     /Legacy Position Reducer legacy basis initialization was not committed/,
   )
 })
