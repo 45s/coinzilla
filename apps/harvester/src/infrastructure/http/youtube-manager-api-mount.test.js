@@ -85,9 +85,12 @@ test("composes the real YouTube feature on the shared Harvester database and lis
   const database = createSqliteDatabase({ filename: ":memory:" })
   await database.connect()
   await database.migrate(HARVESTER_RELATIONAL_MIGRATIONS)
+  const pairingCode = "test-only-pairing-code-32-characters"
   const feature = await createYoutubeManagerFeature({
     database,
-    env: {},
+    env: {
+      YOUTUBE_MANAGER_PAIRING_CODE: pairingCode,
+    },
   })
   const api = await startTradingHistoryApiServer({
     queries: createQueries(),
@@ -96,8 +99,47 @@ test("composes the real YouTube feature on the shared Harvester database and lis
     youtubeManagerRequestHandler: feature.requestHandler,
   })
   try {
-    const response = await fetch(`http://127.0.0.1:${api.address.port}/api/v1/youtube-manager/health/ready`)
-    assert.equal(response.status, 200)
+    const port = api.address.port
+    const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/health/ready`)
+    assert.equal(response.status, 200,
+      "The existing IPv4 loopback listener must continue to serve the initialized YouTube feature.")
+
+    const pairingResponse = await fetch(`http://[::1]:${port}/api/v1/youtube-manager/pairing`, {
+      method: "POST",
+      headers: {
+        Origin: "http://localhost:4200",
+        Host: `localhost:${port}`,
+        "sec-fetch-site": "same-site",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ pairingCode }),
+    })
+    assert.equal(pairingResponse.status, 200,
+      "A Dashboard opened at localhost must pair through the IPv6 loopback listener without violating the same-site Host/Origin checks.")
+    assert.equal((await pairingResponse.json()).authenticated, true,
+      "The localhost pairing request must establish the local YouTube Manager session.")
+    const setCookie = pairingResponse.headers.get("set-cookie") ?? ""
+    const sessionCookie = setCookie.match(/youtube_manager_session=[^;,]+/)?.[0]
+    const csrfCookie = setCookie.match(/youtube_manager_csrf=[^;,]+/)?.[0]
+    assert.ok(sessionCookie,
+      "The IPv6 localhost pairing response must issue the strict HttpOnly session cookie.")
+    assert.ok(csrfCookie,
+      "The IPv6 localhost pairing response must issue the strict CSRF cookie.")
+    assert.match(setCookie, /SameSite=Strict/,
+      "The localhost session cookies must retain the existing strict same-site security policy.")
+
+    const sessionResponse = await fetch(`http://[::1]:${port}/api/v1/youtube-manager/session`, {
+      headers: {
+        Origin: "http://localhost:4200",
+        Host: `localhost:${port}`,
+        Cookie: `${sessionCookie}; ${csrfCookie}`,
+      },
+    })
+    assert.equal(sessionResponse.status, 200,
+      "A session created through the localhost alias must be readable through the same alias.")
+    assert.equal((await sessionResponse.json()).authenticated, true,
+      "The strict session cookie issued by localhost pairing must authenticate the session endpoint.")
+
     assert.deepEqual(
       database.prepare("SELECT version FROM schema_migrations ORDER BY version").all().map(({ version }) => version),
       [1, 2, 3, 4, 5, 6],
