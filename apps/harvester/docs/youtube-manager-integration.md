@@ -18,6 +18,22 @@ The runtime remains the existing Dashboard + Harvester pair. Dashboard owns the 
 
 The feature is mounted at `/api/v1/youtube-manager` on Harvester's existing loopback-only HTTP listener (default `127.0.0.1:4201`). It owns no process, listener or database connection. There is no standalone `apps/youtube-manager` workspace. The feature must not import or alter trading strategies, brokers, exchange adapters, order lifecycle or trading decisions.
 
+### Local deployment configuration and diagnostics
+
+The Dashboard always calls the Harvester API through the IPv4 loopback address `127.0.0.1`, matching the listener bind address. This remains true when the Dashboard page itself is opened as `http://localhost:4200`; do not derive the API host from the Dashboard page hostname. The default API port is `4201`. If `HARVESTER_API_PORT` is changed, the Dashboard's `meta[name="harvester-api-port"]` value must be changed to the same port.
+
+Configure the following values in Harvester's local `.env.development` (never commit real secrets):
+
+- `YOUTUBE_MANAGER_PAIRING_CODE`: required to pair the local Dashboard; 32–512 characters. It is a one-time deployment-managed secret.
+- `YOUTUBE_MANAGER_CREDENTIAL_KEYS` and `YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION`: configure together. The JSON object maps key versions to 32-byte base64url-encoded keys (43 characters each). Generate a key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
+- `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` and `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET`: required to connect Google accounts. Google OAuth is enabled only when both values and the credential key ring are configured.
+- `YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI`: optional when using the default port; otherwise it must exactly match the local callback URL registered with the Google OAuth client, for example `http://127.0.0.1:4201/api/v1/youtube-manager/oauth/callback`.
+- `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: optional comma-separated exact loopback origins. Defaults cover `http://127.0.0.1:4200` and `http://localhost:4200`.
+- `YOUTUBE_MANAGER_BACKUP_DIRECTORY`, `YOUTUBE_MANAGER_BACKUP_RETENTION`, and `YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS`: optional backup settings; defaults are `./backups`, 7 backups and 24 hours.
+
+The feature uses Harvester's connected relational database. If relational persistence is disabled or failed to initialize, the existing Harvester API can still be reachable while YouTube routes return HTTP 503. This is distinct from a browser network failure: HTTP status 0 means the Dashboard could not reach the listener/port; it is not evidence of missing Google OAuth credentials. A reachable API with no pairing secret cannot complete pairing, and a reachable API with no Google OAuth/key-ring configuration cannot connect Google accounts.
+
+
 YouTube is optional. Its configuration, key, OAuth, migration or API failures must not prevent Harvester trading or the existing API from starting. When unavailable, its endpoints return an explicit unavailable response; they must never fabricate success. Its schema uses the separate `youtube_manager_schema_migrations` history table in the shared Harvester relational database, so optional upgrades do not alter trading-history migration versions or become a prerequisite for trading persistence.
 
 ## Identity and local security boundary
