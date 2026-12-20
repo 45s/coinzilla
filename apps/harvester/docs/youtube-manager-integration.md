@@ -33,7 +33,6 @@ Configure the following values in Harvester's local `.env.development` (never co
 
 The feature uses Harvester's connected relational database. If relational persistence is disabled or failed to initialize, the existing Harvester API can still be reachable while YouTube routes return HTTP 503. This is distinct from a browser network failure: HTTP status 0 means the Dashboard could not reach the listener/port; it is not evidence of missing Google OAuth credentials. A reachable API with no pairing secret cannot complete pairing, and a reachable API with no Google OAuth/key-ring configuration cannot connect Google accounts.
 
-
 YouTube is optional. Its configuration, key, OAuth, migration or API failures must not prevent Harvester trading or the existing API from starting. When unavailable, its endpoints return an explicit unavailable response; they must never fabricate success. Its schema uses the separate `youtube_manager_schema_migrations` history table in the shared Harvester relational database, so optional upgrades do not alter trading-history migration versions or become a prerequisite for trading persistence.
 
 ## Identity and local security boundary
