@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { main as startMain } from '../src/index.js';
+import { appConfig } from '../config/index.js';
 
 const disabledJournalService = () => ({
   ready: Promise.resolve({ ok: true,
@@ -34,14 +35,42 @@ test('reports successful Binance TESTNET startup without claiming a workflow ran
     system: (message) => messages.push(['system', message]),
   };
 
-  await runMain({ createJournalService: disabledJournalService,
-start: async () => ({ connected: true,
-brokerName: 'binance',
-tradingEnabled: true,
-strategyMode: 'conservative',
-subscriptions: [] }),
-logger });
+  let localHistoryPersistencePrepared = false
+  await runMain({
+    createJournalService: disabledJournalService,
+    loadConfig: async () => ({
+      ...appConfig,
+      components: {
+        ...appConfig.components,
+        localTradingHistory: {
+          enabled: true,
+        },
+      },
+    }),
+    prepareOrderHistoryPersistence: async () => {
+      localHistoryPersistencePrepared = true
+      return {
+        available: true,
+        state: "connected",
+        provider: "sqlite",
+        close: async () => ({
+          ok: true,
+          closed: true,
+        }),
+      }
+    },
+    start: async () => ({
+      connected: true,
+      brokerName: "binance",
+      tradingEnabled: true,
+      strategyMode: "conservative",
+      subscriptions: [],
+    }),
+    logger,
+  })
 
+  assert.equal(localHistoryPersistencePrepared, true,
+    "The test must exercise an enabled local history profile rather than the disabled-by-configuration path.")
   assert.deepEqual(messages, [
     [
       'system',

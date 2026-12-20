@@ -381,7 +381,8 @@
       "src/ledger/infrastructure/ledger-position-repository.test.js",
       "src/ledger/infrastructure/ledger-store-coordinator.test.js",
       "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
-      "src/domain/fills/create-enriched-fill.test.js"
+      "src/domain/fills/create-enriched-fill.test.js",
+      "test/main.test.js"
     ]
   },
   "scripts": {
