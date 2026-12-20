@@ -408,7 +408,7 @@ test("includes safe lifecycle correlation, cause location and write duration on 
   await eventBus.flush()
   await observer.flush()
 
-  const diagnostic = logEntries[0]
+  const [diagnostic] = logEntries
   assert.equal(diagnostic.strategyId, "legacy-position-reducer")
   assert.equal(diagnostic.sessionId, "session-safe-001")
   assert.equal(diagnostic.runId, "run-safe-001")
