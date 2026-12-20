@@ -64,7 +64,7 @@ test("a failed optional YouTube migration rolls back without damaging trading ta
     ).get(), undefined)
     assert.deepEqual(
       database.prepare("SELECT version FROM schema_migrations ORDER BY version").all().map(({ version }) => version),
-      [1, 2, 3, 4, 5],
+      [1, 2, 3, 4, 5, 6],
     )
   } finally {
     await database.close()
