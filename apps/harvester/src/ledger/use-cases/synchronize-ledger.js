@@ -617,7 +617,7 @@ function createExecutionCounters() {
   }
 }
 
-function logSynchronizationStart({ logger, input, scope, runId, startedAt, now } = {}) {
+function logSynchronizationRunStarted({ logger, input, scope, runId, startedAt, now } = {}) {
   logSynchronizationEvent({
     logger,
     level: "info",
