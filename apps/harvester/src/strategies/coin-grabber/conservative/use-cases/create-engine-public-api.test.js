@@ -55,11 +55,14 @@ function createPublicApiContextFixture() {
       lastBuyPrices: new Map([["ADAUSDT", "0.5"]]),
     },
   }
-  return context
+  return {
+    context,
+    ownedOrder,
+  }
 }
 
 nodeTest("returns a frozen public facade backed by live strategy state projections", () => {
-  const context = createPublicApiContextFixture()
+  const { context, ownedOrder } = createPublicApiContextFixture()
   const api = createConservativeEnginePublicApi({ context })
 
 
