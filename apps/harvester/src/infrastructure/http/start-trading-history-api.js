@@ -543,7 +543,6 @@ async function initializeOptionalYoutubeManager({ env, logger } = {}) {
   try {
     return await createYoutubeManagerFeature({
       env,
-      logger,
     })
   } catch (error) {
     try {
