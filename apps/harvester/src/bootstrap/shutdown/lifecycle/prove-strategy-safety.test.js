@@ -242,7 +242,7 @@ test("does not skip owned-order terminality when strategy trading is disabled", 
   assert.deepEqual(calls, ["cancel-buys", "reconcile"])
 })
 
-test("retries LPR SELL coverage blockers after the final owned-BUY sweep", async () => {
+test("retries LPR shutdown blockers after the final owned-BUY sweep", async () => {
   const context = createContext()
   const calls = []
   let proofAttempts = 0
@@ -255,7 +255,7 @@ test("retries LPR SELL coverage blockers after the final owned-BUY sweep", async
           markets: [{
             symbol: "ADAUSDT",
             blockers: [{
-              code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_COVERAGE_UNVERIFIED",
+              code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ACCOUNT_REFRESH_FAILED",
             }],
           }],
         }],
