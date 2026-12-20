@@ -8,7 +8,7 @@ import {
 export const scenario = defineScenario({
   id: "RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001",
   family: "RS-RUNTIME",
-  name: "Production ADAUSDT LPR runtime honors its pair-specific external-order BLOCK policy",
+  name: "Production ADAUSDT LPR runtime reports WAITING for its pair-specific external-order BLOCK policy",
   priority: "P0",
   authority: [
     "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
@@ -35,10 +35,11 @@ export const scenario = defineScenario({
     scenarioId: "RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001",
   }],
   then: {
-    decisionOutcome: "BLOCK",
+    decisionOutcome: "WAIT",
     decisionReasonCode: "RECONCILIATION_INCOMPLETE",
-    evaluationOutcome: "BLOCK",
-    evaluationReasonCode: "RECONCILIATION_INCOMPLETE",
+    strategyHealthStatus: "WAITING",
+    strategyHealthReasonCode: "RECONCILIATION_INCOMPLETE",
+    strategyEvaluationCount: 1,
     accountOpenOrdersReadiness: "BLOCKED",
     externalOrderSymbols: ["ADAUSDT"],
     submittedOrderCount: 0,

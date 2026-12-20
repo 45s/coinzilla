@@ -5646,6 +5646,16 @@
           "path": "src/bootstrap/user-data/subscribe-to-user-data.test.js",
           "name": "LIVE startup logs LIVE status from the resolved trading mode",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/subscribe-to-market-data.test.js",
+          "name": "records LPR WAIT decisions as WAITING rather than evaluated idle",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/subscribe-to-market-data.test.js",
+          "name": "records domain BLOCK decisions as BLOCKED in strategy health",
+          "kind": "failure"
         }
       ]
     },

@@ -2101,14 +2101,16 @@ function readNoActionScenarioObservations({ marketResult, scenarioContext, marke
   const decision = marketResult?.data?.legacyPositionReducer?.decision
   const openOrdersAudit = scenarioContext.loggerRecords.find(({ record }) =>
     record?.message === "Account-wide open-orders snapshot recorded; unowned orders remain external and untouched")
-  const evaluationRecord = scenarioContext.loggerRecords.find(({ record }) =>
-    record?.message === "Harvester Legacy Position Reducer evaluation completed" &&
+  const strategyHealthTransition = scenarioContext.loggerRecords.find(({ record }) =>
+    record?.message === "Harvester strategy market status changed" &&
+    record.strategyId === "legacy-position-reducer" &&
     record.symbol === market.symbol)
   return Object.freeze({
     decisionOutcome: decision?.outcome ?? null,
     decisionReasonCode: decision?.reasonCode ?? null,
-    evaluationOutcome: evaluationRecord?.record?.outcome ?? null,
-    evaluationReasonCode: evaluationRecord?.record?.reasonCode ?? null,
+    strategyHealthStatus: strategyHealthTransition?.record?.status ?? null,
+    strategyHealthReasonCode: strategyHealthTransition?.record?.reasonCode ?? null,
+    strategyEvaluationCount: strategyHealthTransition?.record?.evaluationCount ?? 0,
     accountOpenOrdersReadiness: openOrdersAudit?.record?.readiness ?? null,
     externalOrderSymbols: Object.freeze([...(openOrdersAudit?.record?.symbols ?? [])].sort()),
     submittedOrderCount: scenarioContext.submissions.length,
