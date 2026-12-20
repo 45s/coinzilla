@@ -155,18 +155,26 @@ function createLegacyPositionReducerRuntimeDependencies({
   canonicalOptions,
   historicalEvaluateRecoverySellerTransition,
   logger,
-  debugLprSellOrder,
+  env,
 } = {}) {
+  const debugLprSellOrder = env?.DEBUG_LPR_SELL_ORDER === "enabled"
   const evaluateLegacyPositionReducerTransition = createLegacyPositionReducerEvaluator({
     canonicalOptions,
     historicalEvaluateRecoverySellerTransition,
     logger,
     debugLprSellOrder,
   })
+  const getLegacyPositionReducerSellPlan = canonicalOptions.getLegacyPositionReducerSellPlan ??
+    evaluateLegacyPositionReducerTransition?.getSellPlan
+  const shutdownCoverage = createLegacyPositionReducerShutdownCoverageDependencies({
+    canonicalOptions,
+    getLegacyPositionReducerSellPlan,
+  })
   return {
+    debugLprSellOrder,
     evaluateLegacyPositionReducerTransition,
-    getLegacyPositionReducerSellPlan: canonicalOptions.getLegacyPositionReducerSellPlan ??
-      evaluateLegacyPositionReducerTransition?.getSellPlan,
+    getLegacyPositionReducerSellPlan,
+    ...shutdownCoverage,
   }
 }
 
@@ -194,29 +202,17 @@ export function createHarvesterTradingEngineDependencies({ options = {}, env = p
     suppliedReader: suppliedHasUnownedOpenOrdersForSymbol,
     accountSnapshotManagerRef,
   })
-  const debugLprSellOrder = env?.DEBUG_LPR_SELL_ORDER === "enabled"
   const legacyPositionReducerRuntime = createLegacyPositionReducerRuntimeDependencies({
     canonicalOptions,
     historicalEvaluateRecoverySellerTransition,
     logger,
-    debugLprSellOrder,
+    env,
   })
-  const {
-    evaluateLegacyPositionReducerTransition,
-    getLegacyPositionReducerSellPlan,
-  } = legacyPositionReducerRuntime
-  const legacyPositionReducerShutdownCoverage =
-    createLegacyPositionReducerShutdownCoverageDependencies({
-      canonicalOptions,
-      getLegacyPositionReducerSellPlan,
-    })
+  const { debugLprSellOrder } = legacyPositionReducerRuntime
 
   return {
     ...canonicalOptions,
-    debugLprSellOrder,
-    evaluateLegacyPositionReducerTransition,
-    getLegacyPositionReducerSellPlan,
-    ...legacyPositionReducerShutdownCoverage,
+    ...legacyPositionReducerRuntime,
     latchLegacyPositionReducerSubmissionFailure,
     allowUnknownOrderReconciliation: canReconcileLegacyPositionReducerUnknownSell,
     handleStrategyOrderStatus: handleLegacyPositionReducerOrderStatus,
