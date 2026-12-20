@@ -1091,6 +1091,33 @@ async function startLiveFillLedgerApi({ eventBus, database, onServerInput, broke
   })
 }
 
+async function waitForLedgerSynchronization({ ledger } = {}) {
+  let synchronizationStatuses = await ledger.getSynchronizationStatuses()
+  for (let attempt = 0; attempt < 500 && !synchronizationStatuses.some(({ status }) =>
+    status?.status === "completed" || status?.status === "failed"); attempt += 1) {
+    await delay(10)
+    synchronizationStatuses = await ledger.getSynchronizationStatuses()
+  }
+  return {
+    status: synchronizationStatuses[0]?.status,
+    synchronizationStatuses,
+  }
+}
+
+function assertCompactLedgerSnapshot({ snapshot, database } = {}) {
+  assert.equal(snapshot.executions.length, 0,
+    "Live fill events must never create permanent per-fill Ledger records.")
+  assert.equal(snapshot.marketSummaries.length, 1)
+  assert.equal(snapshot.marketSummaries[0].totalBoughtQuantity, "20")
+  assert.equal(snapshot.marketSummaries[0].remainingQuantity, "20")
+  assert.equal(snapshot.marketSummaries[0].remainingCostBasis, "2.502")
+  assert.equal(snapshot.positions.length, 1)
+  assert.equal(snapshot.positions[0].remainingQuantity, "20")
+  assert.equal(snapshot.positions[0].remainingCostBasis, "2.502")
+  assert.equal(database.collections.get("ledger_executions")?.size ?? 0, 0,
+    "The legacy per-fill collection must remain untouched by compact synchronization.")
+}
+
 test("live fill events trigger canonical broker-history sync without permanent per-fill Ledger records", async () => {
   const eventBus = new EventBus()
   const database = createMemoryLedgerDatabase()
@@ -1121,30 +1148,19 @@ code: "USDT" }),
     assert.equal(replay.ok, true)
     assert.equal(second.ok, true)
     await eventBus.flush()
-    let synchronizationStatuses = await serverInput.ledger.getSynchronizationStatuses()
-    for (let attempt = 0; attempt < 500 && !synchronizationStatuses.some(({ status }) =>
-      status?.status === "completed" || status?.status === "failed"); attempt += 1) {
-      await delay(10)
-      synchronizationStatuses = await serverInput.ledger.getSynchronizationStatuses()
-    }
-    const synchronizationStatus = synchronizationStatuses[0]?.status
+    const { status, synchronizationStatuses } = await waitForLedgerSynchronization({
+      ledger: serverInput.ledger,
+    })
     assert.equal(
-      synchronizationStatus?.status,
+      status?.status,
       "completed",
       `Live-fill history synchronization must complete successfully: ${JSON.stringify(synchronizationStatuses)}`,
     )
     const snapshot = await serverInput.ledger.getSnapshot()
-    assert.equal(snapshot.executions.length, 0,
-      "Live fill events must never create permanent per-fill Ledger records.")
-    assert.equal(snapshot.marketSummaries.length, 1)
-    assert.equal(snapshot.marketSummaries[0].totalBoughtQuantity, "20")
-    assert.equal(snapshot.marketSummaries[0].remainingQuantity, "20")
-    assert.equal(snapshot.marketSummaries[0].remainingCostBasis, "2.502")
-    assert.equal(snapshot.positions.length, 1)
-    assert.equal(snapshot.positions[0].remainingQuantity, "20")
-    assert.equal(snapshot.positions[0].remainingCostBasis, "2.502")
-    assert.equal(database.collections.get("ledger_executions")?.size ?? 0, 0,
-      "The legacy per-fill collection must remain untouched by compact synchronization.")
+    assertCompactLedgerSnapshot({
+      snapshot,
+      database,
+    })
   } finally {
     await service.close()
     await eventBus.close()
