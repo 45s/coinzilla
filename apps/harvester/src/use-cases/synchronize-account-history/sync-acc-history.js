@@ -383,7 +383,16 @@ function createMarketFailureCheckpoint({ state } = {}) {
 }
 
 function resolveMarketFailureCause({ error } = {}) {
-  return error?.cause ?? error?.errors?.[0] ?? error
+  let cause = error
+  const visited = new Set()
+  while (cause && !visited.has(cause)) {
+    visited.add(cause)
+    cause = cause.cause ?? cause.errors?.[0] ?? cause
+    if (cause === error || visited.has(cause)) {
+      break
+    }
+  }
+  return cause ?? error
 }
 
 function createMarketFailureRecord({ symbol, error, state } = {}) {
