@@ -125,7 +125,7 @@ async function synchronizeStartupHistory({
   symbols,
   dependencies,
 } = {}) {
-  const storeCoordinator = dependencies.coordinatorFactory({
+  const storeCoordinator = await dependencies.coordinatorFactory({
     ledgerPersistence: startup.ledgerPersistence,
     orderHistoryPersistence: startup.orderHistoryPersistence,
     requiredStores: dependencies.requiredStores,
@@ -140,7 +140,7 @@ async function synchronizeStartupHistory({
     })
     return
   }
-  const synchronization = dependencies.synchronizationFactory({
+  const synchronization = await dependencies.synchronizationFactory({
     executionRepository: storeCoordinator.executionRepository,
     orderRepository: storeCoordinator.orderRepository,
     cursorRepository: storeCoordinator.cursorRepository,
