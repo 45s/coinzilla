@@ -146,7 +146,8 @@ function createLegacyPositionReducerShutdownCoverageDependencies({
     runTransition,
   })
   return {
-    ...legacyPositionReducerShutdownCoverage,
+    getLegacyPositionReducerShutdownSymbols,
+    auditLegacyPositionReducerShutdownSellCoverage,
   }
 }
 
