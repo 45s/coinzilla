@@ -260,6 +260,17 @@ function createNoRecoveryRequiredResult({ symbol } = {}) {
   })
 }
 
+function createNoActiveRecoverySellResult({ symbol } = {}) {
+  return toResult({
+    data: {
+      symbol,
+      covered: true,
+      noActiveRecoverySell: true,
+      activeSellCount: 0,
+    },
+  })
+}
+
 function auditRefreshedLprSellPlan({ symbol, inventory, snapshot, sellDecision } = {}) {
   if (!isSellPlanCovered({
     order: inventory.order,
@@ -373,7 +384,7 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
     })
   }
   if (registeredActiveSells.length === 0) {
-    return createNoRecoveryRequiredResult({ symbol })
+    return createNoActiveRecoverySellResult({ symbol })
   }
   const auditSnapshot = async () => {
     const planResult = await getLprShutdownSellPlanResult({
