@@ -426,7 +426,6 @@ secrets, authorization values, passwords and URL userinfo); structured context
 continues through the shared logger's sensitive-field redaction. The original
 in-memory Error objects are not mutated.
 
-
 ## Strategy and market readiness
 
 The startup readiness report is strategy-scoped as well as process- and market-scoped. Every configured executable route is represented under `report.strategies[]`, with one entry per strategy/market pair. A missing required Conservative engine snapshot is represented explicitly as `MARKET_SNAPSHOT_UNAVAILABLE`; LPR-only routes remain visible in the strategy report even when a Conservative engine snapshot is not required.
