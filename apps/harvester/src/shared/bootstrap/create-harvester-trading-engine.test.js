@@ -207,9 +207,21 @@ test("prefers an explicit unowned-order reader over the account snapshot manager
       },
     },
   })
-  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }), true)
-  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "DOGEUSDT" }), false)
-  assert.deepEqual(observedSymbols, ["ADAUSDT", "DOGEUSDT"])
+  assert.equal(
+    dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }),
+    true,
+    "The explicit ownership reader must report the unowned ADAUSDT order.",
+  )
+  assert.equal(
+    dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "DOGEUSDT" }),
+    false,
+    "The explicit ownership reader must preserve symbol-scoped ownership results.",
+  )
+  assert.deepEqual(
+    observedSymbols,
+    ["ADAUSDT", "DOGEUSDT"],
+    "Both symbol queries must be delegated to the explicitly supplied reader.",
+  )
 })
 
 test("fails closed when a completed open-orders snapshot has no ownership reader", () => {
@@ -222,7 +234,11 @@ test("fails closed when a completed open-orders snapshot has no ownership reader
       },
     },
   })
-  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }), true)
+  assert.equal(
+    dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }),
+    true,
+    "A completed snapshot without an ownership reader must fail closed instead of implying no external order.",
+  )
 })
 
 test("uses the account snapshot manager's unowned-order reader when no override is supplied", () => {
