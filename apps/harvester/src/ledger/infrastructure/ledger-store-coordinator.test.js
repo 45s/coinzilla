@@ -229,7 +229,7 @@ async function createReturningStoreFixture() {
     eventId: "event-77",
     timestamp: "2026-12-19T02:58:00.000Z",
   }))
-  const market = pendingOrderData.market
+  const { market } = pendingOrderData
   await seedExistingMongoPosition({
     database: mongoDatabase,
     scope,
