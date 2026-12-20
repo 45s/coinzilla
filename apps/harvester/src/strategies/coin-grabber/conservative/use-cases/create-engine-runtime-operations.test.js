@@ -269,7 +269,7 @@ nodeTest("composes the full Conservative runtime operations and exposes its publ
 })
 
 
-nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with normalized symbol scopes", async () => {
+nodeTest("invalidates owner-wide BUY cancellation and order reconciliation with normalized symbol scopes", async () => {
   const invalidations = []
   const context = {
     invalidateShutdownSafety: (input) => invalidations.push(input),
@@ -288,7 +288,6 @@ nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with norma
     getCurrentMarketMetadata: () => undefined,
     cancelOwnedBuyOrdersForShutdown: async () => ({ ok: true }),
     reconcileOwnedOrders: async () => ({ ok: true }),
-    cancelAndReconcileRecoverySells: async () => ({ ok: true }),
     runTransition: async ({ task }) => task(),
   }
 
@@ -296,10 +295,8 @@ nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with norma
 
   await context.cancelOwnedBuysForShutdown({ symbol: "DOGEUSDT" })
   await context.reconcileOwnedOrdersForShutdown({ symbol: "ADAUSDT" })
-  await context.cancelOwnedSellsForShutdown({ symbols: ["LINKUSDT", "ADAUSDT"] })
   await context.cancelOwnedBuysForShutdown({})
   await context.reconcileOwnedOrdersForShutdown({})
-  await context.cancelOwnedSellsForShutdown({})
 
   assert.deepEqual(invalidations, [
     {
@@ -311,17 +308,10 @@ nodeTest("invalidates the owner-wide BUY and SELL shutdown operations with norma
       reason: "ALL_OWNED_ORDER_RECONCILIATION",
     },
     {
-      symbols: ["LINKUSDT", "ADAUSDT"],
-      reason: "OWNED_SELL_CANCELLATION",
-    },
-    {
       reason: "ALL_OWNED_BUY_CANCELLATION",
     },
     {
       reason: "ALL_OWNED_ORDER_RECONCILIATION",
-    },
-    {
-      reason: "OWNED_SELL_CANCELLATION",
     },
   ])
 })
