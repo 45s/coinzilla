@@ -231,6 +231,7 @@
       "src/trading-console/infrastructure/trading-console-api.test.js",
       "src/infrastructure/http/trading-history-bots-websocket.test.js",
       "src/infrastructure/http/start-trading-history-api.test.js",
+      "src/youtube-manager/infrastructure/persistence/create-youtube-manager-database.test.js",
       "src/infrastructure/http/market-data-api.test.js",
       "src/infrastructure/http/bitunix-futures-market-data.test.js",
       "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",
@@ -373,10 +374,8 @@
       "src/youtube-manager/infrastructure/persistence/create-youtube-account-repository.test.js",
       "src/youtube-manager/infrastructure/persistence/youtube-manager-persistence.test.js",
       "src/youtube-manager/infrastructure/youtube/create-youtube-data-api.test.js",
-      "src/youtube-manager/operations/create-youtube-manager-backup-service.test.js",
       "src/infrastructure/http/youtube-manager-api-mount.test.js",
       "src/youtube-manager/create-youtube-manager-feature.test.js",
-      "scripts/youtube-manager-cli-identity.test.js",
       "src/application/operator/create-strategy-health-report.test.js",
       "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
       "src/shared/application/create-owned-order-shutdown-workflow.test.js",
@@ -418,8 +417,6 @@
     "recovery:account-blockers": "node scripts/recovery-account-blockers.js",
     "archive:debug:publish": "node --env-file=.env.development scripts/archive-debug-publish.js",
     "test:hsr": "node --test --test-reporter=spec test/scenarios/shared/hsr-acceptance.scenario.test.js",
-    "ledger:migrate-provider": "node scripts/migrate-ledger-provider.js",
-    "youtube-manager:backup": "node scripts/youtube-manager-backup.js",
-    "youtube-manager:restore": "node scripts/youtube-manager-restore.js"
+    "ledger:migrate-provider": "node scripts/migrate-ledger-provider.js"
   }
 }

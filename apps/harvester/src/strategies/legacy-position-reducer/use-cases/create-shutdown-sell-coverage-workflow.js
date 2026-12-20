@@ -87,32 +87,12 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
       message: "LPR shutdown cannot verify SELL coverage without canonical market metadata",
     })
   }
-  if (typeof dependencies.getPortfolio !== "function" ||
-      typeof dependencies.refreshAccountSnapshot !== "function" ||
-      typeof dependencies.getLegacyPositionReducerSellPlan !== "function") {
-    return createCoverageFailure({
-      symbol,
-      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_PLAN_UNAVAILABLE",
-      message: "LPR shutdown requires a portfolio, canonical account refresh and the Recovery SELL planner",
-    })
-  }
-  const refreshResult = await dependencies.refreshAccountSnapshot({
-    reason: "SHUTDOWN_RECOVERY_SELL_COVERAGE",
-  })
-  if (refreshResult?.ok !== true) {
-    return createCoverageFailure({
-      symbol,
-      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ACCOUNT_REFRESH_FAILED",
-      message: "LPR shutdown could not refresh canonical account state before SELL coverage proof",
-      cause: refreshResult.errors?.[0],
-    })
-  }
-  const portfolio = dependencies.getPortfolio()
+  const portfolio = dependencies.getPortfolio?.()
   if (!portfolio || typeof portfolio.getPosition !== "function") {
     return createCoverageFailure({
       symbol,
       code: "LEGACY_POSITION_REDUCER_SHUTDOWN_PORTFOLIO_UNAVAILABLE",
-      message: "LPR shutdown cannot verify SELL coverage without the refreshed strategy portfolio",
+      message: "LPR shutdown cannot verify SELL coverage without the strategy portfolio",
     })
   }
   const position = portfolio.getPosition({
@@ -162,6 +142,25 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
       symbol,
       code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_OWNERSHIP_UNVERIFIED",
       message: "The active LPR Recovery SELL has no complete strategy/position/cycle ownership identity",
+    })
+  }
+  if (typeof dependencies.refreshAccountSnapshot !== "function" ||
+      typeof dependencies.getLegacyPositionReducerSellPlan !== "function") {
+    return createCoverageFailure({
+      symbol,
+      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_SELL_PLAN_UNAVAILABLE",
+      message: "LPR shutdown requires an account refresh and the canonical Recovery SELL planner",
+    })
+  }
+  const refreshResult = await dependencies.refreshAccountSnapshot({
+    reason: "SHUTDOWN_RECOVERY_SELL_COVERAGE",
+  })
+  if (refreshResult?.ok !== true) {
+    return createCoverageFailure({
+      symbol,
+      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ACCOUNT_REFRESH_FAILED",
+      message: "LPR shutdown could not refresh canonical account state before SELL coverage proof",
+      cause: refreshResult.errors?.[0],
     })
   }
   const planResult = await dependencies.getLegacyPositionReducerSellPlan({

@@ -61,8 +61,11 @@ function getOperatorPauseSubmissionBlocker({ symbol, order, state } = {}) {
   return null
 }
 
-function getOpenOrderSubmissionBlocker({ symbol, hasBlockingOpenOrdersForSymbol } = {}) {
-  if (hasBlockingOpenOrdersForSymbol({ symbol })) {
+function getOpenOrderSubmissionBlocker({ symbol, strategyId, hasBlockingOpenOrdersForSymbol } = {}) {
+  if (hasBlockingOpenOrdersForSymbol({
+    symbol,
+    strategyId,
+  })) {
     return defer({
       symbol,
       reason: "UNOWNED_OPEN_ORDERS_PRESENT",
@@ -244,12 +247,13 @@ function isShutdownRecoverySubmission({ dependencies, order, purpose, strategyPo
     }) === true
 }
 
-function createSubmissionContext({ dependencies, order, purpose, ownership, symbol, shutdownRecoverySubmission, strategyPolicy } = {}) {
+function createSubmissionContext({ dependencies, order, purpose, ownership, strategyId, symbol, shutdownRecoverySubmission, strategyPolicy } = {}) {
   return {
     symbol,
     order,
     purpose,
     ownership,
+    strategyId,
     dependencies,
     shutdownRecoverySubmission,
     strategyPolicy,
@@ -265,7 +269,7 @@ function createSubmissionContext({ dependencies, order, purpose, ownership, symb
   }
 }
 
-function getStrategySubmissionPolicy({ dependencies, ownership } = {}) {
+function getStrategySubmissionContext({ dependencies, ownership } = {}) {
   let strategyId = ownership?.strategyId ?? dependencies.strategyId
   try {
     strategyId = normalizeStrategyId({
@@ -273,9 +277,15 @@ function getStrategySubmissionPolicy({ dependencies, ownership } = {}) {
       errorMessage: "Submission gate requires a supported strategy identity",
     })
   } catch {
-    return undefined
+    return {
+      strategyId: undefined,
+      strategyPolicy: undefined,
+    }
   }
-  return dependencies.strategySubmissionPolicies?.[strategyId]
+  return {
+    strategyId,
+    strategyPolicy: dependencies.strategySubmissionPolicies?.[strategyId],
+  }
 }
 
 function getStrategyAdmissionBlocker({
@@ -285,7 +295,7 @@ function getStrategyAdmissionBlocker({
   ownership,
   symbol,
 }) {
-  const strategyPolicy = getStrategySubmissionPolicy({
+  const { strategyId, strategyPolicy } = getStrategySubmissionContext({
     dependencies,
     ownership,
   })
@@ -299,6 +309,7 @@ function getStrategyAdmissionBlocker({
   }
   const policyContext = {
     dependencies,
+    strategyId,
     order,
     purpose,
     ownership,
@@ -326,6 +337,7 @@ function getStrategyAdmissionBlocker({
     return { blocker: shutdownBlocker }
   }
   return {
+    strategyId,
     strategyPolicy,
     shutdownRecoverySubmission,
   }
@@ -361,6 +373,7 @@ function getSubmissionGateBlocker({
     purpose,
     ownership,
     symbol,
+    strategyId: admission.strategyId,
     shutdownRecoverySubmission: admission.shutdownRecoverySubmission,
     strategyPolicy: admission.strategyPolicy,
   })

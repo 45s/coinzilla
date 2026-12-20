@@ -1,5 +1,6 @@
 import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
 import { MARKET_DATA_MAX_AGE_MS } from "../../domain/market/is-market-data-fresh.js"
+import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
 import { isLegacyPositionReducerStrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { connectBroker } from "../broker/connect-broker.js"
 import { createHarvesterUserDataState, getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
@@ -110,13 +111,17 @@ function getMarketPriceSource({ intake } = {}) {
 
 function createMarketReadinessInput({ symbol, pairConfig, startup, resources, account, accountSnapshotManager } = {}) {
   const intake = resources.marketPriceIntake.get(symbol) ?? {}
-  const externalOrdersPolicy = pairConfig.externalOrdersPolicy ?? "IGNORE"
+  const externalOrdersPolicy = pairConfig.externalOrdersPolicy ?? EXTERNAL_ORDERS_POLICIES.IGNORE
   const unownedOrderObserved = hasUnownedOpenOrdersForMarket({
     symbol,
     account,
     accountSnapshotManager,
   })
-  const routeRequired = !(unownedOrderObserved && externalOrdersPolicy === "BLOCK")
+  const hasLegacyPositionReducerRoute = (startup.executionRoutes ?? []).some((route) =>
+    route.symbol === symbol && isLegacyPositionReducerStrategyId(route.strategyId))
+  // LPR needs market data to evaluate and report WAIT; retain Conservative-only BLOCK behavior.
+  const routeRequired = hasLegacyPositionReducerRoute ||
+    !(unownedOrderObserved && externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.BLOCK)
   const volatilityEnabled = pairConfig.enableVolatilityProtection !== false
   const volatilitySnapshot = getCandleHistoryReadinessSnapshot({
     resources,
@@ -150,8 +155,13 @@ function createMarketReadinessInput({ symbol, pairConfig, startup, resources, ac
   }]
 }
 function createHarvesterMarketReadinessInputs({ startup, resources, account, accountSnapshotManager } = {}) {
-  const entries = Object.entries(startup.pairs ?? {})
-  return Object.fromEntries(entries.map(([symbol, pairConfig]) =>
+  const pairConfigs = new Map(Object.entries(startup.pairs ?? {}))
+  for (const [symbol, pairConfig] of Object.entries(startup.legacyPositionReducerPairs ?? {})) {
+    if (!pairConfigs.has(symbol)) {
+      pairConfigs.set(symbol, pairConfig)
+    }
+  }
+  return Object.fromEntries([...pairConfigs.entries()].map(([symbol, pairConfig]) =>
     createMarketReadinessInput({
       symbol,
       pairConfig,
@@ -163,7 +173,11 @@ function createHarvesterMarketReadinessInputs({ startup, resources, account, acc
 }
 
 function createHarvesterReadinessConfiguration({ startup } = {}) {
-  const enabledMarkets = startup.enabledSymbols ?? Object.keys(startup.pairs ?? {})
+  const configuredMarkets = new Set([
+    ...Object.keys(startup.pairs ?? {}),
+    ...Object.keys(startup.legacyPositionReducerPairs ?? {}),
+  ])
+  const enabledMarkets = startup.enabledSymbols ?? [...configuredMarkets]
   const executionRoutes = Array.isArray(startup.executionRoutes) ? startup.executionRoutes : []
   const hasOnlyLegacyPositionReducerRoutes = executionRoutes.length > 0 &&
     executionRoutes.every((route) => isLegacyPositionReducerStrategyId(route.strategyId))
@@ -254,7 +268,40 @@ function createInitialStrategyMarketReadiness({ symbol, intake, resources } = {}
   }
 }
 
-function createStrategyMarketReadiness({ route, strategyId, resources, marketReadinessInputs } = {}) {
+function resolveStrategyExternalOrdersPolicy({ strategyId, symbol, startup, marketInput } = {}) {
+  const pairConfig = isLegacyPositionReducerStrategyId(strategyId)
+    ? startup?.legacyPositionReducerPairs?.[symbol]
+    : undefined
+  return pairConfig?.externalOrdersPolicy ?? marketInput.externalOrdersPolicy
+}
+
+function applyStrategyMarketReadinessBlock({ market, reasonCode } = {}) {
+  market.status = "BLOCKED"
+  market.eventDelivery = {
+    status: "BLOCKED",
+    receivedCount: market.eventDelivery.receivedCount,
+    lastReceivedAt: market.eventDelivery.lastReceivedAt,
+    reasonCode,
+  }
+  market.evaluation = {
+    ...market.evaluation,
+    status: "SKIPPED",
+    reasonCode,
+  }
+  market.decision = {
+    status: "BLOCKED",
+    action: null,
+    reasonCode,
+  }
+}
+
+function addIgnoredExternalOrderWarning({ market, externalOrdersPolicy, marketInput } = {}) {
+  if (externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.IGNORE && marketInput.unownedOrderObserved === true) {
+    market.warnings = [...(market.warnings ?? []), "EXTERNAL_ORDERS_IGNORED_BY_POLICY"]
+  }
+}
+
+function createStrategyMarketReadiness({ route, strategyId, resources, marketReadinessInputs, startup } = {}) {
   const intake = resources.marketPriceIntake.get(route.symbol) ?? {}
   const state = intake.strategyHealth?.[strategyId]
   const initial = createInitialStrategyMarketReadiness({
@@ -262,10 +309,20 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
     intake,
     resources,
   })
-  const market = state ? { ...initial,
-...state } : initial
+  const market = state
+    ? {
+      ...initial,
+      ...state,
+    }
+    : initial
   const marketInput = marketReadinessInputs?.[route.symbol] ?? {}
-  const blockedByExternalOrders = marketInput.externalOrdersPolicy === "BLOCK" &&
+  const externalOrdersPolicy = resolveStrategyExternalOrdersPolicy({
+    strategyId,
+    symbol: route.symbol,
+    startup,
+    marketInput,
+  })
+  const blockedByExternalOrders = externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.BLOCK &&
     marketInput.unownedOrderObserved === true
   const blockedByMarketData = intake.marketPriceSubscriptionReady !== true
 
@@ -273,28 +330,16 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
     const reasonCode = blockedByExternalOrders
       ? "EXTERNAL_ORDERS_POLICY_BLOCK"
       : "MARKET_DATA_SUBSCRIPTION_NOT_READY"
-    market.status = "BLOCKED"
-    market.eventDelivery = {
-      status: "BLOCKED",
-      receivedCount: market.eventDelivery.receivedCount,
-      lastReceivedAt: market.eventDelivery.lastReceivedAt,
+    applyStrategyMarketReadinessBlock({
+      market,
       reasonCode,
-    }
-    market.evaluation = {
-      ...market.evaluation,
-      status: "SKIPPED",
-      reasonCode,
-    }
-    market.decision = {
-      status: "BLOCKED",
-      action: null,
-      reasonCode,
-    }
-  } else if (
-    marketInput.externalOrdersPolicy === "IGNORE" &&
-    marketInput.unownedOrderObserved === true
-  ) {
-    market.warnings = [...(market.warnings ?? []), "EXTERNAL_ORDERS_IGNORED_BY_POLICY"]
+    })
+  } else {
+    addIgnoredExternalOrderWarning({
+      market,
+      externalOrdersPolicy,
+      marketInput,
+    })
   }
   return market
 }
@@ -324,6 +369,7 @@ export function createHarvesterStrategyReadinessInputs({
         strategyId,
         resources,
         marketReadinessInputs,
+        startup,
       }))
     }
     strategies.set(strategyId, strategy)

@@ -66,9 +66,15 @@ function createConservativeEngineBaseContext({ dependencies } = {}) {
     dependencies,
     pairs,
   })
-  const hasBlockingOpenOrdersForSymbol = ({ symbol } = {}) =>
-    pairs[symbol]?.externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.BLOCK &&
-    hasUnownedOpenOrdersForSymbol({ symbol })
+  const hasBlockingOpenOrdersForSymbol = ({ symbol, strategyId } = {}) => {
+    const legacyPositionReducerPair = strategyId === StrategyId.LEGACY_POSITION_REDUCER
+      ? dependencies.legacyPositionReducerPairs?.[symbol]
+      : undefined
+    const externalOrdersPolicy = legacyPositionReducerPair?.externalOrdersPolicy ??
+      pairs[symbol]?.externalOrdersPolicy
+    return externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.BLOCK &&
+      hasUnownedOpenOrdersForSymbol({ symbol })
+  }
   const state = createConservativeEngineState({
     initialState,
     pairs,

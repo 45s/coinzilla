@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import {
   activateHarvesterTrading,
   getHarvesterMarketDataPairs,
@@ -43,7 +44,7 @@ nodeTest("excludes markets blocked by the Conservative external-order policy", (
     executionRoutes: [
       {
         symbol: "DOGEUSDT",
-        strategyId: "CG_coinGrabber",
+        strategyId: StrategyId.COIN_GRABBER,
       },
     ],
     hasUnownedOpenOrdersForSymbol: () => false,
@@ -54,6 +55,25 @@ nodeTest("excludes markets blocked by the Conservative external-order policy", (
   assert.deepEqual(Object.keys(result), ["ADAUSDT", "LINKUSDT"])
   assert.equal(logged[0].reason, "EXTERNAL_ORDERS_POLICY_BLOCK")
   assert.deepEqual(logged[0].symbols, ["DOGEUSDT"])
+})
+
+nodeTest("keeps LPR market data subscribed when Conservative external-order policy blocks the market", () => {
+  const pairs = {
+    ADAUSDT: { enabled: true },
+  }
+  const result = resolveStrategyMarketDataPairs({
+    pairs,
+    strategyPolicy: {
+      getMarketDataSubscriptionSymbols: () => [],
+    },
+    executionRoutes: [{
+      symbol: "ADAUSDT",
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    }],
+    hasUnownedOpenOrdersForSymbol: () => true,
+  })
+  assert.deepEqual(result, pairs,
+    "LPR must receive market events and return a domain WAIT rather than silently losing its route.")
 })
 
 nodeTest("does not activate trading when startup readiness has blockers", async () => {

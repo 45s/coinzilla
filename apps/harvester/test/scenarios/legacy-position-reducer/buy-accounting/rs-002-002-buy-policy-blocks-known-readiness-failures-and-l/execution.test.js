@@ -1,17 +1,18 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { StrategyId } from "../../../../../src/shared/domain/strategy-ids.js"
 
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
 
-test("RS-002-002 executes its canonical Legacy Position Reducer BUY accounting behavior through HSR", async () => {
+test("RS-002-002 executes its canonical LPR readiness WAIT behavior through HSR", async () => {
   assert.equal(
     scenario.executable,
     true,
     "This migrated BUY accounting scenario must retain its existing executable DSR contract.",
   )
   const result = await executeWithHsr({
-    strategyId: "legacy-position-reducer",
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     scenario,
   })
 
