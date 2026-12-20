@@ -177,7 +177,7 @@ function createCompactFill({ tradeId, side = "BUY", quantity, quoteQuantity } = 
     },
     executedAt: Number(tradeId),
     commissions: [],
-    commissionStatus: "complete",
+    commissionStatus: "COMPLETE",
   }
 }
 
