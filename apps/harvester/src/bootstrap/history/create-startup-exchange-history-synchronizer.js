@@ -171,6 +171,17 @@ async function synchronizeStartupHistory({
     })
     return
   }
+  if (status.status === "already_running") {
+    startup.logger.info?.({
+      message: "Startup broker history synchronization reused an already-running account sync",
+      providerType: identity.providerType,
+      providerInstanceId: identity.providerInstanceId,
+      accountId: identity.accountId,
+      environment: startup.tradingMode,
+      runId: status.runId,
+    })
+    return
+  }
   if (status.status === "completed") {
     if (status.openOrdersSnapshotAvailable === false) {
       startup.logger.warn?.({
