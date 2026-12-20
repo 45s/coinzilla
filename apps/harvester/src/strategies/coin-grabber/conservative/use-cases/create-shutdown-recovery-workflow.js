@@ -23,7 +23,8 @@ function isConservativeOwnedSell({ state, order } = {}) {
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
     })
-    return ownership?.strategyId === StrategyId.COIN_GRABBER
+    return ownership?.strategyId === StrategyId.COIN_GRABBER &&
+      ownership.purpose === "RECOVERY_SELL"
   } catch {
     return false
   }
@@ -44,6 +45,7 @@ function getConservativeRecoverySellCancellationScope({ state, activeSells, symb
   const sameScope = ownerships.length > 0 &&
     ownerships.every((ownership) =>
       ownership?.strategyId === StrategyId.COIN_GRABBER &&
+      ownership.purpose === "RECOVERY_SELL" &&
       ownership.positionId === first?.positionId &&
       ownership.cycleId === first?.cycleId)
   if (!sameScope || typeof first?.positionId !== "string" || !first.positionId.trim()) {
