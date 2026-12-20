@@ -5,6 +5,7 @@ import { createShutdownHandler } from "../shutdown/create-shutdown-handler.js"
 import { createAggressiveShutdownParticipant } from "../../strategies/coin-grabber/aggressive/index.js"
 import { createConservativeShutdownParticipant } from "../../strategies/coin-grabber/conservative/index.js"
 import { createLegacyPositionReducerShutdownParticipant } from "../../strategies/legacy-position-reducer/index.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { createHarvesterStop } from "../harvester-runtime-setup.js"
 import { throwIfStartupCleanupFailed } from "../operational-state/harvester-operational-state-startup.js"
 import { startHarvesterPreflightServices } from "./service-startup.js"
@@ -114,6 +115,11 @@ function createHarvesterStrategyShutdownParticipants({
     : {}
   const legacyPositionReducerSymbols =
     resources.tradingEngine.getLegacyPositionReducerShutdownSymbols?.() ?? []
+  const configuredStrategyIds = new Set(
+    (startup.strategyShutdownParticipants ?? [])
+      .map((participant) => participant?.strategyId)
+      .filter((strategyId) => typeof strategyId === "string"),
+  )
   return [
     ...(startup.strategyShutdownParticipants ?? []),
     ...(startup.tradingEnabled && Object.keys(aggressivePairs).length > 0
@@ -125,7 +131,9 @@ function createHarvesterStrategyShutdownParticipants({
         shutdownCorrelationId: startup.runtimeSessionId,
       })]
       : []),
-    ...(startup.tradingEnabled && legacyPositionReducerSymbols.length > 0
+    ...(startup.tradingEnabled &&
+      legacyPositionReducerSymbols.length > 0 &&
+      !configuredStrategyIds.has(StrategyId.LEGACY_POSITION_REDUCER)
       ? [createLegacyPositionReducerShutdownParticipant({
         engine: resources.tradingEngine,
         logger: startup.logger,
