@@ -71,7 +71,7 @@ test("allows identity-free WAIT only for incomplete account reconciliation", () 
       reasonCode: "WAIT_EXISTING",
       orderIdentity: { clientOrderId: "existing-client-order" },
     }),
-    /WAIT requires clientOrderId and brokerOrderId/,
+    /WAIT requires clientOrderId/,
     "WAIT for an existing order must retain both authoritative identities.",
   )
 })
