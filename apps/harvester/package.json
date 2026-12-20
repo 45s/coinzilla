@@ -375,7 +375,8 @@
       "src/youtube-manager/infrastructure/youtube/create-youtube-data-api.test.js",
       "src/youtube-manager/operations/create-youtube-manager-backup-service.test.js",
       "src/infrastructure/http/youtube-manager-api-mount.test.js",
-      "src/youtube-manager/create-youtube-manager-feature.test.js"
+      "src/youtube-manager/create-youtube-manager-feature.test.js",
+      "scripts/youtube-manager-cli-identity.test.js"
     ]
   },
   "scripts": {
