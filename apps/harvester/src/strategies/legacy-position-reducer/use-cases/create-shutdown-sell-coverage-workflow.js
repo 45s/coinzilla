@@ -12,18 +12,19 @@ function getActiveLegacyPositionReducerSells({ state, symbol, marketId } = {}) {
   const orders = typeof state.registry.getActiveOrders === "function"
     ? state.registry.getActiveOrders({ marketId })
     : state.registry.orders
-  return orders.filter((order) =>
-    order.side === "SELL" &&
-    order.market?.symbol === symbol &&
-    !TERMINAL_ORDER_STATUSES.has(order.status) &&
-    state.registry.getOwnership({
+  return orders.filter((order) => {
+    if (order.side !== "SELL" ||
+        order.market?.symbol !== symbol ||
+        TERMINAL_ORDER_STATUSES.has(order.status)) {
+      return false
+    }
+    const ownership = state.registry.getOwnership({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
-    })?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
-    state.registry.getOwnership({
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: order.brokerOrderId,
-    })?.purpose === "RECOVERY_SELL")
+    })
+    return ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
+      ownership.purpose === "RECOVERY_SELL"
+  })
 }
 
 function createCoverageFailure({ symbol, code, message, cause } = {}) {
