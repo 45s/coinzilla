@@ -263,6 +263,39 @@ function createInitialStrategyMarketReadiness({ symbol, intake, resources } = {}
   }
 }
 
+function resolveStrategyExternalOrdersPolicy({ strategyId, symbol, startup, marketInput } = {}) {
+  const pairConfig = isLegacyPositionReducerStrategyId(strategyId)
+    ? startup?.legacyPositionReducerPairs?.[symbol]
+    : undefined
+  return pairConfig?.externalOrdersPolicy ?? marketInput.externalOrdersPolicy
+}
+
+function applyStrategyMarketReadinessBlock({ market, reasonCode } = {}) {
+  market.status = "BLOCKED"
+  market.eventDelivery = {
+    status: "BLOCKED",
+    receivedCount: market.eventDelivery.receivedCount,
+    lastReceivedAt: market.eventDelivery.lastReceivedAt,
+    reasonCode,
+  }
+  market.evaluation = {
+    ...market.evaluation,
+    status: "SKIPPED",
+    reasonCode,
+  }
+  market.decision = {
+    status: "BLOCKED",
+    action: null,
+    reasonCode,
+  }
+}
+
+function addIgnoredExternalOrderWarning({ market, externalOrdersPolicy, marketInput } = {}) {
+  if (externalOrdersPolicy === "IGNORE" && marketInput.unownedOrderObserved === true) {
+    market.warnings = [...(market.warnings ?? []), "EXTERNAL_ORDERS_IGNORED_BY_POLICY"]
+  }
+}
+
 function createStrategyMarketReadiness({ route, strategyId, resources, marketReadinessInputs, startup } = {}) {
   const intake = resources.marketPriceIntake.get(route.symbol) ?? {}
   const state = intake.strategyHealth?.[strategyId]
@@ -271,14 +304,14 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
     intake,
     resources,
   })
-  const market = state ? { ...initial,
-...state } : initial
+  const market = state ? { ...initial, ...state } : initial
   const marketInput = marketReadinessInputs?.[route.symbol] ?? {}
-  const strategyPairConfig = isLegacyPositionReducerStrategyId(strategyId)
-    ? startup?.legacyPositionReducerPairs?.[route.symbol]
-    : undefined
-  const externalOrdersPolicy = strategyPairConfig?.externalOrdersPolicy ??
-    marketInput.externalOrdersPolicy
+  const externalOrdersPolicy = resolveStrategyExternalOrdersPolicy({
+    strategyId,
+    symbol: route.symbol,
+    startup,
+    marketInput,
+  })
   const blockedByExternalOrders = externalOrdersPolicy === "BLOCK" &&
     marketInput.unownedOrderObserved === true
   const blockedByMarketData = intake.marketPriceSubscriptionReady !== true
@@ -287,28 +320,13 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
     const reasonCode = blockedByExternalOrders
       ? "EXTERNAL_ORDERS_POLICY_BLOCK"
       : "MARKET_DATA_SUBSCRIPTION_NOT_READY"
-    market.status = "BLOCKED"
-    market.eventDelivery = {
-      status: "BLOCKED",
-      receivedCount: market.eventDelivery.receivedCount,
-      lastReceivedAt: market.eventDelivery.lastReceivedAt,
-      reasonCode,
-    }
-    market.evaluation = {
-      ...market.evaluation,
-      status: "SKIPPED",
-      reasonCode,
-    }
-    market.decision = {
-      status: "BLOCKED",
-      action: null,
-      reasonCode,
-    }
-  } else if (
-    externalOrdersPolicy === "IGNORE" &&
-    marketInput.unownedOrderObserved === true
-  ) {
-    market.warnings = [...(market.warnings ?? []), "EXTERNAL_ORDERS_IGNORED_BY_POLICY"]
+    applyStrategyMarketReadinessBlock({ market, reasonCode })
+  } else {
+    addIgnoredExternalOrderWarning({
+      market,
+      externalOrdersPolicy,
+      marketInput,
+    })
   }
   return market
 }

@@ -2110,22 +2110,42 @@ function findScenarioStrategyHealthTransition({ loggerRecords, symbol, reasonCod
     record.reasonCode === reasonCode)
 }
 
+function createDecisionObservations(decision = {}) {
+  return {
+    decisionOutcome: decision.outcome ?? null,
+    decisionReasonCode: decision.reasonCode ?? null,
+  }
+}
+
+function createStrategyHealthObservations(transition) {
+  const record = transition?.record ?? {}
+  return {
+    strategyHealthStatus: record.status ?? null,
+    strategyHealthReasonCode: record.reasonCode ?? null,
+    strategyEvaluationCount: record.evaluationCount ?? 0,
+  }
+}
+
+function createOpenOrdersObservations(audit) {
+  const record = audit?.record ?? {}
+  return {
+    accountOpenOrdersReadiness: record.readiness ?? null,
+    externalOrderSymbols: Object.freeze([...(record.symbols ?? [])].sort()),
+  }
+}
+
 function readNoActionScenarioObservations({ marketResult, scenarioContext, market } = {}) {
-  const decision = marketResult?.data?.legacyPositionReducer?.decision
+  const decision = marketResult?.data?.legacyPositionReducer?.decision ?? {}
   const openOrdersAudit = findScenarioOpenOrdersAudit(scenarioContext.loggerRecords)
   const strategyHealthTransition = findScenarioStrategyHealthTransition({
     loggerRecords: scenarioContext.loggerRecords,
     symbol: market.symbol,
-    reasonCode: decision?.reasonCode,
+    reasonCode: decision.reasonCode,
   })
   return Object.freeze({
-    decisionOutcome: decision?.outcome ?? null,
-    decisionReasonCode: decision?.reasonCode ?? null,
-    strategyHealthStatus: strategyHealthTransition?.record?.status ?? null,
-    strategyHealthReasonCode: strategyHealthTransition?.record?.reasonCode ?? null,
-    strategyEvaluationCount: strategyHealthTransition?.record?.evaluationCount ?? 0,
-    accountOpenOrdersReadiness: openOrdersAudit?.record?.readiness ?? null,
-    externalOrderSymbols: Object.freeze([...(openOrdersAudit?.record?.symbols ?? [])].sort()),
+    ...createDecisionObservations(decision),
+    ...createStrategyHealthObservations(strategyHealthTransition),
+    ...createOpenOrdersObservations(openOrdersAudit),
     submittedOrderCount: scenarioContext.submissions.length,
   })
 }
