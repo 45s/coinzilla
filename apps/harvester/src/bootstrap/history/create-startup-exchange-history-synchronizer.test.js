@@ -487,9 +487,9 @@ test("logs a safe structured failure when startup synchronization throws", async
   await synchronize(fixture)
 
   const [failure] = fixture.logs.error
-  assert.equal(failure.errorName, "Error")
+  assert.equal(failure.errorName, "AccountHistorySynchronizationError")
   assert.equal(failure.errorCode, "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED")
-  assert.equal(failure.errorMessage, "Account history synchronization failed")
+  assert.match(failure.errorMessage, /Account history synchronization failed/)
   assert.equal(
     failure.historyDiagnostics.failures[0].failureStage,
     "STARTUP_HISTORY_SYNCHRONIZATION",

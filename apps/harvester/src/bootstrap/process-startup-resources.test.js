@@ -271,6 +271,12 @@ nodeTest("keeps disabled history persistence optional when diagnostic logging th
 
 nodeTest("keeps persistence initialization failures safe when error logging throws", async () => {
   const result = await prepareOrderHistoryPersistenceResources({
+    runtimeConfig: {
+      tradingMode: "testnet",
+    },
+    processIdentity: {
+      runtimeSessionId: "order-history-failure-test",
+    },
     persistenceConfig: {
       tradingHistory: {
         enabled: true,

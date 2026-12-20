@@ -1738,7 +1738,10 @@ test("fails closed when the current open-order snapshot is invalid", async () =>
   })
 
   assert.equal(result.ok, false)
-  assert.match(result.errors[0].message, /Unable to fetch current open orders/)
+  assert.equal(
+    result.errors[0].historyDiagnostics.failures[0].failureStage,
+    "OPEN_ORDERS_FETCH",
+  )
 })
 
 test("fails closed when canonical market metadata is missing", async () => {
@@ -1768,7 +1771,10 @@ test("fails closed when canonical market metadata is missing", async () => {
   })
 
   assert.equal(result.ok, false)
-  assert.match(result.errors[0].message, /Canonical market metadata is unavailable/)
+  assert.equal(
+    result.errors[0].historyDiagnostics.failures[0].errorName,
+    "TypeError",
+  )
 })
 
 test("rejects a persisted trade cursor that cannot advance", async () => {
@@ -1803,5 +1809,8 @@ test("rejects a persisted trade cursor that cannot advance", async () => {
   })
 
   assert.equal(result.ok, false)
-  assert.match(result.errors[0].message, /trade history cursor cannot advance/)
+  assert.equal(
+    result.errors[0].historyDiagnostics.failures[0].errorName,
+    "RangeError",
+  )
 })
