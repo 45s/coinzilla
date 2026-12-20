@@ -91,6 +91,7 @@ function createObserverError({ error, event, stage, code } = {}) {
     stage,
     code,
     cause: error,
+    retryable: false,
     context: createEventContext(event),
   })
 }
