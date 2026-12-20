@@ -245,7 +245,7 @@ async function saveCompletedOrderHistoryCursor({ input, symbol, orderCursor, sta
   }
   state.currentHistoryType = "orders"
   state.currentOperation = "ORDER_CURSOR_SAVE"
-  state.currentPageCursor = String(orderCursor.lastOrderId)
+  state.currentPageCursor = String(orderCursor.orderId)
   state.currentRecordIndex = null
   state.currentBrokerOrderId = null
   state.currentClientOrderId = null
@@ -300,16 +300,16 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
     input,
     symbol,
   })
+  await saveCompletedOrderHistoryCursor({
+    input,
+    symbol,
+    orderCursor,
+    state,
+  })
   await fetchAndPersistMarketFills({
     input,
     symbol,
     market,
-    orderCursor,
-    state,
-  })
-  await saveCompletedOrderHistoryCursor({
-    input,
-    symbol,
     orderCursor,
     state,
   })
