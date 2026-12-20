@@ -83,7 +83,8 @@ const OWNED_ORDER_SHUTDOWN_RECONCILIATION_MAX_ATTEMPTS = 3
 
 function getUnresolvedOrdersForStrategy({ state, strategyId, symbol } = {}) {
   return state.registry.orders.filter((order) => {
-    if (TERMINAL_BUY_ORDER_STATUSES.has(order.status) ||
+    if (order.side !== "BUY" ||
+        TERMINAL_BUY_ORDER_STATUSES.has(order.status) ||
         (symbol !== undefined && order.market?.symbol !== symbol)) {
       return false
     }
@@ -105,7 +106,7 @@ function snapshotUnresolvedOrdersForStrategy({ orders, strategyId, symbol } = {}
 function createOwnedOrderReconciliationFailure({ strategyId, unresolvedOrders, attempts } = {}) {
   const error = createOwnedOrderShutdownError({
     code: "SHUTDOWN_OWNED_ORDER_RECONCILIATION_UNRESOLVED",
-    message: `Owned orders for strategy ${strategyId} remained unresolved after ${attempts.length} bounded reconciliation attempt(s): ${JSON.stringify(unresolvedOrders)}`,
+    message: `Owned BUY orders for strategy ${strategyId} remained unresolved after ${attempts.length} bounded reconciliation attempt(s): ${JSON.stringify(unresolvedOrders)}`,
   })
   error.unresolvedOrders = Object.freeze(unresolvedOrders)
   error.reconciliationAttempts = Object.freeze(attempts)
