@@ -44,8 +44,12 @@ nodeTest("exposes LPR shutdown sell coverage through the shared engine runtime",
   const context = {
     invalidateShutdownSafety: () => undefined,
     reconcileOwnedOrders: async () => ({ ok: true }),
-    cancelOwnedBuyOrdersForShutdown: async () => ({ ok: true }),
-    reconcileRecoverySellsForShutdown: async () => ({ ok: true }),
+    cancelOwnedBuyOrdersForShutdown: async () => ({
+      ok: true,
+    }),
+    reconcileRecoverySellsForShutdown: async () => ({
+      ok: true,
+    }),
     runTransition,
     state,
     dependencies: {
