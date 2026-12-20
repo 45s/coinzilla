@@ -75,7 +75,19 @@ async function persistCanonicalOrder({ order, repositories, providerIdentity, en
     state.currentConflictDetails = getSafeOrderConflictDetails(error)
     throw error
   }
-  state.ordersPersisted += 1
+  state.persistedOrderIdentities ??= new Set()
+  const identity = JSON.stringify([
+    record.environment,
+    record.providerType,
+    record.providerInstanceId,
+    record.accountId,
+    record.market.id,
+    record.brokerOrderId,
+  ])
+  if (!state.persistedOrderIdentities.has(identity)) {
+    state.persistedOrderIdentities.add(identity)
+    state.ordersPersisted += 1
+  }
   state.lastPersistedOrderId = order.brokerOrderId
   state.lastPersistedOrderMarket = order.market.symbol
   return record
@@ -484,7 +496,6 @@ async function fetchCurrentOpenOrders({
     sleep,
   })
   state.requestCount += 1
-  state.orderPagesChecked += 1
   const openOrders = await readCurrentOpenOrders({
     broker,
     symbol,
@@ -540,33 +551,23 @@ function advanceOrderHistoryCursor({ lastOrderId, symbol, state } = {}) {
   return lastOrderId + 1
 }
 
-async function fetchOrderHistoryForMarket(input) {
-  const {
-    broker,
-    symbol,
-    repositories,
-    providerIdentity,
-    environment,
-    limit,
-    requestDelayMs,
-    sleep,
-    now,
-    state,
-    forceRebuild,
-  } = input
-  const historyOptions = {
-    broker,
-    symbol,
-    repositories,
-    providerIdentity,
-    environment,
-    limit,
-    requestDelayMs,
-    sleep,
-    now,
-    state,
+function createOrderHistoryOptions(input = {}) {
+  return {
+    broker: input.broker,
+    symbol: input.symbol,
+    repositories: input.repositories,
+    providerIdentity: input.providerIdentity,
+    environment: input.environment,
+    limit: input.limit,
+    requestDelayMs: input.requestDelayMs,
+    sleep: input.sleep,
+    now: input.now,
+    state: input.state,
     skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot,
   }
+}
+
+async function fetchRemainingOrderHistoryPages({ historyOptions, forceRebuild } = {}) {
   const cursor = await resolveOrderHistoryCursor({
     ...historyOptions,
     forceRebuild,
@@ -600,6 +601,14 @@ async function fetchOrderHistoryForMarket(input) {
       state: historyOptions.state,
     })
   }
+}
+
+async function fetchOrderHistoryForMarket(input) {
+  const historyOptions = createOrderHistoryOptions(input)
+  return fetchRemainingOrderHistoryPages({
+    historyOptions,
+    forceRebuild: input.forceRebuild,
+  })
 }
 
 export { fetchOrderHistoryForMarket }

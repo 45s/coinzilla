@@ -458,9 +458,9 @@ function validatePreservedPosition({ preservedPosition, scope, symbol } = {}) {
   }
   const expectedIdentity = {
     environment: scope.environment,
-    providerType: scope.providerIdentity.providerType,
-    providerInstanceId: scope.providerIdentity.providerInstanceId,
-    accountId: scope.providerIdentity.accountId,
+    providerType: scope.providerType,
+    providerInstanceId: scope.providerInstanceId,
+    accountId: scope.accountId,
     symbol,
   }
   for (const [field, expected] of Object.entries(expectedIdentity)) {

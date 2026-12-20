@@ -20,7 +20,10 @@ function readCapabilityStatus({ broker, type } = {}) {
 export function resolveBrokerHistoryCapabilities({ broker } = {}) {
   return {
     missingRequired: REQUIRED_HISTORY_CAPABILITIES.filter((type) =>
-      readCapabilityStatus({ broker, type }) !== "SUPPORTED"),
+      readCapabilityStatus({
+      broker,
+      type,
+    }) !== "SUPPORTED"),
     skipOpenOrdersSnapshot: readCapabilityStatus({
       broker,
       type: "READ_OPEN_ORDERS",

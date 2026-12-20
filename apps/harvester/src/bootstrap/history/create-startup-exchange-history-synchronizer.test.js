@@ -251,6 +251,7 @@ test("passes canonical broker, account, market and compact-store dependencies to
     providerIdentity: fixture.identity,
     environment: "testnet",
     now: fixture.startup.now,
+    skipOpenOrdersSnapshot: false,
   })
   assert.equal(fixture.logs.info[0].ordersObserved, 4)
 })

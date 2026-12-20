@@ -37,13 +37,12 @@ function createScopeKey({ scope } = {}) {
 function validateBrokerHistoryReaders({ broker } = {}) {
   const requiredMethods = [
     "getCanonicalOrderHistory",
-    "getOpenOrders",
     "getCanonicalOrder",
     "getFills",
   ]
   const hasAllReaders = requiredMethods.every((method) => typeof broker?.[method] === "function")
   if (!hasAllReaders) {
-    throw new TypeError("Ledger synchronization requires canonical broker order and fill readers (order history, current open orders, canonical order lookup and fills)")
+    throw new TypeError("Ledger synchronization requires canonical order-history, canonical order-lookup and fill readers; current open-order snapshots are optional")
   }
 }
 
@@ -209,13 +208,24 @@ stores: Object.freeze(writes.map((result) => result.value)) })
   })
 }
 
+function createCompletedStatusDiagnosticFields({ diagnostics = {} } = {}) {
+  const fields = {}
+  if (diagnostics.openOrdersSnapshotAvailable === false) {
+    fields.openOrdersSnapshotAvailable = false
+  }
+  if (Array.isArray(diagnostics.failures) && diagnostics.failures.length > 0) {
+    fields.historyDiagnostics = Object.freeze({ ...diagnostics })
+  }
+  return fields
+}
+
 function createCompletedStatus({
   runId,
   startedAt,
   completedAt,
   status,
-  diagnostics,
-  counters,
+  diagnostics = {},
+  counters = {},
   errorCode,
   lastSuccessfulSyncAt = null,
 } = {}) {
@@ -225,24 +235,13 @@ function createCompletedStatus({
     status,
     startedAt: new Date(startedAt).toISOString(),
     completedAt: completedAtIso,
-    marketsAttempted: Object.freeze([...(diagnostics.marketsAttempted ?? [])]),
-    marketsQueried: Object.freeze([...(diagnostics.marketsQueried ?? [])]),
-    marketsFailed: Object.freeze([...(diagnostics.marketsFailed ?? [])]),
-    ordersObserved: diagnostics.ordersObserved ?? 0,
-    fillsObserved: diagnostics.fillsObserved ?? 0,
-    fillsPersisted: diagnostics.fillsPersisted ?? 0,
-    executionsInserted: counters.executionsInserted,
-    executionsDuplicate: counters.executionsDuplicate,
-    currentMarket: diagnostics.currentMarket ?? null,
-    ...createLastPersistedOrderFields(diagnostics),
-    lastPersistedTradeId: diagnostics.lastPersistedTradeId ?? null,
-    lastExecutedAt: diagnostics.lastExecutedAt ?? null,
+    ...createStatusProgressFields({
+      diagnostics,
+      counters,
+    }),
     lastSuccessfulSyncAt: status === "completed" ? completedAtIso : lastSuccessfulSyncAt,
     errorCode: errorCode ?? null,
-    ...(diagnostics.openOrdersSnapshotAvailable === false ? { openOrdersSnapshotAvailable: false } : {}),
-    ...(Array.isArray(diagnostics.failures) && diagnostics.failures.length > 0
-      ? { historyDiagnostics: Object.freeze({ ...diagnostics }) }
-      : {}),
+    ...createCompletedStatusDiagnosticFields({ diagnostics }),
   })
 }
 
@@ -385,6 +384,47 @@ async function saveStatus({ executionRepository, scope, status } = {}) {
   })
 }
 
+function createProgressStatusObserver({
+  input,
+  scope,
+  runId,
+  startedAt,
+  executionRepository,
+  counters,
+  lastSuccessfulSyncAt,
+  now,
+  logger,
+} = {}) {
+  return async (diagnostics) => {
+    const status = createRunningStatus({
+      runId,
+      startedAt,
+      diagnostics,
+      counters,
+      lastSuccessfulSyncAt,
+    })
+    try {
+      await saveStatus({
+        executionRepository,
+        scope,
+        status,
+      })
+    } catch (error) {
+      logSynchronizationEvent({
+        logger,
+        level: "warn",
+        message: "Ledger history synchronization progress could not be persisted",
+        input,
+        scope,
+        status,
+        startedAt,
+        now,
+        error,
+      })
+    }
+  }
+}
+
 async function runAccountHistorySynchronization({
   input,
   scope,
@@ -417,34 +457,17 @@ async function runAccountHistorySynchronization({
     cursorRepository,
     now,
     skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot,
-    onProgress: async (diagnostics) => {
-      const status = createRunningStatus({
-        runId,
-        startedAt,
-        diagnostics,
-        counters,
-        lastSuccessfulSyncAt,
-      })
-      try {
-        await saveStatus({
-          executionRepository,
-          scope,
-          status,
-        })
-      } catch (error) {
-        logSynchronizationEvent({
-          logger,
-          level: "warn",
-          message: "Ledger history synchronization progress could not be persisted",
-          input,
-          scope,
-          status,
-          startedAt,
-          now,
-          error,
-        })
-      }
-    },
+    onProgress: createProgressStatusObserver({
+      input,
+      scope,
+      runId,
+      startedAt,
+      executionRepository,
+      counters,
+      lastSuccessfulSyncAt,
+      now,
+      logger,
+    }),
   })
 }
 

@@ -98,7 +98,11 @@ async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } =
       runtime,
     })
   }
-  await registerRuntimeShutdown({ runtime, options, resources })
+  await registerRuntimeShutdown({
+    runtime,
+    options,
+    resources,
+  })
   return runtime
 }
 

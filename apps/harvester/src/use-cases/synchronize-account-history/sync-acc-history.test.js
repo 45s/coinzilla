@@ -923,7 +923,7 @@ test("rejects a historical fill carrying a different provider or account identit
   assert.equal(repositories.orders.length, 1, "The terminal order must remain unresolved until its fill quantity is reconciled.")
 })
 
-test("replays a fully persisted order page when its cursor write fails", async () => {
+test("replays the complete market order scan when its cursor write fails", async () => {
   const repositories = createRepositories()
   const calls = {
     orders: [],
@@ -968,7 +968,7 @@ test("replays a fully persisted order page when its cursor write fails", async (
   failCursorWrite = false
   const retried = await synchronizeAccountHistory(input)
   assert.equal(retried.ok, true, "The fully persisted page must replay successfully after cursor storage recovers.")
-  assert.deepEqual(calls.orders.map(({ orderId }) => orderId), [0, 0, 11], "The page must replay from its original cursor before advancing.")
+  assert.deepEqual(calls.orders.map(({ orderId }) => orderId), [0, 11, 0, 11], "The complete market scan must replay from its original cursor before advancing.")
   assert.equal(repositories.orders.length, 1, "The replay must remain idempotent at the order identity.")
   assert.equal(repositories.cursors.get("BTCUSDT").lastOrderId, "10", "The cursor may advance after the replayed page is complete.")
 })

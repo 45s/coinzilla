@@ -1,4 +1,5 @@
 import { Fill } from "@coinzilla/entities"
+import { BrokerHistoryIdentityError } from "../../../domain/order-history/broker-history-identity-error.js"
 import { createOrderHistoryRecord } from "../../../domain/order-history/order-history-record.js"
 import { HISTORY_SOURCE } from "../constants.js"
 
@@ -67,7 +68,7 @@ export function validateCanonicalOrderProviderIdentity({ order, providerIdentity
     order.providerType !== providerIdentity.providerType ||
     order.accountId !== providerIdentity.accountId
   ) {
-    throw new Error(`Broker order provider identity conflicts for ${symbol}:${order.brokerOrderId}`)
+    throw new BrokerHistoryIdentityError({ entity: "order", symbol, recordId: order.brokerOrderId })
   }
 }
 
@@ -87,7 +88,7 @@ export function createEnrichedFill({ fill, clientOrderId, providerIdentity }) {
       fill.providerType !== providerIdentity.providerType ||
       fill.accountId !== providerIdentity.accountId)
   ) {
-    throw new Error(`Broker fill provider identity conflicts for ${fill.market.symbol}:${fill.tradeId}`)
+    throw new BrokerHistoryIdentityError({ entity: "fill", symbol: fill.market.symbol, recordId: fill.tradeId })
   }
   if (
     fill.clientOrderId !== undefined &&

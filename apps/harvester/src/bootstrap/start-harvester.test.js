@@ -2212,8 +2212,8 @@ function configureStartupHistoryBroker({ broker, calls }) {
       data: [],
     }
   }
-  broker.getFills = async ({ symbol, fromId }) => {
-    calls.push(`history:fills:${symbol}:${fromId}`)
+  broker.getFills = async ({ symbol, fromId, startTime }) => {
+    calls.push(`history:fills:${symbol}:${fromId ?? startTime ?? 0}`)
     return {
       ok: true,
       data: [],
