@@ -489,24 +489,13 @@ test("logs a safe structured failure when startup synchronization throws", async
   const [failure] = fixture.logs.error
   assert.equal(failure.errorName, "AccountHistorySynchronizationError")
   assert.equal(failure.errorCode, "HARVESTER_ACCOUNT_HISTORY_SYNC_FAILED")
-  assert.match(failure.errorMessage, /Account history synchronization failed/)
+  assert.match(failure.errorMessage, /Account history synchronization could not complete/)
   assert.equal(
     failure.historyDiagnostics.failures[0].failureStage,
     "STARTUP_HISTORY_SYNCHRONIZATION",
   )
   assert.equal(failure.historyDiagnostics.failures[0].market, "BTCUSDT")
   assert.equal(failure.stack, undefined)
-})
-
-test("does not block startup when skip diagnostics cannot be logged", async () => {
-  const fixture = createHistoryFixture()
-  fixture.startup.logger.warn = () => {
-    throw new Error("optional logger unavailable")
-  }
-
-  await createStartupExchangeHistorySynchronizer()(fixture)
-
-  assert.equal(fixture.logs.error.length, 0)
 })
 
 test("skips startup history when the required Ledger store is unavailable", async () => {
@@ -536,7 +525,8 @@ test("skips startup history when the synchronization factory returns no service"
 
   await synchronize(fixture)
 
-  assert.equal(fixture.logs.warn.length, 1)
+  assert.equal(fixture.logs.warn.length, 0)
+  assert.equal(fixture.logs.info.length, 0)
   assert.equal(fixture.logs.error.length, 0)
 })
 
@@ -639,10 +629,59 @@ test("sanitizes generic errors returned in a failed synchronization status", asy
   await synchronize(fixture)
 
   const [failure] = fixture.logs.error
-  assert.equal(failure.errorName, "Error")
-  assert.equal(failure.errorMessage, "Account history synchronization failed")
+  assert.equal(failure.errorName, "AccountHistorySynchronizationError")
+  assert.match(
+    failure.errorMessage,
+    /Account history synchronization could not complete/,
+  )
   assert.equal(
     failure.historyDiagnostics.failures[0].errorMessage,
     "Broker history synchronization failed; inspect structured error metadata.",
   )
+})
+
+test("handles non-object diagnostics on an unexpected startup failure", async () => {
+  const fixture = createHistoryFixture()
+  const error = new Error("private broker response")
+  error.historyDiagnostics = "invalid diagnostics"
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => createAvailableCoordinator().coordinator,
+    createLedgerSynchronization: () => ({
+      synchronize: async () => {
+        throw error
+      },
+    }),
+  })
+
+  await synchronize(fixture)
+
+  const [failure] = fixture.logs.error
+  assert.equal(failure.historyDiagnostics, "invalid diagnostics")
+  assert.match(
+    failure.errorMessage,
+    /Account history synchronization could not complete/,
+  )
+})
+
+test("preserves safe current-market diagnostics when failure metadata is malformed", async () => {
+  const fixture = createHistoryFixture()
+  const error = new Error("private broker response")
+  error.historyDiagnostics = {
+    currentMarket: "ETHUSDT",
+    failures: "invalid failures",
+  }
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => createAvailableCoordinator().coordinator,
+    createLedgerSynchronization: () => ({
+      synchronize: async () => {
+        throw error
+      },
+    }),
+  })
+
+  await synchronize(fixture)
+
+  const [failure] = fixture.logs.error
+  assert.equal(failure.symbol, "ETHUSDT")
+  assert.equal(failure.historyDiagnostics.currentMarket, "ETHUSDT")
 })
