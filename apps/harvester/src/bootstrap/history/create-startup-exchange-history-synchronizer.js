@@ -119,15 +119,7 @@ function resolveStartupHistoryDependencies({
   }
 }
 
-async function synchronizeStartupHistory({
-  startup,
-  portfolio,
-  resources,
-  identity,
-  symbols,
-  dependencies,
-  skipOpenOrdersSnapshot = false,
-} = {}) {
+async function createStartupHistorySynchronization({ startup, identity, dependencies } = {}) {
   const storeCoordinator = await dependencies.coordinatorFactory({
     ledgerPersistence: startup.ledgerPersistence,
     orderHistoryPersistence: startup.orderHistoryPersistence,
@@ -141,9 +133,9 @@ async function synchronizeStartupHistory({
       reason: "Required compact Ledger persistence is unavailable",
       missingRequiredStores: storeCoordinator.missingRequiredStores,
     })
-    return
+    return null
   }
-  const synchronization = await dependencies.synchronizationFactory({
+  return dependencies.synchronizationFactory({
     executionRepository: storeCoordinator.executionRepository,
     orderRepository: storeCoordinator.orderRepository,
     cursorRepository: storeCoordinator.cursorRepository,
@@ -152,25 +144,29 @@ async function synchronizeStartupHistory({
     logger: startup.logger,
     now: startup.now,
   })
-  let status
-  try {
-    status = await synchronization.synchronize({
-      broker: resources.broker,
-      getMarketMetadata: portfolio.getMarketMetadata,
-      symbols,
-      providerIdentity: identity,
-      environment: startup.tradingMode,
-      now: startup.now,
-      skipOpenOrdersSnapshot,
-    })
-  } catch (error) {
-    logHistorySyncFailure({
-      startup,
-      identity,
-      error: createUnexpectedStartupHistoryError({ error, symbols }),
-    })
-    return
-  }
+}
+
+async function executeStartupHistorySynchronization({
+  synchronization,
+  startup,
+  portfolio,
+  resources,
+  identity,
+  symbols,
+  skipOpenOrdersSnapshot,
+} = {}) {
+  return synchronization.synchronize({
+    broker: resources.broker,
+    getMarketMetadata: portfolio.getMarketMetadata,
+    symbols,
+    providerIdentity: identity,
+    environment: startup.tradingMode,
+    now: startup.now,
+    skipOpenOrdersSnapshot,
+  })
+}
+
+function logStartupHistoryOutcome({ startup, identity, status, symbols } = {}) {
   if (status.status === "already_running") {
     startup.logger.info?.({
       message: "Startup broker history synchronization reused an already-running account sync",
@@ -199,6 +195,50 @@ async function synchronizeStartupHistory({
     startup,
     identity,
     error: createStartupHistorySynchronizationError({ status, symbols }),
+  })
+}
+
+async function synchronizeStartupHistory({
+  startup,
+  portfolio,
+  resources,
+  identity,
+  symbols,
+  dependencies,
+  skipOpenOrdersSnapshot = false,
+} = {}) {
+  const synchronization = await createStartupHistorySynchronization({
+    startup,
+    identity,
+    dependencies,
+  })
+  if (!synchronization) {
+    return
+  }
+  let status
+  try {
+    status = await executeStartupHistorySynchronization({
+      synchronization,
+      startup,
+      portfolio,
+      resources,
+      identity,
+      symbols,
+      skipOpenOrdersSnapshot,
+    })
+  } catch (error) {
+    logHistorySyncFailure({
+      startup,
+      identity,
+      error: createUnexpectedStartupHistoryError({ error, symbols }),
+    })
+    return
+  }
+  logStartupHistoryOutcome({
+    startup,
+    identity,
+    status,
+    symbols,
   })
 }
 
