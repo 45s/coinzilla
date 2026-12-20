@@ -358,24 +358,36 @@ it("rejects malformed fill pages and account scopes before changing the position
   }
 
   await assert.rejects(
-    repository.applyFillPage({ ...page, fills: [] }),
+    repository.applyFillPage({
+      ...page,
+      fills: [],
+    }),
     /must contain canonical fills/,
   )
   await assert.rejects(
-    repository.applyFillPage({ ...page, lastTradeId: "102" }),
+    repository.applyFillPage({
+      ...page,
+      lastTradeId: "102",
+    }),
     /cursor must match its last canonical fill/,
   )
   await assert.rejects(
     repository.applyFillPage({
       ...page,
-      scope: { ...scope, environment: "production" },
+      scope: {
+        ...scope,
+        environment: "production",
+      },
     }),
     /environment must be testnet or live/,
   )
   await assert.rejects(
     repository.applyFillPage({
       ...page,
-      fills: [{ ...fill, accountId: "another-account" }],
+      fills: [{
+        ...fill,
+        accountId: "another-account",
+      }],
     }),
     /mismatched market, account or execution timestamp/,
   )

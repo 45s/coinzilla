@@ -134,15 +134,24 @@ it("validates legacy execution scope and pagination and filters by market", asyn
     /environment must be testnet or live/,
   )
   await assert.rejects(
-    repository.listExecutions({ scope, direction: "sideways" }),
+    repository.listExecutions({
+      scope,
+      direction: "sideways",
+    }),
     /pagination is invalid/,
   )
   await assert.rejects(
-    repository.listExecutions({ scope, limit: 10_001 }),
+    repository.listExecutions({
+      scope,
+      limit: 10_001,
+    }),
     /pagination is invalid/,
   )
   await assert.rejects(
-    repository.listExecutions({ scope, offset: -1 }),
+    repository.listExecutions({
+      scope,
+      offset: -1,
+    }),
     /pagination is invalid/,
   )
   assert.deepEqual(
@@ -161,7 +170,10 @@ it("updates an existing sync status and returns null for an unknown account", as
 
   await repository.saveSyncStatus({
     scope,
-    status: { runId: "run-1", status: "running" },
+    status: {
+      runId: "run-1",
+      status: "running",
+    },
   })
   const nextStatus = {
     runId: "run-2",
@@ -195,7 +207,10 @@ it("recovers a concurrent sync-status insert through the update path", async () 
         collection: input.collection,
         record: {
           ...input.record,
-          status: { runId: "concurrent", status: "running" },
+          status: {
+            runId: "concurrent",
+            status: "running",
+          },
         },
       })
       throw new DatabaseConflictError({

@@ -1678,7 +1678,10 @@ test("does not let progress persistence failures interrupt broker history", asyn
   }
   const broker = createPagedBroker({
     orders: [createOrder({ orderId: "10" })],
-    fills: [createFill({ tradeId: "1", orderId: "10" })],
+    fills: [createFill({
+      tradeId: "1",
+      orderId: "10",
+    })],
     calls,
   })
 
