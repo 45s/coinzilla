@@ -1,0 +1,39 @@
+name: Temporary PR 2208 ESLint fix
+
+on:
+  push:
+    branches:
+      - feat/harvester-strategy-health-observability-2202
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Apply safe ESLint fixes to changed JavaScript
+        shell: bash
+        run: |
+          BASE_SHA="$(git merge-base origin/develop HEAD)"
+          mapfile -t FILES < <(git diff --name-only --diff-filter=ACM "$BASE_SHA" HEAD -- '*.js' '*.mjs' '*.cjs')
+          if [ "${#FILES[@]}" -eq 0 ]; then exit 0; fi
+          pnpm exec eslint --fix "${FILES[@]}" || true
+          git add -- "${FILES[@]}"
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "style(harvester): apply safe ESLint fixes"
+            git push
+          fi
