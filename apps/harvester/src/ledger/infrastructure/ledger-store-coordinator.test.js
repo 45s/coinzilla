@@ -251,6 +251,7 @@ async function createReturningStoreFixture() {
       mongoRepositories,
     }),
     sqliteDatabase,
+    sqliteRepositories,
     scope,
   }
 }
@@ -320,7 +321,7 @@ it("fails closed when stores disagree on the timestamp for the same trade cursor
 })
 
 it("copies an existing position into a returning store before an unverified rebuild is finalized", async () => {
-  const { coordinator, sqliteDatabase, scope } = await createReturningStoreFixture()
+  const { coordinator, sqliteRepositories, scope } = await createReturningStoreFixture()
   await coordinator.cursorRepository.beginHistoryReconciliation({
     ...scope,
     symbol: "DOGEUSDT",
@@ -343,10 +344,10 @@ it("copies an existing position into a returning store before an unverified rebu
       pendingOrders: 1,
     },
   })
-  const sqliteOrders = sqliteDatabase.collections.get("ledger_orders")
-  assert.equal(sqliteOrders.size, 1, "A returning store must receive unresolved orders before the rebuild checkpoint is reset.")
-  const [restoredPendingOrder] = [...sqliteOrders.values()]
+  const sqliteOrders = await sqliteRepositories.orderRepository.listPendingOrders({ scope })
+  assert.equal(sqliteOrders.length, 1, "A returning store must receive unresolved orders before the rebuild checkpoint is reset.")
+  const [restoredPendingOrder] = sqliteOrders
   assert.equal(restoredPendingOrder.lastSourceEventId, "event-77", "The newest broker order snapshot must win when stores previously diverged.")
-  const sqlitePositions = await coordinator.stores.find((store) => store.name === "sqlite").positionRepository.listPositions({ scope })
+  const sqlitePositions = await sqliteRepositories.positionRepository.listPositions({ scope })
   assert.equal(sqlitePositions[0].summary.totalBoughtQuantity, "5", "A returning/lagging store must be seeded from the most advanced consistent projection before rebuilding.")
 })

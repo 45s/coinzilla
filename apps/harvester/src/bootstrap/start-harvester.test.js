@@ -2400,7 +2400,7 @@ function assertHistoryCursorFailureDiagnostics({
   assert.equal(failure.historyDiagnostics.orderPagesChecked, 2, "Both configured markets must receive an order-history request.")
   assert.equal(failure.historyDiagnostics.ordersObserved, 1, "The failed market order must be counted as observed.")
   assert.equal(failure.historyDiagnostics.ordersPersisted, 1, "The persisted order must remain visible after cursor failure.")
-  assert.equal(failure.historyDiagnostics.fillPagesChecked, 1, "The failed order page must fetch its order-scoped fills before the order checkpoint can advance.")
+  assert.equal(failure.historyDiagnostics.fillPagesChecked, 2, "Trade-history pagination must scan both configured markets independently of order-page results.")
   assert.equal(failure.historyDiagnostics.failureCount, 1, "The aggregate must contain exactly the failed market.")
   assert.deepEqual(failure.historyDiagnostics.marketsAttempted, ["BTCUSDT", "ETHUSDT"], "Diagnostics must preserve the configured market attempt order.")
   assert.deepEqual(failure.historyDiagnostics.orderMarketsQueried, ["BTCUSDT", "ETHUSDT"], "Order-page completion must remain visible when the final cursor commit fails.")
@@ -2416,7 +2416,7 @@ function assertHistoryCursorFailureDiagnostics({
   assert.equal(database.collections.get("ledger_orders")?.size ?? 0, 1, "The page's order must remain persisted when only cursor advancement fails.")
   assert.equal(database.collections.get("ledger_executions")?.size ?? 0, 0, "Compact Ledger synchronization must not create permanent per-fill records.")
   assert.equal(calls.includes("history:fills:BTCUSDT:0"), true, "The failed market's order fills must be reconciled before the order checkpoint write.")
-  assert.equal(calls.includes("history:fills:ETHUSDT:0"), false, "A market with no orders must not issue an unscoped fill-history query.")
+  assert.equal(calls.includes("history:fills:ETHUSDT:0"), true, "A configured market with an empty order page must still receive an independent fill-history scan.")
 }
 
 test("logs partial startup history diagnostics when an order cursor write fails", async () => {

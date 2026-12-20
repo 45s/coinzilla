@@ -5782,7 +5782,8 @@
         "The reconciliation metadata migration preserves existing order/trade cursors and does not change trading decisions or broker operations.",
         "Startup history synchronization falls back to configured market symbols when execution symbols are empty and remains independent of recovery-store enablement.",
         "Broker history capability resolution accepts both runtime capability objects and serialized capability arrays without provider-specific assumptions.",
-        "When execution and resolved market-symbol lists are empty, startup history synchronization derives configured markets from strategy pair keys, including markets disabled for execution."
+        "When execution and resolved market-symbol lists are empty, startup history synchronization derives configured markets from strategy pair keys, including markets disabled for execution.",
+        "Trade-history pagination scans every configured market independently of order-history results, including markets whose order-history page is empty."
       ],
       "tests": [
         {
