@@ -474,7 +474,7 @@ function validatePreservedPosition({ preservedPosition, scope, symbol } = {}) {
   }
 }
 
-async function persistPreservedPosition({ database, scope, symbol, existing, preservedPosition } = {}) {
+async function persistPreservedPosition({ database, scope, existing, preservedPosition } = {}) {
   if (existing || !preservedPosition) {
     return existing
   }
@@ -529,7 +529,6 @@ async function beginRebuild({ database, input } = {}) {
   const seedPosition = await persistPreservedPosition({
     database,
     scope,
-    symbol,
     existing,
     preservedPosition,
   })
