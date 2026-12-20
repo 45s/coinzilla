@@ -106,7 +106,7 @@ function snapshotUnresolvedOrdersForStrategy({ orders, strategyId, symbol } = {}
 function createOwnedOrderReconciliationFailure({ strategyId, unresolvedOrders, attempts } = {}) {
   const error = createOwnedOrderShutdownError({
     code: "SHUTDOWN_OWNED_ORDER_RECONCILIATION_UNRESOLVED",
-    message: `Owned BUY orders for strategy ${strategyId} remained unresolved after ${attempts.length} bounded reconciliation attempt(s): ${JSON.stringify(unresolvedOrders)}`,
+    message: `Owned BUY orders for strategy ${strategyId} remained unresolved after ${attempts.length} bounded reconciliation attempt(s): ${JSON.stringify(unresolvedOrders)}; canonical reconciliation attempts: ${JSON.stringify(attempts)}`,
   })
   error.unresolvedOrders = Object.freeze(unresolvedOrders)
   error.reconciliationAttempts = Object.freeze(attempts)
