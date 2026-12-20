@@ -187,3 +187,74 @@ test("resolves the LPR order trace flag only from the bootstrap environment", ()
       `Unexpected environment value ${String(value)} must leave diagnostics disabled.`)
   }
 })
+
+test("composes LPR shutdown coverage from configured pairs and canonical planner dependencies", async () => {
+  const order = {
+    clientOrderId: "lpr-sell",
+    brokerOrderId: "exchange-lpr-sell",
+    side: "SELL",
+    status: "OPEN",
+    type: "LIMIT_MAKER",
+    originalQuantity: { amount: "9" },
+    executedQuantity: { amount: "0" },
+    limitPrice: { amount: "12" },
+    market: {
+      id: "market-ada",
+      symbol: "ADAUSDT",
+    },
+  }
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      legacyPositionReducerPairs: {
+        ADAUSDT: { enabled: true },
+        DOGEUSDT: { enabled: false },
+      },
+      evaluateLegacyPositionReducerTransition: () => ({ ok: true }),
+      getLegacyPositionReducerSellPlan: async () => ({
+        ok: true,
+        data: {
+          sellDecision: {
+            decision: { outcome: "SUBMIT" },
+            orderIntent: {
+              quantity: "9",
+              price: "12",
+              type: "LIMIT_MAKER",
+              positionId: "lpr-position",
+              cycleId: "lpr-cycle",
+            },
+          },
+        },
+      }),
+      getLegacyPositionReducerMarketMetadata: () => ({
+        market: { id: "market-ada", symbol: "ADAUSDT" },
+      }),
+      getPortfolio: () => ({
+        getPosition: () => ({ quantity: { amount: "9" } }),
+      }),
+      refreshAccountSnapshot: async () => ({ ok: true }),
+    },
+  })
+  const state = {
+    registry: {
+      orders: [order],
+      getActiveOrders: () => [order],
+      getOwnership: () => ({
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        positionId: "lpr-position",
+        cycleId: "lpr-cycle",
+      }),
+    },
+  }
+
+  assert.deepEqual(
+    dependencies.getLegacyPositionReducerShutdownSymbols(),
+    ["ADAUSDT"],
+    "Only enabled LPR markets should register for shutdown coverage.",
+  )
+  const result = await dependencies.auditLegacyPositionReducerShutdownSellCoverage({
+    state,
+    symbols: ["ADAUSDT"],
+  })
+  assert.equal(result.ok, true, "The shared engine composition must expose the LPR Recovery SELL audit.")
+  assert.equal(result.data.covered, true)
+})
