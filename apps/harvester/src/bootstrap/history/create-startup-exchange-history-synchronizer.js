@@ -188,13 +188,20 @@ function logStartupHistoryOutcome({ startup, identity, status, symbols } = {}) {
         environment: startup.tradingMode,
       })
     }
-    logHistorySyncSuccess({ startup, identity, status })
+    logHistorySyncSuccess({
+      startup,
+      identity,
+      status,
+    })
     return
   }
   logHistorySyncFailure({
     startup,
     identity,
-    error: createStartupHistorySynchronizationError({ status, symbols }),
+    error: createStartupHistorySynchronizationError({
+      status,
+      symbols,
+    }),
   })
 }
 
@@ -230,7 +237,10 @@ async function synchronizeStartupHistory({
     logHistorySyncFailure({
       startup,
       identity,
-      error: createUnexpectedStartupHistoryError({ error, symbols }),
+      error: createUnexpectedStartupHistoryError({
+        error,
+        symbols,
+      }),
     })
     return
   }
