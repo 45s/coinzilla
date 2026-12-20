@@ -141,6 +141,23 @@ nodeTest("proves a canonical OPEN LPR Recovery SELL covers the refreshed positio
   assert.equal(harness.refreshCalls[0].reason, "SHUTDOWN_RECOVERY_SELL_COVERAGE", "The refresh must be explicitly identified as shutdown coverage proof.")
 })
 
+nodeTest("accepts the canonical AccountSnapshot returned by the runtime snapshot manager", async () => {
+  const harness = createLprCoverageHarness({
+    refreshResult: {
+      balances: [],
+      sourceTime: 123,
+    },
+  })
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true, "A canonical AccountSnapshot is a successful account refresh even without an { ok: true } envelope.")
+  assert.equal(result.data.covered, true, "The resting Recovery SELL must still satisfy the canonical LPR plan.")
+})
+
 nodeTest("fails closed when an LPR position has no active Recovery SELL", async () => {
   const harness = createLprCoverageHarness({
     orders: [],
