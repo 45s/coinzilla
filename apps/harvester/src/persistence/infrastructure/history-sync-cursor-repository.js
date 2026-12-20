@@ -22,11 +22,12 @@ function requireCursor({ value, field }) {
     value: String(value),
     field,
   })
-  if (!/^\\d+$/.test(cursor)) {
+  if (!/^\d+$/.test(cursor)) {
     throw new TypeError(`History-sync cursor ${field} must contain only decimal digits`)
   }
-  return cursor.replace(/^0+(?=\\d)/, "")
+  return cursor.replace(/^0+(?=\d)/, "")
 }
+
 function requireUpdatedAt(updatedAt) {
   const timestamp = requireString({
     value: updatedAt,
