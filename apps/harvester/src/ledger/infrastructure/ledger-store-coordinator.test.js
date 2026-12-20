@@ -144,7 +144,7 @@ it("copies an existing position into a returning store before an unverified rebu
     environment: "testnet",
     includeUnfilled: true,
   })
-  await mongoRepositories.orderRepository.upsertHistorical({ record: pendingOrder })
+  await mongoRepositories.orderRepository.upsertHistorical(pendingOrder)
   const market = {
     id: "binance:DOGEUSDT",
     venue: "binance",
