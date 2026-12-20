@@ -348,7 +348,22 @@ function getShutdownRecoverySellComparisonReason({
     : null
 }
 
-function compareShutdownRecoverySell({ inventory, plannedSell } = {}) {
+function getShutdownRecoverySellOwnershipFailure({ state, order, position } = {}) {
+  const ownership = state.registry.getOwnership({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  return ownership?.strategyId === StrategyId.COIN_GRABBER &&
+    ownership.purpose === "RECOVERY_SELL" &&
+    typeof ownership.positionId === "string" &&
+    ownership.positionId === position?.positionId &&
+    typeof ownership.cycleId === "string" &&
+    ownership.cycleId.trim().length > 0
+    ? null
+    : "RECOVERY_SELL_OWNERSHIP_UNVERIFIED"
+}
+
+function compareShutdownRecoverySell({ inventory, plannedSell, state } = {}) {
   const { activeSells, common } = inventory
   if (!plannedSell) {
     return createShutdownRecoverySellFailure({
@@ -375,6 +390,18 @@ function compareShutdownRecoverySell({ inventory, plannedSell } = {}) {
       common,
       plannedSell,
       reason: orderFailure,
+    })
+  }
+  const ownershipFailure = getShutdownRecoverySellOwnershipFailure({
+    state,
+    order,
+    position: inventory.position,
+  })
+  if (ownershipFailure) {
+    return createShutdownRecoverySellFailure({
+      common,
+      plannedSell,
+      reason: ownershipFailure,
     })
   }
   const reason = getShutdownRecoverySellComparisonReason({
@@ -447,9 +474,12 @@ function assessShutdownRecoverySellCoverage({ dependencies, symbol } = {}) {
     }
   }
   return compareShutdownRecoverySell({
-    inventory: { ...inventory,
-      inventoryDisposition: plan.inventoryDisposition },
+    inventory: {
+      ...inventory,
+      inventoryDisposition: plan.inventoryDisposition,
+    },
     plannedSell: plan.plannedSell,
+    state: dependencies.state,
   })
 }
 
