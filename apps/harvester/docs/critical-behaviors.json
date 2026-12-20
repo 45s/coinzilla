@@ -5790,7 +5790,7 @@
       },
       "minimum": {
         "lines": 95,
-        "branches": 80,
+        "branches": 85,
         "functions": 95
       }
     },
@@ -6227,7 +6227,7 @@
       "minimum": {
         "lines": 90,
         "branches": 75,
-        "functions": 85
+        "functions": 90
       }
     },
     {
@@ -6256,7 +6256,7 @@
         "functions": 100
       },
       "minimum": {
-        "lines": 90,
+        "lines": 95,
         "branches": 85,
         "functions": 95
       }
@@ -6804,7 +6804,7 @@
         "functions": 100
       },
       "minimum": {
-        "lines": 90,
+        "lines": 95,
         "branches": 80,
         "functions": 95
       }
