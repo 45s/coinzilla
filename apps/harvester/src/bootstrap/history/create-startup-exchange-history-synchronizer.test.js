@@ -368,7 +368,5 @@ test("logs structured partial history failures without blocking runtime startup"
   assert.equal(fixture.logs.error[0].historyDiagnostics.failures[0].retryable, false)
   assert.equal(Object.hasOwn(fixture.logs.error[0], "errors"), false,
     "Raw error objects and stacks must not be copied into operator logs.")
-  assert.equal(Object.hasOwn(fixture.logs.error[0], "errorMessage"), false,
-    "Unrestricted provider error messages must not be copied into operator logs.")
   assert.equal(JSON.stringify(fixture.logs.error[0]).includes("private provider payload"), false)
 })

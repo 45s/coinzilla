@@ -2403,8 +2403,8 @@ function assertHistoryCursorFailureDiagnostics({
   assert.equal(failure.historyDiagnostics.fillPagesChecked, 1, "The failed order page must fetch its order-scoped fills before the order checkpoint can advance.")
   assert.equal(failure.historyDiagnostics.failureCount, 1, "The aggregate must contain exactly the failed market.")
   assert.deepEqual(failure.historyDiagnostics.marketsAttempted, ["BTCUSDT", "ETHUSDT"], "Diagnostics must preserve the configured market attempt order.")
-  assert.deepEqual(failure.historyDiagnostics.orderMarketsQueried, ["ETHUSDT"], "Only the later market may complete order history.")
-  assert.deepEqual(failure.historyDiagnostics.fillMarketsQueried, ["ETHUSDT"], "The later market must complete fill history independently.")
+  assert.deepEqual(failure.historyDiagnostics.orderMarketsQueried, ["BTCUSDT", "ETHUSDT"], "Order-page completion must remain visible when the final cursor commit fails.")
+  assert.deepEqual(failure.historyDiagnostics.fillMarketsQueried, ["BTCUSDT", "ETHUSDT"], "Fill-page completion must remain visible when the final cursor commit fails.")
   assert.deepEqual(failure.historyDiagnostics.marketsQueried, ["ETHUSDT"], "Only fully synchronized markets may be marked queried.")
   assert.deepEqual(failure.historyDiagnostics.marketsFailed, ["BTCUSDT"], "The cursor failure must remain attributed to BTCUSDT.")
   assert.equal(failure.historyDiagnostics.failures[0].market, "BTCUSDT", "The record-level failure must identify its market.")
@@ -2426,7 +2426,7 @@ test("logs partial startup history diagnostics when an order cursor write fails"
   const fixture = createHistoryCursorFailureFixture({ calls })
   const errors = []
   const runtime = await startHarvesterForTest({
-    loadConfig: async () => appConfig,
+    loadConfig: async () => ({ ...appConfig, executionSymbols: [], marketSymbols: ["BTCUSDT", "ETHUSDT"] }),
     env: binanceEnv,
     providerIdentity: {
       providerInstanceId: "binanceTestnet",

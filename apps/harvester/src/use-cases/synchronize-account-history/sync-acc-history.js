@@ -280,6 +280,7 @@ async function synchronizeMarketFillsAfterOrderCursor({
     orderCursor,
     state,
   })
+  state.fillMarketsQueried.push(symbol)
   await saveCompletedOrderHistoryCursor({
     input,
     symbol,
@@ -338,7 +339,6 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
     orderCursor,
     state,
   })
-  state.fillMarketsQueried.push(symbol)
   await completeMarketHistoryReconciliation({
     input,
     symbol,
@@ -406,7 +406,10 @@ function createMarketFailureErrorFields({ cause, error, state } = {}) {
   const stackLocation = getSafeStackLocation(error)
   const marketDurationMs = resolveMarketDurationMs({ state })
   return {
-    ...createSafeErrorIdentityFields({ cause, error }),
+    ...createSafeErrorIdentityFields({
+      cause,
+      error,
+    }),
     ...(stackLocation ? { stackLocation } : {}),
     ...(marketDurationMs !== undefined ? { marketDurationMs } : {}),
   }

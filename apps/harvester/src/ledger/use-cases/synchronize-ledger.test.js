@@ -188,7 +188,6 @@ function createHistoryOrder(symbol) {
     status: "OPEN",
     createdAt: 1,
     updatedAt: 1,
-    completedAt: 200,
   })
 }
 
@@ -213,6 +212,7 @@ data: null }),
     getMarketMetadata: ({ symbol }) => ({
       market: new Market({
         venue: "binance",
+        symbol,
         baseAsset: new Asset(symbol.replace(/USDT$/, "")),
         quoteAsset: new Asset("USDT"),
       }),
@@ -747,7 +747,7 @@ it("continues scanning later markets after a progress-status write fails in the 
   }))
 
   assert.equal(result.status, "completed",
-    `A failed observational progress write must not fail a complete broker-history scan: ${JSON.stringify(result)}`)
+    `A failed observational progress write must not fail a complete broker-history scan: ${JSON.stringify({ result, logEntries: dependencies.logEntries })}`)
   assert.deepEqual(dependencies.savedRebuilds.map(([operation, input]) => [operation, input.symbol]), [
     ["begin", "DOGEUSDT"], ["complete", "DOGEUSDT"],
     ["begin", "LINKUSDT"], ["complete", "LINKUSDT"],

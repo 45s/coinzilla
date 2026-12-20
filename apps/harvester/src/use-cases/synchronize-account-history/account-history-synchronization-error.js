@@ -42,11 +42,19 @@ export class AccountHistorySynchronizationError extends SystemCustomError {
     errors,
     marketCount,
   } = {}) {
-    const aggregate = resolveAggregateFailure({ errors, marketCount })
+    const aggregate = resolveAggregateFailure({
+    errors,
+    marketCount,
+  })
     super(resolveMessage(message ?? aggregate?.message), {
       cause: cause ?? aggregate?.cause,
       code: resolveCode(code),
-      context: aggregate ? { ...aggregate.context, ...context } : context,
+      context: aggregate
+        ? {
+          ...aggregate.context,
+          ...context,
+        }
+        : context,
       retryable: false,
     })
     Object.defineProperty(this, "historyDiagnostics", {

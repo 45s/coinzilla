@@ -5765,7 +5765,8 @@
         "The production cursor adapter implements get, saveOrderCursor, saveTradeCursor, beginHistoryReconciliation and markHistoryReconciled before startup synchronization is admitted.",
         "The reconciliation version remains zero until all required order and trade history pages and terminal-order cleanup complete; partial, failed or unmapped history cannot advance it.",
         "Cursor identity is scoped by provider instance, provider type, account, environment and symbol.",
-        "The reconciliation metadata migration preserves existing order/trade cursors and does not change trading decisions or broker operations."
+        "The reconciliation metadata migration preserves existing order/trade cursors and does not change trading decisions or broker operations.",
+        "Startup history synchronization falls back to configured market symbols when execution symbols are empty and remains independent of recovery-store enablement."
       ],
       "tests": [
         {
@@ -5807,6 +5808,11 @@
           "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
           "name": "rejects a client order ID rebound to a different broker order in the same account market",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "keeps startup account-history synchronization independent of recovery switches",
+          "kind": "normal"
         }
       ]
     }

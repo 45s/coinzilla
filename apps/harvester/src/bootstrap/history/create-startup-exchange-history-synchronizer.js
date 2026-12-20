@@ -302,13 +302,25 @@ async function synchronizeStartupHistory({
   })
 }
 
+function resolveStartupHistorySymbols({ startup } = {}) {
+  const executionSymbols = startup?.executionSymbols
+  if (Array.isArray(executionSymbols) && executionSymbols.length > 0) {
+    return executionSymbols
+  }
+  const marketSymbols = startup?.marketSymbols
+  if (Array.isArray(marketSymbols) && marketSymbols.length > 0) {
+    return marketSymbols
+  }
+  return Array.isArray(startup?.enabledSymbols) ? startup.enabledSymbols : []
+}
+
 export function createStartupExchangeHistorySynchronizer({
   createLedgerStoreCoordinator,
   createLedgerSynchronization,
 } = {}) {
   return async function synchronizeStartupExchangeHistory({ startup, portfolio, resources } = {}) {
     const identity = startup.providerIdentity ?? portfolio.accountRuntime.identity
-    const symbols = startup.executionSymbols
+    const symbols = resolveStartupHistorySymbols({ startup })
     if (!shouldSynchronizeStartupHistory({ symbols })) {
       return
     }

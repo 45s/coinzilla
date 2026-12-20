@@ -100,7 +100,53 @@ function createOrderIdentityError({ field, record, brokerOrderId } = {}) {
   })
 }
 
+async function assertClientOrderIdentityUnique({
+  database,
+  record,
+  excludeRecordId,
+} = {}) {
+  const clientOrderId = record.clientOrderId
+  if (typeof clientOrderId !== "string" || clientOrderId.trim() === "") {
+    return
+  }
+  const candidates = await database.readMany({
+    collection: ORDER_COLLECTION,
+    query: {
+      filter: {
+        ...createOrderFilter(record),
+        clientOrderId,
+      },
+    },
+  })
+  const conflict = candidates.find((candidate) =>
+    candidate.id !== excludeRecordId
+    && candidate.market?.id === record.market?.id
+    && candidate.brokerOrderId !== record.brokerOrderId)
+  if (!conflict) {
+    return
+  }
+  throw new OrderHistoryIntegrityError({
+    field: "clientOrderIdConflict",
+    providerInstanceId: record.providerInstanceId,
+    providerType: record.providerType,
+    accountId: record.accountId,
+    environment: record.environment,
+    marketId: record.market.id,
+    symbol: record.symbol,
+    clientOrderId,
+    existingBrokerOrderId: conflict.brokerOrderId,
+    incomingBrokerOrderId: record.brokerOrderId,
+    reconciliationDecision: "rejected",
+    recoverable: false,
+  })
+}
+
 async function mergeAndUpdateOrder({ database, record, current } = {}) {
+  await assertClientOrderIdentityUnique({
+    database,
+    record,
+    excludeRecordId: current.id,
+  })
   const mergedHistory = mergeOrderHistoryRecords({
     current,
     candidate: record,
@@ -149,6 +195,10 @@ async function upsertHistoricalOrder({ database, record } = {}) {
       current,
     })
   }
+  await assertClientOrderIdentityUnique({
+    database,
+    record: normalizedRecord,
+  })
   try {
     return await database.create({
       collection: ORDER_COLLECTION,

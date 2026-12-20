@@ -1483,7 +1483,9 @@ test("continues independent markets after a trade-history failure", async () => 
   assert.equal(diagnostics.failures[0].historyType, "fills", "The failure record must identify symbol-wide fill history.")
   assert.equal(diagnostics.failures[0].failureStage, "TRADE_HISTORY_FETCH", "The failure record must identify the symbol-wide trade-history fetch stage.")
   assert.equal(diagnostics.failures[0].pageCursor, "start", "A failed initial full-history request must identify its baseline cursor.")
-  assert.equal(repositories.cursors.get("BTCUSDT")?.lastOrderId, null, "A failed market must not advance its order checkpoint.")
+  assert.equal(repositories.cursors.get("BTCUSDT")?.lastOrderId, "10", "A persisted canonical order page may advance its independent order checkpoint.")
+  assert.equal(repositories.cursors.get("BTCUSDT")?.lastTradeId ?? null, null, "A failed trade-history scan must not advance its independent trade checkpoint.")
+  assert.equal(await repositories.orderRepository.getOldestPendingOrderId({ providerIdentity: identity, environment: "testnet", symbol: "BTCUSDT" }), "10", "The retained pending order must anchor restart replay.")
 })
 
 test("does not mark final reconciliation complete when terminal-order cleanup fails", async () => {
@@ -1500,6 +1502,7 @@ test("does not mark final reconciliation complete when terminal-order cleanup fa
     providerInstanceId: identity.providerInstanceId,
     accountId: identity.accountId,
     environment: "testnet",
+    symbol: "BTCUSDT",
     market,
     brokerOrderId: "10",
     status: "FILLED",
@@ -1513,7 +1516,10 @@ test("does not mark final reconciliation complete when terminal-order cleanup fa
   const broker = createPagedBroker({
     orders: [],
     fills: [],
-    calls: { orders: [], fills: [] },
+    calls: {
+      orders: [],
+      fills: [],
+    },
   })
   const result = await synchronizeAccountHistory({
     broker,
@@ -1534,8 +1540,10 @@ test("does not mark final reconciliation complete when terminal-order cleanup fa
 
 test("restores current broker open orders even when the all-orders history page omits them", async () => {
   const repositories = createRepositories()
-  const calls = { orders: [],
-fills: [] }
+  const calls = {
+    orders: [],
+    fills: [],
+  }
   const openOrder = createOrder({
     orderId: "77",
     executed: "0",
