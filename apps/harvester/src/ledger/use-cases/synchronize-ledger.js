@@ -628,6 +628,31 @@ function logSynchronizationRunStarted({ logger, input, scope, runId, startedAt, 
   })
 }
 
+async function prepareSynchronizationRun({
+  logger,
+  input,
+  scope,
+  runId,
+  startedAt,
+  now,
+  executionRepository,
+} = {}) {
+  logSynchronizationRunStarted({
+    logger,
+    input,
+    scope,
+    runId,
+    startedAt,
+    now,
+  })
+  return initializeSynchronizationStatus({
+    executionRepository,
+    scope,
+    runId,
+    startedAt,
+  })
+}
+
 async function executeSynchronization({
   input,
   scope,
@@ -644,21 +669,17 @@ async function executeSynchronization({
   const startedAt = now()
   const counters = createExecutionCounters()
   let lastSuccessfulSyncAt = null
-  logSynchronizationRunStarted({
+  const runContext = {
     logger,
     input,
     scope,
     runId,
     startedAt,
     now,
-  })
+    executionRepository,
+  }
   try {
-    lastSuccessfulSyncAt = await initializeSynchronizationStatus({
-      executionRepository,
-      scope,
-      runId,
-      startedAt,
-    })
+    lastSuccessfulSyncAt = await prepareSynchronizationRun(runContext)
     return await runAndPersistSynchronization({
       input,
       scope,
