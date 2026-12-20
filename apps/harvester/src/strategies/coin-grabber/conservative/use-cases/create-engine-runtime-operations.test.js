@@ -34,6 +34,48 @@ nodeTest("invalidates shutdown safety before reconciling owned orders", async ()
   ], "A prior shutdown safety proof must be invalidated before reconciliation changes canonical state.")
 })
 
+nodeTest("exposes LPR shutdown sell coverage through the shared engine runtime", async () => {
+  const auditCalls = []
+  const state = {
+    shutdownBuyGate: true,
+    deferredEvaluations: new Set(),
+  }
+  const runTransition = async ({ task }) => task()
+  const context = {
+    invalidateShutdownSafety: () => undefined,
+    reconcileOwnedOrders: async () => ({ ok: true }),
+    cancelOwnedBuyOrdersForShutdown: async () => ({ ok: true }),
+    reconcileRecoverySellsForShutdown: async () => ({ ok: true }),
+    runTransition,
+    state,
+    dependencies: {
+      getLegacyPositionReducerShutdownSymbols: () => ["ADAUSDT"],
+      auditLegacyPositionReducerShutdownSellCoverage: async (options) => {
+        auditCalls.push(options)
+        return {
+          ok: true,
+          data: {
+            covered: true,
+            symbols: [{ symbol: "ADAUSDT", covered: true }],
+          },
+        }
+      },
+    },
+  }
+
+  createShutdownSafetyOperations({ context })
+
+  assert.deepEqual(context.getLegacyPositionReducerShutdownSymbols(), ["ADAUSDT"])
+  const result = await context.auditLegacyPositionReducerShutdownSellCoverage({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(auditCalls.length, 1)
+  assert.equal(auditCalls[0].state, state, "The LPR audit must use the live account-wide runtime state.")
+  assert.equal(auditCalls[0].runTransition, runTransition, "The LPR audit must serialize through the shared transition queue.")
+})
+
 nodeTest("keeps deferred strategy evaluations closed after the shutdown BUY gate is latched", async () => {
   const calls = []
   const context = {
