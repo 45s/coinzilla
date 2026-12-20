@@ -618,22 +618,6 @@ function createExecutionCounters() {
 }
 
 function logSynchronizationRunStarted({ logger, input, scope, runId, startedAt, now } = {}) {
-  logSynchronizationEvent({
-    logger,
-    level: "info",
-    message: "Ledger history synchronization started",
-    input,
-    scope,
-    status: createRunningStatus({
-      runId,
-      startedAt,
-    }),
-    startedAt,
-    now,
-  })
-}
-
-function logSynchronizationRunStarted({ logger, input, scope, runId, startedAt, now } = {}) {
   logSynchronizationStart({
     logger,
     input,
