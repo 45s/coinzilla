@@ -1773,7 +1773,7 @@ test("fails closed when canonical market metadata is missing", async () => {
   assert.equal(result.ok, false)
   assert.equal(
     result.errors[0].historyDiagnostics.failures[0].errorName,
-    "TypeError",
+    "Error",
   )
 })
 
