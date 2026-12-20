@@ -304,7 +304,12 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
     intake,
     resources,
   })
-  const market = state ? { ...initial, ...state } : initial
+  const market = state
+    ? {
+      ...initial,
+      ...state,
+    }
+    : initial
   const marketInput = marketReadinessInputs?.[route.symbol] ?? {}
   const externalOrdersPolicy = resolveStrategyExternalOrdersPolicy({
     strategyId,
@@ -320,7 +325,10 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
     const reasonCode = blockedByExternalOrders
       ? "EXTERNAL_ORDERS_POLICY_BLOCK"
       : "MARKET_DATA_SUBSCRIPTION_NOT_READY"
-    applyStrategyMarketReadinessBlock({ market, reasonCode })
+    applyStrategyMarketReadinessBlock({
+      market,
+      reasonCode,
+    })
   } else {
     addIgnoredExternalOrderWarning({
       market,
