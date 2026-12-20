@@ -38,7 +38,7 @@ test("rejects malformed and oversized exchange history pages", () => {
       limit: 10,
       historyType: "order",
     }),
-    /Unable to fetch Binance order history/,
+    /Unable to fetch broker order history/,
     "A failed broker response must not be treated as an empty history page.",
   )
   assert.throws(
@@ -104,10 +104,10 @@ function createValidOptions(overrides = {}) {
   }
 }
 
-test("validates the complete Binance history synchronization boundary", () => {
+test("validates the exchange-neutral history synchronization boundary", () => {
   assert.doesNotThrow(
     () => validateOptions(createValidOptions()),
-    "A complete Binance broker, account, repository and pagination configuration must be accepted.",
+    "A complete broker, account, repository and pagination configuration must be accepted.",
   )
 })
 
@@ -137,7 +137,7 @@ test("rejects incomplete broker methods, market symbols and provider identity", 
     () => validateOptions(createValidOptions({ symbols: ["BTCUSDT", "BTCUSDT"] })),
     /symbols must be unique/,
   )
-  assert.throws(
+  assert.doesNotThrow(
     () => validateOptions(createValidOptions({
       providerIdentity: {
         providerType: "bitunix",
@@ -145,7 +145,7 @@ test("rejects incomplete broker methods, market symbols and provider identity", 
         accountId: "account-one",
       },
     })),
-    /supports Binance only/,
+    "The synchronization boundary must not hardcode a broker vendor.",
   )
   assert.throws(
     () => validateOptions(createValidOptions({
@@ -266,7 +266,7 @@ test("reports broker page error details and rejects non-array history data", () 
       limit: 10,
       historyType: "trade",
     }),
-    /Unable to fetch Binance trade history/,
+    /Unable to fetch broker trade history/,
   )
   assert.throws(
     () => requireNumericCursor({
