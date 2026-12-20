@@ -5802,6 +5802,11 @@
           "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
           "name": "does not mark final reconciliation complete when terminal-order cleanup fails",
           "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "rejects a client order ID rebound to a different broker order in the same account market",
+          "kind": "failure"
         }
       ]
     }

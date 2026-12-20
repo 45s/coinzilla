@@ -443,6 +443,28 @@ it("upserts historical order snapshots idempotently and merges later execution p
   assert.equal(updated.executedQuantity, "0.25")
 })
 
+it("rejects a client order ID rebound to a different broker order in the same account market", async () => {
+  const repositories = createLedgerHistoryRepositories({
+    database: createFakeDatabase(),
+  })
+  await repositories.orderRepository.upsertHistorical(createHistoryRecord({
+    brokerOrderId: "100",
+    clientOrderId: "reused-client-id",
+  }))
+
+  await assert.rejects(
+    repositories.orderRepository.upsertHistorical(createHistoryRecord({
+      brokerOrderId: "101",
+      clientOrderId: "reused-client-id",
+    })),
+    (error) => error.code === "HARVESTER_ORDER_HISTORY_IDENTITY_CONFLICT"
+      && error.context.field === "clientOrderIdConflict"
+      && error.context.existingBrokerOrderId === "100"
+      && error.context.incomingBrokerOrderId === "101",
+    "One clientOrderId must not identify two accepted broker orders in the same account and market.",
+  )
+})
+
 it("rejects invalid historical records, immutable conflicts and disappeared order records", async () => {
   const database = createFakeDatabase()
   const repositories = createLedgerHistoryRepositories({ database })
