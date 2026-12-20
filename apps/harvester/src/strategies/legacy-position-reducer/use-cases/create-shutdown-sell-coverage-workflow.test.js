@@ -48,6 +48,14 @@ function createRefreshAccountSnapshot({
   }
 }
 
+function createLprCoverageState(orders) {
+  const { ownershipByClientId, state } = createLprCoverageState(orders)
+  return {
+    ownershipByClientId,
+    state,
+  }
+}
+
 function createLprCoverageHarness({
   position = { quantity: { amount: "9" } },
   orders = [createLprSellOrder()],
