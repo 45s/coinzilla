@@ -2072,23 +2072,14 @@ export const evaluateRecoverySellerProductionGraphGuard = evaluateLegacyPosition
 export const executeRecoverySellerHarvesterScenario = executeLegacyPositionReducerHarvesterScenario
 
 
-export async function executeLegacyPositionReducerHarvesterNoActionScenario({
-  definition,
-  runId,
-  context,
-  signal,
-}) {
-  const { harvester, scenarioContext } = context ?? {}
-  if (!harvester || !scenarioContext) {
-    throw new TypeError("Production LPR no-action scenarios require the started Harvester runtime and simulation ports.")
-  }
+function assertNoActionScenarioWorkerActive({ signal } = {}) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  setScenarioOrderOwnershipReader({
-    harvester,
-    scenarioContext,
-  })
+}
+
+async function evaluateNoActionScenarioMarketEvent({ harvester, scenarioContext, signal } = {}) {
+  assertNoActionScenarioWorkerActive({ signal })
   const { emitBookTicker, emitPrice, market, input } = scenarioContext
   await harvester.startMarketData()
   await emitBookTicker(market.symbol, createBookTicker({
@@ -2102,18 +2093,18 @@ export async function executeLegacyPositionReducerHarvesterNoActionScenario({
     price: input.marketPrice,
     timestamp: scenarioContext.now(),
   })
-  if (signal?.aborted) {
-    throw new Error("Scenario worker was cancelled")
-  }
+  assertNoActionScenarioWorkerActive({ signal })
+  return marketResult
+}
 
-  const lprResult = marketResult?.data?.legacyPositionReducer
-  const decision = lprResult?.decision
+function readNoActionScenarioObservations({ marketResult, scenarioContext, market } = {}) {
+  const decision = marketResult?.data?.legacyPositionReducer?.decision
   const openOrdersAudit = scenarioContext.loggerRecords.find(({ record }) =>
     record?.message === "Account-wide open-orders snapshot recorded; unowned orders remain external and untouched")
   const evaluationRecord = scenarioContext.loggerRecords.find(({ record }) =>
     record?.message === "Harvester Legacy Position Reducer evaluation completed" &&
     record.symbol === market.symbol)
-  const actual = Object.freeze({
+  return Object.freeze({
     decisionOutcome: decision?.outcome ?? null,
     decisionReasonCode: decision?.reasonCode ?? null,
     evaluationOutcome: evaluationRecord?.record?.outcome ?? null,
@@ -2122,14 +2113,80 @@ export async function executeLegacyPositionReducerHarvesterNoActionScenario({
     externalOrderSymbols: Object.freeze([...(openOrdersAudit?.record?.symbols ?? [])].sort()),
     submittedOrderCount: scenarioContext.submissions.length,
   })
-  const expected = definition.then
-  const assertions = Object.freeze(Object.entries(expected).map(([field, expectedValue]) =>
+}
+
+function createNoActionScenarioAssertions({ actual, expected } = {}) {
+  return Object.freeze(Object.entries(expected).map(([field, expectedValue]) =>
     Object.freeze({
       name: `production LPR runtime ${field} matches the canonical no-action oracle`,
       passed: isDeepStrictEqual(actual[field], expectedValue),
       actual: actual[field],
       expected: expectedValue,
     })))
+}
+
+function createNoActionScenarioTrace({ input, marketResult, actual, assertions } = {}) {
+  return Object.freeze([
+    Object.freeze({
+      id: "input-1",
+      kind: "input",
+      label: "Configured ADAUSDT LPR pair and deterministic external-order fixture",
+      inputs: {
+        symbol: input.symbol,
+        externalOrdersPolicy: input.externalOrdersPolicy,
+        externalOpenOrderSymbol: input.externalOpenOrderSymbol,
+      },
+    }),
+    Object.freeze({
+      id: "runtime-1",
+      kind: "production-runtime",
+      label: "Start the real Harvester runtime and inject the subscribed market-price event",
+      source: "startHarvester",
+      outputs: {
+        marketDataStarted: true,
+        marketResultOk: marketResult?.ok === true,
+      },
+    }),
+    Object.freeze({
+      id: "decision-1",
+      kind: "production-domain-decision",
+      label: "LPR dispatcher result from the production market event",
+      source: "createLegacyPositionReducerRuntimeDispatch",
+      outputs: actual,
+    }),
+    Object.freeze({
+      id: "assertions-1",
+      kind: "assertion",
+      label: "Compare the no-action decision and absence of LPR submission with the canonical oracle",
+      outputs: assertions,
+    }),
+  ])
+}
+
+export async function executeLegacyPositionReducerHarvesterNoActionScenario({
+  definition,
+  runId,
+  context,
+  signal,
+}) {
+  const { harvester, scenarioContext } = context ?? {}
+  if (!harvester || !scenarioContext) {
+    throw new TypeError("Production LPR no-action scenarios require the started Harvester runtime and simulation ports.")
+  }
+  setScenarioOrderOwnershipReader({ harvester, scenarioContext })
+  const marketResult = await evaluateNoActionScenarioMarketEvent({
+    harvester,
+    scenarioContext,
+    signal,
+  })
+  const { market, input } = scenarioContext
+  const actual = readNoActionScenarioObservations({
+    marketResult,
+    scenarioContext,
+    market,
+  })
+  const expected = definition.then
+  const assertions = createNoActionScenarioAssertions({ actual, expected })
   const passed = assertions.every(({ passed: assertionPassed }) => assertionPassed)
   return Object.freeze({
     runId,
@@ -2141,41 +2198,12 @@ export async function executeLegacyPositionReducerHarvesterNoActionScenario({
     expected,
     assertions,
     passed,
-    trace: Object.freeze([
-      Object.freeze({
-        id: "input-1",
-        kind: "input",
-        label: "Configured ADAUSDT LPR pair and deterministic external-order fixture",
-        inputs: {
-          symbol: input.symbol,
-          externalOrdersPolicy: input.externalOrdersPolicy,
-          externalOpenOrderSymbols: input.externalOpenOrderSymbols,
-        },
-      }),
-      Object.freeze({
-        id: "runtime-1",
-        kind: "production-runtime",
-        label: "Start the real Harvester runtime and inject the subscribed market-price event",
-        source: "startHarvester",
-        outputs: {
-          marketDataStarted: true,
-          marketResultOk: marketResult?.ok === true,
-        },
-      }),
-      Object.freeze({
-        id: "decision-1",
-        kind: "production-domain-decision",
-        label: "LPR dispatcher result from the production market event",
-        source: "createLegacyPositionReducerRuntimeDispatch",
-        outputs: actual,
-      }),
-      Object.freeze({
-        id: "assertions-1",
-        kind: "assertion",
-        label: "Compare the no-action decision and absence of LPR submission with the canonical oracle",
-        outputs: assertions,
-      }),
-    ]),
+    trace: createNoActionScenarioTrace({
+      input,
+      marketResult,
+      actual,
+      assertions,
+    }),
     diagnostics: Object.freeze(passed ? [] : assertions.filter(({ passed: assertionPassed }) => !assertionPassed)),
     source: "production-harvester-runtime",
   })

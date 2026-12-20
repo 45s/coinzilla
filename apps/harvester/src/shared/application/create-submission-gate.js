@@ -62,7 +62,10 @@ function getOperatorPauseSubmissionBlocker({ symbol, order, state } = {}) {
 }
 
 function getOpenOrderSubmissionBlocker({ symbol, strategyId, hasBlockingOpenOrdersForSymbol } = {}) {
-  if (hasBlockingOpenOrdersForSymbol({ symbol, strategyId })) {
+  if (hasBlockingOpenOrdersForSymbol({
+    symbol,
+    strategyId,
+  })) {
     return defer({
       symbol,
       reason: "UNOWNED_OPEN_ORDERS_PRESENT",
