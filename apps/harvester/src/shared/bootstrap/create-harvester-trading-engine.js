@@ -29,6 +29,27 @@ import {
 } from "../../strategies/legacy-position-reducer/index.js"
 import { createHarvesterOrderEventContext } from "./create-harvester-order-event-context.js"
 
+function resolveUnownedOpenOrdersReader({
+  suppliedReader,
+  accountSnapshotManagerRef,
+} = {}) {
+  if (typeof suppliedReader === "function") {
+    return suppliedReader
+  }
+  return ({ symbol } = {}) => {
+    const accountSnapshotManager = accountSnapshotManagerRef?.current
+    const readiness = accountSnapshotManager?.getReadinessSnapshot?.()
+    if (readiness?.openOrders?.completed !== true) {
+      return true
+    }
+    const reader = accountSnapshotManager?.hasUnownedOpenOrdersForSymbol
+    if (typeof reader !== "function") {
+      return true
+    }
+    return reader.call(accountSnapshotManager, { symbol }) === true
+  }
+}
+
 function createLegacyPositionReducerEvaluator({
   canonicalOptions,
   historicalEvaluateRecoverySellerTransition,
@@ -108,12 +129,17 @@ export function createHarvesterTradingEngineDependencies({ options = {}, env = p
   const {
     getAdditionalTrackedBaseQuantity = () => [],
     getAdditionalTrackedQuoteCashFlow = () => [],
-    hasUnownedOpenOrdersForSymbol = () => false,
+    hasUnownedOpenOrdersForSymbol: suppliedHasUnownedOpenOrdersForSymbol,
+    accountSnapshotManagerRef,
     isMarketBookFresh = () => false,
     now = Date.now,
     logger,
     initialState = {},
   } = canonicalOptions
+  const hasUnownedOpenOrdersForSymbol = resolveUnownedOpenOrdersReader({
+    suppliedReader: suppliedHasUnownedOpenOrdersForSymbol,
+    accountSnapshotManagerRef,
+  })
   const debugLprSellOrder = env?.DEBUG_LPR_SELL_ORDER === "enabled"
   const evaluateLegacyPositionReducerTransition = createLegacyPositionReducerEvaluator({
     canonicalOptions,

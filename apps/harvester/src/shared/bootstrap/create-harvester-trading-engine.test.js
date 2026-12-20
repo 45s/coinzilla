@@ -156,8 +156,8 @@ test("provides fail-closed defaults for optional account and market capabilities
   )
   assert.equal(
     dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }),
-    false,
-    "Missing external-order observations must not invent unowned open orders.",
+    true,
+    "Missing external-order ownership evidence must fail closed for BLOCK policies.",
   )
   assert.equal(
     dependencies.isMarketBookFresh({ symbol: "ADAUSDT" }),
@@ -186,4 +186,151 @@ test("resolves the LPR order trace flag only from the bootstrap environment", ()
     assert.equal(disabled.debugLprSellOrder, false,
       `Unexpected environment value ${String(value)} must leave diagnostics disabled.`)
   }
+})
+
+
+test("prefers an explicit unowned-order reader over the account snapshot manager", () => {
+  const observedSymbols = []
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      hasUnownedOpenOrdersForSymbol: ({ symbol }) => {
+        observedSymbols.push(symbol)
+        return symbol === "ADAUSDT"
+      },
+      accountSnapshotManagerRef: {
+        current: {
+          getReadinessSnapshot: () => ({ openOrders: { completed: true } }),
+          hasUnownedOpenOrdersForSymbol: () => {
+            throw new Error("The supplied reader must take precedence.")
+          },
+        },
+      },
+    },
+  })
+  assert.equal(
+    dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }),
+    true,
+    "The explicit ownership reader must report the unowned ADAUSDT order.",
+  )
+  assert.equal(
+    dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "DOGEUSDT" }),
+    false,
+    "The explicit ownership reader must preserve symbol-scoped ownership results.",
+  )
+  assert.deepEqual(
+    observedSymbols,
+    ["ADAUSDT", "DOGEUSDT"],
+    "Both symbol queries must be delegated to the explicitly supplied reader.",
+  )
+})
+
+test("fails closed when a completed open-orders snapshot has no ownership reader", () => {
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      accountSnapshotManagerRef: {
+        current: {
+          getReadinessSnapshot: () => ({ openOrders: { completed: true } }),
+        },
+      },
+    },
+  })
+  assert.equal(
+    dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }),
+    true,
+    "A completed snapshot without an ownership reader must fail closed instead of implying no external order.",
+  )
+})
+
+test("uses the account snapshot manager's unowned-order reader when no override is supplied", () => {
+  const observedSymbols = []
+  const accountSnapshotManager = {
+    getReadinessSnapshot: () => ({
+      openOrders: {
+        completed: true,
+        readiness: "BLOCKED",
+        unownedSymbols: ["ADAUSDT"],
+      },
+    }),
+    hasUnownedOpenOrdersForSymbol: ({ symbol }) => {
+      observedSymbols.push(symbol)
+      return symbol === "ADAUSDT"
+    },
+  }
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      accountSnapshotManagerRef: {
+        current: accountSnapshotManager,
+      },
+    },
+  })
+
+  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }), true)
+  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "DOGEUSDT" }), false)
+  assert.deepEqual(observedSymbols, ["ADAUSDT", "DOGEUSDT"])
+})
+
+
+test("fails closed while the account-wide open-orders snapshot is incomplete", () => {
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      accountSnapshotManagerRef: {
+        current: {
+          getReadinessSnapshot: () => ({
+            openOrders: {
+              completed: false,
+              readiness: "UNKNOWN",
+            },
+          }),
+          hasUnownedOpenOrdersForSymbol: () => false,
+        },
+      },
+    },
+  })
+
+  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }), true)
+})
+
+test("fails closed when a completed open-orders snapshot has no symbol ownership reader", () => {
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      accountSnapshotManagerRef: {
+        current: {
+          getReadinessSnapshot: () => ({
+            openOrders: {
+              completed: true,
+              readiness: "READY",
+            },
+          }),
+        },
+      },
+    },
+  })
+
+  assert.equal(
+    dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }),
+    true,
+    "A completed snapshot without its symbol ownership reader is not proof that no unowned order exists.",
+  )
+})
+
+test("scopes a completed account-wide BLOCKED audit to the symbol with an unowned order", () => {
+  const dependencies = createHarvesterTradingEngineDependencies({
+    options: {
+      accountSnapshotManagerRef: {
+        current: {
+          getReadinessSnapshot: () => ({
+            openOrders: {
+              completed: true,
+              readiness: "BLOCKED",
+              unownedSymbols: ["LINKUSDT"],
+            },
+          }),
+          hasUnownedOpenOrdersForSymbol: ({ symbol }) => symbol === "LINKUSDT",
+        },
+      },
+    },
+  })
+
+  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "ADAUSDT" }), false)
+  assert.equal(dependencies.hasUnownedOpenOrdersForSymbol({ symbol: "LINKUSDT" }), true)
 })

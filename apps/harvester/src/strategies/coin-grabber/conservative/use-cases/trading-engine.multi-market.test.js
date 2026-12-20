@@ -241,9 +241,11 @@ function createHarnessEnginePorts({
   pauses,
   volatilityProtectionEnabled,
   onUnownedExternalOrderObserved,
+  hasUnownedOpenOrdersForSymbol,
 }) {
   return {
     getPortfolio: () => portfolio,
+    hasUnownedOpenOrdersForSymbol,
     getRecoveryLedger: ({ marketId }) =>
       recoveryLedgersByMarket.get(marketId) ?? RecoveryLedger.empty({ market: marketsById.get(marketId) }),
     getMarketMetadata: ({ symbol }) => metadataBySymbol.get(symbol),
@@ -314,6 +316,7 @@ function createHarnessEngine({
   pauses,
   volatilityProtectionEnabled,
   onUnownedExternalOrderObserved,
+  hasUnownedOpenOrdersForSymbol,
   initialState,
   eventPublisher,
 } = {}) {
@@ -334,6 +337,7 @@ function createHarnessEngine({
       pauses,
       volatilityProtectionEnabled,
       onUnownedExternalOrderObserved,
+      hasUnownedOpenOrdersForSymbol,
     }),
     initialState,
   })
@@ -365,15 +369,13 @@ export async function createHarness({
   volatilityProtectionEnabled = false,
   externalOrdersPolicyBySymbol = {},
   onUnownedExternalOrderObserved,
+  hasUnownedOpenOrdersForSymbol,
   eventPublisher,
   brokerOverrides,
   symbols = ["DOGEUSDT", "SOLUSDT"],
 } = {}) {
-  const orders = []
-  const cancelledOrderIds = []
-  const pauses = []
-  const accountedFillIds = new Set()
-  const accountedFills = []
+  const orders = [], cancelledOrderIds = [], pauses = []
+  const accountedFillIds = new Set(), accountedFills = []
   const portfolio = initialPortfolio ?? new Portfolio()
   const metadataBySymbol = new Map(markets.filter((market) => symbols.includes(market.symbol))
     .map((market) => [market.symbol, makeMarketMetadata(market)]))
@@ -400,6 +402,7 @@ export async function createHarness({
     pauses,
     volatilityProtectionEnabled,
     onUnownedExternalOrderObserved,
+    hasUnownedOpenOrdersForSymbol,
     initialState,
     eventPublisher,
   })
@@ -1839,10 +1842,13 @@ test("emergency BUY pause preserves recovery SELL submission while blocking the 
 
 test("global emergency BUY pause never cancels an unowned external order", async () => {
   const externalOrderObservations = []
+  const unownedExternalOrderSymbols = new Set()
   const { engine, cancelledOrderIds } = await createHarness({
     externalOrdersPolicyBySymbol: { SOLUSDT: "block" },
+    hasUnownedOpenOrdersForSymbol: ({ symbol }) => unownedExternalOrderSymbols.has(symbol),
     onUnownedExternalOrderObserved: ({ order }) => {
       externalOrderObservations.push(order.brokerOrderId)
+      unownedExternalOrderSymbols.add(order.market.symbol)
     },
     eventPublisher: {
       publish: () => ({ ok: true }),

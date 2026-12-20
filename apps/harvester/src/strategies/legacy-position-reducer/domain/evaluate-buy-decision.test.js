@@ -362,6 +362,10 @@ test("blocks new BUYs when LPR is operator-stopped, the market is paused, or rec
     "A paused market must prevent new BUY submission.")
   assert.equal(reconciliationIncomplete.decision.reasonCode, "RECONCILIATION_INCOMPLETE",
     "Unresolved order/fill/inventory/reservation facts must prevent a new BUY.")
+  assert.equal(operatorStopped.decision.outcome, "BLOCK")
+  assert.equal(marketPaused.decision.outcome, "BLOCK")
+  assert.equal(reconciliationIncomplete.decision.outcome, "WAIT",
+    "Incomplete reconciliation is a normal WAIT, not a policy BLOCK or global STOP.")
   assert.equal(operatorStopped.stopState.status, "CLEAR",
     "A known operator stop is a normal policy BLOCK, not an unexpected global STOP.")
   assert.equal(marketPaused.stopState.status, "CLEAR",

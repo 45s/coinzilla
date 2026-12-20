@@ -381,6 +381,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.test.js",
           "name": "submits the profitable recovery SELL limit immediately while the market is below its target",
           "kind": "normal"
+        },
+        {
+          "path": "src/shared/application/create-submission-gate.test.js",
+          "name": "passes strategy ownership to the per-market external-order submission gate",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1243,6 +1248,31 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-submission-policy.test.js",
           "name": "Conservative submission policy reserves one recovery SELL per owned Position",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.test.js",
+          "name": "uses the LPR pair external-order policy for LPR-only markets",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-context.test.js",
+          "name": "preserves the shared-market policy fallback and explicit LPR policy overrides",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-trading-engine.test.js",
+          "name": "uses the account snapshot manager's unowned-order reader when no override is supplied",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-trading-engine.test.js",
+          "name": "fails closed while the account-wide open-orders snapshot is incomplete",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/bootstrap/create-harvester-trading-engine.test.js",
+          "name": "scopes a completed account-wide BLOCKED audit to the symbol with an unowned order",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -4862,6 +4892,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.test.js",
           "name": "rejects conflicting canonical and historical evaluators",
           "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-ada-external-order-block-001-production-lpr-honors-its-pair-policy/execution.test.js",
+          "name": "RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 executes the canonical production LPR no-action decision through HSR",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -5755,6 +5790,26 @@
           "path": "src/bootstrap/user-data/subscribe-to-user-data.test.js",
           "name": "LIVE startup logs LIVE status from the resolved trading mode",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/subscribe-to-market-data.test.js",
+          "name": "records LPR WAIT decisions as WAITING rather than evaluated idle",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/subscribe-to-market-data.test.js",
+          "name": "records domain BLOCK decisions as BLOCKED in strategy health",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester/readiness.test.js",
+          "name": "uses explicit LPR external-order policies ahead of shared Conservative policies",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester/readiness.test.js",
+          "name": "includes LPR-only markets in startup readiness and applies their external-order policy",
+          "kind": "failure"
         }
       ]
     },

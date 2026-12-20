@@ -475,6 +475,47 @@ stream: "price" } }
   assert.equal(errors[0].errors[0], failure)
 })
 
+const createLprStrategyHealthFixture = ({ outcome, reasonCode, infoLogs }) => createFixture({
+  pairs: {
+    ADAUSDT: {
+      enabled: true,
+      orderQuantity: "1",
+    },
+  },
+  executionRoutes: [{
+    symbol: "ADAUSDT",
+    strategyId: "legacy-position-reducer",
+  }],
+  logger: {
+    info: (event) => infoLogs.push(event),
+  },
+  subscribeForPrices: async ({ onPrice }) => {
+    await onPrice({
+      symbol: "ADAUSDT",
+      price: "0.131",
+      timestamp: 10_000,
+    })
+    return {
+      ok: true,
+      data: {
+        unsubscribe: async () => {},
+        stream: "price",
+      },
+    }
+  },
+  processMarketPrice: async () => ({
+    ok: true,
+    data: {
+      legacyPositionReducer: {
+        decision: {
+          outcome,
+          reasonCode,
+        },
+      },
+    },
+  }),
+})
+
 test("records per-strategy market evaluation state and logs no-action transitions", async () => {
   const infoLogs = []
   const fixture = createFixture({
@@ -524,3 +565,41 @@ test("records per-strategy market evaluation state and logs no-action transition
   assert.equal(infoLogs[0].status, "IDLE")
 })
 
+
+
+test("records LPR WAIT decisions as WAITING rather than evaluated idle", async () => {
+  const infoLogs = []
+  const fixture = createLprStrategyHealthFixture({
+    outcome: "WAIT",
+    reasonCode: "RECONCILIATION_INCOMPLETE",
+    infoLogs,
+  })
+  await fixture.result
+  const health = fixture.marketPriceIntake.get("ADAUSDT").strategyHealth["legacy-position-reducer"]
+
+  assert.equal(health.eventDelivery.status, "RECEIVED")
+  assert.equal(health.evaluation.status, "COMPLETED")
+  assert.equal(health.decision.status, "WAITING")
+  assert.equal(health.decision.action, "NO_ACTION")
+  assert.equal(health.decision.reasonCode, "RECONCILIATION_INCOMPLETE")
+  assert.equal(infoLogs[0].status, "WAITING")
+  assert.equal(infoLogs[0].reasonCode, "RECONCILIATION_INCOMPLETE")
+})
+
+test("records domain BLOCK decisions as BLOCKED in strategy health", async () => {
+  const infoLogs = []
+  const fixture = createLprStrategyHealthFixture({
+    outcome: "BLOCK",
+    reasonCode: "EXTERNAL_ORDERS_POLICY_BLOCK",
+    infoLogs,
+  })
+  await fixture.result
+  const health = fixture.marketPriceIntake.get("ADAUSDT").strategyHealth["legacy-position-reducer"]
+
+  assert.equal(health.evaluation.status, "COMPLETED")
+  assert.equal(health.decision.status, "BLOCKED")
+  assert.equal(health.decision.action, "NO_ACTION")
+  assert.equal(health.decision.reasonCode, "EXTERNAL_ORDERS_POLICY_BLOCK")
+  assert.equal(infoLogs[0].status, "BLOCKED")
+  assert.equal(infoLogs[0].reasonCode, "EXTERNAL_ORDERS_POLICY_BLOCK")
+})
