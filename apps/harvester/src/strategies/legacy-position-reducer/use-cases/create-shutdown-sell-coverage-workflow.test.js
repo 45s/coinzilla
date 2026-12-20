@@ -71,6 +71,37 @@ function createLprCoverageState(orders) {
   }
 }
 
+function createLprCoveragePlanResult({
+  planResult,
+  currentPosition,
+  orders,
+  ownershipByClientId,
+} = {}) {
+  return {
+    ...planResult,
+    data: {
+      ...planResult.data,
+      snapshot: planResult.data?.snapshot ?? {
+        cycleState: {
+          positionId: "lpr-position",
+          cycleId: "lpr-cycle",
+        },
+        recoveryPosition: currentPosition
+          ? {
+            positionId: "lpr-position",
+            quantity: currentPosition.quantity?.amount ??
+              currentPosition.baseQuantity?.amount ?? "0",
+          }
+          : undefined,
+        activeOrders: orders.map((order) => ({
+          ...order,
+          ownership: ownershipByClientId.get(order.clientOrderId),
+        })),
+      },
+    },
+  }
+}
+
 function createLprCoverageHarness({
   position = { quantity: { amount: "9" } },
   orders = [createLprSellOrder()],
@@ -111,28 +142,11 @@ function createLprCoverageHarness({
           currentPosition = value
         },
       }),
-      getLegacyPositionReducerSellPlan: async () => ({
-        ...planResult,
-        data: {
-          ...planResult.data,
-          snapshot: planResult.data?.snapshot ?? {
-            cycleState: {
-              positionId: "lpr-position",
-              cycleId: "lpr-cycle",
-            },
-            recoveryPosition: currentPosition
-              ? {
-                positionId: "lpr-position",
-                quantity: currentPosition.quantity?.amount ??
-                  currentPosition.baseQuantity?.amount ?? "0",
-              }
-              : undefined,
-            activeOrders: orders.map((order) => ({
-              ...order,
-              ownership: ownershipByClientId.get(order.clientOrderId),
-            })),
-          },
-        },
+      getLegacyPositionReducerSellPlan: async () => createLprCoveragePlanResult({
+        planResult,
+        currentPosition,
+        orders,
+        ownershipByClientId,
       }),
     },
   })
