@@ -5341,7 +5341,13 @@
         "src/bootstrap/process-startup-resources.js",
         "src/bootstrap/startup/create-harvester-startup-context.js",
         "src/ledger/infrastructure/resolve-required-ledger-stores.js",
-        "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js"
+        "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js",
+        "src/ledger/application/ports/ledger-execution-repository.js",
+        "src/ledger/application/ports/ledger-order-history-repository.js",
+        "src/ledger/infrastructure/ledger-execution-repository.js",
+        "src/ledger/infrastructure/ledger-position-repository.js",
+        "src/ledger/infrastructure/prepare-ledger-persistence.js",
+        "src/ledger/infrastructure/subscribe-live-ledger-executions.js"
       ],
       "tests": [
         {
