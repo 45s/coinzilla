@@ -5319,6 +5319,7 @@
         "src/use-cases/synchronize-account-history/helpers/create-history-diagnostics.js",
         "src/ledger/infrastructure/ledger-history-repositories.js",
         "src/use-cases/synchronize-account-history/helpers/validate-input.js",
+        "src/use-cases/synchronize-account-history/helpers/map-history-records.js",
         "src/domain/fills/create-enriched-fill.js"
       ],
       "tests": [
