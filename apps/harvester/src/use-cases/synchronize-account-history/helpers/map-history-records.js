@@ -54,7 +54,12 @@ export function mapCanonicalOrder({ order, providerIdentity, environment, observ
 }
 
 export function validateCanonicalOrderProviderIdentity({ order, providerIdentity, symbol }) {
-  if (order.providerInstanceId === undefined) {
+  const hasProviderIdentity = [
+    order.providerInstanceId,
+    order.providerType,
+    order.accountId,
+  ].some((value) => value !== undefined)
+  if (!hasProviderIdentity) {
     return
   }
   if (
