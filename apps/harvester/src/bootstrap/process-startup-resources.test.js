@@ -374,9 +374,8 @@ nodeTest("reports incomplete process-lock rollback when acquired locks cannot re
   )
 })
 
-nodeTest("records operational-state initialization failure before failing startup", async () => {
-  const resources = {}
-  const appConfig = {
+function createOperationalStateAppConfig() {
+  return {
     brokers: {
       instances: [{
         providerInstanceId: "binance-primary",
@@ -404,41 +403,51 @@ nodeTest("records operational-state initialization failure before failing startu
       },
     },
   }
+}
+
+function createOperationalStateStartupInput({ resources } = {}) {
+  return {
+    options: {
+      createEventBus: () => ({}),
+      loadConfig: async () => createOperationalStateAppConfig(),
+      env: {
+        TRADING_MODE: "testnet",
+        BINANCE_API_KEY: "test-key",
+        BINANCE_API_SECRET_KEY: "test-secret",
+      },
+      acquireProcessLock: async () => ({
+        ok: true,
+        release: async () => ({
+          ok: true,
+          released: true,
+        }),
+      }),
+      logger: {},
+      processIdentity: {
+        runtimeSessionId: "operational-state-failure-test",
+      },
+      providerAdapterFactories: {
+        binance: () => ({}),
+      },
+      createOperationalStateStore: async () => {
+        throw new Error("operational state store unavailable")
+      },
+    },
+    resources,
+    processStartedDataResult: {
+      ok: true,
+      data: {},
+    },
+  }
+}
+
+nodeTest("records operational-state initialization failure before failing startup", async () => {
+  const resources = {}
 
   await assert.rejects(
-    acquireProcessStartupResources({
-      options: {
-        createEventBus: () => ({}),
-        loadConfig: async () => appConfig,
-        env: {
-          TRADING_MODE: "testnet",
-          BINANCE_API_KEY: "test-key",
-          BINANCE_API_SECRET_KEY: "test-secret",
-        },
-        acquireProcessLock: async () => ({
-          ok: true,
-          release: async () => ({
-            ok: true,
-            released: true,
-          }),
-        }),
-        logger: {},
-        processIdentity: {
-          runtimeSessionId: "operational-state-failure-test",
-        },
-        providerAdapterFactories: {
-          binance: () => ({}),
-        },
-        createOperationalStateStore: async () => {
-          throw new Error("operational state store unavailable")
-        },
-      },
-      resources,
-      processStartedDataResult: {
-        ok: true,
-        data: {},
-      },
-    }),
+    acquireProcessStartupResources(
+      createOperationalStateStartupInput({ resources }),
+    ),
     (error) => {
       assert.equal(error.code, "PROCESS_OPERATIONAL_STATE_STORE_CREATE_FAILED")
       assert.equal(error.cause.message, "operational state store unavailable")

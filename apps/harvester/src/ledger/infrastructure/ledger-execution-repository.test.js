@@ -129,7 +129,10 @@ it("validates legacy execution scope and pagination and filters by market", asyn
 
   await assert.rejects(
     repository.listExecutions({
-      scope: { ...scope, environment: "production" },
+      scope: {
+        ...scope,
+        environment: "production",
+      },
     }),
     /environment must be testnet or live/,
   )
