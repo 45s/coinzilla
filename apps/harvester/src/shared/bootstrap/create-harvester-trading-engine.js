@@ -123,10 +123,13 @@ function createLegacyPositionReducerShutdownCoverageDependencies({
 } = {}) {
   const legacyPositionReducerPairs =
     canonicalOptions.legacyPositionReducerPairs ?? canonicalOptions.recoverySellerPairs ?? {}
+  const refreshAccountSnapshot = canonicalOptions.refreshAccountSnapshot ??
+    canonicalOptions.accountSnapshotManagerRef?.current?.refreshAccountSnapshot
   const workflow = createLegacyPositionReducerShutdownSellCoverageWorkflow({
     dependencies: {
       ...canonicalOptions,
       getLegacyPositionReducerSellPlan,
+      refreshAccountSnapshot,
     },
   })
   const getLegacyPositionReducerShutdownSymbols = () =>
