@@ -2,7 +2,7 @@
 
 The Harvester local API exposes persisted order, execution, and commission facts, runtime operator queries, public market data, and live exchange-account snapshots. It runs inside the existing Harvester process and reuses its already-open environment-specific relational database connection when available, plus the runtime's provider-account readers.
 
-This API is intentionally for a single-user local development setup. It has no authentication or bearer-token configuration. The listener binds to `127.0.0.1` by default; do not bind it to a LAN or public interface. The Angular Dashboard connects automatically.
+This API is intentionally for a single-user local development setup. It has no authentication or bearer-token configuration. The listener binds only to IPv4 loopback (`127.0.0.1`) and IPv6 loopback (`::1`, when available); it never binds to a wildcard, LAN or public interface. The Angular Dashboard connects automatically and keeps its API hostname aligned with the page hostname.
 
 ## Start locally
 
