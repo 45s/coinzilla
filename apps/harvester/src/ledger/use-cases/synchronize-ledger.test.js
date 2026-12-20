@@ -747,7 +747,10 @@ it("continues scanning later markets after a progress-status write fails in the 
   }))
 
   assert.equal(result.status, "completed",
-    `A failed observational progress write must not fail a complete broker-history scan: ${JSON.stringify({ result, logEntries: dependencies.logEntries })}`)
+    `A failed observational progress write must not fail a complete broker-history scan: ${JSON.stringify({
+      result,
+      logEntries: dependencies.logEntries,
+    })}`)
   assert.deepEqual(dependencies.savedRebuilds.map(([operation, input]) => [operation, input.symbol]), [
     ["begin", "DOGEUSDT"], ["complete", "DOGEUSDT"],
     ["begin", "LINKUSDT"], ["complete", "LINKUSDT"],

@@ -105,7 +105,7 @@ async function assertClientOrderIdentityUnique({
   record,
   excludeRecordId,
 } = {}) {
-  const clientOrderId = record.clientOrderId
+  const { clientOrderId } = record
   if (typeof clientOrderId !== "string" || clientOrderId.trim() === "") {
     return
   }

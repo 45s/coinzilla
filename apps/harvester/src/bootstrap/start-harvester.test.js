@@ -2426,7 +2426,11 @@ test("logs partial startup history diagnostics when an order cursor write fails"
   const fixture = createHistoryCursorFailureFixture({ calls })
   const errors = []
   const runtime = await startHarvesterForTest({
-    loadConfig: async () => ({ ...appConfig, executionSymbols: [], marketSymbols: ["BTCUSDT", "ETHUSDT"] }),
+    loadConfig: async () => ({
+      ...appConfig,
+      executionSymbols: [],
+      marketSymbols: ["BTCUSDT", "ETHUSDT"],
+    }),
     env: binanceEnv,
     providerIdentity: {
       providerInstanceId: "binanceTestnet",

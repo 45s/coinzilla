@@ -1485,7 +1485,11 @@ test("continues independent markets after a trade-history failure", async () => 
   assert.equal(diagnostics.failures[0].pageCursor, "start", "A failed initial full-history request must identify its baseline cursor.")
   assert.equal(repositories.cursors.get("BTCUSDT")?.lastOrderId, "10", "A persisted canonical order page may advance its independent order checkpoint.")
   assert.equal(repositories.cursors.get("BTCUSDT")?.lastTradeId ?? null, null, "A failed trade-history scan must not advance its independent trade checkpoint.")
-  assert.equal(await repositories.orderRepository.getOldestPendingOrderId({ providerIdentity: identity, environment: "testnet", symbol: "BTCUSDT" }), "10", "The retained pending order must anchor restart replay.")
+  assert.equal(await repositories.orderRepository.getOldestPendingOrderId({
+    providerIdentity: identity,
+    environment: "testnet",
+    symbol: "BTCUSDT",
+  }), "10", "The retained pending order must anchor restart replay.")
 })
 
 test("does not mark final reconciliation complete when terminal-order cleanup fails", async () => {
