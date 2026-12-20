@@ -173,6 +173,40 @@ it("copies an existing position into a returning store before an unverified rebu
     accountId: "account-one",
   }
   const scope = { environment: "testnet", providerIdentity }
+  const pendingOrder = createOrderHistoryRecord({
+    order: {
+      providerType: "binance",
+      providerInstanceId: "binance-primary",
+      accountId: "account-one",
+      clientOrderId: "client-77",
+      market: {
+        id: "binance:DOGEUSDT",
+        venue: "binance",
+        symbol: "DOGEUSDT",
+        baseAsset: { id: "doge", code: "DOGE" },
+        quoteAsset: { id: "usdt", code: "USDT" },
+      },
+      symbol: "DOGEUSDT",
+      side: "BUY",
+      type: "LIMIT",
+      status: "NEW",
+      quantity: "5",
+      originalQuantity: "5",
+      executedQuantity: "0",
+      remainingQuantity: "5",
+      brokerOrderId: "77",
+      createdAt: Date.parse("2026-12-19T02:56:00.000Z"),
+    },
+    sourceEvent: {
+      id: "event-77",
+      name: "order.updated",
+      source: "broker-history",
+      timestamp: "2026-12-19T02:58:00.000Z",
+    },
+    environment: "testnet",
+    includeUnfilled: true,
+  })
+  await mongoRepositories.orderRepository.upsertHistorical({ record: pendingOrder })
   const market = {
     id: "binance:DOGEUSDT",
     venue: "binance",
@@ -213,6 +247,19 @@ it("copies an existing position into a returning store before an unverified rebu
       updatedAt: "2026-12-19T03:00:00.000Z",
     },
   })
+  const sqliteRepositories = createLedgerHistoryRepositories({ database: sqliteDatabase })
+  const stalePendingOrder = createOrderHistoryRecord({
+    order: pendingOrder.order,
+    sourceEvent: {
+      id: "event-76",
+      name: "order.updated",
+      source: "broker-history",
+      timestamp: "2026-12-19T02:57:00.000Z",
+    },
+    environment: "testnet",
+    includeUnfilled: true,
+  })
+  await sqliteRepositories.orderRepository.upsertHistorical({ record: stalePendingOrder })
   const coordinator = createLedgerStoreCoordinator({
     ledgerPersistence: {
       available: true,
