@@ -18,6 +18,7 @@ import { configureHarvesterLogging } from "./infrastructure/logging/configure-ha
 import { createLedgerConsoleRecordPresentation } from "./ledger/infrastructure/logging/create-ledger-console-presentation.js"
 import { createLogCommandInterface } from "./infrastructure/logging/create-log-command-interface.js"
 import { prepareOrderHistoryPersistence as prepareOrderHistoryPersistenceDefault } from "./persistence/infrastructure/prepare-order-history-persistence.js"
+import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "./ledger/infrastructure/prepare-ledger-persistence.js"
 import {
   closeObservability,
   createDefaultJournalService,
@@ -40,6 +41,8 @@ async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } =
     start: (startOptions) => options.start({
       ...startOptions,
       orderHistoryPersistence: resources.orderHistoryPersistence,
+      ledgerPersistence: resources.ledgerPersistence,
+      requiredLedgerStores: resources.requiredLedgerStores,
       processIdentity: options.processIdentity,
     }),
     appConfig: resources.appConfig,
@@ -79,6 +82,7 @@ async function startHarvesterRuntimeAndRegisterShutdown({ options, resources } =
       closeObservability: (cleanupOptions) => closeObservability({
         ...cleanupOptions,
         orderHistoryPersistence: resources.orderHistoryPersistence,
+        ledgerPersistence: resources.ledgerPersistence,
         tradingHistoryApi: resources.tradingHistoryApi,
       }),
       logTelegramNotificationSummary,
@@ -125,6 +129,16 @@ function resolveOrderHistoryPersistencePreparer({
   return async () => null
 }
 
+function resolveLedgerPersistencePreparer({ start, override } = {}) {
+  if (override) {
+    return override
+  }
+  if (start === startHarvester) {
+    return prepareLedgerPersistenceDefault
+  }
+  return async () => null
+}
+
 function createMainDependencies({ options }) {
   const {
     start = startHarvester,
@@ -142,6 +156,7 @@ function createMainDependencies({ options }) {
     createTelegramNotifier = (notifierOptions) => new TelegramNotifier(notifierOptions),
     createOperationalStateStore,
     prepareOrderHistoryPersistence: prepareOverride,
+    prepareLedgerPersistence: prepareLedgerOverride,
     startTradingHistoryApi: startApiOverride,
     processIdentity = PROCESS_IDENTITY,
   } = options
@@ -165,6 +180,10 @@ function createMainDependencies({ options }) {
       override: prepareOverride,
       logger,
     }),
+    prepareLedgerPersistence: resolveLedgerPersistencePreparer({
+      start,
+      override: prepareLedgerOverride,
+    }),
     startTradingHistoryApi: resolveTradingHistoryApiStarter({
       start,
       override: startApiOverride,
@@ -185,6 +204,8 @@ function createInitialProcessResources() {
     }),
     runtimeStartAttempted: false,
     orderHistoryPersistence: null,
+    ledgerPersistence: null,
+    requiredLedgerStores: [],
     persistenceComposition: null,
     persistenceConfig: null,
     tradingHistoryApi: null,
