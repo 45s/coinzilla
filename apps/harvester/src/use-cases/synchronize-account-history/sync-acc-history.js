@@ -333,16 +333,21 @@ function createMarketFailureCheckpoint({ state } = {}) {
   }
 }
 
+function resolveMarketFailureCause({ error } = {}) {
+  return error?.cause ?? error?.errors?.[0] ?? error
+}
+
 function createMarketFailureRecord({ symbol, error, state } = {}) {
+  const cause = resolveMarketFailureCause({ error })
   return {
     market: symbol,
     historyType: state.currentHistoryType ?? "orders",
     failureStage: state.currentOperation ?? "MARKET_HISTORY_SYNC",
     ...createMarketFailureCheckpoint({ state }),
     ...(state.currentConflictDetails ?? {}),
-    errorName: error?.name ?? "Error",
-    errorCode: error?.code,
-    errorMessage: error?.message ?? "Broker history synchronization failed",
+    errorName: cause?.name ?? error?.name ?? "Error",
+    errorCode: cause?.code ?? error?.code,
+    errorMessage: cause?.message ?? error?.message ?? "Broker history synchronization failed",
   }
 }
 
