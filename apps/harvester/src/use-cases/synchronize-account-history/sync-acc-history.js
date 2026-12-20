@@ -320,13 +320,8 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
   })
 }
 
-function recordMarketFailure({ symbol, error, state, marketErrors } = {}) {
-  state.marketsFailed.push(symbol)
-  marketErrors.push(error)
-  state.failures.push({
-    market: symbol,
-    historyType: state.currentHistoryType ?? "orders",
-    failureStage: state.currentOperation ?? "MARKET_HISTORY_SYNC",
+function createMarketFailureCheckpoint({ state } = {}) {
+  return {
     pageCursor: state.currentPageCursor ?? undefined,
     brokerOrderId: state.currentBrokerOrderId ?? undefined,
     clientOrderId: state.currentClientOrderId ?? undefined,
@@ -335,10 +330,29 @@ function recordMarketFailure({ symbol, error, state, marketErrors } = {}) {
     lastPersistedOrderId: state.lastPersistedOrderId ?? undefined,
     lastPersistedOrderMarket: state.lastPersistedOrderMarket ?? undefined,
     lastPersistedTradeId: state.lastPersistedTradeId ?? undefined,
+  }
+}
+
+function createMarketFailureRecord({ symbol, error, state } = {}) {
+  return {
+    market: symbol,
+    historyType: state.currentHistoryType ?? "orders",
+    failureStage: state.currentOperation ?? "MARKET_HISTORY_SYNC",
+    ...createMarketFailureCheckpoint({ state }),
     ...(state.currentConflictDetails ?? {}),
     errorName: error?.name ?? "Error",
-    errorCode: error?.code ?? undefined,
-  })
+    errorCode: error?.code,
+  }
+}
+
+function recordMarketFailure({ symbol, error, state, marketErrors } = {}) {
+  state.marketsFailed.push(symbol)
+  marketErrors.push(error)
+  state.failures.push(createMarketFailureRecord({
+    symbol,
+    error,
+    state,
+  }))
 }
 
 async function synchronizeConfiguredMarket({ input, symbol, state, marketErrors } = {}) {
