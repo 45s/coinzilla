@@ -235,11 +235,24 @@ async function closeTradingHistoryApi({ service, logger } = {}) {
   }
 }
 
+async function closeLedgerPersistence({ ledgerPersistence } = {}) {
+  if (typeof ledgerPersistence?.close !== "function") {
+    return []
+  }
+  try {
+    await ledgerPersistence.close()
+    return []
+  } catch (error) {
+    return [error]
+  }
+}
+
 async function closeObservability({
   journalService,
   eventBus,
   processLock,
   orderHistoryPersistence,
+  ledgerPersistence,
   tradingHistoryApi,
   allowProcessLockRelease = true,
   deferProcessLockRelease = false,
@@ -253,15 +266,18 @@ async function closeObservability({
   })
   const databaseErrors = eventBusErrors.length > 0 || tradingHistoryApiErrors.length > 0
     ? [new Error("Harvester persistence was retained because EventBus or trading-history API shutdown was not confirmed.")]
-    : await closeHarvesterPersistence({
-        observer: orderHistoryPersistence?.observer,
-        relationalOrderObserver: orderHistoryPersistence?.relationalOrderObserver,
-        fillObserver: orderHistoryPersistence?.fillObserver,
-        runtimeErrorObserver: orderHistoryPersistence?.runtimeErrorObserver,
-        database: orderHistoryPersistence?.database,
-        relationalDatabase: orderHistoryPersistence?.relationalDatabase,
-        logger,
-      })
+    : [
+        ...(tradingHistoryApi ? [] : await closeLedgerPersistence({ ledgerPersistence })),
+        ...await closeHarvesterPersistence({
+          observer: orderHistoryPersistence?.observer,
+          relationalOrderObserver: orderHistoryPersistence?.relationalOrderObserver,
+          fillObserver: orderHistoryPersistence?.fillObserver,
+          runtimeErrorObserver: orderHistoryPersistence?.runtimeErrorObserver,
+          database: orderHistoryPersistence?.database,
+          relationalDatabase: orderHistoryPersistence?.relationalDatabase,
+          logger,
+        }),
+      ]
   const processLockErrors = deferProcessLockRelease
     ? []
     : await releaseProcessLock({
