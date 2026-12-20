@@ -79,8 +79,10 @@ function meetsRequiredSellPrice({ order, orderIntent } = {}) {
 }
 
 function matchesSellOwnership({ orderIntent, ownership } = {}) {
-  return (!orderIntent.positionId || orderIntent.positionId === ownership.positionId) &&
-    (!orderIntent.cycleId || orderIntent.cycleId === ownership.cycleId)
+  return typeof orderIntent.positionId === "string" &&
+    orderIntent.positionId === ownership.positionId &&
+    typeof orderIntent.cycleId === "string" &&
+    orderIntent.cycleId === ownership.cycleId
 }
 
 function isSellPlanCovered({ order, ownership, sellDecision } = {}) {
