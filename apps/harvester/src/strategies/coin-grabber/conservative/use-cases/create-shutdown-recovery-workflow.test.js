@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
 function createShutdownRecoveryHarness({ stopping = true } = {}) {
   const calls = {
@@ -24,6 +25,96 @@ function createShutdownRecoveryHarness({ stopping = true } = {}) {
   return {
     calls,
     workflow,
+  }
+}
+
+
+function createOwnedRecoveryCoverageHarness({ activeOrders = [], cancelAndReconcileRecoverySells = async () => ({ ok: true }) } = {}) {
+  const ownershipByClientId = new Map([
+    ["cg-recovery-sell", {
+      strategyId: StrategyId.COIN_GRABBER,
+      purpose: "RECOVERY_SELL",
+      positionId: "cg-position",
+    }],
+    ["lpr-recovery-sell", {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      purpose: "RECOVERY_SELL",
+      positionId: "lpr-position",
+      cycleId: "lpr-cycle",
+    }],
+  ])
+  const calls = {
+    cancel: [],
+  }
+  const position = {
+    quantity: { amount: "10" },
+    spent: { amount: "100" },
+  }
+  const state = {
+    shutdownRecoveryReplanSymbols: new Set(["ADAUSDT"]),
+    prices: new Map([["ADAUSDT", { price: "10" }]]),
+    lastBuyPrices: new Map(),
+    paused: new Set(),
+    pendingRecoveryManagedCancellations: new Set(),
+    registry: {
+      orders: activeOrders,
+      getActiveOrders: () => activeOrders,
+      getOwnership: ({ clientOrderId }) => ownershipByClientId.get(clientOrderId),
+    },
+  }
+  const workflow = createShutdownRecoveryWorkflow({
+    runTransition: async ({ task }) => task(),
+    isStopping: () => true,
+    pairs: {
+      ADAUSDT: {
+        enabled: true,
+        keepQuantity: "1",
+      },
+    },
+    state,
+    getCurrentMarketMetadata: () => ({
+      market: { id: "market-ada", symbol: "ADAUSDT" },
+    }),
+    getPortfolio: () => ({
+      getPosition: ({ strategyId }) => strategyId === StrategyId.COIN_GRABBER
+        ? position
+        : null,
+    }),
+    getRecoveryLedger: () => ({ netSellProceeds: "0" }),
+    isMarketPriceFresh: () => true,
+    strategyPolicy: {
+      evaluate: () => ({
+        actions: [{
+          side: "SELL",
+          quantity: "9",
+          price: "11",
+        }],
+        inventoryDisposition: { status: "RECOVERY_REQUIRED" },
+      }),
+    },
+    cancelAndReconcileRecoverySells: async (options) => {
+      calls.cancel.push(options)
+      return cancelAndReconcileRecoverySells(options)
+    },
+  })
+  return {
+    calls,
+    workflow,
+  }
+}
+
+function createRecoverySellOrder({ clientOrderId, brokerOrderId, remainingQuantity } = {}) {
+  return {
+    clientOrderId,
+    brokerOrderId,
+    side: "SELL",
+    status: "OPEN",
+    remainingQuantity: { amount: remainingQuantity },
+    limitPrice: { amount: "11" },
+    market: {
+      id: "market-ada",
+      symbol: "ADAUSDT",
+    },
   }
 }
 
@@ -56,6 +147,65 @@ nodeTest("audits an explicitly empty market scope without inventing Recovery SEL
   assert.equal(result.data.covered, true, "No requested markets means there are no missing Recovery SELL obligations")
   assert.deepEqual(result.data.findings, [], "An empty market scope must not produce synthetic findings")
   assert.deepEqual(result.data.symbols, [], "The audit must preserve the exact requested market scope")
+})
+
+
+nodeTest("audits only Conservative-owned Recovery SELLs when another strategy has a resting SELL", async () => {
+  const harness = createOwnedRecoveryCoverageHarness({
+    activeOrders: [
+      createRecoverySellOrder({
+        clientOrderId: "cg-recovery-sell",
+        brokerOrderId: "exchange-cg-recovery-sell",
+        remainingQuantity: "9",
+      }),
+      createRecoverySellOrder({
+        clientOrderId: "lpr-recovery-sell",
+        brokerOrderId: "exchange-lpr-recovery-sell",
+        remainingQuantity: "9",
+      }),
+    ],
+  })
+
+  const result = await harness.workflow.auditShutdownRecoverySellCoverage({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true, "A covered Conservative Recovery SELL must remain covered when LPR has its own resting SELL.")
+  assert.equal(result.data.covered, true, "An unrelated LPR SELL must not be counted as a duplicate Conservative Recovery SELL.")
+  assert.deepEqual(result.data.findings, [], "A valid LPR SELL must not create Conservative recovery findings.")
+  assert.deepEqual(harness.calls.cancel, [], "A coverage audit must not cancel either strategy's valid resting SELL.")
+})
+
+nodeTest("scopes stale Recovery SELL cancellation to the Conservative strategy owner", async () => {
+  const harness = createOwnedRecoveryCoverageHarness({
+    activeOrders: [
+      createRecoverySellOrder({
+        clientOrderId: "cg-recovery-sell",
+        brokerOrderId: "exchange-cg-recovery-sell",
+        remainingQuantity: "8",
+      }),
+      createRecoverySellOrder({
+        clientOrderId: "lpr-recovery-sell",
+        brokerOrderId: "exchange-lpr-recovery-sell",
+        remainingQuantity: "9",
+      }),
+    ],
+    cancelAndReconcileRecoverySells: async () => ({
+      ok: false,
+      errors: [Object.assign(new Error("scoped cancellation rejected for regression test"), {
+        code: "SCOPED_CANCELLATION_REJECTED",
+      })],
+    }),
+  })
+
+  const result = await harness.workflow.reconcileRecoverySellsForShutdown({
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, false, "A rejected stale Conservative SELL cancellation must remain a fail-closed shutdown result.")
+  assert.equal(harness.calls.cancel.length, 1, "Only the stale Conservative SELL scope may be sent to cancellation.")
+  assert.equal(harness.calls.cancel[0].strategyId, StrategyId.COIN_GRABBER, "The cancellation request must carry the Conservative strategy owner.")
+  assert.equal(harness.calls.cancel[0].symbol, "ADAUSDT", "The cancellation request must retain its exact market scope.")
 })
 
 nodeTest("reconciles an empty market scope only while stopping", async () => {
