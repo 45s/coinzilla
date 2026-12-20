@@ -78,7 +78,10 @@ nodeTest("fails when a configured LPR market has no loaded metadata", async () =
         pairs: {},
         legacyPositionReducerPairs: {
           BTCUSDT: {
-            legacyPosition: { invested: "10", quantity: "0.1" },
+            legacyPosition: {
+              invested: "10",
+              quantity: "0.1",
+            },
           },
         },
         eventPublisher: {},
@@ -102,7 +105,9 @@ nodeTest("surfaces durable LPR basis initialization failures and their fallback 
     portfolio: {
       marketMetadata: new Map(),
       legacyPositionReducerMarketMetadata: new Map(),
-      legacyPositionReducerWorkflow: { initializeLegacyPositions },
+      legacyPositionReducerWorkflow: {
+        initializeLegacyPositions,
+      },
     },
     resources: { broker: {} },
   })
@@ -111,7 +116,10 @@ nodeTest("surfaces durable LPR basis initialization failures and their fallback 
     initializeHarvesterMarketMetadata(createInput({
       initializeLegacyPositions: async ({ records }) => {
         assert.deepEqual(records, [])
-        return { ok: false, errors: [persistenceFailure] }
+        return {
+          ok: false,
+          errors: [persistenceFailure],
+        }
       },
     })),
     persistenceFailure,
