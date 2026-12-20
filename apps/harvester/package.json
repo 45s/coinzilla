@@ -231,6 +231,7 @@
       "src/trading-console/infrastructure/trading-console-api.test.js",
       "src/infrastructure/http/trading-history-bots-websocket.test.js",
       "src/infrastructure/http/start-trading-history-api.test.js",
+      "src/youtube-manager/infrastructure/persistence/create-youtube-manager-database.test.js",
       "src/infrastructure/http/market-data-api.test.js",
       "src/infrastructure/http/bitunix-futures-market-data.test.js",
       "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",

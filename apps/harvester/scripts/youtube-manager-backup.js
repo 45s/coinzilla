@@ -1,35 +1,20 @@
-import { lstat } from "node:fs/promises"
+import { existsSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { createSqliteDatabase } from "@coinzilla/db"
 import { printCliIdentity } from "../../../scripts/cli-identity.js"
 import { createCredentialCipher } from "../src/youtube-manager/infrastructure/crypto/create-credential-cipher.js"
 import { resolveServerConfig } from "../src/youtube-manager/config/resolve-server-config.js"
+import { createYoutubeManagerDatabase } from "../src/youtube-manager/infrastructure/persistence/create-youtube-manager-database.js"
 import { initializeYoutubeManagerPersistence } from "../src/youtube-manager/infrastructure/persistence/initialize-youtube-manager-persistence.js"
 import { createYoutubeManagerBackupService } from "../src/youtube-manager/operations/create-youtube-manager-backup-service.js"
-import { resolveHarvesterDatabaseFilename } from "../src/persistence/infrastructure/resolve-harvester-database-filename.js"
-
-async function resolveExistingDatabaseFilename() {
-  const filename = resolveHarvesterDatabaseFilename({
-    tradingMode: process.env.TRADING_MODE,
-    env: process.env,
-  })
-  const stats = await lstat(filename)
-  if (stats.isSymbolicLink() || !stats.isFile()) {
-    throw new Error("Harvester database must be a regular file, not a symbolic link.")
-  }
-  return filename
-}
 
 async function main() {
   const config = resolveServerConfig({ env: process.env })
   if (!config.credentialKeyRing) {
     throw new Error("YOUTUBE_MANAGER_CREDENTIAL_KEYS is required for encrypted backups.")
   }
-  const filename = await resolveExistingDatabaseFilename()
-  const database = createSqliteDatabase({ filename })
+  const database = await createYoutubeManagerDatabase({ env: process.env })
   try {
-    await database.connect()
     await initializeYoutubeManagerPersistence({ database })
     const backupService = createYoutubeManagerBackupService({
       database,
@@ -40,7 +25,7 @@ async function main() {
       onError: (error) => process.stderr.write(`YouTube backup failed: ${error.message}\n`),
     })
     const backup = await backupService.backupNow()
-    process.stdout.write(`Created encrypted full Harvester database backup: ${backup.path}\n`)
+    process.stdout.write(`Created encrypted YouTube Manager SQLite backup: ${backup.path}\n`)
   } finally {
     await database.close()
   }
@@ -63,7 +48,17 @@ async function runCli() {
     }
     return
   }
-  process.loadEnvFile(resolve(packageRoot, ".env"))
+  const configuredEnvFile = process.env.HARVESTER_ENV_FILE
+  const envFiles = configuredEnvFile
+    ? [resolve(packageRoot, configuredEnvFile)]
+    : [
+      resolve(packageRoot, ".env.development"),
+      resolve(packageRoot, ".env"),
+    ]
+  const envFile = envFiles.find((filename) => existsSync(filename))
+  if (envFile) {
+    process.loadEnvFile(envFile)
+  }
   await main()
 }
 

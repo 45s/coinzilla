@@ -1,4 +1,5 @@
-import { lstat, mkdir, rm } from "node:fs/promises"
+import { existsSync } from "node:fs"
+import { chmod, lstat, mkdir, rm } from "node:fs/promises"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import {
@@ -14,7 +15,6 @@ import { createCommentSubmissionRepository } from "../src/youtube-manager/infras
 import { createOAuthTransactionRepository } from "../src/youtube-manager/infrastructure/persistence/create-oauth-transaction-repository.js"
 import { initializeYoutubeManagerPersistence } from "../src/youtube-manager/infrastructure/persistence/initialize-youtube-manager-persistence.js"
 import { restoreEncryptedDatabaseBackup } from "../src/youtube-manager/operations/create-youtube-manager-backup-service.js"
-import { HARVESTER_RELATIONAL_MIGRATIONS } from "../src/persistence/infrastructure/relational-migrations.js"
 
 async function assertNewDestination({ filename }) {
   try {
@@ -31,7 +31,6 @@ async function verifyRestoredDatabase({ filename, cipher, pairingCode }) {
   const database = createSqliteDatabase({ filename })
   try {
     await database.connect()
-    await database.migrate(HARVESTER_RELATIONAL_MIGRATIONS)
     await initializeYoutubeManagerPersistence({ database })
     const sessions = createLocalSessionRepository({
       database,
@@ -65,7 +64,7 @@ async function verifyRestoredDatabase({ filename, cipher, pairingCode }) {
 async function main() {
   const [backupArgument, destinationArgument] = process.argv.slice(2)
   if (!backupArgument || !destinationArgument) {
-    throw new Error("Usage: youtube-manager:restore <encrypted-backup> <new-harvester-database-path>")
+    throw new Error("Usage: youtube-manager:restore <encrypted-backup> <new-youtube-manager-database-path>")
   }
   const config = resolveServerConfig({ env: process.env })
   if (!config.credentialKeyRing) {
@@ -74,7 +73,13 @@ async function main() {
   const backupFilename = resolve(backupArgument)
   const destinationFilename = resolve(destinationArgument)
   await assertNewDestination({ filename: destinationFilename })
-  await mkdir(dirname(destinationFilename), { recursive: true })
+  await mkdir(dirname(destinationFilename), {
+    recursive: true,
+    mode: 0o700,
+  })
+  if (process.platform !== "win32") {
+    await chmod(dirname(destinationFilename), 0o700)
+  }
   const cipher = createCredentialCipher(config.credentialKeyRing)
   try {
     await restoreEncryptedDatabaseBackup({
@@ -83,23 +88,28 @@ async function main() {
       cipher,
       restoreSqliteDatabase,
     })
+    if (process.platform !== "win32") {
+      await chmod(destinationFilename, 0o600)
+    }
     await verifyRestoredDatabase({
       filename: destinationFilename,
       cipher,
       pairingCode: config.pairingCode,
     })
-    process.stdout.write(`Restored and verified full Harvester database: ${destinationFilename}\n`)
+    process.stdout.write(`Restored and verified YouTube Manager SQLite database: ${destinationFilename}\n`)
   } catch (error) {
     const cleanupErrors = []
     try {
       await rm(destinationFilename, { force: true })
+      await rm(`${destinationFilename}-wal`, { force: true })
+      await rm(`${destinationFilename}-shm`, { force: true })
     } catch (cleanupError) {
       cleanupErrors.push(cleanupError)
     }
     if (cleanupErrors.length > 0) {
       throw new AggregateError(
         [error, ...cleanupErrors],
-        "Harvester database restore and cleanup both failed",
+        "YouTube Manager database restore and cleanup both failed",
         { cause: error },
       )
     }
@@ -124,7 +134,17 @@ async function runCli() {
     }
     return
   }
-  process.loadEnvFile(resolve(packageRoot, ".env"))
+  const configuredEnvFile = process.env.HARVESTER_ENV_FILE
+  const envFiles = configuredEnvFile
+    ? [resolve(packageRoot, configuredEnvFile)]
+    : [
+      resolve(packageRoot, ".env.development"),
+      resolve(packageRoot, ".env"),
+    ]
+  const envFile = envFiles.find((filename) => existsSync(filename))
+  if (envFile) {
+    process.loadEnvFile(envFile)
+  }
   await main()
 }
 

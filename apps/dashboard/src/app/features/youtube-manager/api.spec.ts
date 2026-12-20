@@ -1,9 +1,52 @@
+import { DOCUMENT } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { YouTubeManagerApi, YOUTUBE_MANAGER_API_BASE_URL } from './api';
+
+describe('YOUTUBE_MANAGER_API_BASE_URL', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('preserves the localhost host when Dashboard is opened through localhost', () => {
+    TestBed.configureTestingModule({
+      providers: [{
+        provide: DOCUMENT,
+        useValue: {
+          location: { hostname: 'localhost' },
+          querySelector: () => null,
+        } as unknown as Document,
+      }],
+    });
+
+    expect(
+      TestBed.inject(YOUTUBE_MANAGER_API_BASE_URL),
+      'YouTube Manager must preserve the Dashboard hostname so strict session cookies and origin checks remain same-site.',
+    ).toBe('http://localhost:4201/api/v1/youtube-manager');
+  });
+
+  it('honors the configured Harvester API port while preserving the same-site hostname', () => {
+    TestBed.configureTestingModule({
+      providers: [{
+        provide: DOCUMENT,
+        useValue: {
+          location: { hostname: 'localhost' },
+          querySelector: () => ({
+            getAttribute: () => '4321',
+          }),
+        } as unknown as Document,
+      }],
+    });
+
+    expect(
+      TestBed.inject(YOUTUBE_MANAGER_API_BASE_URL),
+      'The configured Harvester API port and same-site localhost hostname must both be retained.',
+    ).toBe('http://localhost:4321/api/v1/youtube-manager');
+  });
+});
 
 describe('YouTubeManagerApi', () => {
   let api: YouTubeManagerApi;

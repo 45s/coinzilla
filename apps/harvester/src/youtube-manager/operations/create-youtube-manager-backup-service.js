@@ -19,7 +19,7 @@ const DEFAULT_INTERVAL_MS = 24 * 60 * 60 * 1_000
 
 function validateOptions({ database, cipher, backupDirectory, retentionCount, intervalMs, onError }) {
   if (!database || typeof database.backup !== "function") {
-    throw new TypeError("The shared SQLite database backup API is required.")
+    throw new TypeError("The dedicated YouTube SQLite database backup API is required.")
   }
   if (!cipher || typeof cipher.encrypt !== "function" || typeof cipher.decrypt !== "function") {
     throw new TypeError("A deployment-managed backup encryption key ring is required.")

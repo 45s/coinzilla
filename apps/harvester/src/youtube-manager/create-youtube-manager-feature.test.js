@@ -5,16 +5,18 @@ import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
+import { createSqliteDatabase } from "@coinzilla/db"
 import { createYoutubeManagerFeature } from "./create-youtube-manager-feature.js"
-import { createYoutubeManagerTestDatabase } from "../../test-support/youtube-manager-test-database.js"
 
 const DASHBOARD_ORIGIN = "http://127.0.0.1:4200"
 const PAIRING_CODE = "feature-test-pairing-code-with-more-than-32-characters"
 
-function createFeatureEnvironment({ backupDirectory } = {}) {
+function createFeatureEnvironment({ backupDirectory, databasePath } = {}) {
   const credentialKey = Buffer.alloc(32, 7).toString("base64url")
   return {
     HARVESTER_API_PORT: "4201",
+    NODE_ENV: "test",
+    YOUTUBE_MANAGER_DATABASE_PATH: databasePath,
     YOUTUBE_MANAGER_PAIRING_CODE: PAIRING_CODE,
     YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ v1: credentialKey }),
     YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v1",
@@ -127,25 +129,21 @@ async function assertOAuthAndSessionRevocation({ baseUrl, headers, csrfToken } =
   assert.equal(revokedSessionResponse.status, 401)
 }
 
-test("composes paired OAuth and owner-scoped YouTube services on the Harvester database", async (t) => {
+test("composes paired OAuth and owner-scoped YouTube services on an independent SQLite database", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-youtube-feature-"))
-  const database = await createYoutubeManagerTestDatabase({
-    filename: path.join(directory, "harvester.sqlite"),
-  })
   const feature = {
     current: null,
   }
   t.after(async () => {
     await feature.current?.close()
-    await database.close()
     await rm(directory, {
       recursive: true,
       force: true,
     })
   })
   feature.current = await createYoutubeManagerFeature({
-    database,
     env: createFeatureEnvironment({
+      databasePath: path.join(directory, "youtube-manager.sqlite"),
       backupDirectory: path.join(directory, "backups"),
     }),
   })
@@ -171,4 +169,42 @@ test("composes paired OAuth and owner-scoped YouTube services on the Harvester d
       })
     },
   })
+})
+
+
+test("closes its independent database when YouTube initialization fails", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-youtube-failed-init-"))
+  const filename = path.join(directory, "youtube-manager.sqlite")
+  const seed = createSqliteDatabase({ filename })
+  await seed.connect()
+  seed.exec("CREATE TABLE oauth_transactions (existing_marker TEXT)")
+  await seed.close()
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
+
+  await assert.rejects(
+    createYoutubeManagerFeature({
+      env: createFeatureEnvironment({
+        databasePath: filename,
+        backupDirectory: path.join(directory, "backups"),
+      }),
+    }),
+    /already exists/,
+  )
+
+  const reopened = createSqliteDatabase({ filename })
+  await reopened.connect()
+  try {
+    assert.equal(
+      reopened.prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'oauth_transactions'",
+      ).get()?.name,
+      "oauth_transactions",
+      "Failed optional initialization must release its own SQLite connection without deleting existing file data.",
+    )
+  } finally {
+    await reopened.close()
+  }
 })
