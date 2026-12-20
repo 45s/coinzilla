@@ -6,7 +6,7 @@ test("uses the existing Harvester API port and local Dashboard origin", () => {
   assert.deepEqual(resolveServerConfig({ env: {} }), {
     port: 4201,
     pairingCode: null,
-    dashboardOrigins: ["http://127.0.0.1:4200"],
+    dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
     credentialKeyRing: null,
     backupDirectory: "./backups",
     backupRetention: 7,
