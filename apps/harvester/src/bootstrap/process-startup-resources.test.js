@@ -394,7 +394,15 @@ nodeTest("records operational-state initialization failure before failing startu
       ledger: { enabled: false },
       localTradingHistory: { enabled: false },
     },
-    strategies: {},
+    strategies: {
+      CG_coinGrabber: {
+        settings: {
+          processRecovery: {
+            enabled: true,
+          },
+        },
+      },
+    },
   }
 
   await assert.rejects(
