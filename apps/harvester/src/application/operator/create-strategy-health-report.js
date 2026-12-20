@@ -208,39 +208,57 @@ function createInputSummary(inputSummary = {}) {
   return summary
 }
 
+function isMarketFailed({ market, evaluation, decision } = {}) {
+  return evaluation.status === "FAILED" ||
+    decision.status === "FAILED" ||
+    market.submission?.status === "FAILED" ||
+    market.accounting?.status === "FAILED"
+}
+
+function isMarketBlocked({ decision, authorization } = {}) {
+  return decision.status === "BLOCKED" ||
+    authorization.status === "REJECTED" ||
+    authorization.status === "BLOCKED"
+}
+
+function isMarketSkipped({ evaluation, decision } = {}) {
+  return evaluation.status === "SKIPPED" || decision.status === "SKIPPED"
+}
+
+function isMarketWaiting({ eventDelivery, evaluation, decision } = {}) {
+  return eventDelivery.status === "WAITING" ||
+    evaluation.status === "WAITING" ||
+    decision.status === "WAITING"
+}
+
+function isMarketIdle(decision) {
+  return decision.status === "IDLE" || decision.action === "NO_ACTION"
+}
+
+function isMarketReady(decision) {
+  return decision.status === "READY" || Boolean(decision.action)
+}
+
 function resolveMarketStatus({ market, eventDelivery, evaluation, decision, authorization }) {
   if (STRATEGY_HEALTH_STATUSES.has(market.status)) {
     return market.status
   }
-  if (
-    evaluation.status === "FAILED" ||
-    decision.status === "FAILED" ||
-    market.submission?.status === "FAILED" ||
-    market.accounting?.status === "FAILED"
-  ) {
+  if (isMarketFailed({ market, evaluation, decision })) {
     return "FAILED"
   }
-  if (
-    decision.status === "BLOCKED" ||
-    authorization.status === "REJECTED" ||
-    authorization.status === "BLOCKED"
-  ) {
+  if (isMarketBlocked({ decision, authorization })) {
     return "BLOCKED"
   }
-  if (evaluation.status === "SKIPPED" || decision.status === "SKIPPED") {
+  if (isMarketSkipped({ evaluation, decision })) {
     return "SKIPPED"
   }
-  if (
-    eventDelivery.status === "WAITING" ||
-    evaluation.status === "WAITING" ||
-    decision.status === "WAITING"
-  ) {
+  if (isMarketWaiting({ eventDelivery, evaluation, decision })) {
     return "WAITING"
   }
-  if (decision.status === "IDLE" || decision.action === "NO_ACTION") {
+  if (isMarketIdle(decision)) {
     return "IDLE"
   }
-  if (decision.status === "READY" || decision.action) {
+  if (isMarketReady(decision)) {
     return "READY"
   }
   return "WAITING"
