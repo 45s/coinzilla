@@ -238,6 +238,37 @@ function getUnresolvedOrderEvidenceKey(order) {
 
 const FINAL_OWNED_ORDER_SWEEP_MAX_PASSES = 2
 
+function readFinalOwnedOrderEvidence({
+  tradingEngine,
+  strategyShutdownCoordinator,
+  ordersBeforePass,
+  passFailures,
+} = {}) {
+  let registryUnresolvedOrders
+  let registryReadSucceeded = false
+  try {
+    registryUnresolvedOrders = getUnresolvedOwnedOrders({
+      tradingEngine,
+      strategyShutdownCoordinator,
+    })
+    registryReadSucceeded = true
+  } catch (error) {
+    registryUnresolvedOrders = ordersBeforePass
+    passFailures.push({
+      operation: "finalOwnedOrderRegistryRead",
+      error,
+    })
+  }
+  return {
+    registryUnresolvedOrders,
+    registryReadSucceeded,
+    reportedUnresolvedOrders: getReportedUnresolvedOrders({
+      tradingEngine,
+      failures: passFailures,
+    }),
+  }
+}
+
 async function executeOwnedOrderSweepPass({ tradingEngine, strategyShutdownCoordinator, operations, pass } = {}) {
   let ordersBeforePass = []
   try {
@@ -262,24 +293,15 @@ async function executeOwnedOrderSweepPass({ tradingEngine, strategyShutdownCoord
       finalReconciliationSucceeded = true
     }
   }
-  let registryUnresolvedOrders
-  let registryReadSucceeded = false
-  try {
-    registryUnresolvedOrders = getUnresolvedOwnedOrders({
-      tradingEngine,
-      strategyShutdownCoordinator,
-    })
-    registryReadSucceeded = true
-  } catch (error) {
-    registryUnresolvedOrders = ordersBeforePass
-    passFailures.push({
-      operation: "finalOwnedOrderRegistryRead",
-      error,
-    })
-  }
-  const reportedUnresolvedOrders = getReportedUnresolvedOrders({
+  const {
+    registryUnresolvedOrders,
+    registryReadSucceeded,
+    reportedUnresolvedOrders,
+  } = readFinalOwnedOrderEvidence({
     tradingEngine,
-    failures: passFailures,
+    strategyShutdownCoordinator,
+    ordersBeforePass,
+    passFailures,
   })
   const complete = finalReconciliationSucceeded &&
     registryReadSucceeded &&
