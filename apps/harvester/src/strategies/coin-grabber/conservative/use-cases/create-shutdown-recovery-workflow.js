@@ -46,11 +46,10 @@ function getConservativeRecoverySellCancellationScope({ state, activeSells, symb
     ownerships.every((ownership) =>
       ownership?.strategyId === StrategyId.COIN_GRABBER &&
       ownership.purpose === "RECOVERY_SELL" &&
-      ownership.positionId === first?.positionId &&
-      ownership.cycleId === first?.cycleId)
+      ownership.positionId === first?.positionId)
   if (!sameScope || typeof first?.positionId !== "string" || !first.positionId.trim()) {
     const error = Object.assign(
-      new Error("Conservative Recovery SELL cancellation requires one canonical strategy/position/cycle ownership scope"),
+      new Error("Conservative Recovery SELL cancellation requires one canonical strategy/position ownership scope"),
       {
         code: "RECOVERY_SELL_CANCELLATION_SCOPE_UNVERIFIED",
         symbol,
@@ -66,7 +65,6 @@ function getConservativeRecoverySellCancellationScope({ state, activeSells, symb
     scope: {
       strategyId: StrategyId.COIN_GRABBER,
       positionId: first.positionId,
-      cycleId: first.cycleId,
     },
   }
 }
@@ -356,9 +354,7 @@ function getShutdownRecoverySellOwnershipFailure({ state, order, position } = {}
   return ownership?.strategyId === StrategyId.COIN_GRABBER &&
     ownership.purpose === "RECOVERY_SELL" &&
     typeof ownership.positionId === "string" &&
-    ownership.positionId === position?.positionId &&
-    typeof ownership.cycleId === "string" &&
-    ownership.cycleId.trim().length > 0
+    ownership.positionId === position?.positionId
     ? null
     : "RECOVERY_SELL_OWNERSHIP_UNVERIFIED"
 }
