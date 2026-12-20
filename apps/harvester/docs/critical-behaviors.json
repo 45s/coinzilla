@@ -5835,6 +5835,11 @@
           "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
           "name": "reads serialized broker capability metadata",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "derives startup history scope from configured strategy pairs when execution symbols are empty",
+          "kind": "normal"
         }
       ]
     }

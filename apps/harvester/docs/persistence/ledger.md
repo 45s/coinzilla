@@ -121,7 +121,7 @@ The Harvester regression suite keeps the persistence boundaries independently te
 - `src/ledger/infrastructure/ledger-position-repository.test.js` — compact exact-decimal aggregation, idempotent replay, staged rebuild preservation and rejection of a preserved position from another account.
 - `src/ledger/infrastructure/ledger-history-repositories.test.js` — canonical order identity, immutable conflicts, monotonic cursors, fill reconciliation and terminal-order retention.
 - `src/use-cases/synchronize-account-history/sync-acc-history.test.js` — page-before-checkpoint ordering, order/trade cursor failure replay, late fills, open-order capability optionality and incomplete final reconciliation.
-- `src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js` — startup capability and persistence-store composition.
+- `src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js` — startup capability and persistence-store composition. It also verifies that empty execution/market-symbol projections fall back to configured strategy pair keys, including disabled markets.
 - `src/ledger/use-cases/synchronize-ledger.test.js` — durable status, best-effort progress and per-market failure isolation.
 
 These files are included in Harvester's configured targeted regression manifest and run again as part of the full Harvester unit and coverage workflows. The authoritative critical behavior/test mapping and per-module coverage floors are maintained in `docs/critical-behaviors.json`.

@@ -143,6 +143,49 @@ test("startup history synchronization is independent of recovery switches", asyn
   assert.equal(calls, 1, "Startup Ledger history synchronization must not depend on recovery or process-restart switches.")
 })
 
+test("derives startup history scope from configured strategy pairs when execution symbols are empty", async () => {
+  const fixture = createHistoryFixture()
+  fixture.startup.executionSymbols = []
+  fixture.startup.marketSymbols = []
+  fixture.startup.enabledSymbols = []
+  fixture.startup.appConfig.strategies = {
+    coinGrabber: {
+      enabled: true,
+      pairs: {
+        BTCUSDT: { enabled: true },
+        DOGEUSDT: { enabled: false },
+      },
+    },
+    legacyPositionReducer: {
+      enabled: false,
+      pairs: {
+        LINEAUSDT: { enabled: false },
+      },
+    },
+  }
+  let receivedInput
+  const synchronize = createStartupExchangeHistorySynchronizer({
+    createLedgerStoreCoordinator: () => createAvailableCoordinator().coordinator,
+    createLedgerSynchronization: () => ({
+      synchronize: async (input) => {
+        receivedInput = input
+        return createCompletedStatus({
+          marketsAttempted: input.symbols,
+          marketsQueried: input.symbols,
+        })
+      },
+    }),
+  })
+
+  await synchronize(fixture)
+
+  assert.deepEqual(
+    receivedInput.symbols,
+    ["BTCUSDT", "DOGEUSDT", "LINEAUSDT"],
+    "Startup history must include configured markets even when their strategy or pair is not enabled for current execution.",
+  )
+})
+
 test("uses canonical history capabilities for non-Binance providers without open-order snapshots", async () => {
   let calls = 0
   let receivedInput
