@@ -73,6 +73,10 @@ function isRetainedOwnedSell({
   }
   const participantSnapshot = strategySafetySnapshots.find((snapshot) =>
     snapshot?.strategyId === ownership.strategyId)
+  if (participantSnapshot?.status &&
+      participantSnapshot.status !== "SAFE_TO_SHUTDOWN") {
+    return false
+  }
   const marketSnapshot = participantSnapshot?.markets?.find((market) =>
     market?.symbol === order.market.symbol)
   return marketSnapshot?.status === "SAFE_TO_SHUTDOWN"
