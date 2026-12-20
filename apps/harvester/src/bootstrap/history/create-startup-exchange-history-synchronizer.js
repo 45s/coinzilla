@@ -1,14 +1,18 @@
 const REQUIRED_HISTORY_CAPABILITIES = Object.freeze([
   "READ_CANONICAL_ORDER_HISTORY",
   "READ_CANONICAL_ORDER",
-  "READ_OPEN_ORDERS",
   "READ_FILLS",
 ])
 
-function resolveMissingHistoryCapabilities({ broker } = {}) {
+function resolveHistoryCapabilities({ broker } = {}) {
   const getStatus = broker?.capabilities?.getStatus
-  return REQUIRED_HISTORY_CAPABILITIES.filter((type) =>
-    typeof getStatus !== "function" || getStatus.call(broker.capabilities, { type }) !== "SUPPORTED")
+  const getCapabilityStatus = (type) => typeof getStatus === "function"
+    ? getStatus.call(broker.capabilities, { type })
+    : "UNKNOWN"
+  return {
+    missingRequired: REQUIRED_HISTORY_CAPABILITIES.filter((type) => getCapabilityStatus(type) !== "SUPPORTED"),
+    skipOpenOrdersSnapshot: getCapabilityStatus("READ_OPEN_ORDERS") !== "SUPPORTED",
+  }
 }
 
 function shouldSynchronizeStartupHistory({ symbols } = {}) {
@@ -137,6 +141,7 @@ async function synchronizeStartupHistory({
   identity,
   symbols,
   dependencies,
+  skipOpenOrdersSnapshot = false,
 } = {}) {
   const storeCoordinator = await dependencies.coordinatorFactory({
     ledgerPersistence: startup.ledgerPersistence,
@@ -171,6 +176,7 @@ async function synchronizeStartupHistory({
       providerIdentity: identity,
       environment: startup.tradingMode,
       now: startup.now,
+      skipOpenOrdersSnapshot,
     })
   } catch (error) {
     logHistorySyncFailure({
@@ -201,14 +207,14 @@ export function createStartupExchangeHistorySynchronizer({
     if (!shouldSynchronizeStartupHistory({ symbols })) {
       return
     }
-    const missingCapabilities = resolveMissingHistoryCapabilities({
+    const capabilities = resolveHistoryCapabilities({
       broker: resources.broker,
     })
-    if (missingCapabilities.length > 0) {
+    if (capabilities.missingRequired.length > 0) {
       logHistorySyncSkipped({
         startup,
         identity,
-        reason: `Broker does not declare required canonical history capabilities: ${missingCapabilities.join(", ")}`,
+        reason: `Broker does not declare required canonical history capabilities: ${capabilities.missingRequired.join(", ")}`,
       })
       return
     }
@@ -235,6 +241,7 @@ export function createStartupExchangeHistorySynchronizer({
       identity,
       symbols,
       dependencies,
+      skipOpenOrdersSnapshot: capabilities.skipOpenOrdersSnapshot,
     })
   }
 }
