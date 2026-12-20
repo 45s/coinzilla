@@ -59,13 +59,16 @@ function getSafeStackLocation(error) {
   return undefined
 }
 
-function createFailureSnapshot({ error, symbol, state, fallbackStage, marketDurationMs }) {
-  return Object.freeze({
-    ...(typeof symbol === "string" ? {
-      market: symbol,
-    } : {}),
+function createFailureMarketContext({ symbol, state, fallbackStage } = {}) {
+  return {
+    ...(typeof symbol === "string" ? { market: symbol } : {}),
     historyType: state.currentHistoryType ?? "unknown",
     failureStage: state.currentOperation ?? fallbackStage,
+  }
+}
+
+function createFailureRecordContext({ state } = {}) {
+  return {
     ...(typeof state.currentPageCursor === "string" ? {
       pageCursor: state.currentPageCursor,
     } : {}),
@@ -91,13 +94,27 @@ function createFailureSnapshot({ error, symbol, state, fallbackStage, marketDura
     ...(typeof state.lastPersistedTradeId === "string" ? {
       lastPersistedTradeId: state.lastPersistedTradeId,
     } : {}),
+  }
+}
+
+function createFailureErrorContext({ error, marketDurationMs } = {}) {
+  const stackLocation = getSafeStackLocation(error)
+  return {
     errorName: error.name,
     ...(error.cause instanceof Error ? { causeName: error.cause.name } : {}),
-    ...(getSafeStackLocation(error) ? { stackLocation: getSafeStackLocation(error) } : {}),
+    ...(stackLocation ? { stackLocation } : {}),
     ...(Number.isSafeInteger(marketDurationMs) && marketDurationMs >= 0 ? { marketDurationMs } : {}),
     retryable: error.retryable === true,
     errorCode: typeof error.code === "string" ? error.code : null,
     message: error.message,
+  }
+}
+
+function createFailureSnapshot({ error, symbol, state, fallbackStage, marketDurationMs }) {
+  return Object.freeze({
+    ...createFailureMarketContext({ symbol, state, fallbackStage }),
+    ...createFailureRecordContext({ state }),
+    ...createFailureErrorContext({ error, marketDurationMs }),
   })
 }
 
