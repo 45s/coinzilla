@@ -7,7 +7,9 @@ const REQUIRED_HISTORY_CAPABILITIES = Object.freeze([
 function readCapabilityStatus({ broker, type } = {}) {
   const getStatus = broker?.capabilities?.getStatus
   if (typeof getStatus === "function") {
-    return getStatus.call(broker.capabilities, { type })
+    return getStatus.call(broker.capabilities, {
+      type,
+    })
   }
   if (type === "READ_OPEN_ORDERS" && typeof broker?.getOpenOrders === "function") {
     return "SUPPORTED"
