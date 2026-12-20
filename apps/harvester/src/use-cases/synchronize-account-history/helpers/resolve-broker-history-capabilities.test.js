@@ -62,3 +62,27 @@ test("preserves method-based compatibility when capability metadata is absent", 
     true,
   )
 })
+
+test("reads serialized broker capability metadata", () => {
+  const result = resolveBrokerHistoryCapabilities({
+    broker: {
+      capabilities: {
+        capabilities: [
+          ...REQUIRED.map((type) => ({
+            type,
+            status: "SUPPORTED",
+          })),
+          {
+            type: "READ_OPEN_ORDERS",
+            status: "SUPPORTED",
+          },
+        ],
+      },
+    },
+  })
+
+  assert.deepEqual(result, {
+    missingRequired: [],
+    skipOpenOrdersSnapshot: false,
+  })
+})

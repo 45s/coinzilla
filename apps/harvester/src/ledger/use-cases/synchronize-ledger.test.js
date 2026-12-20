@@ -213,8 +213,11 @@ data: null }),
       market: new Market({
         venue: "binance",
         symbol,
-        baseAsset: new Asset(symbol.replace(/USDT$/, "")),
-        quoteAsset: new Asset("USDT"),
+        baseAsset: new Asset({
+          id: symbol.replace(/USDT$/, "").toLowerCase(),
+          code: symbol.replace(/USDT$/, ""),
+        }),
+        quoteAsset: new Asset({ id: "usdt", code: "USDT" }),
       }),
     }),
     ...overrides,

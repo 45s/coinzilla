@@ -11,6 +11,12 @@ function readCapabilityStatus({ broker, type } = {}) {
       type,
     })
   }
+  const declaredCapability = broker?.capabilities?.capabilities?.find(
+    (capability) => capability?.type === type,
+  )
+  if (typeof declaredCapability?.status === "string") {
+    return declaredCapability.status
+  }
   if (type === "READ_OPEN_ORDERS" && typeof broker?.getOpenOrders === "function") {
     return "SUPPORTED"
   }

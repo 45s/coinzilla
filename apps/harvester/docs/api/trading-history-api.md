@@ -382,7 +382,6 @@ The HTTP adapter is broker-neutral: it enforces the loopback Dashboard origin, b
 
 This delivery configures the Bitunix Futures adapter only. It delegates exchange reads and order submission to `BitunixFuturesBroker`; the existing Binance implementation and Binance broker behavior are unchanged. The console remains isolated from strategy/provider admission. Bitunix Futures is LIVE-only, connection is disabled by default, and live order mutations require the separate explicit server-side opt-in. No automated test or CI job submits a LIVE order.
 
-
 ## Compact Ledger API and full rebuild
 
 | Method | Route | Responsibility |
