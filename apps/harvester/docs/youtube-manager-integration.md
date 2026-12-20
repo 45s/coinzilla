@@ -29,9 +29,8 @@ Configure the following values in Harvester's local `.env.development` (never co
 - `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` and `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET`: required to connect Google accounts. Google OAuth is enabled only when both values and the credential key ring are configured.
 - `YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI`: optional when using the default port; otherwise it must exactly match the local callback URL registered with the Google OAuth client, for example `http://127.0.0.1:4201/api/v1/youtube-manager/oauth/callback`.
 - `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: optional comma-separated exact loopback origins. Defaults cover `http://127.0.0.1:4200` and `http://localhost:4200`.
-- `YOUTUBE_MANAGER_BACKUP_DIRECTORY`, `YOUTUBE_MANAGER_BACKUP_RETENTION`, and `YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS`: optional backup settings; defaults are `./backups`, 7 backups and 24 hours.
 
-YouTube Manager owns a dedicated SQLite database at `apps/harvester/data/youtube-manager/youtube-manager.db`, independent of `components.localTradingHistory.enabled`, trading-history migrations and MongoDB Ledger persistence. Override the absolute file path with `YOUTUBE_MANAGER_DATABASE_PATH`. Its directory is created with private permissions on POSIX systems and the database file is restricted to the Harvester process owner. The database is opened and migrated by the YouTube feature and closed during API shutdown. YouTube encrypted backups contain only this database, never trading-history records. This is distinct from a browser network failure: HTTP status 0 means the Dashboard could not reach the listener/port; it is not evidence of missing Google OAuth credentials. A reachable API with no pairing secret remains unavailable; a reachable API with no Google OAuth/key-ring configuration cannot connect Google accounts.
+YouTube Manager owns a dedicated SQLite database at `apps/harvester/data/youtube-manager/youtube-manager.db`, independent of `components.localTradingHistory.enabled`, trading-history migrations and MongoDB Ledger persistence. Override the absolute file path with `YOUTUBE_MANAGER_DATABASE_PATH`. Its directory is created with private permissions on POSIX systems and the database file is restricted to the Harvester process owner. The database is opened and migrated by the YouTube feature and closed during API shutdown. This is distinct from a browser network failure: HTTP status 0 means the Dashboard could not reach the listener/port; it is not evidence of missing Google OAuth credentials. A reachable API with no pairing secret remains unavailable; a reachable API with no Google OAuth/key-ring configuration cannot connect Google accounts.
 
 YouTube is optional. Its configuration, key, OAuth, migration or API failures must not prevent Harvester trading or the existing API from starting. When unavailable, its endpoints return an explicit unavailable response; they must never fabricate success. Its schema and `youtube_manager_schema_migrations` history table exist only in its dedicated SQLite file. It has no dependency on, or migration access to, trading-history persistence.
 
@@ -67,22 +66,9 @@ Harvester durably records `pending` before making the single YouTube mutation. O
 
 A duplicate idempotency key returns the existing record without repeating the mutation. Pending, unknown and succeeded attempts lock the draft. Only a definite failed outcome permits a new, separately confirmed attempt. Startup and restore convert interrupted pending records to unknown; unknown outcomes are never automatically retried or reported as success.
 
-## Persistence, backup and restore
+## Persistence
 
-Harvester owns the YouTube schema and migrations; `@coinzilla/db` owns generic SQLite connection, transaction, WAL and online backup/restore mechanics. Composite foreign keys preserve owner boundaries across accounts, drafts and submissions. Plaintext credential columns are prohibited.
-
-Encrypted backups contain only the dedicated YouTube Manager SQLite database. Use its WAL-aware online backup API; never copy a live SQLite main file. Trading-history records and MongoDB Ledger data are not included. The deployment-managed key ring must retain every key version needed by retained backups.
-
-Commands (run with Harvester stopped for restore):
-
-```sh
-pnpm --filter @coinzilla/harvester youtube-manager:backup
-pnpm --filter @coinzilla/harvester youtube-manager:restore -- <encrypted-backup> <new-youtube-manager-database-path>
-```
-
-Both executable commands print package/command identity, full checkout revision, worktree state and Node version before loading `apps/harvester/.env.development` when present, otherwise `apps/harvester/.env`; `HARVESTER_ENV_FILE` overrides the selected file. Their `--version` paths are side-effect-free.
-
-Restore refuses an existing destination, verifies the YouTube migration history, rotates encrypted credentials, marks interrupted submissions unknown, revokes restored browser sessions and reopens the one-time pairing gate for the configured pairing secret. It creates a YouTube-only database at the new destination and never replaces or modifies the trading-history database.
+Harvester owns the YouTube schema and migrations. The YouTube feature creates its dedicated SQLite database when it starts, applies migrations automatically, stores OAuth credentials and application records through its repositories, and closes the connection during API shutdown. No manual database scripts or backup configuration are required. The database is independent of trading-history persistence and MongoDB Ledger storage.
 
 ## HTTP route groups
 
@@ -103,7 +89,7 @@ Restore refuses an existing destination, verifies the YouTube migration history,
 ## Verification map
 
 - Harvester composition and optional API lifecycle: `src/infrastructure/http/start-trading-history-api.test.js`, `src/infrastructure/http/youtube-manager-api-mount.test.js`.
-- Local pairing, session hashing/revocation and restore re-pairing: `src/youtube-manager/infrastructure/persistence/create-local-session-repository.test.js`.
+- Local pairing, session hashing and revocation: `src/youtube-manager/infrastructure/persistence/create-local-session-repository.test.js`.
 - OAuth, owner isolation, encryption, draft/submission idempotency and UNKNOWN behavior: colocated tests under `src/youtube-manager/`.
 - Shared database migration isolation: `packages/db/src/infrastructure/sqlite/migration-runner.test.js` and `src/youtube-manager/infrastructure/persistence/youtube-manager-persistence.test.js`.
 - Dashboard API and availability gating: `apps/dashboard/src/app/features/youtube-manager/api.spec.ts`, `apps/dashboard/src/app/app-navigation.spec.ts` and `apps/dashboard/src/app/app.spec.ts`.

@@ -11,7 +11,7 @@ import { createYoutubeManagerFeature } from "./create-youtube-manager-feature.js
 const DASHBOARD_ORIGIN = "http://127.0.0.1:4200"
 const PAIRING_CODE = "feature-test-pairing-code-with-more-than-32-characters"
 
-function createFeatureEnvironment({ backupDirectory, databasePath } = {}) {
+function createFeatureEnvironment({ databasePath } = {}) {
   const credentialKey = Buffer.alloc(32, 7).toString("base64url")
   return {
     HARVESTER_API_PORT: "4201",
@@ -23,9 +23,6 @@ function createFeatureEnvironment({ backupDirectory, databasePath } = {}) {
     YOUTUBE_MANAGER_GOOGLE_CLIENT_ID: "test-client-id",
     YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET: "test-client-secret",
     YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI: "http://127.0.0.1:4201/api/v1/youtube-manager/oauth/callback",
-    YOUTUBE_MANAGER_BACKUP_DIRECTORY: backupDirectory,
-    YOUTUBE_MANAGER_BACKUP_INTERVAL_HOURS: "24",
-    YOUTUBE_MANAGER_BACKUP_RETENTION: "1",
   }
 }
 
@@ -144,7 +141,6 @@ test("composes paired OAuth and owner-scoped YouTube services on an independent 
   feature.current = await createYoutubeManagerFeature({
     env: createFeatureEnvironment({
       databasePath: path.join(directory, "youtube-manager.sqlite"),
-      backupDirectory: path.join(directory, "backups"),
     }),
   })
 
