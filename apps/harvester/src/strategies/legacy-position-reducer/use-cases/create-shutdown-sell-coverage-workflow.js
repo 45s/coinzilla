@@ -20,7 +20,7 @@ function getActiveLprRecoverySells({ snapshot, symbol } = {}) {
 function getRegisteredActiveLprRecoverySells({ state, symbol } = {}) {
   const registry = state?.registry
   if (!Array.isArray(registry?.orders)) {
-    return []
+    return null
   }
   return registry.orders.filter((order) => {
     if (order.side !== "SELL" ||
@@ -361,7 +361,18 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   // actually resting. A position with no active SELL remains in the account
   // and can be managed by the next process; there is no order to cancel or
   // preserve, and a fresh market price must not be fabricated just to stop.
-  if (getRegisteredActiveLprRecoverySells({ state, symbol }).length === 0) {
+  const registeredActiveSells = getRegisteredActiveLprRecoverySells({
+    state,
+    symbol,
+  })
+  if (!Array.isArray(registeredActiveSells)) {
+    return createCoverageFailure({
+      symbol,
+      code: "LEGACY_POSITION_REDUCER_SHUTDOWN_ORDER_REGISTRY_UNAVAILABLE",
+      message: "LPR shutdown cannot prove resting Recovery SELL ownership without the canonical order registry",
+    })
+  }
+  if (registeredActiveSells.length === 0) {
     return createNoRecoveryRequiredResult({ symbol })
   }
   const auditSnapshot = async () => {
