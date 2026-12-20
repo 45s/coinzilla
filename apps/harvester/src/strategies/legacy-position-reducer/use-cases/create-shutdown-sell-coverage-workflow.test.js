@@ -120,9 +120,11 @@ function createLprCoverageHarness({
   },
   refreshResult = { ok: true },
   onRefresh,
+  onReconcile,
 } = {}) {
   let currentPosition = position
   const refreshCalls = []
+  const reconcileCalls = []
   const { ownershipByClientId, state } = createLprCoverageState(orders)
   const workflow = createLegacyPositionReducerShutdownSellCoverageWorkflow({
     dependencies: {
@@ -132,6 +134,14 @@ function createLprCoverageHarness({
            symbol: "ADAUSDT",
          },
       }),
+      reconcileOwnedOrders: async (options) => {
+        reconcileCalls.push(options)
+        await onReconcile?.({
+          orders,
+          options,
+        })
+        return { ok: true, data: { reconciled: orders.length } }
+      },
       refreshAccountSnapshot: createRefreshAccountSnapshot({
         refreshResult,
         onRefresh,
@@ -151,6 +161,7 @@ function createLprCoverageHarness({
     },
   })
   return {
+    reconcileCalls,
     refreshCalls,
     state,
     workflow,
@@ -170,6 +181,32 @@ nodeTest("proves a canonical OPEN LPR Recovery SELL covers the refreshed positio
   assert.equal(result.data.symbols[0].clientOrderId, "lpr-sell", "Coverage must identify the resting order that satisfies the plan.")
   assert.equal(harness.refreshCalls.length, 1, "The LPR sell plan must be computed after a canonical account refresh.")
   assert.equal(harness.refreshCalls[0].reason, "SHUTDOWN_RECOVERY_SELL_COVERAGE", "The refresh must be explicitly identified as shutdown coverage proof.")
+})
+
+nodeTest("reconciles an UNKNOWN LPR Recovery SELL in recovery mode before coverage proof", async () => {
+  const order = createLprSellOrder({ status: "UNKNOWN" })
+  const harness = createLprCoverageHarness({
+    orders: [order],
+    onReconcile: async ({ orders }) => {
+      orders[0].status = "OPEN"
+    },
+  })
+
+  const result = await harness.workflow.audit({
+    state: harness.state,
+    symbols: ["ADAUSDT"],
+  })
+
+  assert.equal(result.ok, true, "A canonically reconciled OPEN Recovery SELL must be eligible for coverage proof.")
+  assert.equal(result.data.covered, true, "The reconciled LPR order must cover the refreshed Position.")
+  assert.equal(harness.reconcileCalls.length, 1, "The LPR owner must reconcile its active orders before auditing coverage.")
+  assert.equal(
+    harness.reconcileCalls[0].strategyId,
+    StrategyId.LEGACY_POSITION_REDUCER,
+    "LPR shutdown reconciliation must remain scoped to the LPR owner.",
+  )
+  assert.equal(harness.reconcileCalls[0].activeOnly, true, "Only active LPR orders should be reconciled.")
+  assert.equal(harness.reconcileCalls[0].recoveryMode, true, "Reconciliation must suppress ordinary strategy transitions.")
 })
 
 nodeTest("accepts the canonical AccountSnapshot returned by the runtime snapshot manager", async () => {
