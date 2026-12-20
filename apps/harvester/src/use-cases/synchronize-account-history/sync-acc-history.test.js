@@ -1492,7 +1492,7 @@ fills: [] }
   const openOrder = createOrder({
     orderId: "77",
     executed: "0",
-    status: "NEW",
+    status: "OPEN",
   })
   const broker = createPagedBroker({
     orders: [openOrder],
@@ -1522,7 +1522,7 @@ data: [] }
   assert.equal(result.ok, true, result.errors?.map((error) => error.message).join("; "))
   assert.equal(repositories.orders.length, 1)
   assert.equal(repositories.orders[0].brokerOrderId, "77")
-  assert.equal(repositories.orders[0].status, "NEW")
+  assert.equal(repositories.orders[0].status, "OPEN")
   assert.equal(repositories.orders[0].reconciledFillQuantity, "0")
 })
 
