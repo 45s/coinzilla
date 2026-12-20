@@ -160,10 +160,10 @@ nodeTest("keeps shutdown incomplete when canonical order reconciliation fails", 
     symbols: ["ADAUSDT"],
   })
 
-  assert.equal(result.ok, false, "A SELL with unverified canonical state must remain a shutdown blocker.")
+  assert.equal(result.ok, false, "A BUY with unverified canonical state must remain a shutdown blocker.")
   assert.equal(sell.status, "OPEN", "A failed lookup must not trigger an unsafe SELL cancellation.")
   assert.equal(harness.calls.reconcile.every((options) => options.recoveryMode === true), true, "Every bounded shutdown reconciliation attempt must use recovery mode.")
-  assert.equal(result.stage, "SHUTDOWN_OWNED_ORDER_RECONCILIATION", "The failure must identify the reconciliation barrier.")
+  assert.equal(result.failure.stage, "SHUTDOWN_OWNED_ORDER_RECONCILIATION", "The failure must identify the reconciliation barrier.")
 })
 
 nodeTest("keeps shutdown incomplete while an owned BUY remains non-terminal", async () => {
