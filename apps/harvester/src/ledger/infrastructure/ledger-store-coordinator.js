@@ -99,7 +99,7 @@ async function beginCompositeHistoryReconciliation({ positionRepositories, curso
   for (const pendingOrder of pendingOrders) {
     const record = { ...pendingOrder }
     delete record.reconciliationState
-    await orderRepository.upsertHistorical({ record })
+    await orderRepository.upsertHistorical(record)
   }
   const existingPositions = await Promise.all(positionRepositories.map((repository) =>
     repository.listPositions({ scope })))
