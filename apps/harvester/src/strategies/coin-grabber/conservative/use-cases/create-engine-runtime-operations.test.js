@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { createAggressiveStopOperations, createConservativeEngineRuntimeOperations, createShutdownSafetyOperations } from "./create-engine-runtime-operations.js"
 
 nodeTest("invalidates shutdown safety before reconciling owned orders", async () => {
@@ -32,6 +33,40 @@ nodeTest("invalidates shutdown safety before reconciling owned orders", async ()
       symbol: "ADAUSDT",
     }],
   ], "A prior shutdown safety proof must be invalidated before reconciliation changes canonical state.")
+})
+
+nodeTest("does not invalidate Conservative safety for LPR-owned recovery-mode reconciliation", async () => {
+  const calls = []
+  const context = {
+    invalidateShutdownSafety: (input) => calls.push(["invalidate", input]),
+    reconcileOwnedOrders: async (input) => {
+      calls.push(["reconcile", input])
+      return { ok: true }
+    },
+    cancelOwnedBuyOrdersForShutdown: async () => ({ ok: true }),
+    reconcileRecoverySellsForShutdown: async () => ({ ok: true }),
+    runTransition: async ({ task }) => task(),
+    state: {
+      shutdownBuyGate: true,
+      deferredEvaluations: new Set(),
+    },
+  }
+  createShutdownSafetyOperations({ context })
+
+  const options = {
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+    symbol: "ADAUSDT",
+    activeOnly: true,
+    recoveryMode: true,
+  }
+  const result = await context.reconcileOwnedOrders(options)
+
+  assert.equal(result.ok, true, "LPR-owned recovery reconciliation must complete.")
+  assert.deepEqual(
+    calls,
+    [["reconcile", options]],
+    "LPR reconciliation must not invalidate the independent Conservative market proof.",
+  )
 })
 
 nodeTest("exposes LPR shutdown sell coverage through the shared engine runtime", async () => {
