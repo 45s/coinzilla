@@ -1,19 +1,4 @@
-const REQUIRED_HISTORY_CAPABILITIES = Object.freeze([
-  "READ_CANONICAL_ORDER_HISTORY",
-  "READ_CANONICAL_ORDER",
-  "READ_FILLS",
-])
-
-function resolveHistoryCapabilities({ broker } = {}) {
-  const getStatus = broker?.capabilities?.getStatus
-  const getCapabilityStatus = (type) => typeof getStatus === "function"
-    ? getStatus.call(broker.capabilities, { type })
-    : "UNKNOWN"
-  return {
-    missingRequired: REQUIRED_HISTORY_CAPABILITIES.filter((type) => getCapabilityStatus(type) !== "SUPPORTED"),
-    skipOpenOrdersSnapshot: getCapabilityStatus("READ_OPEN_ORDERS") !== "SUPPORTED",
-  }
-}
+import { resolveBrokerHistoryCapabilities } from "../../use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js"
 
 function shouldSynchronizeStartupHistory({ symbols } = {}) {
   return Array.isArray(symbols) && symbols.length > 0
@@ -232,7 +217,7 @@ export function createStartupExchangeHistorySynchronizer({
       })
       return
     }
-    const capabilities = resolveHistoryCapabilities({
+    const capabilities = resolveBrokerHistoryCapabilities({
       broker: resources.broker,
     })
     if (capabilities.missingRequired.length > 0) {
