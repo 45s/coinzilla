@@ -37,10 +37,21 @@ export function createLegacyPositionReducerShutdownParticipant({
         },
       }
     }
-    const result = await engine.auditLegacyPositionReducerShutdownSellCoverage({
-      symbols,
-    })
-    const marketResults = result?.data?.symbols ?? []
+    let result
+    try {
+      result = await engine.auditLegacyPositionReducerShutdownSellCoverage({
+        symbols,
+      })
+    } catch (error) {
+      result = {
+        ok: false,
+        errors: [error],
+      }
+    }
+    const marketResults = result?.data?.symbols ?? symbols.map((symbol) => ({
+      symbol,
+      covered: false,
+    }))
     for (const market of marketResults) {
       results.set(market.symbol, market)
     }
