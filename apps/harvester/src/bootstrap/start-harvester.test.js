@@ -449,10 +449,7 @@ test("starts a fresh current-process trading session when process recovery is di
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
-      evaluateLegacyPositionReducerTransition: async () => ({
-        ok: true,
-        data: { skipped: true },
-      }),
+      evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
       logger: {
         info: (record) => startupLogs.push(record),
         error() {},
@@ -702,10 +699,7 @@ test("starts market-owned volatility history for an LPR-only market when market 
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
-      evaluateLegacyPositionReducerTransition: async () => ({
-        ok: true,
-        data: { skipped: true },
-      }),
+      evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
       logger: {
         info() {},
         error() {},
@@ -2557,10 +2551,7 @@ test("rejects an unprojectable account-blocker ledger before broker connection f
           },
         ],
         marketDataSymbols: ["LINEAUSDT"],
-        evaluateLegacyPositionReducerTransition: async () => ({
-          ok: true,
-          data: { skipped: true },
-        }),
+        evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
       },
       errorPattern: /Safety-blocker fact is outside an active process session/i,
     },
@@ -2635,10 +2626,7 @@ async function startHarvesterWithGenericUserDataAccountBlocker({
       symbol: "LINEAUSDT",
     }],
     marketDataSymbols: ["LINEAUSDT"],
-    evaluateLegacyPositionReducerTransition: async () => ({
-      ok: true,
-      data: { skipped: true },
-    }),
+    evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
     logger: {
       info() {},
       error() {},
@@ -2694,10 +2682,7 @@ test("allows only an observation-only restart after account resolution and verif
         symbol: "LINEAUSDT",
       }],
       marketDataSymbols: ["LINEAUSDT"],
-      evaluateLegacyPositionReducerTransition: async () => ({
-        ok: true,
-        data: { skipped: true },
-      }),
+      evaluateLegacyPositionReducerTransition: createSkippedLprEvaluator(),
       logger: {
         info() {},
         error() {},
