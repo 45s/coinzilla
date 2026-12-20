@@ -40,7 +40,6 @@ function createOwnedRecoveryCoverageState({
       strategyId: StrategyId.COIN_GRABBER,
       purpose: "RECOVERY_SELL",
       positionId: ownershipPositionId,
-      cycleId,
     }],
     ["lpr-recovery-sell", {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
