@@ -98,6 +98,7 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   const position = portfolio.getPosition({
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     marketId: metadata.market.id,
+    symbol,
   })
   const activeSells = getActiveLegacyPositionReducerSells({
     state,
