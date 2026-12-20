@@ -142,6 +142,7 @@ async function resolveOrderHistoryCursor({ repositories, providerIdentity, envir
     symbol,
   })
   if (!Number.isSafeInteger(cursor.reconciliationVersion) || cursor.reconciliationVersion < RECONCILIATION_VERSION) {
+    state.currentOperation = "ORDER_RECONCILIATION_BEGIN"
     await repositories.cursorRepository.beginHistoryReconciliation({
       providerIdentity,
       environment,
