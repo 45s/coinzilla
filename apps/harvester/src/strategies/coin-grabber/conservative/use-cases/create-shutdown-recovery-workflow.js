@@ -166,6 +166,15 @@ function createShutdownRecoveryInventorySummary({
   }
 }
 
+function getActiveConservativeRecoverySells({ state, marketId } = {}) {
+  return state.registry.getActiveOrders({
+    marketId,
+  }).filter((order) => isConservativeOwnedSell({
+    state,
+    order,
+  }))
+}
+
 function buildShutdownRecoveryInventory({
   dependencies,
   symbol,
@@ -181,12 +190,7 @@ function buildShutdownRecoveryInventory({
   const recoveryLedger = getRecoveryLedger({
     marketId: metadata.market.id,
   })
-  const activeSells = state.registry.getActiveOrders({
-    marketId: metadata.market.id,
-  }).filter((order) => isConservativeOwnedSell({
-    state,
-    order,
-  }))
+  const activeSells = getActiveConservativeRecoverySells({ state, marketId: metadata.market.id })
   if (!position && activeSells.length === 0) {
     return {
       symbol,
