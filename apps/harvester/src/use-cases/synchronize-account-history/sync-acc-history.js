@@ -348,7 +348,6 @@ async function completeMarketHistoryReconciliation({ input, symbol, state } = {}
 
 async function synchronizeMarket({ input, symbol, state } = {}) {
   state.currentMarket = symbol
-  const ordersObservedBefore = state.ordersObserved
   const market = resolveMarket({
     input,
     symbol,
@@ -368,15 +367,13 @@ async function synchronizeMarket({ input, symbol, state } = {}) {
     skipOpenOrdersSnapshot: input.skipOpenOrdersSnapshot,
   })
   state.orderMarketsQueried.push(symbol)
-  if (state.ordersObserved > ordersObservedBefore) {
-    await synchronizeMarketFillsAfterOrderCursor({
-      input,
-      symbol,
-      market,
-      orderCursor,
-      state,
-    })
-  }
+  await synchronizeMarketFillsAfterOrderCursor({
+    input,
+    symbol,
+    market,
+    orderCursor,
+    state,
+  })
   await completeMarketHistoryReconciliation({
     input,
     symbol,
