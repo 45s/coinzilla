@@ -188,8 +188,8 @@ test("resolves the LPR order trace flag only from the bootstrap environment", ()
   }
 })
 
-function createLprShutdownCompositionFixture() {
-const order = {
+function createLprShutdownOrder() {
+  return {
     clientOrderId: "lpr-sell",
     brokerOrderId: "exchange-lpr-sell",
     side: "SELL",
@@ -203,7 +203,10 @@ const order = {
       symbol: "ADAUSDT",
     },
   }
-  const dependencies = createHarvesterTradingEngineDependencies({
+}
+
+function createLprShutdownDependencies() {
+  return createHarvesterTradingEngineDependencies({
     options: {
       legacyPositionReducerPairs: {
         ADAUSDT: { enabled: true },
@@ -227,9 +230,9 @@ const order = {
       }),
       getLegacyPositionReducerMarketMetadata: () => ({
         market: {
-        id: "market-ada",
-        symbol: "ADAUSDT",
-      },
+          id: "market-ada",
+          symbol: "ADAUSDT",
+        },
       }),
       getPortfolio: () => ({
         getPosition: () => ({ quantity: { amount: "9" } }),
@@ -244,7 +247,10 @@ const order = {
       },
     },
   })
-  const state = {
+}
+
+function createLprShutdownState(order) {
+  return {
     registry: {
       orders: [order],
       getActiveOrders: () => [order],
@@ -252,14 +258,17 @@ const order = {
         strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         positionId: "lpr-position",
         cycleId: "lpr-cycle",
+        purpose: "RECOVERY_SELL",
       }),
     },
   }
+}
 
-
+function createLprShutdownCompositionFixture() {
+  const order = createLprShutdownOrder()
   return {
-    dependencies,
-    state,
+    dependencies: createLprShutdownDependencies(),
+    state: createLprShutdownState(order),
   }
 }
 
