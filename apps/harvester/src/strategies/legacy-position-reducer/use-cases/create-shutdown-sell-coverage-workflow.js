@@ -17,6 +17,26 @@ function getActiveLprRecoverySells({ snapshot, symbol } = {}) {
     order.ownership?.purpose === "RECOVERY_SELL")
 }
 
+function getRegisteredActiveLprRecoverySells({ state, symbol } = {}) {
+  const registry = state?.registry
+  if (!Array.isArray(registry?.orders)) {
+    return []
+  }
+  return registry.orders.filter((order) => {
+    if (order.side !== "SELL" ||
+        order.market?.symbol !== symbol ||
+        TERMINAL_ORDER_STATUSES.has(order.status)) {
+      return false
+    }
+    const ownership = registry.getOwnership?.({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    }) ?? order.ownership
+    return ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
+      ownership?.purpose === "RECOVERY_SELL"
+  })
+}
+
 
 function createCoverageFailure({ symbol, code, message, cause } = {}) {
   const error = Object.assign(new Error(message), {
@@ -336,6 +356,13 @@ async function auditLegacyPositionReducerSellCoverageForSymbol({
   })
   if (refreshFailure) {
     return refreshFailure
+  }
+  // Shutdown only needs a sell-plan proof when an LPR Recovery SELL is
+  // actually resting. A position with no active SELL remains in the account
+  // and can be managed by the next process; there is no order to cancel or
+  // preserve, and a fresh market price must not be fabricated just to stop.
+  if (getRegisteredActiveLprRecoverySells({ state, symbol }).length === 0) {
+    return createNoRecoveryRequiredResult({ symbol })
   }
   const auditSnapshot = async () => {
     const planResult = await getLprShutdownSellPlanResult({
