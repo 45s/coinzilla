@@ -497,3 +497,14 @@ test("logs a safe structured failure when startup synchronization throws", async
   assert.equal(failure.historyDiagnostics.failures[0].market, "BTCUSDT")
   assert.equal(failure.stack, undefined)
 })
+
+test("does not block startup when skip diagnostics cannot be logged", async () => {
+  const fixture = createHistoryFixture()
+  fixture.startup.logger.warn = () => {
+    throw new Error("optional logger unavailable")
+  }
+
+  await createStartupExchangeHistorySynchronizer()(fixture)
+
+  assert.equal(fixture.logs.error.length, 0)
+})
